@@ -106,13 +106,13 @@ export default function TunerStatusModal({ isOpen, onClose, playlistId, playlist
             <div className="flex-1 space-y-4 overflow-y-auto pr-2">
                 {!status && !loadFailed && <p className="text-sm text-[var(--vora-text-muted)]">Asking the device…</p>}
                 {loadFailed && (
-                    <p role="alert" className="rounded-[var(--vora-radius-md)] border border-[var(--vora-danger-500)]/20 bg-[var(--vora-danger-soft)] p-3 text-sm text-[var(--vora-danger-text)]">
+                    <p role="alert" className="rounded-md border border-[var(--vora-danger-500)]/20 bg-[var(--vora-danger-soft)] p-3 text-sm text-[var(--vora-danger-text)]">
                         The server could not be asked for the tuner status.
                     </p>
                 )}
 
                 {status && !status.succeeded && (
-                    <p role="alert" className="rounded-[var(--vora-radius-md)] border border-[var(--vora-danger-500)]/20 bg-[var(--vora-danger-soft)] p-3 text-sm text-[var(--vora-danger-text)]">
+                    <p role="alert" className="rounded-md border border-[var(--vora-danger-500)]/20 bg-[var(--vora-danger-soft)] p-3 text-sm text-[var(--vora-danger-text)]">
                         {status.error ?? 'The device could not be reached.'}
                     </p>
                 )}

@@ -10,6 +10,7 @@ import HealthBadge from '../../../components/Admin/Primitives/HealthBadge';
 import SmartListEditorModal from './SmartListEditorModal';
 import { describeLibraries, describeList, emptyForm, formFromList, requestFromForm, requestTurningOn, type SmartListForm } from './smartListForm';
 import { reorderListProps, reorderRowProps, useTouchReorder } from '../../../hooks/useTouchReorder';
+import Button from '../../../components/Client/Primitives/Button';
 
 export default function SmartListsPage() {
     const dialog = useDialog();
@@ -156,14 +157,14 @@ export default function SmartListsPage() {
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
                         {missingDefaults.length > 0 && (
-                            <button type="button" onClick={handleRestoreDefaults} disabled={restoring} className="vora-button-secondary disabled:cursor-not-allowed disabled:opacity-70">
+                            <Button type="button" onClick={handleRestoreDefaults} disabled={restoring}>
                                 {restoring ? 'Restoring…' : `Restore default lists (${missingDefaults.length})`}
-                            </button>
+                            </Button>
                         )}
-                        <button type="button" onClick={openCreate} className="vora-button-primary flex items-center gap-2">
+                        <Button type="button" onClick={openCreate} variant="primary">
                             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
                             Create list
-                        </button>
+                        </Button>
                     </div>
                 }
             />
@@ -229,9 +230,9 @@ export default function SmartListsPage() {
                                         </td>
                                         <td className="px-4 py-3 text-right">
                                             <div className="flex justify-end gap-3 text-xs font-semibold">
-                                                <button type="button" onClick={() => setEditor({ id: list.id, form: formFromList(list) })} className="cursor-pointer text-[var(--vora-accent-text)] hover:text-[var(--vora-accent-active)]">Edit</button>
-                                                <button type="button" onClick={() => handleTurnOn(list, !list.showOnHomepage)} aria-label={`${list.showOnHomepage ? 'Turn off' : 'Turn on'} ${list.title}`} className="cursor-pointer whitespace-nowrap text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)]">{list.showOnHomepage ? 'Turn off' : 'Turn on'}</button>
-                                                <button type="button" onClick={() => handleDelete(list)} className="cursor-pointer text-[var(--vora-danger-text)] hover:text-[var(--vora-danger-500)]">Delete</button>
+                                                <Button type="button" onClick={() => setEditor({ id: list.id, form: formFromList(list) })} variant="link">Edit</Button>
+                                                <Button type="button" onClick={() => handleTurnOn(list, !list.showOnHomepage)} aria-label={`${list.showOnHomepage ? 'Turn off' : 'Turn on'} ${list.title}`} variant="link" data-tone="muted">{list.showOnHomepage ? 'Turn off' : 'Turn on'}</Button>
+                                                <Button type="button" onClick={() => handleDelete(list)} variant="link" data-tone="danger">Delete</Button>
                                             </div>
                                         </td>
                                     </tr>

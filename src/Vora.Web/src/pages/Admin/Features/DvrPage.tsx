@@ -7,6 +7,9 @@ import { useDialog } from '../../../dialogs';
 import FolderPathInput from '../../../components/Admin/FolderBrowser/FolderPathInput';
 import FieldLabel from '../../../components/Admin/Primitives/FieldLabel';
 import WithInfo from '../../../components/Admin/Primitives/WithInfo';
+import Button from '../../../components/Client/Primitives/Button';
+import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
+import Checkbox from '../../../components/Admin/Primitives/Checkbox';
 
 function SettingsCard({ title, description, children }: { title: string, description?: string, children: React.ReactNode }) {
     return (
@@ -99,24 +102,22 @@ export default function DvrPage() {
                                 <div className="grid grid-cols-2 gap-4 max-w-xl">
                                     <div>
                                         <FieldLabel>Max server-wide storage (GB)</FieldLabel>
-                                        <input
+                                        <TextField
                                             type="number"
                                             min={0}
                                             value={serverSettings.dvrMaxStorageGb}
                                             onChange={e => set('dvrMaxStorageGb', parseInt(e.target.value, 10) || 0)}
-                                            className="vora-input"
                                         />
                                         <FieldHint>0 = unlimited. Separate from per-user quotas.</FieldHint>
                                     </div>
                                     <div>
                                         <FieldLabel>Warning threshold (%)</FieldLabel>
-                                        <input
+                                        <TextField
                                             type="number"
                                             min={0}
                                             max={100}
                                             value={serverSettings.dvrStorageWarningPercent}
                                             onChange={e => set('dvrStorageWarningPercent', parseInt(e.target.value, 10) || 90)}
-                                            className="vora-input"
                                         />
                                         <FieldHint>% of max storage at which to surface a warning.</FieldHint>
                                     </div>
@@ -124,12 +125,12 @@ export default function DvrPage() {
 
                                 <div className="max-w-xl">
                                     <FieldLabel>Auto-delete watched recordings after (days)</FieldLabel>
-                                    <input
+                                    <TextField
                                         type="number"
                                         min={0}
                                         value={serverSettings.dvrAutoDeleteWatchedDays}
                                         onChange={e => set('dvrAutoDeleteWatchedDays', parseInt(e.target.value, 10) || 0)}
-                                        className="vora-input w-32"
+                                        className="w-32"
                                     />
                                     <FieldHint>0 = never. A nightly sweep removes recordings that have been fully watched older than this.</FieldHint>
                                 </div>
@@ -139,12 +140,12 @@ export default function DvrPage() {
                         <SettingsCard title="Recording Defaults">
                             <div className="max-w-xl mb-5">
                                 <FieldLabel>Default series retention</FieldLabel>
-                                <input
+                                <TextField
                                     type="number"
                                     min={0}
                                     value={serverSettings.dvrDefaultSeriesRetention}
                                     onChange={e => set('dvrDefaultSeriesRetention', parseInt(e.target.value, 10) || 0)}
-                                    className="vora-input w-32"
+                                    className="w-32"
                                 />
                                 <FieldHint>Number of episodes to keep when scheduling a series. 0 = keep all. Clients can override per-schedule.</FieldHint>
                             </div>
@@ -152,23 +153,21 @@ export default function DvrPage() {
                             <div className="grid grid-cols-2 gap-4 max-w-xl mb-5">
                                 <div>
                                     <FieldLabel>Pre-roll padding (seconds)</FieldLabel>
-                                    <input
+                                    <TextField
                                         type="number"
                                         min={0}
                                         value={serverSettings.dvrPreRollSeconds}
                                         onChange={e => set('dvrPreRollSeconds', parseInt(e.target.value, 10) || 0)}
-                                        className="vora-input"
                                     />
                                     <FieldHint>Start recording this many seconds before the scheduled program start. Default 120 (2 min).</FieldHint>
                                 </div>
                                 <div>
                                     <FieldLabel>Post-roll padding (seconds)</FieldLabel>
-                                    <input
+                                    <TextField
                                         type="number"
                                         min={0}
                                         value={serverSettings.dvrPostRollSeconds}
                                         onChange={e => set('dvrPostRollSeconds', parseInt(e.target.value, 10) || 0)}
-                                        className="vora-input"
                                     />
                                     <FieldHint>Keep recording this many seconds after the scheduled program end. Default 300 (5 min).</FieldHint>
                                 </div>
@@ -176,15 +175,14 @@ export default function DvrPage() {
 
                             <div className="max-w-xl">
                                 <FieldLabel>Conflict resolution policy</FieldLabel>
-                                <select
+                                <SelectField
                                     value={serverSettings.dvrConflictPolicy}
                                     onChange={e => set('dvrConflictPolicy', e.target.value)}
-                                    className="vora-input cursor-pointer"
                                 >
                                     <option value="AlwaysRecord">Always record (ignore tuner limits)</option>
                                     <option value="DropOldest">Drop oldest conflicting recording</option>
                                     <option value="DropNewest">Skip the new recording</option>
-                                </select>
+                                </SelectField>
                                 <FieldHint>
                                     Applies when a new session would push the count of overlapping pending/active recordings on a playlist above its Max Concurrent Streams (tuner) limit. Playlists with unlimited tuners are never affected.
                                 </FieldHint>
@@ -213,22 +211,18 @@ export default function DvrPage() {
                             <div className="space-y-3">
                                 <WithInfo label="Notify admins when a recording fails" info="Tells every admin when a recording could not be made, for example because the channel stopped or the disk was full.">
                                     <label className="flex items-center gap-3 cursor-pointer select-none">
-                                        <input
-                                            type="checkbox"
+                                        <Checkbox
                                             checked={serverSettings.dvrNotifyOnFailure}
                                             onChange={e => set('dvrNotifyOnFailure', e.target.checked)}
-                                            className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
                                         />
                                         <span className="text-sm text-[var(--vora-text-primary)]">Notify admins when a recording fails</span>
                                     </label>
                                 </WithInfo>
                                 <WithInfo label="Notify admins when storage reaches the warning threshold" info="Warns admins when recordings fill the share of the storage limit set above. It only works with a storage limit above 0, and recording carries on.">
                                     <label className="flex items-center gap-3 cursor-pointer select-none">
-                                        <input
-                                            type="checkbox"
+                                        <Checkbox
                                             checked={serverSettings.dvrNotifyOnStorageThreshold}
                                             onChange={e => set('dvrNotifyOnStorageThreshold', e.target.checked)}
-                                            className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
                                         />
                                         <span className="text-sm text-[var(--vora-text-primary)]">Notify admins when storage reaches the warning threshold</span>
                                     </label>
@@ -236,9 +230,9 @@ export default function DvrPage() {
                             </div>
                         </SettingsCard>
 
-                        <button type="submit" disabled={isSaving} className="vora-button-primary">
+                        <Button type="submit" disabled={isSaving} variant="primary">
                             {isSaving ? 'Saving…' : 'Save DVR settings'}
-                        </button>
+                        </Button>
                     </form>
                 )}
             </div>

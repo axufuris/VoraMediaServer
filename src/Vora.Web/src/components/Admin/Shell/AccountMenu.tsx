@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { serverVault } from '../../../utils/serverVault';
 import { StorageKeys } from '../../../utils/storageKeys';
 import { disconnectSignalR } from '../../../hooks/useSignalREvent';
+import MenuItem from '../../Client/Primitives/MenuItem';
 
 export default function AccountMenu() {
     const navigate = useNavigate();
@@ -36,14 +37,14 @@ export default function AccountMenu() {
             <button
                 type="button"
                 onClick={() => setOpen(o => !o)}
-                className="w-8 h-8 rounded-full bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)] font-semibold text-sm flex items-center justify-center cursor-pointer hover:ring-2 hover:ring-[var(--vora-accent-soft)] transition-all"
+                className="vora-focus-fill w-8 h-8 rounded-full bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)] font-semibold text-sm flex items-center justify-center cursor-pointer hover:bg-[var(--vora-accent-hover)] transition-colors"
                 title="Account"
             >
                 {initial}
             </button>
 
             {open && (
-                <div className="absolute right-0 top-full mt-1 w-56 vora-card shadow-[var(--vora-shadow-lg)] z-50 overflow-hidden p-1">
+                <div className="absolute right-0 top-full mt-1 w-56 vora-panel rounded-[var(--vora-shape-panel)] z-50 overflow-hidden p-1">
                     {active && (
                         <div className="px-3 py-2.5 border-b border-[var(--vora-border-subtle)] mb-1">
                             <div className="text-sm font-semibold text-[var(--vora-text-primary)] truncate">{active.name}</div>
@@ -52,20 +53,20 @@ export default function AccountMenu() {
                             </div>
                         </div>
                     )}
-                    <button
+                    <MenuItem
                         type="button"
                         onClick={() => { setOpen(false); navigate(active ? `/server/${active.id}` : '/'); }}
-                        className="w-full text-left px-3 py-2 rounded-[var(--vora-radius-md)] text-sm text-[var(--vora-text-primary)] hover:bg-[var(--vora-bg-sunken)] cursor-pointer transition-colors"
+                        className="rounded-md"
                     >
                         Back to client
-                    </button>
-                    <button
+                    </MenuItem>
+                    <MenuItem
                         type="button"
                         onClick={() => { setOpen(false); signOut(); }}
-                        className="w-full text-left px-3 py-2 rounded-[var(--vora-radius-md)] text-sm text-[var(--vora-danger-text)] hover:bg-[var(--vora-danger-soft)] cursor-pointer transition-colors"
+                        tone="danger" className="rounded-md"
                     >
                         Sign out
-                    </button>
+                    </MenuItem>
                 </div>
             )}
         </div>

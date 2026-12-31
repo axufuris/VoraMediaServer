@@ -152,6 +152,11 @@ export interface TemplateStyle {
     rows?: { posterSize?: PosterSize; spacing?: number; devices?: Partial<Record<TemplateDevice, { posterSize?: PosterSize }>> };
     grids?: { posterSize?: PosterSize; devices?: Partial<Record<TemplateDevice, { posterSize?: PosterSize; columns?: number }>> };
     navigation?: { placement?: 'attached' | 'floating'; size?: 'full' | 'icons'; radius?: number; autoHide?: boolean; autoCollapse?: boolean };
+    /** Admin themes only, down to `page`. */
+    fields?: { radius?: number; fill?: string; text?: string; border?: string };
+    sidebar?: { fill?: string; text?: string; border?: string; openFill?: string; openText?: string };
+    topBar?: { fill?: string; text?: string; border?: string };
+    page?: { size?: 'compact' | 'normal' | 'large' };
     /** What menus, dialogs and buttons are made of. */
     surfaces?: { look?: SurfaceLook };
     /** A short greeting on Home. */
@@ -178,14 +183,13 @@ export interface ThemeManifest {
     preview?: string;
     /**
      * Optional parent theme id. Token/background values omitted in this manifest
-     * fall back to the parent's, or to Vora Cinema's when this is not set. Only
-     * built-in client templates can be parents.
+     * fall back to the parent's, or to Vora Cinema's (Vora Dark's for an admin theme)
+     * when this is not set. Only built-in ones can be parents.
      */
     extends?: string;
 
     tokens: TokenSet;
     backgrounds?: ThemeBackgrounds;
-    /** Client templates only. */
     style?: TemplateStyle;
 
     /**

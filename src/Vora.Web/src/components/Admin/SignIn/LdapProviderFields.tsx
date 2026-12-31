@@ -1,7 +1,10 @@
 import { useState } from 'react';
-import { ChoiceCard, CheckRow, FieldLabel, Hint, RecommendedBadge } from '../../../pages/Admin/SetupGuide/SetupParts';
+import { CheckRow, FieldLabel, Hint, RecommendedBadge } from '../../../pages/Admin/SetupGuide/SetupParts';
+import ChoiceCard from '../Primitives/ChoiceCard';
 import type { AuthProviderAdmin, LdapSecurity } from '../../../api/Auth/signInProvidersAdminService';
 import { DEFAULT_LDAP_PORTS, type ProviderDraft } from './providerDraft';
+import Button from '../../Client/Primitives/Button';
+import { TextArea, TextField } from '../../Client/Primitives/Field';
 
 interface LdapProviderFieldsProps {
     draft: ProviderDraft;
@@ -39,11 +42,11 @@ export default function LdapProviderFields({ draft, provider, set }: LdapProvide
                 <div className="grid gap-4 md:grid-cols-3">
                     <div className="md:col-span-2">
                         <FieldLabel htmlFor="provider-ldap-host">Host</FieldLabel>
-                        <input
+                        <TextField
                             id="provider-ldap-host"
                             value={draft.ldapHost}
                             onChange={e => set('ldapHost', e.target.value)}
-                            className="vora-input w-full font-mono"
+                            className="font-mono"
                             placeholder="ldap.example.com"
                             autoComplete="off"
                             spellCheck={false}
@@ -52,12 +55,12 @@ export default function LdapProviderFields({ draft, provider, set }: LdapProvide
                     </div>
                     <div>
                         <FieldLabel htmlFor="provider-ldap-port">Port (optional)</FieldLabel>
-                        <input
+                        <TextField
                             id="provider-ldap-port"
                             value={draft.ldapPort}
                             onChange={e => set('ldapPort', e.target.value.replace(/\D/g, '').slice(0, 5))}
                             inputMode="numeric"
-                            className="vora-input w-full font-mono"
+                            className="font-mono"
                             placeholder={String(defaultPort)}
                         />
                         <Hint>Empty means {defaultPort}.</Hint>
@@ -79,7 +82,7 @@ export default function LdapProviderFields({ draft, provider, set }: LdapProvide
 
                 {draft.ldapSecurity === 'None' ? (
                     <div className="space-y-2">
-                        <p role="note" className="rounded-[var(--vora-radius-md)] border border-[var(--vora-warning-500)] bg-[var(--vora-warning-soft)] p-3 text-sm text-[var(--vora-warning-text)]">
+                        <p role="note" className="rounded-md border border-[var(--vora-warning-500)] bg-[var(--vora-warning-soft)] p-3 text-sm text-[var(--vora-warning-text)]">
                             Without encryption the service account password and every password people type here can be read by anything on the path between Vora and the directory. Vora only allows this for a host on a private network.
                         </p>
                         <CheckRow
@@ -92,13 +95,13 @@ export default function LdapProviderFields({ draft, provider, set }: LdapProvide
                 ) : (
                     <div>
                         <FieldLabel htmlFor="provider-ldap-ca">Certificate authority (optional)</FieldLabel>
-                        <textarea
+                        <TextArea
                             id="provider-ldap-ca"
                             value={draft.ldapCaCertificatePem}
                             onChange={e => set('ldapCaCertificatePem', e.target.value)}
                             rows={4}
                             spellCheck={false}
-                            className="vora-input w-full font-mono text-xs"
+                            className="font-mono text-xs"
                             placeholder={'-----BEGIN CERTIFICATE-----\n…\n-----END CERTIFICATE-----'}
                         />
                         <Hint>Paste the PEM certificate of your own authority when the directory's certificate comes from it. Empty trusts the same authorities this server's system does. The certificate must still be valid for the host above.</Hint>
@@ -111,11 +114,11 @@ export default function LdapProviderFields({ draft, provider, set }: LdapProvide
                 <div className="grid gap-4 md:grid-cols-2">
                     <div>
                         <FieldLabel htmlFor="provider-ldap-bind-dn">Bind DN</FieldLabel>
-                        <input
+                        <TextField
                             id="provider-ldap-bind-dn"
                             value={draft.ldapBindDn}
                             onChange={e => set('ldapBindDn', e.target.value)}
-                            className="vora-input w-full font-mono"
+                            className="font-mono"
                             placeholder="cn=vora,ou=service,dc=example,dc=com"
                             autoComplete="off"
                             spellCheck={false}
@@ -124,12 +127,12 @@ export default function LdapProviderFields({ draft, provider, set }: LdapProvide
                     </div>
                     <div>
                         <FieldLabel htmlFor="provider-ldap-bind-password">Bind password</FieldLabel>
-                        <input
+                        <TextField
                             id="provider-ldap-bind-password"
                             type="password"
                             value={draft.ldapBindPassword}
                             onChange={e => set('ldapBindPassword', e.target.value)}
-                            className="vora-input w-full font-mono"
+                            className="font-mono"
                             autoComplete="new-password"
                             placeholder={provider?.hasBindPassword ? 'A password is saved. Type to replace it.' : ''}
                         />
@@ -150,11 +153,11 @@ export default function LdapProviderFields({ draft, provider, set }: LdapProvide
                 <div className="grid gap-4">
                     <div>
                         <FieldLabel htmlFor="provider-ldap-base">User search base</FieldLabel>
-                        <input
+                        <TextField
                             id="provider-ldap-base"
                             value={draft.ldapUserBaseDn}
                             onChange={e => set('ldapUserBaseDn', e.target.value)}
-                            className="vora-input w-full font-mono"
+                            className="font-mono"
                             placeholder="ou=people,dc=example,dc=com"
                             autoComplete="off"
                             spellCheck={false}
@@ -163,11 +166,11 @@ export default function LdapProviderFields({ draft, provider, set }: LdapProvide
                     </div>
                     <div>
                         <FieldLabel htmlFor="provider-ldap-filter">User filter</FieldLabel>
-                        <input
+                        <TextField
                             id="provider-ldap-filter"
                             value={draft.ldapUserFilter}
                             onChange={e => set('ldapUserFilter', e.target.value)}
-                            className="vora-input w-full font-mono"
+                            className="font-mono"
                             placeholder="(&(objectClass=person)(uid={username}))"
                             autoComplete="off"
                             spellCheck={false}
@@ -184,11 +187,11 @@ export default function LdapProviderFields({ draft, provider, set }: LdapProvide
                 <div className="grid gap-4 md:grid-cols-2">
                     <div>
                         <FieldLabel htmlFor="provider-ldap-group-base" info="The branch of the directory that holds the groups. Leave it empty if the directory lists a person's groups on the person, as Active Directory does with memberOf.">Group search base</FieldLabel>
-                        <input
+                        <TextField
                             id="provider-ldap-group-base"
                             value={draft.ldapGroupBaseDn}
                             onChange={e => set('ldapGroupBaseDn', e.target.value)}
-                            className="vora-input w-full font-mono"
+                            className="font-mono"
                             placeholder="ou=groups,dc=example,dc=com"
                             autoComplete="off"
                             spellCheck={false}
@@ -196,11 +199,11 @@ export default function LdapProviderFields({ draft, provider, set }: LdapProvide
                     </div>
                     <div>
                         <FieldLabel htmlFor="provider-ldap-group-filter">Group filter</FieldLabel>
-                        <input
+                        <TextField
                             id="provider-ldap-group-filter"
                             value={draft.ldapGroupFilter}
                             onChange={e => set('ldapGroupFilter', e.target.value)}
-                            className="vora-input w-full font-mono"
+                            className="font-mono"
                             placeholder="(&(objectClass=groupOfNames)(member={dn}))"
                             autoComplete="off"
                             spellCheck={false}
@@ -211,26 +214,26 @@ export default function LdapProviderFields({ draft, provider, set }: LdapProvide
             </section>
 
             <section className="space-y-3">
-                <button type="button" onClick={() => setShowAdvanced(v => !v)} aria-expanded={showAdvanced} className="cursor-pointer text-sm font-semibold text-[var(--vora-accent-text)] hover:underline">
+                <Button type="button" onClick={() => setShowAdvanced(v => !v)} aria-expanded={showAdvanced} variant="link">
                     {showAdvanced ? 'Hide attribute names' : 'Show attribute names'}
-                </button>
+                </Button>
                 {showAdvanced && (
                     <div className="grid gap-4 md:grid-cols-4">
                         <div>
                             <FieldLabel htmlFor="provider-ldap-mail" info="The name of the directory field that holds a person's email address. It is mail in nearly every directory.">Email</FieldLabel>
-                            <input id="provider-ldap-mail" value={draft.ldapMailAttribute} onChange={e => set('ldapMailAttribute', e.target.value)} className="vora-input w-full font-mono" />
+                            <TextField id="provider-ldap-mail" value={draft.ldapMailAttribute} onChange={e => set('ldapMailAttribute', e.target.value)} className="font-mono" />
                         </div>
                         <div>
                             <FieldLabel htmlFor="provider-ldap-display-name" info="The directory field that holds the name shown in Vora, such as cn or displayName.">Display name</FieldLabel>
-                            <input id="provider-ldap-display-name" value={draft.ldapDisplayNameAttribute} onChange={e => set('ldapDisplayNameAttribute', e.target.value)} className="vora-input w-full font-mono" />
+                            <TextField id="provider-ldap-display-name" value={draft.ldapDisplayNameAttribute} onChange={e => set('ldapDisplayNameAttribute', e.target.value)} className="font-mono" />
                         </div>
                         <div>
                             <FieldLabel htmlFor="provider-ldap-unique-id" info="The directory field that never changes for a person, even when they are renamed. The note below lists the right one for each directory.">Unique id</FieldLabel>
-                            <input id="provider-ldap-unique-id" value={draft.ldapUniqueIdAttribute} onChange={e => set('ldapUniqueIdAttribute', e.target.value)} className="vora-input w-full font-mono" />
+                            <TextField id="provider-ldap-unique-id" value={draft.ldapUniqueIdAttribute} onChange={e => set('ldapUniqueIdAttribute', e.target.value)} className="font-mono" />
                         </div>
                         <div>
                             <FieldLabel htmlFor="provider-ldap-groups" info="The directory field on a person that lists their groups, usually memberOf.">Groups</FieldLabel>
-                            <input id="provider-ldap-groups" value={draft.ldapGroupAttribute} onChange={e => set('ldapGroupAttribute', e.target.value)} className="vora-input w-full font-mono" />
+                            <TextField id="provider-ldap-groups" value={draft.ldapGroupAttribute} onChange={e => set('ldapGroupAttribute', e.target.value)} className="font-mono" />
                         </div>
                         <p className="text-xs text-[var(--vora-text-muted)] md:col-span-4">
                             The unique id ties a sign-in to a person for good, so renaming them in the directory keeps their account. Use entryUUID for OpenLDAP, uuid for LLDAP, uid for Authentik, ipaUniqueID for FreeIPA and objectGUID for Active Directory. If an entry has none, its distinguished name is used.

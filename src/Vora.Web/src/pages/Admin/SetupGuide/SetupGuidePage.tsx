@@ -20,6 +20,7 @@ import { LiveTvStep, PodcastsStep, RadioStep } from './steps/LiveSteps';
 import { AiStep, DoneStep, LastFmStep, LyricsStep } from './steps/MusicAndFinishSteps';
 import { EmailStep, RemoteAccessStep, SignInStep, SignUpStep } from './steps/AccessSteps';
 import { BackupsStep } from './steps/BackupsStep';
+import Button from '../../../components/Client/Primitives/Button';
 
 const STEP_COMPONENTS: Record<SetupStepId, ComponentType<SetupStepProps>> = {
     welcome: WelcomeStep, server: ServerStep, playback: PlaybackStep, content: ContentStep,
@@ -246,15 +247,15 @@ export default function SetupGuidePage() {
             <PageHeader
                 title="Set up Vora"
                 description={current.group ? `${current.group} · ${current.title}` : current.title}
-                actions={<button type="button" onClick={skipSetup} className="vora-button-secondary !px-3 !py-1.5 text-xs">{finished ? 'Close guide' : 'Skip setup'}</button>}
+                actions={<Button type="button" onClick={skipSetup} size="xs">{finished ? 'Close guide' : 'Skip setup'}</Button>}
             />
             <div className="mx-auto grid w-full max-w-6xl flex-1 gap-7 px-4 pt-6 pb-8 md:px-8 lg:grid-cols-[240px_minmax(0,1fr)] max-md:content-start">
                 <aside className="flex flex-col gap-3 self-start lg:sticky lg:top-24" aria-label="Setup steps">
                     <div className="flex items-center justify-between gap-2">
                         <span className="text-xs text-[var(--vora-text-muted)]">Step <b className="tabular-nums text-[var(--vora-text-secondary)]">{index + 1}</b> of <b className="tabular-nums text-[var(--vora-text-secondary)]">{steps.length}</b></span>
-                        <button type="button" onClick={() => setRailOpen(o => !o)} className="cursor-pointer rounded-[var(--vora-radius-md)] px-2 py-1 text-xs font-semibold text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-surface)] lg:hidden" aria-expanded={railOpen}>
+                        <Button type="button" onClick={() => setRailOpen(o => !o)} variant="ghost" size="xs" className="lg:hidden" aria-expanded={railOpen}>
                             {railOpen ? 'Hide steps' : 'All steps'}
-                        </button>
+                        </Button>
                     </div>
                     <div className="h-1 overflow-hidden rounded-full bg-[var(--vora-bg-raised)]" aria-hidden="true">
                         <div className="h-full rounded-full bg-[var(--vora-accent-500)] transition-[width] duration-300" style={{ width: `${progress}%` }} />
@@ -273,7 +274,7 @@ export default function SetupGuidePage() {
                                             disabled={!canJump(s.index) || busy}
                                             aria-current={isCurrent ? 'step' : undefined}
                                             onClick={() => { if (!isCurrent) void goTo(s.id); }}
-                                            className={`flex w-full items-center gap-2.5 rounded-[var(--vora-radius-md)] px-2.5 py-1.5 text-left text-sm transition-colors disabled:cursor-default ${isCurrent
+                                            className={`vora-row-interactive vora-focus-fill flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors disabled:cursor-default ${isCurrent
                                                 ? 'bg-[var(--vora-bg-surface)] font-semibold text-[var(--vora-text-primary)] shadow-[inset_0_0_0_1px_var(--vora-border-strong)]'
                                                 : 'cursor-pointer text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-surface)] disabled:text-[var(--vora-text-muted)] disabled:hover:bg-transparent'}`}
                                         >
@@ -316,14 +317,14 @@ export default function SetupGuidePage() {
             </div>
             <div className="sticky bottom-0 z-10 border-t border-[var(--vora-border-subtle)] bg-[color-mix(in_srgb,var(--vora-bg-canvas)_90%,transparent)] backdrop-blur-md">
                 <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2.5 px-4 py-3 md:px-8">
-                    {index > 0 && <button type="button" onClick={() => void goTo(steps[index - 1].id)} disabled={busy} className="cursor-pointer rounded-[var(--vora-radius-md)] px-3 py-2 text-sm font-semibold text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-surface)] hover:text-[var(--vora-text-primary)] disabled:opacity-50">← Back</button>}
+                    {index > 0 && <Button type="button" onClick={() => void goTo(steps[index - 1].id)} disabled={busy} variant="ghost">← Back</Button>}
                     <div className="min-w-0 flex-1">{error && <StatusMessage tone="error">{error}</StatusMessage>}</div>
                     {SKIPPABLE_STEPS.includes(current.id) && (
-                        <button type="button" onClick={() => void goTo(steps[index + 1].id, false)} disabled={busy} className="cursor-pointer rounded-[var(--vora-radius-md)] px-3 py-2 text-sm font-semibold text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-surface)] hover:text-[var(--vora-text-primary)] disabled:opacity-50">Skip this step</button>
+                        <Button type="button" onClick={() => void goTo(steps[index + 1].id, false)} disabled={busy} variant="ghost">Skip this step</Button>
                     )}
                     {isLast
-                        ? <button type="button" onClick={finish} disabled={busy} className="vora-button-primary">{busy ? 'Saving…' : 'Add your first library →'}</button>
-                        : <button type="button" onClick={() => void goTo(steps[index + 1].id)} disabled={busy} className="vora-button-primary">{busy ? 'Saving…' : index === 0 ? 'Start →' : 'Save and continue →'}</button>}
+                        ? <Button type="button" onClick={finish} disabled={busy} variant="primary">{busy ? 'Saving…' : 'Add your first library →'}</Button>
+                        : <Button type="button" onClick={() => void goTo(steps[index + 1].id)} disabled={busy} variant="primary">{busy ? 'Saving…' : index === 0 ? 'Start →' : 'Save and continue →'}</Button>}
                 </div>
             </div>
         </div>

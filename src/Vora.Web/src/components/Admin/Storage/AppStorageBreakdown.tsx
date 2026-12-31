@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { maintenanceService, type AppStorageCategoryVM, type AppStorageUsageVM } from '../../../api/System/maintenanceService';
 import { formatBytes } from '../../../utils/formatBytes';
-import { FOCUS_FILL, STORAGE_KIND_TEXT, fileCount, measuredAgo, segmentColour, shareText } from './storageKinds';
+import { STORAGE_KIND_TEXT, fileCount, measuredAgo, segmentColour, shareText } from './storageKinds';
+import Button from '../../Client/Primitives/Button';
 
 interface AppStorageBreakdownProps {
     serverId?: string;
@@ -59,14 +60,14 @@ export default function AppStorageBreakdown({ serverId }: AppStorageBreakdownPro
                         <div className="vora-skeleton h-10 w-40" />
                     )}
                 </div>
-                <button
+                <Button
                     type="button"
                     onClick={refresh}
                     disabled={loading}
-                    className={`vora-button-secondary shrink-0 text-sm ${FOCUS_FILL}`}
+                    className="shrink-0"
                 >
                     {loading && usage ? 'Measuring…' : 'Refresh'}
-                </button>
+                </Button>
             </div>
 
             {usage && failed && (
@@ -75,7 +76,7 @@ export default function AppStorageBreakdown({ serverId }: AppStorageBreakdownPro
 
             {usage && (
                 <>
-                    <div aria-hidden="true" className="mt-4 flex h-3 w-full overflow-hidden rounded-[var(--vora-radius-pill)] bg-[var(--vora-bg-sunken)]">
+                    <div aria-hidden="true" className="mt-4 flex h-3 w-full overflow-hidden rounded-full bg-[var(--vora-bg-sunken)]">
                         {total > 0 && used.map((category, index) => (
                             <div
                                 key={category.kind}
@@ -87,7 +88,7 @@ export default function AppStorageBreakdown({ serverId }: AppStorageBreakdownPro
                         ))}
                     </div>
 
-                    <ul className="mt-4 divide-y divide-[var(--vora-border-subtle)] rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)]">
+                    <ul className="mt-4 divide-y divide-[var(--vora-border-subtle)] rounded-md border border-[var(--vora-border-subtle)]">
                         {used.map((category, index) => (
                             <CategoryRow key={category.kind} category={category} total={total} colour={segmentColour(index)} />
                         ))}
@@ -115,7 +116,7 @@ function CategoryRow({ category, total, colour }: { category: AppStorageCategory
     const text = STORAGE_KIND_TEXT[category.kind];
     return (
         <li data-kind={category.kind} className="flex items-start gap-3 px-4 py-3 max-md:flex-wrap max-md:px-3">
-            <span aria-hidden="true" className="mt-1.5 h-3 w-3 shrink-0 rounded-[var(--vora-radius-sm)]" style={{ background: colour }} />
+            <span aria-hidden="true" className="mt-1.5 h-3 w-3 shrink-0 rounded-sm" style={{ background: colour }} />
             <div className="min-w-0 flex-1">
                 <div className="text-sm font-medium text-[var(--vora-text-primary)]">{text.label}</div>
                 <div className="text-xs text-[var(--vora-text-muted)]">{text.detail}</div>

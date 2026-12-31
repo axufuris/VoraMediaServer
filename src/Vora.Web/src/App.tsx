@@ -45,6 +45,7 @@ const AuthorizedDevicesPage = lazyPage(() => import('./pages/Admin/AuthorizedDev
 const AdminProfileClientSettingsPage = lazyPage(() => import('./pages/Admin/ProfileClientSettingsPage'));
 const AdminDashboardPage = lazyPage(() => import('./pages/Admin/DashboardPage'));
 const AdminAppearancePage = lazyPage(() => import('./pages/Admin/AppearancePage'));
+const AdminThemeEditorPage = lazyPage(() => import('./pages/Admin/ThemeEditorPage'));
 const AdminTemplateSchedulesPage = lazyPage(() => import('./pages/Admin/Templates/SchedulesPage'));
 const AdminTemplateEditorPage = lazyPage(() => import('./pages/Admin/Templates/TemplateEditorPage'));
 const AdminHistoryPage = lazyPage(() => import('./pages/Admin/HistoryPage'));
@@ -280,6 +281,7 @@ export default function App() {
                         <Route path="podcasts" element={<AdminPodcastsPage />} />
                         <Route path="music-history" element={<AdminMusicHistoryPage />} />
                         <Route path="appearance" element={<AdminAppearancePage />} />
+                        <Route path="appearance/:themeId" element={<AdminThemeEditorPage />} />
                         <Route path="client-templates" element={<AdminTemplateSchedulesPage />} />
                         <Route path="client-templates/:templateId" element={<AdminTemplateEditorPage />} />
                         <Route path="logs" element={<AdminLogsPage />} />
@@ -320,6 +322,7 @@ export default function App() {
                         <Route path="podcasts" element={<AdminPodcastsPage />} />
                         <Route path="music-history" element={<AdminMusicHistoryPage />} />
                             <Route path="appearance" element={<AdminAppearancePage />} />
+                            <Route path="appearance/:themeId" element={<AdminThemeEditorPage />} />
                             <Route path="client-templates" element={<AdminTemplateSchedulesPage />} />
                             <Route path="client-templates/:templateId" element={<AdminTemplateEditorPage />} />
                             <Route path="logs" element={<AdminLogsPage />} />

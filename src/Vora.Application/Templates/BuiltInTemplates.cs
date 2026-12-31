@@ -50,7 +50,7 @@ public static class BuiltInTemplates
         return files;
     }
 
-    private static void AddMissing(JsonObject owner, string name, JsonObject values)
+    internal static void AddMissing(JsonObject owner, string name, JsonObject values)
     {
         if (owner[name] == null) owner[name] = new JsonObject();
         if (owner[name] is not JsonObject own) return;

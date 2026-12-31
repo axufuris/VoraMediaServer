@@ -9,6 +9,8 @@ import { copyText } from '../../../utils/copyText';
 import { resolveAdminPath } from '../Shell/adminNavData';
 import { initialTemplateId, newAccountsLine } from './accessTemplates';
 import TemplatePicker from './TemplatePicker';
+import Button from '../../Client/Primitives/Button';
+import { SelectField, TextField } from '../../Client/Primitives/Field';
 
 // How new people get an account, and the one thing to do about it, on the page
 // where accounts are managed. The mode used to live only in System Settings and
@@ -111,15 +113,15 @@ export default function SignUpCard({ serverId, templates, templatesPath, onInvit
                     <h2 id="sign-up-heading" className="text-base font-semibold text-[var(--vora-text-primary)]">New user sign-up</h2>
                     <p className="text-sm text-[var(--vora-text-muted)] mt-0.5">How people other than you get an account. You can always add someone yourself with Add user.</p>
                 </div>
-                <select
+                <SelectField
                     aria-label="How people sign up"
                     value={mode ?? ''}
                     disabled={mode === null || savingMode}
                     onChange={e => changeMode(Number(e.target.value))}
-                    className="vora-input max-w-sm cursor-pointer"
+                    className="max-w-sm"
                 >
                     {MODE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </select>
+                </SelectField>
             </div>
 
             {mode === RegistrationModes.Disabled && (
@@ -130,37 +132,37 @@ export default function SignUpCard({ serverId, templates, templatesPath, onInvit
                 <div className="flex flex-wrap items-center gap-3">
                     <p className="text-sm text-[var(--vora-text-secondary)]">Anyone who can reach this server can sign up at</p>
                     <code className="rounded bg-[var(--vora-bg-sunken)] px-2 py-1 text-sm text-[var(--vora-text-primary)]">{signUpLink}</code>
-                    <button type="button" onClick={copyLink} className="vora-button-secondary text-xs">{copied ? 'Copied' : 'Copy link'}</button>
+                    <Button type="button" onClick={copyLink} size="xs">{copied ? 'Copied' : 'Copy link'}</Button>
                 </div>
             )}
 
             {mode === RegistrationModes.InvitePin && (
                 pin ? (
-                    <div className="p-5 border-2 border-dashed border-[var(--vora-accent-500)] bg-[var(--vora-accent-soft)] rounded-[var(--vora-radius-lg)] text-center max-w-md">
+                    <div className="p-5 border-2 border-dashed border-[var(--vora-accent-500)] bg-[var(--vora-accent-soft)] rounded-[var(--vora-shape-panel)] text-center max-w-md">
                         <p className="text-xs uppercase tracking-widest font-semibold text-[var(--vora-accent-text)] mb-2">Expires in 30 minutes</p>
                         <p className="text-5xl font-bold tracking-[0.4em] text-[var(--vora-accent-active)] mb-3 font-mono">{pin}</p>
-                        <button type="button" onClick={() => setPin(null)} className="text-xs font-semibold text-[var(--vora-accent-text)] hover:text-[var(--vora-accent-active)] cursor-pointer">Clear</button>
+                        <Button type="button" onClick={() => setPin(null)} variant="link" size="xs">Clear</Button>
                     </div>
                 ) : (
                     <div className="flex flex-wrap items-center gap-3">
                         <p className="text-sm text-[var(--vora-text-secondary)]">People sign up with a 4-digit PIN from you.</p>
-                        <button type="button" onClick={generatePin} className="vora-button-secondary">Generate PIN</button>
+                        <Button type="button" onClick={generatePin}>Generate PIN</Button>
                     </div>
                 )
             )}
 
             {mode === RegistrationModes.InvitationOnly && (
                 <form onSubmit={sendInvitation} className="flex flex-wrap items-end gap-3">
-                    <input
+                    <TextField
                         type="email"
                         value={inviteEmail}
                         onChange={e => setInviteEmail(e.target.value)}
                         placeholder="Their email address"
                         aria-label="Email address to invite"
-                        className="vora-input min-w-0 flex-1 max-w-sm"
+                        className="min-w-0 flex-1 max-w-sm"
                     />
                     <TemplatePicker id="sign-up-invite-template" templates={templates} value={templateId} onChange={setPickedTemplateId} className="w-56 max-md:w-full" />
-                    <button type="submit" disabled={!inviteEmail.trim()} className="vora-button-secondary disabled:opacity-50">Send invitation</button>
+                    <Button type="submit" disabled={!inviteEmail.trim()}>Send invitation</Button>
                 </form>
             )}
 

@@ -9,6 +9,7 @@ import AccessFields from './Users/AccessFields';
 import { grantOf } from './Users/accessTemplates';
 import AccountApprovalRules from './Requests/AccountApprovalRules';
 import { requestApprovalService, type RequestApprovalRules, type RequestApprovalSettings } from '../../api/Discovery/requestApprovalService';
+import Button from '../Client/Primitives/Button';
 
 interface UserAccessModalProps {
     user: UserVM;
@@ -76,7 +77,7 @@ export default function UserAccessModal({ user, libraries, iptvPlaylists, templa
             <div className="border-b border-[var(--vora-border-subtle)] mb-4" />
 
             {templateName && (
-                <p role="note" className="mb-5 -mt-1 text-sm text-[var(--vora-text-secondary)] bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-radius-md)] px-3 py-2">
+                <p role="note" className="mb-5 -mt-1 text-sm text-[var(--vora-text-secondary)] bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded-md px-3 py-2">
                     This account follows the <strong className="text-[var(--vora-text-primary)]">{templateName}</strong> template. Saving here gives it access of its own: later changes to the template won't reach it.
                 </p>
             )}
@@ -97,9 +98,9 @@ export default function UserAccessModal({ user, libraries, iptvPlaylists, templa
                 </div>
 
                 <div className="pt-4">
-                    <button type="submit" disabled={isSaving} className="vora-button-primary w-full">
+                    <Button type="submit" disabled={isSaving} variant="primary" className="w-full">
                         {isSaving ? 'Saving…' : 'Save access levels'}
-                    </button>
+                    </Button>
                 </div>
             </form>
         </Modal>

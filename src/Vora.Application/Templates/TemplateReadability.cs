@@ -18,6 +18,10 @@ public static class TemplateReadability
         ("style.buttons.highlightText", "style.buttons.highlight", "text on a highlighted button"),
         ("style.tabs.text", "style.tabs.fill", "the open tab's text"),
         ("style.tabs.highlightText", "style.tabs.highlight", "text on a highlighted tab"),
+        ("style.fields.text", "style.fields.fill", "text in a field"),
+        ("style.sidebar.text", "style.sidebar.fill", "the menu's text"),
+        ("style.sidebar.openText", "style.sidebar.openFill", "the open page's name in the menu"),
+        ("style.topBar.text", "style.topBar.fill", "the top bar's text"),
         ("style.banner.text", "style.banner.fill", "the banner's message"),
     ];
 

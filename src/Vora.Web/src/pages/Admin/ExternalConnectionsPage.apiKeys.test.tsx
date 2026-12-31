@@ -133,9 +133,9 @@ describe('ExternalConnectionsPage, API Keys tab', () => {
         renderTab();
 
         for (const name of ['Request Servers', 'Incoming Webhooks', 'Outgoing Webhooks', 'API Keys']) {
-            expect(screen.getByRole('button', { name })).toBeInTheDocument();
+            expect(screen.getByRole('tab', { name })).toBeInTheDocument();
         }
-        expect(screen.getByRole('button', { name: 'API Keys' }).className).toContain('border-[var(--vora-accent-500)]');
+        expect(screen.getByRole('tab', { name: 'API Keys' })).toHaveAttribute('aria-selected', 'true');
         expect(await screen.findByRole('listitem', { name: 'Home Assistant' })).toBeInTheDocument();
     });
 
@@ -458,9 +458,8 @@ describe('ExternalConnectionsPage, API Keys tab', () => {
 
         const row = within(await screen.findByRole('listitem', { name: 'Home Assistant' }));
         for (const button of [row.getByRole('button', { name: 'Edit Home Assistant' }), row.getByRole('button', { name: 'Replace Home Assistant' }), row.getByRole('button', { name: 'Delete Home Assistant' })]) {
-            expect(button.className).toContain('focus-visible:bg-[var(--vora-accent-500)]!');
-            expect(button.className).toContain('focus-visible:outline-none!');
+            expect(button.className).toContain('vora-focus-fill');
         }
-        expect(screen.getByRole('button', { name: 'API Keys' }).className).toContain('focus-visible:bg-[var(--vora-accent-500)]!');
+        expect(screen.getByRole('tab', { name: 'API Keys' }).className).toContain('vora-focus-fill');
     });
 });

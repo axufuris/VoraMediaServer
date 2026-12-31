@@ -137,7 +137,7 @@ describe('AuthorizedDevicesPage', () => {
         it('puts each device under the account that used it last, in name order', async () => {
             renderPage();
 
-            fireEvent.click(await screen.findByRole('button', { name: 'By user' }));
+            fireEvent.click(await screen.findByRole('radio', { name: 'By user' }));
 
             const groups = screen.getAllByRole('region');
             expect(groups.map(group => group.getAttribute('aria-label'))).toEqual(['Alex', 'Sam', 'Anonymous']);
@@ -149,7 +149,7 @@ describe('AuthorizedDevicesPage', () => {
 
         it('folds one account away and back', async () => {
             renderPage();
-            fireEvent.click(await screen.findByRole('button', { name: 'By user' }));
+            fireEvent.click(await screen.findByRole('radio', { name: 'By user' }));
 
             const header = within(screen.getByRole('region', { name: 'Sam' })).getByRole('button', { expanded: true });
             fireEvent.click(header);
@@ -162,7 +162,7 @@ describe('AuthorizedDevicesPage', () => {
 
         it('applies the filters to the groups and drops the ones left empty', async () => {
             renderPage();
-            fireEvent.click(await screen.findByRole('button', { name: 'By user' }));
+            fireEvent.click(await screen.findByRole('radio', { name: 'By user' }));
 
             fireEvent.change(screen.getByLabelText('Device'), { target: { value: 'pixel' } });
 
@@ -171,12 +171,12 @@ describe('AuthorizedDevicesPage', () => {
 
         it('remembers the layout for next time', async () => {
             const first = renderPage();
-            fireEvent.click(await screen.findByRole('button', { name: 'By user' }));
+            fireEvent.click(await screen.findByRole('radio', { name: 'By user' }));
             first.unmount();
 
             renderPage();
 
-            expect(await screen.findByRole('button', { name: 'By user' })).toHaveAttribute('aria-pressed', 'true');
+            expect(await screen.findByRole('radio', { name: 'By user' })).toHaveAttribute('aria-checked', 'true');
             expect(screen.getAllByRole('region')).toHaveLength(3);
         });
     });

@@ -2,11 +2,8 @@ import { createContext, useContext } from 'react';
 import type { ThemeManifest } from './types';
 
 export interface ThemeContextValue {
-    builtInThemes: ThemeManifest[];
     active: ThemeManifest;
-    isLoading: boolean;
-    isSwitching: boolean;
-    setActive: (id: string) => Promise<boolean>;
+    setActive: (id: string, revision?: string | null) => Promise<boolean>;
 }
 
 export const ThemeContext = createContext<ThemeContextValue | null>(null);

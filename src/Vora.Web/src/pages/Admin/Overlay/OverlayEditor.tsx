@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import Radio from '../../../components/Admin/Primitives/Radio';
 import { Rnd } from 'react-rnd';
 import { useParams } from 'react-router-dom';
 import { overlayService } from '../../../api/Streaming/overlayService';
@@ -8,6 +9,11 @@ import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '../../../components/Common/Modal';
 import { CornerChip, PosterCorner, UnplayedCountBadge, WatchedBadge } from '../../../components/Client/Primitives/WatchedBadge';
 import FieldLabel from '../../../components/Admin/Primitives/FieldLabel';
+import Button from '../../../components/Client/Primitives/Button';
+import IconButton from '../../../components/Client/Primitives/IconButton';
+import { SelectField } from '../../../components/Client/Primitives/Field';
+import Checkbox from '../../../components/Admin/Primitives/Checkbox';
+import Segmented from '../../../components/Admin/Primitives/Segmented';
 
 type MediaType = 'Movie' | 'Season' | 'TvShow' | 'Episode';
 type BadgeType = 'resolution' | 'content_rating' | 'audio_codec' | 'stinger' | 'edition' | 'multi_audio' | 'composite_ratings' | 'critic_rating';
@@ -528,20 +534,19 @@ export default function OverlayEditor() {
                 <div className="w-full lg:w-80 shrink-0 vora-card p-5 lg:overflow-y-auto flex flex-col">
                     <div className="mb-6">
                         <FieldLabel info="Which kind of artwork you are designing. Each kind has its own layout, so a badge you place on movie posters doesn't appear on episodes.">Target Canvas</FieldLabel>
-                        <select
+                        <SelectField
                             value={mediaType}
                             onChange={(e) => {
                                 const next = e.target.value as MediaType;
                                 setMediaType(next);
                                 setMockUI(defaultMock(next));
                             }}
-                            className="vora-input cursor-pointer"
                         >
                             <option value="Movie">Movie Poster (2:3)</option>
                             <option value="TvShow">TV Show Poster (2:3)</option>
                             <option value="Season">Season Poster (2:3)</option>
                             <option value="Episode">Episode Thumbnail (16:9)</option>
-                        </select>
+                        </SelectField>
                     </div>
 
                     <div className="mb-6">
@@ -555,25 +560,25 @@ export default function OverlayEditor() {
                                               type === 'multi_audio' ? 'Multi-Audio' : 'Stinger Tag';
                                 const disabled = hasElement(type);
                                 return (
-                                    <button
+                                    <Button
                                         key={type}
                                         type="button"
                                         onClick={() => addElement(type)}
                                         disabled={disabled}
-                                        className={`w-full py-1.5 text-xs font-semibold rounded-[var(--vora-radius-md)] transition-colors ${disabled ? 'bg-[var(--vora-bg-sunken)] text-[var(--vora-text-disabled)] cursor-not-allowed' : 'bg-[var(--vora-bg-sunken)] text-[var(--vora-text-primary)] hover:bg-[var(--vora-border-strong)] cursor-pointer'}`}
+                                        size="xs" className="w-full"
                                     >
                                         {label}
-                                    </button>
+                                    </Button>
                                 );
                             })}
-                            <button
+                            <Button
                                 type="button"
                                 onClick={() => addElement('composite_ratings')}
                                 disabled={hasElement('composite_ratings')}
-                                className={`col-span-2 py-2 text-xs font-bold rounded-[var(--vora-radius-md)] mt-1 transition-colors ${hasElement('composite_ratings') ? 'bg-[var(--vora-bg-sunken)] text-[var(--vora-text-disabled)] cursor-not-allowed' : 'bg-[var(--vora-accent-soft)] border border-[var(--vora-accent-500)]/40 hover:bg-[var(--vora-accent-soft-hover)] text-[var(--vora-accent-text)] cursor-pointer'}`}
+                                size="xs" className="col-span-2 mt-1"
                             >
                                 + Add Ratings Cluster
-                            </button>
+                            </Button>
                         </div>
                     </div>
 
@@ -582,12 +587,12 @@ export default function OverlayEditor() {
                             <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-accent-text)] mb-3">Active Layers</label>
                             <div className="space-y-2">
                                 {elements.map((el, idx) => (
-                                    <div key={el.id} className="bg-[var(--vora-bg-sunken)] p-3 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] flex flex-col gap-2">
+                                    <div key={el.id} className="bg-[var(--vora-bg-sunken)] p-3 rounded-md border border-[var(--vora-border-subtle)] flex flex-col gap-2">
                                         <div className="flex justify-between items-center">
                                             <span className="text-xs font-semibold uppercase text-[var(--vora-text-secondary)]">Layer {idx + 1}: {el.type.replace('_', ' ')}</span>
-                                            <button type="button" onClick={() => removeElement(el.id)} className="text-[var(--vora-text-muted)] hover:text-[var(--vora-danger-500)] cursor-pointer">
+                                            <IconButton type="button" onClick={() => removeElement(el.id)} shape="square" data-tone="danger" className="h-6 w-6">
                                                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
-                                            </button>
+                                            </IconButton>
                                         </div>
 
                                         {el.type === 'composite_ratings' ? (
@@ -612,10 +617,10 @@ export default function OverlayEditor() {
                                                 {COMPOSITE_SLOTS.map((slotLabel, slot) => (
                                                     <label key={slotLabel} className="flex flex-col gap-2">
                                                         <span className="text-[10px] text-[var(--vora-text-muted)] uppercase">{slotLabel}</span>
-                                                        <select value={compositeImages(el)[slot] ?? ''} onChange={(e) => updateCompositePreview(el.id, slot, e.target.value)} className="vora-input !py-1 text-xs">
+                                                        <SelectField value={compositeImages(el)[slot] ?? ''} onChange={(e) => updateCompositePreview(el.id, slot, e.target.value)} fieldSize="sm">
                                                             <option value="">None</option>
                                                             {PREVIEW_OPTIONS['critic_rating'].map(opt => <option key={opt.path} value={opt.path}>{opt.label}</option>)}
-                                                        </select>
+                                                        </SelectField>
                                                     </label>
                                                 ))}
                                             </div>
@@ -624,9 +629,9 @@ export default function OverlayEditor() {
                                                 {el.type === 'multi_audio' && (
                                                     <p id={`multi-audio-hint-${el.id}`} className="m-0 text-xs leading-snug text-[var(--vora-text-muted)]">{MULTI_AUDIO_HINT[mediaType]}</p>
                                                 )}
-                                                <select value={el.previewImage || ''} onChange={(e) => updateElementPreview(el.id, e.target.value)} aria-describedby={el.type === 'multi_audio' ? `multi-audio-hint-${el.id}` : undefined} className="vora-input !py-1 text-xs">
+                                                <SelectField value={el.previewImage || ''} onChange={(e) => updateElementPreview(el.id, e.target.value)} aria-describedby={el.type === 'multi_audio' ? `multi-audio-hint-${el.id}` : undefined} fieldSize="sm">
                                                     {PREVIEW_OPTIONS[el.type].map(opt => <option key={opt.path} value={opt.path}>{opt.label}</option>)}
-                                                </select>
+                                                </SelectField>
                                             </>
                                         )}
                                     </div>
@@ -640,11 +645,9 @@ export default function OverlayEditor() {
                         <div className="space-y-2">
                             {(['none', 'watched', 'unplayed'] as MockType[]).map(option => (
                                 <label key={option} className="flex items-center gap-3 cursor-pointer group select-none">
-                                    <input
-                                        type="radio"
+                                    <Radio
                                         checked={mockUI === option}
                                         onChange={() => setMockUI(option)}
-                                        className="w-4 h-4 accent-[var(--vora-accent-500)]"
                                     />
                                     <span className="text-sm text-[var(--vora-text-primary)] group-hover:text-[var(--vora-text-secondary)] transition-colors">
                                         {option === 'none' ? 'Clean Poster' : option === 'watched' ? 'Watched Checkmark' : 'Unplayed Count'}
@@ -655,22 +658,10 @@ export default function OverlayEditor() {
                     </div>
                 </div>
 
-                <div className="flex-1 flex flex-col items-center justify-center relative bg-[var(--vora-bg-sunken)] rounded-[var(--vora-radius-lg)] border border-[var(--vora-border-subtle)] p-6 lg:min-h-0">
+                <div className="flex-1 flex flex-col items-center justify-center relative bg-[var(--vora-bg-sunken)] rounded-[var(--vora-shape-panel)] border border-[var(--vora-border-subtle)] p-6 lg:min-h-0">
 
                 <div className="mb-4 flex shrink-0 flex-col items-center gap-1.5">
-                    <div role="group" aria-label="Preview size" className="flex overflow-hidden rounded-[var(--vora-radius-md)] border border-[var(--vora-border-strong)]">
-                        {PREVIEW_SIZES.map(size => (
-                            <button
-                                key={size.value}
-                                type="button"
-                                aria-pressed={previewSize === size.value}
-                                onClick={() => setPreviewSize(size.value)}
-                                className={`cursor-pointer border-r border-[var(--vora-border-strong)] px-3 py-1.5 text-xs font-semibold transition-colors last:border-r-0 ${previewSize === size.value ? 'bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]' : 'bg-[var(--vora-bg-surface)] text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-sunken)]'}`}
-                            >
-                                {size.label}
-                            </button>
-                        ))}
-                    </div>
+                    <Segmented label="Preview size" value={previewSize} onSelect={setPreviewSize} options={PREVIEW_SIZES} />
                     <p className="m-0 text-xs text-[var(--vora-text-muted)]">{preview.detail}</p>
                 </div>
 
@@ -786,22 +777,22 @@ export default function OverlayEditor() {
                 </div>
 
                     <div className="mt-4 shrink-0 z-10 flex gap-3">
-                        <button type="button" onClick={handleSave} className="vora-button-primary px-8">
+                        <Button type="button" onClick={handleSave} variant="primary">
                             Save Template
-                        </button>
+                        </Button>
                         {isPortrait && elements.length > 0 && (
-                            <button type="button" onClick={openCopy} className="vora-button-secondary">
+                            <Button type="button" onClick={openCopy}>
                                 Copy layout…
-                            </button>
+                            </Button>
                         )}
                         {activeTemplateId && (
-                            <button
+                            <Button
                                 type="button"
                                 onClick={handleDelete}
-                                className="px-8 py-2 rounded-[var(--vora-radius-md)] text-sm font-semibold text-[var(--vora-danger-text)] bg-[var(--vora-danger-soft)] hover:bg-[var(--vora-danger-500)] hover:text-[var(--vora-text-primary)] transition-colors cursor-pointer"
+                                variant="danger-soft"
                             >
                                 Delete & Revert
-                            </button>
+                            </Button>
                         )}
                     </div>
                 </div>
@@ -821,11 +812,9 @@ export default function OverlayEditor() {
                         <legend className="mb-3 block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">Copy to</legend>
                         {copyCandidates.map(canvas => (
                             <label key={canvas.value} className="flex cursor-pointer items-center gap-3 select-none">
-                                <input
-                                    type="checkbox"
+                                <Checkbox
                                     checked={copyTargets?.includes(canvas.value) ?? false}
                                     onChange={() => toggleCopyTarget(canvas.value)}
-                                    className="h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]"
                                 />
                                 <span className="text-sm text-[var(--vora-text-primary)]">{canvas.label}</span>
                             </label>
@@ -834,12 +823,12 @@ export default function OverlayEditor() {
                 </ModalBody>
                 <ModalFooter surface="light">
                     <div className="flex justify-end gap-2">
-                        <button type="button" onClick={() => setCopyTargets(null)} disabled={copying} className="vora-button-secondary">
+                        <Button type="button" onClick={() => setCopyTargets(null)} disabled={copying}>
                             Cancel
-                        </button>
-                        <button type="button" onClick={() => { void handleCopy(); }} disabled={copying || !copyTargets || copyTargets.length === 0} className="vora-button-primary px-6">
+                        </Button>
+                        <Button type="button" onClick={() => { void handleCopy(); }} disabled={copying || !copyTargets || copyTargets.length === 0} variant="primary">
                             {copying ? 'Copying…' : 'Copy layout'}
-                        </button>
+                        </Button>
                     </div>
                 </ModalFooter>
             </Modal>

@@ -1,12 +1,16 @@
 import { useState } from 'react';
 import { Modal, ModalHeader } from '../../Common/Modal';
-import { ChoiceCard, CheckRow, FieldLabel, Hint, RecommendedBadge, SwitchRow } from '../../../pages/Admin/SetupGuide/SetupParts';
+import { CheckRow, FieldLabel, Hint, RecommendedBadge } from '../../../pages/Admin/SetupGuide/SetupParts';
+import ChoiceCard from '../Primitives/ChoiceCard';
+import SwitchRow from '../Primitives/SwitchRow';
 import type { AuthProviderAdmin, LinkByEmailPolicy, NewUserPolicy, SaveAuthProvider } from '../../../api/Auth/signInProvidersAdminService';
 import { resolveReason } from '../../../utils/apiError';
 import { copyText } from '../../../utils/copyText';
 import { blankDraft, draftFromProvider, redirectUriFor, toSaveRequest, validateDraft, type ProviderDraft } from './providerDraft';
 import type { ProviderPreset } from './providerPresets';
 import LdapProviderFields from './LdapProviderFields';
+import Button from '../../Client/Primitives/Button';
+import { TextField } from '../../Client/Primitives/Field';
 
 interface ProviderEditorModalProps {
     provider: AuthProviderAdmin | null;
@@ -103,15 +107,15 @@ export default function ProviderEditorModal({ provider, preset, effectiveBaseUrl
             <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
                 <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-6 max-md:p-4">
                     {preset && !provider && (
-                        <p className="rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-3 text-sm text-[var(--vora-text-secondary)]">{preset.steps}</p>
+                        <p className="rounded-md border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-3 text-sm text-[var(--vora-text-secondary)]">{preset.steps}</p>
                     )}
 
                     {!isLdap && (
                     <section className="space-y-2">
                         <FieldLabel htmlFor="provider-redirect">Redirect address to register at the provider</FieldLabel>
                         <div className="flex gap-2">
-                            <input id="provider-redirect" readOnly value={redirectUri} className="vora-input w-full font-mono text-sm" onFocus={e => e.currentTarget.select()} />
-                            <button type="button" onClick={copyRedirect} className="vora-button-secondary shrink-0">{copied ? 'Copied' : 'Copy'}</button>
+                            <TextField id="provider-redirect" readOnly value={redirectUri} className="font-mono" onFocus={e => e.currentTarget.select()} />
+                            <Button type="button" onClick={copyRedirect} className="shrink-0">{copied ? 'Copied' : 'Copy'}</Button>
                         </div>
                         <Hint>It has to match what the provider has character for character. If Vora sits behind a reverse proxy, set the public address on the previous page first.</Hint>
                     </section>
@@ -120,12 +124,12 @@ export default function ProviderEditorModal({ provider, preset, effectiveBaseUrl
                     <section className="grid gap-4 md:grid-cols-2">
                         <div>
                             <FieldLabel htmlFor="provider-name">{isLdap ? 'Name' : 'Button name'}</FieldLabel>
-                            <input id="provider-name" value={draft.displayName} onChange={e => set('displayName', e.target.value)} maxLength={64} className="vora-input w-full" placeholder={isLdap ? 'e.g. Company directory' : 'e.g. Authentik'} />
+                            <TextField id="provider-name" value={draft.displayName} onChange={e => set('displayName', e.target.value)} maxLength={64} placeholder={isLdap ? 'e.g. Company directory' : 'e.g. Authentik'} />
                             <Hint>{isLdap ? 'Shown when someone is asked to link their account, such as "Link Company directory". Directory sign-in has no button: people use the email or username box.' : 'Shown on the sign-in page as "Continue with …".'}</Hint>
                         </div>
                         <div>
                             <FieldLabel htmlFor="provider-slug">Address name</FieldLabel>
-                            <input id="provider-slug" value={draft.slug} onChange={e => set('slug', e.target.value.toLowerCase())} maxLength={64} className="vora-input w-full font-mono" placeholder={isLdap ? 'directory' : 'authentik'} />
+                            <TextField id="provider-slug" value={draft.slug} onChange={e => set('slug', e.target.value.toLowerCase())} maxLength={64} className="font-mono" placeholder={isLdap ? 'directory' : 'authentik'} />
                             <Hint>{isLdap ? 'A short id for this directory. Lower-case letters, digits and hyphens.' : 'Part of the redirect address. Lower-case letters, digits and hyphens. Changing it changes the address you registered.'}</Hint>
                         </div>
                     </section>
@@ -136,21 +140,21 @@ export default function ProviderEditorModal({ provider, preset, effectiveBaseUrl
                     <section className="grid gap-4 md:grid-cols-2">
                         <div className="md:col-span-2">
                             <FieldLabel htmlFor="provider-issuer">Issuer address</FieldLabel>
-                            <input id="provider-issuer" value={draft.issuer} onChange={e => set('issuer', e.target.value)} className="vora-input w-full font-mono" placeholder="https://auth.example.com/application/o/vora/" />
+                            <TextField id="provider-issuer" value={draft.issuer} onChange={e => set('issuer', e.target.value)} className="font-mono" placeholder="https://auth.example.com/application/o/vora/" />
                             <Hint>The provider's OpenID Connect issuer. Vora reads its settings from this address plus <code>/.well-known/openid-configuration</code>.</Hint>
                         </div>
                         <div>
                             <FieldLabel htmlFor="provider-client-id">Client id</FieldLabel>
-                            <input id="provider-client-id" value={draft.clientId} onChange={e => set('clientId', e.target.value)} className="vora-input w-full font-mono" autoComplete="off" />
+                            <TextField id="provider-client-id" value={draft.clientId} onChange={e => set('clientId', e.target.value)} className="font-mono" autoComplete="off" />
                         </div>
                         <div>
                             <FieldLabel htmlFor="provider-client-secret">Client secret</FieldLabel>
-                            <input
+                            <TextField
                                 id="provider-client-secret"
                                 type="password"
                                 value={draft.clientSecret}
                                 onChange={e => set('clientSecret', e.target.value)}
-                                className="vora-input w-full font-mono"
+                                className="font-mono"
                                 autoComplete="new-password"
                                 placeholder={provider?.hasSecret ? 'A secret is saved. Type to replace it.' : ''}
                             />
@@ -165,7 +169,7 @@ export default function ProviderEditorModal({ provider, preset, effectiveBaseUrl
                         </div>
                         <div className="md:col-span-2">
                             <FieldLabel htmlFor="provider-scopes">Scopes</FieldLabel>
-                            <input id="provider-scopes" value={draft.scopes} onChange={e => set('scopes', e.target.value)} className="vora-input w-full font-mono" />
+                            <TextField id="provider-scopes" value={draft.scopes} onChange={e => set('scopes', e.target.value)} className="font-mono" />
                             <Hint>Must include <code>openid</code>. Add <code>groups</code> if you limit sign-in by group.</Hint>
                         </div>
                     </section>
@@ -186,7 +190,7 @@ export default function ProviderEditorModal({ provider, preset, effectiveBaseUrl
                             ))}
                         </div>
                         {draft.newUserPolicy === 'IdpDecides' && (
-                            <p role="note" className="rounded-[var(--vora-radius-md)] border border-[var(--vora-warning-500)] bg-[var(--vora-warning-soft)] p-3 text-sm text-[var(--vora-warning-text)]">
+                            <p role="note" className="rounded-md border border-[var(--vora-warning-500)] bg-[var(--vora-warning-soft)] p-3 text-sm text-[var(--vora-warning-text)]">
                                 With this choice anyone the {isLdap ? 'directory accepts' : 'provider signs in'} can create an account on this server, even when sign-ups are closed. Limit it with an email domain or a required group below.
                             </p>
                         )}
@@ -214,12 +218,12 @@ export default function ProviderEditorModal({ provider, preset, effectiveBaseUrl
                     <section className="grid gap-4 md:grid-cols-2">
                         <div>
                             <FieldLabel htmlFor="provider-domains">Allowed email domains (optional)</FieldLabel>
-                            <input id="provider-domains" value={draft.allowedEmailDomains} onChange={e => set('allowedEmailDomains', e.target.value)} className="vora-input w-full" placeholder="example.com, example.org" />
+                            <TextField id="provider-domains" value={draft.allowedEmailDomains} onChange={e => set('allowedEmailDomains', e.target.value)} placeholder="example.com, example.org" />
                             <Hint>When set, only people whose email ends in one of these can sign in, linked accounts included.</Hint>
                         </div>
                         <div>
                             <FieldLabel htmlFor="provider-required-group">Required group (optional)</FieldLabel>
-                            <input id="provider-required-group" value={draft.requiredGroup} onChange={e => set('requiredGroup', e.target.value)} className="vora-input w-full" placeholder="vora-users" />
+                            <TextField id="provider-required-group" value={draft.requiredGroup} onChange={e => set('requiredGroup', e.target.value)} placeholder="vora-users" />
                             <Hint>{isLdap
                                 ? 'When set, only members of this group can sign in. Give the group\'s name or its full distinguished name.'
                                 : 'When set, only members of this group can sign in. The provider has to send groups in the token.'}</Hint>
@@ -235,7 +239,7 @@ export default function ProviderEditorModal({ provider, preset, effectiveBaseUrl
                             {draft.adminGroupOn && (
                                 <div>
                                     <FieldLabel htmlFor="provider-admin-group">Administrator group</FieldLabel>
-                                    <input id="provider-admin-group" value={draft.adminGroup} onChange={e => set('adminGroup', e.target.value)} className="vora-input w-full" placeholder="vora-admins" />
+                                    <TextField id="provider-admin-group" value={draft.adminGroup} onChange={e => set('adminGroup', e.target.value)} placeholder="vora-admins" />
                                 </div>
                             )}
                         </div>
@@ -243,26 +247,26 @@ export default function ProviderEditorModal({ provider, preset, effectiveBaseUrl
 
                     {!isLdap && (
                     <section className="space-y-3">
-                        <button type="button" onClick={() => setShowClaims(v => !v)} aria-expanded={showClaims} className="cursor-pointer text-sm font-semibold text-[var(--vora-accent-text)] hover:underline">
+                        <Button type="button" onClick={() => setShowClaims(v => !v)} aria-expanded={showClaims} variant="link">
                             {showClaims ? 'Hide advanced settings' : 'Show advanced settings'}
-                        </button>
+                        </Button>
                         {showClaims && (
                             <div className="grid gap-4 md:grid-cols-3">
                                 <div>
                                     <FieldLabel htmlFor="provider-email-claim">Email claim</FieldLabel>
-                                    <input id="provider-email-claim" value={draft.emailClaim} onChange={e => set('emailClaim', e.target.value)} className="vora-input w-full font-mono" />
+                                    <TextField id="provider-email-claim" value={draft.emailClaim} onChange={e => set('emailClaim', e.target.value)} className="font-mono" />
                                 </div>
                                 <div>
                                     <FieldLabel htmlFor="provider-name-claim">Name claim</FieldLabel>
-                                    <input id="provider-name-claim" value={draft.nameClaim} onChange={e => set('nameClaim', e.target.value)} className="vora-input w-full font-mono" />
+                                    <TextField id="provider-name-claim" value={draft.nameClaim} onChange={e => set('nameClaim', e.target.value)} className="font-mono" />
                                 </div>
                                 <div>
                                     <FieldLabel htmlFor="provider-groups-claim">Groups claim</FieldLabel>
-                                    <input id="provider-groups-claim" value={draft.groupsClaim} onChange={e => set('groupsClaim', e.target.value)} className="vora-input w-full font-mono" />
+                                    <TextField id="provider-groups-claim" value={draft.groupsClaim} onChange={e => set('groupsClaim', e.target.value)} className="font-mono" />
                                 </div>
                                 <div className="md:col-span-3">
                                     <FieldLabel htmlFor="provider-icon">Button icon address (optional)</FieldLabel>
-                                    <input id="provider-icon" value={draft.iconUrl} onChange={e => set('iconUrl', e.target.value)} className="vora-input w-full" placeholder="https://example.com/logo.svg" />
+                                    <TextField id="provider-icon" value={draft.iconUrl} onChange={e => set('iconUrl', e.target.value)} placeholder="https://example.com/logo.svg" />
                                 </div>
                             </div>
                         )}
@@ -284,8 +288,8 @@ export default function ProviderEditorModal({ provider, preset, effectiveBaseUrl
                     {error && <p role="alert" className="text-sm text-[var(--vora-danger-text)]">{error}</p>}
                 </div>
                 <div className="flex justify-end gap-2 border-t border-[var(--vora-border-subtle)] p-4">
-                    <button type="button" onClick={onClose} className="vora-button-secondary">Cancel</button>
-                    <button type="submit" disabled={saving} className="vora-button-primary disabled:opacity-50">{saving ? 'Saving…' : 'Save provider'}</button>
+                    <Button type="button" onClick={onClose}>Cancel</Button>
+                    <Button type="submit" disabled={saving} variant="primary">{saving ? 'Saving…' : 'Save provider'}</Button>
                 </div>
             </form>
         </Modal>

@@ -11,6 +11,8 @@ import PageHeader from '../../components/Admin/Primitives/PageHeader';
 import StatCard from '../../components/Admin/Primitives/StatCard';
 import ListCard from '../../components/Admin/Primitives/ListCard';
 import { formatTime, parseServerDate } from '../../utils/serverTime';
+import Button from '../../components/Client/Primitives/Button';
+import { SelectField, TextField } from '../../components/Client/Primitives/Field';
 
 interface ProfileOption {
     id: string;
@@ -144,14 +146,13 @@ export default function MusicHistoryPage() {
                 title="Music History"
                 description="Listening sessions, top tracks, and per-profile play counts."
                 actions={
-                    <button
+                    <Button
                         type="button"
                         onClick={() => setRefreshTick(t => t + 1)}
-                        className="vora-button-secondary flex items-center gap-2"
                     >
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
                         Refresh
-                    </button>
+                    </Button>
                 }
             />
 
@@ -266,56 +267,55 @@ export default function MusicHistoryPage() {
                 <div className="vora-card p-4 flex flex-wrap items-end gap-3">
                     <div className="flex flex-col">
                         <label className="text-[10px] font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1">Profile</label>
-                        <select
+                        <SelectField
                             value={profileFilter}
                             onChange={(e) => { setProfileFilter(e.target.value); setPage(1); }}
-                            className="vora-input !w-auto min-w-[160px]"
+                            className="w-auto min-w-[160px]"
                         >
                             <option value="">All profiles</option>
                             {profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                        </select>
+                        </SelectField>
                     </div>
                     <div className="flex flex-col">
                         <label className="text-[10px] font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1">From</label>
-                        <input
+                        <TextField
                             type="date"
                             value={fromDate}
                             onChange={(e) => { setFromDate(e.target.value); setPage(1); }}
-                            className="vora-input !w-auto"
+                            className="w-auto"
                         />
                     </div>
                     <div className="flex flex-col">
                         <label className="text-[10px] font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1">To</label>
-                        <input
+                        <TextField
                             type="date"
                             value={toDate}
                             onChange={(e) => { setToDate(e.target.value); setPage(1); }}
-                            className="vora-input !w-auto"
+                            className="w-auto"
                         />
                     </div>
                     <div className="flex flex-col flex-1 min-w-[200px]">
                         <label className="text-[10px] font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1">Search</label>
-                        <input
+                        <TextField
                             type="text"
                             value={search}
                             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                            className="vora-input"
                             placeholder="Track, artist, album, profile…"
                         />
                     </div>
-                    <button type="button" onClick={clearFilters} className="vora-button-secondary">Clear</button>
+                    <Button type="button" onClick={clearFilters}>Clear</Button>
                 </div>
 
                 <div className="flex justify-between items-center text-xs text-[var(--vora-text-muted)]">
                     <div className="flex items-center gap-2">
                         <span>Show</span>
-                        <select
+                        <SelectField
                             value={pageSize}
                             onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
-                            className="vora-input !w-auto !py-1"
+                            fieldSize="sm" className="w-auto"
                         >
                             {PAGE_SIZES.map(s => <option key={s} value={s}>{s}</option>)}
-                        </select>
+                        </SelectField>
                         <span>entries per page</span>
                     </div>
                     <span>
@@ -377,23 +377,23 @@ export default function MusicHistoryPage() {
 
                 {totalPages > 1 && (
                     <div className="flex justify-center items-center gap-2">
-                        <button
+                        <Button
                             type="button"
                             disabled={page <= 1}
                             onClick={() => setPage(p => Math.max(1, p - 1))}
-                            className="vora-button-secondary text-xs disabled:opacity-40"
+                            size="xs"
                         >
                             Previous
-                        </button>
+                        </Button>
                         <span className="text-xs text-[var(--vora-text-muted)] px-3 tabular-nums">Page {page} of {totalPages}</span>
-                        <button
+                        <Button
                             type="button"
                             disabled={page >= totalPages}
                             onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                            className="vora-button-secondary text-xs disabled:opacity-40"
+                            size="xs"
                         >
                             Next
-                        </button>
+                        </Button>
                     </div>
                 )}
             </div>

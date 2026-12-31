@@ -15,13 +15,15 @@ import StatusDot from '../../components/Admin/Primitives/StatusDot';
 import EmptyState from '../../components/Admin/Primitives/EmptyState';
 import { Modal } from '../../components/Common/Modal';
 import AppStorageBreakdown from '../../components/Admin/Storage/AppStorageBreakdown';
-import { FOCUS_CONTRAST_TEXT, FOCUS_FILL, dataDriveHealth, storageSummary, type HealthTone } from '../../components/Admin/Storage/storageKinds';
+import { dataDriveHealth, storageSummary, type HealthTone } from '../../components/Admin/Storage/storageKinds';
 import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
 import { memoryDetail, memoryHealth, memorySummary } from '../../components/Admin/SystemHealth/memoryHealth';
 import { DynamicRangePill } from '../../components/Media/DynamicRangePill';
 import { classifyDynamicRange, effectiveDynamicRange } from '../../utils/dynamicRange';
 import { seasonEpisodeLabel } from '../../utils/seasonLabel';
 import { isNotFound } from '../../utils/apiError';
+import Button from '../../components/Client/Primitives/Button';
+import IconButton from '../../components/Client/Primitives/IconButton';
 
 function formatRelative(iso: string): string {
     const diffMs = Date.now() - new Date(iso).getTime();
@@ -140,17 +142,17 @@ function NowPlayingRow({ session, onPlay, onPause, onStop }: { session: NowPlayi
                 </div>
                 <div className="flex items-center gap-1">
                     {session.isPaused ? (
-                        <button onClick={onPlay} title="Resume" className="p-1.5 rounded hover:bg-[var(--vora-bg-sunken)] text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)] cursor-pointer transition-colors">
+                        <IconButton onClick={onPlay} title="Resume" shape="square" className="h-8 w-8">
                             <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M4 4l12 6-12 6z" /></svg>
-                        </button>
+                        </IconButton>
                     ) : (
-                        <button onClick={onPause} title="Pause" className="p-1.5 rounded hover:bg-[var(--vora-bg-sunken)] text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)] cursor-pointer transition-colors">
+                        <IconButton onClick={onPause} title="Pause" shape="square" className="h-8 w-8">
                             <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M5 4h3v12H5zm7 0h3v12h-3z" /></svg>
-                        </button>
+                        </IconButton>
                     )}
-                    <button onClick={onStop} title="Terminate" className="p-1.5 rounded hover:bg-[var(--vora-danger-soft)] text-[var(--vora-text-secondary)] hover:text-[var(--vora-danger-text)] cursor-pointer transition-colors">
+                    <IconButton onClick={onStop} title="Terminate" shape="square" data-tone="danger" className="h-8 w-8">
                         <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path d="M5 5h10v10H5z" /></svg>
-                    </button>
+                    </IconButton>
                 </div>
             </div>
         </div>
@@ -163,7 +165,7 @@ function NotificationRow({ n, onClick }: { n: AdminNotificationVM, onClick: () =
         <button
             type="button"
             onClick={onClick}
-            className="w-full text-left flex items-start gap-3 px-5 py-3 border-b border-[var(--vora-border-subtle)] last:border-b-0 hover:bg-[var(--vora-bg-sunken)] transition-colors"
+            className="vora-row-interactive vora-focus-fill w-full text-left flex items-start gap-3 px-5 py-3 border-b border-[var(--vora-border-subtle)] last:border-b-0"
         >
             <span className="mt-1.5 shrink-0">
                 <StatusDot tone={tone} />
@@ -395,8 +397,8 @@ export default function DashboardPage() {
                         maxBodyHeight="520px"
                         actions={notificationsLoaded && notifications.length > 0 ? (
                             <>
-                                <button type="button" onClick={openViewAll} className="vora-button-secondary text-xs">View all</button>
-                                <button type="button" onClick={clearAll} className="vora-button-secondary text-xs">Clear</button>
+                                <Button type="button" onClick={openViewAll} size="xs">View all</Button>
+                                <Button type="button" onClick={clearAll} size="xs">Clear</Button>
                             </>
                         ) : undefined}
                     >
@@ -425,13 +427,13 @@ export default function DashboardPage() {
                                 {librariesLoaded ? `${libraries.length} configured` : 'Loading…'}
                             </p>
                         </div>
-                        <button
+                        <Button
                             type="button"
                             onClick={() => navigate(serverId ? `/admin/server/${serverId}/libraries` : '/admin/libraries')}
-                            className="text-xs font-semibold text-[var(--vora-accent-text)] hover:text-[var(--vora-accent-active)] cursor-pointer"
+                            variant="link" size="xs"
                         >
                             Manage all →
-                        </button>
+                        </Button>
                     </div>
                     {!librariesLoaded ? (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -502,8 +504,8 @@ export default function DashboardPage() {
                 <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--vora-border-subtle)]">
                     <h3 className="text-sm font-semibold text-[var(--vora-text-primary)]">Recent activity</h3>
                     <div className="flex items-center gap-2">
-                        {allNotifications.length > 0 && <button type="button" onClick={clearAll} className="vora-button-secondary text-xs">Clear all</button>}
-                        <button type="button" onClick={() => setViewAllOpen(false)} className="vora-button-secondary text-xs">Close</button>
+                        {allNotifications.length > 0 && <Button type="button" onClick={clearAll} size="xs">Clear all</Button>}
+                        <Button type="button" onClick={() => setViewAllOpen(false)} size="xs">Close</Button>
                     </div>
                 </div>
                 <div className="max-h-[70vh] overflow-y-auto">
@@ -531,7 +533,7 @@ export default function DashboardPage() {
                         </div>
                         <p className="text-sm text-[var(--vora-text-secondary)] whitespace-pre-wrap break-words">{detail.message}</p>
                         <div className="flex justify-end">
-                            <button type="button" onClick={() => setDetail(null)} className="vora-button-secondary text-sm">Close</button>
+                            <Button type="button" onClick={() => setDetail(null)}>Close</Button>
                         </div>
                     </div>
                 )}
@@ -550,18 +552,18 @@ function StorageHealthRow({ stats, serverId }: { stats: SystemStats | null; serv
                 onClick={() => setOpen(o => !o)}
                 aria-expanded={open}
                 aria-controls="dashboard-storage-breakdown"
-                className={`group flex w-full items-center justify-between gap-3 px-5 py-3 text-left cursor-pointer hover:bg-[var(--vora-bg-sunken)]/60 transition-colors max-md:px-4 ${FOCUS_FILL}`}
+                className="vora-row-interactive vora-focus-fill group flex w-full items-center justify-between gap-3 px-5 py-3 text-left cursor-pointer max-md:px-4"
             >
                 <div className="flex min-w-0 items-center gap-3">
                     <StatusDot tone={tone} size="md" />
                     <div className="min-w-0">
-                        <div className={`text-sm font-semibold text-[var(--vora-text-primary)] ${FOCUS_CONTRAST_TEXT}`}>Storage</div>
-                        <div className={`text-xs text-[var(--vora-text-muted)] ${FOCUS_CONTRAST_TEXT}`}>{storageSummary(stats)}</div>
+                        <div className="text-sm font-semibold text-[var(--vora-text-primary)]">Storage</div>
+                        <div className="text-xs text-[var(--vora-text-muted)]">{storageSummary(stats)}</div>
                     </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                     <HealthBadge tone={tone}>{badge}</HealthBadge>
-                    <svg aria-hidden="true" className={`h-4 w-4 text-[var(--vora-text-muted)] transition-transform ${open ? 'rotate-180' : ''} ${FOCUS_CONTRAST_TEXT}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+                    <svg aria-hidden="true" className={`h-4 w-4 text-[var(--vora-text-muted)] transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
                 </div>
             </button>
             {open && (
@@ -569,7 +571,7 @@ function StorageHealthRow({ stats, serverId }: { stats: SystemStats | null; serv
                     <AppStorageBreakdown serverId={serverId} />
                     <Link
                         to={resolveAdminPath('/admin/settings?tab=storage', serverId)}
-                        className={`inline-block rounded-[var(--vora-radius-sm)] text-xs font-semibold text-[var(--vora-accent-text)] hover:text-[var(--vora-accent-active)] ${FOCUS_FILL}`}
+                        className="inline-block rounded-sm text-xs font-semibold text-[var(--vora-accent-text)] hover:text-[var(--vora-accent-active)] vora-focus-fill"
                     >
                         Storage settings and unused files →
                     </Link>

@@ -2,8 +2,10 @@ import { useId, useState, type ReactNode } from 'react';
 import { formatColor, parseColor, toHex } from '../../../theme/templateColors';
 import { isToken, readSetting } from '../../../theme/templateDraft';
 import type { PartialThemeManifest, ThemeManifest } from '../../../theme/types';
+import Button from '../../Client/Primitives/Button';
+import { SelectField, TextField } from '../../Client/Primitives/Field';
 import WithInfo from '../Primitives/WithInfo';
-import type { ChoiceField, ColorField, FlagField, NumberField, TemplateField, TextField } from './templateFields';
+import type { ChoiceField, ColorField, FlagField, NumberField, TemplateField, TextField as TextSetting } from './templateFields';
 
 interface ControlProps<TField> {
     field: TField;
@@ -74,7 +76,7 @@ export function ColorInput({ id, label, value, onChange }: { id: string; label: 
                 className="h-8 w-10 shrink-0 cursor-pointer rounded border bg-transparent p-0.5"
                 style={{ borderColor: 'var(--vora-border-strong)' }}
             />
-            <input
+            <TextField
                 id={id}
                 type="text"
                 spellCheck={false}
@@ -82,18 +84,17 @@ export function ColorInput({ id, label, value, onChange }: { id: string; label: 
                 onChange={e => setTyped(e.target.value)}
                 onBlur={commitTyped}
                 onKeyDown={e => { if (e.key === 'Enter') commitTyped(); }}
-                className="vora-input font-mono text-xs"
+                className="font-mono text-xs"
                 style={{ width: '6rem' }}
             />
             <label className="flex items-center gap-1 text-xs" style={{ color: 'var(--vora-text-muted)' }} title="Opacity: 100 is solid, 0 is invisible">
-                <input
+                <TextField
                     type="number"
                     min={0}
                     max={100}
                     aria-label={`${label}: opacity, in percent`}
                     value={Math.round(parsed.a * 100)}
                     onChange={e => onChange(formatColor({ ...parsed, a: Math.min(100, Math.max(0, Number(e.target.value))) / 100 }))}
-                    className="vora-input"
                     style={{ width: '4rem' }}
                 />
                 % opacity
@@ -113,15 +114,15 @@ function ColorControl(props: ControlProps<ColorField>) {
                 : (
                     <>
                         <span className="text-xs" style={{ color: 'var(--vora-text-muted)' }}>Automatic</span>
-                        <button
+                        <Button
                             id={id}
                             type="button"
                             aria-label={`Choose a color for ${field.label}`}
                             onClick={() => onChange(field.automatic ? complete.tokens.colors[field.automatic] : undefined)}
-                            className="vora-button-secondary text-xs"
+                            size="xs"
                         >
                             Choose
-                        </button>
+                        </Button>
                     </>
                 )}
         </FieldRow>
@@ -146,7 +147,7 @@ function NumberControl(props: ControlProps<NumberField>) {
     return (
         <FieldRow id={id} label={field.label} hint={field.hint} info={field.info} back={wayBack(props)} onBack={() => onChange(undefined)}>
             <span className="text-xs" style={{ color: 'var(--vora-text-muted)' }}>{field.min} to {field.max}</span>
-            <input
+            <TextField
                 id={id}
                 type="number"
                 min={field.min}
@@ -164,7 +165,6 @@ function NumberControl(props: ControlProps<NumberField>) {
                     }
                 }}
                 onBlur={commit}
-                className="vora-input"
                 style={{ width: '5rem' }}
             />
         </FieldRow>
@@ -177,16 +177,16 @@ function ChoiceControl(props: ControlProps<ChoiceField>) {
     const index = field.options.findIndex(option => option.value === readSetting(complete, field.path));
     return (
         <FieldRow id={id} label={field.label} hint={field.hint} info={field.info} back={wayBack(props)} onBack={() => onChange(undefined)}>
-            <select
+            <SelectField
                 id={id}
                 value={index < 0 ? '' : String(index)}
                 onChange={e => onChange(e.target.value === '' ? undefined : field.options[Number(e.target.value)].value)}
-                className="vora-input cursor-pointer"
+                className="cursor-pointer"
                 style={{ width: '16rem', maxWidth: '100%' }}
             >
                 <option value="">Normal ({field.automatic.toLowerCase()})</option>
                 {field.options.map((option, i) => <option key={option.label} value={i}>{option.label}</option>)}
-            </select>
+            </SelectField>
         </FieldRow>
     );
 }
@@ -196,33 +196,32 @@ function FlagControl(props: ControlProps<FlagField>) {
     const id = useId();
     return (
         <FieldRow id={id} label={field.label} hint={field.hint} info={field.info} back={wayBack(props)} onBack={() => onChange(undefined)}>
-            <select
+            <SelectField
                 id={id}
                 value={chosenFlag(field, complete) ?? ''}
                 onChange={e => onChange(e.target.value || undefined)}
-                className="vora-input cursor-pointer"
+                className="cursor-pointer"
                 style={{ width: '16rem', maxWidth: '100%' }}
             >
                 <option value="">Normal ({field.automatic.toLowerCase()})</option>
                 {field.options.map(({ name, label }) => <option key={name} value={name}>{label}</option>)}
-            </select>
+            </SelectField>
         </FieldRow>
     );
 }
 
-function TextControl(props: ControlProps<TextField>) {
+function TextControl(props: ControlProps<TextSetting>) {
     const { field, draft, onChange } = props;
     const id = useId();
     return (
         <FieldRow id={id} label={field.label} hint={field.hint} info={field.info} back={wayBack(props)} onBack={() => onChange(undefined)}>
-            <input
+            <TextField
                 id={id}
                 type="text"
                 maxLength={field.maxLength}
                 placeholder={field.placeholder}
                 value={String(readSetting(draft, field.path) ?? '')}
                 onChange={e => onChange(e.target.value || undefined)}
-                className="vora-input"
                 style={{ width: '13rem' }}
             />
         </FieldRow>

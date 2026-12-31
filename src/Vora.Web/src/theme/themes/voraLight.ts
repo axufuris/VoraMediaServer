@@ -1,11 +1,5 @@
 import type { ThemeManifest } from '../types';
 
-/**
- * Vora Light — light theme.
- *
- * Warm-neutral palette (Tailwind's stone family) with amber accent.
- * 1:1 with the values shipped in styles/tokens.css as the static fallback.
- */
 export const voraLight: ThemeManifest = {
     id: 'vora-light',
     name: 'Vora Light',
@@ -94,8 +88,7 @@ export const voraLight: ThemeManifest = {
         },
     },
 
-    backgrounds: {
-        canvas: null,
-        pageHeader: null,
+    style: {
+        tabs: { style: 'underline' },
     },
 };

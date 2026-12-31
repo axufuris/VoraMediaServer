@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import { FieldLabel, Hint, SwitchRow } from '../../../pages/Admin/SetupGuide/SetupParts';
+import { FieldLabel, Hint } from '../../../pages/Admin/SetupGuide/SetupParts';
+import SwitchRow from '../Primitives/SwitchRow';
 import { signInProvidersAdminService, type AuthSettings } from '../../../api/Auth/signInProvidersAdminService';
 import { useDialog } from '../../../dialogs';
 import { resolveReason } from '../../../utils/apiError';
+import Button from '../../Client/Primitives/Button';
+import { TextField } from '../../Client/Primitives/Field';
 
 interface SignInSettingsCardProps {
     settings: AuthSettings;
@@ -71,16 +74,16 @@ export default function SignInSettingsCard({ settings, enabledProviderCount, dir
             <form onSubmit={saveAddress} className="space-y-1.5">
                 <FieldLabel htmlFor="sign-in-public-address">Public address of this server</FieldLabel>
                 <div className="flex flex-wrap gap-2">
-                    <input
+                    <TextField
                         id="sign-in-public-address"
                         value={address}
                         onChange={e => setAddress(e.target.value)}
                         placeholder="https://vora.example.com"
-                        className="vora-input min-w-0 flex-1 font-mono"
+                        className="min-w-0 flex-1 font-mono"
                     />
-                    <button type="submit" disabled={!addressChanged || savingAddress} className="vora-button-secondary disabled:opacity-50">
+                    <Button type="submit" disabled={!addressChanged || savingAddress}>
                         {savingAddress ? 'Saving…' : 'Save'}
-                    </button>
+                    </Button>
                 </div>
                 <Hint>
                     The address your sign-in provider sends people back to. Providers are currently told <span className="font-mono">{settings.effectiveBaseUrl}</span>.

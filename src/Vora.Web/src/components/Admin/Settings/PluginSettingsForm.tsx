@@ -2,6 +2,9 @@ import { useEffect, useState, useCallback } from 'react';
 import { systemSettingsAdminService, type PluginSettingField } from '../../../api/System/systemSettingsAdminService';
 import FolderPathInput from '../FolderBrowser/FolderPathInput';
 import { linkify } from '../../../utils/linkify';
+import Button from '../../Client/Primitives/Button';
+import { SelectField, TextArea, TextField } from '../../Client/Primitives/Field';
+import Checkbox from '../Primitives/Checkbox';
 
 interface PluginSettingsFormProps {
     serverId?: string;
@@ -93,11 +96,9 @@ export default function PluginSettingsForm({ serverId, pluginId, pluginName, sup
                     {field.description && <p className="text-[11px] text-[var(--vora-text-muted)] mb-1.5">{linkify(field.description)}</p>}
                     {field.type === 'boolean' || field.type === 'checkbox' ? (
                         <label className="flex items-center gap-2 cursor-pointer w-max">
-                            <input
-                                type="checkbox"
+                            <Checkbox
                                 checked={values[field.key] === 'true'}
                                 onChange={e => handleValueChange(field.key, e.target.checked ? 'true' : 'false')}
-                                className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
                             />
                             <span className="text-xs text-[var(--vora-text-secondary)] font-medium">{values[field.key] === 'true' ? 'On' : 'Off'}</span>
                         </label>
@@ -109,18 +110,17 @@ export default function PluginSettingsForm({ serverId, pluginId, pluginName, sup
                             modalTitle={`Select folder for ${field.label}`}
                         />
                     ) : field.type === 'textarea' ? (
-                        <textarea
+                        <TextArea
                             value={values[field.key] || ''}
                             onChange={e => handleValueChange(field.key, e.target.value)}
                             rows={4}
                             placeholder={field.placeholder || undefined}
-                            className="vora-input text-sm resize-y"
+                            className="resize-y"
                         />
                     ) : field.type === 'select' ? (
-                        <select
+                        <SelectField
                             value={values[field.key] || ''}
                             onChange={e => handleValueChange(field.key, e.target.value)}
-                            className="vora-input text-sm cursor-pointer"
                         >
                             {!field.options.includes(values[field.key] || '') && (
                                 <option value={values[field.key] || ''}>{values[field.key] || 'Select…'}</option>
@@ -128,31 +128,30 @@ export default function PluginSettingsForm({ serverId, pluginId, pluginName, sup
                             {field.options.map(opt => (
                                 <option key={opt} value={opt}>{opt}</option>
                             ))}
-                        </select>
+                        </SelectField>
                     ) : (
-                        <input
+                        <TextField
                             type={field.type === 'model' ? 'text' : field.type}
                             value={values[field.key] || ''}
                             onChange={e => handleValueChange(field.key, e.target.value)}
                             placeholder={field.placeholder || undefined}
-                            className="vora-input text-sm"
                         />
                     )}
                 </div>
             ))}
             <div className="pt-1 flex items-center gap-2">
-                <button type="submit" disabled={isSaving} className="vora-button-primary text-xs !py-1.5">
+                <Button type="submit" disabled={isSaving} variant="primary" size="xs">
                     {isSaving ? 'Saving…' : 'Save settings'}
-                </button>
+                </Button>
                 {supportsConnectionTest && (
-                    <button
+                    <Button
                         type="button"
                         onClick={handleTest}
                         disabled={isTesting}
-                        className="text-xs font-semibold px-3 py-1.5 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-strong)] text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-sunken)] transition-colors disabled:opacity-50"
+                        size="xs"
                     >
                         {isTesting ? 'Testing…' : 'Test connection'}
-                    </button>
+                    </Button>
                 )}
             </div>
             {testResult && (

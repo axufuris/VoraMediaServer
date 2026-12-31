@@ -3,6 +3,8 @@ import { profileService, type UserProfileVM } from '../../../api/Users/profileSe
 import { useDialog } from '../../../dialogs';
 import { useModalEscape } from '../../../hooks/useModalEscape';
 import { useFocusTrap } from '../../../hooks/useModalFocus';
+import Button from '../../Client/Primitives/Button';
+import { TextField } from '../../Client/Primitives/Field';
 
 interface ShowtimesLocationModalProps {
     profile: UserProfileVM;
@@ -45,8 +47,8 @@ export default function ShowtimesLocationModal({ profile, serverId, onClose, onS
     };
 
     return (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-[var(--vora-bg-overlay)] p-4">
-            <div ref={cardRef} role="dialog" aria-modal="true" aria-label="Movie showtimes location" className="bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded-[var(--vora-radius-md)] max-w-md w-full">
+        <div className="vora-scrim fixed inset-0 z-[200] flex items-center justify-center p-4">
+            <div ref={cardRef} role="dialog" aria-modal="true" aria-label="Movie showtimes location" className="vora-panel rounded-[var(--vora-shape-dialog)] bg-[var(--vora-bg-surface)] max-w-md w-full">
                 <div className="p-5 border-b border-[var(--vora-border-subtle)]">
                     <h2 className="text-base font-semibold text-[var(--vora-text-primary)]">Movie showtimes location</h2>
                     <p className="text-xs text-[var(--vora-text-muted)] mt-1">
@@ -54,30 +56,29 @@ export default function ShowtimesLocationModal({ profile, serverId, onClose, onS
                     </p>
                 </div>
                 <div className="p-5 space-y-3">
-                    <input
+                    <TextField
                         type="text"
                         value={value}
                         onChange={e => setValue(e.target.value)}
                         placeholder="e.g. 90210, or Austin TX"
-                        className="vora-input text-sm w-full"
                         maxLength={120}
                         autoFocus
                     />
                 </div>
                 <div className="p-5 border-t border-[var(--vora-border-subtle)] flex items-center justify-between gap-2">
-                    <button
+                    <Button
                         type="button"
                         onClick={handleClear}
                         disabled={saving || !profile.showtimesLocation}
-                        className="text-xs font-semibold text-[var(--vora-text-muted)] hover:text-[var(--vora-danger-text)] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        variant="link" size="xs" data-tone="danger"
                     >
                         Clear
-                    </button>
+                    </Button>
                     <div className="flex gap-2">
-                        <button type="button" onClick={onClose} disabled={saving} className="vora-button-secondary text-xs">Cancel</button>
-                        <button type="button" onClick={handleSave} disabled={saving} className="vora-button-primary text-xs">
+                        <Button type="button" onClick={onClose} disabled={saving} size="xs">Cancel</Button>
+                        <Button type="button" onClick={handleSave} disabled={saving} variant="primary" size="xs">
                             {saving ? 'Saving…' : 'Save'}
-                        </button>
+                        </Button>
                     </div>
                 </div>
             </div>

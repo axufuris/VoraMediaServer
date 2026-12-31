@@ -11,15 +11,17 @@ import { errorDetail } from '../../../utils/apiError';
 import IptvSourceFields from '../../../components/Admin/Iptv/IptvSourceFields';
 import { describeSource, emptySourceDraft, missingSourceField, sourceRequestFields, type IptvSourceDraft } from '../../../components/Admin/Iptv/iptvSourceDraft';
 import { IPTV_INFO } from '../../../components/Admin/Iptv/iptvFieldInfo';
+import Button from '../../../components/Client/Primitives/Button';
+import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
 
 const looksLikeUrl = (value: string) => /^(https?|feed):/i.test(value.trim());
 
 function AddedList({ items, onRemove }: { items: { id: string; name: string; detail: string; badge: ReactNode }[]; onRemove: (id: string) => void }) {
     if (items.length === 0) {
-        return <div className="rounded-[var(--vora-radius-md)] border border-dashed border-[var(--vora-border-strong)] bg-[var(--vora-bg-sunken)] p-3.5 text-center text-[13px] text-[var(--vora-text-muted)]">Nothing added yet.</div>;
+        return <div className="rounded-md border border-dashed border-[var(--vora-border-strong)] bg-[var(--vora-bg-sunken)] p-3.5 text-center text-[13px] text-[var(--vora-text-muted)]">Nothing added yet.</div>;
     }
     return (
-        <ul className="overflow-hidden rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)]">
+        <ul className="overflow-hidden rounded-md border border-[var(--vora-border-subtle)]">
             {items.map(item => (
                 <li key={item.id} className="flex min-w-0 items-center gap-3 border-t border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] px-3 py-2.5 first:border-t-0">
                     <div className="min-w-0 flex-1">
@@ -27,7 +29,7 @@ function AddedList({ items, onRemove }: { items: { id: string; name: string; det
                         <div className="truncate font-mono text-xs text-[var(--vora-text-muted)]">{item.detail}</div>
                     </div>
                     {item.badge}
-                    <button type="button" onClick={() => onRemove(item.id)} className="cursor-pointer rounded-[var(--vora-radius-md)] px-2 py-1 text-xs font-semibold text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-surface)] hover:text-[var(--vora-text-primary)]">Remove</button>
+                    <Button type="button" onClick={() => onRemove(item.id)} variant="ghost" size="xs">Remove</Button>
                 </li>
             ))}
         </ul>
@@ -108,14 +110,14 @@ export function SetupPlaylistCard({ kind, playlists, serverId, onChanged }: { ki
                 : `An M3U playlist or an Xtream Codes account supplies the ${unit}. Adding one reads it straight away.`} />
             <div>
                 <FieldLabel htmlFor={`${prefix}-preset`}>Start from a free list</FieldLabel>
-                <select id={`${prefix}-preset`} className="vora-input cursor-pointer" value={preset} onChange={e => choosePreset(e.target.value)}>
+                <SelectField id={`${prefix}-preset`} value={preset} onChange={e => choosePreset(e.target.value)}>
                     <option value="">{isTv ? 'Select a free playlist to fill in…' : 'Select free radio to fill in…'}</option>
                     {presets.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
-                </select>
+                </SelectField>
             </div>
             <div className="max-w-md">
                 <FieldLabel htmlFor={`${prefix}-name`}>Name</FieldLabel>
-                <input id={`${prefix}-name`} className="vora-input" value={name} onChange={e => setName(e.target.value)} placeholder={isTv ? 'e.g. US — IPTV Org' : 'e.g. Top 100 Radio'} autoComplete="off" />
+                <TextField id={`${prefix}-name`} value={name} onChange={e => setName(e.target.value)} placeholder={isTv ? 'e.g. US — IPTV Org' : 'e.g. Top 100 Radio'} autoComplete="off" />
             </div>
             <IptvSourceFields
                 key={sourceKey}
@@ -132,22 +134,22 @@ export function SetupPlaylistCard({ kind, playlists, serverId, onChanged }: { ki
                     </div>
                     <div className="w-36">
                         <FieldLabel htmlFor={`${prefix}-max`} info={IPTV_INFO.maxStreams}>Max streams</FieldLabel>
-                        <input id={`${prefix}-max`} type="number" min={0} className="vora-input" value={maxStreams} onChange={e => setMaxStreams(parseInt(e.target.value, 10) || 0)} />
+                        <TextField id={`${prefix}-max`} type="number" min={0} value={maxStreams} onChange={e => setMaxStreams(parseInt(e.target.value, 10) || 0)} />
                     </div>
                     <Hint>Max streams: 0 means no limit, or the account's own limit for an Xtream Codes account. Set it to your provider's connection limit to avoid being banned.</Hint>
                 </div>
             ) : (
                 <div>
                     <FieldLabel htmlFor={`${prefix}-country`}>Only show stations from</FieldLabel>
-                    <select id={`${prefix}-country`} className="vora-input max-w-sm cursor-pointer" value={country} onChange={e => setCountry(e.target.value)}>
+                    <SelectField id={`${prefix}-country`} className="max-w-sm" value={country} onChange={e => setCountry(e.target.value)}>
                         <option value="">All countries</option>
                         {COUNTRY_OPTIONS.map(c => <option key={c.code} value={c.code}>{c.name}</option>)}
-                    </select>
+                    </SelectField>
                 </div>
             )}
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">{error && <StatusMessage tone="error">{error}</StatusMessage>}</div>
-                <button type="button" onClick={add} disabled={busy} className="vora-button-primary !px-3 !py-1.5 text-xs">{busy ? `Adding and reading ${unit}…` : 'Add playlist'}</button>
+                <Button type="button" onClick={add} disabled={busy} variant="primary" size="xs">{busy ? `Adding and reading ${unit}…` : 'Add playlist'}</Button>
             </div>
             <AddedList
                 items={playlists.map(p => ({
@@ -209,27 +211,27 @@ export function SetupGuideSourceCard({ sources, serverId, onChanged }: { sources
             <CardHeading title="Add a TV guide" subtitle="An XMLTV guide supplies what's on. One guide can cover channels from any number of playlists. HDHomeRun tuners and Xtream accounts already bring their own, so this is optional for them." />
             <div>
                 <FieldLabel htmlFor="setup-epg-preset">Start from a free guide</FieldLabel>
-                <select id="setup-epg-preset" className="vora-input cursor-pointer" value={preset} onChange={e => choosePreset(e.target.value)}>
+                <SelectField id="setup-epg-preset" value={preset} onChange={e => choosePreset(e.target.value)}>
                     <option value="">Select a free guide to fill in…</option>
                     {FREE_EPG_SOURCES.map(s => <option key={s.name} value={s.name}>{s.name}</option>)}
-                </select>
+                </SelectField>
             </div>
             <div className="flex flex-wrap gap-3">
                 <div className="min-w-[200px] flex-1">
                     <FieldLabel htmlFor="setup-epg-name">Name</FieldLabel>
-                    <input id="setup-epg-name" className="vora-input" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. US guide" autoComplete="off" />
+                    <TextField id="setup-epg-name" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. US guide" autoComplete="off" />
                 </div>
                 <div className="min-w-[260px] flex-[2]">
                     <FieldLabel htmlFor="setup-epg-url" info={IPTV_INFO.epgUrl}>XMLTV URL</FieldLabel>
-                    <input id="setup-epg-url" className="vora-input font-mono text-sm" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://…" autoComplete="off" />
+                    <TextField id="setup-epg-url" className="font-mono" value={url} onChange={e => setUrl(e.target.value)} placeholder="https://…" autoComplete="off" />
                 </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">{error && <StatusMessage tone="error">{error}</StatusMessage>}</div>
-                <button type="button" onClick={add} disabled={busy} className="vora-button-primary !px-3 !py-1.5 text-xs">{busy ? 'Adding and reading the guide…' : 'Add guide'}</button>
+                <Button type="button" onClick={add} disabled={busy} variant="primary" size="xs">{busy ? 'Adding and reading the guide…' : 'Add guide'}</Button>
             </div>
             {sources.length === 0
-                ? <div className="rounded-[var(--vora-radius-md)] border border-dashed border-[var(--vora-border-strong)] bg-[var(--vora-bg-sunken)] p-3.5 text-center text-[13px] text-[var(--vora-text-muted)]">No guide yet. Channels will play, but without listings.</div>
+                ? <div className="rounded-md border border-dashed border-[var(--vora-border-strong)] bg-[var(--vora-bg-sunken)] p-3.5 text-center text-[13px] text-[var(--vora-text-muted)]">No guide yet. Channels will play, but without listings.</div>
                 : <AddedList
                     items={sources.map(s => ({ id: s.id, name: s.name, detail: s.xmlTvUrl, badge: s.lastError ? <HealthBadge tone="error">Couldn't read</HealthBadge> : <HealthBadge tone="ok">Added</HealthBadge> }))}
                     onRemove={remove}
@@ -284,28 +286,28 @@ export function SetupPodcastCatalogCard({ catalog, serverId, onChanged }: { cata
             <form className="flex flex-wrap items-end gap-3" onSubmit={e => { e.preventDefault(); void searchOrAdd(); }}>
                 <div className="min-w-[240px] flex-1">
                     <FieldLabel htmlFor="setup-podcast-query">Search or feed URL</FieldLabel>
-                    <input id="setup-podcast-query" type="search" className="vora-input" value={query} onChange={e => setQuery(e.target.value)} placeholder="e.g. history, or https://…/feed.xml" autoComplete="off" />
+                    <TextField id="setup-podcast-query" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="e.g. history, or https://…/feed.xml" autoComplete="off" />
                 </div>
-                <button type="submit" disabled={busy || !!adding} className="vora-button-secondary">{looksLikeUrl(query) ? 'Add feed' : busy ? 'Searching…' : 'Search'}</button>
+                <Button type="submit" disabled={busy || !!adding}>{looksLikeUrl(query) ? 'Add feed' : busy ? 'Searching…' : 'Search'}</Button>
             </form>
             {error && <StatusMessage tone="error">{error}</StatusMessage>}
             {results && (results.length === 0
-                ? <div className="rounded-[var(--vora-radius-md)] border border-dashed border-[var(--vora-border-strong)] bg-[var(--vora-bg-sunken)] p-3.5 text-center text-[13px] text-[var(--vora-text-muted)]">No matches.</div>
-                : <ul className="overflow-hidden rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)]">
+                ? <div className="rounded-md border border-dashed border-[var(--vora-border-strong)] bg-[var(--vora-bg-sunken)] p-3.5 text-center text-[13px] text-[var(--vora-text-muted)]">No matches.</div>
+                : <ul className="overflow-hidden rounded-md border border-[var(--vora-border-subtle)]">
                     {results.map(r => {
                         const added = inCatalog.has(r.feedUrl);
                         return (
                             <li key={r.feedUrl} className="grid grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3 border-t border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] px-3 py-2.5 first:border-t-0">
-                                <div className="h-11 w-11 overflow-hidden rounded-[var(--vora-radius-md)] bg-[var(--vora-bg-raised)]">
+                                <div className="h-11 w-11 overflow-hidden rounded-md bg-[var(--vora-bg-raised)]">
                                     {r.artworkUrl && <img src={secureImageUrl(r.artworkUrl, 'poster')} alt="" className="h-full w-full object-cover" />}
                                 </div>
                                 <div className="min-w-0">
                                     <div className="truncate font-semibold text-[var(--vora-text-primary)]">{r.title}</div>
                                     {r.author && <div className="truncate text-xs text-[var(--vora-text-muted)]">{r.author}</div>}
                                 </div>
-                                <button type="button" disabled={added || adding === r.feedUrl} onClick={() => add(r.feedUrl)} className="vora-button-secondary !px-3 !py-1.5 text-xs">
+                                <Button type="button" disabled={added || adding === r.feedUrl} onClick={() => add(r.feedUrl)} size="xs">
                                     {added ? 'In catalog' : adding === r.feedUrl ? 'Adding…' : 'Add'}
-                                </button>
+                                </Button>
                             </li>
                         );
                     })}

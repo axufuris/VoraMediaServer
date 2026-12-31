@@ -1,4 +1,5 @@
 import { AI_PROVIDERS, findAiProvider, type AiProvider } from './aiProviders';
+import Chip from '../../Client/Primitives/Chip';
 
 interface AiProviderGuideProps {
     selectedId: string;
@@ -7,16 +8,14 @@ interface AiProviderGuideProps {
 
 function ProviderButton({ provider, selected, onSelect }: { provider: AiProvider; selected: boolean; onSelect: () => void }) {
     return (
-        <button
+        <Chip
             type="button"
             aria-pressed={selected}
             onClick={onSelect}
-            className={`cursor-pointer rounded-full border px-3 py-1 text-[13px] font-medium transition-colors ${selected
-                ? 'border-[var(--vora-accent-500)] bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)]'
-                : 'border-[var(--vora-border-strong)] text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-sunken)] hover:text-[var(--vora-text-primary)]'}`}
+            selected={selected}
         >
             {provider.name}
-        </button>
+        </Chip>
     );
 }
 
@@ -44,7 +43,7 @@ export default function AiProviderGuide({ selectedId, onSelect }: AiProviderGuid
                 {local.map(p => <ProviderButton key={p.id} provider={p} selected={p.id === selectedId} onSelect={() => onSelect(p)} />)}
             </div>
             {provider && (
-                <div className="flex flex-col gap-3 rounded-[var(--vora-radius-lg)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-4">
+                <div className="flex flex-col gap-3 rounded-[var(--vora-shape-panel)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-4">
                     <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[max-content_minmax(0,1fr)]">
                         {provider.baseUrl && (
                             <div className="contents">

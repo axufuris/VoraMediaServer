@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import FolderBrowserModal from './FolderBrowserModal';
+import Button from '../../Client/Primitives/Button';
+import { TextField } from '../../Client/Primitives/Field';
 
 interface FolderPathInputProps {
     value: string;
@@ -33,24 +35,24 @@ export default function FolderPathInput({
     return (
         <>
             <div className={`flex gap-2 ${className ?? ''}`}>
-                <input
+                <TextField
                     type="text"
                     value={value}
                     onChange={e => onChange(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter' && onEnter) { onEnter(); } }}
                     placeholder={placeholder}
                     disabled={disabled}
-                    className={`vora-input flex-1 font-mono text-sm ${inputClassName ?? ''}`}
+                    className={`flex-1 font-mono ${inputClassName ?? ''}`}
                 />
-                <button
+                <Button
                     type="button"
                     onClick={() => setOpen(true)}
                     disabled={disabled}
-                    className="vora-button-secondary flex items-center gap-1.5 shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="shrink-0"
                 >
                     <FolderOpenIcon className="w-4 h-4" />
                     {browseLabel}
-                </button>
+                </Button>
             </div>
             <FolderBrowserModal
                 isOpen={open}

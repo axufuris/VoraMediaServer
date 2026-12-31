@@ -3,6 +3,8 @@ import AiProviderGuide from './AiProviderGuide';
 import ModelPicker from './ModelPicker';
 import { AI_KEYS, findAiProvider } from './aiProviders';
 import type { AiSettingsForm } from './useAiSettings';
+import Button from '../../Client/Primitives/Button';
+import { TextField } from '../../Client/Primitives/Field';
 
 interface AiConnectionFieldsProps {
     form: AiSettingsForm;
@@ -37,14 +39,14 @@ export default function AiConnectionFields({ form, idPrefix }: AiConnectionField
             <div className="grid gap-4 sm:grid-cols-2">
                 <div className="min-w-0">
                     <Label htmlFor={id(AI_KEYS.baseUrl)}>Server address</Label>
-                    <input
+                    <TextField
                         id={id(AI_KEYS.baseUrl)}
                         type="text"
                         inputMode="url"
                         value={values[AI_KEYS.baseUrl] ?? ''}
                         onChange={e => set(AI_KEYS.baseUrl, e.target.value)}
                         placeholder="http://host.docker.internal:11434/v1"
-                        className="vora-input font-mono text-sm"
+                        className="font-mono"
                         autoComplete="off"
                         spellCheck={false}
                     />
@@ -52,13 +54,13 @@ export default function AiConnectionFields({ form, idPrefix }: AiConnectionField
                 </div>
                 <div className="min-w-0">
                     <Label htmlFor={id(AI_KEYS.apiKey)}>API key</Label>
-                    <input
+                    <TextField
                         id={id(AI_KEYS.apiKey)}
                         type="password"
                         value={values[AI_KEYS.apiKey] ?? ''}
                         onChange={e => set(AI_KEYS.apiKey, e.target.value)}
                         placeholder={provider?.needsKey ? 'Paste the key' : 'Not needed for most servers'}
-                        className="vora-input font-mono text-sm"
+                        className="font-mono"
                         autoComplete="off"
                     />
                     <Help>{provider?.key}</Help>
@@ -71,9 +73,9 @@ export default function AiConnectionFields({ form, idPrefix }: AiConnectionField
                         <p className="text-sm font-semibold text-[var(--vora-text-primary)]">Models</p>
                         <p className="mt-0.5 text-xs text-[var(--vora-text-muted)]">Each job can use its own. A stronger model for collections, a cheaper one for the rest, is a common split.</p>
                     </div>
-                    <button type="button" onClick={() => { void form.loadModels(); }} disabled={form.loadingModels} className="vora-button-secondary !px-3 !py-1.5 text-xs">
+                    <Button type="button" onClick={() => { void form.loadModels(); }} disabled={form.loadingModels} size="xs">
                         {form.loadingModels ? 'Asking the server…' : found === null ? 'Load models from the server' : 'Reload models'}
-                    </button>
+                    </Button>
                 </div>
                 {models?.error && <p role="alert" className="text-[13px] text-[var(--vora-danger-text)]">{models.error}</p>}
                 {found !== null && <p role="status" className="text-[13px] text-[var(--vora-text-secondary)]">{found === 0 ? 'The server answered but listed no models. Type the names below.' : `${found.toLocaleString()} ${found === 1 ? 'model' : 'models'} found on the server.`}</p>}

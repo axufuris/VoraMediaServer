@@ -11,7 +11,7 @@ export default function GlobalSearchTrigger({ onClick }: GlobalSearchTriggerProp
         <button
             type="button"
             onClick={onClick}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-surface)] hover:border-[var(--vora-border-strong)] transition-colors cursor-pointer text-sm text-[var(--vora-text-muted)] min-w-[220px] justify-between"
+            className="vora-focus-fill flex items-center gap-2 px-3 py-1.5 rounded-[var(--vora-shape-field)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-surface)] hover:border-[var(--vora-border-strong)] transition-colors cursor-pointer text-sm text-[var(--vora-text-muted)] min-w-[220px] justify-between"
             title="Jump to a page (⌘K / Ctrl+K)"
         >
             <span className="flex items-center gap-2">

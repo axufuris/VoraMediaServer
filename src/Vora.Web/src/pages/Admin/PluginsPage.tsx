@@ -9,6 +9,11 @@ import EmptyState from '../../components/Admin/Primitives/EmptyState';
 import PluginSettingsForm from '../../components/Admin/Settings/PluginSettingsForm';
 import AiSettingsForm from '../../components/Admin/Ai/AiSettingsForm';
 import { AI_PLUGIN_ID } from '../../components/Admin/Ai/aiProviders';
+import Button from '../../components/Client/Primitives/Button';
+import Chip from '../../components/Client/Primitives/Chip';
+import { TextField } from '../../components/Client/Primitives/Field';
+import Switch from '../../components/Client/Primitives/Switch';
+import Segmented from '../../components/Admin/Primitives/Segmented';
 
 interface PluginReleaseData {
     tag_name?: string;
@@ -111,17 +116,13 @@ function PluginCard({
                     )}
                 </div>
 
-                <div className="flex flex-col items-end gap-2 shrink-0">
-                    <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); handleToggle(); }}
+                <div className="flex flex-col items-end gap-2 shrink-0" onClick={e => e.stopPropagation()}>
+                    <Switch
+                        checked={enabled}
+                        onChange={() => void handleToggle()}
                         disabled={isToggling}
-                        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${enabled ? 'bg-[var(--vora-accent-500)]' : 'bg-[var(--vora-border-strong)]'}`}
-                        aria-pressed={enabled}
-                        title={enabled ? 'Enabled — click to disable' : 'Disabled — click to enable'}
-                    >
-                        <span className={`inline-block h-4 w-4 transform rounded-full bg-[var(--vora-text-primary)] transition-transform shadow-[var(--vora-shadow-sm)] ${enabled ? 'translate-x-6' : 'translate-x-1'}`} />
-                    </button>
+                        aria-label={`Turn on ${plugin.name}`}
+                    />
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-[var(--vora-text-muted)]">{enabled ? 'Enabled' : 'Disabled'}</span>
                 </div>
             </div>
@@ -158,13 +159,13 @@ function PluginCard({
                 {plugin.isSystemPlugin ? (
                     <span className="text-[11px] font-semibold text-[var(--vora-text-disabled)] uppercase tracking-wider">Cannot uninstall</span>
                 ) : (
-                    <button
+                    <Button
                         type="button"
                         onClick={() => onUninstall(plugin.id, plugin.name)}
-                        className="text-xs font-semibold text-[var(--vora-danger-text)] bg-[var(--vora-danger-soft)] hover:bg-[var(--vora-danger-500)] hover:text-[var(--vora-text-primary)] px-3 py-1 rounded-[var(--vora-radius-md)] transition-colors cursor-pointer"
+                        variant="danger-soft" size="xs"
                     >
                         Uninstall
-                    </button>
+                    </Button>
                 )}
             </div>
         </div>
@@ -288,15 +289,15 @@ export default function PluginsPage() {
                 actions={
                     <>
                         <input type="file" ref={fileInputRef} onChange={handleFileUpload} accept=".dll" className="hidden" />
-                        <button
+                        <Button
                             type="button"
                             onClick={() => fileInputRef.current?.click()}
                             disabled={isUploading}
-                            className="vora-button-primary flex items-center gap-2"
+                            variant="primary"
                         >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" /></svg>
                             {isUploading ? 'Uploading…' : 'Upload .dll'}
-                        </button>
+                        </Button>
                     </>
                 }
             />
@@ -306,37 +307,30 @@ export default function PluginsPage() {
                     <div className="space-y-3">
                         <div className="relative">
                             <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[var(--vora-text-muted)] pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" /></svg>
-                            <input
+                            <TextField
                                 type="text"
                                 value={query}
                                 onChange={e => setQuery(e.target.value)}
                                 placeholder="Search plugins by name, type, key, or description (e.g. OMDb, ratings, showtimes)…"
-                                className="vora-input w-full"
                                 style={{ paddingLeft: '2.5rem' }}
                             />
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                            <button
+                            <Chip
                                 type="button"
                                 onClick={() => setSetupOnly(v => !v)}
-                                className={`text-xs font-semibold px-3 py-1.5 rounded-[var(--vora-radius-md)] border transition-colors cursor-pointer ${setupOnly ? 'border-[var(--vora-warning-500)] bg-[var(--vora-warning-soft)] text-[var(--vora-warning-text)]' : 'border-[var(--vora-border-subtle)] text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-sunken)]/40'}`}
+                                selected={setupOnly}
                                 title="Show only plugins that still need configuration"
                             >
                                 Setup needed{setupNeededCount > 0 && <span className="ml-1.5 opacity-80">· {setupNeededCount}</span>}
-                            </button>
+                            </Chip>
 
-                            <div className="inline-flex rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] overflow-hidden">
-                                {(['all', 'enabled', 'disabled'] as const).map(opt => (
-                                    <button
-                                        key={opt}
-                                        type="button"
-                                        onClick={() => setEnabledFilter(opt)}
-                                        className={`text-xs font-semibold px-3 py-1.5 transition-colors cursor-pointer capitalize ${enabledFilter === opt ? 'bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]' : 'text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-sunken)]/40'}`}
-                                    >
-                                        {opt}
-                                    </button>
-                                ))}
-                            </div>
+                            <Segmented
+                                label="Show plugins"
+                                value={enabledFilter}
+                                onSelect={setEnabledFilter}
+                                options={[{ value: 'all', label: 'All' }, { value: 'enabled', label: 'Enabled' }, { value: 'disabled', label: 'Disabled' }]}
+                            />
                         </div>
                     </div>
                 )}
@@ -369,7 +363,7 @@ export default function PluginsPage() {
                                 <button
                                     type="button"
                                     onClick={() => toggleGroup(type)}
-                                    className="flex items-center gap-2 w-full text-left group"
+                                    className="vora-row-interactive vora-focus-fill flex items-center gap-2 w-full rounded-md px-2 py-1.5 text-left group"
                                 >
                                     <svg className={`w-3.5 h-3.5 text-[var(--vora-text-muted)] shrink-0 transition-transform ${isGroupOpen ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg>
                                     <h2 className="text-xs font-bold text-[var(--vora-text-muted)] uppercase tracking-widest group-hover:text-[var(--vora-text-secondary)] transition-colors">

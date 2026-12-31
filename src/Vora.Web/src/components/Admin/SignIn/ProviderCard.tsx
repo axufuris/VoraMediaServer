@@ -3,6 +3,7 @@ import HealthBadge from '../Primitives/HealthBadge';
 import type { AuthProviderAdmin, LdapSecurity, LinkByEmailPolicy, NewUserPolicy, ProviderTestResult } from '../../../api/Auth/signInProvidersAdminService';
 import { isLdapTestResult } from './testResult';
 import { copyText } from '../../../utils/copyText';
+import Button from '../../Client/Primitives/Button';
 
 const NEW_USERS: Record<NewUserPolicy, string> = {
     FollowRegistrationMode: 'Follows the registration mode',
@@ -54,11 +55,11 @@ export default function ProviderCard({ provider, test, onEdit, onTest, onDelete 
                     </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <button type="button" onClick={onTest} disabled={test === 'testing'} className="vora-button-secondary text-xs disabled:opacity-50">
+                    <Button type="button" onClick={onTest} disabled={test === 'testing'} size="xs">
                         {test === 'testing' ? 'Testing…' : 'Test connection'}
-                    </button>
-                    <button type="button" onClick={onEdit} className="vora-button-secondary text-xs">Edit</button>
-                    <button type="button" onClick={onDelete} className="vora-button-secondary text-xs text-[var(--vora-danger-text)]">Remove</button>
+                    </Button>
+                    <Button type="button" onClick={onEdit} size="xs">Edit</Button>
+                    <Button type="button" onClick={onDelete} variant="danger-soft" size="xs">Remove</Button>
                 </div>
             </div>
 
@@ -83,7 +84,7 @@ export default function ProviderCard({ provider, test, onEdit, onTest, onDelete 
                         <dt className={DT}>Redirect address</dt>
                         <dd className="flex items-center gap-2">
                             <code className="min-w-0 flex-1 truncate rounded bg-[var(--vora-bg-sunken)] px-2 py-1 text-xs text-[var(--vora-text-primary)]">{provider.redirectUri}</code>
-                            <button type="button" onClick={copyRedirect} className="vora-button-secondary shrink-0 text-xs">{copied ? 'Copied' : 'Copy'}</button>
+                            <Button type="button" onClick={copyRedirect} size="xs" className="shrink-0">{copied ? 'Copied' : 'Copy'}</Button>
                         </dd>
                     </div>
                 )}
@@ -107,7 +108,7 @@ export default function ProviderCard({ provider, test, onEdit, onTest, onDelete 
             {test && test !== 'testing' && (
                 <div
                     role={test.ok ? 'status' : 'alert'}
-                    className={`mx-5 mb-4 rounded-[var(--vora-radius-md)] border p-3 text-sm max-md:mx-4 ${test.ok
+                    className={`mx-5 mb-4 rounded-md border p-3 text-sm max-md:mx-4 ${test.ok
                         ? 'border-[var(--vora-success-500)] bg-[var(--vora-success-soft)] text-[var(--vora-success-text)]'
                         : 'border-[var(--vora-danger-500)] bg-[var(--vora-danger-soft)] text-[var(--vora-danger-text)]'}`}
                 >

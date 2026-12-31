@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import type { AvailableSectionVM, BackupSectionEstimateVM, BackupSizeEstimateVM } from '../../../api/System/backupsService';
 import { estimateBackupTotal, formatBackupSize, formatRowCount, groupBackupSections } from './backupSections';
+import Button from '../../Client/Primitives/Button';
+import Checkbox from '../Primitives/Checkbox';
 
 interface BackupSectionPickerProps {
     available: AvailableSectionVM[];
@@ -54,14 +56,14 @@ export default function BackupSectionPicker({
                 <div className="flex items-center gap-3 shrink-0">
                     <span className="text-[11px] text-[var(--vora-text-muted)] tabular-nums">{selectedCount}/{allKeys.length}</span>
                     <div className="flex gap-2 text-[11px]">
-                        <button type="button" onClick={() => onChange(null)} className="text-[var(--vora-accent-text)] hover:underline cursor-pointer">All</button>
+                        <Button type="button" onClick={() => onChange(null)} variant="link" size="xs">All</Button>
                         <span className="text-[var(--vora-text-muted)]">·</span>
-                        <button type="button" onClick={() => onChange([])} className="text-[var(--vora-accent-text)] hover:underline cursor-pointer">None</button>
+                        <Button type="button" onClick={() => onChange([])} variant="link" size="xs">None</Button>
                     </div>
                 </div>
             </div>
 
-            <div className="mt-3 p-3 rounded-[var(--vora-radius-md)] bg-[var(--vora-bg-sunken)]">
+            <div className="mt-3 p-3 rounded-md bg-[var(--vora-bg-sunken)]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="text-sm text-[var(--vora-text-primary)]" aria-live="polite">
                         {total ? (
@@ -82,14 +84,14 @@ export default function BackupSectionPicker({
                             </span>
                         )}
                     </div>
-                    <button
+                    <Button
                         type="button"
                         onClick={onReestimate}
                         disabled={estimating}
-                        className="text-[11px] text-[var(--vora-accent-text)] hover:underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        variant="link" size="xs"
                     >
                         {estimating && estimate ? 'Estimating…' : estimateFailed && !estimate ? 'Try again' : 'Re-estimate'}
-                    </button>
+                    </Button>
                 </div>
                 {total?.incomplete && (
                     <p className="text-[11px] text-[var(--vora-warning-text)] mt-1">Some ticked sections couldn't be measured, so the real backup may be larger.</p>
@@ -106,11 +108,10 @@ export default function BackupSectionPicker({
                         <div className="grid grid-cols-1 xl:grid-cols-2 gap-x-6 gap-y-1">
                             {sections.map(s => (
                                 <label key={s.key} className="flex items-start gap-2 cursor-pointer text-sm text-[var(--vora-text-primary)] py-1">
-                                    <input
-                                        type="checkbox"
+                                    <Checkbox
                                         checked={includedSet.has(s.key)}
                                         onChange={() => toggle(s.key)}
-                                        className="mt-0.5 shrink-0 cursor-pointer"
+                                        className="mt-0.5"
                                     />
                                     <span className="flex-1 min-w-0">
                                         <span>{s.displayName}</span>

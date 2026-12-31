@@ -3,6 +3,8 @@ import { clientTemplateService, templateErrorMessage, type HolidayTemplateVM, ty
 import { Modal } from '../../Common/Modal';
 import HealthBadge from '../Primitives/HealthBadge';
 import { formatDays, nextHolidayDates, type HolidayDates } from './holidayDates';
+import Button from '../../Client/Primitives/Button';
+import Checkbox from '../Primitives/Checkbox';
 
 interface HolidayDialogProps {
     schedules: TemplateScheduleVM[];
@@ -84,13 +86,11 @@ export default function HolidayDialog({ schedules, serverId, onClose, onAdded }:
                                     <span className="flex items-center justify-between gap-2 text-sm font-semibold" style={{ color: 'var(--vora-text-primary)' }}>
                                         {holiday.name}
                                         {scheduled ? <HealthBadge tone="ok">Scheduled</HealthBadge> : (
-                                            <input
-                                                type="checkbox"
+                                            <Checkbox
                                                 aria-label={holiday.name}
                                                 checked={isPicked}
                                                 disabled={isSaving}
                                                 onChange={() => setPicked(ids => isPicked ? ids.filter(id => id !== holiday.id) : [...ids, holiday.id])}
-                                                className="h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]"
                                             />
                                         )}
                                     </span>
@@ -105,10 +105,10 @@ export default function HolidayDialog({ schedules, serverId, onClose, onAdded }:
                 {problem && <p role="alert" className="m-0 mt-4 text-sm" style={{ color: 'var(--vora-danger-text)' }}>{problem}</p>}
 
                 <div className="mt-6 flex justify-end gap-2">
-                    <button type="button" onClick={onClose} disabled={isSaving} className="vora-button-secondary disabled:opacity-50">Cancel</button>
-                    <button type="button" onClick={() => void save()} disabled={isSaving || picked.length === 0} className="vora-button-primary cursor-pointer disabled:opacity-50">
+                    <Button type="button" onClick={onClose} disabled={isSaving}>Cancel</Button>
+                    <Button type="button" onClick={() => void save()} disabled={isSaving || picked.length === 0} variant="primary">
                         {isSaving ? 'Adding…' : picked.length > 1 ? `Add ${picked.length} holidays` : 'Add holiday'}
-                    </button>
+                    </Button>
                 </div>
             </div>
         </Modal>

@@ -12,6 +12,10 @@ import { useSignalREvent } from '../../hooks/useSignalREvent';
 import { useDialog } from '../../dialogs';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
 import WithInfo from '../../components/Admin/Primitives/WithInfo';
+import Button from '../../components/Client/Primitives/Button';
+import Chip from '../../components/Client/Primitives/Chip';
+import CloseButton from '../../components/Client/Primitives/CloseButton';
+import { SelectField, TextField } from '../../components/Client/Primitives/Field';
 
 type TimePreset = '5m' | '1h' | '24h' | 'all';
 
@@ -215,39 +219,35 @@ export default function LogsPage() {
 
     const actions = (
         <div className="flex items-center gap-2 max-md:flex-wrap">
-            <button
+            <Button
                 type="button"
                 onClick={() => setShowLevelsPanel(true)}
-                className="vora-button-secondary text-xs"
+                size="xs"
                 title="Adjust per-category log levels at runtime"
             >
                 Log Levels
-            </button>
-            <button
+            </Button>
+            <Button
                 type="button"
                 onClick={() => handleExport('txt')}
-                className="vora-button-secondary text-xs"
+                size="xs"
             >
                 Export .txt
-            </button>
-            <button
+            </Button>
+            <Button
                 type="button"
                 onClick={() => handleExport('json')}
-                className="vora-button-secondary text-xs"
+                size="xs"
             >
                 Export .json
-            </button>
-            <button
+            </Button>
+            <Chip
                 type="button"
                 onClick={() => setFollow(f => !f)}
-                className={`text-xs font-semibold px-3 py-1.5 rounded-[var(--vora-radius-md)] cursor-pointer border transition-colors ${
-                    follow
-                        ? 'bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)] border-[var(--vora-accent-500)]/30'
-                        : 'bg-[var(--vora-bg-sunken)] text-[var(--vora-text-secondary)] border-[var(--vora-border-subtle)]'
-                }`}
+                selected={follow}
             >
                 {follow ? 'Following live' : 'Paused'}
-            </button>
+            </Chip>
         </div>
     );
 
@@ -285,13 +285,13 @@ export default function LogsPage() {
                             Showing <span className="font-semibold text-[var(--vora-text-primary)]">{entries.length}</span> of <span className="font-semibold text-[var(--vora-text-primary)]">{totalMatched}</span> matched entries
                         </div>
                         {moreAvailable && (
-                            <button
+                            <Button
                                 type="button"
                                 onClick={loadOlder}
-                                className="text-xs font-semibold text-[var(--vora-accent-text)] hover:underline cursor-pointer"
+                                variant="link" size="xs"
                             >
                                 Load older
-                            </button>
+                            </Button>
                         )}
                     </div>
 
@@ -320,13 +320,13 @@ export default function LogsPage() {
                 </div>
 
                 {!follow && pendingNewCount > 0 && (
-                    <button
+                    <Button
                         type="button"
                         onClick={jumpToBottom}
-                        className="absolute right-12 bottom-16 z-10 px-4 py-2 rounded-full shadow-[var(--vora-shadow-lg)] cursor-pointer bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)] text-xs font-semibold hover:opacity-90 transition"
+                        variant="primary" size="xs" className="absolute right-12 bottom-16 z-10 shadow-[var(--vora-shadow-lg)]"
                     >
                         {pendingNewCount} new {pendingNewCount === 1 ? 'entry' : 'entries'} below ↓
-                    </button>
+                    </Button>
                 )}
             </div>
 
@@ -369,19 +369,10 @@ function FilterBar(props: FilterBarProps) {
                         const active = props.activeLevels.includes(level);
                         const tone = levelTone(level);
                         return (
-                            <button
-                                key={level}
-                                type="button"
-                                onClick={() => props.onToggleLevel(level)}
-                                className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border cursor-pointer transition flex items-center gap-1.5 ${
-                                    active
-                                        ? `${tone.bg} ${tone.fg} border-transparent`
-                                        : 'bg-transparent text-[var(--vora-text-muted)] border-[var(--vora-border-subtle)] hover:text-[var(--vora-text-primary)]'
-                                }`}
-                            >
-                                <span className={`w-1.5 h-1.5 rounded-full ${tone.dot}`} />
+                            <Chip key={level} type="button" selected={active} size="sm" onClick={() => props.onToggleLevel(level)}>
+                                <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
                                 {level}
-                            </button>
+                            </Chip>
                         );
                     })}
                 </div>
@@ -391,34 +382,34 @@ function FilterBar(props: FilterBarProps) {
                         <WithInfo label="Category" info="The part of Vora that wrote the line. Type the start of its name, such as Vora.Application.Iptv, to see only lines from that part.">
                             <label className="flex items-center gap-2 flex-1">
                                 <span className="text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide">Category</span>
-                                <input
+                                <TextField
                                     type="text"
                                     value={props.categoryFilter}
                                     onChange={e => props.onCategoryChange(e.target.value)}
                                     placeholder="e.g. Vora.Application.Iptv"
-                                    className="vora-input text-xs flex-1"
+                                    className="flex-1 text-xs"
                                 />
                             </label>
                         </WithInfo>
                     </div>
                     <label className="flex items-center gap-2 flex-1 min-w-[220px]">
                         <span className="text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide">Search</span>
-                        <input
+                        <TextField
                             type="text"
                             value={props.searchTerm}
                             onChange={e => props.onSearchChange(e.target.value)}
                             placeholder="Substring in message or exception"
-                            className="vora-input text-xs flex-1"
+                            className="flex-1 text-xs"
                         />
                     </label>
-                    <button
+                    <Button
                         type="button"
                         onClick={props.onReload}
-                        className="vora-button-secondary text-xs"
+                        size="xs"
                         disabled={props.loading}
                     >
                         {props.loading ? 'Loading…' : 'Refresh'}
-                    </button>
+                    </Button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -426,45 +417,37 @@ function FilterBar(props: FilterBarProps) {
                     {(['5m', '1h', '24h', 'all'] as TimePreset[]).map(preset => {
                         const active = !props.useCustomRange && props.timePreset === preset;
                         return (
-                            <button
+                            <Chip
                                 key={preset}
                                 type="button"
                                 onClick={() => props.onTimePresetChange(preset)}
-                                className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border cursor-pointer transition ${
-                                    active
-                                        ? 'bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)] border-[var(--vora-accent-500)]/30'
-                                        : 'bg-transparent text-[var(--vora-text-muted)] border-[var(--vora-border-subtle)] hover:text-[var(--vora-text-primary)]'
-                                }`}
+                                selected={active} size="sm"
                             >
                                 {preset === 'all' ? 'All' : `Last ${preset}`}
-                            </button>
+                            </Chip>
                         );
                     })}
-                    <button
+                    <Chip
                         type="button"
                         onClick={props.onToggleCustomRange}
-                        className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border cursor-pointer transition ${
-                            props.useCustomRange
-                                ? 'bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)] border-[var(--vora-accent-500)]/30'
-                                : 'bg-transparent text-[var(--vora-text-muted)] border-[var(--vora-border-subtle)] hover:text-[var(--vora-text-primary)]'
-                        }`}
+                        selected={props.useCustomRange} size="sm"
                     >
                         Custom
-                    </button>
+                    </Chip>
                     {props.useCustomRange && (
                         <>
-                            <input
+                            <TextField
                                 type="datetime-local"
                                 value={props.customSince}
                                 onChange={e => props.onCustomSinceChange(e.target.value)}
-                                className="vora-input text-xs"
+                                className="text-xs"
                             />
                             <span className="text-xs text-[var(--vora-text-muted)]">→</span>
-                            <input
+                            <TextField
                                 type="datetime-local"
                                 value={props.customUntil}
                                 onChange={e => props.onCustomUntilChange(e.target.value)}
-                                className="vora-input text-xs"
+                                className="text-xs"
                             />
                         </>
                     )}
@@ -483,7 +466,7 @@ function LogRow({ entry, isExpanded, onToggleExpand }: { entry: LogEntryVM; isEx
             <button
                 type="button"
                 onClick={onToggleExpand}
-                className="w-full text-left px-4 py-1.5 flex items-start gap-3 cursor-pointer"
+                className="vora-row-interactive vora-focus-fill w-full text-left px-4 py-1.5 flex items-start gap-3 cursor-pointer"
             >
                 <span className="text-[var(--vora-text-muted)] shrink-0 tabular-nums">
                     {timestampLabel(entry.timestampUtc)}
@@ -565,22 +548,15 @@ function LogLevelsDrawer({ serverId, onClose }: { serverId?: string; onClose: ()
     };
 
     return (
-        <div className="fixed inset-0 z-[200] flex">
-            <div className="flex-1 bg-[var(--vora-bg-overlay)]" onClick={onClose} />
-            <div role="dialog" aria-modal="true" aria-label="Log Levels" className="w-[420px] h-full bg-[var(--vora-bg-canvas)] border-l border-[var(--vora-border-subtle)] flex flex-col">
+        <div className="vora-scrim fixed inset-0 z-[200] flex">
+            <div className="flex-1" onClick={onClose} />
+            <div role="dialog" aria-modal="true" aria-label="Log Levels" className="w-[420px] h-full vora-panel border-y-0 border-r-0 bg-[var(--vora-bg-canvas)] flex flex-col">
                 <div className="p-5 border-b border-[var(--vora-border-subtle)] flex items-center justify-between">
                     <div>
                         <h2 className="text-base font-semibold text-[var(--vora-text-primary)]">Log Levels</h2>
                         <p className="text-xs text-[var(--vora-text-muted)] mt-0.5">Overrides apply immediately and reset on restart.</p>
                     </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] cursor-pointer text-lg leading-none"
-                        aria-label="Close"
-                    >
-                        ✕
-                    </button>
+                    <CloseButton type="button" onClick={onClose} aria-label="Close" />
                 </div>
                 <div className="flex-1 overflow-auto p-5 space-y-5">
                     {loading || !state ? (
@@ -604,20 +580,20 @@ function LogLevelsDrawer({ serverId, onClose }: { serverId?: string; onClose: ()
                                         {state.overrides.map(o => (
                                             <div key={o.category} className="vora-card p-3 flex items-center gap-2">
                                                 <span className="flex-1 text-xs font-mono text-[var(--vora-text-primary)] truncate" title={o.category}>{o.category}</span>
-                                                <select
+                                                <SelectField
                                                     value={o.level}
                                                     onChange={e => apply(o.category, e.target.value as LogLevel)}
-                                                    className="vora-input text-xs py-1"
+                                                    fieldSize="sm"
                                                 >
                                                     {ALL_LOG_LEVELS.map(l => <option key={l} value={l}>{l}</option>)}
-                                                </select>
-                                                <button
+                                                </SelectField>
+                                                <Button
                                                     type="button"
                                                     onClick={() => clearOverride(o.category)}
-                                                    className="text-[11px] text-[var(--vora-text-muted)] hover:text-[var(--vora-danger-text)] cursor-pointer"
+                                                    variant="link" size="xs" data-tone="danger"
                                                 >
                                                     Reset
-                                                </button>
+                                                </Button>
                                             </div>
                                         ))}
                                     </div>
@@ -627,31 +603,31 @@ function LogLevelsDrawer({ serverId, onClose }: { serverId?: string; onClose: ()
                             <div>
                                 <div className="text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide mb-2">Add override</div>
                                 <div className="vora-card p-3 flex items-center gap-2">
-                                    <input
+                                    <TextField
                                         type="text"
                                         list="vora-log-category-suggestions"
                                         value={newCategory}
                                         onChange={e => setNewCategory(e.target.value)}
                                         placeholder="e.g. Vora.Application.Iptv"
-                                        className="vora-input text-xs flex-1"
+                                        className="flex-1 text-xs"
                                     />
                                     <datalist id="vora-log-category-suggestions">
                                         {state.knownCategories.map(c => <option key={c} value={c} />)}
                                     </datalist>
-                                    <select
+                                    <SelectField
                                         value={newLevel}
                                         onChange={e => setNewLevel(e.target.value as LogLevel)}
-                                        className="vora-input text-xs py-1"
+                                        fieldSize="sm"
                                     >
                                         {ALL_LOG_LEVELS.map(l => <option key={l} value={l}>{l}</option>)}
-                                    </select>
-                                    <button
+                                    </SelectField>
+                                    <Button
                                         type="button"
                                         onClick={addOverride}
-                                        className="vora-button-primary text-xs"
+                                        variant="primary" size="xs"
                                     >
                                         Add
-                                    </button>
+                                    </Button>
                                 </div>
                             </div>
                         </>

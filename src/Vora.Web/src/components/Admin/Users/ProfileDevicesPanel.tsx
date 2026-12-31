@@ -3,6 +3,9 @@ import DeviceSettingsEditor from '../../Common/ClientSettings/DeviceSettingsEdit
 import { profileService, type DeviceSettingsVM, type ProfileDeviceVM } from '../../../api/Users/profileService';
 import { BITRATE_CHOICES, RESOLUTION_CHOICES } from '../../../utils/playbackChoices';
 import { resolveReason } from '../../../utils/apiError';
+import Button from '../../Client/Primitives/Button';
+import { TextField } from '../../Client/Primitives/Field';
+import Checkbox from '../Primitives/Checkbox';
 
 interface ProfileDevicesPanelProps {
     profileId: string;
@@ -88,13 +91,13 @@ export default function ProfileDevicesPanel({ profileId, serverId, openDeviceId 
 
             <div className="flex flex-wrap items-center gap-3">
                 {devices.length >= FILTER_FROM && (
-                    <input
+                    <TextField
                         type="search"
                         value={query}
                         onChange={event => setQuery(event.target.value)}
                         placeholder="Filter devices"
                         aria-label="Filter devices"
-                        className="vora-input max-w-xs"
+                        className="max-w-xs"
                     />
                 )}
                 <p className="m-0 text-xs text-[var(--vora-text-muted)]">
@@ -104,17 +107,17 @@ export default function ProfileDevicesPanel({ profileId, serverId, openDeviceId 
                     {chosen.length > 0 && !choosing && (
                         <>
                             <span className="text-xs text-[var(--vora-text-secondary)]">{chosen.length} selected</span>
-                            <button type="button" onClick={() => setSelected(new Set())} className="vora-button-secondary cursor-pointer text-xs">Clear</button>
-                            <button type="button" onClick={() => { setNotice(null); setEditing({ kind: 'selection' }); }} className="vora-button-primary cursor-pointer text-xs">
+                            <Button type="button" onClick={() => setSelected(new Set())} size="xs">Clear</Button>
+                            <Button type="button" onClick={() => { setNotice(null); setEditing({ kind: 'selection' }); }} variant="primary" size="xs">
                                 Set the same on {chosen.length === 1 ? 'this device' : `these ${chosen.length}`}…
-                            </button>
+                            </Button>
                         </>
                     )}
                 </div>
             </div>
 
             {choosing && (
-                <div className="rounded-[var(--vora-radius-md)] border border-[var(--vora-border-strong)] p-4">
+                <div className="rounded-md border border-[var(--vora-border-strong)] p-4">
                     <p className="m-0 mb-1 text-sm font-semibold text-[var(--vora-text-primary)]">Set the same on {countOf(chosen.length)}</p>
                     <p className="m-0 mb-4 text-xs text-[var(--vora-text-muted)]">
                         This replaces these settings on {chosen.map(displayName).join(', ')}, starting from what the most recently used one has now.
@@ -135,13 +138,12 @@ export default function ProfileDevicesPanel({ profileId, serverId, openDeviceId 
             {shown.length === 0 ? (
                 <p className="m-0 text-sm text-[var(--vora-text-muted)]">No device matches “{query.trim()}”.</p>
             ) : (
-                <div className="overflow-x-auto rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)]">
+                <div className="overflow-x-auto rounded-md border border-[var(--vora-border-subtle)]">
                     <table className="w-full text-left text-sm">
                         <thead className="border-b border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] text-[11px] uppercase tracking-wider text-[var(--vora-text-muted)]">
                             <tr>
                                 <th className="w-10 px-4 py-3">
-                                    <input
-                                        type="checkbox"
+                                    <Checkbox
                                         aria-label="Select all shown devices"
                                         checked={allShownChosen}
                                         ref={element => { if (element) element.indeterminate = chosen.length > 0 && !allShownChosen; }}
@@ -199,7 +201,7 @@ function DeviceRows({ device, name, selected, selectDisabled, onToggle, isEditin
         <>
             <tr className="align-top transition-colors hover:bg-[var(--vora-bg-sunken)]/50">
                 <td className="px-4 py-3">
-                    <input type="checkbox" aria-label={`Select ${name}`} checked={selected} onChange={onToggle} disabled={selectDisabled} />
+                    <Checkbox aria-label={`Select ${name}`} checked={selected} onChange={onToggle} disabled={selectDisabled} />
                 </td>
                 <td className="px-4 py-3">
                     <p className="m-0 text-sm font-semibold text-[var(--vora-text-primary)]">{name}</p>
@@ -211,7 +213,7 @@ function DeviceRows({ device, name, selected, selectDisabled, onToggle, isEditin
                 <td className="px-4 py-3 text-xs text-[var(--vora-text-secondary)]">{deviceSummary(device.settings)}</td>
                 <td className="px-4 py-3 text-right">
                     {!isEditing && (
-                        <button type="button" onClick={onEdit} className="vora-button-secondary cursor-pointer text-xs" aria-label={`Edit ${name}`}>Edit</button>
+                        <Button type="button" onClick={onEdit} size="xs" aria-label={`Edit ${name}`}>Edit</Button>
                     )}
                 </td>
             </tr>

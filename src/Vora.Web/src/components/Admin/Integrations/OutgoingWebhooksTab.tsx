@@ -8,12 +8,13 @@ import {
 } from '../../../api/Integrations/integrationsService';
 import { useDialog } from '../../../dialogs';
 import { webhookErrorMessage } from '../ExternalConnections/connectionForm';
-import { FOCUS_CONTRAST_TEXT, FOCUS_FILL, FOCUS_FILL_PRIMARY } from '../ExternalConnections/libraryUpdates';
 import OutgoingDeliveries, { SentMarker } from './OutgoingDeliveries';
 import OutgoingWebhookModal from './OutgoingWebhookModal';
 import Pill from './Pill';
 import SecretOnceModal from './SecretOnceModal';
 import { deliveryOutcome, lastSentText, urlHost } from './integrations';
+import Button from '../../Client/Primitives/Button';
+import Switch from '../../Client/Primitives/Switch';
 
 const DELIVERY_LIMIT = 50;
 const MINUTE = 60_000;
@@ -26,27 +27,12 @@ interface OutgoingWebhooksTabProps {
     serverId?: string;
 }
 
-const BUTTON = `vora-button-secondary cursor-pointer text-xs disabled:opacity-50 ${FOCUS_FILL}`;
-
 function EnabledSwitch({ webhook, busy, onToggle }: { webhook: OutgoingWebhook; busy: boolean; onToggle: () => void }) {
     return (
-        <button
-            type="button"
-            role="switch"
-            aria-checked={webhook.isEnabled}
-            aria-label={`Send events to ${webhook.name}`}
-            disabled={busy}
-            onClick={onToggle}
-            className={`group inline-flex cursor-pointer items-center gap-2 rounded-full px-2 py-1 text-xs font-semibold text-[var(--vora-text-secondary)] disabled:opacity-50 ${FOCUS_FILL}`}
-        >
-            <span
-                aria-hidden="true"
-                className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${webhook.isEnabled ? 'bg-[var(--vora-accent-500)] group-focus-visible:bg-[var(--vora-accent-contrast)]' : 'bg-[var(--vora-border-strong)]'}`}
-            >
-                <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-[var(--vora-text-primary)] transition-transform ${webhook.isEnabled ? 'translate-x-4 group-focus-visible:bg-[var(--vora-accent-500)]' : ''}`} />
-            </span>
-            <span className={FOCUS_CONTRAST_TEXT}>{webhook.isEnabled ? 'On' : 'Off'}</span>
-        </button>
+        <span className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--vora-text-secondary)]">
+            <Switch checked={webhook.isEnabled} onChange={onToggle} disabled={busy} aria-label={`Send events to ${webhook.name}`} />
+            {webhook.isEnabled ? 'On' : 'Off'}
+        </span>
     );
 }
 
@@ -59,7 +45,7 @@ function TestResult({ state }: { state: TestState }) {
     }
     const { delivery } = state;
     return (
-        <div role="status" className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[var(--vora-radius-md)] p-2 text-xs ${delivery.ok ? 'bg-[var(--vora-success-soft)]' : 'bg-[var(--vora-danger-soft)]'}`}>
+        <div role="status" className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md p-2 text-xs ${delivery.ok ? 'bg-[var(--vora-success-soft)]' : 'bg-[var(--vora-danger-soft)]'}`}>
             <span className="font-semibold text-[var(--vora-text-primary)]">Test:</span>
             <SentMarker ok={delivery.ok} />
             <span className="text-[var(--vora-text-secondary)]">{deliveryOutcome(delivery)}</span>
@@ -219,9 +205,9 @@ export default function OutgoingWebhooksTab({ serverId }: OutgoingWebhooksTabPro
                                 JSON webhooks are signed. Each POST carries X-Vora-Event, X-Vora-Delivery, X-Vora-Timestamp (unix seconds) and X-Vora-Signature: sha256= and the hex HMAC-SHA256 of "timestamp.body" with the webhook's secret.
                             </p>
                         </div>
-                        <button type="button" onClick={add} disabled={events === null} className={`vora-button-primary cursor-pointer disabled:opacity-50 ${FOCUS_FILL_PRIMARY}`}>
+                        <Button type="button" onClick={add} disabled={events === null} variant="primary">
                             Add webhook
-                        </button>
+                        </Button>
                     </header>
 
                     {webhooks === null ? (
@@ -251,12 +237,12 @@ export default function OutgoingWebhooksTab({ serverId }: OutgoingWebhooksTabPro
                                             </div>
                                             <div className="flex shrink-0 flex-wrap items-center gap-2">
                                                 <EnabledSwitch webhook={webhook} busy={toggling === webhook.id} onToggle={() => toggle(webhook)} />
-                                                <button type="button" onClick={() => sendTest(webhook)} disabled={test?.kind === 'sending'} aria-label={`Send test to ${webhook.name}`} className={BUTTON}>
+                                                <Button type="button" onClick={() => sendTest(webhook)} disabled={test?.kind === 'sending'} aria-label={`Send test to ${webhook.name}`} size="xs">
                                                     Send test
-                                                </button>
-                                                <button type="button" onClick={() => setModal({ kind: 'edit', id: webhook.id })} aria-label={`Edit ${webhook.name}`} className={BUTTON}>
+                                                </Button>
+                                                <Button type="button" onClick={() => setModal({ kind: 'edit', id: webhook.id })} aria-label={`Edit ${webhook.name}`} size="xs">
                                                     Edit
-                                                </button>
+                                                </Button>
                                             </div>
                                         </div>
                                         {test && <TestResult state={test} />}

@@ -4,6 +4,7 @@ import { setupGuideService, type SetupGuideVM } from '../../../api/System/setupG
 import { Modal } from '../../Common/Modal';
 import { resolveAdminPath } from '../Shell/adminNavData';
 import { rememberPromptedThisSession, wasPromptedThisSession } from './setupGuideSession';
+import Button from '../../Client/Primitives/Button';
 
 export default function SetupGuidePrompt() {
     const location = useLocation();
@@ -49,9 +50,9 @@ export default function SetupGuidePrompt() {
                         : 'A short guide sets up playback and connects the services that fetch posters, details and ratings. It takes about 10 minutes.'}
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={skip} className="mr-auto cursor-pointer text-sm font-semibold text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)]">Skip setup</button>
-                    <button type="button" onClick={close} className="vora-button-secondary">Not now</button>
-                    <button type="button" onClick={continueSetup} className="vora-button-primary" autoFocus>{resuming ? 'Continue setup' : 'Start setup'}</button>
+                    <Button type="button" onClick={skip} variant="ghost" className="mr-auto">Skip setup</Button>
+                    <Button type="button" onClick={close}>Not now</Button>
+                    <Button type="button" onClick={continueSetup} variant="primary" autoFocus>{resuming ? 'Continue setup' : 'Start setup'}</Button>
                 </div>
             </div>
         </Modal>

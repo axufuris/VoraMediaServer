@@ -2,6 +2,7 @@ import type { ComponentType, CSSProperties } from 'react';
 import { TemplateStyleContext } from '../../../theme/templateStyleContext';
 import type { TemplateDevice, TemplateStyle, ThemeManifest } from '../../../theme/types';
 import Button from '../../Client/Primitives/Button';
+import { TextField } from '../../Client/Primitives/Field';
 import AuthLayout from '../../../layouts/AuthLayout';
 import { menuStrip } from './previewDevice';
 import { DrawerMenu, TvMenu, WebMenu } from './previewMenu';
@@ -38,7 +39,7 @@ function PreviewScreen({ manifest, page, device, isMenuOpen, onToggleMenu }: Tem
         return (
             <AuthLayout title="Welcome back" subtitle="Sign in to continue">
                 <div className="space-y-4">
-                    <input aria-label="Email" placeholder="Email" className="vora-input w-full" />
+                    <TextField aria-label="Email" placeholder="Email" />
                     <Button variant="primary" className="w-full">Sign in</Button>
                 </div>
             </AuthLayout>

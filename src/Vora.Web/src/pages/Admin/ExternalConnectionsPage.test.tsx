@@ -47,8 +47,8 @@ const renderHub = (path: string) => {
     return router;
 };
 
-const tabButton = (name: string) => screen.getByRole('button', { name });
-const isActive = (name: string) => tabButton(name).className.includes('border-[var(--vora-accent-500)]');
+const tabButton = (name: string) => screen.getByRole('tab', { name });
+const isActive = (name: string) => tabButton(name).getAttribute('aria-selected') === 'true';
 const location = () => screen.getByTestId('where').textContent;
 
 const server: RequestServerVM = {
@@ -77,7 +77,7 @@ describe('ExternalConnectionsPage', () => {
         expect(tabButton('Incoming Webhooks')).toBeInTheDocument();
         expect(tabButton('Outgoing Webhooks')).toBeInTheDocument();
         expect(tabButton('API Keys')).toBeInTheDocument();
-        expect(screen.getAllByRole('button', { name: /^(Request Servers|Incoming Webhooks|Outgoing Webhooks|API Keys)$/ })).toHaveLength(4);
+        expect(screen.getAllByRole('tab', { name: /^(Request Servers|Incoming Webhooks|Outgoing Webhooks|API Keys)$/ })).toHaveLength(4);
         expect(await screen.findByText('Movies Radarr')).toBeInTheDocument();
     });
 

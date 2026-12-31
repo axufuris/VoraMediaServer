@@ -5,6 +5,7 @@ import { useDialog } from '../../../dialogs';
 import { formatBytes } from '../../../utils/formatBytes';
 import { resolveAdminPath } from '../Shell/adminNavData';
 import AppStorageBreakdown from '../Storage/AppStorageBreakdown';
+import Button from '../../Client/Primitives/Button';
 
 interface StorageTabProps {
     serverId?: string;
@@ -86,9 +87,9 @@ export default function StorageTab({ serverId }: StorageTabProps) {
                             Files Vora made that nothing in its database points to any more: left behind by deleted items and libraries, or by a reinstall that kept the data folder. Anything changed in the last hour is left alone.
                         </p>
                     </div>
-                    <button type="button" onClick={scan} disabled={scanning} className="vora-button-secondary shrink-0 text-sm">
+                    <Button type="button" onClick={scan} disabled={scanning} className="shrink-0">
                         {scanning ? 'Scanning…' : report ? 'Scan again' : 'Scan for unused files'}
-                    </button>
+                    </Button>
                 </div>
 
                 {report && (
@@ -96,7 +97,7 @@ export default function StorageTab({ serverId }: StorageTabProps) {
                         {found.length === 0 ? (
                             <p className="text-sm text-[var(--vora-text-secondary)]">Nothing unused. Every file in Vora’s folders is in use.</p>
                         ) : (
-                            <ul className="divide-y divide-[var(--vora-border-subtle)] rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)]">
+                            <ul className="divide-y divide-[var(--vora-border-subtle)] rounded-md border border-[var(--vora-border-subtle)]">
                                 {found.map(group => <GroupRow key={group.kind} group={group} />)}
                             </ul>
                         )}
@@ -106,9 +107,9 @@ export default function StorageTab({ serverId }: StorageTabProps) {
                                 <p className="text-sm text-[var(--vora-text-secondary)]">
                                     {fileCount(report.removableFiles)} can be removed, freeing {formatBytes(report.removableBytes)}.
                                 </p>
-                                <button type="button" onClick={remove} disabled={removing} className="vora-button-primary text-sm">
+                                <Button type="button" onClick={remove} disabled={removing} variant="primary">
                                     {removing ? 'Starting…' : `Remove ${fileCount(report.removableFiles)}`}
-                                </button>
+                                </Button>
                             </div>
                         )}
 

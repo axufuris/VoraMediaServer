@@ -6,6 +6,9 @@ import { resolveReason } from '../../../utils/apiError';
 import { Modal, ModalHeader } from '../../Common/Modal';
 import AccessFields from './AccessFields';
 import { NEW_ACCOUNT_GRANT, grantOf, templateRequest } from './accessTemplates';
+import Button from '../../Client/Primitives/Button';
+import { TextField } from '../../Client/Primitives/Field';
+import Checkbox from '../Primitives/Checkbox';
 
 const NAME_LENGTH = 100;
 const DESCRIPTION_LENGTH = 500;
@@ -60,31 +63,29 @@ export default function AccessTemplateModal({ template, libraries, iptvPlaylists
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                         <label htmlFor="template-name" className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Name</label>
-                        <input
+                        <TextField
                             id="template-name"
                             autoFocus
                             value={name}
                             maxLength={NAME_LENGTH}
                             onChange={e => setName(e.target.value)}
                             placeholder="Family, Kids, Friends…"
-                            className="vora-input w-full"
                         />
                     </div>
                     <div>
                         <label htmlFor="template-description" className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Description <span className="normal-case font-normal tracking-normal">(optional)</span></label>
-                        <input
+                        <TextField
                             id="template-description"
                             value={description}
                             maxLength={DESCRIPTION_LENGTH}
                             onChange={e => setDescription(e.target.value)}
                             placeholder="Who it's for"
-                            className="vora-input w-full"
                         />
                     </div>
                 </div>
 
                 <label className="flex items-start gap-3 cursor-pointer select-none">
-                    <input type="checkbox" checked={isDefault} onChange={e => setIsDefault(e.target.checked)} className="w-4 h-4 accent-[var(--vora-accent-500)] mt-0.5" />
+                    <Checkbox checked={isDefault} onChange={e => setIsDefault(e.target.checked)} className="mt-0.5" />
                     <span className="flex flex-col">
                         <span className="text-sm font-medium text-[var(--vora-text-primary)]">Give this to new accounts</span>
                         <span className="text-xs text-[var(--vora-text-muted)] mt-0.5">People who sign up, accept an invitation or sign in with a provider for the first time get this template, unless you pick another one. Only one template can be the default.</span>
@@ -101,10 +102,10 @@ export default function AccessTemplateModal({ template, libraries, iptvPlaylists
                 {error && <p role="alert" className="text-sm text-[var(--vora-danger-text)]">{error}</p>}
 
                 <div className="flex justify-end gap-2">
-                    <button type="button" onClick={onClose} disabled={saving} className="vora-button-secondary">Cancel</button>
-                    <button type="submit" disabled={!canSave} className="vora-button-primary disabled:opacity-50">
+                    <Button type="button" onClick={onClose} disabled={saving}>Cancel</Button>
+                    <Button type="submit" disabled={!canSave} variant="primary">
                         {saving ? 'Saving…' : template ? 'Save template' : 'Create template'}
-                    </button>
+                    </Button>
                 </div>
             </form>
         </Modal>

@@ -36,6 +36,17 @@ describe('applyStyle', () => {
         expect(root.hasAttribute('data-vora-look')).toBe(false);
     });
 
+    it('writes what an admin theme gives its menu, top bar, fields and size', () => {
+        applyStyle(root, {
+            fields: { radius: 3, fill: '#101010' }, sidebar: { fill: '#202020', openText: '#ffffff' }, topBar: { text: '#eeeeee' }, page: { size: 'compact' },
+        });
+
+        expect([read('shape-field'), read('field-fill'), read('sidebar-fill'), read('sidebar-open-text')]).toEqual(['3px', '#101010', '#202020', '#ffffff']);
+        expect(root.getAttribute('data-vora-size')).toBe('compact');
+        expect(root.hasAttribute('data-vora-sidebar-text')).toBe(false);
+        expect(root.hasAttribute('data-vora-top-bar-text')).toBe(true);
+    });
+
     it('goes back to the normal look when the next template has no style', () => {
         applyStyle(root, { buttons: { shape: 'square', fill: '#112233' }, cards: { showTitles: false }, navigation: { placement: 'floating', radius: 20 } });
         applyStyle(root, undefined);

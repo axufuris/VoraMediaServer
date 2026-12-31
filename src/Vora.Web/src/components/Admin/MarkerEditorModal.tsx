@@ -4,6 +4,8 @@ import { useDialog } from '../../dialogs';
 import { useModalEscape } from '../../hooks/useModalEscape';
 import { useFocusTrap } from '../../hooks/useModalFocus';
 import InfoTip from './Primitives/InfoTip';
+import Button from '../Client/Primitives/Button';
+import { SelectField, TextField } from '../Client/Primitives/Field';
 
 interface MarkerEditorModalProps {
     isOpen: boolean;
@@ -137,8 +139,7 @@ export default function MarkerEditorModal({ isOpen, mediaItemId, mediaItemTitle,
 
     return (
         <div
-            className="fixed inset-0 z-[200] flex items-center justify-center p-4"
-            style={{ background: 'var(--vora-bg-overlay)', backdropFilter: 'blur(6px)' }}
+            className="vora-scrim fixed inset-0 z-[200] flex items-center justify-center p-4 backdrop-blur-sm"
             onClick={onClose}
         >
             <div
@@ -146,7 +147,7 @@ export default function MarkerEditorModal({ isOpen, mediaItemId, mediaItemTitle,
                 role="dialog"
                 aria-modal="true"
                 aria-label="Edit markers"
-                className="vora-card w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col"
+                className="vora-panel rounded-[var(--vora-shape-dialog)] bg-[var(--vora-bg-surface)] w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col"
                 onClick={e => e.stopPropagation()}
             >
                 <div className="flex items-start justify-between p-6" style={{ borderBottom: '1px solid var(--vora-border-subtle)' }}>
@@ -154,7 +155,7 @@ export default function MarkerEditorModal({ isOpen, mediaItemId, mediaItemTitle,
                         <h2 className="m-0 text-lg font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Edit markers</h2>
                         <p className="m-0 mt-1 text-sm" style={{ color: 'var(--vora-text-muted)' }}>{mediaItemTitle}{durationSeconds ? ` • ${formatHms(durationSeconds)} runtime` : ''}</p>
                     </div>
-                    <button type="button" onClick={onClose} className="vora-button-secondary text-xs cursor-pointer">Close</button>
+                    <Button type="button" onClick={onClose} size="xs">Close</Button>
                 </div>
 
                 <div className="flex-1 overflow-y-auto p-6 space-y-4">
@@ -163,14 +164,14 @@ export default function MarkerEditorModal({ isOpen, mediaItemId, mediaItemTitle,
                             <div className="text-sm font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Lock markers</div>
                             <div className="text-xs" style={{ color: 'var(--vora-text-muted)' }}>When locked, re-analysis and online lookups skip this item and keep its markers as they are. Without the lock, a marker you delete can come back when the item is analyzed again or its online markers are refreshed.</div>
                         </div>
-                        <button
+                        <Button
                             type="button"
                             onClick={handleLockToggle}
                             disabled={saving}
-                            className="vora-button-secondary text-xs cursor-pointer disabled:opacity-50"
+                            size="xs"
                         >
                             {locked ? 'Unlock' : 'Lock'}
-                        </button>
+                        </Button>
                     </div>
 
                     {loading ? (
@@ -193,28 +194,28 @@ export default function MarkerEditorModal({ isOpen, mediaItemId, mediaItemTitle,
 
                     <div className="flex flex-wrap gap-2 pt-2">
                         {MARKER_TYPES.map(t => (
-                            <button
+                            <Button
                                 key={t}
                                 type="button"
                                 onClick={() => addMarker(t)}
-                                className="vora-button-secondary text-xs cursor-pointer"
+                                size="xs"
                             >
                                 + Add {t}
-                            </button>
+                            </Button>
                         ))}
                     </div>
                 </div>
 
                 <div className="flex items-center justify-end gap-2 p-4" style={{ borderTop: '1px solid var(--vora-border-subtle)' }}>
-                    <button type="button" onClick={onClose} className="vora-button-secondary cursor-pointer">Cancel</button>
-                    <button
+                    <Button type="button" onClick={onClose}>Cancel</Button>
+                    <Button
                         type="button"
                         onClick={handleSave}
                         disabled={saving || !dirty}
-                        className="vora-button-primary cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        variant="primary"
                     >
                         {saving ? 'Saving…' : 'Save markers'}
-                    </button>
+                    </Button>
                 </div>
             </div>
         </div>
@@ -258,32 +259,32 @@ function MarkerRow({ marker, duration, onChange, onDelete }: { marker: MediaMark
                         <label className="block text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--vora-text-muted)' }}>Type</label>
                         <InfoTip label="Type">What this part of the video is. Players offer to skip an Intro, Recap, Preview or Credits. A CreditsScene is an extra scene during or after the credits.</InfoTip>
                     </div>
-                    <select
+                    <SelectField
                         value={marker.type}
                         onChange={e => onChange({ type: e.target.value as MediaMarkerType })}
-                        className="vora-input cursor-pointer mt-1"
+                        className="mt-1"
                     >
                         {MARKER_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-                    </select>
+                    </SelectField>
                 </div>
                 <div>
                     <label className="block text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--vora-text-muted)' }}>Start (HH:MM:SS)</label>
-                    <input
+                    <TextField
                         type="text"
                         value={startInput}
                         onChange={e => setStartInput(e.target.value)}
                         onBlur={commitStart}
-                        className="vora-input w-32 mt-1 tabular-nums"
+                        className="w-32 mt-1 tabular-nums"
                     />
                 </div>
                 <div>
                     <label className="block text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--vora-text-muted)' }}>End (HH:MM:SS)</label>
-                    <input
+                    <TextField
                         type="text"
                         value={endInput}
                         onChange={e => setEndInput(e.target.value)}
                         onBlur={commitEnd}
-                        className="vora-input w-32 mt-1 tabular-nums"
+                        className="w-32 mt-1 tabular-nums"
                     />
                 </div>
                 {marker.type === 'CreditsScene' && (
@@ -292,18 +293,18 @@ function MarkerRow({ marker, duration, onChange, onDelete }: { marker: MediaMark
                             <label className="block text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--vora-text-muted)' }}>Order</label>
                             <InfoTip label="Order">The number of this scene when a title has more than one during or after the credits. 1 is the first.</InfoTip>
                         </div>
-                        <input
+                        <TextField
                             type="number"
                             min={1}
                             value={marker.order}
                             onChange={e => onChange({ order: parseInt(e.target.value, 10) || 1 })}
-                            className="vora-input w-20 mt-1 tabular-nums"
+                            className="w-20 mt-1 tabular-nums"
                         />
                     </div>
                 )}
-                <button type="button" onClick={onDelete} className="vora-button-secondary text-xs cursor-pointer ml-auto" style={{ color: 'var(--vora-danger-text)' }}>
+                <Button type="button" onClick={onDelete} variant="danger-soft" size="xs" className="ml-auto">
                     Delete
-                </button>
+                </Button>
             </div>
             {marker.origin && (
                 <p className="m-0 text-xs" style={{ color: 'var(--vora-text-muted)' }}>{ORIGIN_LABELS[marker.origin]}</p>

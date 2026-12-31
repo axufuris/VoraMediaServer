@@ -5,7 +5,9 @@ import { resolveAdminPath } from '../../../../components/Admin/Shell/adminNavDat
 import { useWindowsInstall } from '../../../../hooks/useWindowsInstall';
 import type { SetupStepProps } from '../setupContext';
 import { useStepSaver } from '../setupSaver';
-import { FieldLabel, Hint, SetupCard, StatusMessage, StepHeading, SwitchRow, WhyNote } from '../SetupParts';
+import { FieldLabel, Hint, SetupCard, StatusMessage, StepHeading, WhyNote } from '../SetupParts';
+import SwitchRow from '../../../../components/Admin/Primitives/SwitchRow';
+import { SelectField, TextField } from '../../../../components/Client/Primitives/Field';
 
 const CADENCES: { value: BackupCadence; label: string }[] = [
     { value: 'Daily', label: 'Every day' },
@@ -71,31 +73,31 @@ export function BackupsStep({ serverId }: SetupStepProps) {
                             <div className="grid gap-4 border-t border-dashed border-[var(--vora-border-strong)] pt-4 sm:grid-cols-2 xl:grid-cols-4">
                                 <div>
                                     <FieldLabel htmlFor="setup-backups-cadence">How often</FieldLabel>
-                                    <select id="setup-backups-cadence" value={backup.cadence} onChange={e => patch({ cadence: e.target.value as BackupCadence })} className="vora-input cursor-pointer">
+                                    <SelectField id="setup-backups-cadence" value={backup.cadence} onChange={e => patch({ cadence: e.target.value as BackupCadence })}>
                                         {CADENCES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
-                                    </select>
+                                    </SelectField>
                                 </div>
                                 {backup.cadence === 'Weekly' && (
                                     <div>
                                         <FieldLabel htmlFor="setup-backups-day">On</FieldLabel>
-                                        <select id="setup-backups-day" value={backup.dayOfWeek} onChange={e => patch({ dayOfWeek: e.target.value as DayOfWeekName })} className="vora-input cursor-pointer">
+                                        <SelectField id="setup-backups-day" value={backup.dayOfWeek} onChange={e => patch({ dayOfWeek: e.target.value as DayOfWeekName })}>
                                             {DAYS.map(d => <option key={d} value={d}>{d}</option>)}
-                                        </select>
+                                        </SelectField>
                                     </div>
                                 )}
                                 {backup.cadence === 'Monthly' && (
                                     <div>
                                         <FieldLabel htmlFor="setup-backups-date">Day of the month</FieldLabel>
-                                        <input id="setup-backups-date" type="number" min={1} max={28} value={backup.dayOfMonth} onChange={e => patch({ dayOfMonth: Math.min(28, Math.max(1, parseInt(e.target.value, 10) || 1)) })} className="vora-input" />
+                                        <TextField id="setup-backups-date" type="number" min={1} max={28} value={backup.dayOfMonth} onChange={e => patch({ dayOfMonth: Math.min(28, Math.max(1, parseInt(e.target.value, 10) || 1)) })} />
                                     </div>
                                 )}
                                 <div>
                                     <FieldLabel htmlFor="setup-backups-time">At</FieldLabel>
-                                    <input id="setup-backups-time" type="time" value={`${pad(backup.hour)}:${pad(backup.minute)}`} onChange={e => setTime(e.target.value)} className="vora-input" />
+                                    <TextField id="setup-backups-time" type="time" value={`${pad(backup.hour)}:${pad(backup.minute)}`} onChange={e => setTime(e.target.value)} />
                                 </div>
                                 <div>
                                     <FieldLabel htmlFor="setup-backups-keep">Backups to keep</FieldLabel>
-                                    <input id="setup-backups-keep" type="number" min={1} max={100} value={backup.maxToKeep} onChange={e => patch({ maxToKeep: Math.min(100, Math.max(1, parseInt(e.target.value, 10) || 1)) })} className="vora-input" />
+                                    <TextField id="setup-backups-keep" type="number" min={1} max={100} value={backup.maxToKeep} onChange={e => patch({ maxToKeep: Math.min(100, Math.max(1, parseInt(e.target.value, 10) || 1)) })} />
                                 </div>
                             </div>
                         )}

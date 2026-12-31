@@ -1,4 +1,6 @@
 import { LOCAL_METADATA_MODES } from './localMetadataModes';
+import { SelectField } from '../../Client/Primitives/Field';
+import Checkbox from '../Primitives/Checkbox';
 
 interface LocalFilesFieldsProps {
     mode: number;
@@ -16,14 +18,13 @@ export default function LocalFilesFields({ mode, preferLocalArtwork, onModeChang
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
                 <label htmlFor="local-metadata-mode" className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Read NFO files</label>
-                <select
+                <SelectField
                     id="local-metadata-mode"
                     value={selected.value}
                     onChange={e => onModeChange(Number(e.target.value))}
-                    className="vora-input cursor-pointer"
                 >
                     {LOCAL_METADATA_MODES.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </select>
+                </SelectField>
                 <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">
                     {selected.help}
                     {selected.value !== 0 && ' A match you set with Fix match is never changed by an NFO.'}
@@ -32,11 +33,9 @@ export default function LocalFilesFields({ mode, preferLocalArtwork, onModeChang
             <div>
                 <span className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Local artwork</span>
                 <label className="flex items-center gap-3 cursor-pointer select-none py-2">
-                    <input
-                        type="checkbox"
+                    <Checkbox
                         checked={preferLocalArtwork}
                         onChange={e => onPreferLocalArtworkChange(e.target.checked)}
-                        className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
                     />
                     <span className="text-sm text-[var(--vora-text-primary)]">Prefer local artwork</span>
                 </label>

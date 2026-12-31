@@ -268,7 +268,7 @@ describe('UserManagementPage', () => {
         fireEvent.click(await screen.findByRole('button', { name: 'Sam' }));
         const panel = screen.getByRole('dialog', { name: 'Sam' });
 
-        fireEvent.click(within(panel).getByRole('button', { name: 'Devices' }));
+        fireEvent.click(within(panel).getByRole('tab', { name: 'Devices' }));
 
         expect(await within(panel).findByText('Living room Shield')).toBeInTheDocument();
         expect(within(panel).queryByText('Edge')).not.toBeInTheDocument();
@@ -279,7 +279,7 @@ describe('UserManagementPage', () => {
         renderPage('/admin/users/accounts');
         fireEvent.click(await screen.findByRole('button', { name: 'Sam' }));
         const panel = screen.getByRole('dialog', { name: 'Sam' });
-        fireEvent.click(within(panel).getByRole('button', { name: 'Account' }));
+        fireEvent.click(within(panel).getByRole('tab', { name: 'Account' }));
 
         const setButton = within(panel).getByRole('button', { name: 'Set password' });
         fireEvent.change(within(panel).getByLabelText('New password'), { target: { value: 'short' } });
@@ -295,7 +295,7 @@ describe('UserManagementPage', () => {
         renderPage('/admin/users/accounts');
         fireEvent.click(await screen.findByRole('button', { name: 'Jo' }));
         const panel = screen.getByRole('dialog', { name: 'Jo' });
-        fireEvent.click(within(panel).getByRole('button', { name: 'Account' }));
+        fireEvent.click(within(panel).getByRole('tab', { name: 'Account' }));
 
         fireEvent.click(within(panel).getByRole('button', { name: 'Turn on' }));
 
@@ -306,7 +306,7 @@ describe('UserManagementPage', () => {
         renderPage('/admin/users/accounts');
         fireEvent.click(await screen.findByRole('button', { name: 'Andy' }));
         const panel = screen.getByRole('dialog', { name: 'Andy' });
-        fireEvent.click(within(panel).getByRole('button', { name: 'Account' }));
+        fireEvent.click(within(panel).getByRole('tab', { name: 'Account' }));
 
         expect(within(panel).queryByRole('button', { name: 'Turn off' })).not.toBeInTheDocument();
         expect(within(panel).queryByRole('button', { name: 'Delete account' })).not.toBeInTheDocument();

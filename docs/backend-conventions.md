@@ -142,7 +142,8 @@ Some modules aggregate items from multiple sources (built-in + plugin-provided) 
 `Vora.Application/Themes/` is the reference implementation:
 
 - `IThemeRegistry` / `ThemeRegistry` — aggregates built-in `ThemeMetaVM`s with bundle metas from the loader.
-- `IThemeBundleLoader` / `ThemeBundleLoader` — scans `<install>/Themes/<id>/manifest.json` on construction, validates, exposes `Refresh()` for the admin "Re-scan bundles" action.
+- `IThemeBundleLoader` / `ThemeBundleLoader` — reads the themes data folder and `Themes/` in the app folder on construction, validates, and reads them again with `Refresh()` when an admin opens Appearance. Shares `BundleLoader` with client templates.
+- `IThemeEditor` / `ThemeEditor` — creates, copies, edits, deletes, imports and exports themes in the data folder. Shares `BundleEditor` with client templates.
 - `IThemeAssetService` / `ThemeAssetService` — resolves asset paths inside a bundle with path-traversal protection.
 - `IThemeManager` / `ThemeManager` — reads/writes `ServerSetting.AdminThemeId`, fires `IClientNotifier.NotifyAdminThemeChangedAsync` so connected admins re-apply live.
 

@@ -14,6 +14,7 @@ import Switch from '../../Client/Primitives/Switch';
 import Tabs from '../../Client/Primitives/Tabs';
 import SeasonPills from '../../Media/SeasonPills';
 import { PREVIEW_EPISODES, PREVIEW_TITLES } from './previewArt';
+import { TextField } from '../../Client/Primitives/Field';
 
 type PreviewTitle = typeof PREVIEW_TITLES[number];
 
@@ -214,7 +215,7 @@ export function MenusPage() {
                 <Panel title="Playback">
                     <label className="block text-sm" style={{ color: 'var(--vora-text-secondary)' }}>
                         Name of this device
-                        <input defaultValue="Living room" className="vora-input mt-1 w-full" />
+                        <TextField defaultValue="Living room" className="mt-1" />
                     </label>
                     <div className="mt-4 flex items-center justify-between gap-3 text-sm">
                         Play trailers on title pages

@@ -1,19 +1,33 @@
 import { useId, useState, type ReactNode } from 'react';
-import type { PartialThemeManifest, BackgroundSlot, ThemeManifest } from '../../../theme/types';
+import { buttonClass } from '../../Client/Primitives/controlClasses';
+import type { PartialThemeManifest, BackgroundSlot, ThemeBackgrounds, ThemeManifest } from '../../../theme/types';
 import { formatColor, parseColor } from '../../../theme/templateColors';
 import InfoTip from '../Primitives/InfoTip';
 import { ColorInput } from './TemplateFieldControl';
-import { PICTURE_SLOTS, type PictureSlot } from './templateFields';
 import { CROP_SCREENS, POSITION_LABELS, positionsThatMatter, visiblePart } from './pictureCrop';
 import { sanitizeImageUrl } from '../../../theme/applyTheme';
 import { safeImageUrl } from '../../../utils/safeUrl';
+import Button from '../../Client/Primitives/Button';
+import { SelectField } from '../../Client/Primitives/Field';
 
-interface TemplatePicturesProps {
+export interface PictureSlotInfo<TSlot extends keyof ThemeBackgrounds> {
+    key: TSlot;
+    label: string;
+    hint: string;
+    /** A strip across the page rather than the whole of it, so a screen's shape says nothing about its crop. */
+    isStrip?: boolean;
+}
+
+interface TemplatePicturesProps<TSlot extends keyof ThemeBackgrounds> {
+    slots: readonly PictureSlotInfo<TSlot>[];
+    intro: string;
+    /** What the wide frame over a picture stands for. */
+    wideScreen: string;
     draft: PartialThemeManifest;
     complete: ThemeManifest;
     /** Stores the file with the template and gives back its name. */
     onUpload: (file: File) => Promise<string | null>;
-    onChange: (slot: PictureSlot, value: BackgroundSlot | undefined) => void;
+    onChange: (slot: TSlot, value: BackgroundSlot | undefined) => void;
 }
 
 const SIZES = [
@@ -21,7 +35,7 @@ const SIZES = [
     { value: 'contain', label: 'Show the whole picture' },
 ];
 
-function CropPreview({ src, aspect, position, onLoad }: { src: string; aspect: number | null; position: string; onLoad: (aspect: number) => void }) {
+function CropPreview({ src, wideScreen, aspect, position, onLoad }: { src: string; wideScreen: string; aspect: number | null; position: string; onLoad: (aspect: number) => void }) {
     return (
         <figure className="m-0 flex flex-wrap items-center gap-4">
             <div className="relative shrink-0 overflow-hidden rounded">
@@ -54,17 +68,18 @@ function CropPreview({ src, aspect, position, onLoad }: { src: string; aspect: n
                 })}
             </div>
             <figcaption className="min-w-0 flex-1 basis-40 text-xs" style={{ color: 'var(--vora-text-muted)' }}>
-                The solid frame is what a TV shows. The dashed frame is what a phone held upright shows.
+                The solid frame is what a {wideScreen} shows. The dashed frame is what a phone held upright shows.
             </figcaption>
         </figure>
     );
 }
 
-function Picture({ slot, picture, complete, onUpload, onChange }: {
-    slot: typeof PICTURE_SLOTS[number];
+function Picture({ slot, wideScreen, picture, complete, onUpload, onChange }: {
+    slot: PictureSlotInfo<keyof ThemeBackgrounds>;
+    wideScreen: string;
     picture: BackgroundSlot | null | undefined;
     complete: ThemeManifest;
-    onUpload: TemplatePicturesProps['onUpload'];
+    onUpload: (file: File) => Promise<string | null>;
     onChange: (value: BackgroundSlot | undefined) => void;
 }) {
     const id = useId();
@@ -83,7 +98,7 @@ function Picture({ slot, picture, complete, onUpload, onChange }: {
         if (image) onChange({ size: 'cover', position: 'center', tint: formatColor({ ...canvas, a: 0.6 }), ...picture, image });
     };
 
-    const offered = aspect ? positionsThatMatter(aspect, isWhole) : Object.keys(POSITION_LABELS);
+    const offered = aspect && !slot.isStrip ? positionsThatMatter(aspect, isWhole) : Object.keys(POSITION_LABELS);
     const positions = (offered.includes(position) ? offered : [...offered, position]).map(value => ({ value, label: POSITION_LABELS[value] ?? value }));
 
     const select = (name: string, label: string, hint: string, info: ReactNode, value: string, options: typeof SIZES, pick: (value: string) => void) => (
@@ -95,9 +110,9 @@ function Picture({ slot, picture, complete, onUpload, onChange }: {
                 </div>
                 <span className="block text-xs" style={{ color: 'var(--vora-text-muted)' }}>{hint}</span>
             </div>
-            <select id={`${id}-${name}`} value={value} onChange={e => pick(e.target.value)} className="vora-input shrink-0 cursor-pointer" style={{ width: '14rem' }}>
+            <SelectField id={`${id}-${name}`} value={value} onChange={e => pick(e.target.value)} className="shrink-0" style={{ width: '14rem' }}>
                 {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
+            </SelectField>
         </div>
     );
 
@@ -109,7 +124,7 @@ function Picture({ slot, picture, complete, onUpload, onChange }: {
                     <p className="m-0 text-xs" style={{ color: 'var(--vora-text-muted)' }}>{slot.hint}</p>
                 </div>
                 <div className="flex gap-2">
-                    <label htmlFor={`${id}-file`} className="vora-button-secondary text-xs focus-within:outline-2" aria-disabled={isUploading}>
+                    <label htmlFor={`${id}-file`} className={buttonClass('secondary', 'xs', 'focus-within:outline-2')} aria-disabled={isUploading}>
                         {isUploading ? 'Uploading…' : picture ? 'Change picture' : 'Add picture'}
                         <input
                             id={`${id}-file`}
@@ -126,9 +141,9 @@ function Picture({ slot, picture, complete, onUpload, onChange }: {
                         />
                     </label>
                     {picture && (
-                        <button type="button" onClick={() => onChange(undefined)} className="vora-button-secondary text-xs" style={{ color: 'var(--vora-danger-text)' }}>
+                        <Button type="button" onClick={() => onChange(undefined)} variant="danger-soft" size="xs">
                             Remove
-                        </button>
+                        </Button>
                     )}
                 </div>
             </div>
@@ -169,27 +184,28 @@ function Picture({ slot, picture, complete, onUpload, onChange }: {
                         positions,
                         value => onChange({ ...picture, position: value }),
                     )}
-                    {src && !isWhole && <CropPreview src={src} aspect={aspect} position={position} onLoad={value => setShape({ src, aspect: value })} />}
+                    {src && !isWhole && !slot.isStrip && <CropPreview src={src} wideScreen={wideScreen} aspect={aspect} position={position} onLoad={value => setShape({ src, aspect: value })} />}
                 </div>
             )}
         </section>
     );
 }
 
-export default function TemplatePictures({ draft, complete, onUpload, onChange }: TemplatePicturesProps) {
+export default function TemplatePictures<TSlot extends keyof ThemeBackgrounds>({ slots, intro, wideScreen, draft, complete, onUpload, onChange }: TemplatePicturesProps<TSlot>) {
     return (
         <div>
             <p className="m-0 mb-3 text-sm" style={{ color: 'var(--vora-text-muted)' }}>
-                Each one is shown behind the page on every device, never while something plays. JPEG, PNG or WebP, up to 10 MB.
+                {intro} JPEG, PNG or WebP, up to 10 MB.
             </p>
             <p className="m-0 mb-3 text-sm" style={{ color: 'var(--vora-text-muted)' }}>
                 <strong style={{ color: 'var(--vora-text-primary)' }}>Best size: 2560 × 1440</strong> (width × height), a wide 16:9 picture. Anything larger is scaled down.
                 A picture that fills the screen shows about a quarter of its width on a phone held upright, so keep what matters in the part you keep in view.
             </p>
-            {PICTURE_SLOTS.map(slot => (
+            {slots.map(slot => (
                 <Picture
                     key={slot.key}
                     slot={slot}
+                    wideScreen={wideScreen}
                     picture={draft.backgrounds?.[slot.key]}
                     complete={complete}
                     onUpload={onUpload}

@@ -15,6 +15,9 @@ import { resolveAdminPath } from '../Shell/adminNavData';
 import { templateOf } from './accessTemplates';
 import { lastActiveLabel } from './accountFilters';
 import { signInMethodsLine } from './signInMethods';
+import Button from '../../Client/Primitives/Button';
+import CloseButton from '../../Client/Primitives/CloseButton';
+import { SelectField, TextField } from '../../Client/Primitives/Field';
 
 export type AccountPanelTab = 'access' | 'profiles' | 'devices' | 'account';
 
@@ -95,16 +98,15 @@ function AccessTab({ user, libraries, iptvPlaylists, templates, serverApprovalMo
                         {template && <p className="text-xs text-[var(--vora-text-muted)] mt-0.5">Changes to the template reach this account. Editing its access here takes it off the template.</p>}
                     </div>
                     {others.length > 0 && (
-                        <select
+                        <SelectField
                             aria-label="Put this account on a template"
                             value=""
                             disabled={busy}
                             onChange={e => { const next = others.find(t => t.id === e.target.value); if (next) void onApplyTemplate(next); }}
-                            className="vora-input w-full cursor-pointer disabled:opacity-50"
                         >
                             <option value="" disabled>{template ? 'Move to another template…' : 'Put on a template…'}</option>
                             {others.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
-                        </select>
+                        </SelectField>
                     )}
                 </div>
             )}
@@ -122,7 +124,7 @@ function AccessTab({ user, libraries, iptvPlaylists, templates, serverApprovalMo
                 <AccessRow label="Subtitle downloads" value={user.isAdmin || user.canSearchSubtitles ? 'Yes' : 'No'} />
             </dl>
             <p className="text-xs text-[var(--vora-text-muted)]">A profile can be limited further, by ratings or a schedule, from that profile's own settings.</p>
-            <button type="button" onClick={onEditAccess} className="vora-button-primary">Edit access</button>
+            <Button type="button" onClick={onEditAccess} variant="primary">Edit access</Button>
         </div>
     );
 }
@@ -159,15 +161,15 @@ function ProfilesTab({ user, serverId, onShowtimes, onClearHistory }: Pick<Accou
                         >
                             Client settings
                         </Link>
-                        <button type="button" onClick={() => onShowtimes(profile)} title="Set movie showtimes location" className={smallButton}>Showtimes</button>
-                        <button
+                        <Button type="button" onClick={() => onShowtimes(profile)} title="Set movie showtimes location" size="xs">Showtimes</Button>
+                        <Button
                             type="button"
                             onClick={() => onClearHistory(profile)}
                             title={`Clear ${profile.name}'s watch history and ratings`}
-                            className={`${smallButton} hover:text-[var(--vora-danger-text)] hover:border-[var(--vora-danger-500)]`}
+                            variant="danger-soft" size="xs"
                         >
                             Clear history
-                        </button>
+                        </Button>
                     </div>
                 </li>
             ))}
@@ -277,16 +279,16 @@ function AccountTab({ user, serverId, isSelf, busy, onTurnOff, onTurnOn, onDelet
                     <p className={sectionText}>For when they've forgotten theirs. Every device signed in to the account is signed out.</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                    <input
+                    <TextField
                         type="text"
                         autoComplete="new-password"
                         aria-label="New password"
                         value={password}
                         onChange={e => setPassword(e.target.value)}
                         placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
-                        className="vora-input flex-1 min-w-[12rem]"
+                        className="flex-1 min-w-[12rem]"
                     />
-                    <button type="submit" disabled={saving || password.length < MIN_PASSWORD_LENGTH} className="vora-button-secondary disabled:opacity-50">Set password</button>
+                    <Button type="submit" disabled={saving || password.length < MIN_PASSWORD_LENGTH}>Set password</Button>
                 </div>
             </form>
 
@@ -295,7 +297,7 @@ function AccountTab({ user, serverId, isSelf, busy, onTurnOff, onTurnOn, onDelet
                     <h3 className={sectionTitle}>Email a reset link</h3>
                     <p className={sectionText}>They choose a new password themselves. Needs email set up on this server.</p>
                 </div>
-                <button type="button" onClick={sendReset} disabled={saving} className="vora-button-secondary disabled:opacity-50">Send reset link</button>
+                <Button type="button" onClick={sendReset} disabled={saving}>Send reset link</Button>
             </div>
 
             {status && <p role="status" className="text-sm text-[var(--vora-success-text)]">{status}</p>}
@@ -314,21 +316,20 @@ function AccountTab({ user, serverId, isSelf, busy, onTurnOff, onTurnOn, onDelet
                                     : 'They can no longer sign in, and every device signed in is signed out. Profiles, history and settings are kept.'}
                             </p>
                         </div>
-                        <button
+                        <Button
                             type="button"
                             disabled={busy}
                             onClick={() => { void (user.isDisabled ? onTurnOn() : onTurnOff()); }}
-                            className="vora-button-secondary disabled:opacity-50"
                         >
                             {user.isDisabled ? 'Turn on' : 'Turn off'}
-                        </button>
+                        </Button>
                     </div>
                     <div className="space-y-2">
                         <div>
                             <h3 className="text-sm font-semibold text-[var(--vora-danger-text)]">Delete the account</h3>
                             <p className={sectionText}>Removes the account and its profiles, watch history, ratings, playlists and devices. This can't be undone.</p>
                         </div>
-                        <button type="button" disabled={busy} onClick={() => { void onDelete(); }} className="px-4 py-2 rounded-[var(--vora-radius-md)] text-sm font-semibold transition-colors cursor-pointer bg-[var(--vora-danger-soft)] text-[var(--vora-danger-text)] hover:bg-[var(--vora-danger-500)] hover:text-[var(--vora-bg-canvas)] focus-visible:bg-[var(--vora-danger-500)] focus-visible:text-[var(--vora-bg-canvas)] focus-visible:outline-none disabled:opacity-50 disabled:cursor-not-allowed">Delete account</button>
+                        <Button type="button" disabled={busy} onClick={() => { void onDelete(); }} variant="danger-soft">Delete account</Button>
                     </div>
                 </div>
             )}
@@ -346,14 +347,14 @@ export default function AccountPanel(props: AccountPanelProps) {
     useModalEscape(panelRef, true, onClose, escapeCloses);
 
     return (
-        <div className="fixed inset-0 z-[200] flex justify-end">
-            <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-[var(--vora-bg-overlay)] cursor-default" />
+        <div className="vora-scrim fixed inset-0 z-[200] flex justify-end">
+            <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 cursor-default" />
             <aside
                 ref={panelRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label={user.displayName}
-                className="relative h-full w-full max-w-[34rem] bg-[var(--vora-bg-surface)] border-l border-[var(--vora-border-subtle)] shadow-[var(--vora-shadow-overlay)] flex flex-col"
+                className="relative h-full w-full max-w-[34rem] vora-panel border-y-0 border-r-0 bg-[var(--vora-bg-surface)] shadow-[var(--vora-shadow-overlay)] flex flex-col"
             >
                 <header className="px-6 max-md:px-4 pt-5 pb-3 flex items-start gap-3">
                     <div className="w-11 h-11 rounded-full bg-[var(--vora-bg-sunken)] text-[var(--vora-text-secondary)] flex items-center justify-center font-bold shrink-0" aria-hidden="true">
@@ -369,9 +370,7 @@ export default function AccountPanel(props: AccountPanelProps) {
                         <p className="text-sm text-[var(--vora-text-muted)] truncate">{user.email}</p>
                         <p className="text-xs text-[var(--vora-text-muted)]">Last active: {lastActiveLabel(user.lastActiveAt).toLowerCase()}</p>
                     </div>
-                    <button type="button" onClick={onClose} aria-label="Close panel" className="p-1.5 rounded text-[var(--vora-text-muted)] hover:text-[var(--vora-text-primary)] cursor-pointer">
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
-                    </button>
+                    <CloseButton type="button" onClick={onClose} aria-label="Close panel" />
                 </header>
                 <FeatureTabs tabs={TABS} activeKey={tab} onChange={key => { const next = TABS.find(t => t.key === key); if (next) setTab(next.key); }} className="px-6 max-md:px-4" />
                 <div className="flex-1 overflow-y-auto px-6 max-md:px-4 pb-5">

@@ -1,5 +1,6 @@
 import type { BackupFolderVM } from '../../../api/System/backupsService';
 import { folderNeedsAttention, type FolderTargets } from './backupFolders';
+import { TextField } from '../../Client/Primitives/Field';
 
 interface BackupFolderMappingProps {
     folders: BackupFolderVM[];
@@ -26,11 +27,11 @@ export default function BackupFolderMapping({ folders, targets, onChange }: Back
                             <div className="text-[11px] text-[var(--vora-text-muted)]">{folder.usedBy.join(' · ')}</div>
                             <label className="block mt-2 text-[11px] text-[var(--vora-text-secondary)]">
                                 On this server
-                                <input
+                                <TextField
                                     type="text"
                                     value={target}
                                     onChange={e => onChange(folder.path, e.target.value)}
-                                    className="vora-input text-xs w-full mt-1 font-mono"
+                                    className="mt-1 font-mono text-xs"
                                     spellCheck={false}
                                 />
                             </label>

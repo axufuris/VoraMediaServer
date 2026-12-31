@@ -18,6 +18,9 @@ import { errorDetail } from '../../../utils/apiError';
 import IptvSourceFields from '../../../components/Admin/Iptv/IptvSourceFields';
 import PlaylistSourceCell from '../../../components/Admin/Iptv/PlaylistSourceCell';
 import { emptySourceDraft, missingSourceField, sourceRequestFields, type IptvSourceDraft } from '../../../components/Admin/Iptv/iptvSourceDraft';
+import Button from '../../../components/Client/Primitives/Button';
+import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
+import Checkbox from '../../../components/Admin/Primitives/Checkbox';
 
 interface IptvPageProps {
     kind: IptvChannelKind;
@@ -365,23 +368,23 @@ export default function IptvPage({ kind }: IptvPageProps) {
                         <div className="flex flex-wrap items-end gap-4">
                             <div>
                                 <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Max session length (hours)</label>
-                                <input
+                                <TextField
                                     type="number"
                                     min={1}
                                     max={48}
                                     value={serverSettings.timeshiftMaxSessionHours}
                                     onChange={e => setServerSettings({ ...serverSettings, timeshiftMaxSessionHours: parseInt(e.target.value, 10) || 6 })}
-                                    className="vora-input w-32 text-center font-semibold"
+                                    className="w-32 text-center font-semibold"
                                 />
                             </div>
-                            <button
+                            <Button
                                 type="button"
                                 onClick={handleSaveTimeshift}
                                 disabled={isSavingTimeshift}
-                                className="vora-button-primary"
+                                variant="primary"
                             >
                                 {isSavingTimeshift ? 'Saving…' : 'Save'}
-                            </button>
+                            </Button>
                         </div>
                         <p className="text-xs text-[var(--vora-text-muted)] mt-3 max-w-2xl">
                             A safety cap on how long a single timeshift session may run before the server tears it down and frees its tuner, even if the client keeps it alive. Idle sessions are still reaped within ~2 minutes; this only bounds abandoned-but-active ones. Default 6. Range 1–48.
@@ -396,27 +399,26 @@ export default function IptvPage({ kind }: IptvPageProps) {
                     {filteredFreePlaylists.length > 0 && (
                         <div className="mb-5">
                             <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Quick add free {playlistNoun}</label>
-                            <select
+                            <SelectField
                                 value={playlistQuickAdd}
                                 onChange={handlePlaylistQuickSelect}
-                                className="vora-input cursor-pointer"
                             >
                                 <option value="">Select a free {isRadio ? 'radio' : 'playlist'} to autofill…</option>
                                 {filteredFreePlaylists.map(p => (
                                     <option key={p.name} value={p.name}>{p.name}</option>
                                 ))}
-                            </select>
+                            </SelectField>
                         </div>
                     )}
 
                     <div className="mb-4">
                         <label htmlFor={`iptv-add-${kind}-name`} className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">{playlistNoun} name</label>
-                        <input
+                        <TextField
                             id={`iptv-add-${kind}-name`}
                             type="text"
                             value={playlistName}
                             onChange={e => setPlaylistName(e.target.value)}
-                            className="vora-input md:max-w-md"
+                            className="md:max-w-md"
                             placeholder={isRadio ? 'e.g. Top 100 Radio' : 'e.g. US — IPTV Org'}
                         />
                     </div>
@@ -433,12 +435,10 @@ export default function IptvPage({ kind }: IptvPageProps) {
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
-                        <label className="flex items-center gap-3 cursor-pointer bg-[var(--vora-bg-sunken)] p-3 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] select-none">
-                            <input
-                                type="checkbox"
+                        <label className="flex items-center gap-3 cursor-pointer bg-[var(--vora-bg-sunken)] p-3 rounded-md border border-[var(--vora-border-subtle)] select-none">
+                            <Checkbox
                                 checked={supportsWebPlayback}
                                 onChange={e => setSupportsWebPlayback(e.target.checked)}
-                                className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
                             />
                             <div className="flex flex-col">
                                 <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Supports web browser playback</span>
@@ -446,27 +446,25 @@ export default function IptvPage({ kind }: IptvPageProps) {
                             </div>
                         </label>
 
-                        <div className="bg-[var(--vora-bg-sunken)] p-3 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] flex items-center justify-between gap-3">
+                        <div className="bg-[var(--vora-bg-sunken)] p-3 rounded-md border border-[var(--vora-border-subtle)] flex items-center justify-between gap-3">
                             <div className="flex flex-col min-w-0">
                                 <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Max concurrent streams (tuners)</span>
                                 <span className="text-xs text-[var(--vora-text-muted)]">0 = unlimited, or the account's own limit for an Xtream Codes account. Set this to prevent premium provider bans.</span>
                             </div>
-                            <input
+                            <TextField
                                 type="number"
                                 min={0}
                                 value={maxConcurrentStreams}
                                 onChange={e => setMaxConcurrentStreams(parseInt(e.target.value) || 0)}
-                                className="vora-input w-20 text-center font-semibold"
+                                className="w-20 text-center font-semibold"
                             />
                         </div>
                     </div>
 
-                    <label className="flex items-center gap-3 cursor-pointer bg-[var(--vora-bg-sunken)] p-3 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] select-none mb-5">
-                        <input
-                            type="checkbox"
+                    <label className="flex items-center gap-3 cursor-pointer bg-[var(--vora-bg-sunken)] p-3 rounded-md border border-[var(--vora-border-subtle)] select-none mb-5">
+                        <Checkbox
                             checked={enableHealthCheck}
                             onChange={e => setEnableHealthCheck(e.target.checked)}
-                            className="w-4 h-4 accent-[var(--vora-accent-500)] cursor-pointer"
                         />
                         <div className="flex flex-col">
                             <span className="text-sm font-semibold text-[var(--vora-text-primary)]">Health-check channels</span>
@@ -477,29 +475,28 @@ export default function IptvPage({ kind }: IptvPageProps) {
                     {isRadio && (
                         <div className="mb-5">
                             <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Country</label>
-                            <select
+                            <SelectField
                                 value={countryFilter}
                                 onChange={e => setCountryFilter(e.target.value)}
-                                className="vora-input"
                             >
                                 <option value="">All countries</option>
                                 {COUNTRY_OPTIONS.map(c => (
                                     <option key={c.code} value={c.code}>{c.name} ({c.code})</option>
                                 ))}
-                            </select>
+                            </SelectField>
                             <span className="text-xs text-[var(--vora-text-muted)] mt-1.5 block">When set, clients only see this playlist's stations from that country.</span>
                         </div>
                     )}
 
                     <div className="flex justify-end">
-                        <button
+                        <Button
                             type="button"
                             onClick={handleAddPlaylist}
                             disabled={isSavingPlaylist || !playlistName.trim() || missingSource !== null}
-                            className="vora-button-primary"
+                            variant="primary"
                         >
                             {isSavingPlaylist ? 'Adding & parsing…' : `Add ${playlistNoun}`}
-                        </button>
+                        </Button>
                     </div>
                 </section>
 
@@ -508,14 +505,14 @@ export default function IptvPage({ kind }: IptvPageProps) {
                         <span className="text-xs text-[var(--vora-text-muted)] font-bold uppercase tracking-widest">
                             {playlistNounPlural} ({playlists.length})
                         </span>
-                        <button
+                        <Button
                             type="button"
                             onClick={handleRefreshAllPlaylists}
                             disabled={playlists.length === 0 || isRefreshingAllPlaylists}
-                            className="text-xs font-semibold px-3 py-1 rounded-[var(--vora-radius-md)] text-[var(--vora-info-text)] bg-[var(--vora-info-soft)] hover:bg-[var(--vora-info-500)] hover:text-[var(--vora-text-primary)] cursor-pointer transition-colors disabled:opacity-50"
+                            size="xs"
                         >
                             {isRefreshingAllPlaylists ? 'Refreshing all…' : 'Refresh all'}
-                        </button>
+                        </Button>
                     </div>
                     <div className="overflow-x-auto">
                         <table className="w-full text-left max-md:min-w-[40rem]">
@@ -550,44 +547,44 @@ export default function IptvPage({ kind }: IptvPageProps) {
                                         <td className="px-4 py-3 text-[var(--vora-text-secondary)] align-top text-xs">{p.lastSyncedAt ? new Date(p.lastSyncedAt).toLocaleString() : <span className="italic text-[var(--vora-text-disabled)]">never</span>}</td>
                                         <td className="px-4 py-3 text-right align-top">
                                             <div className="flex justify-end gap-1.5">
-                                                <button
+                                                <Button
                                                     type="button"
                                                     onClick={() => { setSelectedPlaylist(p); setIsChannelsModalOpen(true); }}
-                                                    className="text-xs font-semibold px-2.5 py-1 rounded-[var(--vora-radius-md)] text-[var(--vora-accent-text)] bg-[var(--vora-accent-soft)] hover:bg-[var(--vora-accent-soft-hover)] cursor-pointer transition-colors"
+                                                    size="xs"
                                                 >
                                                     Channels
-                                                </button>
+                                                </Button>
                                                 {p.sourceType === 'HdHomeRun' && (
-                                                    <button
+                                                    <Button
                                                         type="button"
                                                         onClick={() => setTunerPlaylist(p)}
-                                                        className="text-xs font-semibold px-2.5 py-1 rounded-[var(--vora-radius-md)] text-[var(--vora-text-primary)] bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-border-strong)] cursor-pointer transition-colors"
+                                                        size="xs"
                                                     >
                                                         Tuners
-                                                    </button>
+                                                    </Button>
                                                 )}
-                                                <button
+                                                <Button
                                                     type="button"
                                                     onClick={() => setEditingPlaylist(p)}
-                                                    className="text-xs font-semibold px-2.5 py-1 rounded-[var(--vora-radius-md)] text-[var(--vora-text-primary)] bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-border-strong)] cursor-pointer transition-colors"
+                                                    size="xs"
                                                 >
                                                     Edit
-                                                </button>
-                                                <button
+                                                </Button>
+                                                <Button
                                                     type="button"
                                                     onClick={() => handleRefreshPlaylist(p.id)}
                                                     disabled={refreshingPlaylistIds.has(p.id)}
-                                                    className="text-xs font-semibold px-2.5 py-1 rounded-[var(--vora-radius-md)] text-[var(--vora-info-text)] bg-[var(--vora-info-soft)] hover:bg-[var(--vora-info-500)] hover:text-[var(--vora-text-primary)] cursor-pointer transition-colors disabled:opacity-50"
+                                                    size="xs"
                                                 >
                                                     {refreshingPlaylistIds.has(p.id) ? 'Refreshing…' : 'Refresh'}
-                                                </button>
-                                                <button
+                                                </Button>
+                                                <Button
                                                     type="button"
                                                     onClick={() => handleDeletePlaylist(p.id)}
-                                                    className="text-xs font-semibold px-2.5 py-1 rounded-[var(--vora-radius-md)] text-[var(--vora-danger-text)] bg-[var(--vora-danger-soft)] hover:bg-[var(--vora-danger-500)] hover:text-[var(--vora-text-primary)] cursor-pointer transition-colors"
+                                                    variant="danger-soft" size="xs"
                                                 >
                                                     Delete
-                                                </button>
+                                                </Button>
                                             </div>
                                         </td>
                                     </tr>
@@ -608,42 +605,41 @@ export default function IptvPage({ kind }: IptvPageProps) {
 
                     <div className="mb-5">
                         <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Quick add free EPG source</label>
-                        <select
+                        <SelectField
                             value={epgQuickAdd}
                             onChange={handleEpgQuickSelect}
-                            className="vora-input cursor-pointer"
                         >
                             <option value="">Select a free EPG source to autofill…</option>
                             {FREE_EPG_SOURCES.map(s => (
                                 <option key={s.name} value={s.name}>{s.name}</option>
                             ))}
-                        </select>
+                        </SelectField>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
                         <div>
                             <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Source name</label>
-                            <input type="text" value={epgName} onChange={e => setEpgName(e.target.value)} className="vora-input" placeholder="e.g. US Sports Bundle" />
+                            <TextField type="text" value={epgName} onChange={e => setEpgName(e.target.value)} placeholder="e.g. US Sports Bundle" />
                         </div>
                         <div>
                             <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">XMLTV EPG URL</label>
-                            <input type="text" value={xmlTvUrl} onChange={e => setXmlTvUrl(e.target.value)} className="vora-input font-mono text-sm" placeholder="https://…" />
+                            <TextField type="text" value={xmlTvUrl} onChange={e => setXmlTvUrl(e.target.value)} className="font-mono" placeholder="https://…" />
                         </div>
                         <div>
                             <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Priority (lower = first)</label>
-                            <input type="number" value={epgPriority} onChange={e => setEpgPriority(parseInt(e.target.value) || 0)} className="vora-input text-center font-semibold" />
+                            <TextField type="number" value={epgPriority} onChange={e => setEpgPriority(parseInt(e.target.value) || 0)} className="text-center font-semibold" />
                         </div>
                     </div>
 
                     <div className="flex justify-end">
-                        <button
+                        <Button
                             type="button"
                             onClick={handleAddEpgSource}
                             disabled={isSavingEpg || !epgName || !xmlTvUrl}
-                            className="vora-button-primary"
+                            variant="primary"
                         >
                             {isSavingEpg ? 'Adding & syncing…' : 'Add EPG source'}
-                        </button>
+                        </Button>
                     </div>
                 </section>
 
@@ -651,21 +647,21 @@ export default function IptvPage({ kind }: IptvPageProps) {
                     <div className="bg-[var(--vora-bg-sunken)] px-5 py-3 border-b border-[var(--vora-border-subtle)] flex justify-between items-center">
                         <span className="text-xs text-[var(--vora-text-muted)] font-bold uppercase tracking-widest">EPG sources ({epgSources.length})</span>
                         <div className="flex items-center gap-2">
-                            <button
+                            <Button
                                 type="button"
                                 onClick={() => setShowDiagnostics(true)}
-                                className="text-xs font-semibold px-3 py-1 rounded-[var(--vora-radius-md)] text-[var(--vora-warning-text)] bg-[var(--vora-warning-soft)] hover:bg-[var(--vora-warning-500)] hover:text-[var(--vora-text-primary)] cursor-pointer transition-colors"
+                                size="xs"
                             >
                                 Match diagnostics
-                            </button>
-                            <button
+                            </Button>
+                            <Button
                                 type="button"
                                 onClick={handleRefreshAllEpgSources}
                                 disabled={epgSources.length === 0 || isRefreshingAllEpg}
-                                className="text-xs font-semibold px-3 py-1 rounded-[var(--vora-radius-md)] text-[var(--vora-info-text)] bg-[var(--vora-info-soft)] hover:bg-[var(--vora-info-500)] hover:text-[var(--vora-text-primary)] cursor-pointer transition-colors disabled:opacity-50"
+                                size="xs"
                             >
                                 {isRefreshingAllEpg ? 'Refreshing all…' : 'Refresh all'}
-                            </button>
+                            </Button>
                         </div>
                     </div>
                     <div className="overflow-x-auto">
@@ -698,28 +694,28 @@ export default function IptvPage({ kind }: IptvPageProps) {
                                         <td className="px-4 py-3 text-[var(--vora-text-secondary)] align-top text-xs">{s.lastSyncedAt ? new Date(s.lastSyncedAt).toLocaleString() : <span className="italic text-[var(--vora-text-disabled)]">never</span>}</td>
                                         <td className="px-4 py-3 text-right align-top">
                                             <div className="flex justify-end gap-1.5">
-                                                <button
+                                                <Button
                                                     type="button"
                                                     onClick={() => setEditingEpgSource(s)}
-                                                    className="text-xs font-semibold px-2.5 py-1 rounded-[var(--vora-radius-md)] text-[var(--vora-text-primary)] bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-border-strong)] cursor-pointer transition-colors"
+                                                    size="xs"
                                                 >
                                                     Edit
-                                                </button>
-                                                <button
+                                                </Button>
+                                                <Button
                                                     type="button"
                                                     onClick={() => handleRefreshEpgSource(s.id)}
                                                     disabled={refreshingEpgIds.has(s.id)}
-                                                    className="text-xs font-semibold px-2.5 py-1 rounded-[var(--vora-radius-md)] text-[var(--vora-info-text)] bg-[var(--vora-info-soft)] hover:bg-[var(--vora-info-500)] hover:text-[var(--vora-text-primary)] cursor-pointer transition-colors disabled:opacity-50"
+                                                    size="xs"
                                                 >
                                                     {refreshingEpgIds.has(s.id) ? 'Refreshing…' : 'Refresh'}
-                                                </button>
-                                                <button
+                                                </Button>
+                                                <Button
                                                     type="button"
                                                     onClick={() => handleDeleteEpgSource(s.id)}
-                                                    className="text-xs font-semibold px-2.5 py-1 rounded-[var(--vora-radius-md)] text-[var(--vora-danger-text)] bg-[var(--vora-danger-soft)] hover:bg-[var(--vora-danger-500)] hover:text-[var(--vora-text-primary)] cursor-pointer transition-colors"
+                                                    variant="danger-soft" size="xs"
                                                 >
                                                     Delete
-                                                </button>
+                                                </Button>
                                             </div>
                                         </td>
                                     </tr>

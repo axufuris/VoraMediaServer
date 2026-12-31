@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SelectField, TextField } from '../../Client/Primitives/Field';
 
 const OTHER = '__other__';
 
@@ -23,13 +24,13 @@ export default function ModelPicker({ id, value, onChange, options, emptyLabel, 
 
     if (options.length === 0) {
         return (
-            <input
+            <TextField
                 id={id}
                 type="text"
                 value={value}
                 onChange={e => onChange(e.target.value)}
                 placeholder={placeholder ?? emptyLabel}
-                className="vora-input font-mono text-sm"
+                className="font-mono"
                 autoComplete="off"
                 spellCheck={false}
             />
@@ -38,7 +39,7 @@ export default function ModelPicker({ id, value, onChange, options, emptyLabel, 
 
     return (
         <div className="flex flex-col gap-2">
-            <select
+            <SelectField
                 id={id}
                 value={typed ? OTHER : value}
                 onChange={e => {
@@ -49,22 +50,21 @@ export default function ModelPicker({ id, value, onChange, options, emptyLabel, 
                     setTyping(false);
                     onChange(e.target.value);
                 }}
-                className="vora-input cursor-pointer"
             >
                 {emptyLabel !== undefined
                     ? <option value="">{emptyLabel}</option>
                     : value === '' && <option value="">Choose a model…</option>}
                 {options.map(option => <option key={option} value={option}>{option}</option>)}
                 <option value={OTHER}>Another model…</option>
-            </select>
+            </SelectField>
             {typed && (
-                <input
+                <TextField
                     type="text"
                     aria-label="Model name"
                     value={value}
                     onChange={e => onChange(e.target.value)}
                     placeholder={placeholder ?? 'Model name'}
-                    className="vora-input font-mono text-sm"
+                    className="font-mono"
                     autoComplete="off"
                     spellCheck={false}
                 />

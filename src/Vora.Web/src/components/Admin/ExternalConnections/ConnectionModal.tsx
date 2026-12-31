@@ -17,7 +17,9 @@ import SamplePayload from './SamplePayload';
 import SetupInstructions from './SetupInstructions';
 import TemplateSettings from './TemplateSettings';
 import { hasMissingRequired, initialSettings, setupSteps, webhookErrorMessage } from './connectionForm';
-import { FOCUS_FILL, FOCUS_FILL_PRIMARY, receiveUrl } from './libraryUpdates';
+import { receiveUrl } from './libraryUpdates';
+import Button from '../../Client/Primitives/Button';
+import { SelectField, TextArea, TextField } from '../../Client/Primitives/Field';
 
 interface ConnectionModalProps {
     connection: WebhookConnectionVM | null;
@@ -27,7 +29,7 @@ interface ConnectionModalProps {
     onClose: () => void;
 }
 
-const CLOSE_BUTTON = `rounded-md px-2 ${FOCUS_FILL}`;
+const CLOSE_BUTTON = `rounded-md px-2 vora-focus-fill`;
 const CARD = 'flex flex-col max-h-[90vh] max-md:max-h-[calc(100dvh-2rem)]';
 const BODY = 'min-h-0 space-y-5 max-md:p-4';
 
@@ -201,7 +203,7 @@ export default function ConnectionModal({ connection, templates, serverId, onCha
             <Modal isOpen onClose={onClose} size="3xl" surface="light" cardClassName={CARD} closeOnEscape={!asking}>
                 <ModalHeader title="Connection created" subtitle={created.name} onClose={onClose} surface="light" closeClassName={CLOSE_BUTTON} />
                 <ModalBody className={BODY}>
-                    <p role="status" className="rounded-[var(--vora-radius-md)] border border-[var(--vora-accent-500)] bg-[var(--vora-accent-soft)] p-3 text-sm text-[var(--vora-accent-text)]">
+                    <p role="status" className="rounded-md border border-[var(--vora-accent-500)] bg-[var(--vora-accent-soft)] p-3 text-sm text-[var(--vora-accent-text)]">
                         Paste the address and the secret into {created.providerName}. The secret can be shown again by opening this connection.
                     </p>
                     <AddressField url={receiveUrl(created.receivePath, serverId)} providerName={created.providerName} />
@@ -209,7 +211,7 @@ export default function ConnectionModal({ connection, templates, serverId, onCha
                     <SetupInstructions steps={setupSteps(template?.setupInstructions ?? '')} defaultOpen />
                 </ModalBody>
                 <ModalFooter className="flex justify-end gap-2">
-                    <button type="button" onClick={onClose} className={`vora-button-primary ${FOCUS_FILL_PRIMARY}`}>Done</button>
+                    <Button type="button" onClick={onClose} variant="primary">Done</Button>
                 </ModalFooter>
             </Modal>
         );
@@ -230,14 +232,13 @@ export default function ConnectionModal({ connection, templates, serverId, onCha
                         <div className="space-y-3">
                             <div>
                                 <FieldLabel htmlFor="webhook-template">Template</FieldLabel>
-                                <select
+                                <SelectField
                                     id="webhook-template"
                                     value={templateId}
                                     onChange={e => chooseTemplate(e.target.value)}
-                                    className={`vora-input w-full cursor-pointer`}
                                 >
                                     {templates.map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}
-                                </select>
+                                </SelectField>
                                 {template && <Hint>{template.description}</Hint>}
                             </div>
                             {matchingServers.length > 0 && template && (
@@ -256,13 +257,12 @@ export default function ConnectionModal({ connection, templates, serverId, onCha
 
                     <div>
                         <FieldLabel htmlFor="webhook-name">Name <span aria-hidden="true">*</span></FieldLabel>
-                        <input
+                        <TextField
                             id="webhook-name"
                             type="text"
                             value={name}
                             onChange={e => setName(e.target.value)}
                             aria-required="true"
-                            className="vora-input w-full"
                         />
                     </div>
 
@@ -286,14 +286,14 @@ export default function ConnectionModal({ connection, templates, serverId, onCha
 
                     <div>
                         <FieldLabel htmlFor="webhook-path-mappings">Path mappings</FieldLabel>
-                        <textarea
+                        <TextArea
                             id="webhook-path-mappings"
                             rows={3}
                             value={pathMappings}
                             onChange={e => setPathMappings(e.target.value)}
                             spellCheck={false}
                             placeholder="/tv => /media/tv"
-                            className="vora-input w-full font-mono text-xs"
+                            className="font-mono text-xs"
                         />
                         <Hint>One per line, from =&gt; to: the folder as the app sees it, then as Vora sees it. Leave this empty when both use the same paths. Vora also matches by folder name.</Hint>
                     </div>
@@ -320,19 +320,19 @@ export default function ConnectionModal({ connection, templates, serverId, onCha
                 </ModalBody>
                 <ModalFooter className="flex flex-wrap items-center justify-between gap-3 max-md:p-4">
                     {editing ? (
-                        <button type="button" onClick={remove} disabled={busy} className={`vora-button-secondary text-[var(--vora-danger-text)] disabled:opacity-50 ${FOCUS_FILL}`}>
+                        <Button type="button" onClick={remove} disabled={busy} variant="danger-soft">
                             {deleting ? 'Deleting…' : 'Delete connection'}
-                        </button>
+                        </Button>
                     ) : <span />}
                     <div className="flex items-center gap-2">
-                        <button type="button" onClick={onClose} className={`vora-button-secondary ${FOCUS_FILL}`}>Cancel</button>
-                        <button
+                        <Button type="button" onClick={onClose}>Cancel</Button>
+                        <Button
                             type="submit"
                             disabled={!valid || busy}
-                            className={`vora-button-primary ${FOCUS_FILL_PRIMARY}`}
+                            variant="primary"
                         >
                             {saving ? 'Saving…' : 'Save'}
-                        </button>
+                        </Button>
                     </div>
                 </ModalFooter>
             </form>

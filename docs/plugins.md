@@ -125,11 +125,11 @@ Each plugin has its own switch: switching off the plugin that holds a shared key
 
 ## Admin theme bundles (separate from code plugins)
 
-Admin themes are NOT code plugins. They're folder bundles at `<install>/Themes/<theme-id>/` containing a `manifest.json` and an optional `assets/` directory. They have their own loader (`IThemeBundleLoader` in `Vora.Application.Themes`) and are deliberately kept outside `<install>/Plugins/` so the code-plugin loader's recursive `*.dll` scan never walks into theme assets.
+Admin themes are NOT code plugins. Admins make them under **Admin → Appearance**. Each is a folder in the themes data folder (or `<install>/Themes/`) containing a `manifest.json` and an optional `assets/` directory. They have their own loader (`IThemeBundleLoader` in `Vora.Application.Themes`) and are deliberately kept outside `<install>/Plugins/` so the code-plugin loader's recursive `*.dll` scan never walks into theme assets.
 
 Author guide: `docs/admin-theme-bundles.md`. Surface in the admin UI: **Admin → Server → Appearance** (`/admin/appearance`).
 
-Theme authors don't need to write or compile C# — a bundle is just JSON + images. If you ever expand this to support compiled themes (with React-component slot overrides), that becomes a code plugin and lives in `<install>/Plugins/` like everything else; the contracts would go in `Vora.Plugins/Interfaces/` next to the existing provider interfaces.
+If you ever expand this to support compiled themes (with React-component slot overrides), that becomes a code plugin and lives in `<install>/Plugins/` like everything else; the contracts would go in `Vora.Plugins/Interfaces/` next to the existing provider interfaces.
 
 ## SerpApi showtimes: diagnosing an empty result
 

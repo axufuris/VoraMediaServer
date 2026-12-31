@@ -5,10 +5,11 @@ import { FieldLabel, Hint } from '../../../pages/Admin/SetupGuide/SetupParts';
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '../../Common/Modal';
 import ConnectionSwitch from '../ExternalConnections/ConnectionSwitch';
 import { webhookErrorMessage } from '../ExternalConnections/connectionForm';
-import { FOCUS_FILL, FOCUS_FILL_PRIMARY } from '../ExternalConnections/libraryUpdates';
 import OptionRow from './OptionRow';
 import Pill from './Pill';
 import { NETWORK_PLACEHOLDER, REQUESTS_WRITE_SCOPE, fromDateInput, hasAccessHours, isAdminAccountProfile, isLimitedProfile, parseNetworks, profileChoices, toDateInput, todayInput } from './integrations';
+import Button from '../../Client/Primitives/Button';
+import { SelectField, TextArea, TextField } from '../../Client/Primitives/Field';
 
 interface ApiKeyModalProps {
     apiKey: ApiKey | null;
@@ -82,33 +83,31 @@ export default function ApiKeyModal({ apiKey, scopes, users, now, serverId, onCr
                 subtitle={editing ? `${apiKey.name} · ${apiKey.prefix}…` : undefined}
                 onClose={onClose}
                 surface="light"
-                closeClassName={`rounded-md px-2 ${FOCUS_FILL}`}
+                closeClassName={`rounded-md px-2 vora-focus-fill`}
             />
             <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
                 <ModalBody className="min-h-0 space-y-5 max-md:p-4">
                     <div>
                         <FieldLabel htmlFor="api-key-name">Name <span aria-hidden="true">*</span></FieldLabel>
-                        <input
+                        <TextField
                             id="api-key-name"
                             type="text"
                             value={name}
                             onChange={e => setName(e.target.value)}
                             aria-required="true"
                             placeholder="Home Assistant"
-                            className="vora-input w-full"
                         />
                     </div>
 
                     <div>
                         <FieldLabel htmlFor="api-key-profile">Acts as <span aria-hidden="true">*</span></FieldLabel>
-                        <select
+                        <SelectField
                             id="api-key-profile"
                             value={profileId}
                             onChange={e => setProfileId(e.target.value)}
                             disabled={users === null}
                             aria-required="true"
                             aria-describedby={[actsAsAdminAccount ? 'api-key-profile-warning' : '', ignoresAccessHours ? 'api-key-hours-warning' : ''].filter(Boolean).join(' ') || undefined}
-                            className="vora-input w-full cursor-pointer"
                         >
                             {users === null && <option value={profileId}>Loading profiles…</option>}
                             {users !== null && !profileId && <option value="" disabled>Choose a profile…</option>}
@@ -120,17 +119,17 @@ export default function ApiKeyModal({ apiKey, scopes, users, now, serverId, onCr
                                     {account.profiles.map(profile => <option key={profile.id} value={profile.id}>{profile.label}</option>)}
                                 </optgroup>
                             ))}
-                        </select>
+                        </SelectField>
                         {users !== null && accounts.length === 0 && (
                             <p role="alert" className="mt-1.5 text-xs text-[var(--vora-danger-text)]">The profiles could not be loaded. Close this and try again.</p>
                         )}
                         {actsAsAdminAccount && (
-                            <p id="api-key-profile-warning" role="note" className="mt-1.5 rounded-[var(--vora-radius-md)] bg-[var(--vora-warning-soft)] px-3 py-2 text-xs text-[var(--vora-warning-text)]">
+                            <p id="api-key-profile-warning" role="note" className="mt-1.5 rounded-md bg-[var(--vora-warning-soft)] px-3 py-2 text-xs text-[var(--vora-warning-text)]">
                                 This profile is on the admin's account: the key sees every library, and its requests go through the admin's approval settings. A profile made for the key, with only the libraries it needs, is safer.
                             </p>
                         )}
                         {ignoresAccessHours && (
-                            <p id="api-key-hours-warning" role="note" className="mt-1.5 rounded-[var(--vora-radius-md)] bg-[var(--vora-warning-soft)] px-3 py-2 text-xs text-[var(--vora-warning-text)]">
+                            <p id="api-key-hours-warning" role="note" className="mt-1.5 rounded-md bg-[var(--vora-warning-soft)] px-3 py-2 text-xs text-[var(--vora-warning-text)]">
                                 This profile has access hours. The server doesn't check them, so a key acting as this profile works at any hour.
                             </p>
                         )}
@@ -162,7 +161,7 @@ export default function ApiKeyModal({ apiKey, scopes, users, now, serverId, onCr
                             ))}
                         </div>
                         {requestsRevealHidden && (
-                            <p id="api-key-requests-warning" role="note" className="mt-1.5 rounded-[var(--vora-radius-md)] bg-[var(--vora-warning-soft)] px-3 py-2 text-xs text-[var(--vora-warning-text)]">
+                            <p id="api-key-requests-warning" role="note" className="mt-1.5 rounded-md bg-[var(--vora-warning-soft)] px-3 py-2 text-xs text-[var(--vora-warning-text)]">
                                 This profile can't open every library or rating. A request through this key can still show that a title is on the server when the profile can't open it: the answer is NotAllowed, and the title goes on the profile's watchlist.
                             </p>
                         )}
@@ -171,14 +170,14 @@ export default function ApiKeyModal({ apiKey, scopes, users, now, serverId, onCr
 
                     <div>
                         <FieldLabel htmlFor="api-key-networks">Allowed networks</FieldLabel>
-                        <textarea
+                        <TextArea
                             id="api-key-networks"
                             rows={3}
                             value={networks}
                             onChange={e => setNetworks(e.target.value)}
                             spellCheck={false}
                             placeholder={NETWORK_PLACEHOLDER}
-                            className="vora-input w-full font-mono text-xs"
+                            className="font-mono text-xs"
                         />
                         <Hint>One address or range per line. Leave this empty to accept the key from any address.</Hint>
                         <p role="note" className="mt-1.5 max-w-[72ch] text-xs text-[var(--vora-warning-text)]">
@@ -195,13 +194,13 @@ export default function ApiKeyModal({ apiKey, scopes, users, now, serverId, onCr
                         {expiry === 'date' && (
                             <div className="mt-2">
                                 <label htmlFor="api-key-expiry-day" className="sr-only">Expiry date</label>
-                                <input
+                                <TextField
                                     id="api-key-expiry-day"
                                     type="date"
                                     value={expiryDate}
                                     min={todayInput(now)}
                                     onChange={e => setExpiryDate(e.target.value)}
-                                    className="vora-input w-auto max-md:w-full"
+                                    className="w-auto max-md:w-full"
                                 />
                                 <Hint>The key stops working at the end of this day.</Hint>
                             </div>
@@ -211,10 +210,10 @@ export default function ApiKeyModal({ apiKey, scopes, users, now, serverId, onCr
                     {error && <p role="alert" className="text-sm text-[var(--vora-danger-text)]">{error}</p>}
                 </ModalBody>
                 <ModalFooter className="flex flex-wrap items-center justify-end gap-2 max-md:p-4">
-                    <button type="button" onClick={onClose} className={`vora-button-secondary cursor-pointer ${FOCUS_FILL}`}>Cancel</button>
-                    <button type="submit" disabled={!valid || saving} className={`vora-button-primary cursor-pointer disabled:opacity-50 ${FOCUS_FILL_PRIMARY}`}>
+                    <Button type="button" onClick={onClose}>Cancel</Button>
+                    <Button type="submit" disabled={!valid || saving} variant="primary">
                         {saving ? 'Saving…' : editing ? 'Save' : 'Create key'}
-                    </button>
+                    </Button>
                 </ModalFooter>
             </form>
         </Modal>

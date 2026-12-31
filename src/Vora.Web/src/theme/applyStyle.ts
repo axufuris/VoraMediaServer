@@ -43,7 +43,7 @@ const scale = (size: PosterSize | undefined) => (size === undefined ? undefined 
  * template leaves out is removed, so tokens.css falls back to the normal look.
  */
 export function applyStyle(root: HTMLElement, style: TemplateStyle | undefined): void {
-    const { buttons, tabs, cards, rows, grids, navigation, surfaces } = style ?? {};
+    const { buttons, tabs, cards, rows, grids, navigation, surfaces, fields, sidebar, topBar, page } = style ?? {};
 
     set(root, 'shape-button', buttonShape(buttons));
     applyControlColors(root, 'button', buttons);
@@ -65,6 +65,25 @@ export function applyStyle(root: HTMLElement, style: TemplateStyle | undefined):
     set(root, 'grid-scale-phone', scale(grids?.devices?.phone?.posterSize ?? grids?.posterSize));
     set(root, 'grid-columns-wide', columns(grids?.devices?.web?.columns));
     set(root, 'grid-columns-phone', columns(grids?.devices?.phone?.columns));
+
+    set(root, 'shape-field', px(fields?.radius));
+    set(root, 'field-fill', fields?.fill);
+    set(root, 'field-text', fields?.text);
+    set(root, 'field-border', fields?.border);
+
+    set(root, 'sidebar-fill', sidebar?.fill);
+    set(root, 'sidebar-text', sidebar?.text);
+    set(root, 'sidebar-border', sidebar?.border);
+    set(root, 'sidebar-open-fill', sidebar?.openFill);
+    set(root, 'sidebar-open-text', sidebar?.openText);
+    mark(root, 'sidebar-text', sidebar?.text && 'own');
+
+    set(root, 'top-bar-fill', topBar?.fill);
+    set(root, 'top-bar-text', topBar?.text);
+    set(root, 'top-bar-border', topBar?.border);
+    mark(root, 'top-bar-text', topBar?.text && 'own');
+
+    mark(root, 'size', page?.size === 'normal' ? undefined : page?.size);
 
     mark(root, 'nav', navigation?.placement);
     set(root, 'nav-radius', px(navigation?.radius));

@@ -170,7 +170,7 @@ Keep using stroke-style icons. We do not switch icon libraries — too much chur
 
 ## Scoping and shell
 
-- `MainLayout` and `AuthLayout` set `data-vora-client=""` on their outer wrappers. This is what scopes the `[data-vora-client] .vora-button-*` / `.vora-input` / scrollbar / typography rules in `tokens.css`. Any new top-level page that lives outside those layouts (auth, profile picker, fullscreen player) MUST add `data-vora-client=""` itself.
+- `MainLayout` and `AuthLayout` set `data-vora-client=""` on their outer wrappers. This is what scopes the `[data-vora-client] .vora-button-*` / `.vora-field` / scrollbar / typography rules in `tokens.css`. Any new top-level page that lives outside those layouts (auth, profile picker, fullscreen player) MUST add `data-vora-client=""` itself.
 - The admin shell uses `data-vora-admin` on its outer wrapper. Admin and client tokens are kept in separate selectors so they don't bleed across surfaces.
 - The sidebar wordmark is the chevron-V SVG + lowercase "ora" lockup, with the chevron filled by a `--vora-accent-text → --vora-accent-500` gradient. The wordmark recolors per template.
 

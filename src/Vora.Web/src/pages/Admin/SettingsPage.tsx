@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { systemSettingsAdminService, type HardwareCapabilities } from '../../api/System/systemSettingsAdminService';
 import { apiClient } from '../../api/client';
+import { buttonClass } from '../../components/Client/Primitives/controlClasses';
 
 import CoreSettingsTab from '../../components/Admin/Settings/CoreSettingsTab';
 import RemoteAccessTab from '../../components/Admin/Settings/RemoteAccessTab';
@@ -70,7 +71,7 @@ export default function SettingsPage() {
                             Walk through the main settings one step at a time: playback, remote access, sign-ups and email, plugins, AI and backups. Each step shows what the server has now.
                         </p>
                     </div>
-                    <Link to={resolveAdminPath('/admin/setup', serverId)} className="vora-button-secondary shrink-0 text-sm">Run setup guide</Link>
+                    <Link to={resolveAdminPath('/admin/setup', serverId)} className={buttonClass('secondary', 'md', 'shrink-0')}>Run setup guide</Link>
                 </section>
 
                 <ServerUpdateCard serverId={serverId} />

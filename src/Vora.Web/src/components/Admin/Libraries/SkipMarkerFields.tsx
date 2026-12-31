@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { pluginAdminService } from '../../../api/System/pluginAdminService';
 import { resolveAdminPath } from '../Shell/adminNavData';
 import { MARKER_SOURCES, looksOnline, type MarkerSource } from './markerSources';
+import { SelectField } from '../../Client/Primitives/Field';
 
 interface SkipMarkerFieldsProps {
     source: MarkerSource;
@@ -37,14 +38,13 @@ export default function SkipMarkerFields({ source, serverId, onSourceChange, fin
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
                 <label htmlFor="marker-source" className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Marker source</label>
-                <select
+                <SelectField
                     id="marker-source"
                     value={selected.value}
                     onChange={e => onSourceChange(e.target.value as MarkerSource)}
-                    className="vora-input cursor-pointer"
                 >
                     {MARKER_SOURCES.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </select>
+                </SelectField>
                 <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">
                     {selected.help}
                     {online && (

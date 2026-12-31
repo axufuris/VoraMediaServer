@@ -346,6 +346,7 @@ public static class ServiceRegistrationExtensions
                 sp.GetRequiredService<Vora.Infrastructure.Backups.Sections.DataProtectionKeysBackupOptions>()));
 
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.ClientTemplatesBackupSection>();
+        services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.AdminThemesBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.ClientTemplateSchedulesBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.EmailTemplatesBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.OverlayTemplatesBackupSection>();
@@ -725,8 +726,15 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<ITaskQueueManager, TaskQueueManager>();
         services.AddSingleton<Vora.Plugins.Interfaces.ITaskProgressReporter, TaskProgressReporter>();
         services.AddSingleton<IThemeBundleLoader>(sp =>
-            new ThemeBundleLoader(Path.Combine(AppContext.BaseDirectory, "Themes"),
+            new ThemeBundleLoader(
+                [
+                    StorageRoots.Themes(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<StoragePathsOptions>>().Value),
+                    Path.Combine(AppContext.BaseDirectory, "Themes")
+                ],
                 sp.GetRequiredService<ILogger<ThemeBundleLoader>>()));
+        services.AddScoped<IThemeEditor>(sp =>
+            ActivatorUtilities.CreateInstance<ThemeEditor>(sp,
+                StorageRoots.Themes(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<StoragePathsOptions>>().Value)));
         services.AddSingleton<IThemeAssetService, ThemeAssetService>();
         services.AddSingleton<IThemeRegistry, ThemeRegistry>();
         services.AddScoped<IThemeManager, ThemeManager>();

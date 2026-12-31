@@ -10,6 +10,10 @@ import Tabs from '../../components/Client/Primitives/Tabs';
 import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
 import { reasonLabel, sizeSummary } from '../../components/Admin/Requests/approvalText';
 import InfoTip from '../../components/Admin/Primitives/InfoTip';
+import Button from '../../components/Client/Primitives/Button';
+import IconButton from '../../components/Client/Primitives/IconButton';
+import { SelectField } from '../../components/Client/Primitives/Field';
+import Chip from '../../components/Client/Primitives/Chip';
 
 type RequestType = 'Movie' | 'TvShow';
 
@@ -126,10 +130,10 @@ export default function RequestsPage() {
         { key: 'TvShow', label: 'Shows', badge: <span className="text-xs tabular-nums opacity-70" title={`${pendingCount(true)} pending`}>({pendingCount(true)})</span> },
     ];
 
-    const statusPills: { value: number, label: string, tone: 'accent' | 'info' | 'success' }[] = [
-        { value: 0, label: 'Pending', tone: 'accent' },
-        { value: 3, label: 'Processing', tone: 'info' },
-        { value: 4, label: 'Available', tone: 'success' },
+    const statusPills: { value: number, label: string }[] = [
+        { value: 0, label: 'Pending' },
+        { value: 3, label: 'Processing' },
+        { value: 4, label: 'Available' },
     ];
 
     return (
@@ -138,9 +142,9 @@ export default function RequestsPage() {
                 title="Request Queue"
                 description="Manage user media requests and monitor Radarr/Sonarr download status."
                 actions={(
-                    <button type="button" onClick={() => navigate(resolveAdminPath('/admin/requests/approval', serverId))} className="vora-button-secondary">
+                    <Button type="button" onClick={() => navigate(resolveAdminPath('/admin/requests/approval', serverId))}>
                         Approval rules
-                    </button>
+                    </Button>
                 )}
             />
 
@@ -151,19 +155,10 @@ export default function RequestsPage() {
                             {statusPills.map(pill => {
                                 const count = typeRequests.filter(r => r.status === pill.value).length;
                                 const isActive = activeStatus === pill.value;
-                                const activeBg =
-                                    pill.tone === 'accent' ? 'bg-[var(--vora-accent-500)] text-[var(--vora-accent-contrast)]' :
-                                    pill.tone === 'info' ? 'bg-[var(--vora-info-500)] text-[var(--vora-text-primary)]' :
-                                    'bg-[var(--vora-success-500)] text-[var(--vora-text-primary)]';
-                                return (
-                                    <button
-                                        key={pill.value}
-                                        type="button"
-                                        onClick={() => setActiveStatus(pill.value)}
-                                        className={`px-5 py-1.5 rounded-full text-sm font-semibold transition-colors cursor-pointer ${isActive ? activeBg : 'bg-[var(--vora-bg-sunken)] text-[var(--vora-text-secondary)] hover:bg-[var(--vora-border-strong)] hover:text-[var(--vora-text-primary)]'}`}
-                                    >
+                                                                return (
+                                    <Chip key={pill.value} type="button" selected={isActive} size="lg" onClick={() => setActiveStatus(pill.value)}>
                                         {pill.label} <span className="opacity-70 tabular-nums">({count})</span>
-                                    </button>
+                                    </Chip>
                                 );
                             })}
                         </div>
@@ -201,14 +196,14 @@ export default function RequestsPage() {
                                                     >
                                                         {req.title}
                                                     </h3>
-                                                    <button
+                                                    <IconButton
                                                         type="button"
                                                         onClick={() => handleDelete(req.id)}
-                                                        className="text-[var(--vora-text-muted)] hover:text-[var(--vora-danger-500)] transition-colors cursor-pointer shrink-0 mt-0.5"
+                                                        shape="square" data-tone="danger" className="h-6 w-6 shrink-0"
                                                         title="Delete request"
                                                     >
                                                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                                                    </button>
+                                                    </IconButton>
                                                 </div>
 
                                                 <p className="text-[10px] text-[var(--vora-text-muted)] mb-2">
@@ -217,7 +212,7 @@ export default function RequestsPage() {
                                                 </p>
 
                                                 {activeStatus === 0 && req.approvalMessages.length > 0 && (
-                                                    <div className="mb-3 rounded-[var(--vora-radius-md)] bg-[var(--vora-bg-sunken)] px-2.5 py-2">
+                                                    <div className="mb-3 rounded-md bg-[var(--vora-bg-sunken)] px-2.5 py-2">
                                                         <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Why it's waiting</p>
                                                         <ul className="space-y-1">
                                                             {req.approvalReasons.map((code, i) => (
@@ -247,22 +242,22 @@ export default function RequestsPage() {
                                                                         <label className="block text-[10px] font-bold text-[var(--vora-text-muted)] uppercase tracking-widest">Quality Profile Override</label>
                                                                         <InfoTip label="Quality Profile Override">The quality to ask Radarr or Sonarr for, for this request only. It starts on the request server's own profile.</InfoTip>
                                                                     </div>
-                                                                    <select
+                                                                    <SelectField
                                                                         value={selectedProfiles[req.id] || ''}
                                                                         onChange={e => setSelectedProfiles(prev => ({ ...prev, [req.id]: parseInt(e.target.value) }))}
-                                                                        className="vora-input !py-1 text-xs cursor-pointer"
+                                                                        fieldSize="sm"
                                                                     >
                                                                         {availableProfiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                                                                    </select>
+                                                                    </SelectField>
                                                                 </div>
                                                             )}
-                                                            <button
+                                                            <Button
                                                                 type="button"
                                                                 onClick={() => handleApprove(req)}
-                                                                className="vora-button-primary w-full text-xs"
+                                                                variant="primary" size="xs" className="w-full"
                                                             >
                                                                 Approve & Send
-                                                            </button>
+                                                            </Button>
                                                         </>
                                                     )}
                                                     {activeStatus === 3 && (

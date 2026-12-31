@@ -17,6 +17,8 @@ import {
 } from '../../api/Auth/signInProvidersAdminService';
 import { useDialog } from '../../dialogs';
 import { resolveReason } from '../../utils/apiError';
+import Button from '../../components/Client/Primitives/Button';
+import { buttonClass } from '../../components/Client/Primitives/controlClasses';
 
 type Editing = { provider: AuthProviderAdmin | null; preset: ProviderPreset | null };
 
@@ -30,7 +32,7 @@ function PresetGrid({ heading, presets, onChoose }: { heading: string; presets: 
                         key={preset.id}
                         type="button"
                         onClick={() => onChoose(preset)}
-                        className="vora-card cursor-pointer p-4 text-left transition-colors hover:border-[var(--vora-accent-500)]"
+                        className="vora-row-interactive vora-focus-fill vora-card cursor-pointer p-4 text-left"
                     >
                         <span className="block font-semibold text-[var(--vora-text-primary)]">{preset.label}</span>
                         <span className="mt-1 block text-sm text-[var(--vora-text-muted)]">{preset.description}</span>
@@ -156,14 +158,14 @@ export default function SignInProvidersPage() {
             <PageHeader
                 title="Sign-in providers"
                 description="Let people sign in with an identity provider or a directory you run or trust, such as Authentik, Keycloak, Google, Microsoft, Active Directory or LLDAP. Accounts, profiles and permissions stay in Vora."
-                actions={<Link to={usersPath} className="vora-button-secondary">Users & Access</Link>}
+                actions={<Link to={usersPath} className={buttonClass()}>Users & Access</Link>}
             />
 
             <div className="mx-auto max-w-6xl space-y-8 p-8 max-md:p-4">
                 {loadError && (
-                    <div role="alert" className="rounded-[var(--vora-radius-md)] border border-[var(--vora-danger-500)] bg-[var(--vora-danger-soft)] p-3 text-sm text-[var(--vora-danger-text)]">
+                    <div role="alert" className="rounded-md border border-[var(--vora-danger-500)] bg-[var(--vora-danger-soft)] p-3 text-sm text-[var(--vora-danger-text)]">
                         {loadError}
-                        <button type="button" onClick={() => void load()} className="vora-button-secondary ml-3 text-xs">Try again</button>
+                        <Button type="button" onClick={() => void load()} size="xs" className="ml-3">Try again</Button>
                     </div>
                 )}
 

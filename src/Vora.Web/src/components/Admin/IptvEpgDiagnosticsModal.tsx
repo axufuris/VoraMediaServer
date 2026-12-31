@@ -54,7 +54,7 @@ export default function IptvEpgDiagnosticsModal({ isOpen, onClose, serverId }: P
 
             <div className="flex-1 overflow-y-auto pr-2 space-y-6">
                 {isLoading && <div className="text-[var(--vora-text-muted)] text-sm">Loading diagnostics…</div>}
-                {error && <div className="text-sm text-[var(--vora-danger-text)] bg-[var(--vora-danger-soft)] p-3 rounded-[var(--vora-radius-md)] border border-[var(--vora-danger-500)]/20">{error}</div>}
+                {error && <div className="text-sm text-[var(--vora-danger-text)] bg-[var(--vora-danger-soft)] p-3 rounded-md border border-[var(--vora-danger-500)]/20">{error}</div>}
 
                 {data && (
                     <>

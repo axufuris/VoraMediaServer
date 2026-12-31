@@ -52,6 +52,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Templates\BuiltIn\**\*" LogicalName="BuiltIn/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Themes\BuiltIn\**\*" LogicalName="BuiltInThemes/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
     <EmbeddedResource Include="Templates\Holidays\**\*" LogicalName="Holidays/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
   </ItemGroup>
 

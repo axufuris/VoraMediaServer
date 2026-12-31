@@ -5,6 +5,7 @@ import AiSettingsForm from '../../components/Admin/Ai/AiSettingsForm';
 import HealthBadge from '../../components/Admin/Primitives/HealthBadge';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
 import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
+import { buttonClass } from '../../components/Client/Primitives/controlClasses';
 
 function StatusLine({ status }: { status: AiStatus | null }) {
     if (!status) return null;
@@ -33,7 +34,7 @@ export default function AiSettingsPage() {
                 title="AI Settings"
                 description="Where Vora's AI features send their requests, and which model does each job: OpenAI, another service, or a model you run yourself."
                 actions={
-                    <Link to={resolveAdminPath('/admin/ai-stats', serverId)} className="vora-button-secondary">Usage &amp; stats</Link>
+                    <Link to={resolveAdminPath('/admin/ai-stats', serverId)} className={buttonClass()}>Usage &amp; stats</Link>
                 }
             />
 

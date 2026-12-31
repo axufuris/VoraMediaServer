@@ -2,6 +2,7 @@ import type { ApprovalChoice, ApprovalLimit, RequestApprovalRules, RequestApprov
 import ConnectionSwitch from '../ExternalConnections/ConnectionSwitch';
 import HealthBadge from '../Primitives/HealthBadge';
 import { limitText, onOff, sameLimit } from './approvalText';
+import { TextField } from '../../Client/Primitives/Field';
 
 interface ApprovalRulesEditorProps {
     idPrefix: string;
@@ -55,13 +56,13 @@ function LimitField({ id, label, unit, limit, recommended, reason, onChange }: {
             {limit.enabled && (
                 <label className="flex items-center gap-3 pl-3 text-sm text-[var(--vora-text-secondary)]">
                     <span>Hold requests over</span>
-                    <input
+                    <TextField
                         type="number"
                         min={1}
                         max={10000}
                         value={limit.value}
                         onChange={e => onChange({ ...limit, value: Math.max(1, Math.min(10000, Number(e.target.value) || 1)) })}
-                        className="vora-input !w-24 !py-1 text-sm tabular-nums"
+                        fieldSize="sm" className="w-24 tabular-nums"
                         aria-label={`${label} limit`}
                     />
                     <span>{unit}</span>
@@ -91,7 +92,7 @@ function ChoiceGrid({ idPrefix, choices, manual, onToggle }: {
                         aria-checked={!isManual}
                         title={choice.reason ?? undefined}
                         onClick={() => onToggle(choice.key)}
-                        className="flex cursor-pointer items-center justify-between gap-3 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] px-3 py-2 text-left transition-colors hover:border-[var(--vora-border-strong)]"
+                        className="vora-row-interactive vora-focus-fill flex cursor-pointer items-center justify-between gap-3 rounded-md border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] px-3 py-2 text-left"
                     >
                         <span className="min-w-0">
                             <span className="block truncate text-sm font-medium text-[var(--vora-text-primary)]">{choice.label}</span>

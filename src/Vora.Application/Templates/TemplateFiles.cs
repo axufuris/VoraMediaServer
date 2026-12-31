@@ -96,14 +96,14 @@ public static partial class TemplateFiles
     }
 
     /// <summary>Reads an exported template. The files may sit in one folder, as they do when a person zips the folder itself.</summary>
-    public static Dictionary<string, byte[]> Unzip(Stream zip)
+    public static Dictionary<string, byte[]> Unzip(Stream zip, string noun)
     {
         ZipArchive archive;
         try
         {
             archive = new ZipArchive(zip, ZipArchiveMode.Read, leaveOpen: true);
         }
-        catch (InvalidDataException)
+        catch (Exception ex) when (ex is InvalidDataException or ArgumentException or IOException)
         {
             throw new TemplateEditException("That file isn't a zip file.");
         }
@@ -111,7 +111,7 @@ public static partial class TemplateFiles
         using (archive)
         {
             var manifests = archive.Entries.Where(entry => entry.Name == Manifest && entry.FullName.Count(c => c == '/') <= 1).ToList();
-            if (manifests.Count != 1) throw new TemplateEditException("That zip file doesn't hold a Vora template.");
+            if (manifests.Count != 1) throw new TemplateEditException($"That zip file doesn't hold a Vora {noun}.");
             var folder = manifests[0].FullName[..^Manifest.Length];
 
             var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
@@ -132,7 +132,7 @@ public static partial class TemplateFiles
                 }
 
                 total += content.Length;
-                if (files.Count >= MaxFiles || total > MaxTotalBytes) throw new TemplateEditException("That template holds too many files.");
+                if (files.Count >= MaxFiles || total > MaxTotalBytes) throw new TemplateEditException($"That {noun} holds too many files.");
                 if (name != Manifest) CheckPicture(name, content);
                 if (!files.TryAdd(name, content)) throw new TemplateEditException("That zip file holds the same file twice.");
             }

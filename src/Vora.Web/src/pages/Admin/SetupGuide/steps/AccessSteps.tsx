@@ -16,7 +16,12 @@ import { getDesktopBridge } from '../../../../desktop/desktopPlayback';
 import { signInProvidersAdminService } from '../../../../api/Auth/signInProvidersAdminService';
 import { errorDetail } from '../../../../utils/apiError';
 import { homeAddressBeside, isTailscaleAddress, proxyCheckAdvice, tailscaleCheckAdvice } from '../../../../components/Admin/Settings/remoteAccessSummary';
-import { CardHeading, CheckRow, ChoiceCard, FieldLabel, Hint, RecommendedBadge, SetupCard, StatusMessage, StepHeading, SwitchRow, WhyNote } from '../SetupParts';
+import { CardHeading, CheckRow, FieldLabel, Hint, RecommendedBadge, SetupCard, StatusMessage, StepHeading, WhyNote } from '../SetupParts';
+import ChoiceCard from '../../../../components/Admin/Primitives/ChoiceCard';
+import SwitchRow from '../../../../components/Admin/Primitives/SwitchRow';
+import Button from '../../../../components/Client/Primitives/Button';
+import { TextField } from '../../../../components/Client/Primitives/Field';
+import { buttonClass } from '../../../../components/Client/Primitives/controlClasses';
 
 type RemoteChoice = 'home' | 'proxy' | 'port';
 
@@ -140,11 +145,11 @@ export function RemoteAccessStep({ serverId }: SetupStepProps) {
                         <SetupCard>
                             <div>
                                 <FieldLabel htmlFor="setup-remote-url">Public address</FieldLabel>
-                                <input id="setup-remote-url" type="url" value={url} onChange={e => change(() => setUrl(e.target.value))} placeholder="https://vora.example.com" className="vora-input max-w-md" autoComplete="off" />
+                                <TextField id="setup-remote-url" type="url" value={url} onChange={e => change(() => setUrl(e.target.value))} placeholder="https://vora.example.com" className="max-w-md" autoComplete="off" />
                                 <Hint>The address people type to reach Vora from outside, including https://. Point your proxy or tunnel at the address you open Vora on at home. Vora skips router port forwarding when this is set. With Tailscale, use your Funnel address, such as https://your-server.your-tailnet.ts.net.</Hint>
                             </div>
                             <div className="flex flex-wrap items-center gap-3">
-                                <button type="button" onClick={checkNow} disabled={checking} className="vora-button-secondary !px-3 !py-1.5 text-xs">{checking ? 'Checking…' : 'Save and check'}</button>
+                                <Button type="button" onClick={checkNow} disabled={checking} size="xs">{checking ? 'Checking…' : 'Save and check'}</Button>
                                 {checkError && <StatusMessage tone="error">{checkError}</StatusMessage>}
                                 {checked && (checked.reachable
                                     ? <StatusMessage tone="ok">Vora answered at {checked.externalUrl ?? checked.accessUrl}.</StatusMessage>
@@ -164,7 +169,7 @@ export function RemoteAccessStep({ serverId }: SetupStepProps) {
                             {manualPort && (
                                 <div>
                                     <FieldLabel htmlFor="setup-remote-port">Public port</FieldLabel>
-                                    <input id="setup-remote-port" type="number" min={1} max={65535} value={port} onChange={e => change(() => setPort(parseInt(e.target.value, 10) || 32080))} className="vora-input w-32" />
+                                    <TextField id="setup-remote-port" type="number" min={1} max={65535} value={port} onChange={e => change(() => setPort(parseInt(e.target.value, 10) || 32080))} className="w-32" />
                                     <Hint>Forward this port on your router to the Vora server.</Hint>
                                 </div>
                             )}
@@ -252,8 +257,8 @@ export function SignInStep({ serverId }: SetupStepProps) {
                 </p>
                 <div>
                     {inDesktop
-                        ? <Link to={providersPath} className="vora-button-secondary inline-block">Set up a provider</Link>
-                        : <a href={providersPath} target="_blank" rel="noreferrer" className="vora-button-secondary inline-block">Set up a provider</a>}
+                        ? <Link to={providersPath} className={buttonClass()}>Set up a provider</Link>
+                        : <a href={providersPath} target="_blank" rel="noreferrer" className={buttonClass()}>Set up a provider</a>}
                 </div>
             </SetupCard>
             <Hint>Skip this if everyone signs in with a password. You can add a provider any time under Sign-in providers.</Hint>
@@ -373,10 +378,10 @@ export function EmailStep({ serverId, settings }: SetupStepProps) {
                                 <CardHeading title="Send a test" subtitle="Saves these settings and sends a short test message." />
                                 <div className="flex flex-col gap-3 sm:flex-row">
                                     <label htmlFor="setup-email-test" className="sr-only">Send the test to</label>
-                                    <input id="setup-email-test" type="email" value={testTo} onChange={e => setTestTo(e.target.value)} placeholder="you@example.com" className="vora-input flex-1" />
-                                    <button type="button" onClick={sendTest} disabled={testing || !testTo.trim()} className="vora-button-secondary disabled:opacity-50">
+                                    <TextField id="setup-email-test" type="email" value={testTo} onChange={e => setTestTo(e.target.value)} placeholder="you@example.com" className="flex-1" />
+                                    <Button type="button" onClick={sendTest} disabled={testing || !testTo.trim()}>
                                         {testing ? 'Sending…' : 'Save and send test'}
-                                    </button>
+                                    </Button>
                                 </div>
                                 {testResult && <StatusMessage tone={testResult.success ? 'ok' : 'error'}>{testResult.message}</StatusMessage>}
                             </SetupCard>

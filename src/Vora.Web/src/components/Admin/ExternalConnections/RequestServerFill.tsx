@@ -3,7 +3,8 @@ import { webhookAdminService, type WebhookRequestServerVM } from '../../../api/S
 import type { ConfirmOptions } from '../../../dialogs';
 import { FieldLabel } from '../../../pages/Admin/SetupGuide/SetupParts';
 import { webhookErrorMessage } from './connectionForm';
-import { FOCUS_FILL } from './libraryUpdates';
+import Button from '../../Client/Primitives/Button';
+import { SelectField } from '../../Client/Primitives/Field';
 
 export interface RequestServerFillResult {
     name?: string;
@@ -69,20 +70,20 @@ export default function RequestServerFill({ servers, serverId, mappings, nameIsU
     };
 
     return (
-        <div className="rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-3">
+        <div className="rounded-md border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-3">
             <FieldLabel htmlFor="webhook-fill-server">Fill in from a Request Server</FieldLabel>
             <div className="flex items-center gap-2 max-md:flex-wrap">
-                <select
+                <SelectField
                     id="webhook-fill-server"
                     value={chosen}
                     onChange={e => setPicked(e.target.value)}
-                    className={`vora-input min-w-0 flex-1 cursor-pointer max-md:basis-full`}
+                    className="min-w-0 flex-1 max-md:basis-full"
                 >
                     {servers.map(server => <option key={server.id} value={server.id}>{server.name}</option>)}
-                </select>
-                <button type="button" onClick={fill} disabled={busy} className={`vora-button-secondary shrink-0 text-xs disabled:opacity-50 ${FOCUS_FILL}`}>
+                </SelectField>
+                <Button type="button" onClick={fill} disabled={busy} size="xs" className="shrink-0">
                     {busy ? 'Filling…' : 'Fill in'}
-                </button>
+                </Button>
             </div>
             {status && (
                 <p

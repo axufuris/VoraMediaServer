@@ -4,6 +4,8 @@ import { useDialog } from '../../../dialogs';
 import AiConnectionFields from './AiConnectionFields';
 import { AI_KEYS } from './aiProviders';
 import { effectiveEmbeddingModel, useAiSettings } from './useAiSettings';
+import Button from '../../Client/Primitives/Button';
+import { TextArea, TextField } from '../../Client/Primitives/Field';
 
 interface AiSettingsFormProps {
     serverId?: string;
@@ -65,37 +67,35 @@ export default function AiSettingsForm({ serverId, idPrefix, onSaved }: AiSettin
                 <div className="grid gap-4 sm:grid-cols-2">
                     <div className="min-w-0">
                         <label htmlFor={id(AI_KEYS.monthlyTokenLimit)} className="mb-1.5 block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">Monthly token limit</label>
-                        <input
+                        <TextField
                             id={id(AI_KEYS.monthlyTokenLimit)}
                             type="number"
                             min={0}
                             value={values[AI_KEYS.monthlyTokenLimit] ?? ''}
                             onChange={e => set(AI_KEYS.monthlyTokenLimit, e.target.value)}
-                            className="vora-input"
                         />
                         <p className="mt-1.5 text-xs text-[var(--vora-text-muted)]">Across every AI feature, per calendar month. 0 means no limit. Past it, AI requests are refused until next month.</p>
                     </div>
                     <div className="min-w-0">
                         <label htmlFor={id(AI_KEYS.scheduleTime)} className="mb-1.5 block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">Nightly run</label>
-                        <input
+                        <TextField
                             id={id(AI_KEYS.scheduleTime)}
                             type="time"
                             value={values[AI_KEYS.scheduleTime] ?? ''}
                             onChange={e => set(AI_KEYS.scheduleTime, e.target.value)}
-                            className="vora-input"
                         />
                         <p className="mt-1.5 text-xs text-[var(--vora-text-muted)]">When new titles and songs are read by the embedding model and the weekly AI playlists are made.</p>
                     </div>
                 </div>
                 <div className="min-w-0">
                     <label htmlFor={id(AI_KEYS.guardrails)} className="mb-1.5 block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">Guardrails</label>
-                    <textarea
+                    <TextArea
                         id={id(AI_KEYS.guardrails)}
                         value={values[AI_KEYS.guardrails] ?? ''}
                         onChange={e => set(AI_KEYS.guardrails, e.target.value)}
                         rows={3}
                         placeholder="Exclude adult content. Prefer official English titles."
-                        className="vora-input resize-y text-sm"
+                        className="resize-y"
                     />
                     <p className="mt-1.5 text-xs text-[var(--vora-text-muted)]">House rules sent with every AI request, in every feature. Leave empty for none.</p>
                 </div>
@@ -111,11 +111,11 @@ export default function AiSettingsForm({ serverId, idPrefix, onSaved }: AiSettin
                     {!form.result && notice && <p role="status" className="text-[13px] text-[var(--vora-success-text)]">{notice}</p>}
                 </div>
                 <div className="flex items-center gap-2">
-                    {form.dirty && <button type="button" onClick={() => { form.reset(); setNotice(null); }} className="vora-button-secondary !px-3 !py-1.5 text-xs">Discard changes</button>}
-                    <button type="button" onClick={() => { setNotice(null); void form.test(); }} disabled={form.busy} className="vora-button-secondary !px-3 !py-1.5 text-xs">
+                    {form.dirty && <Button type="button" onClick={() => { form.reset(); setNotice(null); }} size="xs">Discard changes</Button>}
+                    <Button type="button" onClick={() => { setNotice(null); void form.test(); }} disabled={form.busy} size="xs">
                         {form.busy ? 'Working…' : 'Test connection'}
-                    </button>
-                    <button type="submit" disabled={form.busy} className="vora-button-primary !px-3 !py-1.5 text-xs">Save settings</button>
+                    </Button>
+                    <Button type="submit" disabled={form.busy} variant="primary" size="xs">Save settings</Button>
                 </div>
             </div>
         </form>

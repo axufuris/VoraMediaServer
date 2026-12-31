@@ -3,6 +3,9 @@ import { discoveryService, type DiscoveryItem } from '../../../api/Discovery/dis
 import { requestApprovalService, type ApprovalCheck, type ApprovalCheckOutcome, type RequestDecision } from '../../../api/Discovery/requestApprovalService';
 import HealthBadge from '../Primitives/HealthBadge';
 import { reasonLabel, sizeSummary } from './approvalText';
+import Button from '../../Client/Primitives/Button';
+import Chip from '../../Client/Primitives/Chip';
+import { TextField } from '../../Client/Primitives/Field';
 
 const OUTCOME: Record<ApprovalCheckOutcome, { label: string; tone: 'ok' | 'error' | 'neutral' }> = {
     Passed: { label: 'Pass', tone: 'ok' },
@@ -12,7 +15,7 @@ const OUTCOME: Record<ApprovalCheckOutcome, { label: string; tone: 'ok' | 'error
 
 function CheckTable({ checks }: { checks: ApprovalCheck[] }) {
     return (
-        <div className="mt-4 overflow-x-auto rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)]">
+        <div className="mt-4 overflow-x-auto rounded-md border border-[var(--vora-border-subtle)]">
             <table className="w-full text-left text-xs">
                 <thead className="bg-[var(--vora-bg-surface)] text-[var(--vora-text-muted)]">
                     <tr>
@@ -104,31 +107,29 @@ export default function ApprovalCheckPanel({ serverId, hasUnsavedChanges }: Appr
             </p>
 
             <form onSubmit={search} className="mt-4 flex gap-2">
-                <input
+                <TextField
                     type="search"
                     value={query}
                     onChange={e => setQuery(e.target.value)}
                     placeholder="Search for a show or movie"
-                    className="vora-input flex-1"
+                    className="flex-1"
                     aria-label="Title to try"
                 />
-                <button type="submit" disabled={busy || !query.trim()} className="vora-button-secondary shrink-0">Search</button>
+                <Button type="submit" disabled={busy || !query.trim()} className="shrink-0">Search</Button>
             </form>
 
             {results.length > 0 && (
                 <ul className="mt-3 flex flex-wrap gap-2">
                     {results.map(item => (
                         <li key={`${item.type}-${item.externalId}`}>
-                            <button
+                            <Chip
                                 type="button"
                                 onClick={() => check(item)}
                                 aria-pressed={picked?.externalId === item.externalId}
-                                className={`cursor-pointer rounded-full border px-3 py-1 text-xs transition-colors ${picked?.externalId === item.externalId
-                                    ? 'border-[var(--vora-accent-500)] text-[var(--vora-text-primary)]'
-                                    : 'border-[var(--vora-border-subtle)] text-[var(--vora-text-secondary)] hover:border-[var(--vora-border-strong)]'}`}
+                                selected={picked?.externalId === item.externalId} size="sm"
                             >
                                 {item.title}{item.year ? ` (${item.year})` : ''} · {item.type === 'Movie' ? 'Movie' : 'Show'}
-                            </button>
+                            </Chip>
                         </li>
                     ))}
                 </ul>
@@ -137,7 +138,7 @@ export default function ApprovalCheckPanel({ serverId, hasUnsavedChanges }: Appr
             {error && <p role="alert" className="mt-3 text-sm text-[var(--vora-danger-text)]">{error}</p>}
 
             {picked && decision && (
-                <div className="mt-4 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-4" aria-live="polite">
+                <div className="mt-4 rounded-md border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-4" aria-live="polite">
                     <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-semibold text-[var(--vora-text-primary)]">{picked.title}</span>
                         {decision.requestStatus === 'Denied'

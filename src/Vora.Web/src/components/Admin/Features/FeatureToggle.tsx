@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { featureFlagsService, type FeatureFlagsVM, DEFAULT_FEATURE_FLAGS } from '../../../api/System/featureFlagsService';
+import Switch from '../../Client/Primitives/Switch';
 
 interface FeatureToggleProps {
     featureKey: keyof FeatureFlagsVM;
@@ -77,15 +78,7 @@ export default function FeatureToggle({ featureKey, label, description, serverId
                     {showUnavailable && <p className="text-xs text-[var(--vora-warning-text)] mt-2">{unavailableHint}</p>}
                     {error && <p className="text-xs text-[var(--vora-danger-text)] mt-2">{error}</p>}
                 </div>
-                <button
-                    type="button"
-                    onClick={handleToggle}
-                    disabled={isLoading || isSaving}
-                    className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors cursor-pointer disabled:opacity-50 ${value ? 'bg-[var(--vora-accent-500)]' : 'bg-[var(--vora-border-strong)]'}`}
-                    aria-pressed={value}
-                >
-                    <span className={`inline-block h-5 w-5 transform rounded-full bg-[var(--vora-text-primary)] transition-transform shadow-[var(--vora-shadow-sm)] ${value ? 'translate-x-6' : 'translate-x-1'}`} />
-                </button>
+                <Switch checked={value} onChange={() => void handleToggle()} disabled={isLoading || isSaving} aria-label={label} />
             </div>
         </div>
     );

@@ -9,6 +9,7 @@ import ProfileDevicesPanel from '../../components/Admin/Users/ProfileDevicesPane
 import { profileService, type ClientSettingsVM, type SaveClientSettingsRequest } from '../../api/Users/profileService';
 import { userService } from '../../api/Users/userService';
 import { resolveReason } from '../../utils/apiError';
+import { buttonClass } from '../../components/Client/Primitives/controlClasses';
 
 type TabKey = 'profile' | 'devices';
 
@@ -65,7 +66,7 @@ export default function ProfileClientSettingsPage() {
                 description={loaded && loaded.ownerName !== loaded.profileName
                     ? `A profile of ${loaded.ownerName}. These are its own preferences, the same ones it sets in Settings, and it can change them again.`
                     : "A profile's own preferences, the same ones it sets in Settings. The profile can change them again."}
-                actions={<Link to={resolveAdminPath('/admin/users', serverId)} className="vora-button-secondary">Back to Users &amp; Access</Link>}
+                actions={<Link to={resolveAdminPath('/admin/users', serverId)} className={buttonClass()}>Back to Users &amp; Access</Link>}
             />
             <div className="p-8 max-md:p-4 max-w-6xl mx-auto">
                 {error && <p role="alert" className="m-0 text-sm text-[var(--vora-danger-text)]">{error}</p>}

@@ -13,6 +13,9 @@ import EmailProviderGuide from './Email/EmailProviderGuide';
 import SmtpConnectionFields from './Email/SmtpConnectionFields';
 import { guessEmailProvider } from './Email/emailProviders';
 import { EMPTY_PASSWORD_DRAFT, tlsModeFromSettings, toEmailUpdate, type SmtpPasswordDraft, type TlsMode } from './Email/smtpSettings';
+import Button from '../../Client/Primitives/Button';
+import { TextField } from '../../Client/Primitives/Field';
+import Checkbox from '../Primitives/Checkbox';
 
 interface EmailTabProps {
     serverId?: string;
@@ -152,11 +155,10 @@ export default function EmailTab({ serverId }: EmailTabProps) {
                     title="Email"
                     description="Configure how Vora sends transactional email — password resets, invites, request notifications."
                     headingControl={
-                        <input
-                            type="checkbox"
+                        <Checkbox
                             checked={settings.emailEnabled}
                             onChange={e => patchSettings({ emailEnabled: e.target.checked })}
-                            className="w-4 h-4 mt-1 accent-[var(--vora-accent-500)] cursor-pointer"
+                            className="mt-1"
                             aria-label="Enable email"
                         />
                     }
@@ -189,28 +191,27 @@ export default function EmailTab({ serverId }: EmailTabProps) {
                     </div>
                 </SettingsCard>
 
-                <button type="submit" disabled={isSaving} className="vora-button-primary">
+                <Button type="submit" disabled={isSaving} variant="primary">
                     {isSaving ? 'Saving…' : 'Save email settings'}
-                </button>
+                </Button>
             </form>
 
             <SettingsCard title="Send test email" description="Sends a one-off test message using the current SMTP settings, bypassing the queue. Works even when email is disabled.">
                 <div className="flex flex-col sm:flex-row gap-3">
-                    <input
+                    <TextField
                         type="email"
                         value={testAddress}
                         onChange={e => setTestAddress(e.target.value)}
                         placeholder="you@example.com"
-                        className="vora-input flex-1"
+                        className="flex-1"
                     />
-                    <button
+                    <Button
                         type="button"
                         onClick={handleSendTest}
                         disabled={isSendingTest}
-                        className="vora-button-secondary"
                     >
                         {isSendingTest ? 'Sending…' : 'Send test'}
-                    </button>
+                    </Button>
                 </div>
                 {testResult && (
                     <div className={`mt-3 px-3 py-2 rounded text-sm ${testResult.success ? 'bg-[var(--vora-success-soft)] text-[var(--vora-success-text)]' : 'bg-[var(--vora-danger-soft)] text-[var(--vora-danger-text)]'}`}>
@@ -235,7 +236,7 @@ export default function EmailTab({ serverId }: EmailTabProps) {
                                     <p className="text-[11px] text-[var(--vora-text-muted)] mt-0.5">Last edited {formatTimestamp(t.overrideUpdatedAt)}</p>
                                 )}
                             </div>
-                            <button type="button" onClick={() => setEditingKey(t.key)} className="vora-button-secondary cursor-pointer">Edit</button>
+                            <Button type="button" onClick={() => setEditingKey(t.key)}>Edit</Button>
                         </li>
                     ))}
                 </ul>

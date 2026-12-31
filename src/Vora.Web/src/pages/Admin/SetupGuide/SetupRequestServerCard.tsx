@@ -7,6 +7,8 @@ import { resolveAdminPath } from '../../../components/Admin/Shell/adminNavData';
 import { useStepSaver } from './setupSaver';
 import { CardHeading, CheckRow, FieldLabel, Hint, SetupCard, StatusMessage } from './SetupParts';
 import { MINIMUM_AVAILABILITY_HINT, REQUEST_SERVER_INFO, SEARCH_ON_ADD_HINT, RELEASE_CALENDAR_HINT } from '../../../components/Admin/Settings/requestServerText';
+import Button from '../../../components/Client/Primitives/Button';
+import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
 
 type Kind = 'radarr' | 'sonarr';
 
@@ -133,21 +135,21 @@ export default function SetupRequestServerCard({ kind, existing, serverId, onSav
             <div className="flex flex-wrap gap-3">
                 <div className="min-w-[200px] flex-1">
                     <FieldLabel htmlFor={id('host')} info={REQUEST_SERVER_INFO.hostname}>Address</FieldLabel>
-                    <input id={id('host')} className="vora-input font-mono text-sm" value={server.hostname} onChange={e => update({ hostname: e.target.value })} placeholder="192.168.1.20" autoComplete="off" />
+                    <TextField id={id('host')} className="font-mono" value={server.hostname} onChange={e => update({ hostname: e.target.value })} placeholder="192.168.1.20" autoComplete="off" />
                 </div>
                 <div className="w-28">
                     <FieldLabel htmlFor={id('port')} info={REQUEST_SERVER_INFO.port}>Port</FieldLabel>
-                    <input id={id('port')} type="number" className="vora-input font-mono text-sm" value={server.port} onChange={e => update({ port: parseInt(e.target.value, 10) || 0 })} />
+                    <TextField id={id('port')} type="number" className="font-mono" value={server.port} onChange={e => update({ port: parseInt(e.target.value, 10) || 0 })} />
                 </div>
             </div>
             <div className="flex flex-wrap gap-3">
                 <div className="min-w-[200px] flex-1">
                     <FieldLabel htmlFor={id('key')} info={REQUEST_SERVER_INFO.apiKey}>API key</FieldLabel>
-                    <input id={id('key')} type="password" className="vora-input font-mono text-sm" value={server.apiKey} onChange={e => update({ apiKey: e.target.value })} placeholder={`Settings → General in ${meta.name}`} autoComplete="off" />
+                    <TextField id={id('key')} type="password" className="font-mono" value={server.apiKey} onChange={e => update({ apiKey: e.target.value })} placeholder={`Settings → General in ${meta.name}`} autoComplete="off" />
                 </div>
                 <div className="w-40">
                     <FieldLabel htmlFor={id('base')} info={REQUEST_SERVER_INFO.urlBase}>URL base</FieldLabel>
-                    <input id={id('base')} className="vora-input font-mono text-sm" value={server.urlBase} onChange={e => update({ urlBase: e.target.value })} placeholder={`/${kind}`} autoComplete="off" />
+                    <TextField id={id('base')} className="font-mono" value={server.urlBase} onChange={e => update({ urlBase: e.target.value })} placeholder={`/${kind}`} autoComplete="off" />
                 </div>
             </div>
             <CheckRow id={id('ssl')} checked={server.useSsl} onChange={useSsl => update({ useSsl })} label="Use HTTPS" />
@@ -164,27 +166,27 @@ export default function SetupRequestServerCard({ kind, existing, serverId, onSav
                     <div className="flex flex-wrap gap-3">
                         <div className="min-w-[200px] flex-1">
                             <FieldLabel htmlFor={id('profile')} info={REQUEST_SERVER_INFO.qualityProfile}>Quality profile</FieldLabel>
-                            <select id={id('profile')} className="vora-input cursor-pointer" value={settings.qualityProfileId ?? ''} onChange={e => setSettings(s => ({ ...s, qualityProfileId: parseInt(e.target.value, 10) }))}>
+                            <SelectField id={id('profile')} value={settings.qualityProfileId ?? ''} onChange={e => setSettings(s => ({ ...s, qualityProfileId: parseInt(e.target.value, 10) }))}>
                                 {profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                            </select>
+                            </SelectField>
                             <Hint>The quality {meta.name} looks for, from the profiles set up in {meta.name}.</Hint>
                         </div>
                         <div className="min-w-[200px] flex-1">
                             <FieldLabel htmlFor={id('folder')} info={REQUEST_SERVER_INFO.rootFolder}>Root folder</FieldLabel>
-                            <select id={id('folder')} className="vora-input cursor-pointer" value={settings.rootFolderPath ?? ''} onChange={e => setSettings(s => ({ ...s, rootFolderPath: e.target.value }))}>
+                            <SelectField id={id('folder')} value={settings.rootFolderPath ?? ''} onChange={e => setSettings(s => ({ ...s, rootFolderPath: e.target.value }))}>
                                 {folders.map(f => <option key={f.id} value={f.name}>{f.name}</option>)}
-                            </select>
+                            </SelectField>
                             <Hint>Where {meta.name} saves requested {meta.what}. Use a folder a Vora library watches, so they appear here when done.</Hint>
                         </div>
                     </div>
                     {kind === 'radarr' && (
                         <div>
                             <FieldLabel htmlFor={id('availability')}>Minimum availability</FieldLabel>
-                            <select id={id('availability')} className="vora-input max-w-sm cursor-pointer" value={settings.minimumAvailability ?? 'released'} onChange={e => setSettings(s => ({ ...s, minimumAvailability: e.target.value }))}>
+                            <SelectField id={id('availability')} className="max-w-sm" value={settings.minimumAvailability ?? 'released'} onChange={e => setSettings(s => ({ ...s, minimumAvailability: e.target.value }))}>
                                 <option value="announced">Announced</option>
                                 <option value="inCinemas">In cinemas</option>
                                 <option value="released">Released</option>
-                            </select>
+                            </SelectField>
                             <Hint>{MINIMUM_AVAILABILITY_HINT}</Hint>
                         </div>
                     )}
@@ -197,13 +199,13 @@ export default function SetupRequestServerCard({ kind, existing, serverId, onSav
                     {message && <StatusMessage tone={state === 'failed' ? 'error' : 'ok'}>{message}</StatusMessage>}
                 </div>
                 <div className="flex items-center gap-2">
-                    <button type="button" onClick={test} disabled={state === 'testing' || state === 'saving'} className={`${connected ? 'vora-button-secondary' : 'vora-button-primary'} !px-3 !py-1.5 text-xs`}>
+                    <Button type="button" onClick={test} disabled={state === 'testing' || state === 'saving'} variant={connected ? 'secondary' : 'primary'} size="xs">
                         {state === 'testing' ? 'Connecting…' : connected ? 'Test again' : 'Test connection'}
-                    </button>
+                    </Button>
                     {connected && (
-                        <button type="button" onClick={() => { void save().catch(() => { }); }} disabled={state === 'saving'} className="vora-button-primary !px-3 !py-1.5 text-xs">
+                        <Button type="button" onClick={() => { void save().catch(() => { }); }} disabled={state === 'saving'} variant="primary" size="xs">
                             {state === 'saving' ? 'Saving…' : `Save ${meta.name}`}
-                        </button>
+                        </Button>
                     )}
                 </div>
             </div>

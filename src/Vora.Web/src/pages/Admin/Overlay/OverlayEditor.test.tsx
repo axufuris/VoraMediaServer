@@ -86,16 +86,16 @@ describe('the overlay editor', () => {
         await waitFor(() => expect(mocks.getTemplateByMediaType).toHaveBeenCalled());
         const canvas = screen.getByTestId('overlay-canvas');
 
-        expect(screen.getByRole('button', { name: 'Large' })).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getByRole('radio', { name: 'Large' })).toHaveAttribute('aria-checked', 'true');
         expect(canvas.style.width).toBe('');
 
-        fireEvent.click(screen.getByRole('button', { name: 'Small' }));
+        fireEvent.click(screen.getByRole('radio', { name: 'Small' }));
         expect(canvas.style.width).toBe('104px');
         expect(screen.getByText(/TV poster or a phone card/)).toBeInTheDocument();
 
-        fireEvent.click(screen.getByRole('button', { name: 'Card' }));
+        fireEvent.click(screen.getByRole('radio', { name: 'Card' }));
         expect(canvas.style.width).toBe('192px');
-        expect(screen.getByRole('button', { name: 'Card' })).toHaveAttribute('aria-pressed', 'true');
+        expect(screen.getByRole('radio', { name: 'Card' })).toHaveAttribute('aria-checked', 'true');
     });
 
     it('opens with the corner box a viewer would see, so badges are placed clear of it', async () => {

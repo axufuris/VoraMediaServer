@@ -9,17 +9,9 @@ import type {
 
 export const FAKE_SECRET = 'fake-secret-for-tests';
 
-export const FOCUS_FILL = [
-    'focus-visible:bg-[var(--vora-accent-500)]!',
-    'focus-visible:text-[var(--vora-accent-contrast)]!',
-    'focus-visible:outline-none!'
-];
+export const FOCUS_FILL = ['vora-focus-fill'];
 
-export const FOCUS_FILL_PRIMARY = [
-    'focus-visible:bg-[var(--vora-accent-active)]!',
-    'focus-visible:text-[var(--vora-accent-contrast)]!',
-    'focus-visible:outline-none!'
-];
+export const FOCUS_FILL_PRIMARY = ['vora-button-primary', 'vora-focus-fill'];
 
 export const minutesAgo = (minutes: number): string => new Date(Date.now() - minutes * 60_000).toISOString();
 

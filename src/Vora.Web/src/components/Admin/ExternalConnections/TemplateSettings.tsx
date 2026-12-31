@@ -2,6 +2,7 @@ import type { LibrarySummary } from '../../../api/Media/libraryService';
 import type { WebhookSettingDefinition } from '../../../api/System/webhookAdminService';
 import { FieldLabel, Hint } from '../../../pages/Admin/SetupGuide/SetupParts';
 import { isSettingVisible, parseOption } from './connectionForm';
+import { SelectField, TextArea, TextField } from '../../Client/Primitives/Field';
 
 interface TemplateSettingsProps {
     definitions: WebhookSettingDefinition[];
@@ -22,13 +23,13 @@ function SettingControl({ definition, value, libraries, onChange }: {
 
     if (definition.type === 'textarea') {
         return (
-            <textarea
+            <TextArea
                 {...common}
                 rows={3}
                 value={value}
                 placeholder={definition.placeholder || undefined}
                 onChange={e => onChange(e.target.value)}
-                className="vora-input min-h-20 w-full"
+                className="min-h-20"
             />
         );
     }
@@ -37,30 +38,29 @@ function SettingControl({ definition, value, libraries, onChange }: {
         const choices = definition.options.map(parseOption);
         const hasCurrent = choices.some(choice => choice.value === value);
         return (
-            <select {...common} value={value} onChange={e => onChange(e.target.value)} className={`vora-input w-full cursor-pointer`}>
+            <SelectField {...common} value={value} onChange={e => onChange(e.target.value)}>
                 {!hasCurrent && <option value="">{definition.placeholder || ''}</option>}
                 {choices.map(choice => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
-            </select>
+            </SelectField>
         );
     }
 
     if (definition.type === 'library') {
         return (
-            <select {...common} value={value} disabled={libraries === null} onChange={e => onChange(e.target.value)} className={`vora-input w-full cursor-pointer disabled:opacity-60`}>
+            <SelectField {...common} value={value} disabled={libraries === null} onChange={e => onChange(e.target.value)}>
                 <option value="">{libraries === null ? 'Loading libraries…' : 'Choose a library…'}</option>
                 {(libraries ?? []).map(library => <option key={library.id} value={library.id}>{library.name}</option>)}
-            </select>
+            </SelectField>
         );
     }
 
     return (
-        <input
+        <TextField
             {...common}
             type="text"
             value={value}
             placeholder={definition.placeholder || undefined}
             onChange={e => onChange(e.target.value)}
-            className="vora-input w-full"
         />
     );
 }

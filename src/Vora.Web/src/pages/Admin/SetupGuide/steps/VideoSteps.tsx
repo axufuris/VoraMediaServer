@@ -5,7 +5,13 @@ import type { ServerSettings } from '../../../../api/System/systemSettingsAdminS
 import { PLUGIN_FIELDS, findPlugin, hasKeySaved, type SetupStepProps } from '../setupContext';
 import SetupPluginCard from '../SetupPluginCard';
 import SetupRequestServerCard from '../SetupRequestServerCard';
-import { CardHeading, CheckRow, FieldLabel, Hint, SetupCard, StepHeading, SwitchRow, WhyNote } from '../SetupParts';
+import { CardHeading, CheckRow, FieldLabel, Hint, SetupCard, StepHeading, WhyNote } from '../SetupParts';
+import SwitchRow from '../../../../components/Admin/Primitives/SwitchRow';
+import Button from '../../../../components/Client/Primitives/Button';
+import IconButton from '../../../../components/Client/Primitives/IconButton';
+import { TextField } from '../../../../components/Client/Primitives/Field';
+import Switch from '../../../../components/Client/Primitives/Switch';
+import Segmented from '../../../../components/Admin/Primitives/Segmented';
 
 function TmdbSharedCard({ title, subtitle, onText, plugins, goTo }: { title: string; subtitle: string; onText: string } & Pick<SetupStepProps, 'plugins' | 'goTo'>) {
     const on = hasKeySaved(plugins, 'tmdb_metadata');
@@ -14,7 +20,7 @@ function TmdbSharedCard({ title, subtitle, onText, plugins, goTo }: { title: str
             <CardHeading title={title} subtitle={subtitle} badges={on ? <HealthBadge tone="ok">On</HealthBadge> : <HealthBadge tone="neutral" showDot={false}>Needs TMDB</HealthBadge>} />
             {on
                 ? <p className="text-[13px] text-[var(--vora-text-secondary)]">{onText}</p>
-                : <p className="text-[13px] text-[var(--vora-text-secondary)]">Uses the TMDB key from the Metadata step. <button type="button" onClick={() => goTo('metadata')} className="cursor-pointer font-semibold text-[var(--vora-accent-text)] hover:underline">Add a TMDB key</button></p>}
+                : <p className="text-[13px] text-[var(--vora-text-secondary)]">Uses the TMDB key from the Metadata step. <Button type="button" onClick={() => goTo('metadata')} variant="link">Add a TMDB key</Button></p>}
         </SetupCard>
     );
 }
@@ -103,27 +109,19 @@ function ScheduleCard({ kind, label, description, settings, onSettings }: { kind
                 <div className="flex flex-col gap-4 border-t border-dashed border-[var(--vora-border-strong)] pt-4">
                     <div>
                         <FieldLabel>When should it run?</FieldLabel>
-                        <div role="radiogroup" aria-label="When should it run?" className="inline-flex flex-wrap gap-1 rounded-[var(--vora-radius-lg)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-1">
-                            {TRIGGERS.map(([value, title]) => (
-                                <button
-                                    key={value}
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={trigger === value}
-                                    onClick={() => set({ [f.trigger]: value })}
-                                    className={`cursor-pointer rounded-[var(--vora-radius-md)] px-3 py-1.5 text-[13px] font-medium ${trigger === value ? 'bg-[var(--vora-bg-raised)] text-[var(--vora-text-primary)] shadow-[inset_0_0_0_1px_var(--vora-border-strong)]' : 'text-[var(--vora-text-secondary)] hover:text-[var(--vora-text-primary)]'}`}
-                                >
-                                    {title}
-                                </button>
-                            ))}
-                        </div>
+                        <Segmented
+                            label="When should it run?"
+                            value={String(trigger)}
+                            onSelect={value => set({ [f.trigger]: Number(value) })}
+                            options={TRIGGERS.map(([value, title]) => ({ value: String(value), label: title }))}
+                        />
                         <Hint>{TRIGGERS.find(t => t[0] === trigger)?.[2]}</Hint>
                     </div>
                     {trigger !== 1 && (
                         <div className="flex flex-wrap items-end gap-3">
                             <div className="w-36">
                                 <FieldLabel htmlFor={`setup-${kind}-time`}>Daily at</FieldLabel>
-                                <input id={`setup-${kind}-time`} type="time" className="vora-input" value={settings[f.time]} onChange={e => set({ [f.time]: e.target.value })} />
+                                <TextField id={`setup-${kind}-time`} type="time" value={settings[f.time]} onChange={e => set({ [f.time]: e.target.value })} />
                             </div>
                             <span className="pb-2 text-xs text-[var(--vora-text-muted)]">Time zone: <b className="text-[var(--vora-text-secondary)]">{settings.scheduleTimeZone || 'Server default'}</b></span>
                         </div>
@@ -218,25 +216,20 @@ export function DiscoverStep({ features, onFeatures, discoverRows, onDiscoverRow
                 {features.discoverEnabled && (
                     <div className="flex flex-col gap-3 border-t border-dashed border-[var(--vora-border-strong)] pt-4">
                         <FieldLabel>Rows on the Discover page</FieldLabel>
-                        <ul className="overflow-hidden rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)]">
+                        <ul className="overflow-hidden rounded-md border border-[var(--vora-border-subtle)]">
                             {discoverRows.map((row, i) => (
                                 <li key={`${row.providerId}-${row.rowId}`} className="flex items-center gap-2 border-t border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] px-3 py-2 first:border-t-0">
                                     <div className="min-w-0 flex-1">
                                         <div className="truncate font-semibold text-[var(--vora-text-primary)]">{row.name}</div>
                                         <div className="truncate text-xs text-[var(--vora-text-muted)]">{row.providerName || row.providerId}</div>
                                     </div>
-                                    <button type="button" aria-label={`Move ${row.name} up`} disabled={i === 0} onClick={() => move(i, -1)} className="cursor-pointer rounded-[var(--vora-radius-md)] px-2 py-1 text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-surface)] disabled:cursor-default disabled:opacity-40">↑</button>
-                                    <button type="button" aria-label={`Move ${row.name} down`} disabled={i === discoverRows.length - 1} onClick={() => move(i, 1)} className="cursor-pointer rounded-[var(--vora-radius-md)] px-2 py-1 text-[var(--vora-text-secondary)] hover:bg-[var(--vora-bg-surface)] disabled:cursor-default disabled:opacity-40">↓</button>
-                                    <button
-                                        type="button"
-                                        role="switch"
-                                        aria-checked={row.isEnabled}
+                                    <IconButton type="button" aria-label={`Move ${row.name} up`} disabled={i === 0} onClick={() => move(i, -1)} shape="square" className="h-8 w-8">↑</IconButton>
+                                    <IconButton type="button" aria-label={`Move ${row.name} down`} disabled={i === discoverRows.length - 1} onClick={() => move(i, 1)} shape="square" className="h-8 w-8">↓</IconButton>
+                                    <Switch
+                                        checked={row.isEnabled}
                                         aria-label={`Show ${row.name}`}
-                                        onClick={() => onDiscoverRows(discoverRows.map((r, j) => j === i ? { ...r, isEnabled: !r.isEnabled } : r))}
-                                        className={`relative h-6 w-10 shrink-0 cursor-pointer rounded-full transition-colors ${row.isEnabled ? 'bg-[var(--vora-accent-500)]' : 'bg-[var(--vora-border-strong)]'}`}
-                                    >
-                                        <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-[var(--vora-text-primary)] transition-transform ${row.isEnabled ? 'translate-x-4' : ''}`} />
-                                    </button>
+                                        onChange={isEnabled => onDiscoverRows(discoverRows.map((r, j) => j === i ? { ...r, isEnabled } : r))}
+                                    />
                                 </li>
                             ))}
                         </ul>

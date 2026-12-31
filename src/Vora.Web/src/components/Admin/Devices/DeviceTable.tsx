@@ -5,6 +5,8 @@ import HealthBadge from '../Primitives/HealthBadge';
 import { resolveAdminPath } from '../Shell/adminNavData';
 import DeviceNicknameEditor from './DeviceNicknameEditor';
 import { deviceLabel, lastProfileOf } from './deviceList';
+import Button from '../../Client/Primitives/Button';
+import IconButton from '../../Client/Primitives/IconButton';
 
 interface DeviceTableProps {
     devices: ClientDeviceVM[];
@@ -81,15 +83,15 @@ export default function DeviceTable({ devices, users, serverId, showUser, renami
                                         <div className="flex min-w-0 flex-col">
                                             <div className="flex items-center gap-1.5">
                                                 <span className="font-semibold text-[var(--vora-text-primary)]">{label}</span>
-                                                <button
+                                                <IconButton
                                                     type="button"
                                                     onClick={() => onStartRename(device.id)}
-                                                    className={`shrink-0 cursor-pointer rounded-[var(--vora-radius-md)] p-0.5 ${MUTED} transition-colors hover:bg-[var(--vora-bg-sunken)] hover:text-[var(--vora-text-primary)]`}
+                                                    shape="square" className="h-6 w-6 shrink-0"
                                                     aria-label={`Rename ${label}`}
                                                     title={hasNickname ? 'Change the nickname' : 'Give this device a nickname'}
                                                 >
                                                     <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                                                </button>
+                                                </IconButton>
                                             </div>
                                             <span className={`${MUTED} text-xs`}>{details}</span>
                                         </div>
@@ -112,30 +114,28 @@ export default function DeviceTable({ devices, users, serverId, showUser, renami
                                         {profile && (
                                             <Link
                                                 to={resolveAdminPath(`/admin/users/${profile.id}/client-settings?tab=devices&device=${encodeURIComponent(device.deviceId)}`, serverId)}
-                                                className="rounded-[var(--vora-radius-md)] bg-[var(--vora-bg-sunken)] px-3 py-1 text-xs font-semibold text-[var(--vora-text-primary)] transition-colors hover:bg-[var(--vora-border-strong)]"
+                                                className="rounded-md bg-[var(--vora-bg-sunken)] px-3 py-1 text-xs font-semibold text-[var(--vora-text-primary)] transition-colors hover:bg-[var(--vora-border-strong)]"
                                                 title={`Change what ${label} uses for ${profile.name}`}
                                             >
                                                 Settings
                                             </Link>
                                         )}
-                                        <button
+                                        <Button
                                             type="button"
                                             onClick={() => onToggleBlock(device)}
-                                            className={`px-3 py-1 rounded-[var(--vora-radius-md)] text-xs font-semibold transition-colors cursor-pointer ${device.isBlocked
-                                                ? 'bg-[var(--vora-bg-sunken)] text-[var(--vora-text-primary)] hover:bg-[var(--vora-border-strong)]'
-                                                : 'bg-[var(--vora-danger-soft)] text-[var(--vora-danger-text)] hover:bg-[var(--vora-danger-500)] hover:text-[var(--vora-text-primary)]'}`}
+                                            variant={device.isBlocked?'secondary':'danger-soft'} size="xs"
                                         >
                                             {device.isBlocked ? 'Unblock' : 'Block'}
-                                        </button>
-                                        <button
+                                        </Button>
+                                        <IconButton
                                             type="button"
                                             onClick={() => onDelete(device)}
-                                            className="p-1.5 rounded-[var(--vora-radius-md)] text-[var(--vora-text-muted)] hover:text-[var(--vora-danger-text)] hover:bg-[var(--vora-danger-soft)] transition-colors cursor-pointer"
+                                            shape="square" data-tone="danger" className="h-8 w-8"
                                             title="Remove device"
                                             aria-label={`Remove ${label}`}
                                         >
                                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                                        </button>
+                                        </IconButton>
                                     </div>
                                 </td>
                             </tr>

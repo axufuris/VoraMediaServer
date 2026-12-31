@@ -5,7 +5,7 @@ namespace Vora.Application.Templates;
 /// <summary>Something the admin can put right. The message is shown as it is.</summary>
 public class TemplateEditException(string message) : Exception(message);
 
-public sealed class TemplateChangedException() : TemplateEditException("Someone else changed this template since you opened it. Open it again to see their changes.");
+public sealed class TemplateChangedException(string noun) : TemplateEditException($"Someone else changed this {noun} since you opened it. Open it again to see their changes.");
 
 public class AdminTemplateVM
 {

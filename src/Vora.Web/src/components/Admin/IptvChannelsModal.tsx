@@ -1,7 +1,9 @@
 import { useState, useMemo } from 'react';
+import Chip from '../Client/Primitives/Chip';
 import { iptvAdminService, type IptvChannelVM } from '../../api/Iptv/iptvAdminService';
 import { Modal, ModalHeader } from '../Common/Modal';
 import { secureImageUrl } from '../../utils/secureImageUrl';
+import { TextField } from '../Client/Primitives/Field';
 
 interface Props {
     isOpen: boolean;
@@ -54,18 +56,18 @@ export default function IptvChannelsModal({ isOpen, onClose, playlistName, chann
             <div className="border-b border-[var(--vora-border-subtle)] mb-4" />
 
             <div className="flex gap-3 mb-4 shrink-0">
-                <input
+                <TextField
                     type="text"
                     placeholder="Search channels by name or group…"
                     value={search}
                     onChange={e => setSearch(e.target.value)}
-                    className="vora-input flex-1"
+                    className="flex-1"
                 />
             </div>
 
             <div className="flex-1 overflow-y-auto pr-2 space-y-2">
                 {filteredChannels.map(c => (
-                    <div key={c.id} className={`flex items-center justify-between p-3 rounded-[var(--vora-radius-md)] border transition-colors ${c.isHiddenByAdmin ? 'bg-[var(--vora-danger-soft)]/40 border-[var(--vora-danger-500)]/30' : 'bg-[var(--vora-bg-surface)] border-[var(--vora-border-subtle)] hover:border-[var(--vora-border-strong)]'}`}>
+                    <div key={c.id} className={`flex items-center justify-between p-3 rounded-md border transition-colors ${c.isHiddenByAdmin ? 'bg-[var(--vora-danger-soft)]/40 border-[var(--vora-danger-500)]/30' : 'bg-[var(--vora-bg-surface)] border-[var(--vora-border-subtle)] hover:border-[var(--vora-border-strong)]'}`}>
                         <div className="flex items-center gap-4">
                             <div className="w-12 h-8 bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded flex items-center justify-center shrink-0 overflow-hidden">
                                 {c.logoUrl ? <img src={secureImageUrl(c.logoUrl)} alt="" className="max-w-full max-h-full object-contain" /> : <span className="text-[8px] text-[var(--vora-text-disabled)]">No logo</span>}
@@ -86,13 +88,9 @@ export default function IptvChannelsModal({ isOpen, onClose, playlistName, chann
                             </div>
                         </div>
                         <div className="flex items-center gap-2">
-                            <button
-                                type="button"
-                                onClick={() => handleToggle(c.id, c.isHiddenByAdmin)}
-                                className={`px-4 py-1.5 rounded-[var(--vora-radius-md)] text-xs font-semibold transition-colors cursor-pointer ${c.isHiddenByAdmin ? 'bg-[var(--vora-bg-sunken)] text-[var(--vora-text-secondary)] hover:bg-[var(--vora-border-strong)]' : 'bg-[var(--vora-accent-soft)] text-[var(--vora-accent-text)] border border-[var(--vora-accent-500)]/30 hover:bg-[var(--vora-accent-500)] hover:text-[var(--vora-text-primary)] hover:border-[var(--vora-accent-500)]'}`}
-                            >
+                            <Chip type="button" selected={!c.isHiddenByAdmin} onClick={() => handleToggle(c.id, c.isHiddenByAdmin)}>
                                 {c.isHiddenByAdmin ? 'Hidden (click to show)' : 'Visible (click to hide)'}
-                            </button>
+                            </Chip>
                         </div>
                     </div>
                 ))}

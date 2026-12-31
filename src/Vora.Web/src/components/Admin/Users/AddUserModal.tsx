@@ -6,6 +6,9 @@ import { externalSignInService, type SignInProviders } from '../../../api/Auth/e
 import { resolveReason } from '../../../utils/apiError';
 import { initialTemplateId } from './accessTemplates';
 import TemplatePicker from './TemplatePicker';
+import Button from '../../Client/Primitives/Button';
+import { TextField } from '../../Client/Primitives/Field';
+import ChoiceCard from '../Primitives/ChoiceCard';
 
 // An admin adding someone directly, whatever the registration mode. The admin
 // sets a starting password and passes it on; the person can change it from
@@ -88,34 +91,28 @@ export default function AddUserModal({ serverId, templates, onClose, onCreated }
                             ? `Tell them to sign in with ${signInNames.join(' or ')} using this email. Their first sign-in links to this account.`
                             : 'Give these to them. They can change the password from their account settings after signing in.'}
                     </p>
-                    <dl className="space-y-2 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-4 text-sm">
+                    <dl className="space-y-2 rounded-md border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-4 text-sm">
                         <div className="flex justify-between gap-4"><dt className="text-[var(--vora-text-muted)]">Email</dt><dd className="font-mono text-[var(--vora-text-primary)]">{created.email}</dd></div>
                         {created.password !== null && <div className="flex justify-between gap-4"><dt className="text-[var(--vora-text-muted)]">Password</dt><dd className="font-mono text-[var(--vora-text-primary)]">{created.password}</dd></div>}
                     </dl>
                     <div className="flex justify-end">
-                        <button type="button" onClick={onClose} className="vora-button-primary">Done</button>
+                        <Button type="button" onClick={onClose} variant="primary">Done</Button>
                     </div>
                 </div>
             ) : (
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div>
                         <label htmlFor="add-user-name" className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Name</label>
-                        <input id="add-user-name" autoFocus value={displayName} onChange={e => setDisplayName(e.target.value)} className="vora-input w-full" />
+                        <TextField id="add-user-name" autoFocus value={displayName} onChange={e => setDisplayName(e.target.value)} />
                     </div>
                     <div>
                         <label htmlFor="add-user-email" className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Email</label>
-                        <input id="add-user-email" type="email" value={email} onChange={e => setEmail(e.target.value)} className="vora-input w-full" />
+                        <TextField id="add-user-email" type="email" value={email} onChange={e => setEmail(e.target.value)} />
                     </div>
                     {hasProviders && passwordAllowed && (
                         <div role="radiogroup" aria-label="How they sign in" className="grid gap-2 sm:grid-cols-2">
-                            <button type="button" role="radio" aria-checked={!ssoOnly} onClick={() => setSsoChoice(false)} className={`cursor-pointer rounded-[var(--vora-radius-md)] border p-3 text-left text-sm transition-colors ${!ssoOnly ? 'border-[var(--vora-accent-500)] bg-[var(--vora-accent-soft)]' : 'border-[var(--vora-border-strong)]'}`}>
-                                <span className="block font-semibold text-[var(--vora-text-primary)]">With a password</span>
-                                <span className="text-xs text-[var(--vora-text-muted)]">You give them a starting password.</span>
-                            </button>
-                            <button type="button" role="radio" aria-checked={ssoOnly} onClick={() => setSsoChoice(true)} className={`cursor-pointer rounded-[var(--vora-radius-md)] border p-3 text-left text-sm transition-colors ${ssoOnly ? 'border-[var(--vora-accent-500)] bg-[var(--vora-accent-soft)]' : 'border-[var(--vora-border-strong)]'}`}>
-                                <span className="block font-semibold text-[var(--vora-text-primary)]">Sign in with a provider</span>
-                                <span className="text-xs text-[var(--vora-text-muted)]">No password. Their first sign-in with this email links to the account.</span>
-                            </button>
+                            <ChoiceCard selected={!ssoOnly} onSelect={() => setSsoChoice(false)} title="With a password" description="You give them a starting password." />
+                            <ChoiceCard selected={ssoOnly} onSelect={() => setSsoChoice(true)} title="Sign in with a provider" description="No password. Their first sign-in with this email links to the account." />
                         </div>
                     )}
                     {hasProviders && !passwordAllowed && (
@@ -125,8 +122,8 @@ export default function AddUserModal({ serverId, templates, onClose, onCreated }
                     <div>
                         <label htmlFor="add-user-password" className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)] mb-1.5">Starting password</label>
                         <div className="flex gap-2">
-                            <input id="add-user-password" value={password} onChange={e => setPassword(e.target.value)} className="vora-input w-full font-mono" />
-                            <button type="button" onClick={() => setPassword(generatePassword())} className="vora-button-secondary shrink-0">New</button>
+                            <TextField id="add-user-password" value={password} onChange={e => setPassword(e.target.value)} className="font-mono" />
+                            <Button type="button" onClick={() => setPassword(generatePassword())} className="shrink-0">New</Button>
                         </div>
                         <p className="mt-1 text-xs text-[var(--vora-text-muted)]">At least {MIN_PASSWORD_LENGTH} characters. You'll see it again on the next screen.</p>
                     </div>
@@ -134,10 +131,10 @@ export default function AddUserModal({ serverId, templates, onClose, onCreated }
                     <TemplatePicker id="add-user-template" templates={templates} value={templateId} onChange={setTemplateId} />
                     {error && <p role="alert" className="text-sm text-[var(--vora-danger-text)]">{error}</p>}
                     <div className="flex justify-end gap-2 pt-2">
-                        <button type="button" onClick={onClose} className="vora-button-secondary">Cancel</button>
-                        <button type="submit" disabled={!canSave} className="vora-button-primary disabled:opacity-50">
+                        <Button type="button" onClick={onClose}>Cancel</Button>
+                        <Button type="submit" disabled={!canSave} variant="primary">
                             {saving ? 'Creating…' : 'Create account'}
-                        </button>
+                        </Button>
                     </div>
                 </form>
             )}

@@ -932,7 +932,7 @@ describe('ConnectionModal', () => {
             const dropdowns = within(dialog).getAllByRole('combobox');
             expect(dropdowns.length).toBeGreaterThanOrEqual(2);
             for (const dropdown of dropdowns) {
-                expect(dropdown.className).toContain('vora-input');
+                expect(dropdown.className).toContain('vora-field');
                 expect(dropdown.className).not.toContain('accent');
             }
         });

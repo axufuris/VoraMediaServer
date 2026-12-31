@@ -1,6 +1,10 @@
 import { useState } from 'react';
+import Radio from '../Primitives/Radio';
 import { libraryAdminService, type EpisodeNameOutcome, type EpisodeNamePreviewFileVM, type EpisodeNamePreviewVM } from '../../../api/Media/libraryAdminService';
 import { errorDetail } from '../../../utils/apiError';
+import Button from '../../Client/Primitives/Button';
+import { TextArea } from '../../Client/Primitives/Field';
+import Checkbox from '../Primitives/Checkbox';
 
 interface EpisodeFileNamesFieldsProps {
     folderPaths: string[];
@@ -90,8 +94,8 @@ export default function EpisodeFileNamesFields({ folderPaths, excludeFilters, sc
     return (
         <div className="space-y-4">
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2" role="radiogroup" aria-label="Episode file names">
-                <label className={'flex cursor-pointer gap-3 rounded-[var(--vora-radius-md)] border p-3 ' + (usingCustom ? 'border-[var(--vora-border-subtle)]' : 'border-[var(--vora-accent-500)] bg-[var(--vora-accent-soft)]')}>
-                    <input type="radio" name="episode-file-names" checked={!usingCustom} onChange={chooseAutomatic} className="mt-1 h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]" />
+                <label className={'flex cursor-pointer gap-3 rounded-md border p-3 ' + (usingCustom ? 'border-[var(--vora-border-subtle)]' : 'border-[var(--vora-accent-500)] bg-[var(--vora-accent-soft)]')}>
+                    <Radio name="episode-file-names" checked={!usingCustom} onChange={chooseAutomatic} className="mt-1" />
                     <span>
                         <span className="block text-sm font-semibold text-[var(--vora-text-primary)]">Automatic (recommended)</span>
                         <span className="mt-0.5 block text-xs text-[var(--vora-text-muted)]">
@@ -99,8 +103,8 @@ export default function EpisodeFileNamesFields({ folderPaths, excludeFilters, sc
                         </span>
                     </span>
                 </label>
-                <label className={'flex cursor-pointer gap-3 rounded-[var(--vora-radius-md)] border p-3 ' + (usingCustom ? 'border-[var(--vora-accent-500)] bg-[var(--vora-accent-soft)]' : 'border-[var(--vora-border-subtle)]')}>
-                    <input type="radio" name="episode-file-names" checked={usingCustom} onChange={chooseCustom} className="mt-1 h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]" />
+                <label className={'flex cursor-pointer gap-3 rounded-md border p-3 ' + (usingCustom ? 'border-[var(--vora-accent-500)] bg-[var(--vora-accent-soft)]' : 'border-[var(--vora-border-subtle)]')}>
+                    <Radio name="episode-file-names" checked={usingCustom} onChange={chooseCustom} className="mt-1" />
                     <span>
                         <span className="block text-sm font-semibold text-[var(--vora-text-primary)]">Custom pattern</span>
                         <span className="mt-0.5 block text-xs text-[var(--vora-text-muted)]">
@@ -113,23 +117,23 @@ export default function EpisodeFileNamesFields({ folderPaths, excludeFilters, sc
             {usingCustom && (
                 <div className="space-y-1.5">
                     <label htmlFor="episode-file-name-pattern" className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">Pattern</label>
-                    <textarea
+                    <TextArea
                         id="episode-file-name-pattern"
                         value={draft}
                         onChange={e => editPattern(e.target.value)}
                         rows={3}
                         spellCheck={false}
                         placeholder="(?<Season>\d+)x(?<Episode>\d+) - (?<EpisodeTitle>.*)"
-                        className="vora-input w-full font-mono text-xs"
+                        className="font-mono text-xs"
                     />
                     <p className="text-xs text-[var(--vora-text-muted)]">A name your pattern doesn't read still goes through the automatic reading, so nothing is lost by trying one.</p>
                 </div>
             )}
 
             <div className="flex flex-wrap items-center gap-3">
-                <button type="button" onClick={check} disabled={checking || folderPaths.length === 0} className="vora-button-secondary disabled:cursor-not-allowed disabled:opacity-50">
+                <Button type="button" onClick={check} disabled={checking || folderPaths.length === 0}>
                     {checking ? 'Checking…' : preview ? 'Check again' : 'Check my files'}
-                </button>
+                </Button>
                 <span className="text-xs text-[var(--vora-text-muted)]">
                     {folderPaths.length === 0 ? 'Add a folder first.' : 'Lists the episode files in this library and which episode Vora reads each one as. Nothing is changed.'}
                 </span>
@@ -138,7 +142,7 @@ export default function EpisodeFileNamesFields({ folderPaths, excludeFilters, sc
             {error && <p className="text-sm text-[var(--vora-danger-text)]">{error}</p>}
 
             {preview && (
-                <div className={'space-y-3 rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-4' + (stale ? ' opacity-60' : '')}>
+                <div className={'space-y-3 rounded-md border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] p-4' + (stale ? ' opacity-60' : '')}>
                     {stale && <p className="text-xs font-semibold text-[var(--vora-warning-text)]">The pattern changed since this check. Check again to see what it does.</p>}
                     {preview.patternProblem && (
                         <p className="text-sm text-[var(--vora-danger-text)]">{preview.patternProblem} Until it's fixed, files are read automatically.</p>
@@ -156,17 +160,17 @@ export default function EpisodeFileNamesFields({ folderPaths, excludeFilters, sc
                                 Automatic would leave out {plural(preview.automaticUnreadable ?? 0, 'file', 'files')}
                                 {(preview.automaticReadsDifferently ?? 0) > 0 && ` and read ${plural(preview.automaticReadsDifferently ?? 0, 'file', 'files')} as a different episode`}.
                             </span>
-                            <button type="button" onClick={chooseAutomatic} className="vora-button-secondary">Use Automatic</button>
+                            <Button type="button" onClick={chooseAutomatic}>Use Automatic</Button>
                         </div>
                     )}
                     {preview.unreadable > 0 && (
                         <label className="flex w-fit cursor-pointer items-center gap-2 text-xs text-[var(--vora-text-secondary)]">
-                            <input type="checkbox" checked={onlyUnplaced} onChange={e => setOnlyUnplaced(e.target.checked)} className="h-4 w-4 cursor-pointer accent-[var(--vora-accent-500)]" />
+                            <Checkbox checked={onlyUnplaced} onChange={e => setOnlyUnplaced(e.target.checked)} />
                             Only files Vora can't place
                         </label>
                     )}
                     {shown.length > 0 && (
-                        <div className="max-h-80 overflow-auto rounded-[var(--vora-radius-md)] border border-[var(--vora-border-subtle)]">
+                        <div className="max-h-80 overflow-auto rounded-md border border-[var(--vora-border-subtle)]">
                             <table className="w-full text-left text-xs">
                                 <thead className="sticky top-0 bg-[var(--vora-bg-surface)] text-[var(--vora-text-muted)]">
                                     <tr>

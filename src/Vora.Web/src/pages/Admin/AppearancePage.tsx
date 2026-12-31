@@ -1,184 +1,147 @@
-import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { themeService, type ThemeMetaVM } from '../../api/System/themeService';
-import { useTheme } from '../../theme/useTheme';
-import type { ThemeManifest } from '../../theme/types';
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { themeService, type AdminThemeVM } from '../../api/System/themeService';
 import { useDialog } from '../../dialogs';
+import { useSignalREvent } from '../../hooks/useSignalREvent';
+import { completeCustomTheme, DEFAULT_ADMIN_THEME, findBuiltInAdminTheme } from '../../theme/builtInAdminThemes';
+import { useTheme } from '../../theme/useTheme';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
-import HealthBadge from '../../components/Admin/Primitives/HealthBadge';
 import EmptyState from '../../components/Admin/Primitives/EmptyState';
+import ImportButton from '../../components/Admin/Templates/ImportButton';
+import ManifestCard, { type ManifestCardAction } from '../../components/Admin/Templates/ManifestCard';
+import { useBusyAction } from '../../components/Admin/Templates/useBusyAction';
+import { saveFile } from '../../components/Admin/Integrations/integrations';
+import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
+import Button from '../../components/Client/Primitives/Button';
 
-interface ThemeCardProps {
-    meta: ThemeMetaVM;
-    isActive: boolean;
-    isSaving: boolean;
-    onSelect: () => void;
-}
-
-function ThemeCard({ meta, isActive, isSaving, onSelect }: ThemeCardProps) {
-    return (
-        <div
-            className={`vora-card overflow-hidden flex flex-col transition-all ${isActive ? 'ring-2 ring-[var(--vora-accent-500)]' : 'vora-card-interactive cursor-pointer'}`}
-            onClick={!isActive && !isSaving ? onSelect : undefined}
-            role={!isActive ? 'button' : undefined}
-            tabIndex={!isActive ? 0 : undefined}
-            onKeyDown={!isActive ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(); } } : undefined}
-        >
-            {/* Swatch strip — sits above the card to communicate the theme's palette
-                without needing a real preview image. Built-in themes show the colours
-                from their definitions; others get a neutral placeholder. */}
-            <div className="h-20 relative overflow-hidden border-b border-[var(--vora-border-subtle)]">
-                {meta.preview ? (
-                    <img src={meta.preview} alt={`${meta.name} preview`} className="w-full h-full object-cover" />
-                ) : (
-                    <ThemeSwatchStrip themeId={meta.id} />
-                )}
-            </div>
-
-            <div className="p-5 flex-1 flex flex-col">
-                <div className="flex items-start justify-between gap-3 mb-1">
-                    <h3 className="text-base font-semibold text-[var(--vora-text-primary)]">{meta.name}</h3>
-                    <div className="flex flex-wrap gap-1.5 shrink-0">
-                        {meta.isBuiltIn
-                            ? <HealthBadge tone="neutral" showDot={false}>Built-in</HealthBadge>
-                            : <HealthBadge tone="info" showDot={false}>Plugin</HealthBadge>}
-                        {isActive && <HealthBadge tone="ok">Active</HealthBadge>}
-                    </div>
-                </div>
-                {meta.description && <p className="text-sm text-[var(--vora-text-muted)]">{meta.description}</p>}
-                <div className="mt-3 flex items-center gap-3 text-xs text-[var(--vora-text-disabled)]">
-                    {meta.author && <span>by {meta.author}</span>}
-                    {meta.author && <span>·</span>}
-                    <span>v{meta.version}</span>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-[var(--vora-border-subtle)] flex justify-end">
-                    {isActive ? (
-                        <span className="text-xs font-semibold text-[var(--vora-text-muted)]">In use</span>
-                    ) : (
-                        <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); onSelect(); }}
-                            disabled={isSaving}
-                            className="vora-button-primary text-xs disabled:opacity-50"
-                        >
-                            {isSaving ? 'Applying…' : 'Set active'}
-                        </button>
-                    )}
-                </div>
-            </div>
-        </div>
-    );
-}
-
-interface ThemeSwatch {
-    canvas: string;
-    surface: string;
-    accent: string;
-    text: string;
-    muted: string;
-}
-
-const swatchOf = ({ tokens: { colors } }: ThemeManifest): ThemeSwatch => ({
-    canvas: colors.bgCanvas,
-    surface: colors.bgSurface,
-    accent: colors.accent500,
-    text: colors.textPrimary,
-    muted: colors.textMuted,
-});
-
-const PLACEHOLDER_SWATCH: ThemeSwatch = {
-    canvas: 'var(--vora-bg-sunken)',
-    surface: 'var(--vora-bg-raised)',
-    accent: 'var(--vora-border-strong)',
-    text: 'var(--vora-text-muted)',
-    muted: 'var(--vora-text-disabled)',
-};
-
-function ThemeSwatchStrip({ themeId }: { themeId: string }) {
-    const { builtInThemes } = useTheme();
-    const builtIn = builtInThemes.find(t => t.id === themeId);
-    const swatches = builtIn ? swatchOf(builtIn) : PLACEHOLDER_SWATCH;
-    return (
-        <div className="absolute inset-0 grid grid-cols-5 gap-0">
-            <div style={{ background: swatches.canvas }} />
-            <div style={{ background: swatches.surface }} />
-            <div style={{ background: swatches.accent }} />
-            <div style={{ background: swatches.text }} />
-            <div style={{ background: swatches.muted }} />
-        </div>
-    );
-}
+const GRID = 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3';
 
 export default function AppearancePage() {
     const { serverId } = useParams<{ serverId?: string }>();
     const dialog = useDialog();
-    const { active, setActive } = useTheme();
-    const [themes, setThemes] = useState<ThemeMetaVM[]>([]);
+    const navigate = useNavigate();
+    const { setActive } = useTheme();
+    const { isBusy, run } = useBusyAction();
+    const [themes, setThemes] = useState<AdminThemeVM[]>([]);
+    const [defaultId, setDefaultId] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(true);
-    const [savingId, setSavingId] = useState<string | null>(null);
 
-    useEffect(() => {
-        let cancelled = false;
-        themeService.getAll(serverId)
-            .then(list => { if (!cancelled) setThemes(list); })
-            .catch(err => {
-                console.error('Failed to load themes', err);
-                if (!cancelled) setThemes([]);
-            })
-            .finally(() => { if (!cancelled) setIsLoading(false); });
-        return () => { cancelled = true; };
+    const load = useCallback(async () => {
+        try {
+            const [list, active] = await Promise.all([themeService.getAll(serverId), themeService.getActive(serverId)]);
+            setThemes(list);
+            setDefaultId(active.themeId);
+        } catch (err) {
+            console.error('Failed to load the admin themes', err);
+        } finally {
+            setIsLoading(false);
+        }
     }, [serverId]);
 
-    const handleSelect = async (themeId: string) => {
-        setSavingId(themeId);
-        const ok = await setActive(themeId);
-        setSavingId(null);
-        if (!ok) {
-            await dialog.alert('Failed to apply theme. Please try again.');
-        }
+    useEffect(() => { void load(); }, [load]);
+    useSignalREvent<string>('AdminThemeChanged', useCallback(() => { void load(); }, [load]));
+
+    const openEditor = (id: string) => navigate(resolveAdminPath(`/admin/appearance/${encodeURIComponent(id)}`, serverId));
+
+    const setDefault = ({ theme }: AdminThemeVM) => run('Could not set the default', async () => {
+        if (await setActive(theme.id, theme.revision)) setDefaultId(theme.id);
+        else await dialog.alert({ title: 'Could not set the default', message: 'Please try again.', tone: 'danger' });
+    });
+
+    const copy = async (item?: AdminThemeVM) => {
+        const name = await dialog.prompt({
+            title: item ? `Copy ${item.theme.name}` : 'New theme',
+            message: item ? 'Name the copy.' : `Name the theme. It starts out looking like ${DEFAULT_ADMIN_THEME.name}.`,
+            defaultValue: item ? `${item.theme.name} copy` : '',
+            placeholder: 'Midnight',
+            confirmText: 'Create',
+        });
+        if (!name?.trim()) return;
+        await run('Could not create the theme', async () => {
+            const created = item && !item.theme.isBuiltIn
+                ? await themeService.copy(item.theme.id, name.trim(), serverId)
+                : await themeService.create({
+                    name: name.trim(),
+                    version: '1.0.0',
+                    extends: item?.theme.id ?? DEFAULT_ADMIN_THEME.id,
+                    tokens: { colors: {} },
+                }, serverId);
+            openEditor(created.theme.id);
+        });
     };
 
+    const exportTheme = ({ theme }: AdminThemeVM) => run('Could not export the theme', async () => {
+        saveFile(await themeService.exportTheme(theme.id, serverId), `${theme.id}.zip`);
+    });
+
+    const importTheme = (file: File) => run('Could not import the theme', async () => {
+        const imported = await themeService.importTheme(file, serverId);
+        await load();
+        await dialog.alert({ title: `${imported.theme.name} imported`, message: 'Set it as the default to use it.', tone: 'success' });
+    });
+
+    const remove = async ({ theme }: AdminThemeVM) => {
+        const ok = await dialog.confirm({
+            title: `Delete ${theme.name}?`,
+            message: theme.id === defaultId
+                ? `Its pictures are deleted too, and the server admin goes back to ${DEFAULT_ADMIN_THEME.name}.`
+                : 'Its pictures are deleted too.',
+            confirmText: 'Delete',
+            tone: 'danger',
+        });
+        if (ok) await run('Could not delete the theme', async () => {
+            await themeService.remove(theme.id, serverId);
+            await load();
+        });
+    };
+
+    const actionsFor = (item: AdminThemeVM): ManifestCardAction[] => [
+        ...(item.canEdit ? [{ label: 'Edit', onClick: () => openEditor(item.theme.id) }] : []),
+        { label: 'Copy', onClick: () => void copy(item) },
+        ...(item.theme.isBuiltIn ? [] : [{ label: 'Export', onClick: () => void exportTheme(item) }]),
+        ...(item.canEdit ? [{ label: 'Delete', onClick: () => void remove(item), isDanger: true }] : []),
+    ];
+
     return (
-        <div data-vora-page="">
+        <div data-vora-page="" className="min-h-full pb-16">
             <PageHeader
                 title="Appearance"
-                description="Pick the theme that paints this server's admin surface. The choice applies to every admin signed in here."
+                description="Make themes for the server admin and pick the one it uses."
+                actions={(
+                    <>
+                        <ImportButton label="Theme file to import" disabled={isBusy} onPick={file => void importTheme(file)} />
+                        <Button type="button" onClick={() => void copy()} disabled={isBusy} variant="primary">New theme</Button>
+                    </>
+                )}
             />
 
-            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl mx-auto">
+            <div className="px-8 pt-6 max-md:px-4">
+                <p className="m-0 mb-4 text-sm" style={{ color: 'var(--vora-text-muted)' }}>
+                    The default is what every admin of this server sees. It doesn&apos;t change what people see when they watch; client templates do that.
+                </p>
                 {isLoading ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {[1, 2, 3].map(i => <div key={i} className="vora-skeleton h-56" />)}
-                    </div>
+                    <div className={GRID}>{[1, 2, 3].map(i => <div key={i} className="vora-skeleton h-56" />)}</div>
                 ) : themes.length === 0 ? (
                     <div className="vora-card">
-                        <EmptyState
-                            title="No themes available"
-                            description="The server didn't return any themes. This is unexpected — the built-in Vora Default theme should always be present."
-                        />
+                        <EmptyState title="The themes could not be loaded" description="Check that the server is running, then try again." actionLabel="Try again" onAction={() => void load()} />
                     </div>
                 ) : (
-                    <>
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {themes.map(meta => (
-                                <ThemeCard
-                                    key={meta.id}
-                                    meta={meta}
-                                    isActive={meta.id === active.id}
-                                    isSaving={savingId === meta.id}
-                                    onSelect={() => handleSelect(meta.id)}
-                                />
-                            ))}
-                        </div>
-
-                        <p className="mt-6 text-xs text-[var(--vora-text-muted)]">
-                            Plugin themes live in <code className="font-mono text-[var(--vora-text-secondary)]">Themes/&lt;theme-id&gt;/</code> on the server.
-                            Each bundle is a folder with a <code className="font-mono text-[var(--vora-text-secondary)]">manifest.json</code> and an
-                            optional <code className="font-mono text-[var(--vora-text-secondary)]">assets/</code> directory.
-                            See <code className="font-mono text-[var(--vora-text-secondary)]">docs/admin-theme-bundles.md</code> for the format.
-                        </p>
-                    </>
+                    <div className={GRID}>
+                        {themes.map(item => (
+                            <ManifestCard
+                                key={item.theme.id}
+                                template={item.theme}
+                                colors={item.manifest ? completeCustomTheme(item.manifest, '') : findBuiltInAdminTheme(item.theme.id)}
+                                drawing="admin"
+                                warnings={item.warnings}
+                                actions={actionsFor(item)}
+                                isDefault={item.theme.id === defaultId}
+                                defaultLabel="In use"
+                                isBusy={isBusy}
+                                onSetDefault={() => void setDefault(item)}
+                            />
+                        ))}
+                    </div>
                 )}
             </div>
         </div>
