@@ -21,7 +21,7 @@ describe('UpNextOverlay', () => {
         const onPlayNext = vi.fn().mockResolvedValue(undefined);
         const { container } = render(
             <MemoryRouter>
-                <UpNextOverlay currentMedia={{ title: 'Spider-Man: Brand New Day' }} upNextData={data} onPlayNext={onPlayNext} onClose={vi.fn()} />
+                <UpNextOverlay currentMedia={{ title: 'Spider-Man: Brand New Day' }} upNextData={data} onPlayNext={onPlayNext} onClose={vi.fn()} onOpenShow={vi.fn()} />
             </MemoryRouter>,
         );
 
@@ -30,6 +30,22 @@ describe('UpNextOverlay', () => {
         fireEvent.click(screen.getByText('Karate Kid: Legends'));
 
         expect(onPlayNext).toHaveBeenCalledWith(expect.objectContaining({ id: 'm2' }));
+    });
+
+    it('opens a show instead of playing it', () => {
+        const onPlayNext = vi.fn().mockResolvedValue(undefined);
+        const onOpenShow = vi.fn();
+        const shows: UpNextResultVM = { relatedLists: [{ title: 'Similar Shows', items: [{ id: 's1', title: 'Better Call Saul', type: 'TvShow', posterUrl: '/saul.jpg' }] }] };
+        render(
+            <MemoryRouter>
+                <UpNextOverlay currentMedia={{ title: 'Felina' }} upNextData={shows} onPlayNext={onPlayNext} onClose={vi.fn()} onOpenShow={onOpenShow} />
+            </MemoryRouter>,
+        );
+
+        fireEvent.click(screen.getByText('Better Call Saul'));
+
+        expect(onOpenShow).toHaveBeenCalledWith(expect.objectContaining({ id: 's1' }));
+        expect(onPlayNext).not.toHaveBeenCalled();
     });
 });
 
@@ -48,6 +64,7 @@ function renderOverlay(props: { autoPlay?: boolean; finished?: boolean; secondsL
                 upNextData={props.upNextData ?? nextEpisode}
                 onPlayNext={onPlayNext}
                 onClose={vi.fn()}
+                onOpenShow={vi.fn()}
                 autoPlay={props.autoPlay}
                 finished={props.finished}
                 secondsLeft={props.secondsLeft}

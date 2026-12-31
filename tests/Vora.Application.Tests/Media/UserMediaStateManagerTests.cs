@@ -24,7 +24,7 @@ public class UserMediaStateManagerTests
         _notifier = Substitute.For<IClientNotifier>();
         _tasks = Substitute.For<ITaskQueueManager>();
         _watchlist = Substitute.For<IWatchlistManager>();
-        _manager = new UserMediaStateManager(_repo, _notifier, _tasks, _watchlist, new PlaybackAnnouncementGate(TimeProvider.System), _webhooks);
+        _manager = new UserMediaStateManager(_repo, _notifier, _tasks, _watchlist, new PlaybackAnnouncementGate(TimeProvider.System), Substitute.For<Vora.Application.Media.Related.IRelatedTitlesManager>(), _webhooks);
     }
 
     [Fact]

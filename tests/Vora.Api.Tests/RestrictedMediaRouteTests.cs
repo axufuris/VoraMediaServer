@@ -44,6 +44,7 @@ public class RestrictedMediaRouteTests(VoraApiTestFactory factory) : IClassFixtu
         {
             $"/api/media/{movieId}",
             $"/api/media/{movieId}/up-next",
+            $"/api/media/{movieId}/related",
             $"/api/media/{movieId}/markers",
             $"/api/media/{movieId}/thumbnails.vtt",
             $"/api/media/{movieId}/artwork",

@@ -3,6 +3,7 @@ import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { mediaService, type Episode, type MediaItem, type Season } from '../../../api/Media/mediaService';
 import CastRow from '../../../components/Client/Primitives/CastRow';
 import MediaExtrasRow from '../../../components/Media/MediaExtrasRow';
+import RelatedRows from '../../../components/Media/RelatedRows';
 import EpisodeRail from '../../../components/Media/EpisodeRail';
 import EpisodeList from '../../../components/Media/EpisodeList';
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
@@ -761,6 +762,7 @@ export default function MediaDetailsPage() {
                     onSelect={member => navigate(serverId ? `/server/${serverId}/actor/${member.id}` : `/actor/${member.id}`)}
                 />
                 <MediaExtrasRow videos={media.videos || []} extras={media.extras || []} serverId={serverId} />
+                <RelatedRows titleId={(media.type === 'Season' && media.tvShowId) || media.id} serverId={serverId} />
             </div>
         </div>
     );

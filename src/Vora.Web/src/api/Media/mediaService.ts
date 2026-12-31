@@ -1,4 +1,5 @@
 import { apiClient } from '../client';
+import type { LibraryItem } from './libraryService';
 
 export interface MediaVideo {
     videoKey: string;
@@ -227,6 +228,13 @@ export interface RelatedListVM {
     items: UpNextItemVM[];
 }
 
+export interface RelatedRow {
+    kind: 'Collection' | 'Similar';
+    title: string;
+    collectionId?: string | null;
+    items: LibraryItem[];
+}
+
 export interface UpNextResultVM {
     nextItem?: UpNextItemVM;
     previousItem?: UpNextItemVM;
@@ -254,9 +262,16 @@ export const mediaService = {
 
     getUpNext: async (mediaId: string, contextType?: string, contextId?: string, serverId?: string): Promise<UpNextResultVM> => {
         const response = await apiClient.get<UpNextResultVM>(`/media/${mediaId}/up-next`, {
-            params: { contextType, contextId },
+            params: { contextType, contextId, includeShows: true },
             serverId
         });
+        return response.data;
+    },
+
+    // The rows under a title's page: its collections, then similar titles. A
+    // server from before them answers 404.
+    getRelated: async (mediaId: string, serverId?: string): Promise<RelatedRow[]> => {
+        const response = await apiClient.get<RelatedRow[]>(`/media/${mediaId}/related`, { serverId });
         return response.data;
     },
 

@@ -1209,6 +1209,7 @@ public class PostgresSweptSessionTests(PostgresDatabase database) : IClassFixtur
         Substitute.For<ITaskQueueManager>(),
         Substitute.For<IWatchlistManager>(),
         _announcements,
+        Substitute.For<Vora.Application.Media.Related.IRelatedTitlesManager>(),
         _webhooks);
 
     private async Task SeedStatesAsync(params UserMediaState[] states)

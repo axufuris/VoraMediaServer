@@ -1,5 +1,6 @@
 ﻿using Vora.Application.Analysis;
 using Vora.Application.Integrations;
+using Vora.Application.Media.Related;
 using Vora.Application.Media.Requests;
 using Vora.Application.Media.ViewModels;
 using Vora.Application.Streaming;
@@ -10,7 +11,7 @@ namespace Vora.Application.Media;
 
 public interface IUserMediaStateManager
 {
-    Task<UpNextResultVM> GetUpNextAsync(Guid mediaId, string? contextType, Guid? contextId, Guid? profileId, MediaAccessFilter access);
+    Task<UpNextResultVM> GetUpNextAsync(Guid mediaId, string? contextType, Guid? contextId, Guid? profileId, MediaAccessFilter access, bool includeShows = false);
     Task SetMediaPlayedStateAsync(Guid mediaItemId, Guid profileId, bool isPlayed);
     Task<SetMediaRatingResult> SetMediaRatingAsync(Guid mediaItemId, Guid profileId, decimal? rating, bool isAdmin);
     Task<ViewingHistoryVM?> GetViewingHistoryAsync(Guid profileId);
@@ -23,10 +24,11 @@ public class UserMediaStateManager : IUserMediaStateManager
     private readonly IClientNotifier _notifier;
     private readonly Vora.Application.Tasks.ITaskQueueManager _taskQueueManager;
     private readonly IWatchlistManager _watchlist;
+    private readonly IRelatedTitlesManager _related;
     private readonly IPlaybackAnnouncementGate _announcements;
     private readonly IPlaybackWebhooks? _playbackWebhooks;
 
-    public UserMediaStateManager(IUserMediaStateRepository repository, IClientNotifier notifier, Vora.Application.Tasks.ITaskQueueManager taskQueueManager, IWatchlistManager watchlist, IPlaybackAnnouncementGate announcements, IPlaybackWebhooks? playbackWebhooks = null)
+    public UserMediaStateManager(IUserMediaStateRepository repository, IClientNotifier notifier, Vora.Application.Tasks.ITaskQueueManager taskQueueManager, IWatchlistManager watchlist, IPlaybackAnnouncementGate announcements, IRelatedTitlesManager related, IPlaybackWebhooks? playbackWebhooks = null)
     {
         _announcements = announcements;
         _playbackWebhooks = playbackWebhooks;
@@ -34,11 +36,14 @@ public class UserMediaStateManager : IUserMediaStateManager
         _notifier = notifier;
         _taskQueueManager = taskQueueManager;
         _watchlist = watchlist;
+        _related = related;
     }
 
-    public async Task<UpNextResultVM> GetUpNextAsync(Guid mediaId, string? contextType, Guid? contextId, Guid? profileId, MediaAccessFilter access)
+    public async Task<UpNextResultVM> GetUpNextAsync(Guid mediaId, string? contextType, Guid? contextId, Guid? profileId, MediaAccessFilter access, bool includeShows = false)
     {
-        return await _repository.GetUpNextAsync(mediaId, contextType, contextId, profileId, access);
+        var result = await _repository.GetUpNextAsync(mediaId, contextType, contextId, profileId, access);
+        result.RelatedLists = await _related.GetUpNextListsAsync(mediaId, result.RelatedLists, includeShows, access);
+        return result;
     }
 
     public async Task SetMediaPlayedStateAsync(Guid mediaItemId, Guid profileId, bool isPlayed)
