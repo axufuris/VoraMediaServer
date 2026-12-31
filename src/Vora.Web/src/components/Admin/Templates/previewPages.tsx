@@ -82,7 +82,7 @@ export function TitlePage() {
                 overview={MOVIE_OVERVIEW}
                 techChips={FILE_FACTS}
             />
-            <div className="mt-8 px-12 max-md:px-4">
+            <div className="mt-8 space-y-8 px-12 max-md:px-4">
                 <CastAndExtras Row={SectionRow} />
                 <SectionRow title="More like this">{OTHER_MOVIES.map(title => <RowCard key={title.title} title={title} />)}</SectionRow>
             </div>

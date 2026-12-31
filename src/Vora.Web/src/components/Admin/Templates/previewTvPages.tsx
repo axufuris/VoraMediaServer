@@ -115,7 +115,7 @@ function TvDetail({ backdropUrl, pills, title, subtitle, facts, rating, playLabe
                 <p className="m-0 mt-3 line-clamp-2 max-w-[590px] text-[13px]" style={{ color: 'var(--vora-text-secondary)' }}>{overview}</p>
                 <div className="absolute bottom-3 right-11 flex gap-2"><HeroChip tone="accent">4K</HeroChip><HeroChip>English 5.1</HeroChip></div>
             </div>
-            <div className="relative [--vora-row-gutter:56px]">{children}</div>
+            <div className="relative space-y-4 [--vora-row-gutter:56px]">{children}</div>
         </div>
     );
 }

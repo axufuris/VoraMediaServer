@@ -122,7 +122,7 @@ function TouchDetail({ backdropUrl, pills, title, facts, rating, hasFileFacts = 
                 <h2 className="m-0 mt-5 text-base font-semibold">Overview</h2>
                 <p className="m-0 mt-2 text-sm" style={{ color: 'var(--vora-text-secondary)' }}>{overview}</p>
             </div>
-            <div className="mt-6">{children}</div>
+            <div className="mt-6 space-y-5">{children}</div>
         </div>
     );
 }
