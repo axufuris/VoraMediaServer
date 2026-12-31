@@ -127,6 +127,10 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
 
     const changeField = (field: TemplateField, value: unknown) => {
         if (field.path === 'style.surfaces.look') setPreviewPage('menus');
+        if (field.kind === 'flag') {
+            setDraft(current => field.options.reduce((next, { name }) => withSetting(next, `${field.path}.${name}`, name === value || undefined), current));
+            return;
+        }
         const back = (path: string) => isToken(path) ? readSetting(manifest, path) : undefined;
         if (field.kind !== 'color' || !field.main) return change(field.path, value ?? back(field.path));
         const family = colorFamily(field.main, (value as string | undefined) ?? complete.tokens.colors[field.main], complete.tokens.colors);
@@ -189,7 +193,7 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
     };
 
     // Another device or menu size starts again from what that one normally does.
-    const menuView = `${device}:${shown.style?.navigation?.size ?? ''}:${shown.style?.navigation?.autoHide ?? ''}`;
+    const menuView = `${device}:${shown.style?.navigation?.size ?? ''}:${shown.style?.navigation?.autoHide ?? ''}:${shown.style?.navigation?.autoCollapse ?? ''}`;
     const canOpenMenu = menuCanOpen(shown);
     const isMenuOpen = canOpenMenu && (menuChoice?.view === menuView ? menuChoice.isOpen : menuStartsOpen(shown, device));
     const setMenuOpen = (isOpen: boolean) => setMenuChoice({ view: menuView, isOpen });

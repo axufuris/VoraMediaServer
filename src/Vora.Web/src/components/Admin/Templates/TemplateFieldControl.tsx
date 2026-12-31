@@ -3,7 +3,7 @@ import { formatColor, parseColor, toHex } from '../../../theme/templateColors';
 import { isToken, readSetting } from '../../../theme/templateDraft';
 import type { PartialThemeManifest, ThemeManifest } from '../../../theme/types';
 import WithInfo from '../Primitives/WithInfo';
-import type { ChoiceField, ColorField, NumberField, TemplateField, TextField } from './templateFields';
+import type { ChoiceField, ColorField, FlagField, NumberField, TemplateField, TextField } from './templateFields';
 
 interface ControlProps<TField> {
     field: TField;
@@ -16,8 +16,13 @@ interface ControlProps<TField> {
 
 type WayBack = 'Undo' | 'Reset';
 
+/** The last one that is on: a later setting wins over those before it. */
+const chosenFlag = (field: FlagField, manifest: object) =>
+    field.options.filter(({ name }) => readSetting(manifest, `${field.path}.${name}`) === true).at(-1)?.name;
+
 /** Every template has a value for each token, so those go back to the saved one. The rest can be left out. */
 function wayBack({ field, draft, saved }: ControlProps<TemplateField>): WayBack | null {
+    if (field.kind === 'flag') return chosenFlag(field, draft) ? 'Reset' : null;
     const own = readSetting(draft, field.path);
     if (isToken(field.path)) return own === readSetting(saved, field.path) ? null : 'Undo';
     return own === undefined ? null : 'Reset';
@@ -186,6 +191,25 @@ function ChoiceControl(props: ControlProps<ChoiceField>) {
     );
 }
 
+function FlagControl(props: ControlProps<FlagField>) {
+    const { field, complete, onChange } = props;
+    const id = useId();
+    return (
+        <FieldRow id={id} label={field.label} hint={field.hint} info={field.info} back={wayBack(props)} onBack={() => onChange(undefined)}>
+            <select
+                id={id}
+                value={chosenFlag(field, complete) ?? ''}
+                onChange={e => onChange(e.target.value || undefined)}
+                className="vora-input cursor-pointer"
+                style={{ width: '16rem', maxWidth: '100%' }}
+            >
+                <option value="">Normal ({field.automatic.toLowerCase()})</option>
+                {field.options.map(({ name, label }) => <option key={name} value={name}>{label}</option>)}
+            </select>
+        </FieldRow>
+    );
+}
+
 function TextControl(props: ControlProps<TextField>) {
     const { field, draft, onChange } = props;
     const id = useId();
@@ -212,6 +236,7 @@ export default function TemplateFieldControl(props: ControlProps<TemplateField>)
         case 'color': return <ColorControl field={field} {...rest} />;
         case 'number': return <NumberControl field={field} {...rest} />;
         case 'choice': return <ChoiceControl field={field} {...rest} />;
+        case 'flag': return <FlagControl field={field} {...rest} />;
         case 'text': return <TextControl field={field} {...rest} />;
     }
 }

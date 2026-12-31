@@ -2,7 +2,7 @@ import type { ThemeManifest } from '../../../theme/types';
 import VoraLogo from '../../Client/Primitives/VoraLogo';
 import { renderNavIconOrDefault } from '../../../layouts/parts/navIcons';
 import MenuHandle from '../../../layouts/parts/MenuHandle';
-import { menuCanOpen, menuHides, menuStrip, tvMenuWidth } from './previewDevice';
+import { menuCanOpen, menuHides, menuShrinks, menuStrip, tvMenuWidth } from './previewDevice';
 
 const ENTRIES = [
     { icon: 'home', label: 'Home' },
@@ -69,14 +69,15 @@ function MenuButton({ label, isOpen, onToggle }: { label: string; isOpen: boolea
     );
 }
 
-/** Folds to icons when its button is pressed, and the page takes the space. One that hides comes out over the page. */
+/** Folds to icons when its button is pressed, and the page takes the space. One that hides or shrinks opens over the page. */
 export function WebMenu({ manifest, current, isOpen, onToggle }: PreviewMenuProps) {
     const hides = menuHides(manifest);
+    const shrinks = menuShrinks(manifest);
     const showNames = isOpen && !(hides && manifest.style?.navigation?.size === 'icons');
     return (
-        <div className={`z-10 flex shrink-0 ${hides ? 'relative w-0' : ''}`}>
+        <div className={`z-10 flex shrink-0 ${hides ? 'relative w-0' : shrinks ? 'relative' : ''}`} style={shrinks ? { width: menuStrip(manifest, 'web', isOpen) } : undefined}>
             {hides && <MenuHandle isOut={isOpen} onClick={onToggle} />}
-            <nav aria-label="Sample menu" className={`vora-nav-frame flex flex-col gap-1 py-4 transition-all duration-300 ${showNames ? 'w-64 px-4' : 'w-[4.5rem] px-2'} ${hides ? 'absolute inset-y-0 left-0' : ''} ${hides && !isOpen ? OUT_OF_SIGHT : ''}`}>
+            <nav aria-label="Sample menu" className={`vora-nav-frame flex flex-col gap-1 py-4 transition-all duration-300 ${showNames ? 'w-64 px-4' : 'w-[4.5rem] px-2'} ${hides || shrinks ? 'absolute inset-y-0 left-0' : ''} ${hides && !isOpen ? OUT_OF_SIGHT : ''}`}>
                 <div className={`mb-3 flex items-center ${showNames ? 'justify-between pl-2' : 'flex-col gap-3'}`}>
                     {showNames ? <PreviewWordmark /> : <VoraLogo size={28} />}
                     {!hides && menuCanOpen(manifest) && <MenuButton label={isOpen ? 'Fold the menu' : 'Open the menu'} isOpen={isOpen} onToggle={onToggle} />}
@@ -90,7 +91,7 @@ export function WebMenu({ manifest, current, isOpen, onToggle }: PreviewMenuProp
 /** A strip that is always there and opens over the page while the remote is on it. */
 export function TvMenu({ manifest, current, isOpen }: PreviewMenuProps) {
     const navigation = manifest.style?.navigation;
-    const hasNames = navigation?.size === 'full';
+    const hasNames = navigation?.size === 'full' && !menuShrinks(manifest);
     const hides = menuHides(manifest);
     const opensWide = isOpen && navigation?.size !== 'icons';
     return (
