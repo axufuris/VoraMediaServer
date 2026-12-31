@@ -247,6 +247,83 @@ public class MissingResolutionTests
         groups[0].Note.Should().Be("both cuts");
     }
 
+    private const string Remaster = "/m/1080p/Apollo 13 (1995) {imdb-tt0112384} {edition-Remastered} [4K Remaster][Remux-1080p][DTS-HD MA 5.1][AVC]-FraMeSToR.mkv";
+    private const string FourK = "/m/4K/Apollo 13 (1995) {imdb-tt0112384} [Remux-2160p][HDR10][DTS-X 7.1][HEVC]-FraMeSToR.mkv";
+
+    [Theory]
+    [InlineData(1920, 1080)]
+    [InlineData(null, null)]
+    public async Task A_1080p_file_labelled_4k_for_its_master_is_corrected_once(int? width, int? height)
+    {
+        await using var db = NewContext();
+        var movie = await AddAsync(db, Earlier,
+            Part(FourK, 3840, 2160, "2160p"),
+            Part(Remaster, width, height, "4k", "Remastered"));
+        var repo = Repository(db);
+
+        var first = await repo.FillInMissingResolutionsAsync();
+        var second = await repo.FillInMissingResolutionsAsync();
+
+        first.Corrected.Should().Be(1);
+        first.LibrariesToRedraw.Should().Equal(movie.LibraryId);
+        second.Labelled.Should().BeEmpty();
+        var stored = await ReadAsync(db, movie.Id);
+        stored.MediaParts.Single(p => p.FilePath == Remaster).Resolution.Should().Be("1080p");
+        stored.MediaParts.Single(p => p.FilePath == FourK).Resolution.Should().Be("2160p");
+        stored.LastOverlayGeneratedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Right_labels_are_left_alone()
+    {
+        await using var db = NewContext();
+        await AddAsync(db, Earlier,
+            Part("/m/Dune 4K.mkv", 3840, 1600, "4k"),
+            Part("/m/Dune 1080p.mkv", 1920, 800, "1080p"),
+            Part("/m/Dune 480p.mkv", 720, 304, "480p"),
+            Part("/m/Dune 1080p 3D FSBS.mkv", 3840, 1080, "1080p"),
+            Part("/m/Dune old 4K.mkv", null, null, "4k"));
+
+        var filledIn = await Repository(db).FillInMissingResolutionsAsync();
+
+        filledIn.Labelled.Should().BeEmpty();
+        filledIn.Unmeasured.Should().Be(0);
+        filledIn.LibrariesToRedraw.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_version_remembered_at_a_wrong_resolution_follows_its_file()
+    {
+        await using var db = NewContext();
+        var movie = await AddAsync(db, Earlier,
+            Part(FourK, 3840, 2160, "2160p"),
+            Part(Remaster, 1920, 1080, "4k", "Remastered"));
+        var remaster = await RememberAsync(db, movie.Id, 2160, "Remastered");
+        var fourK = await RememberAsync(db, movie.Id, 2160);
+
+        await Repository(db).FillInMissingResolutionsAsync();
+
+        (await ReadChoiceAsync(db, remaster)).VersionHeight.Should().Be(1080);
+        (await ReadChoiceAsync(db, fourK)).VersionHeight.Should().Be(2160);
+    }
+
+    [Theory]
+    [InlineData("2160P")]
+    [InlineData("4K")]
+    public async Task Duplicates_ignored_under_a_wrong_resolution_stay_ignored(string ignoredAs)
+    {
+        await using var db = NewContext();
+        var movie = await AddAsync(db, Earlier, Part("/m/Heat 4K Remaster.mkv", 1920, 1080, "4k"), Part("/m/Heat 4K restoration.mkv", 1920, 1080, "4k"));
+        db.MediaDedupeIgnoredGroups.Add(new MediaDedupeIgnoredGroup { MediaItemId = movie.Id, Resolution = ignoredAs });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        db.ChangeTracker.Clear();
+
+        await Repository(db).FillInMissingResolutionsAsync();
+
+        (await db.MediaDedupeIgnoredGroups.AsNoTracking().Select(g => g.Resolution).ToListAsync(TestContext.Current.CancellationToken))
+            .Should().Equal("1080P");
+    }
+
     [Fact]
     public async Task An_ignored_unknown_group_stays_while_a_file_is_still_unknown()
     {

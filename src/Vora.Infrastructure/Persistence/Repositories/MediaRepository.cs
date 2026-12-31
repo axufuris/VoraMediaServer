@@ -408,15 +408,18 @@ public partial class MediaRepository : IMediaRepository
         var measuredBefore = PartResolution.SizesStoredSince;
         var candidates = _context.MediaParts
             .AsNoTracking()
-            .Where(p => p.Resolution == null && p.MediaItemId != null);
+            .Where(p => p.MediaItemId != null);
         if (partIds != null) candidates = candidates.Where(p => partIds.Contains(p.Id));
         var ids = await candidates
+            .Where(p => p.Resolution == null)
             .Where(p => p.VideoTracks.Any(t => (t.Codec == null || !stillImages.Contains(t.Codec)) && t.Width > 0 && t.Height > 0)
                 || (p.LastAnalyzedAt < measuredBefore && p.VideoTracks.Any(t => (t.Codec == null || !stillImages.Contains(t.Codec)) && (t.Width == null || t.Height == null))))
             .Select(p => p.Id)
             .ToListAsync();
+        ids.AddRange(await FilesWithAWrongResolutionAsync(candidates));
 
         var labelled = new Dictionary<Guid, string>();
+        var corrected = 0;
         var unmeasured = 0;
         var librariesToRedraw = new HashSet<Guid>();
         var namedFiles = new List<NamedFile>();
@@ -431,10 +434,14 @@ public partial class MediaRepository : IMediaRepository
                 .ToListAsync();
 
             var named = new List<MediaPart>();
+            var labelBefore = new Dictionary<Guid, string?>();
             foreach (var part in parts)
             {
                 if (PartResolution.Of(part.FilePath, part.VideoTracks) is { } resolution)
                 {
+                    if (!PartResolution.Contradicts(part.Resolution, resolution)) continue;
+                    if (part.Resolution != null) corrected++;
+                    labelBefore[part.Id] = part.Resolution;
                     part.Resolution = resolution;
                     labelled[part.Id] = resolution;
                     named.Add(part);
@@ -442,7 +449,7 @@ public partial class MediaRepository : IMediaRepository
                     item.LastOverlayGeneratedAt = null;
                     librariesToRedraw.Add(item.LibraryId);
                 }
-                else if (PartResolution.AwaitsMeasuring(part.LastAnalyzedAt, part.VideoTracks))
+                else if (part.Resolution == null && PartResolution.AwaitsMeasuring(part.LastAnalyzedAt, part.VideoTracks))
                 {
                     part.LastAnalyzedAt = null;
                     unmeasured++;
@@ -450,7 +457,7 @@ public partial class MediaRepository : IMediaRepository
             }
             await _context.SaveChangesAsync();
 
-            var namedInChunk = named.Select(part => new NamedFile(part.Id, part.MediaItemId ?? Guid.Empty, part.Edition, part.Resolution, CoverImageTracks.MainVideoTrack(part.VideoTracks)?.Codec)).ToList();
+            var namedInChunk = named.Select(part => new NamedFile(part.Id, part.MediaItemId ?? Guid.Empty, part.Edition, part.Resolution, labelBefore[part.Id], CoverImageTracks.MainVideoTrack(part.VideoTracks)?.Codec)).ToList();
             namedFiles.AddRange(namedInChunk);
             var itemIds = namedInChunk.Select(file => file.ItemId).ToHashSet();
             var withSeveralFiles = await _context.MediaItems
@@ -464,12 +471,46 @@ public partial class MediaRepository : IMediaRepository
         }
 
         await MoveRememberedVersionsToNamedFilesAsync(namedFiles);
-        await SplitIgnoredUnknownDuplicatesAsync(namedFiles);
+        await MoveIgnoredDuplicatesToNewLabelsAsync(namedFiles);
 
-        return new ResolutionsFilledIn(labelled, unmeasured, librariesToRedraw);
+        return new ResolutionsFilledIn(labelled, corrected, unmeasured, librariesToRedraw);
     }
 
-    private sealed record NamedFile(Guid PartId, Guid ItemId, string? Edition, string? Resolution, string? VideoCodec);
+    private async Task<List<Guid>> FilesWithAWrongResolutionAsync(IQueryable<MediaPart> files)
+    {
+        var stillImages = CoverImageTracks.StillImageCodecNames;
+        var measured = files
+            .Where(p => p.Resolution != null)
+            .SelectMany(p => p.VideoTracks
+                .Where(t => (t.Codec == null || !stillImages.Contains(t.Codec)) && t.Width > 0 && t.Height > 0)
+                .Select(t => new { p.Id, p.Resolution, Width = t.Width ?? 0, Height = t.Height ?? 0 }));
+
+        var wrong = (await measured.Select(f => new { f.Resolution, f.Width, f.Height }).Distinct().ToListAsync())
+            .Where(f => PartResolution.ContradictsPicture(f.Resolution, f.Width, f.Height))
+            .ToHashSet();
+        var found = new HashSet<Guid>();
+        foreach (var label in wrong.GroupBy(f => f.Resolution))
+        {
+            var widths = label.Select(f => f.Width).Distinct().ToList();
+            var sized = await measured.Where(f => f.Resolution == label.Key && widths.Contains(f.Width)).ToListAsync();
+            found.UnionWith(sized.Where(f => wrong.Contains(new { f.Resolution, f.Width, f.Height })).Select(f => f.Id));
+        }
+
+        var unmeasured = await files
+            .Where(p => p.Resolution == FourKInAName
+                && !p.VideoTracks.Any(t => (t.Codec == null || !stillImages.Contains(t.Codec)) && t.Width > 0 && t.Height > 0))
+            .Select(p => new { p.Id, p.FilePath })
+            .ToListAsync();
+        found.UnionWith(unmeasured.Where(p => PartResolution.Contradicts(FourKInAName, VideoResolution.InFileName(p.FilePath))).Select(p => p.Id));
+        return found.ToList();
+    }
+
+    private const string FourKInAName = "4k";
+
+    private sealed record NamedFile(Guid PartId, Guid ItemId, string? Edition, string? Resolution, string? ResolutionBefore, string? VideoCodec)
+    {
+        public int HeightBefore => ResolutionBefore == null ? HeightRememberedForUnlabelledVersions : VideoResolution.Height(ResolutionBefore);
+    }
 
     private async Task MoveRememberedVersionsToNamedFilesAsync(IReadOnlyCollection<NamedFile> files)
     {
@@ -484,8 +525,9 @@ public partial class MediaRepository : IMediaRepository
         Guid TitleOf(Guid itemId) => showOfEpisode.TryGetValue(itemId, out var showId) ? showId : itemId;
 
         var titleIds = itemIds.Select(TitleOf).Distinct().ToList();
+        var heightsBefore = files.Select(file => file.HeightBefore).Distinct().ToList();
         var choices = await _context.ProfileTitlePlaybackChoices
-            .Where(c => titleIds.Contains(c.TitleId) && c.RemembersVersion && c.VersionHeight == HeightRememberedForUnlabelledVersions)
+            .Where(c => titleIds.Contains(c.TitleId) && c.RemembersVersion && heightsBefore.Contains(c.VersionHeight))
             .ToListAsync();
         if (choices.Count == 0) return;
 
@@ -493,24 +535,25 @@ public partial class MediaRepository : IMediaRepository
         var movieLabels = await _context.MediaParts
             .AsNoTracking()
             .Where(p => p.MediaItemId != null && choiceTitles.Contains(p.MediaItemId.Value))
-            .Select(p => new { TitleId = p.MediaItemId ?? Guid.Empty, p.Resolution })
+            .Select(p => new { TitleId = p.MediaItemId ?? Guid.Empty, p.Edition, p.Resolution })
             .ToListAsync();
         var episodeLabels = await _context.Episodes
             .AsNoTracking()
             .Where(e => choiceTitles.Contains(e.Season.TvShowId))
-            .SelectMany(e => e.MediaParts.Select(p => new { TitleId = e.Season.TvShowId, p.Resolution }))
+            .SelectMany(e => e.MediaParts.Select(p => new { TitleId = e.Season.TvShowId, p.Edition, p.Resolution }))
             .ToListAsync();
-        var titlesWithAVersionAtThatHeight = movieLabels.Concat(episodeLabels)
-            .Where(label => VideoResolution.Height(label.Resolution) == HeightRememberedForUnlabelledVersions)
-            .Select(label => label.TitleId)
+        var versions = movieLabels.Concat(episodeLabels)
+            .Select(label => (label.TitleId, Edition: EditionKey(label.Edition), Height: VideoResolution.Height(label.Resolution)))
             .ToHashSet();
 
         foreach (var choice in choices)
         {
-            if (titlesWithAVersionAtThatHeight.Contains(choice.TitleId)) continue;
+            var edition = EditionKey(choice.Edition);
+            if (versions.Contains((choice.TitleId, edition, choice.VersionHeight))) continue;
             var heights = files
                 .Where(file => TitleOf(file.ItemId) == choice.TitleId
-                    && string.Equals(file.Edition ?? string.Empty, choice.Edition ?? string.Empty, StringComparison.OrdinalIgnoreCase)
+                    && file.HeightBefore == choice.VersionHeight
+                    && EditionKey(file.Edition) == edition
                     && (choice.VideoCodec == null || string.Equals(file.VideoCodec, choice.VideoCodec, StringComparison.OrdinalIgnoreCase)))
                 .Select(file => VideoResolution.Height(file.Resolution))
                 .Distinct()
@@ -520,56 +563,57 @@ public partial class MediaRepository : IMediaRepository
         await _context.SaveChangesAsync();
     }
 
+    private static string EditionKey(string? edition) => (edition ?? string.Empty).ToUpperInvariant();
+
     private const int HeightRememberedForUnlabelledVersions = 480;
 
-    private async Task SplitIgnoredUnknownDuplicatesAsync(IReadOnlyCollection<NamedFile> files)
+    private async Task MoveIgnoredDuplicatesToNewLabelsAsync(IReadOnlyCollection<NamedFile> files)
     {
         var itemIds = files.Select(file => file.ItemId).Distinct().ToList();
         if (itemIds.Count == 0) return;
 
-        var unknownGroups = await _context.MediaDedupeIgnoredGroups
-            .Where(g => itemIds.Contains(g.MediaItemId) && g.Resolution == MediaDedupeManager.UnknownResolution)
+        var keysLeft = files.Select(file => (file.ItemId, Key: MediaDedupeManager.GroupKey(file.ResolutionBefore))).ToHashSet();
+        var ignored = await _context.MediaDedupeIgnoredGroups
+            .Where(g => itemIds.Contains(g.MediaItemId))
             .ToListAsync();
-        if (unknownGroups.Count == 0) return;
+        var groups = ignored
+            .Select(g => (Group: g, Key: MediaDedupeManager.IgnoredGroupKey(g.Resolution)))
+            .Where(g => keysLeft.Contains((g.Group.MediaItemId, g.Key)))
+            .ToList();
+        if (groups.Count == 0) return;
 
-        var groupItemIds = unknownGroups.Select(g => g.MediaItemId).ToList();
-        var ignoredKeys = (await _context.MediaDedupeIgnoredGroups
-                .AsNoTracking()
-                .Where(g => groupItemIds.Contains(g.MediaItemId))
-                .Select(g => new { g.MediaItemId, g.Resolution })
-                .ToListAsync())
-            .Select(g => (g.MediaItemId, g.Resolution))
-            .ToHashSet();
+        var groupItemIds = groups.Select(g => g.Group.MediaItemId).Distinct().ToList();
+        var ignoredKeys = ignored.Select(g => (g.MediaItemId, MediaDedupeManager.IgnoredGroupKey(g.Resolution))).ToHashSet();
         var otherFiles = await _context.MediaParts
             .AsNoTracking()
             .Where(p => p.MediaItemId != null && groupItemIds.Contains(p.MediaItemId.Value))
             .Select(p => new { p.Id, ItemId = p.MediaItemId ?? Guid.Empty, p.Resolution })
             .ToListAsync();
         var namedIds = files.Select(file => file.PartId).ToHashSet();
+        var filesNow = otherFiles.Select(p => (p.ItemId, MediaDedupeManager.GroupKey(p.Resolution))).ToHashSet();
 
-        foreach (var unknown in unknownGroups)
+        foreach (var (group, keyBefore) in groups)
         {
             var keysBefore = otherFiles
-                .Where(p => p.ItemId == unknown.MediaItemId && !namedIds.Contains(p.Id))
+                .Where(p => p.ItemId == group.MediaItemId && !namedIds.Contains(p.Id))
                 .Select(p => MediaDedupeManager.GroupKey(p.Resolution))
                 .ToHashSet();
             var newKeys = files
-                .Where(file => file.ItemId == unknown.MediaItemId)
+                .Where(file => file.ItemId == group.MediaItemId && MediaDedupeManager.GroupKey(file.ResolutionBefore) == keyBefore)
                 .Select(file => MediaDedupeManager.GroupKey(file.Resolution))
-                .Where(key => !keysBefore.Contains(key) && !ignoredKeys.Contains((unknown.MediaItemId, key)))
-                .Distinct();
+                .Where(key => !keysBefore.Contains(key) && ignoredKeys.Add((group.MediaItemId, key)));
             foreach (var key in newKeys)
             {
                 _context.MediaDedupeIgnoredGroups.Add(new MediaDedupeIgnoredGroup
                 {
-                    MediaItemId = unknown.MediaItemId,
+                    MediaItemId = group.MediaItemId,
                     Resolution = key,
-                    IgnoredAt = unknown.IgnoredAt,
-                    IgnoredByProfileId = unknown.IgnoredByProfileId,
-                    Note = unknown.Note
+                    IgnoredAt = group.IgnoredAt,
+                    IgnoredByProfileId = group.IgnoredByProfileId,
+                    Note = group.Note
                 });
             }
-            if (!keysBefore.Contains(MediaDedupeManager.UnknownResolution)) _context.MediaDedupeIgnoredGroups.Remove(unknown);
+            if (!filesNow.Contains((group.MediaItemId, keyBefore))) _context.MediaDedupeIgnoredGroups.Remove(group);
         }
         await _context.SaveChangesAsync();
     }

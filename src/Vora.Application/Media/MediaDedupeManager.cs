@@ -606,7 +606,7 @@ public class MediaDedupeManager : IMediaDedupeManager
     public static string GroupKey(string? resolution) =>
         VideoResolution.Height(resolution) is > 0 and var height ? VideoResolution.Label(height).ToUpperInvariant() : UnknownResolution;
 
-    private static string IgnoredGroupKey(string resolution) =>
+    public static string IgnoredGroupKey(string resolution) =>
         resolution is "ALL" or UnknownResolution ? resolution : GroupKey(resolution);
 
     private static string BuildTitle(MediaItem item)

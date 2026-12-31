@@ -282,19 +282,19 @@ public class StreamManager : IStreamManager
     private async Task FillVideoGeometryAsync(MediaStreamInfoDto media, bool namesParts)
     {
         var updates = new List<VideoTrackGeometry>();
-        var unnamed = new List<MediaPartStreamInfoDto>();
+        var measured = new List<MediaPartStreamInfoDto>();
         foreach (var part in media.Parts.Where(VideoTrackGeometryFill.IsMissing))
         {
             var facts = await _analyzer.ReadVideoStreamsAsync(part.FilePath);
             var filled = VideoTrackGeometryFill.Apply(part, facts);
             updates.AddRange(filled);
-            if (part.Resolution == null && filled.Any(track => track.Width is > 0 && track.Height is > 0)) unnamed.Add(part);
+            if (filled.Any(track => track.Width is > 0 && track.Height is > 0)) measured.Add(part);
         }
         if (updates.Count > 0) await _repository.SaveVideoTrackGeometryAsync(updates);
-        if (!namesParts || unnamed.Count == 0) return;
+        if (!namesParts || measured.Count == 0) return;
 
-        var named = await _resolutions.FillInMissingAsync(unnamed.Select(part => part.Id).ToList());
-        foreach (var part in unnamed)
+        var named = await _resolutions.FillInMissingAsync(measured.Select(part => part.Id).ToList());
+        foreach (var part in measured)
         {
             if (named.Labelled.TryGetValue(part.Id, out var resolution)) part.Resolution = resolution;
         }
