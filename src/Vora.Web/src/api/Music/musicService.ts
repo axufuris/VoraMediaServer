@@ -1,4 +1,5 @@
 import { apiClient, getResponseStatus, sendWhileLeaving } from '../client';
+import type { RemovedHistoryVM } from '../Media/historyService';
 import type { SmartListEntry } from '../Collections/smartListService';
 
 // Where an artist, album or song's listener and play figures came from, so the badge beside them names the right service.
@@ -1059,6 +1060,11 @@ export const musicService = {
 
     getAdminMusicHistory: async (params: AdminMusicHistoryQuery, serverId?: string): Promise<AdminMusicHistoryVM> => {
         const response = await apiClient.get<AdminMusicHistoryVM>(`/admin/music/history`, { params, serverId });
+        return response.data;
+    },
+
+    removeAdminMusicHistory: async (ids: string[], serverId?: string): Promise<RemovedHistoryVM> => {
+        const response = await apiClient.post<RemovedHistoryVM>('/admin/music/history/remove', { ids }, { serverId });
         return response.data;
     },
 

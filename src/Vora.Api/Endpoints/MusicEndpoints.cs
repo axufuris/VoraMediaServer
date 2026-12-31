@@ -11,6 +11,8 @@ using Vora.Application.Search.ViewModels;
 using Vora.Application.Settings;
 using Vora.Application.SmartLists.ViewModels;
 using Vora.Application.Streaming;
+using Vora.Application.Streaming.Requests;
+using Vora.Application.Streaming.ViewModels;
 using Vora.Application.Tasks;
 using Vora.Plugins.Dtos;
 using Vora.Domain.Entities.Media;
@@ -291,6 +293,10 @@ public static class MusicEndpoints
         var adminGroup = routes.MapGroup("/api/admin/music").WithTags("AdminMusic").RequireAuthorization("AdminOnly");
         adminGroup.MapGet("/history", GetAdminMusicHistoryAsync)
             .Produces<AdminMusicHistoryVM>(StatusCodes.Status200OK);
+        adminGroup.MapPost("/history/remove", RemoveMusicHistoryAsync)
+            .WithName("RemoveMusicHistory")
+            .Produces<RemovedHistoryVM>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
         adminGroup.MapGet("/summary", GetAdminMusicSummaryAsync)
             .Produces<AdminMusicSummaryVM>(StatusCodes.Status200OK);
 
@@ -317,6 +323,11 @@ public static class MusicEndpoints
             pageSize ?? 50);
         return Results.Ok(result);
     }
+
+    private static async Task<IResult> RemoveMusicHistoryAsync([FromBody] RemoveHistoryRequest body, IMusicManager manager) =>
+        body.IsValid
+            ? Results.Ok(new RemovedHistoryVM { Removed = await manager.RemovePlaysAsync(body.Ids) })
+            : Results.Problem($"Pick between 1 and {RemoveHistoryRequest.MaxEntries} entries.", statusCode: StatusCodes.Status400BadRequest);
 
     private static async Task<IResult> GetAdminMusicSummaryAsync(
         [FromQuery] DateTime? from,

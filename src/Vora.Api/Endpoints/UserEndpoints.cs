@@ -2,6 +2,9 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
 using Vora.Application.Auth;
+using Vora.Application.Streaming;
+using Vora.Application.Streaming.Requests;
+using Vora.Application.Streaming.ViewModels;
 using Vora.Application.Users;
 using Vora.Application.Users.ViewModels;
 using Vora.Domain.Enums;
@@ -60,6 +63,12 @@ public static class UserEndpoints
 
         group.MapGet("/{userId:guid}/play-history", GetPlayHistoryAsync)
             .Produces<PlayHistoryPageVM>(StatusCodes.Status200OK);
+
+        group.MapPost("/{userId:guid}/play-history/remove", RemovePlayHistoryAsync)
+            .WithName("RemoveUsersPlayHistory")
+            .Produces<RemovedHistoryVM>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status403Forbidden);
 
         group.MapPut("/{userId:guid}", UpdateUserAsync)
             .WithName("UpdateUserAccount")
@@ -194,6 +203,18 @@ public static class UserEndpoints
 
         var result = await manager.GetUserPlayHistoryAsync(userId, profileId, page, pageSize, search ?? string.Empty, typeFilter ?? "All");
         return Results.Ok(new PlayHistoryPageVM { Data = result.Data, Total = result.Total });
+    }
+
+    private static async Task<IResult> RemovePlayHistoryAsync(Guid userId, [FromBody] RemoveHistoryRequest body, ClaimsPrincipal user, IStreamManager streams)
+    {
+        var onlyProfileId = user.IsAdmin() ? null : user.GetProfileId();
+        if (!user.IsAdmin() && onlyProfileId is null) return Results.Forbid();
+        if (!body.IsValid)
+        {
+            return Results.Problem($"Pick between 1 and {RemoveHistoryRequest.MaxEntries} entries.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        return Results.Ok(await streams.RemoveHistoryAsync(body.Ids, new HistoryOwner(userId, onlyProfileId)));
     }
 
     private static async Task<IResult> UpdateUserAsync(Guid userId, [FromBody] UpdateUserDto request, ClaimsPrincipal user, IUserManager manager, IAuthManager authManager, HttpContext httpContext)

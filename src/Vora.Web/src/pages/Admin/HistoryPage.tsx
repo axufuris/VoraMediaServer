@@ -12,6 +12,8 @@ import Button from '../../components/Client/Primitives/Button';
 import IconButton from '../../components/Client/Primitives/IconButton';
 import { SelectField, TextField } from '../../components/Client/Primitives/Field';
 import Segmented from '../../components/Admin/Primitives/Segmented';
+import HistoryRow from '../../components/History/HistoryRow';
+import { useHistoryRemoval } from '../../components/History/useHistoryRemoval';
 
 interface DecisionLogEntry {
     Reason?: string;
@@ -88,6 +90,10 @@ const episodeCode = (row: HistorySessionDto): string | null =>
     row.seasonNumber != null && row.episodeNumber != null
         ? seasonEpisodeCode(row.seasonNumber, row.episodeNumber, row.endEpisodeNumber)
         : null;
+
+const entryTitle = (row: HistorySessionDto): string => row.showTitle ? `${row.showTitle} · ${episodeLine(row)}` : row.title;
+
+const playIds = (row: HistorySessionDto): string[] => row.subSessions?.length ? row.subSessions.map(sub => sub.id) : [row.id];
 
 const episodeLine = (row: HistorySessionDto): string =>
     [episodeCode(row), row.title].filter(Boolean).join(' · ');
@@ -182,7 +188,9 @@ export default function HistoryPage() {
                     libraryIds: libraryKey ? libraryKey.split(',') : undefined,
                     deliveries: selectedDeliveries.length < ALL_DELIVERIES.length ? selectedDeliveries : undefined,
                 }, serverId);
-                if (isMounted) {
+                if (isMounted && response.data.length === 0 && page > 1) {
+                    setPage(page - 1);
+                } else if (isMounted) {
                     setData(response.data);
                     setTotal(response.total);
                 }
@@ -196,6 +204,8 @@ export default function HistoryPage() {
         fetchHistory();
         return () => { isMounted = false; };
     }, [page, pageSize, search, selectedProfileId, libraryKey, deliveryKey, nothingSelected, refreshTrigger, serverId]);
+
+    const removal = useHistoryRemoval('watch', ids => historyService.removeHistory(ids, serverId), () => setRefreshTrigger(prev => prev + 1));
 
     const pageCount = Math.max(1, Math.ceil(total / pageSize));
     const firstShown = total === 0 ? 0 : (page - 1) * pageSize + 1;
@@ -407,17 +417,18 @@ export default function HistoryPage() {
                                     <th className="px-4 py-3 font-semibold">How it played</th>
                                     <th className="px-4 py-3 text-right font-semibold">Watched</th>
                                     <th className="px-4 py-3 text-center font-semibold">Finished</th>
+                                    <th className="px-3 py-3" aria-label="Remove" />
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-[var(--vora-border-subtle)]">
                                 {loading ? (
-                                    <tr><td colSpan={7} className="px-4 py-12 text-center text-[var(--vora-text-muted)]">Loading history…</td></tr>
+                                    <tr><td colSpan={8} className="px-4 py-12 text-center text-[var(--vora-text-muted)]">Loading history…</td></tr>
                                 ) : data.length === 0 ? (
-                                    <tr><td colSpan={7} className="px-4 py-12 text-center text-[var(--vora-text-muted)]">No matching history found.</td></tr>
+                                    <tr><td colSpan={8} className="px-4 py-12 text-center text-[var(--vora-text-muted)]">No matching history found.</td></tr>
                                 ) : (
                                     data.map(row => (
                                         <Fragment key={row.id}>
-                                            <tr className="hover:bg-[var(--vora-bg-sunken)]/40 transition-colors">
+                                            <HistoryRow entry={{ title: entryTitle(row), ids: playIds(row) }} removal={removal} className="hover:bg-[var(--vora-bg-sunken)]/40 transition-colors">
                                                 <td className="px-4 py-2.5">
                                                     <div className="flex items-center gap-2">
                                                         {row.isGrouped ? (
@@ -467,10 +478,10 @@ export default function HistoryPage() {
                                                     {row.pausedMinutes > 0 && <span className="block text-[11px] text-[var(--vora-text-muted)]">{row.pausedMinutes}m paused</span>}
                                                 </td>
                                                 <td className="px-4 py-2.5"><CompletionIcon percent={row.percentComplete} /></td>
-                                            </tr>
+                                            </HistoryRow>
 
                                             {row.isGrouped && expandedRows.has(row.id) && row.subSessions?.map(sub => (
-                                                <tr key={sub.id} className="bg-[var(--vora-bg-sunken)]/40 hover:bg-[var(--vora-bg-sunken)]/70 transition-colors border-l-2 border-l-[var(--vora-border-strong)]">
+                                                <HistoryRow key={sub.id} entry={{ title: entryTitle(sub), ids: [sub.id] }} removal={removal} className="bg-[var(--vora-bg-sunken)]/40 hover:bg-[var(--vora-bg-sunken)]/70 transition-colors border-l-2 border-l-[var(--vora-border-strong)]">
                                                     <td className="px-4 py-2 pl-10">
                                                         <div className="flex flex-col">
                                                             <span className="text-[var(--vora-text-secondary)] tabular-nums">{formatLocalDate(sub.date)}</span>
@@ -498,7 +509,7 @@ export default function HistoryPage() {
                                                         {sub.pausedMinutes > 0 && <span className="block text-[11px] text-[var(--vora-text-muted)]">{sub.pausedMinutes}m paused</span>}
                                                     </td>
                                                     <td className="px-4 py-2"><CompletionIcon percent={sub.percentComplete} /></td>
-                                                </tr>
+                                                </HistoryRow>
                                             ))}
                                         </Fragment>
                                     ))
@@ -531,6 +542,7 @@ export default function HistoryPage() {
                     </div>
                 </nav>
             </div>
+            {removal.menu}
         </div>
     );
 }

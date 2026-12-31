@@ -1017,6 +1017,12 @@ public class MusicRepository : IMusicRepository
         return (rows, total);
     }
 
+    public Task<int> RemovePlaysAsync(IReadOnlyCollection<Guid> playIds)
+    {
+        var ids = playIds.Distinct().ToList();
+        return _context.TrackPlayHistory.Where(p => ids.Contains(p.Id)).ExecuteDeleteAsync();
+    }
+
     public async Task<List<AdminTopTrackRow>> GetServerTopTracksAsync(DateTime? from, DateTime? to, int limit)
     {
         var query = _context.TrackPlayHistory.AsNoTracking().AsQueryable();

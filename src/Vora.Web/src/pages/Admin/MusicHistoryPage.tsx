@@ -13,6 +13,8 @@ import ListCard from '../../components/Admin/Primitives/ListCard';
 import { formatTime, parseServerDate } from '../../utils/serverTime';
 import Button from '../../components/Client/Primitives/Button';
 import { SelectField, TextField } from '../../components/Client/Primitives/Field';
+import HistoryRow from '../../components/History/HistoryRow';
+import { useHistoryRemoval } from '../../components/History/useHistoryRemoval';
 
 interface ProfileOption {
     id: string;
@@ -77,6 +79,10 @@ export default function MusicHistoryPage() {
         musicService.getAdminMusicHistory(buildHistoryQuery(), serverId)
             .then(res => {
                 if (!mounted) return;
+                if (res.rows.length === 0 && page > 1) {
+                    setPage(page - 1);
+                    return;
+                }
                 setRows(res.rows);
                 setTotal(res.total);
             })
@@ -89,7 +95,7 @@ export default function MusicHistoryPage() {
             })
             .finally(() => { if (mounted) setLoading(false); });
         return () => { mounted = false; };
-    }, [buildHistoryQuery, serverId, refreshTick]);
+    }, [buildHistoryQuery, page, serverId, refreshTick]);
 
     useEffect(() => {
         let mounted = true;
@@ -110,6 +116,8 @@ export default function MusicHistoryPage() {
             .finally(() => { if (mounted) setSummaryLoading(false); });
         return () => { mounted = false; };
     }, [fromDate, toDate, serverId, refreshTick]);
+
+    const removal = useHistoryRemoval('music', ids => musicService.removeAdminMusicHistory(ids, serverId), () => setRefreshTick(t => t + 1));
 
     const totalPages = useMemo(() => Math.max(1, Math.ceil(total / pageSize)), [total, pageSize]);
 
@@ -335,16 +343,17 @@ export default function MusicHistoryPage() {
                                     <th className="px-4 py-3 font-semibold">Album</th>
                                     <th className="px-4 py-3 font-semibold text-right">Listened</th>
                                     <th className="px-4 py-3 font-semibold text-center">Completed</th>
+                                    <th className="px-3 py-3" aria-label="Remove" />
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-[var(--vora-border-subtle)]">
                                 {loading ? (
-                                    <tr><td colSpan={7} className="px-4 py-12 text-center text-[var(--vora-text-muted)]">Loading…</td></tr>
+                                    <tr><td colSpan={8} className="px-4 py-12 text-center text-[var(--vora-text-muted)]">Loading…</td></tr>
                                 ) : rows.length === 0 ? (
-                                    <tr><td colSpan={7} className="px-4 py-12 text-center text-[var(--vora-text-muted)]">No play history matches the current filters.</td></tr>
+                                    <tr><td colSpan={8} className="px-4 py-12 text-center text-[var(--vora-text-muted)]">No play history matches the current filters.</td></tr>
                                 ) : (
                                     rows.map(row => (
-                                        <tr key={row.id} className="hover:bg-[var(--vora-bg-sunken)]/40 transition-colors">
+                                        <HistoryRow key={row.id} entry={{ title: row.artist ? `${row.trackTitle} · ${row.artist}` : row.trackTitle, ids: [row.id] }} removal={removal} className="hover:bg-[var(--vora-bg-sunken)]/40 transition-colors">
                                             <td className="px-4 py-2.5 text-[var(--vora-text-secondary)] tabular-nums">{formatPlayedAt(row.playedAt)}</td>
                                             <td className="px-4 py-2.5 font-semibold text-[var(--vora-text-primary)]">{row.profileName}</td>
                                             <td className="px-4 py-2.5">
@@ -367,7 +376,7 @@ export default function MusicHistoryPage() {
                                                     <span className="inline-block w-3.5 h-3.5 rounded-full border-2 border-[var(--vora-border-strong)]" title="Partial" />
                                                 )}
                                             </td>
-                                        </tr>
+                                        </HistoryRow>
                                     ))
                                 )}
                             </tbody>
@@ -397,6 +406,7 @@ export default function MusicHistoryPage() {
                     </div>
                 )}
             </div>
+            {removal.menu}
         </div>
     );
 }

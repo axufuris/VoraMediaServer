@@ -2,17 +2,23 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import HistoryPage from './HistoryPage';
-import type { HistoryQuery, HistorySessionDto } from '../../api/Media/historyService';
+import type { HistoryQuery, HistorySessionDto, RemovedHistoryVM } from '../../api/Media/historyService';
 import type { UserVM } from '../../api/Users/userService';
 
 const mocks = vi.hoisted(() => ({
     getHistory: vi.fn<(query: HistoryQuery, serverId?: string) => Promise<{ data: HistorySessionDto[]; total: number }>>(),
     getAllUsers: vi.fn<(serverId?: string) => Promise<UserVM[]>>(),
+    removeHistory: vi.fn<(ids: string[], serverId?: string) => Promise<RemovedHistoryVM>>(),
+    confirm: vi.fn<() => Promise<boolean>>(),
 }));
 
 vi.mock('../../api/Media/historyService', () => ({
-    historyService: { getHistory: (query: HistoryQuery, serverId?: string) => mocks.getHistory(query, serverId) },
+    historyService: {
+        getHistory: (query: HistoryQuery, serverId?: string) => mocks.getHistory(query, serverId),
+        removeHistory: (ids: string[], serverId?: string) => mocks.removeHistory(ids, serverId),
+    },
 }));
+vi.mock('../../dialogs', () => ({ useDialog: () => ({ confirm: mocks.confirm, alert: vi.fn() }) }));
 vi.mock('../../api/Media/libraryService', () => ({
     libraryService: { getLibraries: () => Promise.resolve([{ id: 'movies', name: 'Movies' }, { id: 'shows', name: 'Shows' }]) },
 }));
@@ -149,5 +155,20 @@ describe('HistoryPage', () => {
 
         const address = await screen.findByText('67.199.253.6');
         expect(within(address.parentElement as HTMLElement).getByText('Salt Lake City, UT, US')).toBeInTheDocument();
+    });
+
+    it('removes every sitting of a grouped row, and only the one picked from an opened group', async () => {
+        const group: HistorySessionDto = { ...row('Kids', 'Andy'), id: 'newest', isGrouped: true, subSessions: [{ ...row('Kids', 'Andy'), id: 'newest' }, { ...row('Kids', 'Andy'), id: 'oldest' }] };
+        mocks.getHistory.mockResolvedValue({ data: [group], total: 1 });
+        mocks.confirm.mockResolvedValue(true);
+        mocks.removeHistory.mockResolvedValue({ removed: 1, stillPlaying: 0 });
+        render(<MemoryRouter><HistoryPage /></MemoryRouter>);
+
+        fireEvent.click(await screen.findByRole('button', { name: /^Remove Spider-Man/ }));
+        await waitFor(() => expect(mocks.removeHistory).toHaveBeenLastCalledWith(['newest', 'oldest'], undefined));
+
+        fireEvent.click(await screen.findByRole('button', { name: '+' }));
+        fireEvent.click(screen.getAllByRole('button', { name: /^Remove Spider-Man/ })[2]);
+        await waitFor(() => expect(mocks.removeHistory).toHaveBeenLastCalledWith(['oldest'], undefined));
     });
 });
