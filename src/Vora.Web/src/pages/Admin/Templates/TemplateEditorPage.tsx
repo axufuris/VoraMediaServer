@@ -219,7 +219,7 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
 
             <div className="grid grid-cols-1 gap-6 px-8 pt-6 max-md:px-4 xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">
                 <div className="min-w-0">
-                    <TabStrip tabs={SECTION_TABS} active={section} onChange={setSection} size="sm" />
+                    <TabStrip tabs={SECTION_TABS} active={section} onChange={setSection} size="sm" className="flex-wrap" />
 
                     {check && (check.problem || check.warnings.length > 0) && (
                         <ul
@@ -276,12 +276,14 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
                         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                             <TabStrip
                                 size="sm"
+                                className="flex-wrap"
                                 active={device}
                                 onChange={setDevice}
                                 tabs={(Object.keys(DEVICES) as TemplateDevice[]).map(key => ({ key, label: DEVICES[key].label }))}
                             />
                             <TabStrip
                                 size="sm"
+                                className="flex-wrap"
                                 active={previewPage}
                                 onChange={setPreviewPage}
                                 tabs={(Object.keys(PREVIEW_PAGES) as PreviewPage[]).map(key => ({ key, label: PREVIEW_PAGES[key] }))}
@@ -290,6 +292,7 @@ function TemplateEditor({ manifest, revision, serverId, onSaved, onBack }: {
                             <div className={previewPage === 'signIn' || !canOpenMenu ? 'invisible' : undefined}>
                                 <TabStrip
                                     size="sm"
+                                    className="flex-wrap"
                                     active={isMenuOpen ? 'open' : 'folded'}
                                     onChange={key => setMenuOpen(key === 'open')}
                                     tabs={[{ key: 'folded', label: device === 'phone' || device === 'tablet' ? 'Menu hidden' : 'Menu folded' }, { key: 'open', label: 'Menu open' }]}
