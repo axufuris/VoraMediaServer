@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { MediaLibrary } from '../../api/Media/libraryService';
+import { thumbUrl } from '../../utils/thumbnails';
 
 // The header hides a template's picture, and gives way to it at its bottom edge.
 const HERO_EDGE = 'linear-gradient(to bottom, var(--vora-bg-canvas) 80%, transparent 100%)';
@@ -28,7 +29,7 @@ export default function LibraryHero({ library, totalItems, totalCollections, sam
                             key={`${url}-${i}`}
                             className="flex-1"
                             style={{
-                                backgroundImage: `url("${url}")`,
+                                backgroundImage: `url("${thumbUrl(url, 780, 'backdrop')}")`,
                                 backgroundSize: 'cover',
                                 backgroundPosition: 'center',
                                 opacity: 0.55,

@@ -1,3 +1,5 @@
+import { thumbUrl } from '../../../../utils/thumbnails';
+
 interface BrowseTileProps {
     name: string;
     artworkUrl?: string | null;
@@ -10,7 +12,7 @@ export default function BrowseTile({ name, artworkUrl, detail, onClick, classNam
     const body = (
         <>
             {artworkUrl && (
-                <img src={artworkUrl} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30 transition-opacity group-hover:opacity-40" />
+                <img src={thumbUrl(artworkUrl, 500)} alt="" className="absolute inset-0 h-full w-full object-cover opacity-30 transition-opacity group-hover:opacity-40" />
             )}
             <span className="absolute inset-0 flex flex-col items-center justify-center p-3 text-center max-md:p-1">
                 <span className="font-bold drop-shadow-[0_3px_3px_color-mix(in_srgb,var(--vora-bg-canvas)_60%,transparent)] max-md:text-xs! max-md:[overflow-wrap:anywhere]" style={{ color: 'var(--vora-text-primary)', fontSize: 'clamp(1rem, 1.6vw, 1.5rem)', lineHeight: 1.15 }}>{name}</span>
