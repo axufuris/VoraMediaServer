@@ -12,7 +12,8 @@ namespace Vora.Infrastructure.Transcoding;
 
 public sealed class TimeshiftVideo : ITimeshiftVideo
 {
-    private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(5);
+    // As long as the other segment probes get. A probe that is given up on costs the channel its captions, and a busy server can need more than 5 seconds.
+    private static readonly TimeSpan ProbeTimeout = TimeSpan.FromSeconds(20);
     private const int CaptionProbeFrames = 30;
     private const string ClosedCaptionSideData = "ATSC A53 Part 4 Closed Captions";
     private static readonly HashSet<string> InterlacedFieldOrders = new(StringComparer.OrdinalIgnoreCase) { "tt", "bb", "tb", "bt" };
