@@ -4,6 +4,7 @@ import { iptvAdminService, type IptvChannelVM } from '../../api/Iptv/iptvAdminSe
 import { Modal, ModalHeader } from '../Common/Modal';
 import { secureImageUrl } from '../../utils/secureImageUrl';
 import { TextField } from '../Client/Primitives/Field';
+import { compareText } from '../../utils/sortLibraryItems';
 
 interface Props {
     isOpen: boolean;
@@ -14,15 +15,30 @@ interface Props {
     onChannelToggled: () => void;
 }
 
+// A playlist can hold thousands of channels, so rows are drawn as the list is scrolled.
+const ROWS_PER_STEP = 100;
+
 export default function IptvChannelsModal({ isOpen, onClose, playlistName, channels, serverId, onChannelToggled }: Props) {
     const [search, setSearch] = useState('');
     const [localChannels, setLocalChannels] = useState<IptvChannelVM[]>(channels);
 
+    const [rowsShown, setRowsShown] = useState(ROWS_PER_STEP);
+
+    const sortedChannels = useMemo(() => [...localChannels].sort((a, b) => compareText(a.name, b.name)), [localChannels]);
     const filteredChannels = useMemo(() => {
-        return localChannels
-            .filter(c => c.name.toLowerCase().includes(search.toLowerCase()) || (c.groupTitle || '').toLowerCase().includes(search.toLowerCase()))
-            .sort((a, b) => a.name.localeCompare(b.name));
-    }, [localChannels, search]);
+        const wanted = search.toLowerCase();
+        return sortedChannels.filter(c => c.name.toLowerCase().includes(wanted) || (c.groupTitle || '').toLowerCase().includes(wanted));
+    }, [sortedChannels, search]);
+
+    const handleSearch = (value: string) => {
+        setSearch(value);
+        setRowsShown(ROWS_PER_STEP);
+    };
+
+    const showMoreNearTheEnd = (list: HTMLElement) => {
+        const left = list.scrollHeight - list.scrollTop - list.clientHeight;
+        if (left < list.clientHeight * 2 && rowsShown < filteredChannels.length) setRowsShown(rowsShown + ROWS_PER_STEP);
+    };
 
     const handleToggle = async (channelId: string, currentState: boolean) => {
         try {
@@ -60,13 +76,13 @@ export default function IptvChannelsModal({ isOpen, onClose, playlistName, chann
                     type="text"
                     placeholder="Search channels by name or group…"
                     value={search}
-                    onChange={e => setSearch(e.target.value)}
+                    onChange={e => handleSearch(e.target.value)}
                     className="flex-1"
                 />
             </div>
 
-            <div className="flex-1 overflow-y-auto pr-2 space-y-2">
-                {filteredChannels.map(c => (
+            <div data-testid="channel-rows" className="flex-1 overflow-y-auto pr-2 space-y-2" onScroll={e => showMoreNearTheEnd(e.currentTarget)}>
+                {filteredChannels.slice(0, rowsShown).map(c => (
                     <div key={c.id} className={`flex items-center justify-between p-3 rounded-md border transition-colors ${c.isHiddenByAdmin ? 'bg-[var(--vora-danger-soft)]/40 border-[var(--vora-danger-500)]/30' : 'bg-[var(--vora-bg-surface)] border-[var(--vora-border-subtle)] hover:border-[var(--vora-border-strong)]'}`}>
                         <div className="flex items-center gap-4">
                             <div className="w-12 h-8 bg-[var(--vora-bg-sunken)] border border-[var(--vora-border-subtle)] rounded flex items-center justify-center shrink-0 overflow-hidden">
