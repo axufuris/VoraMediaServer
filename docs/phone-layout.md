@@ -31,6 +31,8 @@ Both shells use `max-md:h-dvh`, so a phone's browser bar doesn't hide the bottom
 
 **Folding the client sidebar (tablet and up).** The button beside the logo in `MainLayoutSidebar` folds the sidebar to a 4.5rem rail of icons, and back. Every folded style is an `md:` variant and the button is `max-md:hidden`, so on a phone the drawer always opens the full menu. Folded, each label is `md:sr-only` (links keep their names) and the link gets a `title` tooltip; the list icons come from `renderNavIconOrDefault`, so an item without an icon of its own still shows one. Edit Navigation always opens at full width. The choice is remembered per browser (`useSidebarCollapsed`, `sidebar_collapsed` in `docs/auth-and-devices.md`).
 
+**A template's icons-only menu** (`navigation.size: icons`) is that rail for good: no fold button, pin or peek, in a tab and in the installed app alike, and `useNavNameTag` shows the entry's name beside it under a mouse or the keyboard. Edit Navigation still opens at full width.
+
 **Folding on its own (installed app and Vora Desktop, tablet and up).** Where there is no browser around the page (`useIsInstalledApp`, `docs/frontend-client-ui.md`, Back in an installed app) the sidebar folds itself, so a page keeps its room. Issue #302. A browser tab keeps the fold button alone, as above.
 
 - **The rule:** open on Home (`/`, or `/server/<id>`), a rail on every other page. `MainLayout` works it out (`isAtHome`, `utils/homePath.ts`) and passes the sidebar the result as `collapsed`, so the sidebar draws a rail the way it does for the fold button.

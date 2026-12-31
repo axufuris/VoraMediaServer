@@ -9,7 +9,7 @@ import { apiBaseUrlForServer } from '../api/client';
 import { getDesktopBridge } from '../desktop/desktopPlayback';
 import { readDesktopLook } from '../desktop/readLook';
 import { useSignalREvent } from '../hooks/useSignalREvent';
-import { StorageKeys } from '../utils/storageKeys';
+import { getProfileIdFromToken, StorageKeys } from '../utils/storageKeys';
 import { ClientTemplateContext, type ClientTemplateContextValue } from './useClientTemplate';
 
 const STORAGE_KEY = 'vora_client_template_id';
@@ -63,6 +63,8 @@ export function ClientTemplateProvider({ children }: ClientTemplateProviderProps
     const location = useLocation();
     const serverId = extractServerIdFromPath(location.pathname);
     const onAdminSurface = isAdminSurface(location.pathname);
+    // Signing in or picking a profile changes page without reloading, so each profile gets its own template.
+    const profileId = getProfileIdFromToken(localStorage.getItem(StorageKeys.profileToken));
 
     const [activeId, setActiveId] = useState<string>(resolveInitialTemplateId);
     const [activeManifest, setActiveManifest] = useState<ThemeManifest>(() => resolveInitialManifest(resolveInitialTemplateId(), serverId));
@@ -134,7 +136,7 @@ export function ClientTemplateProvider({ children }: ClientTemplateProviderProps
             if (!cancelled) setIsLoading(false);
         });
         return () => { cancelled = true; };
-    }, [reconcileWithBackend, resolveManifest]);
+    }, [reconcileWithBackend, resolveManifest, profileId]);
 
     useSignalREvent<void>('ClientTemplateConfigurationChanged', useCallback(() => {
         if (readUrlOverrideTemplateId()) return;

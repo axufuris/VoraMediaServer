@@ -50,7 +50,7 @@ function PreviewScreen({ manifest, page, device, isMenuOpen, onToggleMenu }: Tem
     return (
         <div data-vora-client="" className={`relative flex h-screen overflow-hidden ${isHandheld ? 'flex-col' : ''}`} style={{ color: 'var(--vora-text-primary)' }}>
             <Menu manifest={manifest} current={MENU_ENTRY[page]} isOpen={isMenuOpen} onToggle={onToggleMenu} />
-            <main className="min-h-0 min-w-0 flex-1 overflow-y-auto"><Page /></main>
+            <main className="isolate min-h-0 min-w-0 flex-1 overflow-y-auto" style={{ scrollbarWidth: 'none' }}><Page /></main>
         </div>
     );
 }

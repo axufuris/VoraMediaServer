@@ -13,7 +13,12 @@ export function asSeenOn(manifest: ThemeManifest, device: TemplateDevice): Theme
     return { ...manifest, style };
 }
 
+/** A menu of icons only never opens. Pass what `asSeenOn` gives: a phone or tablet drawer ignores the setting. */
+export function menuCanOpen(manifest: ThemeManifest): boolean {
+    return manifest.style?.navigation?.size !== 'icons';
+}
+
 /** Whether the menu is open before anyone touches it. */
 export function menuStartsOpen(manifest: ThemeManifest, device: TemplateDevice): boolean {
-    return device === 'web' && manifest.style?.navigation?.size !== 'icons';
+    return device === 'web' && menuCanOpen(manifest);
 }
