@@ -88,7 +88,7 @@ export default function MediaTrashPage() {
                 description="Titles whose files have gone missing. Watch progress and ratings are kept, and a title comes back by itself when its file does."
             />
 
-            <div className="px-8 max-md:px-4 pb-10 max-w-6xl mx-auto pt-6 space-y-6">
+            <div className="px-8 max-md:px-4 pb-10 max-w-6xl pt-6 space-y-6">
                 {loading ? (
                     <div className="vora-skeleton h-48" />
                 ) : items.length === 0 ? (

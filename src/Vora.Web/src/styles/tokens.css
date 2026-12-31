@@ -1356,6 +1356,9 @@
     backdrop-filter: var(--vora-glass-blur) brightness(58%);
 }
 
+/* Inside the blurred top bar a menu has nothing to blur, so it is solid. */
+[data-vora-look] .vora-top-bar .vora-panel { background: var(--vora-glass-base); }
+
 /* The browser draws an open list on its own, with nothing behind it. */
 [data-vora-look] .vora-panel option { background: var(--vora-glass-base); }
 

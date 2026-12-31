@@ -69,7 +69,7 @@ export default function ForYouPage() {
                 description="Suggestions and music mixes made for each profile."
             />
 
-            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl mx-auto">
+            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl">
                 <FeatureToggle
                     featureKey="forYou"
                     label="Enable For You"

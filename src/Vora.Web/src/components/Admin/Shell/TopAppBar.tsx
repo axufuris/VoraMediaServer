@@ -14,7 +14,7 @@ interface TopAppBarProps {
 export default function TopAppBar({ onToggleSidebar, onOpenSearch }: TopAppBarProps) {
     return (
         <header
-            className="h-[var(--vora-shell-topbar-h)] vora-top-bar shrink-0 flex items-center px-4 gap-3 max-md:px-2 max-md:gap-1"
+            className="relative z-40 h-[var(--vora-shell-topbar-h)] vora-top-bar shrink-0 flex items-center px-4 gap-3 max-md:px-2 max-md:gap-1"
         >
             {onToggleSidebar && (
                 <IconButton

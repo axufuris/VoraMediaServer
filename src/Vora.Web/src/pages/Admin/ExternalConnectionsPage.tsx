@@ -20,7 +20,7 @@ export default function ExternalConnectionsPage() {
         <div data-vora-page="">
             <PageHeader title="Webhooks & API Keys" description={DESCRIPTIONS[active]} tabs={tabs} />
 
-            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl mx-auto">
+            <div className="px-8 max-md:px-4 pt-6 pb-10 max-w-6xl">
                 {active === 'webhooks' && <WebhooksTab serverId={serverId} />}
                 {active === 'outgoing-webhooks' && <OutgoingWebhooksTab serverId={serverId} />}
                 {active === 'api-keys' && <ApiKeysTab serverId={serverId} />}

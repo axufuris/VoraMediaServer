@@ -40,7 +40,7 @@ export default function ClientDefaultsPage() {
                 title="New Profile Defaults"
                 description="The settings a new profile starts with. Each person can change their own afterwards."
             />
-            <div className="p-8 max-md:p-4 max-w-6xl mx-auto space-y-6">
+            <div className="p-8 max-md:p-4 max-w-6xl space-y-6">
                 {error && <p role="alert" className="m-0 text-sm text-[var(--vora-danger-text)]">{error}</p>}
                 {!error && !settings && <div className="vora-skeleton h-64" />}
                 {settings && (

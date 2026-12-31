@@ -49,7 +49,7 @@ export default function ServerSwitcher() {
             </button>
 
             {open && (
-                <div className="absolute left-0 top-full mt-1 w-64 vora-card shadow-[var(--vora-shadow-lg)] z-50 overflow-hidden p-1">
+                <div className="absolute left-0 top-full mt-1 w-64 vora-panel rounded-[var(--vora-shape-panel)] z-50 overflow-hidden p-1">
                     <div className="px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">Your servers</div>
                     {servers.length === 0 && (
                         <div className="px-3 py-4 text-sm text-[var(--vora-text-muted)]">No servers added.</div>

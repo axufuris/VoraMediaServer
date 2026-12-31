@@ -318,7 +318,7 @@ export default function ManageLibrary() {
         return (
             <div data-vora-page="">
                 <PageHeader title="Manage Library" />
-                <div className="p-8 max-md:p-4 max-w-5xl mx-auto"><div className="vora-skeleton h-64" /></div>
+                <div className="p-8 max-md:p-4 max-w-5xl"><div className="vora-skeleton h-64" /></div>
             </div>
         );
     }
@@ -417,7 +417,7 @@ export default function ManageLibrary() {
                 }
             />
 
-            <div className="px-8 max-md:px-4 pb-10 max-w-5xl mx-auto pt-6 space-y-6">
+            <div className="px-8 max-md:px-4 pb-10 max-w-5xl pt-6 space-y-6">
                 <div className="vora-card p-5 flex flex-wrap gap-2">
                     <Button
                         type="button"
