@@ -207,7 +207,7 @@ export default function UserManagementPage() {
             : ` The ${template.accountCount === 1 ? 'account on it keeps its' : `${template.accountCount} accounts on it keep their`} access, with no template.`;
         const confirmed = await dialog.confirm({
             title: `Delete ${template.name}?`,
-            message: `The template goes away.${onIt}${template.isDefault ? ' New accounts get every library and nothing else until you make another template the default.' : ''}`,
+            message: `The template goes away.${onIt}${template.isDefault ? ' New accounts get every library, Discover, the release calendar and subtitle downloads until you make another template the default.' : ''}`,
             confirmText: 'Delete',
             tone: 'danger',
         });

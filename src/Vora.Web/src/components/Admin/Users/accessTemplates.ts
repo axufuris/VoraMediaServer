@@ -63,7 +63,7 @@ export function newAccountsLine(templates: AccessTemplateVM[]): string {
     const fallback = defaultTemplate(templates);
     return fallback
         ? `New accounts get the ${fallback.name} template.`
-        : 'New accounts get every library and nothing else until you change their access.';
+        : 'New accounts get every library, Discover, the release calendar and subtitle downloads. Everything else is off until you change their access.';
 }
 
 export function libraryLine(grant: AccessGrant, libraries: LibrarySummary[]): { text: string; title?: string } {

@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { getDesktopBridge } from '../../../desktop/desktopPlayback';
 import Checkbox from '../../../components/Admin/Primitives/Checkbox';
 export { default as FieldLabel } from '../../../components/Admin/Primitives/FieldLabel';
 
@@ -51,6 +53,14 @@ export function RecommendedBadge({ children = 'Recommended' }: { children?: Reac
 
 export function Hint({ children }: { children: ReactNode }) {
     return <p className="mt-1.5 max-w-[72ch] text-xs text-[var(--vora-text-muted)]">{children}</p>;
+}
+
+export const textLinkClass = 'font-semibold text-[var(--vora-accent-text)] hover:underline';
+
+export function KeepPlaceLink({ to, className = textLinkClass, children }: { to: string; className?: string; children: ReactNode }) {
+    return getDesktopBridge() !== null
+        ? <Link to={to} className={className}>{children}</Link>
+        : <a href={to} target="_blank" rel="noreferrer" className={className}>{children}</a>;
 }
 
 export function CheckRow({ id, checked, onChange, label, hint }: { id: string; checked: boolean; onChange: (next: boolean) => void; label: string; hint?: ReactNode }) {

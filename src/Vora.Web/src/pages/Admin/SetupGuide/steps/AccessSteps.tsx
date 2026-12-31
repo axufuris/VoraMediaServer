@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { remoteAccessService, type RemoteAccessStatus, type UpdateRemoteAccessRequest } from '../../../../api/System/remoteAccessService';
 import { systemSettingsAdminService } from '../../../../api/System/systemSettingsAdminService';
 import { emailAdminService, type EmailSettings } from '../../../../api/System/emailAdminService';
@@ -13,14 +12,17 @@ import { EMAIL_INVITATION_MODE } from '../setupSteps';
 import { normalizePublicUrl } from '../publicUrl';
 import { resolveAdminPath } from '../../../../components/Admin/Shell/adminNavData';
 import { getDesktopBridge } from '../../../../desktop/desktopPlayback';
+import { accessTemplateService, type AccessTemplateVM } from '../../../../api/Users/accessTemplateService';
+import { newAccountsLine } from '../../../../components/Admin/Users/accessTemplates';
+import { REMOTE_BITRATES } from '../../../../utils/serverSettingOptions';
 import { signInProvidersAdminService } from '../../../../api/Auth/signInProvidersAdminService';
 import { errorDetail } from '../../../../utils/apiError';
 import { homeAddressBeside, isTailscaleAddress, proxyCheckAdvice, tailscaleCheckAdvice } from '../../../../components/Admin/Settings/remoteAccessSummary';
-import { CardHeading, CheckRow, FieldLabel, Hint, RecommendedBadge, SetupCard, StatusMessage, StepHeading, WhyNote } from '../SetupParts';
+import { CardHeading, CheckRow, FieldLabel, Hint, KeepPlaceLink, RecommendedBadge, SetupCard, StatusMessage, StepHeading, WhyNote } from '../SetupParts';
 import ChoiceCard from '../../../../components/Admin/Primitives/ChoiceCard';
 import SwitchRow from '../../../../components/Admin/Primitives/SwitchRow';
 import Button from '../../../../components/Client/Primitives/Button';
-import { TextField } from '../../../../components/Client/Primitives/Field';
+import { SelectField, TextField } from '../../../../components/Client/Primitives/Field';
 import { buttonClass } from '../../../../components/Client/Primitives/controlClasses';
 
 type RemoteChoice = 'home' | 'proxy' | 'port';
@@ -51,7 +53,7 @@ function UnreachableNote({ status }: { status: RemoteAccessStatus }) {
     );
 }
 
-export function RemoteAccessStep({ serverId }: SetupStepProps) {
+export function RemoteAccessStep({ serverId, settings, onSettings }: SetupStepProps) {
     const [status, setStatus] = useState<RemoteAccessStatus | null>(null);
     const [loadFailed, setLoadFailed] = useState(false);
     const [choice, setChoice] = useState<RemoteChoice>('home');
@@ -176,6 +178,25 @@ export function RemoteAccessStep({ serverId }: SetupStepProps) {
                         </SetupCard>
                     )}
                     {choice !== 'home' && (
+                        <SetupCard>
+                            <CardHeading title="Your internet speed" subtitle="Keeps streams outside your home from asking for more than your line can send." />
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <div>
+                                    <FieldLabel htmlFor="setup-remote-upload">Upload speed (Mbps)</FieldLabel>
+                                    <TextField id="setup-remote-upload" type="number" min={0} value={settings.internetUploadSpeedMbps || 0} onChange={e => onSettings({ internetUploadSpeedMbps: Math.max(0, parseInt(e.target.value, 10) || 0) })} className="w-32" />
+                                    <Hint>A speed test shows it as "upload". Use 0 if you don't know it.</Hint>
+                                </div>
+                                <div>
+                                    <FieldLabel htmlFor="setup-remote-bitrate">Most each stream may use</FieldLabel>
+                                    <SelectField id="setup-remote-bitrate" value={settings.maxRemoteStreamBitrateMbps || 0} onChange={e => onSettings({ maxRemoteStreamBitrateMbps: parseInt(e.target.value, 10) || 0 })}>
+                                        {REMOTE_BITRATES.map(([mbps, label]) => <option key={mbps} value={mbps}>{label}</option>)}
+                                    </SelectField>
+                                    <Hint>A lower limit helps a slow line, but Vora then converts larger files to fit.</Hint>
+                                </div>
+                            </div>
+                        </SetupCard>
+                    )}
+                    {choice !== 'home' && (
                         <WhyNote>
                             Email links, such as invitations and password resets, use this address too. Keep Vora's sign-up setting on the next step in mind: anything reachable from the internet should not let just anyone sign up.
                         </WhyNote>
@@ -196,6 +217,15 @@ const SIGN_UP_MODES: { value: number; title: string; description: string }[] = [
 export function SignUpStep({ serverId, settings, onSettings, emailWanted, onEmailWanted }: SetupStepProps) {
     const [savedMode] = useState(settings.registrationMode);
     const mode = settings.registrationMode;
+    const [templates, setTemplates] = useState<AccessTemplateVM[] | null>(null);
+
+    useEffect(() => {
+        let cancelled = false;
+        accessTemplateService.list(serverId)
+            .then(list => { if (!cancelled) setTemplates(list); })
+            .catch(() => { });
+        return () => { cancelled = true; };
+    }, [serverId]);
 
     useStepSaver(useCallback(async () => {
         if (mode === savedMode) return;
@@ -223,6 +253,15 @@ export function SignUpStep({ serverId, settings, onSettings, emailWanted, onEmai
                         />
                     </SetupCard>
                 )}
+            {templates && (
+                <SetupCard>
+                    <CardHeading title="What a new account can use" subtitle={newAccountsLine(templates)} />
+                    <p className="text-sm text-[var(--vora-text-secondary)]">
+                        An access template is a named set of what an account may watch and do, such as one for family and one for children.{' '}
+                        <KeepPlaceLink to={resolveAdminPath('/admin/users/templates', serverId)}>Open access templates</KeepPlaceLink>
+                    </p>
+                </SetupCard>
+            )}
             <Hint>You can change this any time under Users & Access.</Hint>
         </>
     );
@@ -256,9 +295,7 @@ export function SignInStep({ serverId }: SetupStepProps) {
                         : 'Providers are set up on their own page, because each one needs a few values from the provider. It opens in a new tab so you keep your place here.'}
                 </p>
                 <div>
-                    {inDesktop
-                        ? <Link to={providersPath} className={buttonClass()}>Set up a provider</Link>
-                        : <a href={providersPath} target="_blank" rel="noreferrer" className={buttonClass()}>Set up a provider</a>}
+                    <KeepPlaceLink to={providersPath} className={buttonClass()}>Set up a provider</KeepPlaceLink>
                 </div>
             </SetupCard>
             <Hint>Skip this if everyone signs in with a password. You can add a provider any time under Sign-in providers.</Hint>

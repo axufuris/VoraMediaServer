@@ -1,16 +1,12 @@
-import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { resolveAdminPath } from '../../../../components/Admin/Shell/adminNavData';
-import { aiSettingsService } from '../../../../api/System/aiSettingsService';
-import { remoteAccessService } from '../../../../api/System/remoteAccessService';
-import { emailAdminService } from '../../../../api/System/emailAdminService';
-import { backupsService } from '../../../../api/System/backupsService';
 import type { PluginVM } from '../../../../api/System/pluginAdminService';
 import HealthBadge from '../../../../components/Admin/Primitives/HealthBadge';
-import { PLUGIN_FIELDS, findPlugin, hasKeySaved, type SetupStepProps } from '../setupContext';
+import { PLUGIN_FIELDS, findPlugin, type SetupStepProps } from '../setupContext';
 import SetupPluginCard from '../SetupPluginCard';
 import SetupAiCard from '../SetupAiCard';
-import { CardHeading, Hint, SetupCard, StepHeading, WhyNote } from '../SetupParts';
+import { CardHeading, Hint, SetupCard, StepHeading, WhyNote, textLinkClass } from '../SetupParts';
+import { stepOutcome } from '../setupSummary';
 import SwitchRow from '../../../../components/Admin/Primitives/SwitchRow';
 
 function BuiltInSource({ plugin, title, subtitle }: { plugin?: PluginVM; title: string; subtitle: string }) {
@@ -23,7 +19,7 @@ function BuiltInSource({ plugin, title, subtitle }: { plugin?: PluginVM; title: 
     );
 }
 
-export function LastFmStep({ plugins, onPluginsChanged, serverId }: SetupStepProps) {
+export function LastFmStep({ plugins, onPluginsChanged, serverId, content }: SetupStepProps) {
     return (
         <>
             <StepHeading eyebrow="Music" title="Music info" lead="Vora asks ListenBrainz and MusicBrainz, two free and open music databases, about every artist in your music library." />
@@ -43,6 +39,9 @@ export function LastFmStep({ plugins, onPluginsChanged, serverId }: SetupStepPro
                 onChanged={onPluginsChanged}
             />
             <BuiltInSource plugin={findPlugin(plugins, 'musicbrainz_metadata')} title="MusicBrainz" subtitle="Genres, tags and Wikipedia biographies" />
+            {!content.moviesAndShows && (
+                <SetupPluginCard pluginId="fanart_artwork" title="Fanart.tv" subtitle="Artist pictures, album covers and backgrounds" recommended="Best artwork" fieldKeys={PLUGIN_FIELDS.fanart} plugin={findPlugin(plugins, 'fanart_artwork')} serverId={serverId} onChanged={onPluginsChanged} />
+            )}
             <SetupPluginCard
                 pluginId="lastfm_listening"
                 title="Last.fm"
@@ -105,87 +104,34 @@ export function AiStep({ plugins, onPluginsChanged, serverId, content, settings,
     );
 }
 
-type Summary = 'set' | 'skipped' | 'off';
-
-interface DoneRow {
-    title: string;
-    state: Summary;
-    label?: string;
-}
-
-interface AccessSummary {
-    remote: boolean;
-    email: boolean;
-    backups: boolean;
-}
-
-const SIGN_UP_LABELS: Record<number, string> = { 0: 'Only you', 1: 'Open', 2: 'PIN', 3: 'Invitations' };
-
-export function DoneStep({ plugins, settings, features, content, discoverRows, serverId }: SetupStepProps) {
-    const [aiReady, setAiReady] = useState(false);
-    const [access, setAccess] = useState<AccessSummary>({ remote: false, email: false, backups: false });
-    useEffect(() => {
-        aiSettingsService.getStatus(serverId)
-            .then(status => setAiReady(status.configured))
-            .catch(() => setAiReady(false));
-        Promise.all([
-            remoteAccessService.getRemoteAccessStatus(serverId).then(r => r.isEnabled).catch(() => false),
-            emailAdminService.getSettings(serverId).then(e => e.emailEnabled && !!e.smtpHost?.trim()).catch(() => false),
-            backupsService.getSettings(serverId).then(b => b.autoBackupEnabled).catch(() => false),
-        ]).then(([remote, email, backups]) => setAccess({ remote, email, backups }));
-    }, [serverId]);
-
-    const key = (id: string): Summary => hasKeySaved(plugins, id) ? 'set' : 'skipped';
-    const either = (...ids: string[]): Summary => ids.some(id => hasKeySaved(plugins, id)) ? 'set' : 'skipped';
-    const on = (value: boolean): Summary => value ? 'set' : 'off';
-    const rows: DoneRow[] = [
-        { title: 'Your server', state: 'set' },
-        { title: 'Playback', state: 'set' },
-        { title: 'Remote access', state: on(access.remote) },
-        { title: 'Sign-ups', state: 'set', label: SIGN_UP_LABELS[settings.registrationMode] ?? 'Set' },
-        { title: 'Email', state: on(access.email) },
-    ];
-    if (content.moviesAndShows) {
-        rows.push(
-            { title: 'Metadata', state: either('tmdb_metadata', 'tvdb_metadata') },
-            { title: 'Artwork', state: either('fanart_artwork', 'tmdb_metadata', 'tvdb_metadata') },
-            { title: 'Ratings', state: either('omdb_imdb', 'tmdb_metadata') },
-            { title: 'Skip intro & credits', state: on(settings.runDetections > 0) },
-            { title: 'Preview thumbnails', state: on(settings.videoThumbnailGeneration > 0) },
-            { title: 'Subtitles', state: key('opensubtitles_search') },
-        );
-        if (discoverRows.length > 0) rows.push({ title: 'Discover', state: on(features.discoverEnabled) });
-    }
-    if (content.liveTv) rows.push({ title: 'Live TV', state: on(features.liveTvEnabled) });
-    if (content.internetRadio) rows.push({ title: 'Internet radio', state: on(features.internetRadioEnabled) });
-    if (content.podcasts) rows.push({ title: 'Podcasts', state: on(features.podcasts) });
-    if (content.music) {
-        rows.push(
-            { title: 'Music info', state: on(findPlugin(plugins, 'listenbrainz_listening')?.isEnabled ?? false) },
-            { title: 'Lyrics', state: on((findPlugin(plugins, 'lrclib_lyrics')?.isEnabled ?? false) || hasKeySaved(plugins, 'genius_lyrics')) },
-        );
-    }
-    rows.push({ title: 'AI features', state: aiReady ? 'set' : 'skipped' }, { title: 'Backups', state: on(access.backups) });
-
-    const badge = (row: DoneRow) => row.state === 'set'
-        ? <HealthBadge tone="ok">{row.label ?? 'Set up'}</HealthBadge>
-        : <HealthBadge tone="neutral" showDot={false}>{row.state === 'off' ? 'Off' : 'Skipped'}</HealthBadge>;
+export function DoneStep({ settings, features, plugins, status, steps, content, serverId }: SetupStepProps) {
+    const accountPath = serverId ? `/server/${serverId}/account` : '/account';
+    const rows = steps
+        .filter(s => s.group !== '' && s.id !== 'content')
+        .map(s => ({ ...s, outcome: stepOutcome(s.id, { settings, features, plugins, status }) }));
 
     return (
         <>
-            <StepHeading eyebrow="All set" title="The groundwork is set" lead="Your server is configured. The last step is adding your libraries: the folders where your movies, shows and music live. Vora scans them and uses everything you just set up." />
+            <StepHeading eyebrow="All set" title="The groundwork is set" lead="Your server is configured. The last step is adding your libraries: the folders where your files live. Vora scans them and uses everything you just set up." />
             <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                {rows.map(row => (
-                    <li key={row.title} className="flex min-w-0 items-center justify-between gap-2.5 rounded-md border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-surface)] px-3 py-2.5">
-                        <b className="truncate font-semibold text-[var(--vora-text-primary)]">{row.title}</b>
-                        {badge(row)}
+                {rows.map(({ id, title, outcome }) => (
+                    <li key={id} className="flex min-w-0 items-center justify-between gap-2.5 rounded-md border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-surface)] px-3 py-2.5">
+                        <b className="truncate font-semibold text-[var(--vora-text-primary)]">{title}</b>
+                        <span className="shrink-0"><HealthBadge tone={outcome.state === 'set' ? 'ok' : 'neutral'} showDot={outcome.state === 'set'}>{outcome.label}</HealthBadge></span>
                     </li>
                 ))}
             </ul>
+            {content.moviesAndShows && (
+                <WhyNote>
+                    <b className="font-semibold text-[var(--vora-text-primary)]">Coming from Plex?</b> Once your libraries are scanned, each person can bring over what they've watched and their ratings, at the bottom of their{' '}
+                    <Link to={accountPath} className={textLinkClass}>account settings</Link>.
+                </WhyNote>
+            )}
             <Hint>
                 Anything skipped can be set up later in Plugins or System Settings, or by running this guide again from System Settings.
                 What new profiles and devices start with (audio and subtitle languages, auto-skip, autoplay, asking before Back closes an app) is under{' '}
-                <Link to={resolveAdminPath('/admin/client-defaults', serverId)} className="font-semibold text-[var(--vora-accent-text)] hover:underline">Client Defaults</Link>.
+                <Link to={resolveAdminPath('/admin/client-defaults', serverId)} className={textLinkClass}>Client Defaults</Link>.
+                Have a backup to bring in? <Link to={resolveAdminPath('/admin/backups', serverId)} className={textLinkClass}>Restore it</Link>.
             </Hint>
         </>
     );

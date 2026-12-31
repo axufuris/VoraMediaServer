@@ -95,7 +95,7 @@ function AdminDrawing({ colors }: { colors: ThemeManifest }) {
     );
 }
 
-function TemplatePreview({ template, colors, drawing }: Pick<ManifestCardProps, 'template' | 'colors' | 'drawing'>) {
+export function TemplatePreview({ template, colors, drawing }: Pick<ManifestCardProps, 'template' | 'colors' | 'drawing'>) {
     if (template.preview) {
         return (
             <div className="h-32 overflow-hidden" style={{ borderBottom: '1px solid var(--vora-border-subtle)' }}>

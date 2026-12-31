@@ -11,6 +11,8 @@ import type { DiscoveryRowConfig } from '../../../api/Discovery/discoveryService
 import { aiFields, OPENAI_DEFAULTS } from '../../../components/Admin/Ai/aiTestFields';
 import type { EmailSettings } from '../../../api/System/emailAdminService';
 import type { RemoteAccessStatus, UpdateRemoteAccessRequest } from '../../../api/System/remoteAccessService';
+import type { AdminTemplateVM } from '../../../api/System/clientTemplateService';
+import type { RequestApprovalSettings } from '../../../api/Discovery/requestApprovalService';
 import type { BackupSettingsVM } from '../../../api/System/backupsService';
 
 const mocks = vi.hoisted(() => ({
@@ -36,6 +38,15 @@ const mocks = vi.hoisted(() => ({
     updateBackupSettings: vi.fn(),
     getAiStatus: vi.fn(),
     listAiModels: vi.fn(),
+    getRequestServers: vi.fn(),
+    getApproval: vi.fn(),
+    saveApproval: vi.fn(),
+    getAccessTemplates: vi.fn(),
+    getClientTemplates: vi.fn(),
+    getDefaultTemplate: vi.fn(),
+    setDefaultTemplate: vi.fn(),
+    getPlaylists: vi.fn(),
+    getCatalog: vi.fn(),
     confirm: vi.fn(),
 }));
 
@@ -62,20 +73,32 @@ vi.mock('../../../api/System/featureFlagsService', async importOriginal => ({
 }));
 vi.mock('../../../api/System/pluginAdminService', () => ({ pluginAdminService: { getPlugins: mocks.getPlugins } }));
 vi.mock('../../../api/Discovery/discoveryService', () => ({ discoveryService: { getAdminConfigs: mocks.getAdminConfigs, updateAdminConfigs: mocks.updateAdminConfigs } }));
-vi.mock('../../../api/Discovery/requestAdminService', () => ({ requestAdminService: { getServers: () => Promise.resolve([]), getProviderOptions: () => Promise.resolve([]), saveServer: () => Promise.resolve() } }));
+vi.mock('../../../api/Discovery/requestAdminService', () => ({ requestAdminService: { getServers: mocks.getRequestServers, getProviderOptions: () => Promise.resolve([]), saveServer: () => Promise.resolve() } }));
+vi.mock('../../../api/Discovery/requestApprovalService', () => ({ requestApprovalService: { getSettings: mocks.getApproval, saveSettings: mocks.saveApproval } }));
+vi.mock('../../../api/Users/accessTemplateService', () => ({ accessTemplateService: { list: mocks.getAccessTemplates } }));
+vi.mock('../../../api/System/clientTemplateService', () => ({ clientTemplateService: { getAdminTemplates: mocks.getClientTemplates, getDefault: mocks.getDefaultTemplate, setDefault: mocks.setDefaultTemplate } }));
+vi.mock('../../../api/Iptv/iptvAdminService', () => ({ iptvAdminService: { getPlaylists: mocks.getPlaylists } }));
+vi.mock('../../../api/Iptv/iptvEpgAdminService', () => ({ iptvEpgAdminService: { getSources: () => Promise.resolve([]) } }));
+vi.mock('../../../api/Podcasts/podcastService', () => ({ podcastService: { getCatalog: mocks.getCatalog } }));
 vi.mock('../../../dialogs', () => ({ useDialog: () => ({ confirm: mocks.confirm, alert: () => Promise.resolve(), prompt: () => Promise.resolve(null) }) }));
 
 const guide = (overrides: Partial<SetupGuideVM> = {}): SetupGuideVM => ({
-    status: 'InProgress', step: 'welcome', moviesAndShows: true, music: true, liveTv: false, internetRadio: false, podcasts: false, ...overrides,
+    status: 'InProgress', step: 'welcome', moviesAndShows: true, music: true, liveTv: false, internetRadio: false, podcasts: false, homeVideos: false, ...overrides,
 });
 
-const settings = { serverName: 'Vora QA', metadataLanguage: 'eng', scheduleTimeZone: '', streamingProfile: 1, useHardwareAcceleration: true, useHardwareEncoding: true, hardwareAccelerationType: 'Auto', hardwareTranscodingDevice: 'Auto', runDetections: 0, detectionScheduleTime: '03:00', analyzeUseHardwareDecode: true, videoThumbnailGeneration: 0, videoThumbnailScheduleTime: '04:00', videoThumbnailUseHardwareDecode: true, enableAiMusicPlaylists: false, registrationMode: 2, preExtractSubtitlesOnScan: true } as ServerSettings;
+const settings = { serverName: 'Vora QA', metadataLanguage: 'eng', scheduleTimeZone: '', streamingProfile: 1, useHardwareAcceleration: true, useHardwareEncoding: true, hardwareAccelerationType: 'Auto', hardwareTranscodingDevice: 'Auto', runDetections: 0, detectionScheduleTime: '03:00', analyzeUseHardwareDecode: true, videoThumbnailGeneration: 0, videoThumbnailScheduleTime: '04:00', videoThumbnailUseHardwareDecode: true, enableAiMusicPlaylists: false, registrationMode: 2, preExtractSubtitlesOnScan: true, enableNightlyScan: false, nightlyScanTime: '02:00', internetUploadSpeedMbps: 0, maxRemoteStreamBitrateMbps: 0 } as ServerSettings;
 
 const email: EmailSettings = { emailEnabled: false, smtpHost: null, smtpPort: 587, smtpUseStartTls: true, smtpUseImplicitSsl: false, smtpUsername: null, smtpPasswordIsSet: false, smtpFromAddress: null, smtpFromDisplayName: null, emailPublicBaseUrl: null };
 
 const remote: RemoteAccessStatus = { isEnabled: false, upnpSupported: false, localIp: '192.168.1.20', localPort: 8080, publicIp: '203.0.113.5', publicPort: 32080, manuallySpecifyPort: false, externalUrl: null, reachable: false, accessUrl: '', errorMessage: '' };
 
 const backups: BackupSettingsVM = { autoBackupEnabled: false, cadence: 'Daily', hour: 3, minute: 0, dayOfWeek: 'Sunday', dayOfMonth: 1, maxToKeep: 10, effectiveDirectory: '/app/data/backups', availableSections: [] };
+
+const approval = { mode: 'Manual', rules: {}, defaultMode: 'Manual', recommendedMode: 'Conditional', recommended: {}, recommendedReasons: {}, seriesTypes: [], genres: [], statuses: [] } as unknown as RequestApprovalSettings;
+
+const template = (id: string, name: string, sharing = { everyone: false, accountIds: [], profileIds: [] }): AdminTemplateVM => ({
+    template: { id, name, version: '1', isBuiltIn: id.startsWith('vora-') }, canEdit: false, sharing, warnings: [], manifest: null,
+});
 
 const plugin = (id: string, requiresConfiguration = true): PluginVM => ({
     id, name: id, version: '1', description: '', isSystemPlugin: true, type: 'Metadata', hasSettings: true, isAiPlugin: false, isEnabled: true, requiresConfiguration, supportsConnectionTest: true,
@@ -117,6 +140,15 @@ describe('SetupGuidePage', () => {
         mocks.getBackupSettings.mockResolvedValue({ ...backups });
         mocks.updateBackupSettings.mockImplementation((saved: BackupSettingsVM) => Promise.resolve(saved));
         mocks.getAiStatus.mockResolvedValue({ configured: false, embeddings: false, isOpenAi: true, host: 'api.openai.com' });
+        mocks.getRequestServers.mockResolvedValue([]);
+        mocks.getApproval.mockResolvedValue(approval);
+        mocks.saveApproval.mockImplementation((mode: string) => Promise.resolve({ ...approval, mode }));
+        mocks.getAccessTemplates.mockResolvedValue([]);
+        mocks.getClientTemplates.mockResolvedValue([template('vora-cinema', 'Vora Cinema'), template('vora-aurora', 'Vora Aurora'), template('mine', 'Only mine')]);
+        mocks.getDefaultTemplate.mockResolvedValue('vora-cinema');
+        mocks.setDefaultTemplate.mockResolvedValue(undefined);
+        mocks.getPlaylists.mockResolvedValue([]);
+        mocks.getCatalog.mockResolvedValue([]);
         mocks.listAiModels.mockResolvedValue({ chatModels: [], embeddingModels: [], error: null });
     });
 
@@ -184,7 +216,7 @@ describe('SetupGuidePage', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Save and continue →' }));
         await waitFor(() => expect(mocks.updateFeatureFlags).toHaveBeenCalledWith(expect.objectContaining<Partial<FeatureFlagsVM>>({ liveTvEnabled: true }), undefined));
-        expect(mocks.saveGuide).toHaveBeenLastCalledWith(expect.objectContaining({ liveTv: true, music: false, step: 'remote' }), undefined);
+        expect(mocks.saveGuide).toHaveBeenLastCalledWith(expect.objectContaining({ liveTv: true, music: false, step: 'scanning' }), undefined);
     });
 
     it('saves a key that was typed but not saved when the admin moves on', async () => {
@@ -517,6 +549,114 @@ describe('SetupGuidePage', () => {
 
         await waitFor(() => expect(mocks.getAiStatus).toHaveBeenCalledWith(undefined));
         expect(mocks.getPluginSettings).not.toHaveBeenCalledWith('openai_recommendations', undefined);
+    });
+
+    const doneRow = (title: string) => screen.getByText(title, { selector: 'li > b' }).closest('li');
+    const railStep = (name: RegExp) => screen.getByRole('button', { name });
+
+    it('says what is really set up on the last step', async () => {
+        mocks.getGuide.mockResolvedValue(guide({ step: 'done', liveTv: true, podcasts: true }));
+        mocks.getFeatureFlags.mockResolvedValue({ ...DEFAULT_FEATURE_FLAGS, liveTvEnabled: true, podcasts: true });
+        mocks.getPlugins.mockResolvedValue([plugin('mdblist_collection_sync', false)]);
+        mocks.getCatalog.mockResolvedValue([{ showId: 'p1' }]);
+        mocks.getRequestServers.mockResolvedValue([{ id: 'r1', isEnabled: true }]);
+        renderGuide();
+
+        await screen.findByRole('heading', { name: 'The groundwork is set' });
+        await waitFor(() => expect(doneRow('Podcasts')).toHaveTextContent('Set up'));
+        expect(doneRow('Requests')).toHaveTextContent('Set up');
+        expect(doneRow('Live TV')).toHaveTextContent('No channels yet');
+        expect(doneRow('Ratings')).toHaveTextContent('Set up');
+        expect(doneRow('Metadata')).toHaveTextContent('Skipped');
+        expect(doneRow('New files')).toHaveTextContent('No nightly scan');
+        expect(doneRow('Sign-in')).toHaveTextContent('Passwords only');
+        expect(screen.getByRole('link', { name: 'account settings' })).toHaveAttribute('href', '/account');
+        expect(screen.getByRole('link', { name: 'Restore it' })).toHaveAttribute('href', '/admin/backups');
+    });
+
+    it('ticks only the steps that are set up', async () => {
+        mocks.getGuide.mockResolvedValue(guide({ step: 'metadata' }));
+        renderGuide();
+
+        await screen.findByRole('heading', { name: 'Metadata' });
+        expect(railStep(/^Your server/)).toHaveAccessibleName('Your server (set up)');
+        expect(railStep(/^Sign-ups/)).toHaveAccessibleName('Sign-ups (set up)');
+        expect(railStep(/^Remote access/)).toHaveAccessibleName('Remote access (not set up)');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Skip this step' }));
+        await screen.findByRole('heading', { name: 'Artwork' });
+        expect(railStep(/^Metadata/)).toHaveAccessibleName('Metadata (not set up)');
+    });
+
+    it('does not call remote access set up while nobody can reach the server from outside', async () => {
+        mocks.getGuide.mockResolvedValue(guide({ step: 'done' }));
+        mocks.getRemoteStatus.mockResolvedValue({ ...remote, isEnabled: true });
+        renderGuide();
+
+        await screen.findByRole('heading', { name: 'The groundwork is set' });
+        expect(doneRow('Remote access')).toHaveTextContent('Home only');
+    });
+
+    it('turns on the nightly scan', async () => {
+        mocks.getGuide.mockResolvedValue(guide({ step: 'scanning' }));
+        renderGuide();
+
+        fireEvent.click(await screen.findByRole('switch', { name: 'Scan every library once a night' }));
+        fireEvent.change(screen.getByLabelText('Every night at'), { target: { value: '04:15' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save and continue →' }));
+
+        await waitFor(() => expect(mocks.updateServerSettings).toHaveBeenCalledWith(expect.objectContaining({ enableNightlyScan: true, nightlyScanTime: '04:15' }), undefined));
+    });
+
+    it('sets the look every app starts with, from templates everyone can use', async () => {
+        mocks.getGuide.mockResolvedValue(guide({ step: 'look' }));
+        renderGuide();
+
+        expect(await screen.findByRole('radio', { name: /Vora Cinema/ })).toBeChecked();
+        expect(screen.queryByRole('radio', { name: /Only mine/ })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('radio', { name: /Vora Aurora/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Save and continue →' }));
+
+        await waitFor(() => expect(mocks.setDefaultTemplate).toHaveBeenCalledWith('vora-aurora', undefined));
+        expect(await screen.findByRole('heading', { name: 'Remote access' })).toBeInTheDocument();
+    });
+
+    it('asks for the internet speed only when the server is used away from home', async () => {
+        mocks.getGuide.mockResolvedValue(guide({ step: 'remote' }));
+        renderGuide();
+
+        await screen.findByRole('radio', { name: /Only at home/ });
+        expect(screen.queryByLabelText('Upload speed (Mbps)')).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('radio', { name: /Open a port on my router/ }));
+        fireEvent.change(screen.getByLabelText('Upload speed (Mbps)'), { target: { value: '40' } });
+        fireEvent.change(screen.getByLabelText('Most each stream may use'), { target: { value: '8' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Save and continue →' }));
+
+        await waitFor(() => expect(mocks.updateServerSettings).toHaveBeenCalledWith(expect.objectContaining({ internetUploadSpeedMbps: 40, maxRemoteStreamBitrateMbps: 8 }), undefined));
+    });
+
+    it('says what new accounts can use', async () => {
+        mocks.getGuide.mockResolvedValue(guide({ step: 'signup' }));
+        renderGuide();
+        expect(await screen.findByText(/^New accounts get every library, Discover/)).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Open access templates' })).toHaveAttribute('href', '/admin/users/templates');
+    });
+
+    it('saves how requests are approved', async () => {
+        mocks.getGuide.mockResolvedValue(guide({ step: 'requests' }));
+        renderGuide();
+
+        fireEvent.click(await screen.findByRole('radio', { name: /^Conditional/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Save and continue →' }));
+
+        await waitFor(() => expect(mocks.saveApproval).toHaveBeenCalledWith('Conditional', {}, undefined));
+    });
+
+    it('offers the Fanart.tv key on a music-only server', async () => {
+        mocks.getGuide.mockResolvedValue(guide({ step: 'lastfm', moviesAndShows: false }));
+        renderGuide();
+
+        expect(await screen.findByLabelText('fanart_artwork key')).toBeInTheDocument();
     });
 
     it('remembers this session so the pop-up does not follow the admin out of the guide', async () => {

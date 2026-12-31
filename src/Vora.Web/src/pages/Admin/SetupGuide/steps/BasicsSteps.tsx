@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { resolveAdminPath } from '../../../../components/Admin/Shell/adminNavData';
 import { METADATA_LANGUAGES, SCHEDULE_TIME_ZONES, browserTimeZone } from '../../../../utils/serverSettingOptions';
 import HardwareAccelerationPicker from '../../../../components/Admin/Settings/HardwareAccelerationPicker';
 import { deviceLabel } from '../../../../components/Admin/Settings/hardwareAccelerationText';
 import { useWindowsInstall } from '../../../../hooks/useWindowsInstall';
 import type { SetupStepProps } from '../setupContext';
 import type { SetupContent } from '../setupSteps';
-import { FieldLabel, Hint, RecommendedBadge, SetupCard, StatusMessage, StepHeading } from '../SetupParts';
+import { FieldLabel, Hint, RecommendedBadge, SetupCard, StatusMessage, StepHeading, textLinkClass } from '../SetupParts';
 import ChoiceCard from '../../../../components/Admin/Primitives/ChoiceCard';
 import SwitchRow from '../../../../components/Admin/Primitives/SwitchRow';
 import Button from '../../../../components/Client/Primitives/Button';
@@ -13,11 +15,12 @@ import { SelectField, TextField } from '../../../../components/Client/Primitives
 
 const check = (size: number) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>;
 
-export function WelcomeStep({ settings }: SetupStepProps) {
+export function WelcomeStep({ settings, serverId }: SetupStepProps) {
     const plan: [string, string][] = [
         ['Your server', 'Name, language and time zone'],
         ['Playback', 'How Vora converts video for each device'],
-        ["What you'll add", 'Movies, shows, music, Live TV, radio and podcasts'],
+        ["What you'll add", 'Movies, shows, music, home videos, Live TV, radio and podcasts'],
+        ['New files and look', 'When Vora checks your folders, and how the apps look'],
         ['Access', 'Reaching Vora from outside, who can sign up, and email'],
         ['Plugins', 'The services that fetch posters, details and ratings'],
         ['Extras', 'Requests, subtitles, lyrics, AI and backups'],
@@ -33,6 +36,10 @@ export function WelcomeStep({ settings }: SetupStepProps) {
                 <p className="flex items-center gap-2 text-[13px] text-[var(--vora-text-secondary)]">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
                     About 15 minutes. You can leave and come back; your progress is saved.
+                </p>
+                <p className="text-[13px] text-[var(--vora-text-secondary)]">
+                    Already have a backup from another Vora server?{' '}
+                    <Link to={resolveAdminPath('/admin/backups', serverId)} className={textLinkClass}>Restore it instead</Link>
                 </p>
             </div>
             <ul className="grid gap-2">
@@ -152,6 +159,7 @@ export function PlaybackStep({ serverId, settings, onSettings, hardware }: Setup
 const CONTENT: { key: keyof SetupContent; title: string; description: string; icon: ReactNode }[] = [
     { key: 'moviesAndShows', title: 'Movies & TV shows', description: 'Posters, details, ratings, Skip Intro and requests.', icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" /></svg> },
     { key: 'music', title: 'Music', description: 'Popularity, artist bios, lyrics and AI playlists.', icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg> },
+    { key: 'homeVideos', title: 'Home videos', description: 'Your own recordings, dated from their file names. Nothing is looked up online.', icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2" /><path d="M15 11l7-4v10l-7-4" /></svg> },
     { key: 'liveTv', title: 'Live TV', description: 'Watch channels from an IPTV provider or an HDHomeRun tuner, with a TV guide.', icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2" /><path d="M8 2l4 4 4-4" /></svg> },
     { key: 'internetRadio', title: 'Internet radio', description: 'Stream radio stations from around the world.', icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="2" /><path d="M8.5 8.5a5 5 0 000 7M15.5 8.5a5 5 0 010 7M5.6 5.6a9 9 0 000 12.8M18.4 5.6a9 9 0 010 12.8" /></svg> },
     { key: 'podcasts', title: 'Podcasts', description: 'A catalog of shows your users can subscribe to.', icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0014 0M12 18v3" /></svg> },

@@ -32,6 +32,7 @@ public class SetupGuideSettingsTests
         guide.LiveTv.Should().BeFalse();
         guide.InternetRadio.Should().BeFalse();
         guide.Podcasts.Should().BeFalse();
+        guide.HomeVideos.Should().BeFalse();
     }
 
     [Fact]
@@ -43,14 +44,16 @@ public class SetupGuideSettingsTests
             Step = " artwork ",
             MoviesAndShows = true,
             LiveTv = true,
-            Podcasts = true
+            Podcasts = true,
+            HomeVideos = true
         });
 
         _settings.SetupGuideStatus.Should().Be(SetupGuideStatus.InProgress);
         _settings.SetupGuideStep.Should().Be("artwork");
-        _settings.SetupGuideContent.Should().Be(SetupGuideContent.MoviesAndShows | SetupGuideContent.LiveTv | SetupGuideContent.Podcasts);
+        _settings.SetupGuideContent.Should().Be(SetupGuideContent.MoviesAndShows | SetupGuideContent.LiveTv | SetupGuideContent.Podcasts | SetupGuideContent.HomeVideos);
         saved.Music.Should().BeFalse();
         saved.LiveTv.Should().BeTrue();
+        saved.HomeVideos.Should().BeTrue();
         await _repo.Received(1).SaveChangesAsync();
     }
 

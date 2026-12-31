@@ -14,7 +14,10 @@ import { SetupSaverContext, StepValidationError, type RegisterStepSaver, type St
 import type { SetupStepProps } from './setupContext';
 import { EMAIL_INVITATION_MODE, SKIPPABLE_STEPS, buildSetupSteps, isSetupStepId, nearestStep, type SetupContent, type SetupStepId } from './setupSteps';
 import { StatusMessage } from './SetupParts';
+import { useSetupStatus } from './useSetupStatus';
+import { stepOutcome } from './setupSummary';
 import { ContentStep, PlaybackStep, ServerStep, WelcomeStep } from './steps/BasicsSteps';
+import { AppLookStep, NewFilesStep } from './steps/LibraryAndLookSteps';
 import { ArtworkStep, DetectionStep, DiscoverStep, MetadataStep, RatingsStep, RequestsStep, SubtitlesStep, ThumbnailsStep } from './steps/VideoSteps';
 import { LiveTvStep, PodcastsStep, RadioStep } from './steps/LiveSteps';
 import { AiStep, DoneStep, LastFmStep, LyricsStep } from './steps/MusicAndFinishSteps';
@@ -24,6 +27,7 @@ import Button from '../../../components/Client/Primitives/Button';
 
 const STEP_COMPONENTS: Record<SetupStepId, ComponentType<SetupStepProps>> = {
     welcome: WelcomeStep, server: ServerStep, playback: PlaybackStep, content: ContentStep,
+    scanning: NewFilesStep, look: AppLookStep,
     remote: RemoteAccessStep, signup: SignUpStep, signin: SignInStep, email: EmailStep,
     metadata: MetadataStep, artwork: ArtworkStep, ratings: RatingsStep, detection: DetectionStep, thumbnails: ThumbnailsStep,
     requests: RequestsStep, subtitles: SubtitlesStep, discover: DiscoverStep,
@@ -34,7 +38,7 @@ const STEP_COMPONENTS: Record<SetupStepId, ComponentType<SetupStepProps>> = {
 const byOrder = (rows: DiscoveryRowConfig[]) => [...rows].sort((a, b) => a.orderIndex - b.orderIndex);
 
 const contentOf = (guide: SetupGuideVM): SetupContent => ({
-    moviesAndShows: guide.moviesAndShows, music: guide.music, liveTv: guide.liveTv, internetRadio: guide.internetRadio, podcasts: guide.podcasts,
+    moviesAndShows: guide.moviesAndShows, music: guide.music, liveTv: guide.liveTv, internetRadio: guide.internetRadio, podcasts: guide.podcasts, homeVideos: guide.homeVideos,
 });
 
 export default function SetupGuidePage() {
@@ -56,6 +60,7 @@ export default function SetupGuidePage() {
     const [error, setError] = useState<string | null>(null);
     const [loadFailed, setLoadFailed] = useState(false);
     const [railOpen, setRailOpen] = useState(false);
+    const { status, refreshAfter } = useSetupStatus(serverId);
 
     const dirty = useRef({ settings: false, features: false, discover: false });
     const savers = useRef(new Set<StepSaver>());
@@ -105,7 +110,7 @@ export default function SetupGuidePage() {
         return () => { cancelled = true; };
     }, [serverId]);
 
-    const content = useMemo<SetupContent>(() => guide ? contentOf(guide) : { moviesAndShows: true, music: true, liveTv: false, internetRadio: false, podcasts: false }, [guide]);
+    const content = useMemo<SetupContent>(() => guide ? contentOf(guide) : { moviesAndShows: true, music: true, liveTv: false, internetRadio: false, podcasts: false, homeVideos: false }, [guide]);
     const emailStep = emailWanted || settings?.registrationMode === EMAIL_INVITATION_MODE;
     const steps = useMemo(() => buildSetupSteps(content, { discover: discoverRows.length > 0, email: emailStep }), [content, discoverRows.length, emailStep]);
     const index = Math.max(0, steps.findIndex(s => s.id === stepId));
@@ -170,6 +175,7 @@ export default function SetupGuidePage() {
         try {
             if (save) await saveAll();
             await persist({ step: target, status: finished ? guide?.status : 'InProgress' });
+            refreshAfter(stepId, target);
             setStepId(target);
             setRailOpen(false);
             setReached(r => Math.max(r, steps.findIndex(s => s.id === target)));
@@ -266,7 +272,8 @@ export default function SetupGuidePage() {
                                 {group.name && <div className="px-2.5 pt-2 pb-1 text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--vora-text-muted)]">{group.name}</div>}
                                 {group.steps.map(s => {
                                     const isCurrent = s.id === current.id;
-                                    const done = !isCurrent && s.index <= reached;
+                                    const visited = !isCurrent && s.index <= reached;
+                                    const done = visited && stepOutcome(s.id, { settings, features, plugins, status }).state === 'set';
                                     return (
                                         <button
                                             key={s.id}
@@ -283,8 +290,10 @@ export default function SetupGuidePage() {
                                                 : done ? 'border-transparent bg-[var(--vora-success-soft)] text-[var(--vora-success-text)]' : 'border-[var(--vora-border-strong)]'}`}>
                                                 {isCurrent && <span className="h-1.5 w-1.5 rounded-full bg-[var(--vora-accent-500)]" />}
                                                 {done && <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>}
+                                                {visited && !done && <span className="h-0.5 w-2 rounded-full bg-[var(--vora-text-muted)]" />}
                                             </span>
                                             {s.title}
+                                            {' '}{visited && <span className="sr-only">{done ? '(set up)' : '(not set up)'}</span>}
                                         </button>
                                     );
                                 })}
@@ -302,6 +311,8 @@ export default function SetupGuidePage() {
                             features={features}
                             onFeatures={onFeatures}
                             content={content}
+                            steps={steps}
+                            status={status}
                             onContent={onContent}
                             plugins={plugins}
                             onPluginsChanged={onPluginsChanged}
