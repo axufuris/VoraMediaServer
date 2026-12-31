@@ -89,6 +89,24 @@ afterEach(() => {
     clearApiClientCache();
 });
 
+describe('HomePage loading', () => {
+    it('asks for the saved arrangement without waiting for the row list', async () => {
+        mocks.getActiveLists.mockReturnValue(new Promise(() => {}));
+        render(page(sidebar([library('movies', true)])));
+
+        await waitFor(() => expect(mocks.getHomeLayout).toHaveBeenCalledWith('profile-1', 'device-1', 'home'));
+    });
+
+    it('still shows its rows when the saved arrangement cannot be read', async () => {
+        const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+        mocks.getHomeLayout.mockRejectedValue(new Error('offline'));
+        render(page(sidebar([library('movies', true)])));
+
+        expect(await screen.findByText('Heat')).toBeTruthy();
+        logged.mockRestore();
+    });
+});
+
 describe('HomePage and the libraries unpinned from the sidebar', () => {
     it('waits for the sidebar, then asks for each row without the unpinned libraries', async () => {
         const items = [library('movies', true), library('test-movies', false), library('test-shows', false)];

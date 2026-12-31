@@ -214,20 +214,22 @@ export default function MainLayout() {
                 }
             });
 
-            const results = await Promise.all(serverPromises);
-            const allLibraries = results.flat();
-
             const deviceId = localStorage.getItem('device_id') || 'unknown';
             const prefsKey = `nav_prefs_global_${deviceId}`;
 
-            let savedPrefsJson: string | null = null;
-            if (activeProfileId && deviceId !== 'unknown') {
+            const fetchPrefs = async (): Promise<string | null> => {
+                if (!activeProfileId || deviceId === 'unknown') return null;
                 try {
-                    savedPrefsJson = await profileDeviceSettingsService.getNavPrefs(activeProfileId, deviceId, serverId);
+                    return await profileDeviceSettingsService.getNavPrefs(activeProfileId, deviceId, serverId);
                 } catch (e) {
                     console.error("Failed to fetch nav prefs from DB", e);
+                    return null;
                 }
-            }
+            };
+
+            const [results, fetchedPrefsJson] = await Promise.all([Promise.all(serverPromises), fetchPrefs()]);
+            const allLibraries = results.flat();
+            let savedPrefsJson = fetchedPrefsJson;
 
             if (!savedPrefsJson) {
                 savedPrefsJson = localStorage.getItem(prefsKey);

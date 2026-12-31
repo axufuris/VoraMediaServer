@@ -68,13 +68,26 @@ const toRequest = (flags: FeatureFlagsVM): UpdateFeatureFlagsRequest => ({
     podcasts: flags.podcasts,
 });
 
+// The layout, the page and the player each ask as the app opens, so callers
+// share a request that is still on its way.
+const onTheirWay = new Map<string | undefined, Promise<FeatureFlagsVM>>();
+
 export const featureFlagsService = {
-    getFeatureFlags: async (serverId?: string): Promise<FeatureFlagsVM> => {
-        const response = await apiClient.get<FeatureFlagsVM>('/server/features', { serverId });
-        return response.data;
+    getFeatureFlags: (serverId?: string): Promise<FeatureFlagsVM> => {
+        const pending = onTheirWay.get(serverId);
+        if (pending) return pending;
+        const request = apiClient.get<FeatureFlagsVM>('/server/features', { serverId })
+            .then(response => response.data)
+            .finally(() => {
+                if (onTheirWay.get(serverId) === request) onTheirWay.delete(serverId);
+            });
+        onTheirWay.set(serverId, request);
+        return request;
     },
 
     updateFeatureFlags: async (flags: FeatureFlagsVM, serverId?: string): Promise<void> => {
         await apiClient.put('/settings/features', toRequest(flags), { serverId });
+        // An answer asked for before the save would bring the old switches back.
+        onTheirWay.clear();
     }
 };

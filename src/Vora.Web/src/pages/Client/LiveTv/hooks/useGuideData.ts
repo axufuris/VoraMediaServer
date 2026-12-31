@@ -116,6 +116,10 @@ export function useGuideData(serverId: string | undefined, timelineStart: Date, 
                 const deviceId = readDeviceId();
                 const cacheKey = StorageKeys.iptvPrefs(activeProfileId, deviceId);
 
+                const sessionsRead = dvrService.getRecordingSessions(activeProfileId, serverId)
+                    .then(setRecordingSessions)
+                    .catch(console.error);
+
                 const [allProviders, serverPrefs] = await Promise.all([
                     iptvClientService.getPlaylists(userId, activeProfileId, serverId),
                     profileDeviceSettingsService.getIptvPrefs(activeProfileId, deviceId, serverId).catch(() => null),
@@ -141,11 +145,7 @@ export function useGuideData(serverId: string | undefined, timelineStart: Date, 
                 for (const [key, value] of Object.entries(guide)) normalizedGuide[key.toLowerCase()] = value;
                 setGuideData(normalizedGuide);
 
-                try {
-                    const sessions = await dvrService.getRecordingSessions(activeProfileId, serverId);
-                    setRecordingSessions(sessions);
-                } catch (e) { console.error(e); }
-
+                await sessionsRead;
             } catch (error) {
                 console.error("Failed to load Live TV Guide", error);
             } finally {

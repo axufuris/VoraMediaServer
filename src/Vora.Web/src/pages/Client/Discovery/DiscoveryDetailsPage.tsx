@@ -51,15 +51,17 @@ export default function DiscoveryDetailsPage() {
 
         const loadData = async () => {
             try {
-                const item = await discoveryService.getItemDetails(providerId, type, externalId, serverId);
-                setDetails(item);
-
-                if (activeProfileId) {
-                    const watchStatus = await watchlistService.check({ externalId, providerId }, serverId);
-                    setInWatchlist(watchStatus);
-                    const status = await discoveryService.getRequestStatus(externalId, type, serverId);
-                    setRequestStatus(status);
-                }
+                const [item, watched, status] = await Promise.allSettled([
+                    discoveryService.getItemDetails(providerId, type, externalId, serverId),
+                    activeProfileId ? watchlistService.check({ externalId, providerId }, serverId) : Promise.resolve(false),
+                    activeProfileId ? discoveryService.getRequestStatus(externalId, type, serverId) : Promise.resolve(null),
+                ]);
+                if (item.status === 'rejected') throw item.reason;
+                setDetails(item.value);
+                if (watched.status === 'fulfilled') setInWatchlist(watched.value);
+                else console.error("Failed to check the watchlist", watched.reason);
+                if (status.status === 'fulfilled') setRequestStatus(status.value);
+                else console.error("Failed to load the request status", status.reason);
             } catch (error) {
                 console.error("Failed to load discovery details", error);
             } finally {
