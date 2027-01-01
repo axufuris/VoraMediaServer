@@ -1017,6 +1017,8 @@ public static class ServiceRegistrationExtensions
             Vora.Plugins.Providers.Audnexus.AudnexusBookProvider.HttpClientName,
             Vora.Plugins.Providers.Metron.MetronComicProvider.HttpClientName,
             Vora.Plugins.Providers.ComicVine.ComicVineComicProvider.HttpClientName,
+            Vora.Plugins.Providers.LibriVox.LibriVoxDiscoveryProvider.HttpClientName,
+            Vora.Plugins.Providers.AniList.AniListDiscoveryProvider.HttpClientName,
         })
         {
             services.AddHttpClient(catalogue, client =>

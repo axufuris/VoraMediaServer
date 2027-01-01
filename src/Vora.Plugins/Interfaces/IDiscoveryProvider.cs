@@ -4,6 +4,8 @@ namespace Vora.Plugins.Interfaces;
 
 public interface IDiscoveryProvider : IVoraPlugin
 {
+    IReadOnlyList<string> Sections => [DiscoverySections.Screen];
+
     // False until the admin has entered whatever the source needs, the same
     // contract ISubtitleSearchProvider carries. FeatureFlagsVM.Discover is
     // derived from it, and the clients hide the Discover nav entry when nothing
@@ -21,6 +23,9 @@ public interface IDiscoveryProvider : IVoraPlugin
     Task<DiscoveryActorDto?> GetActorDetailsAsync(string externalId, CancellationToken cancellationToken = default);
 
     Task<IEnumerable<DiscoveryItemDto>> SearchAsync(string query, CancellationToken cancellationToken = default);
+
+    Task<IEnumerable<DiscoveryItemDto>> GetByAuthorAsync(string author, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IEnumerable<DiscoveryItemDto>>([]);
 
     Task<SeriesFactsDto?> GetSeriesFactsAsync(string externalId, CancellationToken cancellationToken = default) =>
         Task.FromResult<SeriesFactsDto?>(null);
