@@ -26,13 +26,15 @@ describe('ReaderRecapPanel', () => {
         mocks.get.mockResolvedValue(recap({ isAvailable: false }));
         render(<Panel />);
         await settle();
+        await settle();
         expect(screen.getByText('Nothing')).toBeInTheDocument();
     });
 
     it('says what is sent before the profile turns recaps on, then writes one', async () => {
-        mocks.get.mockResolvedValueOnce(recap({ isOn: false })).mockResolvedValue(written);
+        mocks.get.mockResolvedValue(recap({ isOn: false }));
         mocks.make.mockResolvedValue(recap({ state: 'Making', done: 0.5 }));
         render(<Panel />);
+        await settle();
         await settle();
         expect(screen.getByText(/sends the text you have read in a book to OpenAI/)).toBeInTheDocument();
         expect(mocks.setOn).not.toHaveBeenCalled();
@@ -42,6 +44,7 @@ describe('ReaderRecapPanel', () => {
         expect(mocks.setOn).toHaveBeenCalledWith(true, undefined);
         expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
 
+        mocks.get.mockResolvedValue(written);
         await settle(2000);
         expect(screen.getByText('The lamp went out.')).toBeInTheDocument();
         expect(screen.getByText('Mara')).toBeInTheDocument();
@@ -50,9 +53,11 @@ describe('ReaderRecapPanel', () => {
     });
 
     it('offers a new recap after reading on', async () => {
-        mocks.get.mockResolvedValue({ ...written, hasReadOn: true });
-        mocks.make.mockResolvedValue(recap({ state: 'Failed', problem: "The AI can't be reached right now." }));
+        mocks.get.mockResolvedValueOnce(written).mockResolvedValue({ ...written, hasReadOn: true });
+        const unreachable = recap({ state: 'Failed', problem: "The AI can't be reached right now." });
+        mocks.make.mockImplementation(async () => { mocks.get.mockResolvedValue(unreachable); return unreachable; });
         render(<Panel />);
+        await settle();
         await settle();
         fireEvent.click(screen.getByRole('button', { name: 'Bring it up to date' }));
         await settle();
@@ -61,8 +66,10 @@ describe('ReaderRecapPanel', () => {
     });
 
     it('turns recaps off again', async () => {
-        mocks.get.mockResolvedValueOnce(written).mockResolvedValue(recap({ isOn: false }));
+        mocks.get.mockResolvedValue(written);
+        mocks.setOn.mockImplementation(async () => { mocks.get.mockResolvedValue(recap({ isOn: false })); });
         render(<Panel />);
+        await settle();
         await settle();
         fireEvent.click(screen.getByRole('button', { name: 'Turn recaps off' }));
         await settle();
