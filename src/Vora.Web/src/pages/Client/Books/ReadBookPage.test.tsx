@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../../api/Books/bookService', () => ({
     bookService: { getBook: mocks.getBook, getEbookAddress: mocks.getEbookAddress, savePlace: mocks.savePlace, savePlaceWhileLeaving: mocks.savePlaceWhileLeaving, getState: mocks.getState },
 }));
+vi.mock('../../../api/Books/recapService', () => ({ recapService: { get: vi.fn(() => new Promise(() => undefined)) } }));
 vi.mock('../../../api/Books/annotationService', () => ({ annotationService: { list: vi.fn(async () => []) } }));
 const dialog = { confirm: mocks.confirm, alert: vi.fn() };
 vi.mock('../../../dialogs', () => ({ useDialog: () => dialog }));
