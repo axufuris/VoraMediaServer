@@ -102,6 +102,7 @@ export interface ServerSettings {
     enableAiMusicPlaylists: boolean;
     enableAiPlaylistRequests: boolean;
     enableBookRecaps: boolean;
+    enableBookTranslation: boolean;
     aiPlaylistRequestsPerDay: number;
     // How much further than a request's close matches a song may be and still
     // count. Lower is stricter: shorter playlists that stay closer to what was asked.

@@ -707,6 +707,7 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Books.Recaps.IRecapJobs, Vora.Application.Books.Recaps.RecapJobs>();
         services.AddScoped<Vora.Application.Books.Recaps.IRecapWriter, Vora.Application.Books.Recaps.RecapWriter>();
         services.AddScoped<Vora.Application.Books.Recaps.IRecapManager, Vora.Application.Books.Recaps.RecapManager>();
+        services.AddScoped<Vora.Application.Books.Translation.IBookTranslator, Vora.Application.Books.Translation.BookTranslator>();
         services.AddScoped<Vora.Application.Books.IEditionManager, Vora.Application.Books.EditionManager>();
         services.AddScoped<Vora.Application.Books.Editing.IReadingEditManager, Vora.Application.Books.Editing.ReadingEditManager>();
         services.AddHttpClient(Vora.Application.ModelFiles.ModelFileStore.ClientName);
