@@ -13,7 +13,7 @@ A collection that holds only titles the app can't draw, or the viewer can't open
 
 ## What is sent
 
-- `CollectionDetailsVM` items gain the types `Book`, `ComicSeries` and `ComicIssue`, each with the same list item its own library sends (`book`, `comicSeries`, `comicIssue`), filled by `CollectionManager.AttachReadingAsync`.
+- `CollectionDetailsVM` items gain the types `Book`, `Audiobook`, `ComicSeries` and `ComicIssue`, each with the same list item its own library sends (`book`, `comicSeries`, `comicIssue`), filled by `CollectionManager.AttachReadingAsync`.
 - `GET /api/collections/holding/{mediaId}` (admins) answers which collections hold a title. The Add to collection dialog ticks those.
 - Smart rules are refused for the reading types. The create and edit dialogs don't offer them in a book or comic library.
 - Chronology sends books and comics to the model with their kind. AI Theme reads them too: tagged and nearest titles come from the same embeddings (`FindNearestReadingAsync`), beside the 150 films and shows, so a large film library never crowds the books out.
