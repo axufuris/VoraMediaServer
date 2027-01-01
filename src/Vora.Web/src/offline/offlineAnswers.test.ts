@@ -3,6 +3,7 @@ import type { Bookmark, BookDetails, BookStream } from '../api/Books/bookService
 import type { ComicPages, ComicPanel } from '../api/Comics/comicService';
 import { allowAccess, BOOK, bookInfo, fakeDownloads, OTHER, PROFILE, savedDownload, type FakeDownloads } from '../test/fakeDownloads';
 import { closeDownloads } from './downloadManager';
+import { takeLeftPlaces, writeLeftPlace } from './leftPlaces';
 import { answerOffline, turnedAround } from './offlineAnswers';
 import { chooseOfflineProfile } from './offlineMode';
 
@@ -55,6 +56,14 @@ describe('answering without the server', () => {
         await answerOffline({ method: 'DELETE', path: `/books/${BOOK}/bookmarks/${mark.id}` });
         expect(await answerOffline({ method: 'GET', path: `/books/${BOOK}/bookmarks` })).toEqual([]);
         expect(list(fake)).toEqual([]);
+    });
+
+    it('picks up the place a book was left at when the window closed', async () => {
+        writeLeftPlace(PROFILE, `/books/${BOOK}/progress`, { positionSeconds: 700, playbackSpeed: 1, secondsAgo: 30 });
+
+        expect(await answerOffline({ method: 'GET', path: `/books/${BOOK}` })).toMatchObject({ positionSeconds: 700 });
+        expect(list(fake)).toMatchObject([{ action: 'Place', positionSeconds: 700 }]);
+        expect(takeLeftPlaces(PROFILE)).toEqual([]);
     });
 
     it('answers nothing for a title that is not here, for anything else, and once locked', async () => {

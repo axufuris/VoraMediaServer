@@ -3,7 +3,8 @@ import { serverVault, type VoraServer } from '../utils/serverVault';
 import { StorageKeys, SessionKeys, decodeJwtPayload, getAccountIdFromToken, getProfileIdFromToken, type JwtPayload } from '../utils/storageKeys';
 import { defaultApiBaseUrl } from '../utils/apiBase';
 import { getDesktopBridge } from '../desktop/desktopPlayback';
-import { downloadsBridge, isOffline, offlineProfileId } from '../offline/offlineMode';
+import { forgetLeftPlace, writeLeftPlace, type LeftPlace } from '../offline/leftPlaces';
+import { downloadsBridge, isDownloadServer, isOffline, offlineProfileId } from '../offline/offlineMode';
 
 export interface VoraRequestConfig extends AxiosRequestConfig {
     serverId?: string;
@@ -180,6 +181,12 @@ async function keepUnsent(path: string, body: object, serverId?: string): Promis
     }
 }
 
+function writeDownBeforeLeaving(path: string, body: object, serverId?: string): LeftPlace | null {
+    if (!downloadsBridge() || !PLACE_PATH.test(path) || !isDownloadServer(serverId)) return null;
+    const profileId = profileIdForServer(serverId);
+    return profileId ? writeLeftPlace(profileId, path, body) : null;
+}
+
 function buildAxiosInstance(baseUrl: string, server: VoraServer | undefined): AxiosInstance {
     const instance = axios.create({
         baseURL: baseUrl,
@@ -256,9 +263,12 @@ export const createDirectClient = (baseUrl: string, token?: string): AxiosInstan
 // page is reloaded or closed, a keepalive fetch is not. Same address, token
 // and device headers as the server's client; the answer is not read.
 export function sendWhileLeaving(method: 'PUT' | 'POST', url: string, body: object, serverId?: string): void {
+    const left = writeDownBeforeLeaving(url, body, serverId);
+    const forget = () => { if (left) forgetLeftPlace(left); };
     if (isOffline()) {
         void import('../offline/offlineAnswers')
             .then(({ answerOffline }) => answerOffline({ method, path: url, body }))
+            .then(forget)
             .catch(error => console.warn('Failed to keep a place', error));
         return;
     }
@@ -274,7 +284,7 @@ export function sendWhileLeaving(method: 'PUT' | 'POST', url: string, body: obje
                 ...deviceHeaders(),
             },
             body: JSON.stringify(body),
-        }).catch(() => keepUnsent(url, body, serverId));
+        }).catch(() => keepUnsent(url, body, serverId)).then(forget);
     } catch {
         return;
     }

@@ -109,7 +109,7 @@ export default function DownloadsPage() {
                     </>
                 }
             />
-            <div className="max-w-5xl space-y-8 px-8 max-md:px-4">
+            <div className="space-y-8 px-8 max-md:px-4">
                 {notice && <NoticeBar action={<Button type="button" onClick={clearDownloadNotice}>OK</Button>}>{notice}</NoticeBar>}
                 {warning && !(offline && isBack) && <NoticeBar action={noticeButton}>{warning.text}</NoticeBar>}
                 {space && <DownloadSpaceBar space={space} />}

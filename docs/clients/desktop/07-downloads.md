@@ -1,7 +1,7 @@
 # Downloads in the Windows and Linux app
 
-A profile that may save titles can keep books, audiobooks, comics, music and videos on this
-computer and use them without the server. The pages are Vora.Web's, as everywhere in the
+A profile that may save titles can keep books, audiobooks and comics on this computer and use
+them without the server. Films, episodes and music are not built here yet. The pages are Vora.Web's, as everywhere in the
 desktop app; the shell keeps the files and hands them back. A plain browser shows none of it:
 every entry asks `downloadsBridge()` first, which is null there.
 

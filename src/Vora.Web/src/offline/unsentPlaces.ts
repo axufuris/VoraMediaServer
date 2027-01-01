@@ -1,6 +1,7 @@
 import { deviceName, profileIdForServer } from '../api/client';
 import { findDownload, getDownloads } from './downloadManager';
-import { isDownloadServer } from './offlineMode';
+import { takeLeftPlaces } from './leftPlaces';
+import { isDownloadServer, isOffline } from './offlineMode';
 import { noteProgress } from './progressList';
 
 const PLACE_PATH = /^\/(?:books|comics\/issues)\/([0-9a-f-]{36})\/progress$/i;
@@ -21,3 +22,7 @@ export async function keepUnsentPlace(path: string, body: object, serverId?: str
     await noteProgress(profileId, { id, action: 'Place', locator, progress, positionSeconds, pageIndex }, deviceName(), Date.now() - secondsAgo * 1000);
 }
 
+export async function keepLeftPlaces(profileId: string, serverId?: string): Promise<void> {
+    if (isOffline() || getDownloads().profileId !== profileId) return;
+    for (const { path, body } of takeLeftPlaces(profileId)) await keepUnsentPlace(path, body, serverId);
+}

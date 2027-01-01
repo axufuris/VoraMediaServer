@@ -5,6 +5,7 @@ import type { ComicIssueDetails, ComicIssueItem, ComicPages, ComicPanel, ComicRe
 import { deviceName } from '../api/client';
 import { chapterAt } from '../utils/bookProgress';
 import { ANNOTATIONS_TEXT, BOOKMARKS_TEXT, DETAILS_TEXT, isBookState, type DownloadedTitle, type TitleState } from './downloadInfo';
+import { takeLeftPlaces } from './leftPlaces';
 import { findDownload, getDownloads, openDownloads, rememberState } from './downloadManager';
 import { isDownloadServer, offlineProfileId, readSaved, savedFileAddress, writeSaved } from './offlineMode';
 import { changeNoted, noteProgress, type ProgressNote } from './progressList';
@@ -268,11 +269,32 @@ async function comicAnswer(asked: AskedTitle): Promise<Answer> {
 
 const TITLE_PATH = /^\/(books|comics\/issues)\/([0-9a-f-]{36})(?:\/(.*))?$/i;
 
+let settling: Promise<void> = Promise.resolve();
+
+function settleLeftPlaces(profileId: string): Promise<void> {
+    settling = settling.then(async () => {
+        for (const { path, body } of takeLeftPlaces(profileId)) {
+            try {
+                await answerTitle(profileId, { method: 'POST', path, body });
+            } catch (error) {
+                console.warn('Failed to keep the place a title was left at', error);
+            }
+        }
+    });
+    return settling;
+}
+
 export async function answerOffline(request: OfflineRequest): Promise<Answer> {
     const profileId = offlineProfileId();
-    const found = TITLE_PATH.exec(request.path);
-    if (!profileId || !found) return notHere();
+    if (!profileId) return notHere();
     await openDownloads(profileId);
+    if (request.method === 'GET') await settleLeftPlaces(profileId);
+    return answerTitle(profileId, request);
+}
+
+async function answerTitle(profileId: string, request: OfflineRequest): Promise<Answer> {
+    const found = TITLE_PATH.exec(request.path);
+    if (!found) return notHere();
     const title = findDownload(found[2]);
     if (!title || title.download.state !== 'saved' || getDownloads().isLocked) return notHere();
     const asked: AskedTitle = { profileId, title, request, rest: found[3] ?? '' };

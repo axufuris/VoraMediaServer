@@ -20,6 +20,7 @@ export const StorageKeys = {
     nowPlayingSynth: 'now_playing_synth',
     nowPlayingSynthStyle: 'now_playing_synth_style',
     nowPlayingSynthColors: 'now_playing_synth_colors',
+    leftPlaces: 'left_places',
 } as const;
 
 export const SessionKeys = {
