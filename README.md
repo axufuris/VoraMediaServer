@@ -138,6 +138,7 @@ docker run -d \
   -e StoragePaths__ComicPages=/app/data/bookcache/pages \
   -e StoragePaths__ReadAlong=/app/data/readalong \
   -e StoragePaths__Models=/app/data/models \
+  -e StoragePaths__OfflineCopies=/app/data/offlinecopies \
   -e StoragePaths__DataProtection=/app/data/dp-keys \
   -v /srv/vora/data:/app/data \
   -v /mnt/media/movies:/media/movies:ro \
@@ -196,6 +197,7 @@ Key environment variables:
   downloaded subtitles, scrub-bar thumbnails, custom client templates and
   admin themes, converted e-books, resized comic pages, read-along
   timings, speech models and voices,
+  smaller copies of films and episodes for saving offline,
   log files, backups and the keys that protect the saved SMTP password. Keep them all under
   one mounted volume so a single backup covers everything. The app's
   own folder (`/app`) is not writable, so a path must never point
@@ -275,6 +277,7 @@ services:
       StoragePaths__ComicPages: /app/data/bookcache/pages
       StoragePaths__ReadAlong: /app/data/readalong
       StoragePaths__Models: /app/data/models
+      StoragePaths__OfflineCopies: /app/data/offlinecopies
       StoragePaths__DataProtection: /app/data/dp-keys
     volumes:
       - /srv/vora/data:/app/data
@@ -780,6 +783,7 @@ Apply, then wait for the container to go green in the Docker tab.
 | Variable: `StoragePaths__ComicPages` | `/app/data/bookcache/pages` |
 | Variable: `StoragePaths__ReadAlong` | `/app/data/readalong` |
 | Variable: `StoragePaths__Models` | `/app/data/models` |
+| Variable: `StoragePaths__OfflineCopies` | `/app/data/offlinecopies` |
 | Variable: `StoragePaths__DataProtection` | `/app/data/dp-keys` |
 | Path: `/transcode` | `/mnt/user/appdata/vora-transcode` (or a fast scratch disk) |
 
@@ -1032,6 +1036,7 @@ provider keys:
       StoragePaths__ComicPages: /app/data/bookcache/pages
       StoragePaths__ReadAlong: /app/data/readalong
       StoragePaths__Models: /app/data/models
+      StoragePaths__OfflineCopies: /app/data/offlinecopies
       StoragePaths__DataProtection: /app/data/dp-keys
 
       # Metadata + artwork
