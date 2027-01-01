@@ -53,8 +53,16 @@ public class DvrWorker : BackgroundService
         foreach (var session in sessionsToStop)
         {
             if (stoppingToken.IsCancellationRequested) return;
-            _logger.LogInformation($"[DVR Scheduler] Stopping finished recording: {session.Title}");
-            await recordingService.StopRecordingAsync(session.Id);
+
+            try
+            {
+                _logger.LogInformation($"[DVR Scheduler] Stopping finished recording: {session.Title}");
+                await recordingService.StopRecordingAsync(session.Id);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, $"[DVR Scheduler] Could not stop finished recording {session.Id}");
+            }
         }
 
         var triggerTime = now.AddMinutes(1);

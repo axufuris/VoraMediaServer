@@ -62,6 +62,7 @@ public sealed class DvrStopEndpointTests : IClassFixture<VoraApiTestFactory>
         var response = await ClientFor(owner).PostAsync($"/api/iptv/dvr/sessions/{sessionId}/stop", null, TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await StatusOfAsync(sessionId)).Should().Be(IptvRecordingSessionStatus.Cancelled);
     }
 
     [Fact]

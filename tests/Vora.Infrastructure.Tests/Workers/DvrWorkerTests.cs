@@ -70,4 +70,20 @@ public class DvrWorkerTests
         await _recordings.DidNotReceive().StartRecordingAsync(Arg.Any<Guid>());
         await _repo.Received(1).UpdateSessionStatusAsync(session.Id, IptvRecordingSessionStatus.Failed, Arg.Any<string?>(), Arg.Any<string?>());
     }
+
+    [Fact]
+    public async Task A_recording_that_cannot_be_stopped_does_not_hold_up_the_rest()
+    {
+        var stuck = Session(TimeSpan.FromHours(-2), TimeSpan.FromMinutes(-5));
+        var finished = Session(TimeSpan.FromHours(-1), TimeSpan.FromMinutes(-1));
+        var due = Session(TimeSpan.Zero, TimeSpan.FromMinutes(30));
+        _repo.GetActiveSessionsToStopAsync(Arg.Any<DateTime>()).Returns([stuck, finished]);
+        _recordings.StopRecordingAsync(stuck.Id).Returns(Task.FromException(new IOException("disk")));
+        Pending(due);
+
+        await _worker.ProcessRecordingsAsync(Now, CancellationToken.None);
+
+        await _recordings.Received(1).StopRecordingAsync(finished.Id);
+        await _recordings.Received(1).StartRecordingAsync(due.Id);
+    }
 }
