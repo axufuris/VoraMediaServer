@@ -1,3 +1,5 @@
+using Vora.Application.Artwork;
+using Vora.Application.Books.ViewModels;
 using Vora.Domain.Enums;
 
 namespace Vora.Application.Comics.ViewModels;
@@ -32,6 +34,7 @@ public class ComicSeriesDetailsVM : ComicSeriesListItemVM
     public List<ComicPersonVM> People { get; set; } = [];
     public List<ComicTopicVM> Topics { get; set; } = [];
     public ComicUpNextVM? UpNext { get; set; }
+    public List<CatalogCreditVM> Credits { get; set; } = [];
 }
 
 public class ComicRunVM
@@ -102,6 +105,7 @@ public class ComicIssueDetailsVM : ComicIssueListItemVM
     public ComicIssueListItemVM? Previous { get; set; }
     public ComicIssueListItemVM? Next { get; set; }
     public ComicReadingStateVM State { get; set; } = new();
+    public List<CatalogCreditVM> Credits { get; set; } = [];
 }
 
 public class ComicVersionVM
@@ -215,4 +219,27 @@ public class ComicPanelVM
     public double Top { get; set; }
     public double Width { get; set; }
     public double Height { get; set; }
+}
+
+public class ComicMatchesVM
+{
+    public string Name { get; set; } = string.Empty;
+    public int? Year { get; set; }
+    public List<ComicMatchVM> Matches { get; set; } = [];
+    public List<string> Unavailable { get; set; } = [];
+}
+
+public class ComicMatchVM
+{
+    public string ProviderId { get; set; } = string.Empty;
+    public string ProviderName { get; set; } = string.Empty;
+    public string ExternalId { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public int? StartYear { get; set; }
+    public string? Publisher { get; set; }
+    public string? SeriesType { get; set; }
+    public int? Issues { get; set; }
+
+    [RemoteImage]
+    public string? CoverUrl { get; set; }
 }

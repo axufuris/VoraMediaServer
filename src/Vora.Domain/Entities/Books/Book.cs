@@ -16,6 +16,7 @@ public class Book : MediaItem
     public string? OpenLibraryWorkId { get; set; }
 
     public string? Publisher { get; set; }
+    public List<string>? GenreNames { get; set; }
     public string? Language { get; set; }
     public int? PageCount { get; set; }
     public double? LengthSeconds { get; set; }

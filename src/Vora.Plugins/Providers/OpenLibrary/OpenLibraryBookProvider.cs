@@ -188,7 +188,7 @@ public sealed partial class OpenLibraryBookProvider : IBookMetadataProvider, IPl
             Subtitle = doc.Text("subtitle"),
             Authors = doc.Texts("author_name").Select((name, i) => new BookPerson(name, authorIds.ElementAtOrDefault(i))).ToList(),
             Series = doc.Texts("series_name").Select((name, i) => new BookSeriesPlace(name, positions.ElementAtOrDefault(i), seriesIds.ElementAtOrDefault(i))).ToList(),
-            FirstPublishedYear = doc.Whole("first_publish_year"),
+            FirstPublishedYear = doc.Whole("first_publish_year") is > 0 and var year ? year : null,
             PageCount = doc.Whole("number_of_pages_median"),
             Rating = doc.Decimal("ratings_average") is { } rating ? Math.Round(rating, 2) : null,
             RatingCount = doc.Whole("ratings_count"),
