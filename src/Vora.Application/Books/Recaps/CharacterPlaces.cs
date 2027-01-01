@@ -12,21 +12,27 @@ internal static class CharacterPlaces
         return listed.Select(one =>
         {
             var others = one.AlsoCalled.Where(names.Knows).ToList();
-            var at = FirstPage([.. others.Prepend(one.Name).Where(RecapNames.IsProper)], pages, place);
-            return new BookCharacter(one.Name, others, one.About, at is { } page ? chapters[page] : null);
+            var at = First([.. others.Prepend(one.Name).Where(RecapNames.IsProper)], pages, place);
+            return new BookCharacter(one.Name, others, one.About, at is null ? null : ChapterAt(at, chapters));
         }).ToList();
     }
 
-    private static int? FirstPage(IReadOnlyList<string> names, IReadOnlyList<BookPageSentences> pages, SentencePlace? place)
+    private static SentencePlace? First(IReadOnlyList<string> names, IReadOnlyList<BookPageSentences> pages, SentencePlace? place)
     {
         if (names.Count == 0) return null;
         for (var page = 0; page < pages.Count && page <= (place?.Page ?? int.MaxValue); page++)
         {
-            var read = page == place?.Page ? pages[page].Sentences.Take(place.Sentence) : pages[page].Sentences;
-            if (read.Any(sentence => names.Any(name => Holds(sentence.Text, name)))) return page;
+            var read = page == place?.Page ? place.Sentence : pages[page].Sentences.Count;
+            for (var sentence = 0; sentence < read; sentence++)
+            {
+                if (names.Any(name => Holds(pages[page].Sentences[sentence].Text, name))) return new SentencePlace(page, sentence);
+            }
         }
         return null;
     }
+
+    private static string? ChapterAt(SentencePlace at, IReadOnlyList<Chapter> chapters) =>
+        chapters.LastOrDefault(chapter => chapter.Page < at.Page || chapter.Page == at.Page && chapter.Sentence <= at.Sentence)?.Title;
 
     private static bool Holds(string text, string name)
     {
@@ -42,16 +48,19 @@ internal static class CharacterPlaces
 
     private static bool HasCase(char letter) => char.GetUnicodeCategory(letter) is UnicodeCategory.UppercaseLetter or UnicodeCategory.LowercaseLetter;
 
-    private static IEnumerable<EbookLink> Flat(IReadOnlyList<EbookLink> links) => links.SelectMany(link => Flat(link.Children ?? []).Prepend(link));
-
-    private static string?[] Chapters(IReadOnlyList<BookPageSentences> pages, IReadOnlyList<EbookLink> contents)
+    private static List<Chapter> Chapters(IReadOnlyList<BookPageSentences> pages, IReadOnlyList<EbookLink> contents)
     {
-        var titles = Flat(contents).Where(link => !string.IsNullOrWhiteSpace(link.Title)).GroupBy(link => link.Href).Select(same => same.Last()).GroupBy(link => link.Href.Split('#')[0]).ToDictionary(group => group.Key, group => group.ToList());
-        var chapters = new string?[pages.Count];
-        for (var page = 0; page < pages.Count; page++)
+        var numbers = pages.Select((page, number) => (page.Href, number)).DistinctBy(page => page.Href).ToDictionary(page => page.Href, page => page.number);
+        var chapters = new List<Chapter>();
+        foreach (var link in ContentsPlaces.Flat(contents))
         {
-            chapters[page] = titles.TryGetValue(pages[page].Href, out var here) ? here.Count == 1 ? here[0].Title : null : page > 0 ? chapters[page - 1] : null;
+            var (href, fragment) = ContentsPlaces.Split(link.Href);
+            if (string.IsNullOrWhiteSpace(link.Title) || !numbers.TryGetValue(href, out var page)) continue;
+            if (fragment is null) chapters.Add(new Chapter(page, 0, link.Title));
+            else if (pages[page].Anchors.TryGetValue(fragment, out var sentence)) chapters.Add(new Chapter(page, sentence, link.Title));
         }
-        return chapters;
+        return [.. chapters.OrderBy(chapter => chapter.Page).ThenBy(chapter => chapter.Sentence)];
     }
+
+    private sealed record Chapter(int Page, int Sentence, string Title);
 }

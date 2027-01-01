@@ -24,7 +24,7 @@ A recap is made in the background (`RecapJobs`), one at a time per profile, and 
 
 Everyone named so far, the most important first, up to 60: name, other names, who they are, and the chapter they first appear in. It is made from the people in the same kept notes plus the last pages, so a reader who has a recap pays for one more request, and the other way round. Only one of the two writes notes for a book at a time (`IRecapNotes.WaitForTurnAsync`); the other waits and then finds them.
 
-The chapter comes from the book, not the AI: `CharacterPlaces` looks for the first read page with the name or another name on it. It is left out when several chapters share a page file, because the later one could give something away.
+The chapter comes from the book, not the AI: `CharacterPlaces` looks for the first read sentence with the name or another name in it, and for the last contents entry that starts at or before it (`BookPageSentences.Anchors` ties an entry to a sentence, as many books keep several chapters in one file). So it never names a chapter that hasn't been reached.
 
 ## Who can use it
 
@@ -47,5 +47,6 @@ Ask again every 2 seconds while `Making`.
 ## Limits
 
 - E-books only. An audiobook has no text, and a comic's text is not read for this.
+- A critic's introduction is part of the pages read, so names from it count as met. The prompt tells the model to leave such pages out.
 - A model on your own computer needs a context of about 8,000 tokens.
 - Tried against a stand-in AI server. The wording has not been judged with a real model.

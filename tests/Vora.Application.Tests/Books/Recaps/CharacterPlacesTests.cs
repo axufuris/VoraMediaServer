@@ -11,7 +11,7 @@ public class CharacterPlacesTests
         Page("one.xhtml", "The lamp was lit.", "Marabel laughed."),
         Page("two.xhtml", "MARA came in.", "Then Tobin spoke."),
         Page("three.xhtml", "三郎は海を見た。"),
-        Page("four.xhtml", "Iris sat down.")
+        Page("four.xhtml", "Iris sat down.", "Chapter five.", "Otto came.") with { Anchors = new Dictionary<string, int> { ["a"] = 0, ["b"] = 1 } }
     ];
 
     private static readonly IReadOnlyList<EbookLink> Contents =
@@ -33,7 +33,8 @@ public class CharacterPlacesTests
     [InlineData("Mara", "The Guest")]
     [InlineData("Marabel", "The Lamp")]
     [InlineData("三郎", "The Guest")]
-    [InlineData("Iris", null)]
+    [InlineData("Iris", "Four")]
+    [InlineData("Otto", "Five")]
     [InlineData("the lamp", null)]
     public void The_chapter_someone_first_appears_in_is_found(string name, string? chapter) => FirstSeen(name).Should().Be(chapter);
 
