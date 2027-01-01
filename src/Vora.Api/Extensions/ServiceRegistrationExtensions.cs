@@ -676,6 +676,10 @@ public static class ServiceRegistrationExtensions
             provider.GetRequiredService<Vora.Application.Comics.ComicPageCache>(), provider.GetRequiredService<Vora.Application.Comics.Pdf.IPdfPages>(), provider.GetRequiredService<Vora.Application.Comics.IAvifDecoder>()));
         services.AddSingleton<Vora.Application.Comics.Panels.IComicPanelFinder, Vora.Application.Comics.Panels.GutterPanelFinder>();
         services.AddSingleton<Vora.Application.Comics.Panels.IComicPanels, Vora.Application.Comics.Panels.ComicPanels>();
+        services.AddSingleton<Vora.Application.Comics.Text.IComicLetterReader, Vora.Infrastructure.Comics.OnnxComicLetterReader>();
+        services.AddSingleton<Vora.Application.Comics.Text.IComicTextModels>(provider => new Vora.Application.Comics.Text.ComicTextModelFolder(Path.Combine(
+            StorageRoots.DataFolder(provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<StoragePathsOptions>>().Value), "models", Vora.Application.Comics.Text.ComicTextModelFolder.FolderName)));
+        services.AddSingleton<Vora.Application.Comics.Text.IComicTexts, Vora.Application.Comics.Text.ComicTexts>();
         services.AddSingleton<Vora.Application.Comics.Scanning.IComicFileReader, Vora.Application.Comics.Scanning.ComicFileReader>();
         services.AddScoped<Vora.Application.Comics.Scanning.IComicScanManager, Vora.Application.Comics.Scanning.ComicScanManager>();
         services.AddScoped<Vora.Application.Comics.Details.IComicDetailsManager, Vora.Application.Comics.Details.ComicDetailsManager>();

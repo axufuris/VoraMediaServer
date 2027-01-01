@@ -2,8 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useLatestCallback } from '../../hooks/useLatestCallback';
 import ComicPageImage from './ComicPageImage';
 import { sizeOf, type ComicReaderPage, type PageSize, type PageSizes } from './comicPages';
-import { columnWidth, pagesInView, pagesSeen, pageTops, placeAt, positionOf, readingPage, type ColumnPlace } from './pageColumn';
+import { columnWidth, pagesInView, pagesSeen, pageTops, placeAt, positionOf, readingPage, READING_LINE, type ColumnPlace } from './pageColumn';
 import { scrollForShare, shareAt, TAP_ZOOM } from './pageFit';
+import SpokenMark from './SpokenMark';
+import type { PlacedText } from './useReadAloud';
 import { usePageGestures, type ViewPoint } from './usePageGestures';
 
 export interface PageJump {
@@ -24,6 +26,7 @@ interface ComicScrollViewProps {
     onMeasured: (page: number, size: PageSize) => void;
     onFailed?: (page: number) => void;
     ending: ReactNode;
+    spoken?: PlacedText | null;
 }
 
 interface Hold {
@@ -35,8 +38,9 @@ interface Hold {
 
 const PAGES_BEHIND = 2;
 const PAGES_AHEAD = 3;
+const FOLLOWED_LINE = READING_LINE + 0.01;
 
-export default function ComicScrollView({ viewRef, view, pages, measured, jump, zoom, onZoom, onTap, onPlace, onMeasured, onFailed, ending }: ComicScrollViewProps) {
+export default function ComicScrollView({ viewRef, view, pages, measured, jump, zoom, onZoom, onTap, onPlace, onMeasured, onFailed, ending, spoken }: ComicScrollViewProps) {
     const width = columnWidth(view.width, zoom);
     const sizes = useMemo(() => pages.map((_, at) => sizeOf(pages, at, measured)), [pages, measured]);
     const tops = useMemo(() => pageTops(sizes, width), [sizes, width]);
@@ -113,6 +117,14 @@ export default function ComicScrollView({ viewRef, view, pages, measured, jump, 
         return () => node.removeEventListener('scroll', settle);
     }, [viewRef, settle]);
 
+    const follow = useCallback((mark: HTMLElement, behavior: ScrollBehavior) => {
+        const node = viewRef.current;
+        if (!node) return;
+        const place = mark.getBoundingClientRect();
+        const middle = place.top + place.height / 2 - node.getBoundingClientRect().top;
+        node.scrollBy({ top: middle - node.clientHeight * FOLLOWED_LINE, behavior });
+    }, [viewRef]);
+
     return (
         <div className="flex w-max min-w-full flex-col items-center [overflow-anchor:none]">
             {pages.map((page, at) => (
@@ -123,7 +135,9 @@ export default function ComicScrollView({ viewRef, view, pages, measured, jump, 
                     wanted={at >= inView[0] - PAGES_BEHIND && at <= inView[1] + PAGES_AHEAD}
                     onMeasured={size => onMeasured(at, size)}
                     onFailed={onFailed}
-                />
+                >
+                    {spoken?.page === at && <SpokenMark place={spoken} onShown={follow} />}
+                </ComicPageImage>
             ))}
             <div style={{ width: view.width }} className="sticky left-0">{ending}</div>
         </div>

@@ -1,11 +1,11 @@
-import { useRef, type ReactNode } from 'react';
+import { useRef } from 'react';
 import { useModalEscape } from '../../hooks/useModalEscape';
 import { useFocusReturn, useFocusTrap } from '../../hooks/useModalFocus';
 import Button from '../Client/Primitives/Button';
-import Chip from '../Client/Primitives/Chip';
 import CloseButton from '../Client/Primitives/CloseButton';
 import IconButton from '../Client/Primitives/IconButton';
-import Switch from '../Client/Primitives/Switch';
+import { Choices, Setting, Toggle, type Choice } from './ReaderOptions';
+import ReadAloudSettings from './ReadAloudSettings';
 import { ZoomInIcon, ZoomOutIcon } from './ComicReaderIcons';
 import type { ComicReaderSettings, ComicView } from './comicReaderSettings';
 import type { PageFit } from './pageFit';
@@ -17,15 +17,11 @@ interface ComicReaderPanelProps {
     onRightToLeft: (rightToLeft: boolean) => void;
     guided?: boolean;
     onGuided: (guided: boolean) => void;
+    canReadAloud: boolean;
     zoom: number;
     onZoomStep: (direction: 1 | -1) => void;
     onZoomReset: () => void;
     onClose: () => void;
-}
-
-interface Choice<T> {
-    value: T;
-    label: string;
 }
 
 const VIEWS: Choice<ComicView>[] = [{ value: 'single', label: 'One page' }, { value: 'spreads', label: 'Two pages' }, { value: 'webtoon', label: 'Webtoon' }];
@@ -33,38 +29,7 @@ const FITS: Choice<PageFit>[] = [
     { value: 'page', label: 'Whole page' }, { value: 'width', label: 'Width' }, { value: 'height', label: 'Height' }, { value: 'original', label: 'Original size' },
 ];
 
-function Setting({ label, children }: { label: string; children: ReactNode }) {
-    return (
-        <div role="group" aria-label={label} className="flex flex-col gap-2">
-            <span className="text-sm text-[var(--vora-text-secondary)]">{label}</span>
-            <div className="flex flex-wrap items-center gap-2">{children}</div>
-        </div>
-    );
-}
-
-function Choices<T extends string>({ label, options, value, onPick }: { label: string; options: Choice<T>[]; value: T; onPick: (value: T) => void }) {
-    return (
-        <Setting label={label}>
-            {options.map(option => (
-                <Chip key={option.value} type="button" size="sm" selected={option.value === value} aria-pressed={option.value === value} onClick={() => onPick(option.value)}>{option.label}</Chip>
-            ))}
-        </Setting>
-    );
-}
-
-function Toggle({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (checked: boolean) => void }) {
-    return (
-        <div className="flex items-center justify-between gap-4 text-sm">
-            <span>
-                {label}
-                {hint && <span className="block text-xs text-[var(--vora-text-muted)]">{hint}</span>}
-            </span>
-            <Switch aria-label={label} checked={checked} onChange={onChange} />
-        </div>
-    );
-}
-
-export default function ComicReaderPanel({ settings, onChange, rightToLeft, onRightToLeft, guided, onGuided, zoom, onZoomStep, onZoomReset, onClose }: ComicReaderPanelProps) {
+export default function ComicReaderPanel({ settings, onChange, rightToLeft, onRightToLeft, guided, onGuided, canReadAloud, zoom, onZoomStep, onZoomReset, onClose }: ComicReaderPanelProps) {
     const cardRef = useRef<HTMLElement>(null);
     useModalEscape(cardRef, true, onClose);
     useFocusTrap(cardRef, true);
@@ -99,6 +64,7 @@ export default function ComicReaderPanel({ settings, onChange, rightToLeft, onRi
                         <Button type="button" variant="ghost" size="sm" disabled={zoom === 1} onClick={onZoomReset}>Reset</Button>
                     </Setting>}
                     {!scrolls && <Toggle label="Read right to left" checked={rightToLeft} onChange={onRightToLeft} />}
+                    {canReadAloud && <ReadAloudSettings settings={settings} onChange={onChange} />}
                 </div>
             </section>
         </div>

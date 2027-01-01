@@ -20,6 +20,8 @@ internal sealed class PagePixels
 
     public int Width { get; }
     public int Height { get; }
+    public Rectangle Bounds => new(0, 0, Width, Height);
+    public Rgb24 this[int x, int y] => _pixels[y * Width + x];
 
     public static bool IsLike(Rgb24 a, Rgb24 b, int within) =>
         Math.Abs(a.R - b.R) <= within && Math.Abs(a.G - b.G) <= within && Math.Abs(a.B - b.B) <= within;
@@ -29,6 +31,9 @@ internal sealed class PagePixels
     public Rgb24 EdgeColour() => MostCommon(EdgePixels(0));
 
     public Rgb24 MarginColour() => MostCommon(EdgePixels(Math.Min(Width, Height) * MarginPercent / 100));
+
+    public Rgb24 MostCommonIn(Rectangle place) =>
+        MostCommon(Enumerable.Range(place.Top, place.Height).SelectMany(y => Enumerable.Range(y * Width + place.Left, place.Width)));
 
     private Rgb24 MostCommon(IEnumerable<int> places)
     {
