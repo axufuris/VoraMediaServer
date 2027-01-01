@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReaderEngine, ReaderEngineEvents, ReaderEngineFactory } from '../../reader/ReaderEngine';
 import type { ReaderLook, ReadingLocator } from '../../reader/readingTypes';
-import BookReader from './BookReader';
+import BookReader, { type ReadAlongPlayer } from './BookReader';
 import type { ReaderNotes } from './useReaderNotes';
 
 const at = (position: number): ReadingLocator =>
@@ -140,7 +140,7 @@ describe('BookReader', () => {
     });
 
     it('offers read-along only for a narrated book, and Follow once the reader looks away', async () => {
-        const readAlong = { seconds: 1, playing: true, onToggle: vi.fn(), onSeek: vi.fn() };
+        const readAlong = { seconds: 1, playing: true, started: true, onToggle: vi.fn(), onSeek: vi.fn() };
         await openBook({ readAlong });
         expect(screen.queryByRole('button', { name: 'Follow' })).toBeNull();
         fireEvent.keyDown(window, { key: 'ArrowRight' });
@@ -148,6 +148,42 @@ describe('BookReader', () => {
         await waitFor(() => expect(screen.queryByRole('button', { name: 'Follow' })).toBeNull());
         fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
         expect(readAlong.onToggle).toHaveBeenCalled();
+    });
+});
+
+describe('BookReader read-along', () => {
+    const along = (change: Partial<ReadAlongPlayer> = {}): ReadAlongPlayer => ({ seconds: 0, playing: false, started: false, onToggle: vi.fn(), onSeek: vi.fn(), ...change });
+
+    beforeEach(() => {
+        localStorage.clear();
+        localStorage.setItem('reader_settings', '{"tipsSeen":true}');
+        vi.stubGlobal('fetch', vi.fn(async (address: string) => Response.json(address.endsWith('narration.json')
+            ? [{ href: 'one', items: [{ fragment: 's1', begin: 3, end: 4 }, { fragment: 's2', begin: 4, end: 9 }] }]
+            : answers[address.split('/').pop() ?? ''])));
+    });
+    afterEach(() => void vi.unstubAllGlobals());
+
+    it('starts at the first sentence on the page, or where the audiobook stopped when that is on it', async () => {
+        const first = along();
+        const { unmount } = await openBook({ readAlong: first });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Read along' })); });
+        expect(first.onToggle).toHaveBeenCalledWith(3);
+        unmount();
+        const second = along({ savedSeconds: 6 });
+        await openBook({ readAlong: second });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Read along' })); });
+        expect(second.onToggle).toHaveBeenCalledWith(4);
+    });
+
+    it('goes on with a paused audiobook, and starts by itself when asked to', async () => {
+        const paused = along({ started: true });
+        const { unmount } = await openBook({ readAlong: paused });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Read along' })); });
+        expect(paused.onToggle).toHaveBeenCalledWith();
+        unmount();
+        const asked = along();
+        await openBook({ readAlong: asked, startReadingAlong: true });
+        await waitFor(() => expect(asked.onToggle).toHaveBeenCalledExactlyOnceWith(3));
     });
 });
 
