@@ -49,6 +49,15 @@ Guided View moves from panel to panel. Each page carries a `panelsUrl`, signed l
 - `ComicPanels` finds the panels when a page is first asked for and keeps them beside the resized pages in `ComicPageCache`. **Change its `Note` when the finder changes**, or the old panels stay.
 - `isCredits` marks a last page whose name doesn't follow the others (`ComicCreditsPage`). Guided View leaves it out.
 
+### Panels set by hand
+
+An admin corrects a page in the panel editor of the web app. Under `/api/comics/issues/{id}/versions/{versionId}/pages/{index}`, `PUT …/panels` saves the boxes and `PUT …/credits` says whether the page is a credits page. An empty list means the page is shown whole, and `panels: null` goes back to what Vora finds.
+
+- `ComicPageEdit` belongs to the issue and to one picture: the page's name and size. So another version, or a better file under the same issue, doesn't take over boxes drawn on a different picture. Nothing a scan does touches it.
+- Panels set by hand are shown in the order the admin gave them, whichever direction is asked for. They also work on covers and strips.
+- They are backed up as `library.comic-pages`. Found panels aren't: they only live in the page cache.
+- They go when the Media Trash is emptied of their issue.
+
 The log category `Vora.Application.Comics.Panels` says at Debug how many panels each page has.
 
 ## The place

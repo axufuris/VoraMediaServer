@@ -3,8 +3,10 @@ using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
 using Vora.Application.Books;
 using Vora.Application.Comics;
+using Vora.Application.Comics.Panels;
 using Vora.Application.Comics.ViewModels;
 using Vora.Application.Media;
+using Vora.Domain.Entities.Comics;
 using Vora.Domain.Enums;
 
 namespace Vora.Api.Endpoints;
@@ -19,6 +21,16 @@ public class SetComicSeriesFinishedDto
 {
     public bool Finished { get; set; } = true;
     public Guid? ThroughIssueId { get; set; }
+}
+
+public class SaveComicPanelsDto
+{
+    public List<ComicPanelVM>? Panels { get; set; }
+}
+
+public class SaveComicCreditsPageDto
+{
+    public bool IsCredits { get; set; }
 }
 
 public static class ComicEndpoints
@@ -37,6 +49,9 @@ public static class ComicEndpoints
             .Produces<ComicPagesVM>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+        MapPageEdit(group.MapPut("/issues/{issueId:guid}/versions/{versionId:guid}/pages/{index:int}/panels", SavePanelsAsync), "SaveComicPagePanels");
+        MapPageEdit(group.MapPut("/issues/{issueId:guid}/versions/{versionId:guid}/pages/{index:int}/credits", SaveCreditsAsync), "SaveComicCreditsPage");
 
         group.MapGet("/topics", ListTopicsAsync).WithName("ListComicTopics").Produces<List<ComicTopicVM>>(StatusCodes.Status200OK);
         group.MapGet("/people", ListPeopleAsync).WithName("ListComicPeople").Produces<List<ComicPersonVM>>(StatusCodes.Status200OK);
@@ -70,6 +85,14 @@ public static class ComicEndpoints
 
     private static void MapState(RouteHandlerBuilder route, string name) =>
         route.WithName(name).Produces<ComicReadingStateVM>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
+
+    private static void MapPageEdit(RouteHandlerBuilder route, string name) =>
+        route
+            .WithName(name)
+            .RequireAuthorization("AdminOnly")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
 
     private static async Task<IResult> ListSeriesAsync(
         [FromQuery] Guid? libraryId, [FromQuery] Guid? personId, [FromQuery] Guid? topicId, [FromQuery] string? publisher, [FromQuery] string? search,
@@ -134,6 +157,25 @@ public static class ComicEndpoints
 
     private static async Task<IResult> GetPanelsAsync(string token, int index, [FromQuery] bool? rightToLeft, IComicPageManager pages, CancellationToken ct) =>
         OrNotFound(await pages.GetPanelsAsync(token, index, rightToLeft ?? false, ct));
+
+    private static async Task<IResult> SavePanelsAsync(
+        Guid issueId, Guid versionId, int index, [FromBody] SaveComicPanelsDto body, ClaimsPrincipal user, IComicPageEditor editor, CancellationToken ct)
+    {
+        var panels = body.Panels?.Select(panel => new ComicPanel(panel.Left, panel.Top, panel.Width, panel.Height)).ToList();
+        return Describe(await editor.SavePanelsAsync(issueId, versionId, index, panels, user.GetMediaAccessFilter(), ct));
+    }
+
+    private static async Task<IResult> SaveCreditsAsync(
+        Guid issueId, Guid versionId, int index, [FromBody] SaveComicCreditsPageDto body, ClaimsPrincipal user, IComicPageEditor editor, CancellationToken ct) =>
+        Describe(await editor.SaveCreditsAsync(issueId, versionId, index, body.IsCredits, user.GetMediaAccessFilter(), ct));
+
+    private static IResult Describe(ComicPageEditOutcome outcome) =>
+        outcome switch
+        {
+            ComicPageEditOutcome.Saved => Results.NoContent(),
+            ComicPageEditOutcome.BadPanels => Results.Problem($"A page can have up to {ComicPageEditor.MostPanels} panels, and each must lie on the page.", statusCode: StatusCodes.Status400BadRequest, title: "These panels can't be saved"),
+            _ => Results.NotFound()
+        };
 
     private static async Task<IResult> ListTopicsAsync([FromQuery] ComicTopicKind? kind, [FromQuery] Guid? libraryId, ClaimsPrincipal user, IComicRepository comics, CancellationToken ct) =>
         Results.Ok(await comics.ListTopicsAsync(kind ?? ComicTopicKind.StoryArc, libraryId, user.GetMediaAccessFilter(), ct));

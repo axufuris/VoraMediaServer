@@ -429,6 +429,43 @@ namespace Vora.Infrastructure.Migrations
                     b.ToTable("ComicIssueTopics");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicPageEdit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ComicIssueId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool?>("IsCredits")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("PageHeight")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PageName")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("PageWidth")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Panels")
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ComicIssueId", "PageName", "PageWidth", "PageHeight")
+                        .IsUnique();
+
+                    b.ToTable("ComicPageEdits");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicRun", b =>
                 {
                     b.Property<Guid>("Id")
@@ -6425,6 +6462,17 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("ComicIssue");
 
                     b.Navigation("ComicTopic");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicPageEdit", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Comics.ComicIssue", "ComicIssue")
+                        .WithMany()
+                        .HasForeignKey("ComicIssueId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ComicIssue");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicRun", b =>

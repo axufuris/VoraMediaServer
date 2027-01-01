@@ -52,6 +52,7 @@ public class VoraDbContext : DbContext
     public DbSet<ComicIssue> ComicIssues { get; set; }
     public DbSet<ComicTopic> ComicTopics { get; set; }
     public DbSet<ComicIssueTopic> ComicIssueTopics { get; set; }
+    public DbSet<ComicPageEdit> ComicPageEdits { get; set; }
     public DbSet<BookWork> BookWorks { get; set; }
     public DbSet<UnreadableLibraryFile> UnreadableLibraryFiles { get; set; }
     public DbSet<MediaItemChapter> MediaChapters { get; set; }
@@ -1088,6 +1089,28 @@ public class VoraDbContext : DbContext
             entity.HasOne(e => e.ComicTopic)
                   .WithMany(t => t.Issues)
                   .HasForeignKey(e => e.ComicTopicId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ComicPageEdit>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.PageName).IsRequired().HasMaxLength(1000);
+            entity.Property(e => e.Panels)
+                  .HasColumnType("jsonb")
+                  .HasConversion(
+                      new ValueConverter<List<ComicPanel>?, string>(
+                          v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                          v => JsonSerializer.Deserialize<List<ComicPanel>>(v, (JsonSerializerOptions?)null)),
+                      new ValueComparer<List<ComicPanel>?>(
+                          (a, b) => a == null ? b == null : b != null && a.SequenceEqual(b),
+                          panels => panels == null ? 0 : panels.Aggregate(1, (hash, panel) => HashCode.Combine(hash, panel.GetHashCode())),
+                          panels => panels == null ? null : panels.ToList()));
+            entity.HasIndex(e => new { e.ComicIssueId, e.PageName, e.PageWidth, e.PageHeight }).IsUnique();
+
+            entity.HasOne(e => e.ComicIssue)
+                  .WithMany()
+                  .HasForeignKey(e => e.ComicIssueId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
     }
