@@ -7,7 +7,7 @@ What a reader is offered at the end of a book, and the profile settings of readi
 `GET /api/books/{bookId}/up-next` answers a `BookUpNextVM`; `kind` is:
 
 - `NextBook`: the first unfinished book after this one in its series that the reader may open, in the same format when it is here in both. A book read in another edition counts as read.
-- `NextSeries`: this was the last book of its series on this server. `book` is the first unfinished book of the series that follows it, or null when this server doesn't have it; then `seriesName`, `pageUrl` and `credit` say what it is. `hasMissingBooks` is true when the finished series has later books that aren't here.
+- `NextSeries`: this was the last book of its series on this server. `book` is the first unfinished book of the series that follows it, or null when this server doesn't have it; then `seriesName`, `pageUrl` and `credit` say what it is. `credit` is null for a source that requires none, such as Wikidata. `hasMissingBooks` is true when the finished series has later books that aren't here.
 - `None`: nothing follows. Also for a book without a series or a number.
 
 **Which series follows** comes from Wikidata (`WikidataSeriesProvider`, plugin `wikidata_series`, type `BookSeries`, no key): a series is taken only when its name and author both match, and the series it is *followed by* is the next one. The name and the author are all that is sent. Answers are kept in memory for 7 days (`BookSeriesCache`), "not found" too; an unreachable Wikidata is asked again next time. Requests are spaced and a reader never waits longer than 15 seconds. Call it when a book ends or a finished book's page opens, never for a list.

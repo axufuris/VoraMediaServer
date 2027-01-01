@@ -38,7 +38,6 @@ public sealed class WikidataSeriesProvider : IBookSeriesProvider, IPluginConnect
     public string DeveloperName => "Andy Xufuris";
     public string DocumentationUrl => "https://www.wikidata.org";
     public IEnumerable<LibraryKind> SupportedLibraryKinds => [LibraryKind.EBook, LibraryKind.Audiobook];
-    public CatalogCredit Credit { get; } = new("Series order from Wikidata", BaseUrl);
 
     public WikidataSeriesProvider(IHttpClientFactory httpClientFactory, IServiceScopeFactory scopeFactory, ILogger<WikidataSeriesProvider> logger)
         : this(httpClientFactory, scopeFactory, logger, SharedGate)
