@@ -11,6 +11,7 @@ export interface WatchlistItem {
     providerId: string;
     type: string;
     title: string;
+    author?: string | null;
     posterUrl?: string;
     releaseDate?: string;
     addedAt: string;
@@ -31,12 +32,13 @@ export type WatchlistTarget =
 interface ToggleBody extends Partial<{ mediaItemId: string; externalId: string; providerId: string }> {
     type: string;
     title: string;
+    author?: string;
     posterUrl?: string;
     expectedReleaseDate?: string;
     releaseDate?: string;
 }
 
-type ToggleDetails = { type: string; title: string; posterUrl?: string; expectedReleaseDate?: string; releaseDate?: string };
+type ToggleDetails = { type: string; title: string; author?: string; posterUrl?: string; expectedReleaseDate?: string; releaseDate?: string };
 
 export interface WatchlistRequestOutcome {
     requestStatus: DiscoveryRequestStatus;

@@ -19,9 +19,9 @@ export const readingImportLines = (result: ReadingImport): string[] => {
     if (result.ratingsAdded > 0) lines.push(`${result.ratingsAdded.toLocaleString()} ${result.ratingsAdded === 1 ? 'rating' : 'ratings'} ${isDone ? 'saved.' : 'will be saved.'}`);
     if (result.alreadyRead > 0) lines.push(`${books(result.alreadyRead)} ${result.alreadyRead === 1 ? 'was' : 'were'} already marked in Vora.`);
     if (result.ratingsKept > 0) lines.push(`${result.ratingsKept.toLocaleString()} ${result.ratingsKept === 1 ? 'rating stays' : 'ratings stay'} as ${result.ratingsKept === 1 ? 'it is' : 'they are'} in Vora.`);
-    if (result.wantToRead > 0) lines.push(`${books(result.wantToRead)} on your to-read shelf ${result.wantToRead === 1 ? 'is' : 'are'} not brought over yet.`);
+    if (result.wantToReadAdded > 0) lines.push(`${books(result.wantToReadAdded)} from your to-read shelf ${isDone ? 'added to your watchlist.' : 'will be added to your watchlist.'}`);
     return lines;
 };
 
 export const changesSomething = (result: ReadingImport): boolean =>
-    result.newlyRead + result.datesAdded + result.started + result.ratingsAdded > 0;
+    result.newlyRead + result.datesAdded + result.started + result.ratingsAdded + result.wantToReadAdded > 0;

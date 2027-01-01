@@ -534,6 +534,10 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<DateTime>("AddedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Author")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<DateOnly?>("ExpectedReleaseDate")
                         .HasColumnType("date");
 
@@ -574,8 +578,9 @@ namespace Vora.Infrastructure.Migrations
 
                     b.HasIndex("ProfileId");
 
-                    b.HasIndex("ProfileId", "ExternalId", "ProviderId")
-                        .IsUnique();
+                    b.HasIndex("ProfileId", "Type", "ExternalId", "ProviderId")
+                        .IsUnique()
+                        .HasFilter("\"ExternalId\" <> ''");
 
                     b.ToTable("UserWatchlistItems");
                 });

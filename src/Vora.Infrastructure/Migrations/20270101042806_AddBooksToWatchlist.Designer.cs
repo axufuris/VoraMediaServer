@@ -14,8 +14,8 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20270101042602_AddCatalogDetails")]
-    partial class AddCatalogDetails
+    [Migration("20270101042806_AddBooksToWatchlist")]
+    partial class AddBooksToWatchlist
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -537,6 +537,10 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<DateTime>("AddedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Author")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<DateOnly?>("ExpectedReleaseDate")
                         .HasColumnType("date");
 
@@ -577,8 +581,9 @@ namespace Vora.Infrastructure.Migrations
 
                     b.HasIndex("ProfileId");
 
-                    b.HasIndex("ProfileId", "ExternalId", "ProviderId")
-                        .IsUnique();
+                    b.HasIndex("ProfileId", "Type", "ExternalId", "ProviderId")
+                        .IsUnique()
+                        .HasFilter("\"ExternalId\" <> ''");
 
                     b.ToTable("UserWatchlistItems");
                 });
@@ -1662,63 +1667,6 @@ namespace Vora.Infrastructure.Migrations
                     b.HasIndex("Tag");
 
                     b.ToTable("ArtistTags");
-                });
-
-            modelBuilder.Entity("Vora.Domain.Entities.Media.CatalogLink", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid?>("ActorId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("CheckedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<Guid?>("ComicRunId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("ExternalId")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.Property<Guid?>("MediaItemId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string>("PageUrl")
-                        .HasMaxLength(1024)
-                        .HasColumnType("character varying(1024)");
-
-                    b.Property<string>("ProviderId")
-                        .IsRequired()
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.Property<string>("Region")
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)");
-
-                    b.PrimitiveCollection<List<string>>("Supplied")
-                        .IsRequired()
-                        .HasColumnType("text[]");
-
-                    b.PrimitiveCollection<List<string>>("TextSources")
-                        .IsRequired()
-                        .HasColumnType("text[]");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ActorId", "ProviderId")
-                        .IsUnique();
-
-                    b.HasIndex("ComicRunId", "ProviderId")
-                        .IsUnique();
-
-                    b.HasIndex("MediaItemId", "ProviderId")
-                        .IsUnique();
-
-                    b.ToTable("CatalogLinks");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Media.Company", b =>
@@ -5933,9 +5881,6 @@ namespace Vora.Infrastructure.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
-                    b.PrimitiveCollection<List<string>>("GenreNames")
-                        .HasColumnType("text[]");
-
                     b.Property<bool>("IsAbridged")
                         .HasColumnType("boolean");
 
@@ -6652,30 +6597,6 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Library");
-                });
-
-            modelBuilder.Entity("Vora.Domain.Entities.Media.CatalogLink", b =>
-                {
-                    b.HasOne("Vora.Domain.Entities.Actors.Actor", "Actor")
-                        .WithMany()
-                        .HasForeignKey("ActorId")
-                        .OnDelete(DeleteBehavior.Cascade);
-
-                    b.HasOne("Vora.Domain.Entities.Comics.ComicRun", "ComicRun")
-                        .WithMany()
-                        .HasForeignKey("ComicRunId")
-                        .OnDelete(DeleteBehavior.Cascade);
-
-                    b.HasOne("Vora.Domain.Entities.Media.MediaItem", "MediaItem")
-                        .WithMany()
-                        .HasForeignKey("MediaItemId")
-                        .OnDelete(DeleteBehavior.Cascade);
-
-                    b.Navigation("Actor");
-
-                    b.Navigation("ComicRun");
-
-                    b.Navigation("MediaItem");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Media.GeneratedMix", b =>

@@ -89,7 +89,7 @@ public class MediaWebhookManager(
         }
 
         var settings = ReadSettings(connection.SettingsJson);
-        var libraryType = MediaWebhookResolvers.ToLibraryType(provider.ResolveLibraryKind(settings));
+        var libraryTypes = MediaWebhookResolvers.ToLibraryTypes(provider.ResolveLibraryKinds(settings));
 
         MediaWebhookParseResult parsed;
         try
@@ -119,7 +119,7 @@ public class MediaWebhookManager(
             connection.ProviderId,
             parsed.InstanceName,
             parsed.EventName,
-            libraryType,
+            libraryTypes,
             connection.PathMappings,
             connection.HandleDeletes,
             settings,
@@ -238,9 +238,9 @@ public class MediaWebhookManager(
         var preview = new WebhookPreviewVM { Ok = true, Event = parsed.EventName, IsTest = parsed.IsTest, Instance = parsed.InstanceName };
         if (parsed.Changes.Count == 0) return preview;
 
-        var libraryType = MediaWebhookResolvers.ToLibraryType(provider.ResolveLibraryKind(settings));
-        var resolver = libraryType is { } type && parsed.Changes.Any(c => c.Kind != MediaWebhookChangeKind.ScanLibrary)
-            ? await MediaWebhookResolvers.CreateAsync(libraryRepo, settingsRepo, mediaRepo, type, request.PathMappings)
+        var libraryTypes = MediaWebhookResolvers.ToLibraryTypes(provider.ResolveLibraryKinds(settings));
+        var resolver = libraryTypes.Count > 0 && parsed.Changes.Any(c => c.Kind != MediaWebhookChangeKind.ScanLibrary)
+            ? await MediaWebhookResolvers.CreateAsync(libraryRepo, settingsRepo, mediaRepo, libraryTypes, request.PathMappings)
             : null;
 
         foreach (var change in parsed.Changes)
@@ -276,7 +276,7 @@ public class MediaWebhookManager(
         try
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-            roots = await rootFolders.GetRootFoldersAsync(RequestServerAddress.BaseUrl(server.UseSsl, server.Hostname, server.Port, server.UrlBase), server.ApiKey, timeout.Token);
+            roots = await rootFolders.GetRootFoldersAsync(RequestServerAddress.BaseUrl(server.UseSsl, server.Hostname, server.Port, server.UrlBase), provider.RootFolderApiPath, server.ApiKey, timeout.Token);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException)
         {
@@ -284,9 +284,9 @@ public class MediaWebhookManager(
             return suggestion;
         }
 
-        var type = MediaWebhookResolvers.ToLibraryType(provider.ResolveLibraryKind(NoSettings));
+        var types = MediaWebhookResolvers.ToLibraryTypes(provider.ResolveLibraryKinds(NoSettings));
         var folders = (await libraryRepo.GetAllProjectedAsync(l => new MediaWebhookLibrary(l.Id, l.Name, l.Type, l.FolderPaths, l.ExcludeFilters)))
-            .Where(l => l.Type == type)
+            .Where(l => types.Contains(l.Type))
             .SelectMany(l => l.FolderPaths)
             .Distinct()
             .ToList();

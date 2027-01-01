@@ -2036,10 +2036,11 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.ProviderId).IsRequired().HasMaxLength(64);
             entity.Property(e => e.Type).IsRequired().HasMaxLength(32);
             entity.Property(e => e.Title).IsRequired().HasMaxLength(500);
+            entity.Property(e => e.Author).HasMaxLength(500);
             entity.Property(e => e.PosterUrl).HasMaxLength(1024);
 
             entity.HasIndex(e => e.ProfileId);
-            entity.HasIndex(e => new { e.ProfileId, e.ExternalId, e.ProviderId }).IsUnique();
+            entity.HasIndex(e => new { e.ProfileId, e.Type, e.ExternalId, e.ProviderId }).IsUnique().HasFilter("\"ExternalId\" <> ''");
         });
     }
 

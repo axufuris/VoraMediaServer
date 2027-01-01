@@ -9,6 +9,9 @@ import ChapterList from '../../../components/Books/ChapterList';
 import { useBookActions } from '../../../components/Books/useBookActions';
 import { onSavedPlace } from '../../../components/Books/savedPlace';
 import { useBookmarks } from '../../../components/Books/useBookmarks';
+import { useWantedBook } from '../../../components/Books/useWantedBook';
+import { wantedLabel } from '../../../components/Books/wantedBook';
+import { BookmarkIcon } from '../../../components/Client/Primitives/ActionIcons';
 import ActionMenu from '../../../components/Client/Primitives/ActionMenu';
 import Button from '../../../components/Client/Primitives/Button';
 import DetailHero, { HeroChip, HeroCredits, HeroIconButton } from '../../../components/Client/Primitives/DetailHero';
@@ -73,6 +76,7 @@ export default function BookPage() {
 function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId?: string; onChanged: () => void }) {
     const navigate = useNavigate();
     const actions = useBookActions(serverId, onChanged);
+    const { isWanted, toggle: toggleWanted } = useWantedBook(book, serverId);
     const bookmarks = useBookmarks(book.id, serverId);
     const [menuAt, setMenuAt] = useState<MenuPoint | null>(null);
     const [matching, setMatching] = useState(false);
@@ -172,6 +176,9 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                             onClick={() => { void (book.isFinished ? actions.markUnfinished(book.id) : actions.markFinished(book.id)); }}
                         >
                             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                        </HeroIconButton>
+                        <HeroIconButton label={wantedLabel(book.format, isWanted)} active={isWanted} onClick={() => { void toggleWanted(); }}>
+                            <BookmarkIcon size={20} filled={isWanted} />
                         </HeroIconButton>
                         <MoreButton onOpen={setMenuAt} />
                     </>

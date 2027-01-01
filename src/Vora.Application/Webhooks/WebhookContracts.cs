@@ -24,5 +24,5 @@ public interface IWebhookSecretProtector
 
 public interface IArrRootFolderClient
 {
-    Task<IReadOnlyList<string>> GetRootFoldersAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<string>> GetRootFoldersAsync(string baseUrl, string path, string apiKey, CancellationToken cancellationToken = default);
 }
