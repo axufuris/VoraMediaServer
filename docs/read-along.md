@@ -73,6 +73,18 @@ One book at a time is enough: whisper.cpp uses half the processor, eight threads
 
 `SaveBeside(bookPath, map)` writes `Title.vora-readalong.json.gz` next to the e-book, one file for all its narrations, and `RemoveBeside` deletes it. `Find` looks there too, so the times survive a new server or a moved library. Books are known by size and content (`BookFingerprint`), not by name or date. A file that doesn't fit or makes no sense is ignored.
 
+## Files an admin downloads
+
+`ModelPacks` (`Vora.Application/ModelFiles`) looks after files that are too big to ship and that nobody should wait for while reading: `comic-text` (31 MB, reads speech balloons) and `voices` (330 MB, Vora's voices). The admin page shows the size before anything is downloaded.
+
+| Endpoint (admin) | |
+|---|---|
+| `GET /api/read-along/packs` | `isReady`, `hasFiles`, `progress` (0 to 1 while downloading, else null), `error`, the folder and the files |
+| `POST /api/read-along/packs/{id}/download` | 202. One pack at a time, in the background, and asking twice is harmless. A restart stops it; the next Download goes on where it was. |
+| `DELETE /api/read-along/packs/{id}` | 204, or 409 while it is being downloaded |
+
+`ModelFileStore` does the downloading for packs and speech models alike. A new pack is a `ModelPack` with a pinned address per file (a revision, never `main`), its name in `ModelPackCards.tsx`, and a line in `adminSearch.ts`.
+
 ## whisper.cpp and its models
 
 - The program is pinned by version and SHA-256 in `src/Vora.Api/Dockerfile` (amd64 and arm64) and `installer/windows/dependencies.json`. It runs on the processor only. **Raise both together.**

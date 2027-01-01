@@ -14,7 +14,9 @@ The server can read any text aloud, so every client sounds the same and Roku, wh
 
 One text is spoken at a time. Up to 8 requests wait for their turn, more are answered with 503. Clips stay in `<data>/bookcache/voices` (`VoiceClipCache`, up to 1 GB, the least used ones go first). **Change the number in `VoiceClipCache.NameOf` when the same text should sound different.**
 
-`VoiceFolder` looks for the files named in `VoiceCatalog` in `<data>/models/voices`. Their addresses, sizes and SHA-256 are pinned there.
+The files named in `VoiceCatalog` (330 MB, addresses, sizes and SHA-256 pinned there) are one `ModelPack` in `<data>/models/voices`, and `areReady` is true once every one of them is there. An admin downloads them on the Read-Along page, see [read-along.md](read-along.md#files-an-admin-downloads).
+
+Speaking follows the account's read-along permission (`CanUseReadAlong`): without it `areReady` is false and `/speech` answers 403.
 
 ## Traps
 
