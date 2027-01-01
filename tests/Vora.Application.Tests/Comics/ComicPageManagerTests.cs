@@ -4,6 +4,7 @@ using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Vora.Application.Comics;
 using Vora.Application.Comics.Panels;
+using Vora.Domain.Entities.Comics;
 using Vora.Application.Comics.Pdf;
 using Vora.Application.Comics.ViewModels;
 using Vora.Application.Media;
@@ -19,6 +20,7 @@ public sealed class ComicPageManagerTests : IDisposable
     private readonly Guid _issue = Guid.NewGuid();
     private readonly Guid _file = Guid.NewGuid();
     private readonly IComicPanelFinder _finder = Substitute.For<IComicPanelFinder>();
+    private readonly List<ComicPageEdit> _edits = [];
     private readonly ComicPageManager _manager;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -29,7 +31,9 @@ public sealed class ComicPageManagerTests : IDisposable
         var cache = new ComicPageCache(Path.Combine(_root, "cache"), 100_000_000, NullLogger<ComicPageCache>.Instance);
         var reader = new ComicReader(cache, Substitute.For<IPdfPages>(), Substitute.For<IAvifDecoder>());
         _comics.GetFactsAsync(_issue, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(new ComicFacts(_issue, Guid.NewGuid(), 3, ComicDirection.LeftToRight));
-        _manager = new ComicPageManager(_comics, reader, new ComicPanels(reader, _finder, cache, NullLogger<ComicPanels>.Instance), signer, NullLogger<ComicPageManager>.Instance);
+        var edits = Substitute.For<IComicPageEditRepository>();
+        edits.ListAsync(_issue, Arg.Any<CancellationToken>()).Returns(_edits);
+        _manager = new ComicPageManager(_comics, reader, new ComicPanels(reader, _finder, cache, NullLogger<ComicPanels>.Instance), edits, signer, NullLogger<ComicPageManager>.Instance);
     }
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
@@ -146,6 +150,22 @@ public sealed class ComicPageManagerTests : IDisposable
         var url = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).Pages?.Pages[0].PanelsUrl;
 
         (await PanelsAsync(url)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Panels_set_by_hand_win_keep_their_order_and_can_be_none()
+    {
+        Keep(("1.png", Png(300, 400)), ("2.png", Png(300, 400)), ("3.png", Png(300, 400)), ("4.png", Png(300, 400)));
+        _finder.Find(Arg.Any<Stream>()).Returns([new ComicPanel(0, 0, 1, 0.5), new ComicPanel(0, 0.5, 1, 0.5)]);
+        ComicPageEdit Edit(string name, List<ComicPanel>? panels, int width = 300) => new() { ComicIssueId = _issue, PageName = name, PageWidth = width, PageHeight = 400, Panels = panels };
+        _edits.AddRange([Edit("1.png", [new ComicPanel(0.5, 0, 0.5, 1), new ComicPanel(0, 0, 0.5, 1)]), Edit("2.png", []), Edit("3.png", [new ComicPanel(0, 0, 1, 1)], width: 999)]);
+
+        var pages = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).Pages?.Pages ?? [];
+
+        pages.Select(page => page.IsEdited).Should().Equal(true, true, false, false);
+        pages[1].PanelsUrl.Should().BeNull();
+        (await PanelsAsync(pages[0].PanelsUrl))?.Select(panel => panel.Left).Should().Equal(0.5, 0);
+        (await PanelsAsync(pages[2].PanelsUrl)).Should().HaveCount(2);
     }
 
     [Fact]

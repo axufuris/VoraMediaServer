@@ -1,11 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import AccountSettingsPage from './AccountSettingsPage';
 import { StorageKeys } from '../../utils/storageKeys';
 import { serverVault } from '../../utils/serverVault';
 import type { UserVM } from '../../api/Users/userService';
 
+const updateProfile = vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve());
 const getUserAccount = vi.fn<(userId: string, serverId?: string) => Promise<UserVM>>();
 
 const account = {
@@ -24,7 +25,7 @@ vi.mock('../../api/Media/libraryService', () => ({
     libraryService: { getLibraries: () => Promise.resolve([]) },
 }));
 vi.mock('../../api/Users/profileService', () => ({
-    profileService: { createProfile: () => Promise.resolve(), updateProfile: () => Promise.resolve(), deleteProfile: () => Promise.resolve() },
+    profileService: { createProfile: () => Promise.resolve(), updateProfile: (...args: unknown[]) => updateProfile(...args), deleteProfile: () => Promise.resolve() },
 }));
 vi.mock('../../api/Users/userImageService', () => ({
     userImageService: { uploadImage: () => Promise.resolve('') },
@@ -114,6 +115,39 @@ describe('AccountSettingsPage', () => {
         expect(await screen.findByDisplayValue('andy@example.com')).toBeInTheDocument();
         expect(screen.queryByRole('status')).toBeNull();
         expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    it('limits comics by age apart from books, and keeps a limit that is already set', async () => {
+        const kid = { id: 'profile-2', name: 'Kid', isAdmin: false, hasPin: false, accessSchedules: [], allowedComicRatings: ['All Ages'] };
+        getUserAccount.mockResolvedValue({ ...account, profiles: [...account.profiles, kid] } as unknown as UserVM);
+        renderPage();
+
+        fireEvent.click(await screen.findByText('Kid'));
+        fireEvent.click(await screen.findByText('Parental Controls'));
+        expect(screen.getByLabelText('Allow All')).not.toBeChecked();
+        const comics = within(screen.getByRole('group', { name: 'Comics' }));
+        expect(comics.getByLabelText('All Ages')).toBeChecked();
+        fireEvent.click(comics.getByLabelText('Kids 7+'));
+        fireEvent.click(screen.getByRole('button', { name: 'Save Profile' }));
+
+        await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1));
+        expect(updateProfile.mock.calls[0].slice(-2)).toEqual([[], ['All Ages', 'Kids 7+']]);
+    });
+
+    it('shows a saved rating it does not list, and lets it be taken off and put back', async () => {
+        const kid = { id: 'profile-2', name: 'Kid', isAdmin: false, hasPin: false, accessSchedules: [], allowedMovieRatings: ['FSK 6'] };
+        getUserAccount.mockResolvedValue({ ...account, profiles: [...account.profiles, kid] } as unknown as UserVM);
+        renderPage();
+
+        fireEvent.click(await screen.findByText('Kid'));
+        fireEvent.click(await screen.findByText('Parental Controls'));
+        const unlisted = within(screen.getByRole('group', { name: 'Movies' })).getByLabelText('FSK 6');
+        expect(unlisted).toBeChecked();
+        fireEvent.click(unlisted);
+        expect(unlisted).not.toBeChecked();
+        fireEvent.click(unlisted);
+        expect(unlisted).toBeChecked();
+        expect(within(screen.getByRole('group', { name: 'TV Shows' })).queryByLabelText('FSK 6')).toBeNull();
     });
 
     it('offers the Plex import at the bottom, under the profiles', async () => {
