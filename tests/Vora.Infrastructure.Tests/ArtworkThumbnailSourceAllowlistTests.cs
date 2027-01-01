@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Vora.Application.Artwork.Drawn;
 using Vora.Application.Artwork;
 using Vora.Application.Net;
 using Vora.Application.Settings;
@@ -43,7 +44,7 @@ public class ArtworkThumbnailSourceAllowlistTests : IDisposable
             Options.Create(new StoragePathsOptions { CustomArtwork = _root }),
             NullLogger<ArtworkThumbnailService>.Instance,
             _localArtwork,
-            Substitute.For<IVoraPosterCatalog>(),
+            Substitute.For<IVoraPosterCatalog>(), Substitute.For<IDrawnCovers>(),
             _clock);
     }
 

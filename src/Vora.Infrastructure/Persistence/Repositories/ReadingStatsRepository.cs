@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Vora.Application.Artwork.Drawn;
 using Vora.Application.Books.Stats;
 using Vora.Application.Media;
 using Vora.Domain.Entities.Books;
@@ -23,7 +24,7 @@ public class ReadingStatsRepository(VoraDbContext context) : IReadingStatsReposi
                 Kind = r.Book.Format == BookFormat.Audiobook ? ReadingKind.Audiobook : ReadingKind.EBook,
                 Title = r.Book.Title,
                 Authors = r.Book.Authors,
-                CoverUrl = r.Book.PosterUrl,
+                CoverUrl = r.Book.PosterUrl ?? DrawnCoverAddress.For(r.Book.Id, r.Book.Title),
                 Genres = r.Book.GenreNames,
                 PageCount = r.Book.PageCount,
                 LengthSeconds = r.Book.LengthSeconds,
@@ -40,7 +41,7 @@ public class ReadingStatsRepository(VoraDbContext context) : IReadingStatsReposi
                 Kind = ReadingKind.Comic,
                 Title = r.Issue.Title,
                 ComicSeries = r.Issue.ComicSeries.Title,
-                CoverUrl = r.Issue.PosterUrl,
+                CoverUrl = r.Issue.PosterUrl ?? DrawnCoverAddress.For(r.Issue.Id, r.Issue.Title),
                 PageCount = r.Issue.PageCount,
                 Progress = r.Entry.Progress,
                 FinishedAt = r.Entry.FinishedAt ?? r.Entry.LastReadAt
