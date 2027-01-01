@@ -85,3 +85,23 @@ describe('ProfileHistoryPage after a removal', () => {
         await waitFor(() => expect(screen.getAllByRole('button', { name: /^Remove Heat/ })).toHaveLength(3));
     });
 });
+
+describe('ProfileHistoryPage for a profile the server says cannot remove', () => {
+    const page = { data: [{ sessionId: 'a', title: 'Heat', type: 'Movie', timeStarted: '2026-10-06T03:16:54Z', timeStopped: '2026-10-06T04:16:54Z', durationMinutes: 60, pausedMinutes: 0 }], total: 1 };
+
+    it('shows the plays without the button or the menu', async () => {
+        mocks.getPlayHistory.mockResolvedValue({ ...page, canRemove: false });
+        renderAt('/history');
+
+        fireEvent.contextMenu(await screen.findByText('Heat'));
+        expect(screen.queryByRole('button', { name: /^Remove Heat/ })).toBeNull();
+        expect(screen.queryByText('Remove from history')).toBeNull();
+    });
+
+    it('offers it on an older server, which does not say', async () => {
+        mocks.getPlayHistory.mockResolvedValue(page);
+        renderAt('/history');
+
+        expect(await screen.findByRole('button', { name: /^Remove Heat/ })).toBeTruthy();
+    });
+});

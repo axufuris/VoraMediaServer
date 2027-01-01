@@ -29,6 +29,7 @@ export default function ProfileHistoryPage() {
     const [data, setData] = useState<UserProfileHistoryDto[]>([]);
     const [loading, setLoading] = useState(true);
     const [totalItems, setTotalItems] = useState(0);
+    const [canRemove, setCanRemove] = useState(false);
     const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
 
     const userId = userIdForServer(serverId);
@@ -63,6 +64,7 @@ export default function ProfileHistoryPage() {
                 } else if (isMounted) {
                     setData(res.data);
                     setTotalItems(res.total);
+                    setCanRemove(res.canRemove !== false);
                     setLoading(false);
                 }
             })
@@ -78,11 +80,12 @@ export default function ProfileHistoryPage() {
         };
     }, [userId, selectedProfileId, page, pageSize, search, typeFilter, serverId, refreshTrigger]);
 
-    const removal = useHistoryRemoval(
+    const removalMenu = useHistoryRemoval(
         'watch',
         ids => userId ? userService.removePlayHistory(userId, ids, serverId) : Promise.resolve({ removed: 0, stillPlaying: 0 }),
         () => setRefreshTrigger(prev => prev + 1),
     );
+    const removal = canRemove ? removalMenu : null;
 
     const formatLocalDate = (iso?: string) => {
         if (!iso) return '';
@@ -165,7 +168,7 @@ export default function ProfileHistoryPage() {
                                 <th className="px-5 py-4 text-right">Duration</th>
                                 <th className="px-5 py-4 text-right">Started</th>
                                 <th className="px-5 py-4 text-right">Stopped</th>
-                                <th className="px-3 py-4" aria-label="Remove" />
+                                {canRemove && <th className="px-3 py-4" aria-label="Remove" />}
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-[var(--vora-border-subtle)]">
@@ -270,7 +273,7 @@ export default function ProfileHistoryPage() {
                     </div>
                 )}
             </div>
-            {removal.menu}
+            {removal?.menu}
         </div>
     );
 }

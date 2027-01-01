@@ -135,6 +135,14 @@ public static class AuthExtensions
         return claim != null && bool.TryParse(claim.Value, out var value) && value;
     }
 
+    // Nothing on a profile says it is a child's; a rating limit is what marks
+    // one. Such a profile keeps its history, and only a server admin clears it.
+    public static bool CanRemoveHistory(this ClaimsPrincipal user) =>
+        user.IsAdmin() || (user.GetProfileId() is not null && !user.HasRatingLimits());
+
+    private static bool HasRatingLimits(this ClaimsPrincipal user) =>
+        DeniedBy(user, "hasAllRatings") || user.BlockUnratedContent();
+
     public static bool CanUseDiscover(this ClaimsPrincipal user) => !DeniedBy(user, "canUseDiscover");
 
     public static bool CanUseReleaseCalendar(this ClaimsPrincipal user) => !DeniedBy(user, "canUseReleaseCalendar");

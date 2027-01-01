@@ -170,8 +170,10 @@ Admin → Watch History (`GET /api/streaming/admin/history`, `StreamHistoryProje
 | Route | Who, and which plays |
 | --- | --- |
 | `POST /api/streaming/admin/history/remove` | A server admin, anyone's |
-| `POST /api/users/{userId}/play-history/remove` | The account itself; only the token's own profile's plays, or any of the account's for an admin |
+| `POST /api/users/{userId}/play-history/remove` | A server admin, any of the account's plays; any other profile, only its own. A child's profile gets a 403 |
 | `POST /api/admin/music/history/remove` | A server admin, anyone's music plays (`TrackPlayHistory`) |
+
+`GET /api/users/{userId}/play-history` answers `canRemove` by the same rule (`AuthExtensions.CanRemoveHistory`), and every client leaves the option out when it is `false`. A server from before the field sends nothing, which reads as allowed. A profile carries no child flag, so a rating limit (an allowed list for movies, TV or music, or unrated titles blocked) is what counts as a child's; a limit on libraries alone doesn't.
 
 Only the play record goes, so it stops counting in Most Watched and Popular. `UserMediaState` is not touched: watched marks, resume points and Continue Watching stay. Ids that belong to someone else are skipped without saying so, and a session that has not ended is kept and counted in `stillPlaying`, because its pings would otherwise write to a deleted row. The web refetches the page and steps back one when it empties.
 
