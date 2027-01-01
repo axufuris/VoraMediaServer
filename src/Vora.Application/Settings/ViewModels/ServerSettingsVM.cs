@@ -77,6 +77,7 @@ public class ServerSettingsVM
     public bool EnableWeeklyMixes { get; set; } = true;
     public bool EnableAiMusicPlaylists { get; set; }
     public bool EnableAiPlaylistRequests { get; set; } = true;
+    public bool EnableBookRecaps { get; set; }
     public int AiPlaylistRequestsPerDay { get; set; } = 10;
     public double AiPlaylistMatchWindow { get; set; } = 0.04;
     public DateTime? WeeklyMixLastRefreshedAt { get; set; }
@@ -166,6 +167,7 @@ public class ServerSettingsVM
             EnableWeeklyMixes = s.EnableWeeklyMixes,
             EnableAiMusicPlaylists = s.EnableAiMusicPlaylists,
             EnableAiPlaylistRequests = s.EnableAiPlaylistRequests,
+            EnableBookRecaps = s.EnableBookRecaps,
             AiPlaylistRequestsPerDay = s.AiPlaylistRequestsPerDay,
             AiPlaylistMatchWindow = s.AiPlaylistMatchWindow,
             WeeklyMixLastRefreshedAt = s.WeeklyMixLastRefreshedAt,

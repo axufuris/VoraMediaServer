@@ -32,6 +32,7 @@ export const AI_FEATURE_OPTIONS: { id: string; label: string }[] = [
     { id: 'openai_theme', label: 'Theme Collections' },
     { id: 'openai_recommendations', label: 'Recommendations' },
     { id: 'openai_music_playlists', label: 'AI Playlists' },
+    { id: 'book_recaps', label: 'Book Recaps' },
 ];
 
 export function aiFeatureLabel(pluginId: string): string {
