@@ -8,6 +8,8 @@ internal interface IMachine
 {
     ITranscodeExecutor Executor { get; }
 
+    Task<bool> SpeechToolRunsAsync(CancellationToken cancellationToken);
+
     HostFacts DetectHost();
 
     IReadOnlyList<GpuDevice> DiscoverGpus();

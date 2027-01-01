@@ -50,6 +50,8 @@ internal sealed class SimulatedWorkers(IWorkerJobs jobs) : IWorkerChannel
         return Task.CompletedTask;
     }
 
+    public Task StartListeningAsync(string connectionId, StartListening job, CancellationToken cancellationToken) => Task.CompletedTask;
+
     public Task StopJobAsync(string connectionId, Guid jobId, CancellationToken cancellationToken)
     {
         _stopped.Enqueue((connectionId, jobId));

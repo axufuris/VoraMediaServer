@@ -12,13 +12,15 @@ internal sealed record RunSettings(
     string WorkerName,
     int MaxGpuTranscodes,
     int MaxCpuTranscodes,
-    IReadOnlyList<string> PathMappings)
+    IReadOnlyList<string> PathMappings,
+    bool ListenToBooks = true)
 {
     public const string ServerUrlKey = "Vora:ServerUrl";
     public const string JoinTokenKey = "Vora:JoinToken";
     public const string WorkerNameKey = "Vora:WorkerName";
     public const string MaxGpuTranscodesKey = "Vora:MaxGpuTranscodes";
     public const string MaxCpuTranscodesKey = "Vora:MaxCpuTranscodes";
+    public const string ListenToBooksKey = "Vora:ListenToBooks";
     public const string PathMappingsKey = "Vora:PathMappings";
     public const int DefaultMaxGpuTranscodes = 2;
     public const int DefaultMaxCpuTranscodes = 0;
@@ -47,10 +49,11 @@ internal sealed record RunSettings(
         var name = string.IsNullOrEmpty(configuredName) ? hostName : configuredName;
         var maxGpu = SlotsFrom(configuration[MaxGpuTranscodesKey], MaxGpuTranscodesKey, DefaultMaxGpuTranscodes, problems);
         var maxCpu = SlotsFrom(configuration[MaxCpuTranscodesKey], MaxCpuTranscodesKey, DefaultMaxCpuTranscodes, problems);
+        var listens = SwitchFrom(configuration[ListenToBooksKey], ListenToBooksKey, fallback: true, problems);
         var mappings = MappingsFrom(configuration[PathMappingsKey], problems);
 
         if (serverUrl is null || problems.Count > 0) return new RunSettingsReading(null, problems);
-        return new RunSettingsReading(new RunSettings(serverUrl, joinToken, name, maxGpu, maxCpu, mappings), []);
+        return new RunSettingsReading(new RunSettings(serverUrl, joinToken, name, maxGpu, maxCpu, mappings, listens), []);
     }
 
     public static string Guidance(IReadOnlyList<string> problems) => $"""
@@ -86,6 +89,15 @@ internal sealed record RunSettings(
         if (text.Length == 0) return fallback;
         if (int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var slots)) return slots;
         problems.Add($"{EnvironmentName(key)} must be a whole number of 0 or more, not '{text}'.");
+        return fallback;
+    }
+
+    private static bool SwitchFrom(string? value, string key, bool fallback, List<string> problems)
+    {
+        var text = value?.Trim() ?? string.Empty;
+        if (text.Length == 0) return fallback;
+        if (bool.TryParse(text, out var on)) return on;
+        problems.Add($"{EnvironmentName(key)} must be true or false, not '{text}'.");
         return fallback;
     }
 

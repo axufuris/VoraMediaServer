@@ -47,6 +47,7 @@ internal static class WorkerHost
         builder.Services.AddSingleton<SelfTestRunner>();
         builder.Services.AddSingleton<RegistrationBuilder>();
         builder.Services.AddSingleton<IJobProcesses, FfmpegJobProcesses>();
+        builder.Services.AddSingleton<ISpeechProcess, WhisperProcess>();
         builder.Services.AddHttpClient(JobRunner.HttpClientName, client => client.Timeout = UploadTimeout);
 
         return builder.Build();
