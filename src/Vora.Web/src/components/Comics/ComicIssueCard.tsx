@@ -1,0 +1,34 @@
+import type { ComicIssueItem } from '../../api/Comics/comicService';
+import { issueDetail, issueLabel, issueProgressPercent, readLabel } from '../../utils/comicLabels';
+import MediaCard from '../Client/Primitives/MediaCard';
+import type { MenuPoint } from '../Client/Primitives/menuEntries';
+import type { ComicActions } from './useComicActions';
+
+interface ComicIssueCardProps {
+    issue: ComicIssueItem;
+    actions: ComicActions;
+    onMenu: (issue: ComicIssueItem, at: MenuPoint) => void;
+    namesSeries?: boolean;
+    note?: string;
+    fill?: boolean;
+}
+
+export default function ComicIssueCard({ issue, actions, onMenu, namesSeries, note, fill }: ComicIssueCardProps) {
+    const detail = issueDetail(issue);
+    return (
+        <MediaCard
+            title={namesSeries ? issue.seriesTitle : issueLabel(issue)}
+            captionLines={[note, namesSeries && issueLabel(issue), detail].filter((line): line is string => !!line)}
+            imageUrl={issue.coverUrl}
+            size="sm"
+            fill={fill}
+            isPlayed={issue.isFinished}
+            progressPercent={issueProgressPercent(issue)}
+            navId={issue.id}
+            onClick={() => actions.openIssue(issue.id)}
+            onMenu={at => onMenu(issue, at)}
+            onPlay={() => actions.read(issue.id)}
+            playLabel={`${readLabel(issue)}: ${issue.title}`}
+        />
+    );
+}

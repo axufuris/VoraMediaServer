@@ -1,8 +1,6 @@
-import { useEffect, useRef } from 'react';
 import type { Season } from '../../api/Media/mediaService';
 import { seasonName } from '../../utils/seasonLabel';
-import { revealInRow } from '../../utils/revealInRow';
-import Chip from '../Client/Primitives/Chip';
+import PillNav, { type Pill } from '../Client/Primitives/PillNav';
 
 interface SeasonPillsProps {
     seasons: Season[];
@@ -20,42 +18,14 @@ interface SeasonPillsProps {
 // apps' season tabs, so the show or another season is one click away. A long
 // run of seasons scrolls rather than wrapping, so the hero keeps its height.
 export default function SeasonPills({ seasons, currentId, onPick, showTitle, onPickShow, showIsCurrent = false }: SeasonPillsProps) {
-    const rowRef = useRef<HTMLElement>(null);
-
-    useEffect(() => {
-        const row = rowRef.current;
-        const current = row?.querySelector<HTMLElement>('[aria-current="page"]');
-        if (row && current) revealInRow(row, current);
-    }, [currentId, seasons]);
-
-    return (
-        <nav ref={rowRef} aria-label="Seasons" className="vora-row-under-nav flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
-            {(onPickShow || showIsCurrent) && (
-                <Chip size="lg" selected={showIsCurrent}
-                    type="button"
-                    className="shrink-0"
-                    aria-current={showIsCurrent ? 'page' : undefined}
-                    title={showTitle}
-                    aria-label={showTitle ? `Show: ${showTitle}` : 'Show'}
-                    onClick={() => { if (!showIsCurrent) onPickShow?.(); }}
-                >
-                    Show
-                </Chip>
-            )}
-            {seasons.map(season => {
-                const current = season.id === currentId;
-                return (
-                    <Chip size="lg" selected={current}
-                        key={season.id}
-                        type="button"
-                        className="shrink-0"
-                        aria-current={current ? 'page' : undefined}
-                        onClick={() => { if (!current) onPick(season); }}
-                    >
-                        {seasonName(season.seasonNumber, season.title)}
-                    </Chip>
-                );
-            })}
-        </nav>
-    );
+    const pills: Pill[] = seasons.map(season => ({
+        key: season.id,
+        label: seasonName(season.seasonNumber, season.title),
+        current: season.id === currentId,
+        onPick: () => onPick(season),
+    }));
+    if (onPickShow || showIsCurrent) {
+        pills.unshift({ key: 'show', label: 'Show', current: showIsCurrent, onPick: onPickShow, title: showTitle, name: showTitle ? `Show: ${showTitle}` : 'Show' });
+    }
+    return <PillNav label="Seasons" pills={pills} />;
 }

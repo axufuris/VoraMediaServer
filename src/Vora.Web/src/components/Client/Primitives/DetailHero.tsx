@@ -128,6 +128,36 @@ export function HeroIconButton({ label, active, onClick, children }: {
     );
 }
 
+export function HeroMoreButton({ title, entries }: { title: string; entries: MenuEntry[] }) {
+    const holder = useRef<HTMLSpanElement>(null);
+    const [openAt, setOpenAt] = useState<MenuPoint | null>(null);
+    return (
+        <span ref={holder} className="inline-flex">
+            <HeroIconButton
+                label="More"
+                onClick={() => {
+                    const box = holder.current?.getBoundingClientRect();
+                    if (box) setOpenAt({ x: box.left, y: box.bottom + 6 });
+                }}
+            >
+                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 10a2 2 0 100 4 2 2 0 000-4zm6 0a2 2 0 100 4 2 2 0 000-4zm6 0a2 2 0 100 4 2 2 0 000-4z" /></svg>
+            </HeroIconButton>
+            {openAt && <ActionMenu at={openAt} title={title} entries={entries} onClose={() => setOpenAt(null)} />}
+        </span>
+    );
+}
+
+export function HeroProgress({ percent, children }: { percent: number; children: ReactNode }) {
+    return (
+        <div className="mt-4 max-w-sm max-md:mx-auto">
+            <div className="h-1 overflow-hidden rounded-full" style={{ background: 'var(--vora-border-strong)' }}>
+                <div className="h-full" style={{ width: `${Math.max(1, percent)}%`, background: 'var(--vora-accent-500)' }} />
+            </div>
+            <p className="m-0 mt-2 text-sm" style={{ color: 'var(--vora-text-secondary)' }}>{children}</p>
+        </div>
+    );
+}
+
 // The labelled facts under the hero's rating row — director, genres, studio.
 // Shared so a title reads the same whether it came from the library or from a
 // discovery provider. Rows with nothing to show are dropped entirely.

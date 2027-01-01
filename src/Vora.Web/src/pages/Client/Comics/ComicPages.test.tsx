@@ -1,0 +1,114 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useParams, useSearchParams } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { announceSavedComic } from '../../../components/Comics/savedPlace';
+import { madeUpIssue, madeUpIssueDetails, madeUpSeriesDetails, madeUpState } from '../../../components/Comics/madeUpComics';
+import { DialogProvider } from '../../../dialogs';
+import ComicIssuePage from './ComicIssuePage';
+import ComicSeriesPage from './ComicSeriesPage';
+
+const mocks = vi.hoisted(() => ({ getSeries: vi.fn(), getIssue: vi.fn(), getAllIssues: vi.fn(), markFinished: vi.fn(), markSeries: vi.fn() }));
+
+vi.mock('../../../api/Comics/comicService', () => ({ comicService: mocks }));
+vi.mock('../../../hooks/useSignalREvent', () => ({ useSignalREvent: () => undefined }));
+
+const Reader = () => {
+    const version = useSearchParams()[0].get('version');
+    return <p>Reading {useParams().id} from {version ?? 'the best file'}</p>;
+};
+
+const show = (path: string) => render(
+    <DialogProvider>
+        <MemoryRouter initialEntries={[path]}>
+            <Routes>
+                <Route path="/comic-series/:id" element={<ComicSeriesPage />} />
+                <Route path="/comic/:id" element={<ComicIssuePage />} />
+                <Route path="/read-comic/:id" element={<Reader />} />
+            </Routes>
+        </MemoryRouter>
+    </DialogProvider>,
+);
+
+beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.getSeries.mockResolvedValue(madeUpSeriesDetails());
+    mocks.getIssue.mockResolvedValue(madeUpIssueDetails(2));
+    mocks.getAllIssues.mockResolvedValue([madeUpIssue(1), madeUpIssue(2)]);
+    mocks.markFinished.mockResolvedValue(madeUpState());
+    mocks.markSeries.mockResolvedValue(undefined);
+});
+
+describe('ComicSeriesPage', () => {
+    it('opens the issue that is up next and has no run pills for one run', async () => {
+        mocks.getSeries.mockResolvedValue(madeUpSeriesDetails({ upNext: { kind: 'Next', issue: madeUpIssue(8) } }));
+        show('/comic-series/s1');
+
+        expect(await screen.findByText('Harbor Watch #8')).toBeInTheDocument();
+        expect(screen.queryByRole('navigation', { name: 'Runs' })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Read next issue' }));
+        expect(screen.getByText('Reading i8 from the best file')).toBeInTheDocument();
+    });
+
+    it('opens on the run being read and changes runs', async () => {
+        const runs = [{ id: 'r1', title: 'Vol. 1 (2016)', issues: 42, unread: 0 }, { id: 'r2', title: 'Vol. 2 (2020)', issues: 9, unread: 9 }];
+        mocks.getSeries.mockResolvedValue(madeUpSeriesDetails({ runs, upNext: { kind: 'Continue', issue: madeUpIssue(3, { runId: 'r2', pageIndex: 8, progress: 0.4 }) } }));
+        show('/comic-series/s1');
+
+        expect(await screen.findByText('Harbor Watch #3 · Page 9 of 22')).toBeInTheDocument();
+        await waitFor(() => expect(mocks.getAllIssues).toHaveBeenCalledWith({ seriesId: 's1', runId: 'r2', collected: false }, undefined));
+        fireEvent.click(screen.getByRole('button', { name: 'Vol. 1 (2016)' }));
+        await waitFor(() => expect(mocks.getAllIssues).toHaveBeenLastCalledWith({ seriesId: 's1', runId: 'r1', collected: false }, undefined));
+    });
+
+    it('marks everything up to an issue as read', async () => {
+        show('/comic-series/s1');
+
+        fireEvent.contextMenu(await screen.findByText('#2'));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark this and earlier as read' }));
+
+        expect(mocks.markSeries).toHaveBeenCalledWith('s1', true, 'i2', undefined);
+    });
+
+    it('keeps its collected editions in a row of their own', async () => {
+        mocks.getSeries.mockResolvedValue(madeUpSeriesDetails({ collectedEditions: 1 }));
+        mocks.getAllIssues.mockImplementation(({ collected }: { collected?: boolean }) =>
+            Promise.resolve(collected ? [madeUpIssue(90, { kind: 'TradePaperback', isCollected: true, number: null, volumeNumber: 1 })] : [madeUpIssue(1)]));
+        show('/comic-series/s1');
+
+        expect(await screen.findByRole('heading', { name: 'Collected editions' })).toBeInTheDocument();
+        expect(screen.getByText('Trade paperback')).toBeInTheDocument();
+    });
+});
+
+describe('ComicIssuePage', () => {
+    it('loads again once the reader has saved a page', async () => {
+        show('/comic/i2');
+        fireEvent.click(await screen.findByRole('button', { name: 'Mark as read' }));
+        expect(mocks.markFinished).toHaveBeenCalledWith('i2', undefined);
+
+        mocks.getIssue.mockResolvedValue(madeUpIssueDetails(2, { pageIndex: 8, progress: 0.4 }));
+        act(() => announceSavedComic(madeUpState()));
+
+        expect(await screen.findByText('Page 9 of 22')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Continue reading' })).toBeInTheDocument();
+    });
+
+    it('reads the file that was picked', async () => {
+        mocks.getIssue.mockResolvedValue(madeUpIssueDetails(2, { versions: [{ id: 'v1', format: 'cbz', sizeBytes: 1000 }, { id: 'v2', format: 'pdf', sizeBytes: 2000 }] }));
+        show('/comic/i2');
+
+        fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Version' }));
+        fireEvent.click(screen.getByRole('menuitemradio', { name: /PDF/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Read' }));
+
+        expect(screen.getByText('Reading i2 from v2')).toBeInTheDocument();
+    });
+
+    it('says when an issue is not there', async () => {
+        mocks.getIssue.mockRejectedValue({ isAxiosError: true, response: { status: 404 } });
+        show('/comic/i2');
+
+        expect(await screen.findByText('Issue not found')).toBeInTheDocument();
+    });
+});
