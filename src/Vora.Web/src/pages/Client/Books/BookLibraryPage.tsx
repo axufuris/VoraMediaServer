@@ -6,7 +6,7 @@ import BookLibraryMenu from '../../../components/Books/BookLibraryMenu';
 import BookGrid from '../../../components/Books/BookGrid';
 import { BookPeopleGrid, BookSeriesGrid, FavoriteButton } from '../../../components/Books/BookGroupGrids';
 import FavoriteBooks from '../../../components/Books/FavoriteBooks';
-import { LibraryReadingForYou } from '../../../components/Books/ReadingForYou';
+import { LibraryReadingForYou } from '../../../components/Media/ReadingForYou';
 import UnreadableFiles from '../../../components/Books/UnreadableFiles';
 import BookPersonHeader from '../../../components/Books/BookPersonHeader';
 import HistoryButton from '../../../components/Books/HistoryButton';
@@ -181,7 +181,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
 
             {tab === 'for-you' && (
                 <div className="space-y-10 pt-8">
-                    <LibraryReadingForYou libraryId={library.id} listens={format === 'Audiobook'} serverId={serverId} version={version} onChanged={reload} />
+                    <LibraryReadingForYou libraryId={library.id} howToStart={`${format === 'Audiobook' ? 'Listen to' : 'Read'}, rate or favorite a few books`} serverId={serverId} version={version} onChanged={reload} />
                 </div>
             )}
 

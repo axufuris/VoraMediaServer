@@ -5,8 +5,8 @@ import { errorDetail } from '../../utils/apiError';
 import Button from '../Client/Primitives/Button';
 import EmptyState from '../Client/Primitives/EmptyState';
 import MediaRow, { MediaRowItem } from '../Client/Primitives/MediaRow';
-import RecommendationTitle from '../Media/RecommendationTitle';
-import BookTile from './BookTile';
+import ReadingTile from './ReadingTile';
+import RecommendationTitle from './RecommendationTitle';
 
 interface ReadingRowsProps {
     lists: ReadingRecommendationList[];
@@ -14,14 +14,14 @@ interface ReadingRowsProps {
     onChanged: () => void;
 }
 
-const drawn = (list: ReadingRecommendationList) => list.entries.flatMap(entry => (entry.kind === 'Book' && entry.book ? [entry.book] : []));
+const drawn = (list: ReadingRecommendationList) => list.entries.filter(entry => entry.book ?? entry.comicSeries ?? entry.comicIssue);
 
 function ReadingRows({ lists, serverId, onChanged }: ReadingRowsProps) {
     return lists.filter(list => drawn(list).length > 0).sort((a, b) => a.weight - b.weight).map(list => (
         <MediaRow key={`${list.type}-${list.title}`} title={<RecommendationTitle title={list.title} isAi={list.isAi} />} rowKey={list.title} subtitle={list.description}>
-            {drawn(list).map(book => (
-                <MediaRowItem key={book.id}>
-                    <BookTile book={book} size="md" serverId={serverId} onChanged={onChanged} />
+            {drawn(list).map(entry => (
+                <MediaRowItem key={entry.id}>
+                    <ReadingTile entry={entry} serverId={serverId} onChanged={onChanged} />
                 </MediaRowItem>
             ))}
         </MediaRow>
@@ -45,7 +45,7 @@ export function HomeReadingForYou({ serverId, excludeLibraryIds }: { serverId?: 
     return lists && <ReadingRows lists={lists} serverId={serverId} onChanged={reload} />;
 }
 
-export function LibraryReadingForYou({ libraryId, listens, serverId, version, onChanged }: { libraryId: string; listens: boolean; serverId?: string; version: number; onChanged: () => void }) {
+export function LibraryReadingForYou({ libraryId, howToStart, serverId, version, onChanged }: { libraryId: string; howToStart: string; serverId?: string; version: number; onChanged: () => void }) {
     const [lists, setLists] = useState<ReadingRecommendationList[] | null>(null);
     const [failure, setFailure] = useState<string | null>(null);
 
@@ -64,7 +64,7 @@ export function LibraryReadingForYou({ libraryId, listens, serverId, version, on
     if (failure) return <EmptyState title="Couldn't load For You" description={failure} action={<Button type="button" onClick={onChanged}>Try again</Button>} />;
     if (lists === null) return <div className="vora-skeleton mx-8 h-72 max-md:mx-4" />;
     if (!lists.some(list => drawn(list).length > 0)) {
-        return <EmptyState title="Nothing to suggest yet" description={`${listens ? 'Listen to' : 'Read'}, rate or favorite a few books and suggestions appear here.`} />;
+        return <EmptyState title="Nothing to suggest yet" description={`${howToStart} and suggestions appear here.`} />;
     }
     return <ReadingRows lists={lists} serverId={serverId} onChanged={onChanged} />;
 }

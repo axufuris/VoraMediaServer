@@ -16,11 +16,10 @@ import { channelPlayable, podcastPlayable, recordingPlayable, trackPlayable } fr
 import { episodeProgressPercent } from '../../utils/podcastProgress';
 import MediaCard from '../Client/Primitives/MediaCard';
 import MediaRow, { MediaRowItem } from '../Client/Primitives/MediaRow';
-import BookTile from '../Books/BookTile';
 import ContinueReadingTile from '../Books/ContinueReadingTile';
-import ComicTile from '../Comics/ComicTile';
 import ContinueReadingComicTile from '../Comics/ContinueReadingComicTile';
 import ContinueListeningTile from '../Music/ContinueListeningTile';
+import ReadingTile from '../Media/ReadingTile';
 import { mediaMenuTarget } from '../Media/ItemMenu/mediaItemMenu';
 
 interface SmartListRowProps {
@@ -110,12 +109,8 @@ export default function SmartListRow({ list, serverId, excludeLibraryIds }: Smar
             return <ContinueReadingComicTile comic={entry.comic} serverId={serverId} onChanged={refresh} />;
         }
 
-        if (entry.kind === 'Book' && entry.book) {
-            return <BookTile book={entry.book} size="md" serverId={serverId} onChanged={refresh} />;
-        }
-
-        if (entry.kind === 'ComicSeries' || entry.kind === 'ComicIssue') {
-            return <ComicTile series={entry.comicSeries} issue={entry.comicIssue} serverId={serverId} onChanged={refresh} />;
+        if (entry.kind === 'Book' || entry.kind === 'ComicSeries' || entry.kind === 'ComicIssue') {
+            return <ReadingTile entry={entry} serverId={serverId} onChanged={refresh} />;
         }
 
         if (entry.kind === 'Media' && entry.media) {

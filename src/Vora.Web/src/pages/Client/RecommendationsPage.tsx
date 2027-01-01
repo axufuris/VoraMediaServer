@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { recommendationService, type RecommendationListVM } from '../../api/Discovery/recommendationService';
 import { musicService, type GeneratedMixSummaryVM } from '../../api/Music/musicService';
-import { HomeReadingForYou } from '../../components/Books/ReadingForYou';
+import { HomeReadingForYou } from '../../components/Media/ReadingForYou';
 import RecommendationRow from '../../components/Media/RecommendationRow';
 import EmptyState from '../../components/Client/Primitives/EmptyState';
 import { MadeForYouRow } from './Audio/Music/MixRow';

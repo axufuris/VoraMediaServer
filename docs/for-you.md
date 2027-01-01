@@ -66,7 +66,7 @@ It invents 5 categories. Each one is embedded and searched among the current mod
 Released apps would not know what to do with a book in an ordinary row, so these rows are not an `IRecommendationProvider` and never in the answers above. They live in `Vora.Application/Recommendations/Reading` and have addresses of their own, both behind the For You feature switch and both leaving out the types the app's `X-Vora-Capabilities` header doesn't name:
 
 - `GET /api/recommendations/reading` (`?excludeLibraryIds=`): one row per type for Home's For You tab, 20 titles taken in turn from that type's local rows. No AI.
-- `GET /api/libraries/{id}/recommendations/reading`: every row for one library, AI rows first. The web's For You tab in a book library (`ReadingForYou`).
+- `GET /api/libraries/{id}/recommendations/reading`: every row for one library, AI rows first. The web's For You tab in a book or comic library (`ReadingForYou`).
 - The `ReadingForYou` smart list (`docs/smart-lists.md`) shows the same picks as the first, as a Home row.
 
 An answer's `entries` are `SmartListEntryVM`s, as on Home (`ReadingEntries`).
