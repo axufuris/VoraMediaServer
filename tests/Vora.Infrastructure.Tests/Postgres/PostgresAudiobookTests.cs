@@ -97,7 +97,7 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
     {
         await using var db = database.NewContext();
         var books = new BookRepository(db);
-        return await act(books, new ReadingManager(books, new ReadingStateRepository(db), _notifier));
+        return await act(books, new ReadingManager(books, new ReadingStateRepository(db), Substitute.For<Vora.Application.Watchlist.IReadingWatchlist>(), _notifier));
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]

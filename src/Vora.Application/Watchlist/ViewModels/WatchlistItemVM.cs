@@ -10,6 +10,7 @@ public class WatchlistItemVM
     public string ProviderId { get; set; } = string.Empty;
     public string Type { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
+    public string? Author { get; set; }
     public string? PosterUrl { get; set; }
     public DateOnly? ReleaseDate { get; set; }
     public DateTime AddedAt { get; set; }

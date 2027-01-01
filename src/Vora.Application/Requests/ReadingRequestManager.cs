@@ -4,6 +4,7 @@ using Vora.Application.Requests.Approval;
 using Vora.Application.Requests.Dtos;
 using Vora.Application.Requests.ViewModels;
 using Vora.Application.Users;
+using Vora.Application.Watchlist;
 using Vora.Domain.Entities.Requests;
 using Vora.Domain.Enums;
 using Vora.Plugins.Dtos;
@@ -25,6 +26,7 @@ public sealed class ReadingRequestManager(
     IUserRepository users,
     ILibraryRepository libraries,
     IRequestApprovalManager approval,
+    IReadingWatchlist watchlist,
     IEnumerable<IVoraPlugin> plugins) : IReadingRequestManager
 {
     private const int LongestId = 64;
@@ -104,10 +106,30 @@ public sealed class ReadingRequestManager(
         {
             asked.Add(await HeldByAsync(dto.ExternalId.Trim(), type));
         }
-        if (missing.Count == 2 && asked.All(request => request == null)) return await SendAsync(profileId, dto, taker, taker.Type, bothFormats: true, chooses);
 
+        var outcome = missing.Count == 2 && asked.All(request => request == null)
+            ? await SendAsync(profileId, dto, taker, taker.Type, bothFormats: true, chooses)
+            : await SendEachAsync(profileId, dto, taker, missing.Zip(asked, (type, request) => request?.Type ?? type).Distinct(), chooses);
+
+        if (outcome != null && RequestTypes.IsBook(taker.Type)) await KeepOnWatchlistAsync(profileId, dto, taker, cancellationToken);
+        return outcome;
+    }
+
+    private Task KeepOnWatchlistAsync(Guid profileId, CreateReadingRequestDto dto, Taker taker, CancellationToken cancellationToken) =>
+        watchlist.AddAsync(profileId, new WatchlistRequest
+        {
+            ExternalId = dto.ExternalId.Trim(),
+            ProviderId = taker.Server.ProviderId,
+            Type = taker.Type,
+            Title = dto.Title,
+            Author = dto.Author,
+            PosterUrl = WebAddress(dto.CoverUrl)
+        }, cancellationToken);
+
+    private async Task<WatchlistRequestVM?> SendEachAsync(Guid profileId, CreateReadingRequestDto dto, Taker taker, IEnumerable<string> types, bool chooses)
+    {
         WatchlistRequestVM? outcome = null;
-        foreach (var type in missing.Zip(asked, (type, request) => request?.Type ?? type).Distinct())
+        foreach (var type in types)
         {
             var sent = await SendAsync(profileId, dto, taker, type, bothFormats: false, chooses);
             if (outcome == null || sent?.CouldNotSend == true) outcome = sent;
