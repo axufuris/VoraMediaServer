@@ -11,6 +11,9 @@ export interface SetupGuideVM {
     internetRadio: boolean;
     podcasts: boolean;
     homeVideos: boolean;
+    ebooks: boolean;
+    audiobooks: boolean;
+    comics: boolean;
 }
 
 export const setupGuideService = {

@@ -21,6 +21,7 @@ import { ContentStep, PlaybackStep, ServerStep, WelcomeStep } from './steps/Basi
 import { AppLookStep, NewFilesStep } from './steps/LibraryAndLookSteps';
 import { ArtworkStep, DetectionStep, DiscoverStep, MetadataStep, RatingsStep, RequestsStep, SubtitlesStep, ThumbnailsStep } from './steps/VideoSteps';
 import { LiveTvStep, PodcastsStep, RadioStep } from './steps/LiveSteps';
+import { BookInfoStep, ComicInfoStep, ReadAlongStep, ReadingAppsStep } from './steps/BookSteps';
 import { AiStep, DoneStep, LastFmStep, LyricsStep } from './steps/MusicAndFinishSteps';
 import { EmailStep, RemoteAccessStep, SignInStep, SignUpStep } from './steps/AccessSteps';
 import { BackupsStep } from './steps/BackupsStep';
@@ -33,6 +34,7 @@ const STEP_COMPONENTS: Record<SetupStepId, ComponentType<SetupStepProps>> = {
     metadata: MetadataStep, artwork: ArtworkStep, ratings: RatingsStep, detection: DetectionStep, thumbnails: ThumbnailsStep,
     requests: RequestsStep, subtitles: SubtitlesStep, discover: DiscoverStep,
     livetv: LiveTvStep, radio: RadioStep, podcasts: PodcastsStep,
+    books: BookInfoStep, comics: ComicInfoStep, readalong: ReadAlongStep, readerapps: ReadingAppsStep,
     lastfm: LastFmStep, lyrics: LyricsStep, ai: AiStep, backups: BackupsStep, done: DoneStep,
 };
 
@@ -41,6 +43,7 @@ const byOrder = (rows: DiscoveryRowConfig[]) => rows.filter(row => sectionOf(row
 
 const contentOf = (guide: SetupGuideVM): SetupContent => ({
     moviesAndShows: guide.moviesAndShows, music: guide.music, liveTv: guide.liveTv, internetRadio: guide.internetRadio, podcasts: guide.podcasts, homeVideos: guide.homeVideos,
+    ebooks: guide.ebooks, audiobooks: guide.audiobooks, comics: guide.comics,
 });
 
 export default function SetupGuidePage() {
@@ -112,7 +115,7 @@ export default function SetupGuidePage() {
         return () => { cancelled = true; };
     }, [serverId]);
 
-    const content = useMemo<SetupContent>(() => guide ? contentOf(guide) : { moviesAndShows: true, music: true, liveTv: false, internetRadio: false, podcasts: false, homeVideos: false }, [guide]);
+    const content = useMemo<SetupContent>(() => guide ? contentOf(guide) : { moviesAndShows: true, music: true, liveTv: false, internetRadio: false, podcasts: false, homeVideos: false, ebooks: false, audiobooks: false, comics: false }, [guide]);
     const emailStep = emailWanted || settings?.registrationMode === EMAIL_INVITATION_MODE;
     const steps = useMemo(() => buildSetupSteps(content, { discover: discoverRows.length > 0, email: emailStep }), [content, discoverRows.length, emailStep]);
     const index = Math.max(0, steps.findIndex(s => s.id === stepId));

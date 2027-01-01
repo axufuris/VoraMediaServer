@@ -106,6 +106,8 @@ public sealed class Ebook
 
     public ReadingDocument? ReadDocumentWithSentences(string pathInBook, CancellationToken cancellationToken = default) => ReadDocument(pathInBook, true, cancellationToken);
 
+    public IReadOnlyList<SpokenPage> SpokenPages(CancellationToken cancellationToken = default) => Reading.SpokenPages.Of(Sentences(cancellationToken));
+
     internal IReadOnlyList<BookPageSentences> Sentences(CancellationToken cancellationToken = default)
     {
         var pages = new List<BookPageSentences>();

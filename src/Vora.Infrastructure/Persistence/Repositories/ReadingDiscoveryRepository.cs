@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Vora.Application.Artwork.Drawn;
 using Vora.Application.Discovery;
 using Vora.Application.Media;
 using Vora.Domain.Entities.Books;
@@ -11,7 +12,7 @@ namespace Vora.Infrastructure.Persistence.Repositories;
 public sealed class ReadingDiscoveryRepository(VoraDbContext context) : IReadingDiscoveryRepository
 {
     private static readonly Expression<Func<Book, ServerTitle>> AsTitle = book => new ServerTitle(
-        book.Id, book.Title, book.Authors, book.ReleaseDate == null ? null : book.ReleaseDate.Value.Year, book.PosterUrl);
+        book.Id, book.Title, book.Authors, book.ReleaseDate == null ? null : book.ReleaseDate.Value.Year, book.PosterUrl ?? DrawnCoverAddress.For(book.Id, book.Title));
 
     public Task<List<SeriesTitle>> GetComicSeriesAsync(MediaAccessFilter access, CancellationToken cancellationToken = default) =>
         context.MediaItems.AsNoTracking()
@@ -52,7 +53,7 @@ public sealed class ReadingDiscoveryRepository(VoraDbContext context) : IReading
         return InOrder(ids, await series
             .Where(known => ids.Contains(known.Id))
             .OrderBy(known => known.Id)
-            .Select(known => new ServerTitle(known.Id, known.Title, null, known.StartYear, known.PosterUrl))
+            .Select(known => new ServerTitle(known.Id, known.Title, null, known.StartYear, known.PosterUrl ?? DrawnCoverAddress.For(known.Id, known.Title)))
             .ToListAsync(cancellationToken));
     }
 

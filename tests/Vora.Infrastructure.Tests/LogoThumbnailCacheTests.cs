@@ -5,6 +5,7 @@ using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.PixelFormats;
+using Vora.Application.Artwork.Drawn;
 using Vora.Application.Net;
 using Vora.Application.Settings;
 using Vora.Infrastructure.Artwork;
@@ -30,7 +31,7 @@ public class LogoThumbnailCacheTests : IDisposable
             Options.Create(new StoragePathsOptions { CustomArtwork = _root }),
             NullLogger<ArtworkThumbnailService>.Instance,
             Substitute.For<Vora.Application.Artwork.ILocalArtworkLocator>(),
-            Substitute.For<Vora.Application.Artwork.IVoraPosterCatalog>());
+            Substitute.For<Vora.Application.Artwork.IVoraPosterCatalog>(), Substitute.For<IDrawnCovers>());
     }
 
     public void Dispose()

@@ -26,6 +26,7 @@ import { useSignalREvent } from '../../../hooks/useSignalREvent';
 import { LIBRARY_TYPE_LABELS } from '../../../utils/libraryTypes';
 import { StorageKeys } from '../../../utils/storageKeys';
 import { errorDetail } from '../../../utils/apiError';
+import { isDrawnCover } from '../../../utils/thumbnails';
 
 type BookTab = 'books' | 'series' | 'authors' | 'narrators' | 'collections' | 'favorites' | 'for-you';
 const TABS: readonly { key: BookTab; label: string }[] = [
@@ -97,7 +98,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
                 if (!current) return;
                 setSamples({
                     total: page.total,
-                    covers: page.items.flatMap(book => (book.coverUrl ? [book.coverUrl] : [])).slice(0, SAMPLE_COVERS),
+                    covers: page.items.flatMap(book => (book.coverUrl && !isDrawnCover(book.coverUrl) ? [book.coverUrl] : [])).slice(0, SAMPLE_COVERS),
                 });
             })
             .catch(error => console.error('Failed to load the library covers', error));

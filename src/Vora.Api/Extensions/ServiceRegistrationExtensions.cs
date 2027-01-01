@@ -22,6 +22,7 @@ using Vora.Application.Ai;
 using Vora.Application.Analysis;
 using Vora.Application.Artwork;
 using Vora.Application.Auth;
+using Vora.Application.Books.Reading;
 using Vora.Application.Calendar;
 using Vora.Application.Collections;
 using Vora.Application.Devices;
@@ -144,7 +145,9 @@ public static class ServiceRegistrationExtensions
                 "application/vnd.apple.mpegurl",
                 "image/svg+xml",
                 "application/xml",
-                "application/rss+xml"
+                "application/rss+xml",
+                EbookPositions.MediaType,
+                EbookNarrationAddresses.TimesType
             });
         });
 
@@ -927,6 +930,8 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Metadata.Local.ILocalMetadataChangeFinder, Vora.Application.Metadata.Local.LocalMetadataChangeFinder>();
         services.AddSingleton<Vora.Application.Artwork.ILocalArtworkLocator, Vora.Application.Artwork.LocalArtworkLocator>();
         services.AddSingleton<Vora.Application.Artwork.IVoraPosterCatalog, Vora.Application.Artwork.VoraPosterCatalog>();
+        services.AddSingleton<Vora.Application.Artwork.Drawn.IDrawnCovers, Vora.Application.Artwork.Drawn.DrawnCovers>();
+        services.AddScoped<Vora.Application.Artwork.Drawn.IDrawnCoverRepository, Vora.Infrastructure.Persistence.Repositories.DrawnCoverRepository>();
         services.AddScoped<Vora.Application.Artwork.IVoraPosterAddressRefresher, Vora.Application.Artwork.VoraPosterAddressRefresher>();
         services.AddScoped<IMetadataMappingService, MetadataMappingService>();
         services.AddScoped<Vora.Application.Metadata.IRetiredRatingsProviders, Vora.Application.Metadata.RetiredRatingsProviders>();

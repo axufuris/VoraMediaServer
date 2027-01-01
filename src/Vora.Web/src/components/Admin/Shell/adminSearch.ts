@@ -83,7 +83,7 @@ const SETTINGS: AdminSearchEntry[] = [
     { label: 'Delete titles that stay missing', path: '/admin/media-trash', icon: 'trash', place: 'Media Trash', keywords: ['retention', 'auto delete', 'purge', 'keep missing media'] },
     { label: 'Speech model', path: '/admin/read-along', icon: 'mic', place: 'Read-Along', keywords: ['whisper', 'download', 'audiobook'] },
     { label: 'Comics read aloud', path: '/admin/read-along', icon: 'mic', place: 'Read-Along', keywords: ['speech balloons', 'ocr', 'download'] },
-    { label: 'Default voices for reading aloud', path: '/admin/read-along', icon: 'mic', place: 'Read-Along', keywords: ['narrator', 'speech', 'comics', 'tts'] },
+    { label: 'Default voices for reading aloud', path: '/admin/read-along', icon: 'mic', place: 'Read-Along', keywords: ['narrator', 'speech', 'comics', 'e-books', 'tts'] },
     { label: "Vora's voices", path: '/admin/read-along', icon: 'mic', place: 'Read-Along', keywords: ['text to speech', 'tts', 'kokoro', 'download'] },
     { label: 'Merge duplicate TV shows', path: '/admin/dedupe', icon: 'copy', place: 'Duplicates', keywords: ['two entries'] },
     { label: 'Pause and rewind live TV', path: '/admin/live-tv', icon: 'tv', place: 'Live TV & DVR · Live TV', keywords: ['timeshift'] },

@@ -19,6 +19,7 @@ interface DetailHeroProps {
     transitionKey?: string | number;
     posterSrc?: string | null;
     posterShape?: DetailHeroPosterShape;
+    posterPlaceholderIcon?: ReactNode;
     eyebrow?: ReactNode;
     title: string;
     // The title treatment: the title drawn as artwork. Shown in place of the
@@ -217,7 +218,7 @@ export function HeroCredits({ directors, genres, studios, others }: {
 // CinematicBackdrop's 'edge' mask) so it melts into the page instead of ending
 // on a hard line.
 export default function DetailHero({
-    backdropSrc, backdropVideo, backdropControls, softBackdrop, transitionKey, posterSrc, posterShape = 'poster',
+    backdropSrc, backdropVideo, backdropControls, softBackdrop, transitionKey, posterSrc, posterShape = 'poster', posterPlaceholderIcon,
     eyebrow, title, logoUrl, titleSuffix, subtitle,
     chips, ratings, credits, actions, notice, overview, overviewLines, topContent, steady, techChips,
 }: DetailHeroProps) {
@@ -268,6 +269,7 @@ export default function DetailHero({
                                 src={posterSrc}
                                 alt={title}
                                 variant={isStill ? 'still' : 'poster'}
+                                placeholderIcon={posterPlaceholderIcon}
                                 imgClassName={`h-full w-full ${isStill ? 'object-contain' : 'object-cover'}`}
                             />
                         </div>

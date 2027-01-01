@@ -13,6 +13,7 @@ public class DeviceTrackingMiddleware
 
     private readonly RequestDelegate _next;
     private readonly IMemoryCache _cache;
+    private readonly SemaphoreSlim[] _deviceLocks = [.. Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1))];
 
     public DeviceTrackingMiddleware(RequestDelegate next, IMemoryCache cache)
     {
@@ -127,11 +128,7 @@ public class DeviceTrackingMiddleware
     }
 
     private SemaphoreSlim GetDeviceLock(string deviceId) =>
-        _cache.GetOrCreate($"DeviceLock_{deviceId}", entry =>
-        {
-            entry.SlidingExpiration = CacheLifetime;
-            return new SemaphoreSlim(1, 1);
-        }) ?? throw new InvalidOperationException("Device lock factory returned null.");
+        _deviceLocks[(uint)deviceId.GetHashCode() % (uint)_deviceLocks.Length];
 
     private static (ClientDevice Device, bool IpChanged) UpsertDevice(
         VoraDbContext dbContext,
