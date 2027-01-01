@@ -58,6 +58,8 @@ describe('ReadAlongPage', () => {
         expect(screen.getByText(/covers 50% of this book/)).toBeInTheDocument();
         expect(screen.getByText(/whisper.cpp isn't installed/)).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Try Dunes again' })).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'View log of Tides' })).toHaveAttribute('href', '/admin/tasks/logs?itemId=e1&item=Tides');
+        expect(screen.queryByRole('link', { name: 'View log of Dunes' })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Try Tides again' }));
         await waitFor(() => expect(mocks.make).toHaveBeenCalledWith('e1', 'a1', undefined));
     });

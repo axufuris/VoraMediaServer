@@ -39,7 +39,7 @@ export default function MisnamedFiles({ libraryId, serverId, version }: Misnamed
                 detail: (
                     <>
                         {file.sharesItsNumber ? 'Another comic has the same number. Shown as ' : 'Shown as '}
-                        <Link to={issuePath(file.issueId, serverId)} className="text-[var(--vora-accent-text)] underline">{file.filedAs}</Link>
+                        <Link to={issuePath(file.issueId, serverId)} className="font-semibold text-[var(--vora-text-secondary)] underline">{file.filedAs}</Link>
                         {volumeOf(file)}
                     </>
                 ),

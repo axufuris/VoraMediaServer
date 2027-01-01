@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { comicService, type ComicIssueDetails } from '../../../api/Comics/comicService';
 import CatalogCredits from '../../../components/Books/CatalogCredits';
 import EditReadingDetailsModal from '../../../components/Books/Editing/EditReadingDetailsModal';
@@ -8,6 +8,7 @@ import Button from '../../../components/Client/Primitives/Button';
 import DetailHero, { HeroChip, HeroIconButton, HeroMoreButton, HeroProgress } from '../../../components/Client/Primitives/DetailHero';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import MediaRow, { MediaRowItem } from '../../../components/Client/Primitives/MediaRow';
+import { logPath } from '../../../components/Admin/logLinks';
 import { menuAction, menuChoice, menuSeparator, menuSubmenu } from '../../../components/Client/Primitives/menuEntries';
 import ComicCreditRows from '../../../components/Comics/ComicCreditRows';
 import ComicIssueCard from '../../../components/Comics/ComicIssueCard';
@@ -57,6 +58,7 @@ export default function ComicIssuePage() {
 }
 
 function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails; serverId?: string; onChanged: () => void }) {
+    const navigate = useNavigate();
     const actions = useComicActions(serverId, onChanged);
     const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const { openMenu, menu } = useOpenedMenu();
@@ -76,7 +78,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
     )))] : [];
     const download = bookDownloadService.isAllowed(serverId) ? [menuAction('save-file', 'Save file', () => setDownloading(true))] : [];
     const adminEntries = isAdmin
-        ? [menuSeparator('admin'), menuAction('edit-details', 'Edit details', () => setEditing(true)), menuAction('edit-panels', 'Edit panels', () => actions.editPanels(issue.id, versionId))]
+        ? [menuSeparator('admin'), menuAction('edit-details', 'Edit details', () => setEditing(true)), menuAction('edit-panels', 'Edit panels', () => actions.editPanels(issue.id, versionId)), menuAction('view-log', 'View log', () => { void navigate(logPath({ itemId: issue.id, item: issue.title }, serverId)); })]
         : [];
 
     return (

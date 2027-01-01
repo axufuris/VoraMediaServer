@@ -237,6 +237,7 @@ export interface ComicHistoryPage {
 export interface ComicPlace {
     pageIndex: number;
     secondsAgo?: number;
+    voice?: string;
 }
 
 export interface ComicSeriesQuery {
