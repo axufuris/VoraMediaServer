@@ -5,6 +5,7 @@ import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import ComicReader from '../../../components/ComicReader/ComicReader';
 import type { ComicReaderPage } from '../../../components/ComicReader/comicPages';
+import { isGuided, rememberGuided } from '../../../components/Comics/guidedSeries';
 import { useComicPlace } from '../../../components/Comics/useComicPlace';
 import { useDialog } from '../../../dialogs';
 import { errorDetail } from '../../../utils/apiError';
@@ -102,6 +103,8 @@ function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenRea
         width: page.width,
         height: page.height,
         isDoublePage: page.isDoublePage,
+        isCredits: page.isCredits,
+        panelsAddress: page.panelsUrl ?? undefined,
     })), [pages]);
 
     const askToMove = useCallback(async (state: ComicReadingState) => {
@@ -132,6 +135,8 @@ function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenRea
             .finally(() => { last.busy = false; });
     };
 
+    const findPanels = useCallback((address: string, rightToLeft: boolean) => comicService.getPanels(address, rightToLeft, serverId), [serverId]);
+
     const { next } = issue;
     return (
         <ComicReader
@@ -143,6 +148,9 @@ function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenRea
             onProgress={savePage}
             onClose={onClose}
             onPageFailed={renewAddresses}
+            findPanels={findPanels}
+            startsGuided={isGuided(issue.seriesId)}
+            onGuidedChange={guided => rememberGuided(issue.seriesId, guided)}
             next={next ? { title: next.title, detail: next.storyTitle, coverUrl: next.coverUrl, onRead: () => onNext(next.id) } : undefined}
         />
     );
