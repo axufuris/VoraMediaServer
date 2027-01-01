@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Vora.Application.Books.Files;
+using Vora.Application.Logging;
 using Vora.Application.Media;
 using Vora.Domain.Entities.Comics;
 
@@ -50,6 +51,7 @@ public sealed class ComicPageEditor(IComicRepository comics, IComicPageEditRepos
         if (await comics.GetFactsAsync(issueId, access, cancellationToken) == null) return ComicPageEditOutcome.NotFound;
         if ((await comics.GetFilesAsync(issueId, cancellationToken)).FirstOrDefault(f => f.Id == versionId) is not { } file) return ComicPageEditOutcome.NotFound;
 
+        using var inComic = logger.BeginScope(new LogSubject { Item = Path.GetFileName(file.Path), ItemId = issueId, Job = ReadingJobs.Panels });
         try
         {
             var pages = await reader.GetPagesAsync(file.Path, cancellationToken);

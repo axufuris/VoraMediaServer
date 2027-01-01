@@ -35,12 +35,14 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         if (query.LibraryId is { } libraryId) shelf = shelf.Where(s => s.LibraryId == libraryId);
         if (query.Publisher is { } publisher) shelf = shelf.Where(s => s.Publisher == publisher);
         if (query.FavoritesOnly) shelf = shelf.Where(s => context.ProfileFavorites.Any(f => f.ProfileId == profileId && f.MediaItemId == s.Id));
+        if (query.UnmatchedOnly) shelf = shelf.Where(s => issues.Any(i => i.ComicSeriesId == s.Id && !context.CatalogLinks.Any(l => l.ComicRunId == i.ComicRunId && l.ExternalId != null)));
         if (query.PersonId is { } personId) shelf = shelf.Where(s => issues.Any(i => i.ComicSeriesId == s.Id && i.Cast.Any(c => c.ActorId == personId)));
         if (query.TopicId is { } topicId) shelf = shelf.Where(s => issues.Any(i => i.ComicSeriesId == s.Id && i.Topics.Any(t => t.ComicTopicId == topicId)));
 
         foreach (var pattern in LikePattern.Words(query.Search))
         {
             shelf = shelf.Where(s => EF.Functions.ILike(s.Title, pattern)
+                || s.OtherNames.Any(n => EF.Functions.ILike(n.Name, pattern))
                 || (s.Publisher != null && EF.Functions.ILike(s.Publisher, pattern))
                 || issues.Any(i => i.ComicSeriesId == s.Id && ((i.StoryTitle != null && EF.Functions.ILike(i.StoryTitle, pattern)) || (i.Writers != null && EF.Functions.ILike(i.Writers, pattern)))));
         }
@@ -76,7 +78,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         {
             var volume = int.TryParse(terms.Number, out var number) ? number : (int?)null;
             var numbered = issues;
-            foreach (var pattern in LikePattern.Words(terms.Series)) numbered = numbered.Where(i => EF.Functions.ILike(i.ComicSeries.Title, pattern));
+            foreach (var pattern in LikePattern.Words(terms.Series)) numbered = numbered.Where(i => EF.Functions.ILike(i.ComicSeries.Title, pattern) || i.ComicSeries.OtherNames.Any(n => EF.Functions.ILike(n.Name, pattern)));
             numbered = terms.IsVolume
                 ? numbered.Where(i => i.VolumeNumber == volume)
                 : numbered.Where(i => i.Number == terms.Number || (i.Number == null && i.VolumeNumber == volume));
@@ -84,7 +86,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         }
 
         var series = Series(access);
-        foreach (var pattern in LikePattern.Words(text)) series = series.Where(s => EF.Functions.ILike(s.Title, pattern));
+        foreach (var pattern in LikePattern.Words(text)) series = series.Where(s => EF.Functions.ILike(s.Title, pattern) || s.OtherNames.Any(n => EF.Functions.ILike(n.Name, pattern)));
         var start = LikePattern.StartingWith(text.Trim());
         found.AddRange(await series
             .OrderBy(s => EF.Functions.ILike(s.Title, start) ? 0 : 1)

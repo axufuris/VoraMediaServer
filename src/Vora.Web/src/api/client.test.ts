@@ -136,6 +136,18 @@ describe('createServerClient request interceptor', () => {
         expect(result.headers['X-Vora-Client']).toBe('Vora Web');
     });
 
+    it('names its time zone, also before it has a device id', () => {
+        const instance = createServerClient();
+        const config = { headers: {} as Record<string, string>, url: '/x', method: 'get' };
+        // @ts-expect-error - private structure used for whitebox test
+        const requestHandlers = instance.interceptors.request.handlers as { fulfilled: (c: typeof config) => typeof config }[];
+
+        const result = requestHandlers[0].fulfilled(config);
+
+        expect(result.headers['X-Vora-Time-Zone']).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+        expect(result.headers['X-Vora-Device-Id']).toBeUndefined();
+    });
+
     it('falls back to localStorage profile token when no server vault entry', async () => {
         localStorage.setItem('profile_token', 'fallback-token');
         localStorage.setItem('device_id', 'dev-1');

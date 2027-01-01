@@ -6,11 +6,13 @@ import { DialogProvider } from '../../../dialogs';
 import BookPage from './BookPage';
 
 const mocks = vi.hoisted(() => ({ getBook: vi.fn(), getUpNext: vi.fn(), getBooks: vi.fn(), getBookmarks: vi.fn(), markSeries: vi.fn() }));
+const downloads = vi.hoisted(() => ({ isAllowed: vi.fn(), get: vi.fn() }));
 const media = vi.hoisted(() => ({ setRating: vi.fn() }));
 const watchlist = vi.hoisted(() => ({ check: vi.fn(), toggle: vi.fn() }));
 const favorites = vi.hoisted(() => ({ getFavorites: vi.fn(), addFavorite: vi.fn(), removeFavorite: vi.fn() }));
 
 vi.mock('../../../api/Books/bookService', () => ({ bookService: mocks }));
+vi.mock('../../../api/Books/bookDownloadService', () => ({ bookDownloadService: downloads }));
 vi.mock('../../../api/Media/mediaService', () => ({ mediaService: media }));
 vi.mock('../../../api/Watchlist/watchlistService', () => ({ watchlistService: watchlist }));
 vi.mock('../../../api/Favorites/favoriteService', () => ({ favoriteService: favorites }));
@@ -160,12 +162,12 @@ describe('BookPage', () => {
 
     it('shows what the online sources gave and links to them', async () => {
         const plain = await mocks.getBook();
-        mocks.getBook.mockResolvedValue({ ...plain, genres: ['Mystery', 'Travel'], rating: 8.25, ratingSource: 'Open Library', credits: [{ text: 'Data from Open Library', url: 'https://openlibrary.org/works/OL1W' }] });
+        mocks.getBook.mockResolvedValue({ ...plain, genres: ['Mystery', 'Travel'], rating: 8.25, ratingSource: 'Open Library', credits: [{ text: 'Data from Example Books', url: 'https://example.com/works/1' }] });
         renderPage();
 
         expect(await screen.findByText('Mystery, Travel')).toBeInTheDocument();
         expect(screen.getByText(/^★ 8\.\d Open Library$/)).toBeInTheDocument();
-        expect(screen.getByRole('link', { name: 'Data from Open Library' })).toHaveAttribute('href', 'https://openlibrary.org/works/OL1W');
+        expect(screen.getByRole('link', { name: 'Data from Example Books' })).toHaveAttribute('href', 'https://example.com/works/1');
     });
 
     it('offers Fix match and Refresh details to an admin only', async () => {
@@ -180,6 +182,27 @@ describe('BookPage', () => {
         expect(screen.getByText('Fix match')).toBeInTheDocument();
         expect(screen.getByText('Refresh details')).toBeInTheDocument();
         localStorage.removeItem('is_server_admin');
+    });
+
+    it('offers Download for an unprotected e-book to an account that may', async () => {
+        const entry = async (book: object, allowed: boolean) => {
+            cleanup();
+            mocks.getBook.mockResolvedValue({ ...await mocks.getBook(), format: 'EBook', lengthSeconds: null, ...book });
+            downloads.isAllowed.mockReturnValue(allowed);
+            renderPage();
+            fireEvent.click(await screen.findByRole('button', { name: /^More/ }));
+            return screen.queryByRole('menuitem', { name: 'Save file' });
+        };
+        downloads.get.mockResolvedValue({ title: 'Night Train', files: [], eReader: { isEmailReady: false, address: null, sentFrom: null } });
+
+        expect(await entry({}, false)).toBeNull();
+        expect(await entry({ isProtected: true }, true)).toBeNull();
+        expect(await entry({ isProtected: false, format: 'Audiobook' }, true)).toBeNull();
+        const offered = await entry({ isProtected: false }, true);
+        expect(offered).not.toBeNull();
+        if (offered) fireEvent.click(offered);
+
+        await waitFor(() => expect(downloads.get).toHaveBeenCalledWith('b1', 's1'));
     });
 
     it('marks a favorite with the heart', async () => {

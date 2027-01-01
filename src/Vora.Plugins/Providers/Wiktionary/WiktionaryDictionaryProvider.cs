@@ -13,12 +13,14 @@ public sealed partial class WiktionaryDictionaryProvider : IDictionaryProvider, 
     public const string PluginId = "wiktionary_dictionary";
     public const string HttpClientName = "Wiktionary";
     public const string BaseUrl = "https://en.wiktionary.org/";
+    public const string ContactKey = WikimediaContact.SettingKey;
+    public const string DefaultContact = WikimediaContact.Default;
     public const int MostMeanings = 12;
     public const int MostDefinitions = 10;
     public static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(3);
     private const int MostTextLength = 600;
     private const string NoRealLanguage = "Translingual";
-    private static readonly CatalogGate SharedGate = new(new CatalogGateOptions(TimeSpan.FromMilliseconds(100)) { LongestWait = LongestWait });
+    private static readonly CatalogGate SharedGate = new(new CatalogGateOptions(TimeSpan.FromMilliseconds(250)) { LongestWait = LongestWait });
 
     private readonly CatalogClient _client;
 
@@ -29,7 +31,7 @@ public sealed partial class WiktionaryDictionaryProvider : IDictionaryProvider, 
     public string Id => PluginId;
     public string Name => "Wiktionary";
     public string Version => "1.0.0";
-    public string Description => "Looks up a word while you read, in the English Wiktionary: words of many languages, explained in English. Only the word and the server's own address are sent. No account or key.";
+    public string Description => "Looks up a word while you read, in the English Wiktionary: words of many languages, explained in English. Only the word, the server's own address and the contact below are sent. No account or key.";
     public bool IsSystemPlugin => true;
     public string Type => "Dictionary";
     public string DeveloperName => "Andy Xufuris";
@@ -47,7 +49,7 @@ public sealed partial class WiktionaryDictionaryProvider : IDictionaryProvider, 
         _client = new CatalogClient(PluginId, Name, HttpClientName, httpClientFactory, scopeFactory, logger, gate);
     }
 
-    public IEnumerable<PluginSettingDefinitionDto> GetSettingDefinitions() => [];
+    public IEnumerable<PluginSettingDefinitionDto> GetSettingDefinitions() => [WikimediaContact.Setting(Name)];
 
     public Task<bool> IsConfiguredAsync(CancellationToken cancellationToken = default) => Task.FromResult(true);
 
@@ -72,7 +74,7 @@ public sealed partial class WiktionaryDictionaryProvider : IDictionaryProvider, 
     }
 
     public Task<PluginConnectionTestResult> TestConnectionAsync(IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken = default) =>
-        _client.TestAsync(new CatalogRequest(Address("book"), "wiktionary"), cancellationToken);
+        _client.TestWithContactAsync(new CatalogRequest(Address("book"), "wiktionary"), settings, cancellationToken);
 
     private async Task<(List<DictionaryMeaning> Meanings, bool Whole)> WithRootsAsync(string word, List<Group> groups, string language, CancellationToken cancellationToken)
     {
@@ -100,7 +102,7 @@ public sealed partial class WiktionaryDictionaryProvider : IDictionaryProvider, 
 
     private async Task<CatalogAnswer<List<Group>>> GetAsync(string word, CancellationToken cancellationToken)
     {
-        var answer = await _client.GetAsync(new CatalogRequest(Address(word), "wiktionary"), cancellationToken);
+        var answer = await _client.GetAsync(await _client.WithContactAsync(new CatalogRequest(Address(word), "wiktionary")), cancellationToken);
         return answer.Map(json =>
         {
             var groups = Read(json.Root);

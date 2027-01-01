@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using System.Security.Claims;
 using Vora.Api.Extensions;
+using Vora.Api.Middleware;
 using Vora.Application.Auth;
 using Vora.Application.Auth.ViewModels;
 using Vora.Application.Integrations;
@@ -92,6 +93,7 @@ public static class AuthEndpoints
             .RequireRateLimiting(VoraRateLimitPolicies.AuthBurst);
         group.MapPost("/exchange-profile-token", ExchangeProfileTokenAsync)
             .WithName("ExchangeProfileToken")
+            .OpenOutsideHours()
             .Produces<ExchangeProfileTokenResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status403Forbidden)
             .RequireAuthorization()

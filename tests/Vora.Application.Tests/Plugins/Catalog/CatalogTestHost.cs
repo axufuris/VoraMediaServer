@@ -13,6 +13,7 @@ internal sealed class CatalogTestHost : HttpMessageHandler, IHttpClientFactory, 
     public Dictionary<string, string> Settings { get; } = new();
     public List<Uri> Requests { get; } = [];
     public List<string?> Authorizations { get; } = [];
+    public List<string> UserAgents { get; } = [];
     public LogLines Log { get; } = new();
     public ManualTime Time { get; } = new();
 
@@ -40,12 +41,13 @@ internal sealed class CatalogTestHost : HttpMessageHandler, IHttpClientFactory, 
     {
         Requests.Add(request.RequestUri!);
         Authorizations.Add(request.Headers.Authorization?.ToString());
+        UserAgents.Add(request.Headers.UserAgent.ToString());
         var address = request.RequestUri!.AbsoluteUri;
         var answer = _answers.FirstOrDefault(a => address.Contains(a.Part, StringComparison.Ordinal)).Answer;
         return Task.FromResult(answer?.Invoke() ?? new HttpResponseMessage(HttpStatusCode.NotFound) { Content = new StringContent("{}") });
     }
 
-    public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
+    public HttpClient CreateClient(string name) => new(this, disposeHandler: false) { DefaultRequestHeaders = { { "User-Agent", "Vora/1.2" } } };
     public IServiceScope CreateScope() => this;
     public IServiceProvider ServiceProvider => this;
     public object? GetService(Type serviceType) => serviceType == typeof(IPluginSettingsProvider) ? this : null;

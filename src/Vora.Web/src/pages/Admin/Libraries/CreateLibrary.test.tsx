@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
     alert: vi.fn(),
 }));
 
-vi.mock('../../../api/Media/libraryAdminService', () => ({ libraryAdminService: { createLibrary: mocks.createLibrary } }));
+vi.mock('../../../api/Media/libraryAdminService', () => ({ libraryAdminService: { createLibrary: mocks.createLibrary, findSharedFolders: () => Promise.resolve([]) } }));
 vi.mock('../../../api/System/pluginAdminService', () => ({
     pluginAdminService: {
         getMetadataProviders: () => Promise.resolve([]),

@@ -26,6 +26,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
         if (query.PersonId is { } personId) shelf = shelf.Where(b => b.Cast.Any(c => c.ActorId == personId));
         if (query.SeriesId is { } seriesId) shelf = shelf.Where(b => b.SeriesId == seriesId);
         if (query.FavoritesOnly) shelf = shelf.Where(b => context.ProfileFavorites.Any(f => f.ProfileId == profileId && f.MediaItemId == b.Id));
+        if (query.UnmatchedOnly) shelf = shelf.Where(b => !context.CatalogLinks.Any(l => l.MediaItemId == b.Id && l.ExternalId != null));
 
         var books = OnePerWork(shelf);
         books = Matching(books, query.Search);
@@ -106,7 +107,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
             books = books.Where(b => EF.Functions.ILike(b.Title, pattern)
                 || (b.Authors != null && EF.Functions.ILike(b.Authors, pattern))
                 || (b.Narrators != null && EF.Functions.ILike(b.Narrators, pattern))
-                || (b.Series != null && EF.Functions.ILike(b.Series.Name, pattern)));
+                || (b.Series != null && (EF.Functions.ILike(b.Series.Name, pattern) || b.Series.OtherNames.Any(n => EF.Functions.ILike(n.Name, pattern)))));
         }
         return books;
     }
@@ -273,6 +274,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
             Name = person.Name,
             ImageUrl = person.ProfileImageUrl,
             Biography = person.Biography,
+            OtherNames = await context.PersonNames.AsNoTracking().Where(n => n.ActorId == personId).OrderBy(n => n.Name).Select(n => n.Name).ToListAsync(cancellationToken),
             IsAuthor = roles.Any(r => r.HasFlag(MediaCastRole.Author)),
             IsNarrator = roles.Any(r => r.HasFlag(MediaCastRole.Narrator)),
             Books = roles.Count,

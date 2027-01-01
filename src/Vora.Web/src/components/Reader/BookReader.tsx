@@ -59,6 +59,7 @@ interface BookReaderProps {
     readAlong?: ReadAlongPlayer;
     aloudOptions?: ReactNode;
     onNarration?: (audio: string) => void;
+    onProblem?: (kind: 'chapter' | 'reader', message: string, place?: string) => void;
     notes?: ReaderNotes;
     recap?: RecapControls;
     startReadingAlong?: boolean;
@@ -76,7 +77,7 @@ const NOTICE_MS = 6000;
 const NOTE_PREVIEW = 200;
 const CHANGED_FILE = "This book's file has changed, so this is the closest place we could find.";
 
-export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, aloudOptions, onNarration, notes, recap, onLookUp, translation, startReadingAlong = false, abovePlayer = false, ending, next }: BookReaderProps) {
+export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, aloudOptions, onNarration, onProblem, notes, recap, onLookUp, translation, startReadingAlong = false, abovePlayer = false, ending, next }: BookReaderProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const pageRef = useRef<HTMLDivElement>(null);
     const coreRef = useRef<ReaderCore | null>(null);
@@ -184,9 +185,9 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
         else if (key === 'f') act(() => void toggleFullscreen());
     };
 
-    const handlers = useRef({ onKey, onProgress, onNarration, readAlong, preferences, toggleReadAlong });
+    const handlers = useRef({ onKey, onProgress, onNarration, onProblem, readAlong, preferences, toggleReadAlong });
     useLayoutEffect(() => {
-        handlers.current = { onKey, onProgress, onNarration, readAlong, preferences, toggleReadAlong };
+        handlers.current = { onKey, onProgress, onNarration, onProblem, readAlong, preferences, toggleReadAlong };
     });
 
     const lookFor = useCallback((): ReaderLook => {
@@ -222,6 +223,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                     chapterFailed: failed => {
                         placeRef.current = failed;
                         setFailure('page');
+                        handlers.current.onProblem?.('chapter', 'The chapter could not be shown.', JSON.stringify(failed));
                     },
                     linkOpened: setWebLink,
                     keyPressed: event => handlers.current.onKey(event),
@@ -241,6 +243,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
             if (gone) return;
             console.error('The book could not be opened', error);
             setFailure('book');
+            handlers.current.onProblem?.('reader', error.message, placeRef.current ? JSON.stringify(placeRef.current) : undefined);
         });
         const save = () => { if (document.hidden) coreRef.current?.savePlaceNow(); };
         document.addEventListener('visibilitychange', save);

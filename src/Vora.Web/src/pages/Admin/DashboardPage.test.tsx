@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
     getSystemStats: vi.fn(),
     getStorageUsage: vi.fn(),
     getNowPlaying: vi.fn(),
+    getNow: vi.fn(),
     sendCommand: vi.fn(),
     alert: vi.fn(),
     prompt: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock('../../api/Streaming/streamingAdminService', () => ({
         sendCommand: mocks.sendCommand,
     },
 }));
+vi.mock('../../api/Books/readingActivityService', () => ({ readingActivityService: { getNow: mocks.getNow } }));
 vi.mock('../../api/System/maintenanceService', () => ({
     maintenanceService: { getStorageUsage: mocks.getStorageUsage },
 }));
@@ -55,6 +57,7 @@ const renderPage = () => render(
 describe('Dashboard storage row', () => {
     beforeEach(() => {
         mocks.getNowPlaying.mockReset().mockResolvedValue([]);
+        mocks.getNow.mockReset().mockResolvedValue([]);
         mocks.sendCommand.mockReset().mockResolvedValue(undefined);
         mocks.getSystemStats.mockReset().mockResolvedValue(stats);
         mocks.getStorageUsage.mockReset().mockResolvedValue({
@@ -183,5 +186,32 @@ describe('Dashboard stopping a stream', () => {
         });
 
         expect(screen.queryByText('Arrival')).toBeNull();
+    });
+});
+
+describe('Who is reading', () => {
+    beforeEach(() => {
+        mocks.getNowPlaying.mockReset().mockResolvedValue([]);
+        mocks.getSystemStats.mockReset().mockResolvedValue(stats);
+    });
+    afterEach(cleanup);
+
+    it('stands beside the streams and counts on its own', async () => {
+        mocks.getNow.mockReset().mockResolvedValue([{ itemId: 'b1', kind: 'EBook', title: 'Salt', profileId: 'p1', userName: 'Sam', progress: 0.4, isReadAlong: false, lastActiveAt: new Date().toISOString() }]);
+        renderPage();
+
+        expect(await screen.findByTestId('reading-now')).toHaveTextContent('Salt');
+        expect(screen.getByText('1 with a book or comic')).toBeInTheDocument();
+        expect(screen.queryByText('Quiet right now')).toBeNull();
+        expect(mocks.getNow).toHaveBeenCalledWith('s1');
+    });
+
+    it('leaves the rest of the page alone on a server that does not know it', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        mocks.getNow.mockReset().mockRejectedValue(new Error('404'));
+        renderPage();
+
+        expect(await screen.findByText('Quiet right now')).toBeInTheDocument();
+        await waitFor(() => expect(screen.getByRole('button', { name: /Storage/ })).toHaveTextContent('48.2 GB'));
     });
 });

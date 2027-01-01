@@ -5,9 +5,12 @@ import CatalogCredits from '../../../components/Books/CatalogCredits';
 import { useWantedBook } from '../../../components/Books/useWantedBook';
 import { wantedLabel } from '../../../components/Books/wantedBook';
 import { BookmarkIcon } from '../../../components/Client/Primitives/ActionIcons';
+import EditReadingDetailsModal from '../../../components/Books/Editing/EditReadingDetailsModal';
+import { useNameActions } from '../../../components/Books/Editing/useNameActions';
 import Button from '../../../components/Client/Primitives/Button';
 import DetailHero, { HeroChip, HeroIconButton, HeroMoreButton, HeroProgress } from '../../../components/Client/Primitives/DetailHero';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
+import { logPath } from '../../../components/Admin/logLinks';
 import { menuAction, menuSeparator } from '../../../components/Client/Primitives/menuEntries';
 import PillNav from '../../../components/Client/Primitives/PillNav';
 import SectionHeader from '../../../components/Client/Primitives/SectionHeader';
@@ -77,6 +80,7 @@ function LoadedSeries({ series, collected, serverId, version, onChanged }: OpenS
     const { publisher } = series;
     const dialog = useDialog();
     const [matching, setMatching] = useState(false);
+    const [editing, setEditing] = useState(false);
     const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const refreshDetails = async () => {
         try {
@@ -86,10 +90,14 @@ function LoadedSeries({ series, collected, serverId, version, onChanged }: OpenS
             await dialog.alert({ title: 'Could not refresh the details', message: errorDetail(error, 'Please try again.'), tone: 'danger' });
         }
     };
+    const names = useNameActions({ serverId, onChanged });
     const adminEntries = isAdmin ? [
         menuSeparator('admin'),
+        menuAction('edit-details', 'Edit details', () => setEditing(true)),
         ...(run ? [menuAction('fix-match', runs.length > 1 ? `Fix match for ${run.title}` : 'Fix match', () => setMatching(true))] : []),
         menuAction('refresh-details', 'Refresh details', () => { void refreshDetails(); }),
+        ...names.entriesFor({ kind: 'comicSeries', id: series.id, name: series.title, libraryId: series.libraryId }).slice(1),
+        menuAction('view-log', 'View log', () => { void navigate(logPath({ itemId: series.id, item: series.title }, serverId)); }),
     ] : [];
 
     return (
@@ -131,6 +139,8 @@ function LoadedSeries({ series, collected, serverId, version, onChanged }: OpenS
                 overviewLines={5}
             />
             {matching && run && <ComicMatchModal series={series} run={run} serverId={serverId} onClose={() => setMatching(false)} onMatched={onChanged} />}
+            {editing && <EditReadingDetailsModal kind="comicSeries" id={series.id} serverId={serverId} onClose={() => setEditing(false)} onSaved={onChanged} />}
+            {names.dialogs}
 
             <div className="space-y-10 px-12 pt-4 max-md:px-4">
                 {run && (

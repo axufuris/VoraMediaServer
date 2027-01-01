@@ -18,7 +18,10 @@ import SkipMarkerFields from '../../../components/Admin/Libraries/SkipMarkerFiel
 import { looksOnline } from '../../../components/Admin/Libraries/markerSources';
 import FieldLabel from '../../../components/Admin/Primitives/FieldLabel';
 import WithInfo from '../../../components/Admin/Primitives/WithInfo';
-import { LIBRARY_INFO } from '../../../components/Admin/Libraries/libraryFieldInfo';
+import { bookLibraryTexts, LIBRARY_INFO } from '../../../components/Admin/Libraries/libraryFieldInfo';
+import BookFileNamesFields, { type BookLibraryType } from '../../../components/Admin/Libraries/BookFileNamesFields';
+import ExcludeFiltersFields from '../../../components/Admin/Libraries/ExcludeFiltersFields';
+import SharedFoldersNotice, { type LeftOutElsewhere } from '../../../components/Admin/Libraries/SharedFoldersNotice';
 import Button from '../../../components/Client/Primitives/Button';
 import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
 import Checkbox from '../../../components/Admin/Primitives/Checkbox';
@@ -26,6 +29,7 @@ import CheckboxRow from '../../../components/Admin/Primitives/CheckboxRow';
 import { CARD_COLUMNS } from '../../../components/Admin/Primitives/wideLayout';
 
 const BOOK_TYPES = [6, 7, 8];
+const BOOK_TYPE_NAMES: Record<number, BookLibraryType> = { 6: 'EBook', 7: 'Audiobook', 8: 'Comic' };
 
 const MEDIA_TYPE_OPTIONS: IconSelectOption<number>[] = [
     { value: 1, label: 'Movies', icon: renderNavIcon('Movie', 'w-5 h-5') },
@@ -53,6 +57,7 @@ export default function CreateLibrary() {
     const navigate = useNavigate();
     const [saving, setSaving] = useState(false);
     const [newPath, setNewPath] = useState('');
+    const [leftOutElsewhere, setLeftOutElsewhere] = useState<LeftOutElsewhere[]>([]);
     const [providers, setProviders] = useState<PluginOptionVM[]>([]);
     const [ratingProviders, setRatingProviders] = useState<PluginOptionVM[]>([]);
     const [artworkProviders, setArtworkProviders] = useState<PluginOptionVM[]>([]);
@@ -128,7 +133,7 @@ export default function CreateLibrary() {
     };
 
     const handleTypeChange = (newType: number) => {
-        const updates: Partial<CreateLibraryRequest> = { type: newType };
+        const updates: Partial<CreateLibraryRequest> = { type: newType, scannerRegex: undefined, hideProtectedBooks: false };
 
         if (newType === 1) {
             updates.metadataProviderId = 'tmdb_metadata';
@@ -179,7 +184,13 @@ export default function CreateLibrary() {
         setSaving(true);
         try {
             await libraryAdminService.createLibrary(library, serverId);
-            await dialog.alert('Library created. The initial scan has started in the background.');
+            try {
+                for (const { libraryId, folderPath } of leftOutElsewhere) await libraryAdminService.leaveOutFolder(libraryId, folderPath, serverId);
+                await dialog.alert('Library created. The initial scan has started in the background.');
+            } catch (error) {
+                console.error(error);
+                await dialog.alert('Library created, but a folder could not be left out of the other library. You can do that on the other library’s own page.');
+            }
             navigate(serverId ? `/admin/server/${serverId}/libraries` : '/admin/libraries');
         } catch (err) {
             await dialog.alert('Failed to create library.');
@@ -197,6 +208,9 @@ export default function CreateLibrary() {
 
     const isTvShow = library.type === 2;
     const isBooks = BOOK_TYPES.includes(library.type);
+    const isComic = library.type === 8;
+    const bookTexts = bookLibraryTexts(libraryTypeName);
+    const bookType = BOOK_TYPE_NAMES[library.type] as BookLibraryType | undefined;
     const showVideoOptions = library.type === 1 || library.type === 2;
     const showVideoPreviewThumbnails = library.type === 1 || library.type === 2 || library.type === 4;
     const backUrl = serverId ? `/admin/server/${serverId}/libraries` : '/admin/libraries';
@@ -234,7 +248,7 @@ export default function CreateLibrary() {
                                     type="text"
                                     value={library.name}
                                     onChange={e => handleChange('name', e.target.value)}
-                                    placeholder="e.g. Movies, Kids TV"
+                                    placeholder={bookTexts?.nameExample ?? 'e.g. Movies, Kids TV'}
                                 />
                             </div>
                             <div>
@@ -296,9 +310,9 @@ export default function CreateLibrary() {
                             </div>
                         )}
 
-                        {isBooks && <DefaultAgeRatingField value={library.defaultAgeRating} onChange={rating => handleChange('defaultAgeRating', rating)} />}
+                        {isBooks && <DefaultAgeRatingField info={bookTexts?.defaultAgeRating} value={library.defaultAgeRating} onChange={rating => handleChange('defaultAgeRating', rating)} />}
 
-                        {isBooks && (
+                        {isBooks && !isComic && (
                             <ReadAlongFields
                                 isEbookLibrary={library.type === 6}
                                 isOn={library.enableReadAlong ?? true}
@@ -345,7 +359,7 @@ export default function CreateLibrary() {
                                         onChange={setNewPath}
                                         onBrowseSelect={path => { void addPath(path); }}
                                         onEnter={handleAddPath}
-                                        placeholder="Pick or paste a folder (e.g. /media/movies)"
+                                        placeholder={`Pick or paste a folder (e.g. ${bookTexts?.folderExample ?? '/media/movies'})`}
                                         serverId={serverId}
                                         modalTitle="Add library folder"
                                     />
@@ -354,33 +368,41 @@ export default function CreateLibrary() {
                                     Add path
                                 </Button>
                             </div>
+                            <SharedFoldersNotice
+                                type={libraryTypeName ?? ''}
+                                folderPaths={library.folderPaths}
+                                excludeFilters={library.excludeFilters}
+                                leftOutElsewhere={leftOutElsewhere}
+                                onLeaveOutElsewhere={setLeftOutElsewhere}
+                                onLeaveOutHere={path => handleChange('excludeFilters', [...(library.excludeFilters ?? []), path])}
+                                serverId={serverId}
+                            />
                         </div>
 
-                        {showVideoOptions && (
+                        {bookType && (
                             <>
-                                <SectionHeading>Exclude Filters</SectionHeading>
-                                <div className="space-y-2">
-                                    <TextField
-                                        type="text"
-                                        value={(library.excludeFilters ?? []).join(', ')}
-                                        onChange={e => handleChange('excludeFilters', e.target.value.split(',').map(s => s.trim()).filter(Boolean))}
-                                        spellCheck={false}
-                                        placeholder="e.g. .TDARR, .sample, WIP"
-                                        className="font-mono text-xs"
-                                    />
-                                    <p className="text-xs text-[var(--vora-text-muted)]">
-                                        Comma-separated. Any file whose name contains one of these (case-insensitive) is skipped by the scanner — useful for files still being transcoded (e.g. <span className="font-mono">.TDARR</span>).
-                                    </p>
-                                </div>
+                                <SectionHeading>File names</SectionHeading>
+                                <BookFileNamesFields
+                                    key={bookType}
+                                    type={bookType}
+                                    folderPaths={library.folderPaths}
+                                    excludeFilters={library.excludeFilters ?? []}
+                                    scannerRegex={library.scannerRegex}
+                                    onScannerRegexChange={pattern => handleChange('scannerRegex', pattern)}
+                                    serverId={serverId}
+                                />
                             </>
                         )}
+
+                        <SectionHeading>Exclude Filters</SectionHeading>
+                        <ExcludeFiltersFields forBooks={isBooks} filters={library.excludeFilters} onChange={filters => handleChange('excludeFilters', filters)} serverId={serverId} />
 
                     </div>
 
                     <div className="vora-card p-6 space-y-6">
                         <SectionHeading>Options</SectionHeading>
                         <div className="bg-[var(--vora-info-soft)] border border-[var(--vora-info-500)]/30 p-3 rounded-md transition-colors hover:bg-[var(--vora-info-soft)]/70">
-                            <WithInfo label="Real-Time Folder Watching" info={LIBRARY_INFO.watching}>
+                            <WithInfo label="Real-Time Folder Watching" info={bookTexts?.watching ?? LIBRARY_INFO.watching}>
                                 <label className="flex items-center gap-3 cursor-pointer select-none">
                                     <Checkbox
                                         checked={library.enableRealTimeWatching}
@@ -395,6 +417,7 @@ export default function CreateLibrary() {
                             {showVideoOptions && <CheckboxRow checked={library.findExtras} onChange={v => handleChange('findExtras', v)} label="Find extras" info={LIBRARY_INFO.findExtras} />}
                             {showVideoOptions && <CheckboxRow checked={library.onlyShowTrailers} onChange={v => handleChange('onlyShowTrailers', v)} label="Only show trailers" info={LIBRARY_INFO.onlyTrailers} />}
                             {showVideoPreviewThumbnails && <CheckboxRow checked={library.enableVideoPreviewThumbnails} onChange={v => handleChange('enableVideoPreviewThumbnails', v)} label="Enable video preview thumbnails" info={LIBRARY_INFO.previewThumbnails} />}
+                            {bookType === 'EBook' && <CheckboxRow checked={library.hideProtectedBooks ?? false} onChange={v => handleChange('hideProtectedBooks', v)} label="Hide protected books" info={LIBRARY_INFO.hideProtectedBooks} />}
                             {isTvShow && <CheckboxRow checked={library.useSeasonTitles} onChange={v => handleChange('useSeasonTitles', v)} label="Use season titles" info={LIBRARY_INFO.useSeasonTitles} />}
                             {showVideoOptions && <CheckboxRow checked={library.enableIntroDetection} onChange={v => handleChange('enableIntroDetection', v)} label={isTvShow ? 'Enable intro detection' : 'Enable intro detection (studio logos and opening titles)'} info={LIBRARY_INFO.introDetection} />}
                             {showVideoOptions && <CheckboxRow checked={library.enableCreditsDetection} onChange={v => handleChange('enableCreditsDetection', v)} label="Enable credits detection" info={LIBRARY_INFO.creditsDetection} />}

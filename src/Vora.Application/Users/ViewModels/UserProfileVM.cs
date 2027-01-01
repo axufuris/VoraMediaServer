@@ -69,7 +69,8 @@ public class UserProfileVM
             {
                 DayOfWeek = (int)s.DayOfWeek,
                 StartTime = s.StartTime.ToString(@"hh\:mm"),
-                EndTime = s.EndTime.ToString(@"hh\:mm")
+                EndTime = s.EndTime.ToString(@"hh\:mm"),
+                TimeZone = s.TimeZone
             }).ToList()
         };
 }

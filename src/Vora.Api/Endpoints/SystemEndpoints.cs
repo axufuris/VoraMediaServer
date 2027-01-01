@@ -1,4 +1,5 @@
 using Vora.Api.Extensions;
+using Vora.Api.Middleware;
 using Vora.Application.Settings;
 using Vora.Application.Settings.ViewModels;
 using Vora.Application.Updates;
@@ -15,6 +16,7 @@ public static class SystemEndpoints
         group.MapGet("/version", GetVersion)
             .RequireAuthorization()
             .WithName("GetServerVersion")
+            .OpenOutsideHours()
             .Produces<ServerVersionVM>(StatusCodes.Status200OK);
 
         var update = group.MapGroup("/update").RequireAuthorization("AdminOnly");

@@ -5,12 +5,18 @@ import { comicService, type ComicIssueItem, type ComicPerson, type ComicSeriesIt
 import type { MediaLibrary } from '../../../api/Media/libraryService';
 import BookLibraryMenu from '../../../components/Books/BookLibraryMenu';
 import BookToolbar from '../../../components/Books/BookToolbar';
-import { readLibraryView, type LibraryView } from '../../../components/Books/bookView';
+import SelectionBar from '../../../components/Books/Selecting/SelectionBar';
+import { useSelection } from '../../../components/Books/Selecting/useSelection';
+import { readLibraryView, statusQuery, type LibraryView } from '../../../components/Books/bookView';
 import { FavoriteButton } from '../../../components/Books/BookGroupGrids';
 import HistoryButton from '../../../components/Books/HistoryButton';
 import UnreadableFiles from '../../../components/Books/UnreadableFiles';
 import LibraryCollections from '../../../components/Collections/LibraryCollections';
 import LibraryHero from '../../../components/Client/LibraryHero';
+import { useNameActions } from '../../../components/Books/Editing/useNameActions';
+import { HeroMoreButton } from '../../../components/Client/Primitives/DetailHero';
+import { tidyMenu } from '../../../components/Client/Primitives/menuEntries';
+import { isServerAdmin } from '../../../utils/isServerAdmin';
 import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import MediaCard from '../../../components/Client/Primitives/MediaCard';
@@ -30,7 +36,6 @@ import { useFeatureFlags } from '../../../hooks/useFeatureFlags';
 import { errorDetail } from '../../../utils/apiError';
 import { issueCount, seriesCount } from '../../../utils/comicLabels';
 import { LIBRARY_TYPE_LABELS } from '../../../utils/libraryTypes';
-import { StorageKeys } from '../../../utils/storageKeys';
 import { isDrawnCover } from '../../../utils/thumbnails';
 
 type TileTab = 'arcs' | 'characters' | 'publishers' | 'creators';
@@ -106,13 +111,22 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
     const savedTab = tabs.find(tab => tab.key === (params.get('tab') ?? lastTab))?.key;
     const tab: ComicTab = narrowed ? 'series' : savedTab ?? 'series';
 
-    const [view, setView] = useState<LibraryView<ComicSeriesSort>>(() => readLibraryView(localStorage.getItem(viewKey), SORTS));
+    const isAdmin = isServerAdmin();
+    const [view, setView] = useState<LibraryView<ComicSeriesSort>>(() => readLibraryView(localStorage.getItem(viewKey), SORTS, isAdmin));
+    const selection = useSelection();
     const [search, setSearch] = useState('');
     const wantedSearch = search.trim();
     const [loaded, setLoaded] = useState<{ place: string; shown: Shown } | null>(null);
     const [failure, setFailure] = useState<string | null>(null);
     const [samples, setSamples] = useState<{ total: number; covers: string[] }>({ total: 0, covers: [] });
-    const [version, reload] = useComicChanges(library.id);
+    const [version, reload, whileHeld] = useComicChanges(library.id);
+    const names = useNameActions({
+        serverId,
+        onChanged: renamed => {
+            if (renamed) setParams(known => ({ ...Object.fromEntries(known), name: renamed }), { replace: true });
+            reload();
+        },
+    });
 
     const query: ComicSeriesQuery = {
         libraryId: library.id,
@@ -120,7 +134,7 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
         personId,
         publisher,
         search: wantedSearch || undefined,
-        status: view.status === 'All' ? undefined : view.status,
+        ...statusQuery(view.status),
         sort: view.sort,
         descending: view.descending,
     };
@@ -162,6 +176,7 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
     }, [arcId, library.id, place, queryKey, serverId, tab, version, wantedSearch]);
 
     const chooseTab = (next: ComicTab) => {
+        selection.stop();
         localStorage.setItem(tabKey, next);
         setLastTab(next);
         setSearch('');
@@ -172,6 +187,7 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
         localStorage.setItem(viewKey, JSON.stringify(next));
     };
     const narrowTo = (by: Record<string, string>) => {
+        selection.stop();
         setSearch('');
         setParams(by);
     };
@@ -187,7 +203,6 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
         }
     };
 
-    const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const shown = loaded?.place === place ? loaded.shown : null;
     const filtered = narrowed || view.status !== 'All' || wantedSearch !== '';
 
@@ -228,6 +243,7 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
                             <Button type="button" size="xs" disabled={savingPlaylist} onClick={() => { void saveAsPlaylist(shown.issues); }}>Save as playlist</Button>
                         )}
                         {personId && <FavoriteButton kind="people" id={personId} serverId={serverId} />}
+                        {personId && isAdmin && <HeroMoreButton title={params.get('name') ?? 'Person'} entries={names.entriesFor({ kind: 'person', id: personId, name: params.get('name') ?? '' })} />}
                     </div>
                 )}
                 {tab === 'favorites' && favorites ? (
@@ -237,7 +253,7 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
                         serverId={serverId}
                         version={version}
                         onChanged={reload}
-                        peopleGrid={people => <TileGrid tab="creators" tiles={people.map(creatorTile)} serverId={serverId} onPick={narrowTo} />}
+                        peopleGrid={people => <TileGrid tab="creators" tiles={people.map(creatorTile)} serverId={serverId} onPick={narrowTo} onChanged={reload} />}
                     />
                 ) : tab === 'collections' ? (
                     <LibraryCollections library={library} serverId={serverId} version={version} onChanged={reload} emptyText="Collections group comics with other comics, or with the films and shows made from them." />
@@ -248,18 +264,20 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
                         {Array.from({ length: 18 }, (_, index) => <div key={index} className="vora-skeleton aspect-[2/3]" aria-hidden="true" />)}
                     </MediaGrid>
                 ) : shown.kind === 'tiles' ? (
-                    <TileGrid key={tab} tab={tab} tiles={shown.tiles} serverId={serverId} onPick={narrowTo} />
+                    <TileGrid key={tab} tab={tab} tiles={shown.tiles} serverId={serverId} onPick={narrowTo} onChanged={reload} />
                 ) : shown.kind === 'issues' ? (
                     shown.issues.length > 0
                         ? <ComicIssueGrid issues={shown.issues} serverId={serverId} onChanged={reload} namesSeries />
                         : <EmptyState title="No issues in this story arc" />
                 ) : (
                     <>
-                        {(shown.series.length > 0 || filtered) && (
-                            <BookToolbar sorts={SORTS} startsDescending={startsDescending} noun="series" nouns="series" view={view} onChange={chooseView} search={search} onSearch={setSearch} count={shown.series.length} />
+                        {selection.isOn ? (
+                            <SelectionBar kind="comicSeries" titles={shown.series} libraryId={library.id} selection={selection} whileHeld={whileHeld} serverId={serverId} />
+                        ) : (shown.series.length > 0 || filtered) && (
+                            <BookToolbar sorts={SORTS} startsDescending={startsDescending} noun="series" nouns="series" view={view} onChange={chooseView} search={search} onSearch={setSearch} count={shown.series.length} isAdmin={isAdmin} onSelect={selection.start} />
                         )}
                         {shown.series.length > 0 ? (
-                            <ComicSeriesGrid series={shown.series} serverId={serverId} onChanged={reload} />
+                            <ComicSeriesGrid series={shown.series} serverId={serverId} onChanged={reload} selection={selection} />
                         ) : filtered ? (
                             <EmptyState title="No series match" description="Try another search or filter." />
                         ) : (
@@ -271,14 +289,16 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
                     </>
                 )}
             </div>
+            {names.dialogs}
         </div>
     );
 }
 
-function TileGrid({ tab, tiles, serverId, onPick }: { tab: ComicTab; tiles: Tile[]; serverId?: string; onPick: (by: Record<string, string>) => void }) {
+function TileGrid({ tab, tiles, serverId, onPick, onChanged }: { tab: ComicTab; tiles: Tile[]; serverId?: string; onPick: (by: Record<string, string>) => void; onChanged: () => void }) {
     const drawn = useCardsInSteps(tiles.length, 80);
     const { favorites, menuFor } = useFavorites(serverId);
     const { openMenu, menu } = useOpenedMenu();
+    const names = useNameActions({ serverId, onChanged });
     if (tiles.length === 0) {
         const name = TABS.find(each => each.key === tab)?.label.toLowerCase();
         return <EmptyState title={`No ${name} yet`} description="They are read from the comics' files and from the metadata plugins." />;
@@ -296,11 +316,12 @@ function TileGrid({ tab, tiles, serverId, onPick }: { tab: ComicTab; tiles: Tile
                         fill
                         navId={tile.id}
                         onClick={() => onPick(tile.narrowsTo)}
-                        onMenu={tab === 'creators' && favorites ? at => openMenu(tile.title, menuFor('people', tile.id), at) : undefined}
+                        onMenu={tab === 'creators' && (favorites || isServerAdmin()) ? at => openMenu(tile.title, tidyMenu([...menuFor('people', tile.id), ...names.entriesFor({ kind: 'person', id: tile.id, name: tile.title })]), at) : undefined}
                     />
                 ))}
             </MediaGrid>
             {menu}
+            {names.dialogs}
         </>
     );
 }

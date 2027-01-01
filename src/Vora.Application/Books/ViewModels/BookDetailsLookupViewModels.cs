@@ -36,5 +36,6 @@ public class BookMatchVM
 public class BookPersonDetailsVM : BookPersonVM
 {
     public string? Biography { get; set; }
+    public List<string> OtherNames { get; set; } = [];
     public List<CatalogCreditVM> Credits { get; set; } = [];
 }

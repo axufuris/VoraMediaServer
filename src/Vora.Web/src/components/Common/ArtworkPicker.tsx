@@ -15,6 +15,7 @@ interface ArtworkPickerProps {
     onDeleteArtwork: (e: React.MouseEvent, artworkId: string) => void | Promise<void>;
     actionRowLeft?: ReactNode;
     actionRowRight?: ReactNode;
+    squareCovers?: boolean;
 }
 
 export default function ArtworkPicker({
@@ -27,7 +28,8 @@ export default function ArtworkPicker({
     onAddUrl,
     onDeleteArtwork,
     actionRowLeft,
-    actionRowRight
+    actionRowRight,
+    squareCovers
 }: ArtworkPickerProps) {
     const [customUrl, setCustomUrl] = useState('');
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -58,7 +60,7 @@ export default function ArtworkPicker({
         sorted.unshift({ id: 'current', url: selectedUrl, type: artType, language: 'Current', isUserUploaded: false });
     }
 
-    const aspectClass = artType === 'Poster' ? 'aspect-[2/3]' : artType === 'Logo' ? 'aspect-[5/2]' : 'aspect-video';
+    const aspectClass = artType === 'Poster' ? (squareCovers ? 'aspect-square' : 'aspect-[2/3]') : artType === 'Logo' ? 'aspect-[5/2]' : 'aspect-video';
     const gridClass = artType === 'Poster'
         ? 'grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-4'
         : artType === 'Logo'
@@ -73,7 +75,7 @@ export default function ArtworkPicker({
 
     return (
         <div>
-            <div className="mb-6 p-4 bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded flex gap-4 items-end">
+            <div className="mb-6 p-4 bg-[var(--vora-bg-canvas)] border border-[var(--vora-border-subtle)] rounded flex gap-4 items-end max-md:flex-col max-md:items-stretch">
                 <div>
                     <label className="block text-xs font-bold text-[var(--vora-text-muted)] mb-2 uppercase tracking-wide">Upload Local File</label>
                     <input

@@ -39,12 +39,14 @@ public static class LogEndpoints
         [FromQuery(Name = "levels")] string? levelsCsv,
         [FromQuery] string? category,
         [FromQuery] string? search,
+        [FromQuery] Guid? itemId,
+        [FromQuery] Guid? libraryId,
         [FromQuery] DateTime? sinceUtc,
         [FromQuery] DateTime? untilUtc,
         [FromQuery] long? beforeId,
         [FromQuery] int? limit)
     {
-        var request = BuildRequest(levelsCsv, category, search, sinceUtc.AsUtc(), untilUtc.AsUtc(), beforeId, limit);
+        var request = BuildRequest(levelsCsv, category, search, itemId, libraryId, sinceUtc.AsUtc(), untilUtc.AsUtc(), beforeId, limit);
         return Results.Ok(manager.Query(request));
     }
 
@@ -54,10 +56,12 @@ public static class LogEndpoints
         [FromQuery(Name = "levels")] string? levelsCsv,
         [FromQuery] string? category,
         [FromQuery] string? search,
+        [FromQuery] Guid? itemId,
+        [FromQuery] Guid? libraryId,
         [FromQuery] DateTime? sinceUtc,
         [FromQuery] DateTime? untilUtc)
     {
-        var request = BuildRequest(levelsCsv, category, search, sinceUtc.AsUtc(), untilUtc.AsUtc(), beforeId: null, limit: 100_000);
+        var request = BuildRequest(levelsCsv, category, search, itemId, libraryId, sinceUtc.AsUtc(), untilUtc.AsUtc(), beforeId: null, limit: 100_000);
         var stream = manager.Export(request, format, out var contentType, out var fileName);
         return Results.File(stream, contentType, fileName);
     }
@@ -88,6 +92,8 @@ public static class LogEndpoints
         string? levelsCsv,
         string? category,
         string? search,
+        Guid? itemId,
+        Guid? libraryId,
         DateTime? sinceUtc,
         DateTime? untilUtc,
         long? beforeId,
@@ -110,6 +116,8 @@ public static class LogEndpoints
             Levels = levels,
             CategoryPrefix = category,
             Search = search,
+            ItemId = itemId,
+            LibraryId = libraryId,
             SinceUtc = sinceUtc,
             UntilUtc = untilUtc,
             BeforeId = beforeId,

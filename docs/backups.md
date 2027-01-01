@@ -37,6 +37,7 @@ Implementations live in `Vora.Infrastructure/Backups/Sections/`. `EntityTableBac
 | `users.devices` | `ClientDevices`, `ProfileDeviceSettings` |
 | `users.playback-choices` | `ProfileTitlePlaybackChoices`: the version, audio and subtitle each profile picked for a title on each device, matched to the title by identity |
 | `library.media-edits` | hand-made changes on rows a scan rebuilds — see **Metadata edits** below |
+| `library.reading-names` | `BookSeriesNames`, `ComicSeriesNames`, `PersonNames`: series and people renamed or merged by hand, matched by name. Restoring merges them again (`docs/editing-books-and-comics.md`) |
 | `library.collections` | admin-made `Collections` (`SystemGenerated = false`), their `CollectionItems` and the images uploaded for them (`CollectionArtwork` with `IsUserUploaded`; the image files are not in the zip) |
 | `library.smart-lists` | `SmartLists` (home rows) |
 | `library.comic-pages` | `ComicPageEdits`: the panels an admin set by hand, matched to their issue by identity |
@@ -137,7 +138,7 @@ A backup keeps paths as the old server saw them: `/media/Movies` from Docker, `D
 
 `BackupSettings` (JSON on `ServerSetting.BackupConfigurationJson`): `AutoBackupEnabled`, `Cadence` (`Off` / `Daily` / `Weekly` / `Monthly`), `Hour` / `Minute`, `DayOfWeek`, `DayOfMonth` (1–28), `MaxToKeep`, `OverrideDirectory`, `LastSuccessfulRunUtc`, `ExcludedSectionKeys`.
 
-- **Times follow the server time zone** (`ServerSetting.ScheduleTimeZone`, resolved by `ScheduleClock` like every other scheduled job), not the container clock. `BackupScheduleEvaluator.GetNextRunUtc(settings, afterUtc, zone)` works in the zone's wall time: a time skipped by a spring-forward change runs when the clock jumps, a repeated fall-back hour runs once. `BackupScheduleWorker` ticks every five minutes and calls `IsDue`; the settings VM's `nextScheduledRunUtc` comes from `GetDisplayedNextRunUtc` (now when a run is overdue or the schedule never ran) and `scheduleTimeZone` names the zone.
+- **Times are in the time zone of whoever set them** (`BackupSettings.TimeZone`, empty = the server's; [`schedules.md`](schedules.md)), not the container clock. `BackupTimes` shows them in the viewer's, day of the week and day of the month included. A monthly day that would leave 1–28 there is shown in the zone it was set in. `BackupScheduleEvaluator.GetNextRunUtc(settings, afterUtc, zone)` works in the zone's wall time: a time skipped by a spring-forward change runs when the clock jumps, a repeated fall-back hour runs once. `BackupScheduleWorker` ticks every five minutes and calls `IsDue`; the settings VM's `nextScheduledRunUtc` comes from `GetDisplayedNextRunUtc` (now when a run is overdue or the schedule never ran) and `scheduleTimeZone` names the zone the shown times are in and `setInTimeZone` the one they were set in. Send `scheduleTimeZone` back with them.
 - **Sections are excluded, not included.** `ExcludedSectionKeys` (null = everything) means a section added in a later release is backed up by default. A legacy `IncludedSectionKeys` list is converted on read against the sections that existed when it was saved (`BackupSectionSelection`). The API still speaks `includedSectionKeys` (null = all); an empty list saves as "all", so the page refuses to save with nothing ticked.
 
 ## Real-time events
@@ -149,7 +150,7 @@ A backup keeps paths as the old server saw them: `/media/Movies` from Docker, `D
 `Vora.Web/src/pages/Admin/BackupsPage.tsx` with pieces in `components/Admin/Backups/` (`BackupSectionPicker`, `RestoreResultView`, `backupSections.ts` for group order/labels, size formatting and totals).
 
 - **Backups** — zips (an upload by the name it was given) with time, size, section count, reason, and Restore / Download / Delete. The Restore drawer groups the manifest's sections (Settings, Security, Templates, Library, Live TV & DVR, Discovery & Requests, Podcasts, User data), shows each section's size and row count, warns per destructive section, lists the backup's folders for mapping (`BackupFolderMapping`), requires typed `restore` and, for **User Accounts & Profiles**, the admin-loss acknowledgment. The result view lists rows restored and skipped per section with every warning, and stays open until the admin clicks Done.
-- **Settings** — schedule (with the server time zone named), retention, override directory, a DataProtection caution when that section is ticked, and the section picker: each section's estimated size, a `large` chip for `CanGrowLarge` sections (Watch History), a live "Estimated backup size: about … MB" total for the ticked boxes, Re-estimate, and a note that it is an estimate of the zip that grows with the library.
+- **Settings** — schedule (naming the time zone when it isn't the viewer's), retention, override directory, a DataProtection caution when that section is ticked, and the section picker: each section's estimated size, a `large` chip for `CanGrowLarge` sections (Watch History), a live "Estimated backup size: about … MB" total for the ticked boxes, Re-estimate, and a note that it is an estimate of the zip that grows with the library.
 
 ## Storage path
 
@@ -161,5 +162,5 @@ A backup keeps paths as the old server saw them: `/media/Movies` from Docker, `D
 - **Watch history can be huge.** `StreamSession` dwarfs everything on long-lived servers; the size estimate shows how much it costs.
 - **Adding a section.** Implement `IBackupSection` (usually via `EntityTableBackupSection<T>`), register it in `AddVoraBackups` after the sections it references, and if its rows point at media, libraries, collections or channels, record identities through `BackupReferenceMapper` and resolve them on restore. Add its tables to `BackupCoverageTests` and its order to `BackupSectionsTests`. The manager, estimate and Settings picker pick it up automatically.
 - **A section that restores a path** maps it through `reader.Paths` first (`Map` / `MapOrNull` / `MapAll`) and, when the path is a folder an admin would recognise, lists it in `BackupFolders.ReadAsync`.
-- **A new lockable field** needs nothing here: `library.media-edits` backs up whatever property a lock names.
+- **A new lockable field** needs nothing here when it is a plain property: `library.media-edits` backs up whatever property a lock names. A book's series and the credits of a book or comic are saved beside it (`BookSeries`, `Credits`).
 - **Adding a table** fails `BackupCoverageTests` until it is backed up or given a reason to be left out. Rows a person makes (rather than a scan or Vora) belong in a section.

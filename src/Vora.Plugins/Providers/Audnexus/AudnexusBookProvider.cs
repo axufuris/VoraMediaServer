@@ -30,7 +30,6 @@ public sealed partial class AudnexusBookProvider : IBookMetadataProvider, IPlugi
     public string DeveloperName => "Andy Xufuris";
     public string DocumentationUrl => "https://audnex.us";
     public IEnumerable<LibraryKind> SupportedLibraryKinds => [LibraryKind.Audiobook];
-    public CatalogCredit Credit { get; } = new("Data from Audnexus", "https://audnex.us");
 
     public AudnexusBookProvider(IHttpClientFactory httpClientFactory, IServiceScopeFactory scopeFactory, ILogger<AudnexusBookProvider> logger)
         : this(httpClientFactory, scopeFactory, logger, SharedGate)

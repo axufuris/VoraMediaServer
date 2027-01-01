@@ -852,6 +852,14 @@ describe("a show's next episode", () => {
         expect(screen.getByText(/^Airs /)).toBeInTheDocument();
     });
 
+    it('says one that airs today still airs', async () => {
+        items.shogun = { ...show(2), upcomingEpisodesJson: upcoming('2026-10-25') };
+        openPage('/media/shogun');
+
+        expect(await screen.findByText(/Season 3 · Episode 1 — Crimson Sky/)).toBeInTheDocument();
+        expect(screen.getByText(/^Airs /)).toBeInTheDocument();
+    });
+
     // The server leaves out every episode the library holds, so one that has
     // aired is still to come here: it aired, it isn't in the library yet.
     it('says one that has already aired aired', async () => {

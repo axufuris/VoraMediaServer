@@ -453,7 +453,7 @@ describe('ExternalConnectionsPage, API Keys tab', () => {
         renderTab();
 
         const modal = within(await openCreate());
-        const note = /This profile has access hours/;
+        const note = /This profile has allowed hours/;
         fireEvent.change(modal.getByLabelText(/^Acts as/), { target: { value: 'p-kids' } });
         expect(modal.getByText(note)).toBeInTheDocument();
 

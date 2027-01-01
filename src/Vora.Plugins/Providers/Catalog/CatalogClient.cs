@@ -22,6 +22,7 @@ internal sealed record CatalogRequest(string Address, string Resource)
 {
     public string? Credential { get; init; }
     public Action<HttpRequestMessage>? Prepare { get; init; }
+    public string? Contact { get; init; }
 }
 
 internal sealed class CatalogClient(
@@ -140,6 +141,7 @@ internal sealed class CatalogClient(
         using var client = httpClientFactory.CreateClient(httpClientName);
         using var message = new HttpRequestMessage(HttpMethod.Get, request.Address);
         request.Prepare?.Invoke(message);
+        if (request.Contact is { } contact) message.Headers.TryAddWithoutValidation("User-Agent", $"{client.DefaultRequestHeaders.UserAgent} ({contact})".Trim());
         return await client.SendAsync(message, cancellationToken);
     }
 

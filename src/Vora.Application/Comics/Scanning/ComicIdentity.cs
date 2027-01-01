@@ -31,9 +31,9 @@ public static partial class ComicIdentities
     private const decimal WidestRange = 100;
     private const decimal LargestSortNumber = 99_999_999;
 
-    public static ComicIdentity Resolve(string relativePath, ComicInfo? info)
+    public static ComicIdentity Resolve(string relativePath, ComicInfo? info, string? customPattern = null)
     {
-        var name = ComicFileNames.Read(relativePath) ?? new ComicFileName { Series = Path.GetFileNameWithoutExtension(relativePath) };
+        var name = ComicPatternNames.Read(relativePath, customPattern) ?? ComicFileNames.Read(relativePath) ?? new ComicFileName { Series = Path.GetFileNameWithoutExtension(relativePath) };
         var number = Number(info?.Number) ?? Number(name.Issue);
         var kind = KindOf(name, info, number, relativePath);
         var volumeInFile = info?.Volume is { } tagged ? tagged >= FirstYear ? null : tagged : name.Volume;

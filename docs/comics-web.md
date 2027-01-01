@@ -18,7 +18,7 @@ Each one also works under `/server/:serverId`.
 - **Menus** come from `useComicActions`, so a tile, a page and Home offer the same things.
 
 - **Admins** find Fix match and Refresh details in the series' More menu. A match belongs to one run, so with two or more runs the entry names the one on show. The dialog is the one books use (`CatalogMatchModal`).
-- **Credits** of the sources stand at the foot of the series and the issue page (`CatalogCredits`). The licences ask for them.
+- **Credits** of the sources stand at the foot of the series and the issue page (`CatalogCredits`). Metron and Comic Vine require them.
 
 ## The place
 

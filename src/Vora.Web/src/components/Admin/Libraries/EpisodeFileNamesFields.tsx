@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import Radio from '../Primitives/Radio';
 import { libraryAdminService, type EpisodeNameOutcome, type EpisodeNamePreviewFileVM, type EpisodeNamePreviewVM } from '../../../api/Media/libraryAdminService';
 import { errorDetail } from '../../../utils/apiError';
 import Button from '../../Client/Primitives/Button';
-import { TextArea } from '../../Client/Primitives/Field';
 import Checkbox from '../Primitives/Checkbox';
+import NamePatternChoice from './NamePatternChoice';
 
 interface EpisodeFileNamesFieldsProps {
     folderPaths: string[];
@@ -93,42 +92,17 @@ export default function EpisodeFileNamesFields({ folderPaths, excludeFilters, sc
 
     return (
         <div className="space-y-4">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2" role="radiogroup" aria-label="Episode file names">
-                <label className={'flex cursor-pointer gap-3 rounded-md border p-3 ' + (usingCustom ? 'border-[var(--vora-border-subtle)]' : 'border-[var(--vora-accent-500)] bg-[var(--vora-accent-soft)]')}>
-                    <Radio name="episode-file-names" checked={!usingCustom} onChange={chooseAutomatic} className="mt-1" />
-                    <span>
-                        <span className="block text-sm font-semibold text-[var(--vora-text-primary)]">Automatic (recommended)</span>
-                        <span className="mt-0.5 block text-xs text-[var(--vora-text-muted)]">
-                            Reads Sonarr, Plex, Kodi and scene names: <span className="font-mono">S01E01</span>, <span className="font-mono">1x01</span>, <span className="font-mono">Season 1 Episode 1</span>, multi-episode ranges, air dates and absolute numbers. A name with no episode in it is placed from the .nfo beside it and its Season folder.
-                        </span>
-                    </span>
-                </label>
-                <label className={'flex cursor-pointer gap-3 rounded-md border p-3 ' + (usingCustom ? 'border-[var(--vora-accent-500)] bg-[var(--vora-accent-soft)]' : 'border-[var(--vora-border-subtle)]')}>
-                    <Radio name="episode-file-names" checked={usingCustom} onChange={chooseCustom} className="mt-1" />
-                    <span>
-                        <span className="block text-sm font-semibold text-[var(--vora-text-primary)]">Custom pattern</span>
-                        <span className="mt-0.5 block text-xs text-[var(--vora-text-muted)]">
-                            Your own regular expression, tried before the automatic reading. Named groups: <span className="font-mono">Season</span>, <span className="font-mono">Episode</span>, <span className="font-mono">EndEpisode</span>, <span className="font-mono">AirDate</span>, <span className="font-mono">EpisodeTitle</span>.
-                        </span>
-                    </span>
-                </label>
-            </div>
-
-            {usingCustom && (
-                <div className="space-y-1.5">
-                    <label htmlFor="episode-file-name-pattern" className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">Pattern</label>
-                    <TextArea
-                        id="episode-file-name-pattern"
-                        value={draft}
-                        onChange={e => editPattern(e.target.value)}
-                        rows={3}
-                        spellCheck={false}
-                        placeholder="(?<Season>\d+)x(?<Episode>\d+) - (?<EpisodeTitle>.*)"
-                        className="font-mono text-xs"
-                    />
-                    <p className="text-xs text-[var(--vora-text-muted)]">A name your pattern doesn't read still goes through the automatic reading, so nothing is lost by trying one.</p>
-                </div>
-            )}
+            <NamePatternChoice
+                label="Episode file names"
+                automatic={<>Reads Sonarr, Plex, Kodi and scene names: <span className="font-mono">S01E01</span>, <span className="font-mono">1x01</span>, <span className="font-mono">Season 1 Episode 1</span>, multi-episode ranges, air dates and absolute numbers. A name with no episode in it is placed from the .nfo beside it and its Season folder.</>}
+                custom={<>Your own regular expression, tried before the automatic reading. Named groups: <span className="font-mono">Season</span>, <span className="font-mono">Episode</span>, <span className="font-mono">EndEpisode</span>, <span className="font-mono">AirDate</span>, <span className="font-mono">EpisodeTitle</span>.</>}
+                placeholder="(?<Season>\d+)x(?<Episode>\d+) - (?<EpisodeTitle>.*)"
+                pattern={draft}
+                usesPattern={usingCustom}
+                onAutomatic={chooseAutomatic}
+                onCustom={chooseCustom}
+                onPatternChange={editPattern}
+            />
 
             <div className="flex flex-wrap items-center gap-3">
                 <Button type="button" onClick={check} disabled={checking || folderPaths.length === 0}>

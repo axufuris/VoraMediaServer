@@ -23,12 +23,19 @@ export function reloadForNewBuild(
     return true;
 }
 
+export class PageFileError extends Error {
+    constructor(cause: unknown) {
+        super(cause instanceof Error ? cause.message : String(cause), { cause });
+        this.name = 'PageFileError';
+    }
+}
+
 export function lazyPage<P extends object>(
     load: () => Promise<{ default: ComponentType<P> }>,
     reloadOnFailure: () => boolean = () => reloadForNewBuild(),
 ): LazyExoticComponent<ComponentType<P>> {
-    return lazy(() => load().catch((error: Error) => {
+    return lazy(() => load().catch((error: unknown) => {
         if (reloadOnFailure()) return new Promise<{ default: ComponentType<P> }>(() => { });
-        throw error;
+        throw new PageFileError(error);
     }));
 }

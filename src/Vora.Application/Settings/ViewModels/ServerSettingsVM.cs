@@ -9,6 +9,9 @@ public class ServerSettingsVM
     public string ServerName { get; set; } = "Vora Server";
     public bool LanDiscoveryEnabled { get; set; } = true;
     public string ScheduleTimeZone { get; set; } = string.Empty;
+
+    // The zone each time was set in. The times themselves are shown in the zone of whoever asks.
+    public Dictionary<string, string> TimeZonesBySchedule { get; set; } = new();
     public bool EnableNightlyScan { get; set; }
     public string NightlyScanTime { get; set; } = "02:00";
     public List<string> ScanIgnoredFolders { get; set; } = new() { ".recycle" };
@@ -101,6 +104,7 @@ public class ServerSettingsVM
             ServerName = s.ServerName,
             LanDiscoveryEnabled = s.LanDiscoveryEnabled,
             ScheduleTimeZone = s.ScheduleTimeZone,
+            TimeZonesBySchedule = s.TimeZonesBySchedule,
             EnableNightlyScan = s.EnableNightlyScan,
             NightlyScanTime = s.NightlyScanTime.ToString(@"hh\:mm"),
             ScanIgnoredFolders = s.ScanIgnoredFolders,

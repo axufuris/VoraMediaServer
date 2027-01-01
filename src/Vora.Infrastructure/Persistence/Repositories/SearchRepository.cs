@@ -81,7 +81,7 @@ public class SearchRepository(VoraDbContext context) : ISearchRepository
             .AsNoTracking()
             .Where(c => (c.Roles & BookCrafts.All) != 0)
             .Join(openable, c => c.MediaItemId, m => m.Id, (c, m) => new { c.ActorId, c.Actor.Name, c.Actor.ProfileImageUrl, c.Roles, m.LibraryId, LibraryType = m.Library.Type });
-        foreach (var pattern in LikePattern.Words(query)) credits = credits.Where(c => EF.Functions.ILike(c.Name, pattern));
+        foreach (var pattern in LikePattern.Words(query)) credits = credits.Where(c => EF.Functions.ILike(c.Name, pattern) || context.PersonNames.Any(n => n.ActorId == c.ActorId && EF.Functions.ILike(n.Name, pattern)));
 
         var start = LikePattern.StartingWith(query.Trim());
         var people = await credits

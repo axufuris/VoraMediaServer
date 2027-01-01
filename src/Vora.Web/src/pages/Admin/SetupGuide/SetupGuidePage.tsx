@@ -67,7 +67,7 @@ export default function SetupGuidePage() {
     const [railOpen, setRailOpen] = useState(false);
     const { status, refreshAfter } = useSetupStatus(serverId);
 
-    const dirty = useRef({ settings: false, features: false, discover: false });
+    const dirty = useRef({ settings: false, timeZone: false, features: false, discover: false });
     const savers = useRef(new Set<StepSaver>());
     const register = useCallback<RegisterStepSaver>(saver => {
         savers.current.add(saver);
@@ -131,6 +131,7 @@ export default function SetupGuidePage() {
 
     const onSettings = useCallback((patch: Partial<ServerSettings>) => {
         dirty.current.settings = true;
+        if (patch.scheduleTimeZone !== undefined) dirty.current.timeZone = true;
         setSettings(s => s ? { ...s, ...patch } : s);
     }, []);
 
@@ -158,6 +159,11 @@ export default function SetupGuidePage() {
         if (dirty.current.settings && settings) {
             await systemSettingsAdminService.updateServerSettings(settings, serverId);
             dirty.current.settings = false;
+            if (dirty.current.timeZone) {
+                // The times nobody has set yet moved with it, and sending the old ones would count as setting them.
+                setSettings(await systemSettingsAdminService.getServerSettings(serverId));
+                dirty.current.timeZone = false;
+            }
         }
         if (dirty.current.features && features) {
             await featureFlagsService.updateFeatureFlags(features, serverId);

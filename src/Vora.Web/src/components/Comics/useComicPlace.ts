@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import { comicService, type ComicReadingState } from '../../api/Comics/comicService';
 import { serverTimeMs } from '../../utils/serverTime';
 import { announceSavedComic } from './savedPlace';
@@ -15,10 +15,11 @@ interface ComicPlaceOptions {
     issueId: string;
     serverId?: string;
     opened: ComicReadingState;
+    voice?: RefObject<string | null>;
     onMovedElsewhere: (state: ComicReadingState) => Promise<boolean>;
 }
 
-export function useComicPlace({ issueId, serverId, opened, onMovedElsewhere }: ComicPlaceOptions): (pageIndex: number) => void {
+export function useComicPlace({ issueId, serverId, opened, voice, onMovedElsewhere }: ComicPlaceOptions): (pageIndex: number) => void {
     const unsaved = useRef<UnsavedPage | null>(null);
     const here = useRef(opened.lastReadAt ? opened.pageIndex : -1);
     const savedAt = useRef(serverTimeMs(opened.lastReadAt));
@@ -33,7 +34,7 @@ export function useComicPlace({ issueId, serverId, opened, onMovedElsewhere }: C
         const page = unsaved.current;
         if (!page || (busy.current && !leaving)) return;
         const secondsAgo = Math.round((Date.now() - page.readAt) / 1000);
-        const body = { pageIndex: page.pageIndex, ...(secondsAgo > 1 ? { secondsAgo } : {}) };
+        const body = { pageIndex: page.pageIndex, ...(secondsAgo > 1 ? { secondsAgo } : {}), ...(voice?.current ? { voice: voice.current } : {}) };
         if (leaving) {
             unsaved.current = null;
             comicService.savePlaceWhileLeaving(issueId, body, serverId);
@@ -54,7 +55,7 @@ export function useComicPlace({ issueId, serverId, opened, onMovedElsewhere }: C
             busy.current = false;
         }
         if (unsaved.current) timer.current = window.setTimeout(() => { void sendPage(); }, wait);
-    }, [issueId, serverId]);
+    }, [issueId, serverId, voice]);
 
     useEffect(() => {
         const onVisibility = async () => {

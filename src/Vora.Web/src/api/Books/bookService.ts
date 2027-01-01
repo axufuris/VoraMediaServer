@@ -119,6 +119,7 @@ export interface CatalogCredit {
 
 export interface BookPersonDetails extends BookPerson {
     biography?: string | null;
+    otherNames?: string[];
     credits?: CatalogCredit[];
 }
 
@@ -259,6 +260,7 @@ export interface BookQuery {
     personId?: string;
     search?: string;
     status?: BookStatus;
+    unmatched?: boolean;
     favorite?: boolean;
     sort?: BookSort;
     descending?: boolean;
