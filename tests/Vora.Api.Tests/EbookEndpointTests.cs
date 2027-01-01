@@ -85,9 +85,9 @@ public class EbookEndpointTests : IClassFixture<VoraApiTestFactory>
 
             (await client.GetStringAsync(address!.BaseUrl + "manifest.json", Token)).Should().Contain("narration.json").And.Contain("narration/index.m3u8");
             (await client.GetStringAsync(address.BaseUrl + "narration.json", Token)).Should().Contain("\"fragment\":\"s1\"").And.Contain("\"begin\":1");
-            (await client.GetStringAsync(address.BaseUrl + "narration/index.m3u8", Token)).Should().Contain("2.ts").And.NotContain("3.ts");
-            (await client.GetStringAsync(address.BaseUrl + "narration/2/index.m3u8", Token)).Should().Contain("1.ts").And.NotContain("2.ts");
-            using var past = await client.GetAsync(address.BaseUrl + "narration/3.ts", Token);
+            (await client.GetStringAsync(address.BaseUrl + "narration/index.m3u8", Token)).Should().Contain("11.ts").And.NotContain("12.ts");
+            (await client.GetStringAsync(address.BaseUrl + "narration/2/index.m3u8", Token)).Should().Contain("5.ts").And.NotContain("6.ts");
+            using var past = await client.GetAsync(address.BaseUrl + "narration/12.ts", Token);
             past.StatusCode.Should().Be(HttpStatusCode.NotFound);
         }
         finally
