@@ -1,0 +1,190 @@
+import type { ReaderEngine, ReaderEngineEvents } from './ReaderEngine';
+import { ReaderCore, type ReaderCoreEvents } from './ReaderCore';
+import { READER_THEMES } from './readerThemes';
+import type { ReaderLook, ReadingBook, ReadingLocator } from './readingTypes';
+
+const at = (href: string, progression: number, totalProgression: number, position: number): ReadingLocator =>
+    ({ href, type: 'application/xhtml+xml', locations: { progression, totalProgression, position } });
+
+const book: ReadingBook = {
+    base: 'http://vora/api/books/read/t/',
+    manifest: {
+        metadata: { title: 'A book' },
+        readingOrder: [{ href: 'cover' }, { href: 'one' }, { href: 'two' }],
+        toc: [{ href: 'one#top', title: 'One', children: [{ href: 'one#part', title: 'Part' }] }, { href: 'two', title: 'Two' }],
+    },
+    positions: [at('cover', 0, 0, 1), at('one', 0, 0.1, 2), at('one', 0.5, 0.3, 3), at('two', 0, 0.5, 4), at('two', 0.5, 0.75, 5)],
+    spoken: [
+        { href: 'one', fragment: 's1', begin: 0, end: 2 },
+        { href: 'one', fragment: 's2', begin: 2, end: 5 },
+        { href: 'two', fragment: 's3', begin: 5, end: 9 },
+    ],
+};
+
+const look: ReaderLook = {
+    font: 'literata', textScale: 1, bold: false, lineHeight: null, wordSpacing: null, margins: 'normal',
+    justify: null, hyphens: null, layout: 'pages', spreads: true, colors: READER_THEMES.sepia,
+};
+
+function setUp(events: ReaderCoreEvents = {}, changed: Partial<ReadingBook> = {}) {
+    let told!: ReaderEngineEvents;
+    const shown = new Set<string>();
+    const engine = {
+        open: vi.fn(async () => 'exact' as const),
+        next: vi.fn(async () => true),
+        previous: vi.fn(async () => true),
+        goTo: vi.fn(async () => 'exact' as const),
+        setLook: vi.fn(async () => undefined),
+        setMarks: vi.fn(async () => []),
+        place: vi.fn(() => at('one', 0, 0.1, 2)),
+        chapter: vi.fn(async () => new DOMParser().parseFromString('<p>a whale, a Whale</p>', 'text/html')),
+        shows: vi.fn((_: string, fragment: string) => shown.has(fragment)),
+        close: vi.fn(async () => undefined),
+    } satisfies ReaderEngine;
+    const core = new ReaderCore({
+        container: document.createElement('div'), book: { ...book, ...changed }, look, events,
+        createEngine: (_container, _book, _look, engineEvents) => {
+            told = engineEvents;
+            return engine;
+        },
+    });
+    return { core, engine, shown, tell: () => told };
+}
+
+describe('saving the place', () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    it('saves a turned page at once, then at most every five seconds', () => {
+        const savePlace = vi.fn();
+        const { tell } = setUp({ savePlace });
+        tell().moved(at('one', 0, 0.1, 2), false);
+        expect(savePlace).not.toHaveBeenCalled();
+        tell().moved(at('one', 0.5, 0.3, 3), false);
+        expect(savePlace).toHaveBeenCalledTimes(1);
+        tell().moved(at('two', 0, 0.5, 4), false);
+        tell().moved(at('two', 0.5, 0.75, 5), false);
+        expect(savePlace).toHaveBeenCalledTimes(1);
+        vi.advanceTimersByTime(5000);
+        expect(savePlace).toHaveBeenCalledTimes(2);
+        expect(savePlace).toHaveBeenLastCalledWith(at('two', 0.5, 0.75, 5), 0.75);
+    });
+
+    it('saves what is waiting on closing, once', async () => {
+        const savePlace = vi.fn();
+        const { core, tell } = setUp({ savePlace });
+        for (const place of [at('cover', 0, 0, 1), at('one', 0, 0.1, 2), at('two', 0, 0.5, 4)]) tell().moved(place, false);
+        await core.close();
+        await core.close();
+        vi.advanceTimersByTime(10000);
+        expect(savePlace.mock.calls.map(call => (call[0] as ReadingLocator).href)).toEqual(['one', 'two']);
+    });
+
+    it('keeps the saved place through a peek at the first page', () => {
+        const savePlace = vi.fn();
+        const { core, tell } = setUp({ savePlace });
+        tell().moved(at('two', 0, 0.5, 4), false);
+        tell().moved(at('cover', 0, 0, 1), false);
+        core.savePlaceNow();
+        expect(savePlace).not.toHaveBeenCalled();
+    });
+
+    it('calls the last page the end of the book', () => {
+        const savePlace = vi.fn();
+        const moved = vi.fn();
+        const { tell } = setUp({ savePlace, moved });
+        tell().moved(at('one', 0, 0.1, 2), false);
+        tell().moved(at('two', 0.5, 0.75, 5), true);
+        expect(savePlace).toHaveBeenLastCalledWith(expect.anything(), 1);
+        expect(moved).toHaveBeenLastCalledWith(expect.objectContaining({ progress: 1, atEnd: true }));
+    });
+});
+
+describe('where the reader is', () => {
+    it('names the chapter, its contents entry and what is left of it', () => {
+        const moved = vi.fn();
+        const { tell } = setUp({ moved });
+        tell().moved(at('one', 0, 0.1, 2), false);
+        expect(moved).toHaveBeenLastCalledWith(expect.objectContaining({ chapterTitle: 'One', contentsIndex: 0, page: 2, pages: 5, pagesLeftInChapter: 1 }));
+        tell().moved(at('cover', 0, 0, 1), false);
+        expect(moved).toHaveBeenLastCalledWith(expect.objectContaining({ chapterTitle: undefined, contentsIndex: -1, pagesLeftInChapter: 0 }));
+    });
+
+    it('turns towards the side that was asked in both reading directions', async () => {
+        const left = setUp();
+        await left.core.turnTowards('right');
+        expect(left.engine.next).toHaveBeenCalled();
+        const right = setUp({}, { manifest: { ...book.manifest, metadata: { title: 'A book', readingProgression: 'rtl' } } });
+        await right.core.turnTowards('right');
+        expect(right.engine.previous).toHaveBeenCalled();
+    });
+
+    it('turns pages at the edges, opens the controls in the middle', () => {
+        const menuTapped = vi.fn();
+        const { engine, tell } = setUp({ menuTapped });
+        tell().tapped({ x: 0.9, y: 0.5, elementIds: [] });
+        tell().tapped({ x: 0.1, y: 0.5, elementIds: [] });
+        tell().tapped({ x: 0.5, y: 0.5, elementIds: ['s1'] });
+        expect([engine.next, engine.previous, menuTapped].map(call => call.mock.calls.length)).toEqual([1, 1, 1]);
+    });
+
+    it('finds words in every chapter with a locator that leads there', async () => {
+        const { core } = setUp();
+        const found = [];
+        for await (const match of core.search('whale')) found.push(`${match.locator.href} ${match.locator.text?.highlight} ${match.chapterTitle}`);
+        expect(found).toEqual(['cover whale undefined', 'cover Whale undefined', 'one whale One', 'one Whale One', 'two whale Two', 'two Whale Two']);
+    });
+});
+
+describe('read-along', () => {
+    it('lights the spoken sentence and turns to it only when it is out of sight', async () => {
+        const { core, engine, shown } = setUp();
+        shown.add('s1');
+        await core.speakAt(1);
+        expect(engine.goTo).not.toHaveBeenCalled();
+        await core.speakAt(3);
+        expect(engine.goTo).toHaveBeenCalledWith(expect.objectContaining({ href: 'one', locations: { fragments: ['s2'] } }));
+        expect(engine.setMarks).toHaveBeenCalledTimes(2);
+        await core.speakAt(4);
+        expect(engine.setMarks).toHaveBeenCalledTimes(2);
+    });
+
+    it('turns once to the latest sentence after a while in a hidden window, not through every one it missed', async () => {
+        const { core, engine } = setUp();
+        let arrive!: () => void;
+        engine.goTo.mockImplementationOnce(() => new Promise<'exact'>(resolve => { arrive = () => resolve('exact'); }));
+        const first = core.speakAt(0);
+        await core.speakAt(3);
+        await core.speakAt(6);
+        expect(engine.goTo).toHaveBeenCalledTimes(1);
+        arrive();
+        await first;
+        expect(engine.goTo).toHaveBeenCalledTimes(2);
+        expect(engine.goTo).toHaveBeenLastCalledWith(expect.objectContaining({ href: 'two' }));
+    });
+
+    it('stays where the reader looks until Follow is pressed', async () => {
+        const followChanged = vi.fn();
+        const { core, engine } = setUp({ followChanged });
+        await core.speakAt(1);
+        await core.next();
+        expect(followChanged).toHaveBeenLastCalledWith(false);
+        engine.goTo.mockClear();
+        await core.speakAt(6);
+        expect(engine.goTo).not.toHaveBeenCalled();
+        await core.setFollowing(true);
+        expect(engine.goTo).toHaveBeenCalledWith(expect.objectContaining({ href: 'two' }));
+    });
+
+    it('starts from a tapped sentence, and from the page shown on a remote', async () => {
+        const spokenChosen = vi.fn();
+        const { core, shown, tell } = setUp({ spokenChosen });
+        shown.add('s2');
+        await core.moveSentence(1);
+        expect(spokenChosen).toHaveBeenLastCalledWith(book.spoken[1]);
+        await core.moveSentence(1);
+        expect(spokenChosen).toHaveBeenLastCalledWith(book.spoken[2]);
+        tell().tapped({ x: 0.5, y: 0.5, elementIds: ['s1'] });
+        expect(spokenChosen).toHaveBeenLastCalledWith(book.spoken[0]);
+    });
+});

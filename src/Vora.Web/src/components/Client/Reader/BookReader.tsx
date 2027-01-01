@@ -1,0 +1,302 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useFullscreen } from '../../Player/Controls/useFullscreen';
+import { topModalCard } from '../../../hooks/useModalEscape';
+import { createReadiumEngine } from '../../../reader/ReadiumEngine';
+import { loadReadingBook, ReaderCore, type ReaderOpened, type ReaderPosition } from '../../../reader/ReaderCore';
+import type { ReaderLook, ReadingLocator } from '../../../reader/readingTypes';
+import { PauseIcon, PlayIcon } from '../Primitives/ActionIcons';
+import Button from '../Primitives/Button';
+import CloseButton from '../Primitives/CloseButton';
+import IconButton from '../Primitives/IconButton';
+import { ContentsIcon, FullScreenIcon, HelpIcon, LeftIcon, LookIcon, RightIcon, SearchIcon } from './ReaderIcons';
+import ReaderContentsPanel from './ReaderContentsPanel';
+import ReaderLookPanel from './ReaderLookPanel';
+import ReaderSearchPanel from './ReaderSearchPanel';
+import ReaderTips from './ReaderTips';
+import { colorsFor, rememberTipsSeen, tipsSeen, useReaderPreferences } from './readerPreferences';
+
+export interface ReadAlongPlayer {
+    seconds: number;
+    playing: boolean;
+    onToggle: () => void;
+    onSeek: (seconds: number) => void;
+}
+
+interface BookReaderProps {
+    getBaseUrl: () => Promise<string>;
+    place?: ReadingLocator;
+    onSavePlace: (place: ReadingLocator, progress: number) => void;
+    onClose: () => void;
+    readAlong?: ReadAlongPlayer;
+}
+
+type Panel = 'contents' | 'search' | 'look';
+
+const HIDE_AFTER_MS = 3000;
+const NOTICE_MS = 6000;
+const CHANGED_FILE = "This book's file has changed, so this is the closest place we could find.";
+
+export default function BookReader({ getBaseUrl, place, onSavePlace, onClose, readAlong }: BookReaderProps) {
+    const rootRef = useRef<HTMLDivElement>(null);
+    const pageRef = useRef<HTMLDivElement>(null);
+    const coreRef = useRef<ReaderCore | null>(null);
+    const placeRef = useRef(place);
+    const hideTimer = useRef(0);
+    const [preferences, changePreferences] = useReaderPreferences();
+    const [opened, setOpened] = useState<ReaderOpened | null>(null);
+    const [position, setPosition] = useState<ReaderPosition | null>(null);
+    const [failure, setFailure] = useState<'book' | 'page' | null>(null);
+    const [attempt, setAttempt] = useState(0);
+    const [panel, setPanel] = useState<Panel | null>(null);
+    const [tips, setTips] = useState(false);
+    const [barsShown, setBarsShown] = useState(true);
+    const [following, setFollowing] = useState(true);
+    const [notice, setNotice] = useState<string | null>(null);
+    const [dragged, setDragged] = useState<number | null>(null);
+    const toggleFullscreen = useFullscreen(rootRef);
+
+    const busy = panel !== null || tips || failure !== null || !opened;
+    const barsVisible = barsShown || busy;
+
+    const showBars = useCallback(() => {
+        setBarsShown(true);
+        window.clearTimeout(hideTimer.current);
+        hideTimer.current = window.setTimeout(() => {
+            if (!rootRef.current?.querySelector('[data-reader-bar]:focus-within')) setBarsShown(false);
+        }, HIDE_AFTER_MS);
+    }, []);
+    const toggleBars = useCallback(() => {
+        window.clearTimeout(hideTimer.current);
+        setBarsShown(shown => !shown);
+    }, []);
+    useEffect(() => () => window.clearTimeout(hideTimer.current), []);
+
+    const onKey = (event: KeyboardEvent) => {
+        const core = coreRef.current;
+        const inFrame = (event.view ?? window) !== window;
+        if (!inFrame && topModalCard()) return;
+        const onControl = !inFrame && event.target instanceof HTMLElement && event.target.closest('input, button') !== null;
+        const key = event.key.toLowerCase();
+        const act = (work: () => void) => {
+            event.preventDefault();
+            event.stopPropagation();
+            work();
+        };
+        if ((event.ctrlKey || event.metaKey) && key === 'f') return act(() => setPanel('search'));
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        if (key === 'escape') return act(toggleBars);
+        if (onControl && ['arrowleft', 'arrowright', ' ', 'enter'].includes(key) && event.target instanceof HTMLInputElement) return;
+        if (onControl && [' ', 'enter'].includes(key)) return;
+        const turn = (work: () => Promise<boolean> | undefined) => act(() => {
+            setBarsShown(false);
+            void work();
+        });
+        if (key === ' ' && event.shiftKey && readAlong) return act(readAlong.onToggle);
+        if (key === 'arrowleft') turn(() => core?.turnTowards('left'));
+        else if (key === 'arrowright') turn(() => core?.turnTowards('right'));
+        else if (key === 'pagedown' || (key === ' ' && !event.shiftKey)) turn(() => core?.next());
+        else if (key === 'pageup' || key === ' ') turn(() => core?.previous());
+        else if (key === 'f') act(() => void toggleFullscreen());
+    };
+
+    const handlers = useRef({ onKey, onSavePlace, readAlong, preferences });
+    useLayoutEffect(() => {
+        handlers.current = { onKey, onSavePlace, readAlong, preferences };
+    });
+
+    const lookFor = useCallback((): ReaderLook => {
+        const { theme, ...rest } = handlers.current.preferences;
+        return { ...rest, colors: colorsFor(theme, rootRef.current ?? document.body) };
+    }, []);
+
+    useEffect(() => {
+        const container = pageRef.current;
+        if (!container) return;
+        let gone = false;
+        let core: ReaderCore | undefined;
+        const start = async () => {
+            const book = await loadReadingBook(await getBaseUrl());
+            if (gone) return;
+            core = new ReaderCore({
+                container, book, place: placeRef.current, look: lookFor(), createEngine: createReadiumEngine,
+                events: {
+                    moved: at => {
+                        placeRef.current = at.place;
+                        setPosition(at);
+                        setDragged(null);
+                    },
+                    savePlace: (at, progress) => handlers.current.onSavePlace(at, progress),
+                    menuTapped: toggleBars,
+                    spokenChosen: part => handlers.current.readAlong?.onSeek(part.begin),
+                    followChanged: setFollowing,
+                    chapterFailed: failed => {
+                        placeRef.current = failed;
+                        setFailure('page');
+                    },
+                    linkOpened: address => window.open(address, '_blank', 'noopener,noreferrer'),
+                    keyPressed: event => handlers.current.onKey(event),
+                    pointerMoved: showBars,
+                },
+            });
+            coreRef.current = core;
+            const result = await core.open();
+            if (gone) return;
+            setOpened(result);
+            if (result.arrival === 'near') setNotice(CHANGED_FILE);
+            if (!tipsSeen()) setTips(true);
+            showBars();
+        };
+        start().catch((error: Error) => {
+            console.error('The book could not be opened', error);
+            if (!gone) setFailure('book');
+        });
+        const save = () => { if (document.hidden) coreRef.current?.savePlaceNow(); };
+        document.addEventListener('visibilitychange', save);
+        return () => {
+            gone = true;
+            document.removeEventListener('visibilitychange', save);
+            coreRef.current = null;
+            void core?.close();
+        };
+    }, [attempt, getBaseUrl, lookFor, showBars, toggleBars]);
+
+    useEffect(() => {
+        const onKeyDown = (event: KeyboardEvent) => handlers.current.onKey(event);
+        window.addEventListener('keydown', onKeyDown, true);
+        return () => window.removeEventListener('keydown', onKeyDown, true);
+    }, []);
+
+    useEffect(() => {
+        void coreRef.current?.setLook(lookFor());
+    }, [preferences, lookFor]);
+
+    const spokenSeconds = readAlong?.playing ? readAlong.seconds : undefined;
+    useEffect(() => {
+        if (spokenSeconds !== undefined && opened) void coreRef.current?.speakAt(spokenSeconds);
+    }, [spokenSeconds, opened]);
+
+    useEffect(() => {
+        if (!notice) return;
+        const timer = window.setTimeout(() => setNotice(null), NOTICE_MS);
+        return () => window.clearTimeout(timer);
+    }, [notice]);
+
+    const retry = () => {
+        setFailure(null);
+        setOpened(null);
+        setAttempt(count => count + 1);
+    };
+    const closePanel = () => setPanel(null);
+    const travel = (work: (core: ReaderCore) => Promise<string>) => {
+        closePanel();
+        if (coreRef.current) void work(coreRef.current);
+    };
+
+    const [colors, setColors] = useState<CSSProperties>({});
+    useLayoutEffect(() => {
+        const { background, text } = colorsFor(preferences.theme, rootRef.current ?? document.body);
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setColors({ '--vora-reader-background': background, '--vora-reader-text': text } as CSSProperties);
+    }, [preferences.theme]);
+
+    const progress = dragged ?? position?.progress ?? 0;
+    const percent = `${Math.round(progress * 100)}%`;
+    const left = position && !opened?.fixed && position.pagesLeftInChapter > 0 ? `${position.pagesLeftInChapter} min left in chapter` : '';
+    const where = position?.page ? `Page ${position.page} of ${position.pages}` : '';
+    const bar = 'absolute inset-x-0 z-10 flex items-center gap-2 border-[var(--vora-border-subtle)] bg-[var(--vora-bg-raised)] px-4 text-[var(--vora-text-primary)] transition-opacity duration-200 motion-reduce:transition-none max-md:px-2';
+
+    return (
+        <div
+            ref={rootRef}
+            data-vora-client=""
+            className="fixed inset-0 z-[200] overflow-hidden"
+            style={colors}
+            onMouseMove={showBars}
+        >
+            <div className="absolute inset-0 bg-[var(--vora-reader-background)]" />
+            <div ref={pageRef} className="absolute inset-x-0 bottom-16 top-14 px-6 max-md:px-1" />
+
+            <p aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 flex h-12 items-center justify-between px-6 text-xs text-[var(--vora-reader-text)] opacity-70">
+                <span>{where}</span><span>{left}</span><span>{opened ? percent : ''}</span>
+            </p>
+
+            <header data-reader-bar="" inert={!barsVisible} className={`${bar} top-0 h-14 border-b ${barsVisible ? '' : 'pointer-events-none opacity-0'}`}>
+                <CloseButton type="button" aria-label="Close book" onClick={onClose} />
+                <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{opened?.title}</p>
+                    <p className="truncate text-xs text-[var(--vora-text-muted)]">{position?.chapterTitle}</p>
+                </div>
+                {readAlong && opened?.canReadAlong && (
+                    <Button type="button" variant="primary" size="sm" onClick={readAlong.onToggle}>
+                        {readAlong.playing ? <PauseIcon size={14} /> : <PlayIcon size={14} />}{readAlong.playing ? 'Pause' : 'Read along'}
+                    </Button>
+                )}
+                <IconButton type="button" className="h-10 w-10" aria-label="Contents" title="Contents" disabled={!opened} onClick={() => setPanel('contents')}><ContentsIcon /></IconButton>
+                <IconButton type="button" className="h-10 w-10" aria-label="Search this book" title="Search this book" disabled={!opened} onClick={() => setPanel('search')}><SearchIcon /></IconButton>
+                <IconButton type="button" className="h-10 w-10" aria-label="Text and pages" title="Text and pages" disabled={!opened} onClick={() => setPanel('look')}><LookIcon /></IconButton>
+                <IconButton type="button" className="h-10 w-10 max-md:hidden" aria-label="Full screen" title="Full screen" onClick={() => void toggleFullscreen()}><FullScreenIcon /></IconButton>
+                <IconButton type="button" className="h-10 w-10" aria-label="Reading tips" title="Reading tips" onClick={() => setTips(true)}><HelpIcon /></IconButton>
+            </header>
+
+            <footer data-reader-bar="" inert={!barsVisible} className={`${bar} bottom-0 h-16 border-t ${barsVisible ? '' : 'pointer-events-none opacity-0'}`}>
+                <IconButton type="button" className="h-10 w-10" aria-label={opened?.rightToLeft ? 'Next page' : 'Previous page'} disabled={!opened} onClick={() => void coreRef.current?.turnTowards('left')}><LeftIcon /></IconButton>
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="relative flex items-center" dir={opened?.rightToLeft ? 'rtl' : 'ltr'}>
+                        <input
+                            type="range"
+                            min={0}
+                            max={1000}
+                            step={1}
+                            value={Math.round(progress * 1000)}
+                            aria-label="Place in the book"
+                            aria-valuetext={[percent, where, position?.chapterTitle].filter(Boolean).join(', ')}
+                            disabled={!opened}
+                            onChange={event => setDragged(Number(event.target.value) / 1000)}
+                            onPointerUp={() => { if (dragged !== null) void coreRef.current?.goToProgress(dragged); }}
+                            onKeyUp={() => { if (dragged !== null) void coreRef.current?.goToProgress(dragged); }}
+                            className="h-1.5 w-full cursor-pointer accent-[var(--vora-accent-500)]"
+                        />
+                        {opened?.contents.filter(entry => entry.depth === 0 && entry.start > 0).map((entry, index) => (
+                            <span key={index} aria-hidden="true" style={{ insetInlineStart: `${entry.start * 100}%` }} className="pointer-events-none absolute top-full mt-0.5 h-1 w-px bg-[var(--vora-text-muted)]" />
+                        ))}
+                    </div>
+                    <p className="flex justify-between gap-3 text-xs text-[var(--vora-text-muted)]"><span>{where}</span><span className="truncate">{left}</span><span>{percent}</span></p>
+                </div>
+                <IconButton type="button" className="h-10 w-10" aria-label={opened?.rightToLeft ? 'Previous page' : 'Next page'} disabled={!opened} onClick={() => void coreRef.current?.turnTowards('right')}><RightIcon /></IconButton>
+            </footer>
+
+            {readAlong && opened?.canReadAlong && !following && (
+                <Button type="button" variant="primary" size="sm" className="absolute bottom-20 left-1/2 z-10 -translate-x-1/2" onClick={() => void coreRef.current?.setFollowing(true)}>Follow</Button>
+            )}
+            {notice && (
+                <p role="status" className="vora-panel absolute bottom-20 left-1/2 z-10 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-[var(--vora-shape-dialog)] px-4 py-2 text-sm text-[var(--vora-text-primary)]">{notice}</p>
+            )}
+            {failure && (
+                <div role="alert" className="absolute inset-0 z-[5] flex flex-col items-center justify-center gap-4 bg-[var(--vora-reader-background)] p-6 text-center text-[var(--vora-reader-text)]">
+                    <p>{failure === 'page' ? "Couldn't load this page." : "Couldn't open this book."}</p>
+                    <Button type="button" variant="primary" onClick={retry}>Retry</Button>
+                </div>
+            )}
+            {!opened && !failure && <p role="status" className="absolute inset-0 flex items-center justify-center text-sm text-[var(--vora-reader-text)]">Opening the book…</p>}
+
+            {panel === 'contents' && opened && (
+                <ReaderContentsPanel contents={opened.contents} current={position?.contentsIndex ?? -1} onPick={entry => travel(core => core.goToEntry(entry))} onStart={() => travel(core => core.goToStart())} onClose={closePanel} />
+            )}
+            {panel === 'search' && opened && (
+                <ReaderSearchPanel
+                    search={words => coreRef.current?.search(words) ?? noMatches()}
+                    onPick={match => travel(async core => {
+                        const arrival = await core.goTo(match.locator);
+                        void core.setMarks([{ id: 'found', kind: 'highlight', color: lookFor().colors.highlight, locator: match.locator }]);
+                        return arrival;
+                    })}
+                    onClose={closePanel}
+                />
+            )}
+            {panel === 'look' && opened && <ReaderLookPanel preferences={preferences} onChange={changePreferences} fixed={opened.fixed} onClose={closePanel} />}
+            {tips && <ReaderTips canReadAlong={opened?.canReadAlong === true && readAlong !== undefined} onClose={() => { rememberTipsSeen(); setTips(false); }} />}
+        </div>
+    );
+}
+
+async function* noMatches(): AsyncGenerator<never> { /* the book is not open yet */ }

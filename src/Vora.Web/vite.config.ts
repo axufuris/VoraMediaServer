@@ -9,6 +9,7 @@ function vendorChunk(id: string): string {
     if (id.includes('@microsoft/signalr')) return 'vendor-signalr';
     if (id.includes('hls.js')) return 'vendor-hls';
     if (id.includes('axios')) return 'vendor-axios';
+    if (id.includes('@readium')) return 'vendor-readium';
     return 'vendor';
 }
 
