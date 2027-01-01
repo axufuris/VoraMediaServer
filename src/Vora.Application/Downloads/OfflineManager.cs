@@ -169,7 +169,7 @@ public sealed class OfflineManager(
     private async Task<OfflineTitleVM> ShowChoicesAsync(Work work, OfflinePrepareItem item, MediaItem title, CancellationToken cancellationToken)
     {
         var answer = new OfflineTitleVM { Kind = item.Kind, Id = item.Id, Type = TypeOf(title), Status = OfflineStatus.Choices };
-        if (title is not (Movie or Episode)) return answer;
+        if (!title.IsPlayableVideoItem()) return answer;
 
         var versions = VersionsOf(item, title);
         if (versions.Count == 0)
