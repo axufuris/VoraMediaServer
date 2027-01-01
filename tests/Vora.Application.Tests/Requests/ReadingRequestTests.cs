@@ -66,7 +66,7 @@ public class ReadingRequestTests
         var services = Substitute.For<IServiceProvider>();
         services.GetService(typeof(IEnumerable<IVoraPlugin>)).Returns(new IVoraPlugin[] { _plugin });
         services.GetService(typeof(IAdminNotificationManager)).Returns(_notices);
-        var approval = new RequestApprovalManager(settings, _users, _requests, new ReadingApprovalFacts(_shelf, _requests, [_plugin], NullLogger<ReadingApprovalFacts>.Instance), services, NullLogger<RequestApprovalManager>.Instance);
+        var approval = new RequestApprovalManager(settings, _users, _requests, new ReadingApprovalFacts(_shelf, _requests, services, NullLogger<ReadingApprovalFacts>.Instance), services, NullLogger<RequestApprovalManager>.Instance);
         _manager = new RequestManager(_requests, Substitute.For<IMediaRepository>(), _users, _email, Substitute.For<IClientNotifier>(), NullLogger<RequestManager>.Instance, services, approval, _books);
         _shelf.GetAuthorsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([]);
         _shelf.GetSeriesBeingReadAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([]);

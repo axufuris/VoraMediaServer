@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Books;
 using Vora.Plugins.Dtos;
@@ -26,7 +27,7 @@ public interface IReadingApprovalFacts
 public sealed class ReadingApprovalFacts(
     IReadingApprovalRepository shelf,
     IRequestRepository requests,
-    IEnumerable<IVoraPlugin> plugins,
+    IServiceProvider services,
     ILogger<ReadingApprovalFacts> logger) : IReadingApprovalFacts
 {
     private static readonly TimeSpan Week = TimeSpan.FromDays(7);
@@ -51,7 +52,7 @@ public sealed class ReadingApprovalFacts(
     private async Task<RequestTitle?> LookUpAsync(ReadingAsk ask, CancellationToken cancellationToken)
     {
         if (RequestTypes.ServersFor(await requests.GetAllServersAsync(), ask.Type).FirstOrDefault(known => known.IsDefault) is not { } server) return null;
-        if (plugins.OfType<IReadingRequestProvider>().FirstOrDefault(known => known.Id == server.ProviderId) is not { } plugin) return null;
+        if (services.GetServices<IVoraPlugin>().OfType<IReadingRequestProvider>().FirstOrDefault(known => known.Id == server.ProviderId) is not { } plugin) return null;
 
         var connection = RequestServerConnection.To(server.Hostname, server.Port, server.UseSsl, server.UrlBase, server.ApiKey);
         var answer = await plugin.FindTitlesAsync(connection, ask.ExternalId, cancellationToken);
