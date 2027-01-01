@@ -540,6 +540,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<ILibraryRepository, LibraryRepository>();
         services.AddScoped<IMediaArtworkRepository, MediaArtworkRepository>();
         services.AddScoped<IMediaDedupeRepository, MediaDedupeRepository>();
+        services.AddScoped<Vora.Application.Media.HomeVideos.IHomeVideoVersionRepository, HomeVideoVersionRepository>();
         services.AddScoped<IMediaRepository, MediaRepository>();
         services.AddScoped<Vora.Application.Books.Scanning.IBookScanRepository, BookScanRepository>();
         services.AddScoped<Vora.Application.Books.Details.IBookDetailsRepository, BookDetailsRepository>();
@@ -716,6 +717,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Thumbnails.IVideoThumbnailManager, Vora.Application.Thumbnails.VideoThumbnailManager>();
         services.AddScoped<Vora.Application.Thumbnails.IVideoThumbnailReader, Vora.Application.Thumbnails.VideoThumbnailReader>();
         services.AddScoped<IMediaDedupeManager, MediaDedupeManager>();
+        services.AddScoped<Vora.Application.Media.HomeVideos.IHomeVideoVersionManager, Vora.Application.Media.HomeVideos.HomeVideoVersionManager>();
         services.AddScoped<IPartResolutionManager, PartResolutionManager>();
         services.AddScoped<IMediaManager, MediaManager>();
         services.AddScoped<IDeletedExtrasManager, DeletedExtrasManager>();
@@ -761,6 +763,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IRequestManager, RequestManager>();
         services.AddScoped<IBookArrivals>(provider => provider.GetRequiredService<IRequestManager>());
         services.AddScoped<IReadingRequestManager, ReadingRequestManager>();
+        services.AddScoped<IComicIssueListings, ComicIssueListings>();
         services.AddScoped<ISearchManager, SearchManager>();
         services.AddScoped<ILiveTvSearch, LiveTvSearch>();
         services.AddScoped<ISmartListManager, SmartListManager>();

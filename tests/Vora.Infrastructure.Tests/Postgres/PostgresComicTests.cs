@@ -312,6 +312,11 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         (await shelf.FindComicSeriesAsync(RequestedComic.Of("1", "The " + name, 2016), Token)).Should().Be(series.Id);
         (await shelf.FindComicSeriesAsync(RequestedComic.Of("1", name, 2020), Token)).Should().BeNull();
         (await shelf.FindComicSeriesAsync(RequestedComic.Of("1", name, 2017), Token)).Should().BeNull();
+        (await shelf.FindComicSeriesAsync(RequestedComic.Of(known + "#1", name + " #1", 2020), Token)).Should().Be(series.Id);
+        (await shelf.FindComicSeriesAsync(RequestedComic.Of(known + "#2", name + " #2", 2020), Token)).Should().BeNull();
+        (await shelf.FindComicSeriesAsync(RequestedComic.Of("1#1", name + " #1", 2016), Token)).Should().Be(series.Id);
+        var runId = await db.ComicRuns.Where(r => r.ComicSeriesId == series.Id && r.StartYear == 2020).Select(r => r.Id).SingleAsync(Token);
+        (await shelf.GetComicRunAsync(runId, Token)).Should().BeEquivalentTo(new { SeriesTitle = name, ComicVineId = known, Year = 2020, Issues = new[] { new { Number = "1" } } });
         (await shelf.FindComicSeriesAsync(RequestedComic.Of("1", name, null), Token)).Should().BeNull();
         (await new ReadingApprovalRepository(db).GetComicSeriesNameAsync(RequestedComic.Of("1", name, null).SeriesKey, Token)).Should().Be(name);
         await _arrivals.Received(1).ArrivedAsync(_libraryId, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2), Arg.Any<CancellationToken>());

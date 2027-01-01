@@ -57,10 +57,11 @@ public sealed class ReadingApprovalFacts(
         if (RequestTypes.ServersFor(await requests.GetAllServersAsync(), ask.Type).FirstOrDefault(known => known.IsDefault) is not { } server) return null;
         if (services.GetServices<IVoraPlugin>().OfType<IReadingRequestProvider>().FirstOrDefault(known => known.Id == server.ProviderId) is not { } plugin) return null;
 
+        var id = RequestTypes.IsBook(ask.Type) ? ask.ExternalId : ComicIssueRequest.Read(ask.ExternalId).RunId;
         var connection = RequestServerConnection.To(server.Hostname, server.Port, server.UseSsl, server.UrlBase, server.ApiKey);
-        var answer = await plugin.FindTitlesAsync(connection, RequestTypes.LookUpTerm(ask.Type, ask.ExternalId), cancellationToken);
+        var answer = await plugin.FindTitlesAsync(connection, RequestTypes.LookUpTerm(ask.Type, id), cancellationToken);
         if (answer.Value == null) logger.LogWarning("Couldn't read the details of a requested title from {Server}: {Reason}", server.Name, answer.Message);
-        return answer.Value?.FirstOrDefault(title => string.Equals(title.Id, ask.ExternalId, StringComparison.OrdinalIgnoreCase));
+        return answer.Value?.FirstOrDefault(title => string.Equals(title.Id, id, StringComparison.OrdinalIgnoreCase));
     }
 
     private async Task<string?> SeriesAsync(RequestTitle title, Guid profileId, CancellationToken cancellationToken)

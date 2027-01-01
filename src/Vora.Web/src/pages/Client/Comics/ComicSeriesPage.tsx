@@ -14,6 +14,7 @@ import SectionHeader from '../../../components/Client/Primitives/SectionHeader';
 import ComicCreditRows from '../../../components/Comics/ComicCreditRows';
 import { ComicIssueGrid, ComicIssueRow } from '../../../components/Comics/ComicIssues';
 import ComicMatchModal from '../../../components/Comics/ComicMatchModal';
+import MissingIssues from '../../../components/Comics/MissingIssues';
 import { publisherPath } from '../../../components/Comics/comicPaths';
 import { useComicActions } from '../../../components/Comics/useComicActions';
 import { useComicChanges } from '../../../components/Comics/useComicChanges';
@@ -143,6 +144,7 @@ function LoadedSeries({ series, collected, serverId, version, onChanged }: OpenS
                         <RunIssues key={run.id} seriesId={series.id} runId={run.id} serverId={serverId} version={version} onChanged={onChanged} />
                     </section>
                 )}
+                {run && <MissingIssues key={run.id} runId={run.id} serverId={serverId} version={version} />}
                 {collected.length > 0 && <ComicIssueRow title="Collected editions" issues={collected} serverId={serverId} onChanged={onChanged} />}
                 <ComicCreditRows topics={series.topics} people={series.people} libraryId={series.libraryId} serverId={serverId} />
                 <CatalogCredits credits={series.credits} />

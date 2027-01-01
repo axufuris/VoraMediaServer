@@ -181,6 +181,8 @@ export interface MediaItem {
     resumePositionSeconds?: number;
     unplayedItemCount?: number;
     libraryId: string;
+    // In a Home Video library. Older servers don't say.
+    isHomeVideo?: boolean;
     libraryArtworkProviderId?: string;
     enablePreviewDetection?: boolean;
     upcomingEpisodesJson?: string;

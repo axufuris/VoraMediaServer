@@ -23,6 +23,8 @@ const MATCH_LOCK = 'match';
 // Remove metadata leaves this one: the title stays as its files name it and is
 // never looked up until it is matched again.
 const UNMATCHED_LOCK = 'unmatched';
+// Splitting a home video's versions leaves this one: scans keep them apart.
+const KEPT_APART_LOCK = 'versions';
 
 export interface MediaItemActionsOptions {
     serverId?: string;
@@ -90,6 +92,8 @@ export function useMediaItemActions(media: MediaItem | null, options: MediaItemA
     const canFixMatch = media.type === 'Movie' || media.type === 'TvShow';
     const matchedByHand = canFixMatch && (media.lockedFields ?? []).some(field => field.toLowerCase() === MATCH_LOCK);
     const unmatched = canFixMatch && (media.lockedFields ?? []).some(field => field.toLowerCase() === UNMATCHED_LOCK);
+    const keptApart = !!media.isHomeVideo && (media.lockedFields ?? []).some(field => field.toLowerCase() === KEPT_APART_LOCK);
+    const canSplit = !!media.isHomeVideo && (media.mediaParts?.length ?? 0) > 1;
     const close = () => setOpenDialog(null);
 
     const scan = async () => {
@@ -214,6 +218,45 @@ export function useMediaItemActions(media: MediaItem | null, options: MediaItemA
         }
     };
 
+    const splitVersions = async () => {
+        const confirmed = await dialog.confirm({
+            title: 'Split into separate videos?',
+            message: 'Each file becomes a video of its own, and scans keep them apart. This one keeps its watch history, rating and place in collections. Your files are not touched.',
+            confirmText: 'Split',
+        });
+        if (!confirmed) return;
+
+        try {
+            await libraryAdminService.splitVersions(media.id, serverId);
+            await dialog.alert('The files are separate videos now. Their posters follow in a moment.');
+            onChanged();
+        } catch {
+            await dialog.alert('Failed to split the video.');
+        }
+    };
+
+    const combineVersions = async () => {
+        const confirmed = await dialog.confirm({
+            title: 'Combine versions again?',
+            message: 'Vora will join this video with its other resolutions when their names and lengths match, now and on every scan.',
+            confirmText: 'Combine',
+        });
+        if (!confirmed) return;
+
+        try {
+            const combined = await libraryAdminService.combineVersions(media.id, serverId);
+            if (combined.mediaItemId !== media.id) {
+                await dialog.alert('This video is now a version of another one in the library.');
+                onDeleted(media);
+                return;
+            }
+            await dialog.alert('Scans can combine this video with its other resolutions again.');
+            onChanged();
+        } catch {
+            await dialog.alert('Failed to combine the versions.');
+        }
+    };
+
     const markWatched = async () => {
         if (await toggleWatched(media, dialog, serverId)) onChanged();
     };
@@ -244,6 +287,8 @@ export function useMediaItemActions(media: MediaItem | null, options: MediaItemA
         if (matchedByHand) manage.push(menuAction('clear-match', 'Clear manual match', clearMatch));
         if (unmatched) manage.push(menuAction('match-automatically', 'Match automatically', matchAutomatically));
         if (canFixMatch && !unmatched) manage.push(menuAction('remove-metadata', 'Remove metadata…', removeMetadata));
+        if (canSplit) manage.push(menuAction('split-versions', 'Split into separate videos…', splitVersions));
+        if (keptApart) manage.push(menuAction('combine-versions', 'Combine versions again…', combineVersions));
         manage.push(menuSeparator('before-maintenance'));
         manage.push(menuAction('refresh', 'Refresh metadata', refresh));
         manage.push(menuAction('scan', 'Scan files', scan));

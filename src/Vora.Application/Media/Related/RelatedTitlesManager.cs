@@ -15,7 +15,10 @@ public class RelatedTitlesManager(IRelatedTitlesRepository repository, IServerCa
     public const int MaxTitles = 20;
     private const int CollectionsConsidered = 12;
 
-    private sealed record Row(RelatedRowKind Kind, string Title, Guid? CollectionId, List<Guid> Ids);
+    private sealed record Row(RelatedRowKind Kind, string Title, Guid? CollectionId, List<RelatedTitle> Titles)
+    {
+        public List<Guid> Ids => Titles.Select(t => t.Id).ToList();
+    }
 
     public async Task<List<RelatedRowVM>> GetRowsAsync(Guid mediaItemId, Guid? profileId, MediaAccessFilter access)
     {
@@ -23,7 +26,7 @@ public class RelatedTitlesManager(IRelatedTitlesRepository repository, IServerCa
         if (subject == null) return [];
 
         var rows = await CollectionRowsAsync(subject, access, forWatching: false);
-        rows.AddRange(await SimilarRowAsync(subject, Shown(rows), access));
+        rows.AddRange(await SimilarRowAsync(subject, rows, Shown(rows), access));
 
         var titles = (await repository.GetTitlesAsync(Shown(rows), profileId)).ToDictionary(t => t.Id);
         return rows
@@ -46,7 +49,7 @@ public class RelatedTitlesManager(IRelatedTitlesRepository repository, IServerCa
 
         var collections = await CollectionRowsAsync(subject, access, forWatching: true, moviesOnly: !includeShows);
         var shown = Shown(collections).Concat(others.SelectMany(list => list.Items).Select(item => item.Id)).ToHashSet();
-        var similar = await SimilarRowAsync(subject, shown, access);
+        var similar = await SimilarRowAsync(subject, collections, shown, access);
 
         var items = (await repository.GetUpNextItemsAsync(Shown(collections.Concat(similar)))).ToDictionary(item => item.Id);
         return Lists(collections, items)
@@ -66,39 +69,45 @@ public class RelatedTitlesManager(IRelatedTitlesRepository repository, IServerCa
             .ToLookup(m => m.CollectionId);
 
         var rows = new List<Row>();
-        var shown = new HashSet<Guid>();
+        var shown = new List<RelatedTitle>();
         foreach (var collection in collections)
         {
-            var ids = MemberIds(subject, collection, members[collection.Id].ToList(), forWatching);
-            if (ids.All(shown.Contains)) continue;
+            var titles = Members(subject, collection, members[collection.Id].ToList(), forWatching);
+            if (titles.All(t => shown.Any(t.IsAnotherCopyOf))) continue;
 
-            shown.UnionWith(ids);
-            rows.Add(new Row(RelatedRowKind.Collection, $"More in {collection.Title}", collection.Id, ids));
+            shown.AddRange(titles);
+            rows.Add(new Row(RelatedRowKind.Collection, $"More in {collection.Title}", collection.Id, titles));
             if (rows.Count == MaxCollections) break;
         }
         return rows;
     }
 
-    private static List<Guid> MemberIds(RelatedSubject subject, RelatedCollection collection, List<RelatedMember> members, bool forWatching)
+    private static List<RelatedTitle> Members(RelatedSubject subject, RelatedCollection collection, List<RelatedMember> members, bool forWatching)
     {
         var ordered = forWatching ? RelatedOrder.AsWatched(members, collection.Sort) : RelatedOrder.AsListed(members, collection.Sort);
         var arranged = forWatching || ordered.Count > MaxTitles + 1 ? RelatedOrder.StartingAfter(ordered, subject) : ordered;
-        return Distinct(subject, arranged.Select(m => new RelatedTitle(m.Id, m.TmdbId)));
+        return Distinct(subject, arranged.Select(m => new RelatedTitle(m.Id, m.TmdbId, m.Title, m.ReleaseDate)), []);
     }
 
-    private async Task<List<Row>> SimilarRowAsync(RelatedSubject subject, HashSet<Guid> shown, MediaAccessFilter access)
+    private async Task<List<Row>> SimilarRowAsync(RelatedSubject subject, IEnumerable<Row> above, HashSet<Guid> shown, MediaAccessFilter access)
     {
-        var similar = Distinct(subject, await repository.GetSimilarAsync(subject, shown, access, MaxTitles * 2));
+        var similar = Distinct(subject, await repository.GetSimilarAsync(subject, shown, access, MaxTitles * 2), above.SelectMany(row => row.Titles));
         return similar.Count == 0 ? [] : [new Row(RelatedRowKind.Similar, subject.IsMovie ? "Similar Movies" : "Similar Shows", null, similar)];
     }
 
-    private static List<Guid> Distinct(RelatedSubject subject, IEnumerable<RelatedTitle> titles) =>
-        titles
-            .Where(t => t.Id != subject.TitleId && (t.TmdbId == null || t.TmdbId != subject.TmdbId))
-            .DistinctBy(t => t.TmdbId ?? t.Id.ToString())
-            .Take(MaxTitles)
-            .Select(t => t.Id)
-            .ToList();
+    private static List<RelatedTitle> Distinct(RelatedSubject subject, IEnumerable<RelatedTitle> titles, IEnumerable<RelatedTitle> above)
+    {
+        var seen = above.Append(new RelatedTitle(subject.TitleId, subject.TmdbId, subject.Title, subject.ReleaseDate)).ToList();
+        var distinct = new List<RelatedTitle>();
+        foreach (var title in titles)
+        {
+            if (seen.Any(title.IsAnotherCopyOf)) continue;
+            seen.Add(title);
+            distinct.Add(title);
+            if (distinct.Count == MaxTitles) break;
+        }
+        return distinct;
+    }
 
     private static HashSet<Guid> Shown(IEnumerable<Row> rows) => rows.SelectMany(row => row.Ids).ToHashSet();
 

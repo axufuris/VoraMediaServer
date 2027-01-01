@@ -220,6 +220,15 @@ export const libraryAdminService = {
         await apiClient.delete(`/media/${mediaItemId}/metadata`, { serverId });
     },
 
+    splitVersions: async (mediaItemId: string, serverId?: string): Promise<void> => {
+        await apiClient.post(`/media/${mediaItemId}/versions/split`, null, { serverId });
+    },
+
+    combineVersions: async (mediaItemId: string, serverId?: string): Promise<{ mediaItemId: string }> => {
+        const { data } = await apiClient.delete<{ mediaItemId: string }>(`/media/${mediaItemId}/versions/split`, { serverId });
+        return data;
+    },
+
     analyzeMedia: async (mediaItemId: string, serverId?: string): Promise<void> => {
         await apiClient.post(`/media/${mediaItemId}/analyze`, null, { serverId });
     },
