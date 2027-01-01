@@ -34,7 +34,7 @@ public sealed class AudiobookSegmentFileTests : IDisposable
         }
         var length = files.Sum(f => f.DurationSeconds);
         var last = AudiobookStreaming.SegmentCount(length) - 1;
-        var order = Enumerable.Range(0, 5).Concat(Enumerable.Range(40, last - 39)).Concat(Enumerable.Range(5, 35)).ToList();
+        var order = Enumerable.Range(0, 5).Concat(Enumerable.Range(160, last - 159)).Concat(Enumerable.Range(5, 155)).ToList();
 
         var made = new Dictionary<int, string>();
         foreach (var index in order)
@@ -42,11 +42,11 @@ public sealed class AudiobookSegmentFileTests : IDisposable
             made[index] = (await _segments.GetAsync(Guid.Empty, files, new AudiobookOutput(64, 1), index, _root, TestContext.Current.CancellationToken)).Should().NotBeNull().And.Subject ?? string.Empty;
         }
 
-        foreach (var index in new[] { 0, 1, 4, 5, 39, 40, last - 1 })
+        foreach (var index in new[] { 0, 1, 4, 5, 159, 160, last - 1 })
         {
             var times = Run("ffprobe", "-v", "error", "-show_entries", "packet=pts_time", "-of", "csv=p=0", made[index])
                 .Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(t => double.Parse(t.Trim().Trim(','), CultureInfo.InvariantCulture)).ToList();
-            times.Count.Should().BeInRange(479, 481, "part {0} holds {1} seconds", index, AudiobookStreaming.SegmentSeconds);
+            times.Count.Should().BeInRange(119, 121, "part {0} holds {1} seconds", index, AudiobookStreaming.SegmentSeconds);
             (times[0] - index * AudiobookStreaming.SegmentSeconds).Should().BeApproximately(Start(made[0]), 0.05, "part {0} starts on the shared timeline", index);
         }
 
@@ -70,7 +70,7 @@ public sealed class AudiobookSegmentFileTests : IDisposable
         var output = new AudiobookOutput(64, 2);
 
         var folder = string.Empty;
-        foreach (var index in new[] { 4, 5, 0, 1, 2, 3 })
+        foreach (var index in Enumerable.Range(16, 8).Concat(Enumerable.Range(0, 16)))
         {
             var made = await _segments.GetAsync(Guid.Empty, files, output, index, _root, TestContext.Current.CancellationToken);
             folder = Path.GetDirectoryName(made) ?? string.Empty;
