@@ -29,6 +29,7 @@ public sealed class Ebook
 
         Manifest = EbookManifestBuilder.Build(book, order, _resources, _addresses, archive);
         Positions = EbookManifestBuilder.Positions(book, order, archive);
+        Spine = book.Spine.Select(item => item.Resource.Path).ToList();
         _order = order.Select(item => item.Resource.Path).ToList();
         var read = _order.ToHashSet(StringComparer.Ordinal);
         _clips = NarrationReader.Read(epub, order.Select(item => item.Resource), _addresses)
@@ -43,6 +44,8 @@ public sealed class Ebook
     public EbookManifest Manifest { get; }
 
     public EbookPositions Positions { get; }
+
+    public IReadOnlyList<string> Spine { get; }
 
     public IReadOnlyList<string> NarrationAudio { get; }
 
@@ -80,6 +83,12 @@ public sealed class Ebook
             default:
                 return new EbookContent(content, resource.MediaType);
         }
+    }
+
+    public XElement? ReadBody(string pathInBook, CancellationToken cancellationToken = default)
+    {
+        if (!_resources.TryGetValue(pathInBook, out var resource) || EbookKinds.Of(resource.MediaType) != EbookKind.Page) return null;
+        return PageCleaner.Parse(ReadBytes(resource.Path, EbookKind.Page), resource.Path, cancellationToken).Element(Xhtml.Name("body"));
     }
 
     public byte[]? ReadPicture(string pathInBook) =>
