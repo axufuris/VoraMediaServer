@@ -296,6 +296,17 @@ describe('BookReader notes', () => {
         expect(onLookUp).toHaveBeenCalledWith('whale', undefined);
     });
 
+    it('translates the selected words, and offers nothing for more than the server takes', async () => {
+        const translate = vi.fn(async () => 'La baleine');
+        await openBook({ notes: notesWith(), translation: { translate, options: { isAvailable: true, isSentToOpenAi: false, longestText: 20, languages: [{ code: 'fr', name: 'French' }] } } });
+        act(() => state.events!.selected({ ...selection, text: 'Call me Ishmael, whoever you are' }));
+        expect(screen.queryByRole('button', { name: 'Translate' })).not.toBeInTheDocument();
+        act(() => state.events!.selected({ ...selection, text: 'The whale ' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Translate' }));
+        expect(await screen.findByText('La baleine')).toBeInTheDocument();
+        expect(translate).toHaveBeenCalledWith('The whale', 'fr');
+    });
+
     it('adds a note to the selected text, and one about the page without any text', async () => {
         const notes = notesWith();
         await openBook({ notes });
