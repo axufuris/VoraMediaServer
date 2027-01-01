@@ -43,6 +43,8 @@ export interface ReaderCoreEvents {
     moved?(position: ReaderPosition): void;
     savePlace?(place: ReadingLocator, progress: number): void;
     menuTapped?(): void;
+    /** A turn, by button, tap or swipe, that had no page to go to. */
+    bookEnd?(side: 'start' | 'end'): void;
     selected?(selection: ReaderSelection | undefined): void;
     spokenChosen?(part: SpokenPart): void;
     chapterFailed?(place: ReadingLocator): void;
@@ -318,7 +320,9 @@ export class ReaderCore {
 
     private async turn(direction: 'next' | 'previous'): Promise<boolean> {
         this.leaveSpoken();
-        return this.engine[direction]();
+        const turned = await this.engine[direction]();
+        if (!turned && !this.closed) this.events.bookEnd?.(direction === 'next' ? 'end' : 'start');
+        return turned;
     }
 
     private leaveSpoken(): void {

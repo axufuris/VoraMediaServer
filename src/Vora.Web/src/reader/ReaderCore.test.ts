@@ -240,6 +240,19 @@ describe('where the reader is', () => {
         expect([engine.next, engine.previous, menuTapped].map(call => call.mock.calls.length)).toEqual([1, 1, 1]);
     });
 
+    it('tells when a tap, a swipe or a button has no page to go to', async () => {
+        const bookEnd = vi.fn();
+        const { core, engine, tell } = setUp({ bookEnd });
+        await core.next();
+        expect(bookEnd).not.toHaveBeenCalled();
+        engine.next.mockResolvedValue(false);
+        engine.previous.mockResolvedValue(false);
+        tell().tapped({ x: 0.9, y: 0.5, elementIds: [] });
+        tell().swiped('left');
+        await core.next();
+        await vi.waitFor(() => expect(bookEnd.mock.calls.flat()).toEqual(['end', 'start', 'end']));
+    });
+
     it('finds words in every chapter with a locator that leads there', async () => {
         const { core } = setUp();
         const found = [];
