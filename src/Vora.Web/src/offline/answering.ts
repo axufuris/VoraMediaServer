@@ -35,7 +35,8 @@ export const coverOf = (asked: Pick<AskedTitle, 'profileId' | 'title'>): string 
 export async function note(asked: AskedTitle, entry: Omit<ProgressNote, 'id'>, next: TitleState | null): Promise<Answer> {
     if (!next) return asked.title.state;
     const body = asked.request.body as { secondsAgo?: number } | undefined;
-    await noteProgress(asked.profileId, { ...entry, id: asked.title.info.id, kind: kindOf(asked.title.info.type) }, deviceName(), Date.now() - (body?.secondsAgo ?? 0) * 1000);
+    const changesMark = next.isFinished !== asked.title.state?.isFinished;
+    await noteProgress(asked.profileId, { ...entry, changesMark, id: asked.title.info.id, kind: kindOf(asked.title.info.type) }, deviceName(), Date.now() - (body?.secondsAgo ?? 0) * 1000);
     await rememberState(asked.title.info.id, next);
     return next;
 }

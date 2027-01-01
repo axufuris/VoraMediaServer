@@ -6,7 +6,7 @@ import { readSaved, writeSaved } from './offlineMode';
 const LIST_TEXT = 'progress.json';
 const AT_ONCE = 500;
 
-export type ProgressNote = Omit<DownloadProgress, 'key' | 'kind' | 'secondsAgo' | 'startedSecondsAgo' | 'deviceName'> & { kind?: DownloadKind; startedAt?: number };
+export type ProgressNote = Omit<DownloadProgress, 'key' | 'kind' | 'secondsAgo' | 'startedSecondsAgo' | 'deviceName'> & { kind?: DownloadKind; startedAt?: number; changesMark?: boolean };
 
 interface ListedProgress extends ProgressNote {
     key: string;
@@ -30,7 +30,7 @@ const write = (profileId: string, list: ListedProgress[]): Promise<void> => writ
 
 function withoutOlderPlace(list: ListedProgress[], id: string): ListedProgress[] {
     const last = list.findLastIndex(entry => entry.id === id && ['Place', 'Finished', 'Unfinished'].includes(entry.action));
-    return last >= 0 && list[last].action === 'Place' ? list.filter((_, index) => index !== last) : list;
+    return last >= 0 && list[last].action === 'Place' && !list[last].changesMark ? list.filter((_, index) => index !== last) : list;
 }
 
 export const noteProgress = (profileId: string, note: ProgressNote, deviceName: string, at = Date.now()): Promise<string> => inTurn(async () => {
@@ -55,6 +55,7 @@ export async function sendProgressList(profileId: string, serverId?: string): Pr
         const sent = [...list].sort((a, b) => a.at - b.at).slice(0, AT_ONCE);
         const results = await downloadService.sendProgress(profileId, sent.map(({ at, startedAt, ...entry }) => ({
             ...entry,
+            changesMark: undefined,
             kind: entry.kind ?? 'Media',
             secondsAgo: secondsSince(at),
             ...(startedAt === undefined ? {} : { startedSecondsAgo: secondsSince(startedAt) }),

@@ -73,6 +73,8 @@ refuses the rest, so a page shows what it has and leaves out what needs the serv
 
 - **Profile**: `ProfileSelectionPage` shows the profiles that have downloads here. The choice is kept in `sessionStorage` (`offline_profile`). A PIN is known here only once it was entered while the server answered.
 - **Places**: `readingRules.ts` has the server's own rules for finished, started again and unfinished. A change is written to the title and to `progress.json`, one place per title and every other action in order.
+  A place that finishes a title or starts a finished one again is always kept and sent, so a later place never hides the
+  finish. Start over is sent as Unfinished and then the first place.
 - **A page that closes** can't wait for the shell, so `sendWhileLeaving` first writes the place to `localStorage` (`offline/leftPlaces.ts`), online and offline. It is removed once the place is safe, else picked up at the next opening.
 - **Video** plays in mpv from the file on disk: the shell swaps its own `/vora-saved/…` address for the path, and refuses any other. `videoAnswers.ts` answers the player's calls with the saved tracks, markers and the choice of sound and subtitles made while online. The next episode starts by itself when it is saved too. Songs, podcasts and recordings have no page offline and play from the Downloads page.
 - **Allowed hours**: the check lists when the profile is open (`openTimes`, UTC), and `closedMessage` only looks the moment up in that list. Outside it, or once it has run out, the screen is the one shown online. A 403 with the code `outside_allowed_hours` (`isOutsideHours`) is neither a blocked device nor a lost permission.

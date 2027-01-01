@@ -1,4 +1,4 @@
-import type { ReadingState } from '../api/Books/bookService';
+import type { BookChapter, ReadingState } from '../api/Books/bookService';
 import type { ComicReadingState } from '../api/Comics/comicService';
 import type { EpisodeState } from './downloadInfo';
 
@@ -6,6 +6,8 @@ const EBOOK_FINISHED_FROM = 0.97;
 const READING_AGAIN_FROM = 0.02;
 const PEEK_BEFORE = 0.001;
 const ENDING_SECONDS = 30;
+const HEARD_FROM_SECONDS = 30;
+const CREDITS_TITLES = ['closingcredits', 'endcredits', 'credits', 'outro', 'endcredit', 'closing'];
 const WATCHED_FROM = 0.9;
 const RESUMES_FROM_SECONDS = 30;
 
@@ -22,13 +24,24 @@ const marksAfter = (state: Marks, finished: boolean, now: string): Marks => ({
 });
 
 export function afterEbookPlace(state: ReadingState, place: { locator: string; progress: number }, now: string): ReadingState | null {
-    const savesNothing = state.isFinished ? place.progress < READING_AGAIN_FROM : !state.locator && place.progress < PEEK_BEFORE;
+    const savesNothing = state.isFinished ? place.progress < READING_AGAIN_FROM : !state.lastListenedAt && place.progress < PEEK_BEFORE;
     if (savesNothing) return null;
     return { ...state, ...marksAfter(state, place.progress >= EBOOK_FINISHED_FROM, now), startedAt: state.startedAt ?? now, locator: place.locator, progress: place.progress, lastListenedAt: now };
 }
 
-export function afterAudiobookPlace(state: ReadingState, lengthSeconds: number, place: { positionSeconds: number; playbackSpeed: number }, now: string): ReadingState {
-    const end = lengthSeconds > ENDING_SECONDS ? lengthSeconds - ENDING_SECONDS : lengthSeconds - 1;
+function endOfAudiobook(lengthSeconds: number, chapters: BookChapter[]): number {
+    if (lengthSeconds <= ENDING_SECONDS) return lengthSeconds - 1;
+    const end = lengthSeconds - ENDING_SECONDS;
+    const last = chapters.at(-1);
+    const isCredits = last !== undefined && CREDITS_TITLES.includes(last.title.toLowerCase().replace(/[^a-z]/g, ''));
+    return isCredits && last.startSeconds >= lengthSeconds / 2 ? Math.min(end, last.startSeconds) : end;
+}
+
+export function afterAudiobookPlace(
+    state: ReadingState, lengthSeconds: number, chapters: BookChapter[], place: { positionSeconds: number; playbackSpeed: number }, now: string,
+): ReadingState | null {
+    if (place.positionSeconds < HEARD_FROM_SECONDS && (state.isFinished || !state.lastListenedAt)) return null;
+    const end = endOfAudiobook(lengthSeconds, chapters);
     const finished = lengthSeconds > 0 && place.positionSeconds >= end;
     return {
         ...state,

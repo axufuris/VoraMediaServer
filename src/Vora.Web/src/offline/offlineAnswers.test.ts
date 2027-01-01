@@ -48,6 +48,22 @@ describe('answering without the server', () => {
         expect(list(fake)).toMatchObject([{ action: 'Place', positionSeconds: 500 }]);
     });
 
+    it('keeps the place that finished a book when it is read again, so the finish still reaches the server', async () => {
+        const listenTo = (positionSeconds: number) => answerOffline({ method: 'POST', path: `/books/${BOOK}/progress`, body: { positionSeconds, playbackSpeed: 1 } });
+        for (const place of [500, 980, 990, 100, 200]) await listenTo(place);
+
+        expect(list(fake)).toMatchObject([{ positionSeconds: 980 }, { positionSeconds: 100 }, { positionSeconds: 200 }]);
+        expect(fake.read(`media-${BOOK}`, 'state.json')).toMatchObject({ isFinished: false, timesFinished: 1, positionSeconds: 200 });
+    });
+
+    it('sends a start over of a finished book as unfinished and then its first place', async () => {
+        await answerOffline({ method: 'POST', path: `/books/${BOOK}/finished` });
+        await answerOffline({ method: 'POST', path: `/books/${BOOK}/start-over` });
+
+        expect(list(fake)).toMatchObject([{ action: 'Finished' }, { action: 'Unfinished' }, { action: 'Place', positionSeconds: 0 }]);
+        expect(fake.read(`media-${BOOK}`, 'state.json')).toMatchObject({ isFinished: false, positionSeconds: 0, progress: 0 });
+    });
+
     it('adds a bookmark that can be taken back until it is sent', async () => {
         const mark = await answerOffline({ method: 'POST', path: `/books/${BOOK}/bookmarks`, body: { positionSeconds: 30, note: 'here' } }) as Bookmark;
         expect(mark).toMatchObject({ chapterTitle: 'One', note: 'here' });

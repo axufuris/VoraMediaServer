@@ -42,7 +42,8 @@ async function saveBookPlace(asked: AskedTitle): Promise<Answer> {
     const state = bookState(asked);
     const body = asked.request.body as ReadingPlace | { positionSeconds: number; playbackSpeed: number };
     if ('locator' in body) return note(asked, { action: 'Place', locator: body.locator, progress: body.progress }, afterEbookPlace(state, body, nowStamp()));
-    const place = afterAudiobookPlace(state, asked.title.info.lengthSeconds, body, nowStamp());
+    const { chapters } = await detailsOf<BookDetails>(asked.profileId, asked.title);
+    const place = afterAudiobookPlace(state, asked.title.info.lengthSeconds, chapters, body, nowStamp());
     return note(asked, { action: 'Place', positionSeconds: body.positionSeconds }, place);
 }
 

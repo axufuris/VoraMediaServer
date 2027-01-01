@@ -26,8 +26,21 @@ describe('the places saved without the server', () => {
     });
 
     it('finishes an audiobook half a minute before its end', () => {
-        expect(afterAudiobookPlace(book, 1000, { positionSeconds: 960, playbackSpeed: 1 }, NOW).isFinished).toBe(false);
-        expect(afterAudiobookPlace(book, 1000, { positionSeconds: 970, playbackSpeed: 1.5 }, NOW)).toMatchObject({ isFinished: true, progress: 0.97, playbackSpeed: 1.5 });
+        expect(afterAudiobookPlace(book, 1000, [], { positionSeconds: 960, playbackSpeed: 1 }, NOW)?.isFinished).toBe(false);
+        expect(afterAudiobookPlace(book, 1000, [], { positionSeconds: 970, playbackSpeed: 1.5 }, NOW)).toMatchObject({ isFinished: true, progress: 0.97, playbackSpeed: 1.5 });
+    });
+
+    it('finishes an audiobook where its closing credits start', () => {
+        const chapters = [{ index: 0, title: 'One', startSeconds: 0, endSeconds: 900 }, { index: 1, title: 'Closing Credits', startSeconds: 900, endSeconds: 1000 }];
+        expect(afterAudiobookPlace(book, 1000, chapters, { positionSeconds: 899, playbackSpeed: 1 }, NOW)?.isFinished).toBe(false);
+        expect(afterAudiobookPlace(book, 1000, chapters, { positionSeconds: 900, playbackSpeed: 1 }, NOW)?.isFinished).toBe(true);
+    });
+
+    it('leaves an audiobook alone in its first half minute when it is finished or was never heard', () => {
+        const start = { positionSeconds: 20, playbackSpeed: 1 };
+        expect(afterAudiobookPlace(book, 1000, [], start, NOW)).toBeNull();
+        expect(afterAudiobookPlace({ ...book, lastListenedAt: NOW, isFinished: true }, 1000, [], start, NOW)).toBeNull();
+        expect(afterAudiobookPlace({ ...book, lastListenedAt: NOW }, 1000, [], start, NOW)).toMatchObject({ positionSeconds: 20 });
     });
 
     it('finishes a comic on its last page, and does not reopen a finished one for a look', () => {
@@ -48,6 +61,7 @@ describe('the places saved without the server', () => {
 
     it('starts over from nothing', () => {
         expect(afterStartOver({ ...book, progress: 0.5, positionSeconds: 400, locator: '{}' })).toMatchObject({ progress: 0, positionSeconds: 0, locator: null });
+        expect(afterEbookPlace(afterStartOver({ ...book, locator: '{}', lastListenedAt: NOW }), { locator: '{}', progress: 0 }, NOW)).toMatchObject({ progress: 0, locator: '{}' });
         expect(afterStartOver({ ...comic, pageIndex: 9, progress: 0.5 })).toMatchObject({ progress: 0, pageIndex: 0 });
     });
 
