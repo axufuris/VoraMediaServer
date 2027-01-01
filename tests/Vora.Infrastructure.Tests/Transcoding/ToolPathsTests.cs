@@ -25,6 +25,16 @@ public class ToolPathsTests
     }
 
     [Fact]
+    public void Whisper_has_a_folder_of_its_own_on_windows()
+    {
+        var bundled = Path.Combine(AppFolder, "tools", "whisper", "whisper-cli.exe");
+
+        ToolPaths.Find("whisper/whisper-cli", windows: true, AppFolder, path => path == bundled).Should().Be(bundled);
+        ToolPaths.Find("whisper/whisper-cli", windows: false, AppFolder, _ => true).Should().Be("whisper-cli");
+        ToolPaths.Exists("no-such-tool-anywhere").Should().BeFalse();
+    }
+
+    [Fact]
     public void Windows_falls_back_to_the_path_when_nothing_is_bundled()
     {
         ToolPaths.Find("comskip", windows: true, AppFolder, _ => false).Should().Be("comskip");

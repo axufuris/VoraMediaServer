@@ -9,7 +9,10 @@ using Vora.Domain.Enums;
 
 namespace Vora.Application.Watchlist;
 
+public abstract record TitleOnWatchlist(Guid Id, string Type, string Title, string? Author, string? CoverUrl);
+
 public sealed record BookOnWatchlist(Guid Id, BookFormat Format, string Title, string? Authors, string? CoverUrl, string? Isbn, Guid? WorkId)
+    : TitleOnWatchlist(Id, WantedBook.TypeOf(Format), Title, Authors, CoverUrl)
 {
     public ShelfBook OnShelf => new(Id, Format, Title, Authors, Isbn, WorkId);
 }
@@ -19,6 +22,8 @@ public interface IReadingWatchlistRepository
     Task<List<UserWatchlistItem>> GetEntriesAsync(Guid profileId, CancellationToken cancellationToken = default);
     Task<BookOnWatchlist?> GetBookAsync(Guid bookId, CancellationToken cancellationToken = default);
     Task<List<BookOnWatchlist>> GetEditionsAsync(Guid bookId, CancellationToken cancellationToken = default);
+    Task<ComicOnWatchlist?> GetComicAsync(Guid seriesOrIssueId, CancellationToken cancellationToken = default);
+    Task<List<ComicOnWatchlist>> FindComicsAsync(IReadOnlyCollection<string> seriesKeys, IReadOnlyCollection<string> comicVineIds, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task AddAsync(UserWatchlistItem entry, CancellationToken cancellationToken = default);
     Task RemoveAsync(IReadOnlyCollection<Guid> entryIds, CancellationToken cancellationToken = default);
 }
@@ -26,12 +31,13 @@ public interface IReadingWatchlistRepository
 public interface IReadingWatchlist
 {
     Task<List<WatchlistItemVM>> DescribeAsync(IReadOnlyCollection<UserWatchlistItem> entries, MediaViewer viewer, CancellationToken cancellationToken = default);
-    Task<BookOnWatchlist?> GetBookAsync(Guid bookId, CancellationToken cancellationToken = default);
-    Task<bool> HoldsAsync(Guid profileId, BookOnWatchlist book, CancellationToken cancellationToken = default);
-    Task<bool> ToggleAsync(Guid profileId, BookOnWatchlist book, CancellationToken cancellationToken = default);
+    Task<TitleOnWatchlist?> GetTitleAsync(Guid mediaItemId, CancellationToken cancellationToken = default);
+    Task<bool> HoldsAsync(Guid profileId, TitleOnWatchlist title, CancellationToken cancellationToken = default);
+    Task<bool> ToggleAsync(Guid profileId, TitleOnWatchlist title, CancellationToken cancellationToken = default);
     Task<bool> ToggleAsync(Guid profileId, WatchlistRequest title, CancellationToken cancellationToken = default);
     Task AddAsync(Guid profileId, WatchlistRequest title, CancellationToken cancellationToken = default);
     Task TakeOffAsync(Guid profileId, Guid bookId, bool withOtherEditions, CancellationToken cancellationToken = default);
+    Task TakeComicOffAsync(Guid profileId, Guid seriesOrIssueId, CancellationToken cancellationToken = default);
 }
 
 public sealed class ReadingWatchlist(
@@ -52,23 +58,26 @@ public sealed class ReadingWatchlist(
 
         var known = entries.Select(entry => entry.MediaItemId).OfType<Guid>().ToHashSet();
         var reachable = await media.GetAccessibleIdsAsync(known, viewer.Access);
-        var shelf = entries.All(entry => entry.MediaItemId is { } id && reachable.Contains(id)) ? [] : await library.GetShelfAsync(viewer.Access, cancellationToken);
+        var missing = entries.Where(entry => entry.ExternalId.Length > 0 && !(entry.MediaItemId is { } id && reachable.Contains(id))).ToList();
+        var shelf = missing.TrueForAll(WantedComic.IsComic) ? [] : await library.GetShelfAsync(viewer.Access, cancellationToken);
         var matcher = new ShelfMatcher(shelf);
+        var comics = await FindComicsAsync(missing.Where(WantedComic.IsComic).ToList(), viewer.Access, cancellationToken);
 
-        var found = new List<(UserWatchlistItem Entry, Guid? BookId, string Type)>();
+        var found = new List<(UserWatchlistItem Entry, Guid? ItemId, string Type)>();
         foreach (var entry in entries.OrderByDescending(entry => entry.MediaItemId != null).ThenByDescending(entry => entry.AddedAt))
         {
             if (entry.MediaItemId is { } id && reachable.Contains(id)) found.Add((entry, id, RequestTypes.Canonical(entry.Type)));
             else if (entry.ExternalId.Length == 0) continue;
+            else if (WantedComic.IsComic(entry)) found.Add((entry, WantedComic.FoundIn(comics, entry)?.Id, RequestTypes.Comic));
             else if (WantedBook.FoundIn(matcher, entry) is { } book) found.Add((entry, book.Id, WantedBook.TypeOf(book.Format)));
             else found.Add((entry, null, RequestTypes.Canonical(entry.Type)));
         }
-        var shown = found.DistinctBy(row => row.BookId ?? row.Entry.Id).ToList();
+        var shown = found.DistinctBy(row => row.ItemId ?? row.Entry.Id).ToList();
 
-        var bookIds = shown.Select(row => row.BookId).OfType<Guid>().ToList();
-        var covers = await media.GetPosterUrlsByIdsAsync(bookIds);
-        var dates = await media.GetReleaseDatesByIdsAsync(bookIds);
-        var requested = viewer.CanRequest ? await RequestedAsync(shown.Where(row => row.BookId == null).Select(row => row.Entry)) : [];
+        var itemIds = shown.Select(row => row.ItemId).OfType<Guid>().ToList();
+        var covers = await media.GetPosterUrlsByIdsAsync(itemIds);
+        var dates = await media.GetReleaseDatesByIdsAsync(itemIds);
+        var requested = viewer.CanRequest ? await RequestedAsync(shown.Where(row => row.ItemId == null).Select(row => row.Entry)) : [];
 
         return shown.Select(row => new WatchlistItemVM
         {
@@ -79,33 +88,34 @@ public sealed class ReadingWatchlist(
             Type = row.Type,
             Title = row.Entry.Title,
             Author = row.Entry.Author,
-            PosterUrl = row.BookId is { } id && covers.TryGetValue(id, out var cover) ? cover : row.Entry.PosterUrl,
-            ReleaseDate = row.BookId is { } bookId && dates.TryGetValue(bookId, out var date) ? date : row.Entry.ReleaseDate,
+            PosterUrl = row.ItemId is { } id && covers.TryGetValue(id, out var cover) ? cover : row.Entry.PosterUrl,
+            ReleaseDate = row.ItemId is { } itemId && dates.TryGetValue(itemId, out var date) ? date : row.Entry.ReleaseDate,
             AddedAt = row.Entry.AddedAt,
-            MediaItemId = row.BookId,
+            MediaItemId = row.ItemId,
             IsRequested = requested.Contains(row.Entry.Id)
         }).ToList();
     }
 
-    public Task<BookOnWatchlist?> GetBookAsync(Guid bookId, CancellationToken cancellationToken = default) => repository.GetBookAsync(bookId, cancellationToken);
+    public async Task<TitleOnWatchlist?> GetTitleAsync(Guid mediaItemId, CancellationToken cancellationToken = default) =>
+        await repository.GetBookAsync(mediaItemId, cancellationToken) is { } book ? book : await repository.GetComicAsync(mediaItemId, cancellationToken);
 
-    public async Task<bool> HoldsAsync(Guid profileId, BookOnWatchlist book, CancellationToken cancellationToken = default) =>
-        EntriesFor(await repository.GetEntriesAsync(profileId, cancellationToken), [book]).Count > 0;
+    public async Task<bool> HoldsAsync(Guid profileId, TitleOnWatchlist title, CancellationToken cancellationToken = default) =>
+        EntriesFor(await repository.GetEntriesAsync(profileId, cancellationToken), title).Count > 0;
 
-    public async Task<bool> ToggleAsync(Guid profileId, BookOnWatchlist book, CancellationToken cancellationToken = default)
+    public async Task<bool> ToggleAsync(Guid profileId, TitleOnWatchlist title, CancellationToken cancellationToken = default)
     {
-        var held = EntriesFor(await repository.GetEntriesAsync(profileId, cancellationToken), [book]);
+        var held = EntriesFor(await repository.GetEntriesAsync(profileId, cancellationToken), title);
         if (held.Count > 0) await repository.RemoveAsync(held, cancellationToken);
         else
         {
             await repository.AddAsync(new UserWatchlistItem
             {
                 ProfileId = profileId,
-                MediaItemId = book.Id,
-                Type = WantedBook.TypeOf(book.Format),
-                Title = Shorten(book.Title),
-                Author = book.Authors is { } authors ? Shorten(authors) : null,
-                PosterUrl = Address(book.CoverUrl)
+                MediaItemId = title.Id,
+                Type = title.Type,
+                Title = Shorten(title.Title),
+                Author = title.Author is { } author ? Shorten(author) : null,
+                PosterUrl = Address(title.CoverUrl)
             }, cancellationToken);
         }
         await NotifyAsync(profileId);
@@ -130,16 +140,21 @@ public sealed class ReadingWatchlist(
         if (await AddNewAsync(profileId, title, cancellationToken) && held.Count > 0) await repository.RemoveAsync(held.Select(entry => entry.Id).ToList(), cancellationToken);
     }
 
-    public async Task TakeOffAsync(Guid profileId, Guid bookId, bool withOtherEditions, CancellationToken cancellationToken = default)
+    public Task TakeOffAsync(Guid profileId, Guid bookId, bool withOtherEditions, CancellationToken cancellationToken = default) =>
+        TakeOffAsync(profileId, bookId, async entries => EntriesFor(entries, withOtherEditions ? await repository.GetEditionsAsync(bookId, cancellationToken)
+            : await repository.GetBookAsync(bookId, cancellationToken) is { } book ? [book] : []), cancellationToken);
+
+    public Task TakeComicOffAsync(Guid profileId, Guid seriesOrIssueId, CancellationToken cancellationToken = default) =>
+        TakeOffAsync(profileId, seriesOrIssueId, async entries => await repository.GetComicAsync(seriesOrIssueId, cancellationToken) is { } series ? EntriesFor(entries, series) : [], cancellationToken);
+
+    private async Task TakeOffAsync(Guid profileId, Guid itemId, Func<List<UserWatchlistItem>, Task<List<Guid>>> entriesFor, CancellationToken cancellationToken)
     {
         try
         {
             var entries = await repository.GetEntriesAsync(profileId, cancellationToken);
             if (entries.Count == 0) return;
 
-            var books = withOtherEditions ? await repository.GetEditionsAsync(bookId, cancellationToken)
-                : await repository.GetBookAsync(bookId, cancellationToken) is { } book ? [book] : [];
-            var done = EntriesFor(entries, books);
+            var done = await entriesFor(entries);
             if (done.Count == 0) return;
 
             await repository.RemoveAsync(done, cancellationToken);
@@ -147,7 +162,7 @@ public sealed class ReadingWatchlist(
         }
         catch (Exception error) when (error is not OperationCanceledException)
         {
-            logger.LogWarning(error, "Couldn't take book {BookId} off the watchlist of profile {ProfileId}.", bookId, profileId);
+            logger.LogWarning(error, "Couldn't take {MediaItemId} off the watchlist of profile {ProfileId}.", itemId, profileId);
         }
     }
 
@@ -164,7 +179,7 @@ public sealed class ReadingWatchlist(
             Title = Shorten(title.Title.Trim()),
             Author = string.IsNullOrWhiteSpace(title.Author) ? null : Shorten(title.Author.Trim()),
             PosterUrl = Address(title.PosterUrl),
-            ReleaseDate = title.ReleaseDate
+            ReleaseDate = RequestTypes.Canonical(title.Type) == RequestTypes.Comic ? WantedComic.StartsIn(title.Year) : title.ReleaseDate
         }, cancellationToken);
         await NotifyAsync(profileId);
         return true;
@@ -183,12 +198,29 @@ public sealed class ReadingWatchlist(
         return requested;
     }
 
+    private Task<List<ComicOnWatchlist>> FindComicsAsync(List<UserWatchlistItem> missing, MediaAccessFilter access, CancellationToken cancellationToken) => missing.Count == 0
+        ? Task.FromResult<List<ComicOnWatchlist>>([])
+        : repository.FindComicsAsync(
+            missing.Select(entry => Books.BookNames.TitleKey(entry.Title)).Where(key => key.Length > 0).Distinct().ToList(),
+            missing.Select(WantedComic.ComicVineId).OfType<string>().Distinct().ToList(),
+            access, cancellationToken);
+
+    private static List<Guid> EntriesFor(List<UserWatchlistItem> entries, TitleOnWatchlist title) => title switch
+    {
+        BookOnWatchlist book => EntriesFor(entries, [book]),
+        ComicOnWatchlist series => entries
+            .Where(entry => WantedComic.IsComic(entry) && (entry.MediaItemId is { } id ? id == series.Id : WantedComic.FoundIn([series], entry) != null))
+            .Select(entry => entry.Id)
+            .ToList(),
+        _ => []
+    };
+
     private static List<Guid> EntriesFor(List<UserWatchlistItem> entries, IReadOnlyCollection<BookOnWatchlist> books)
     {
         var ids = books.Select(book => book.Id).ToHashSet();
         var matcher = new ShelfMatcher(books.Select(book => book.OnShelf).ToList());
         return entries
-            .Where(entry => entry.MediaItemId is { } id ? ids.Contains(id) : WantedBook.FoundIn(matcher, entry) != null)
+            .Where(entry => !WantedComic.IsComic(entry) && (entry.MediaItemId is { } id ? ids.Contains(id) : WantedBook.FoundIn(matcher, entry) != null))
             .Select(entry => entry.Id)
             .ToList();
     }
@@ -196,6 +228,8 @@ public sealed class ReadingWatchlist(
     private static IEnumerable<UserWatchlistItem> Same(List<UserWatchlistItem> entries, WatchlistRequest title)
     {
         var type = RequestTypes.Canonical(title.Type);
+        if (type == RequestTypes.Comic) return entries.Where(entry => WantedComic.IsComic(entry) && WantedComic.IsSame(entry, title));
+
         var names = WantedBook.WorkKeys(title.Title, Books.BookNames.SplitPeople(title.Author)).ToHashSet(StringComparer.Ordinal);
         return entries.Where(entry => RequestTypes.Canonical(entry.Type) == type
             && (entry.ExternalId.Length > 0 && entry.ProviderId == title.ProviderId && entry.ExternalId == title.ExternalId || WantedBook.WorkKeys(entry).Any(names.Contains)));

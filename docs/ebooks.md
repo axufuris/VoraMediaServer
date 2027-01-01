@@ -56,6 +56,8 @@ A book brought in as being read by an [import](reading-import.md) has a start da
 
 `AnnotationManager`, under `/api/books/{id}/annotations`. A highlight needs its text (4,000 characters at most) and is yellow unless a colour is picked: yellow, green, blue, pink or purple. Colours are names, and each app draws them from its theme. A profile only ever reaches its own.
 
+`GET /api/books/{id}/annotations/markdown` answers them as one Markdown file, in the order of the book and under its chapters (`AnnotationMarkdown`). The chapter is the locator's `title`, so an app that saves one without it puts it under "Other pages".
+
 ## In the web app
 
 - The library, book and history pages are the audiobook ones, told apart by the book's `format`: 2:3 covers (`coverShape`), no lengths or narrators, and the reading words of `startLabel`. An admin sees the files that couldn't be read above the books (`UnreadableFiles`).
