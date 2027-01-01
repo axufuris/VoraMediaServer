@@ -143,7 +143,7 @@ describe("Vora's voices", () => {
     let audio: MadeUpAudio;
     const ask = vi.fn();
     const voraVoices = {
-        list: { areReady: true, defaultVoice: 'heart', voices: [{ id: 'heart', name: 'Heart', language: 'en-US' }, { id: 'george', name: 'George', language: 'en-GB' }] }, ask,
+        list: { areReady: true, defaultVoice: 'heart', inUse: { comic: 'heart', comicNarrator: 'george' }, voices: [{ id: 'heart', name: 'Heart', language: 'en-US' }, { id: 'george', name: 'George', language: 'en-GB' }] }, ask,
     };
     const choose = (settings: object) => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ tipsSeen: true, ...settings }));
 
@@ -163,6 +163,13 @@ describe("Vora's voices", () => {
         act(() => audio.onended?.());
         await pass(300);
         expect(audio.src).toBe('/george/Later');
+    });
+
+    it('uses the voices of the profile', async () => {
+        await open({ voraVoices: { ...voraVoices, list: { ...voraVoices.list, inUse: { comic: 'george', comicNarrator: 'gone' } } } });
+
+        expect(audio.src).toBe('/george/Hello.');
+        expect(ask).toHaveBeenLastCalledWith('Later', 'heart');
     });
 
     it('uses the voice that was picked, also when that is the device', async () => {

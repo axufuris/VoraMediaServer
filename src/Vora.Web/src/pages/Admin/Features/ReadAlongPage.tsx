@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { readAlongService, type ReadAlongOverview, type ReadAlongProblem, type SpeechModel } from '../../../api/Books/readAlongService';
 import ModelPackCards from '../../../components/Admin/Features/ModelPackCards';
 import HealthBadge from '../../../components/Admin/Primitives/HealthBadge';
+import VoiceChoicesCard from '../../../components/Voices/VoiceChoicesCard';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import StatCard from '../../../components/Admin/Primitives/StatCard';
 import { coverageWarning } from '../../../components/Books/readAlongText';
@@ -29,6 +30,7 @@ export default function ReadAlongPage() {
     const [overview, setOverview] = useState<ReadAlongOverview | null>(null);
     const [failure, setFailure] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
+    const [readyPacks, setReadyPacks] = useState('');
 
     const load = useCallback(async () => {
         try {
@@ -131,7 +133,9 @@ export default function ReadAlongPage() {
                             </details>
                         </section>
 
-                        <ModelPackCards serverId={serverId} />
+                        <ModelPackCards serverId={serverId} onReady={setReadyPacks} />
+
+                        <VoiceChoicesCard key={readyPacks} owner="defaults" serverId={serverId} description="What everyone hears who hasn't picked a voice of their own. A change here reaches them straight away." />
 
                         {overview.problems.length > 0 && (
                             <section className="vora-card p-5">

@@ -4,7 +4,6 @@ import type { VoraVoices } from './useVoraVoices';
 
 export const VORA_VOICE = 'vora:';
 export const DEVICE_VOICE = 'device';
-const NARRATOR = 'george';
 
 export interface Speaker {
     speak: (utterance: Utterance) => Promise<void>;
@@ -17,7 +16,8 @@ function voraVoiceFor({ voice, language, isNarrator }: Utterance, vora?: VoraVoi
     const known = (id: string) => vora.list.voices.some(each => each.id === id);
     if (voice.startsWith(VORA_VOICE)) return known(voice.slice(VORA_VOICE.length)) ? voice.slice(VORA_VOICE.length) : vora.list.defaultVoice;
     if (voice !== '') return null;
-    return isNarrator && known(NARRATOR) ? NARRATOR : vora.list.defaultVoice;
+    const inUse = isNarrator ? vora.list.inUse?.comicNarrator : vora.list.inUse?.comic;
+    return inUse && known(inUse) ? inUse : vora.list.defaultVoice;
 }
 
 export function useSpeaker(vora?: VoraVoices): Speaker {

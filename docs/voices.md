@@ -22,3 +22,16 @@ Speaking follows the account's read-along permission (`CanUseReadAlong`): withou
 
 - Use the full model. The quantized one is a third of the size and no faster, and it swallows words. The `q8f16` one crashes ONNX Runtime.
 - Vora has no voice cloning and is not meant to get it.
+
+## Which voice is used
+
+A profile's own pick, then the server's default, then Vora's choice (`VoiceChoices.BuiltIn`), separately for e-books, speech in comics and captions in comics. Nothing is copied into a profile, so a changed default reaches everyone who hasn't picked. A stored voice that no longer exists is passed over.
+
+| Endpoint | |
+|---|---|
+| `GET /api/voices` | `inUse` (`ebook`, `comic`, `comicNarrator`): what this profile hears. An app only needs this one. |
+| `GET` / `PUT /api/voices/mine` | `chosen` (null where the profile follows the default) and `otherwise` (what counts then). A PUT replaces all three; an unknown voice answers 400. |
+| `GET` / `PUT /api/voices/defaults` (admin) | the same for the whole server |
+| `GET` / `PUT /api/voices/profiles/{id}` (admin) | the same for somebody else's profile |
+
+The web shows one card for all three, `VoiceChoicesCard`, once the voices are downloaded. It leaves the e-book voice out until the web reads e-books with Vora's voices. A voice picked inside the comic reader is kept per device and wins there.
