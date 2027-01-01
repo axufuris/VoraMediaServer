@@ -5,6 +5,7 @@ import { libraryAdminService } from '../../../api/Media/libraryAdminService';
 import type { MediaLibrary } from '../../../api/Media/libraryService';
 import BookGrid from '../../../components/Books/BookGrid';
 import UnreadableFiles from '../../../components/Books/UnreadableFiles';
+import BookPersonHeader from '../../../components/Books/BookPersonHeader';
 import BookToolbar from '../../../components/Books/BookToolbar';
 import { readBookView, type BookView } from '../../../components/Books/bookView';
 import LibraryHero from '../../../components/Client/LibraryHero';
@@ -191,6 +192,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
                                 <Button type="button" size="xs" onClick={() => chooseTab('books')}>Show all books</Button>
                             </div>
                         )}
+                        {personId && <BookPersonHeader key={personId} personId={personId} serverId={serverId} />}
                         {(picked.books.length > 0 || filtered) && (
                             <BookToolbar format={format} view={view} onChange={chooseView} search={search} onSearch={setSearch} count={picked.books.length} />
                         )}

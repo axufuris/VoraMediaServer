@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { announceSavedPlace } from '../../../components/Books/savedPlace';
@@ -83,5 +83,29 @@ describe('BookPage', () => {
         renderPage();
 
         expect(await screen.findByText('Book not found')).toBeInTheDocument();
+    });
+
+    it('shows what the online sources gave and links to them', async () => {
+        const plain = await mocks.getBook();
+        mocks.getBook.mockResolvedValue({ ...plain, genres: ['Mystery', 'Travel'], rating: 8.25, ratingSource: 'Open Library', credits: [{ text: 'Data from Open Library', url: 'https://openlibrary.org/works/OL1W' }] });
+        renderPage();
+
+        expect(await screen.findByText('Mystery, Travel')).toBeInTheDocument();
+        expect(screen.getByText(/^★ 8\.\d Open Library$/)).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Data from Open Library' })).toHaveAttribute('href', 'https://openlibrary.org/works/OL1W');
+    });
+
+    it('offers Fix match and Refresh details to an admin only', async () => {
+        renderPage();
+        fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+        expect(screen.queryByText('Fix match')).not.toBeInTheDocument();
+        cleanup();
+
+        localStorage.setItem('is_server_admin', 'true');
+        renderPage();
+        fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+        expect(screen.getByText('Fix match')).toBeInTheDocument();
+        expect(screen.getByText('Refresh details')).toBeInTheDocument();
+        localStorage.removeItem('is_server_admin');
     });
 });
