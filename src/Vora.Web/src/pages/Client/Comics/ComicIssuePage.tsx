@@ -13,6 +13,8 @@ import ComicCreditRows from '../../../components/Comics/ComicCreditRows';
 import ComicIssueCard from '../../../components/Comics/ComicIssueCard';
 import { useComicActions } from '../../../components/Comics/useComicActions';
 import { useComicChanges } from '../../../components/Comics/useComicChanges';
+import BookDownloadDialog from '../../../components/Books/BookDownloadDialog';
+import { bookDownloadService } from '../../../api/Books/bookDownloadService';
 import { useOpenedMenu } from '../../../components/Comics/useOpenedMenu';
 import HeroFavorite from '../../../components/Favorites/HeroFavorite';
 import HeroRate from '../../../components/Media/HeroRate';
@@ -60,6 +62,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
     const { openMenu, menu } = useOpenedMenu();
     const [editing, setEditing] = useState(false);
     const [versionId, setVersionId] = useState<string | undefined>();
+    const [downloading, setDownloading] = useState(false);
     const beside = [
         { issue: issue.previous, note: 'Previous issue' },
         { issue: issue.next, note: 'Next issue' },
@@ -71,6 +74,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
         () => setVersionId(each.id),
         formatBytes(each.sizeBytes),
     )))] : [];
+    const download = bookDownloadService.isAllowed(serverId) ? [menuAction('save-file', 'Save file', () => setDownloading(true))] : [];
     const adminEntries = isAdmin
         ? [menuSeparator('admin'), menuAction('edit-details', 'Edit details', () => setEditing(true)), menuAction('edit-panels', 'Edit panels', () => actions.editPanels(issue.id, versionId))]
         : [];
@@ -111,7 +115,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
                         </HeroIconButton>
                         <HeroRate id={issue.id} title={issue.title} myRating={issue.myRating} serverId={serverId} onChanged={onChanged} />
                         <HeroFavorite kind="titles" id={issue.id} serverId={serverId} />
-                        <HeroMoreButton title={issue.title} entries={[...actions.issueMarks(issue), ...versions, ...adminEntries]} />
+                        <HeroMoreButton title={issue.title} entries={[...actions.issueMarks(issue), ...download, ...versions, ...adminEntries]} />
                     </>
                 }
                 notice={issueStarted(issue) && <HeroProgress percent={issue.progress * 100}>{pagePlace(issue)}</HeroProgress>}
@@ -133,6 +137,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
                 <CatalogCredits credits={issue.credits} />
             </div>
             {menu}
+            {downloading && <BookDownloadDialog itemId={issue.id} title={issue.title} serverId={serverId} onClose={() => setDownloading(false)} />}
             {editing && <EditReadingDetailsModal kind="comicIssue" id={issue.id} serverId={serverId} onClose={() => setEditing(false)} onSaved={onChanged} />}
         </div>
     );

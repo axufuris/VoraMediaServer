@@ -65,11 +65,11 @@ public sealed class LegacyDatabase : IAsyncDisposable
         """;
 
     private const string BookRatingProfileColumns = """
-        ALTER TABLE "UserProfiles" ADD COLUMN "AllowedBookRatings" text NOT NULL DEFAULT '', ADD COLUMN "AllowedComicRatings" text NOT NULL DEFAULT '', ADD COLUMN "SpoilerGuard" boolean NOT NULL DEFAULT FALSE, ADD COLUMN "LinkedEditionsShareMarks" boolean NOT NULL DEFAULT TRUE, ADD COLUMN "AutoPlayNextBook" boolean NOT NULL DEFAULT FALSE, ADD COLUMN "BookRecapsEnabled" boolean NOT NULL DEFAULT FALSE;
+        ALTER TABLE "UserProfiles" ADD COLUMN "AllowedBookRatings" text NOT NULL DEFAULT '', ADD COLUMN "AllowedComicRatings" text NOT NULL DEFAULT '', ADD COLUMN "SpoilerGuard" boolean NOT NULL DEFAULT FALSE, ADD COLUMN "LinkedEditionsShareMarks" boolean NOT NULL DEFAULT TRUE, ADD COLUMN "AutoPlayNextBook" boolean NOT NULL DEFAULT FALSE, ADD COLUMN "BookRecapsEnabled" boolean NOT NULL DEFAULT FALSE, ADD COLUMN "EReaderAddress" character varying(254);
         """;
 
     private const string ColumnsSinceAudiobooks = """
-        ALTER TABLE "UserProfiles" DROP COLUMN "AllowedBookRatings", DROP COLUMN "AllowedComicRatings", DROP COLUMN "SpoilerGuard", DROP COLUMN "LinkedEditionsShareMarks", DROP COLUMN "AutoPlayNextBook", DROP COLUMN "BookRecapsEnabled";
+        ALTER TABLE "UserProfiles" DROP COLUMN "AllowedBookRatings", DROP COLUMN "AllowedComicRatings", DROP COLUMN "SpoilerGuard", DROP COLUMN "LinkedEditionsShareMarks", DROP COLUMN "AutoPlayNextBook", DROP COLUMN "BookRecapsEnabled", DROP COLUMN "EReaderAddress";
         """;
 
     public async Task BuildQaStateAsync(bool withSetupGuide, CancellationToken cancellationToken)
