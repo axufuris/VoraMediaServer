@@ -11,6 +11,7 @@ import { readLibraryView, statusQuery, type LibraryView } from '../../../compone
 import { FavoriteButton } from '../../../components/Books/BookGroupGrids';
 import HistoryButton from '../../../components/Books/HistoryButton';
 import UnreadableFiles from '../../../components/Books/UnreadableFiles';
+import MisnamedFiles from '../../../components/Comics/MisnamedFiles';
 import LibraryCollections from '../../../components/Collections/LibraryCollections';
 import LibraryHero from '../../../components/Client/LibraryHero';
 import { useNameActions } from '../../../components/Books/Editing/useNameActions';
@@ -235,6 +236,7 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
 
             <div className={tab === 'for-you' ? 'hidden' : 'px-8 pt-6 max-md:px-4'}>
                 {isAdmin && <UnreadableFiles libraryId={library.id} serverId={serverId} version={version} />}
+                {isAdmin && <MisnamedFiles libraryId={library.id} serverId={serverId} version={version} />}
                 {narrowed && (
                     <div className="mb-4 flex flex-wrap items-center gap-3">
                         <h2 className="m-0 text-2xl font-semibold" style={{ color: 'var(--vora-text-primary)' }}>{params.get('name') ?? 'Series'}</h2>

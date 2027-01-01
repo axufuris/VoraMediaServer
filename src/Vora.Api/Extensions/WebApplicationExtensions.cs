@@ -164,6 +164,7 @@ public static class WebApplicationExtensions
         app.MapVoiceEndpoints();
         app.MapReadAlongEndpoints();
         app.MapRecapEndpoints();
+        app.MapBookTranslationEndpoints();
         app.MapAiPlaylistEndpoints();
         app.MapOverlayTemplateEndpoints();
         app.MapPlaylistEndpoints();

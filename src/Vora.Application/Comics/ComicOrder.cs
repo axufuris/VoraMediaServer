@@ -1,3 +1,4 @@
+using Vora.Application.Comics.Scanning;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Enums;
 
@@ -20,6 +21,7 @@ public static class ComicOrder
             };
         }
 
+        var startAtOne = series.Where(i => i.Kind == ComicIssueKind.Issue && i.SortNumber == 1 && i.MissingSince == null).Select(i => i.ComicRunId).ToHashSet();
         var place = 0;
         foreach (var issue in series
             .OrderBy(i => i.IsCollected)
@@ -27,7 +29,9 @@ public static class ComicOrder
             .ThenBy(i => i.ComicRun.VolumeNumber ?? int.MaxValue)
             .ThenBy(i => i.ComicRunId)
             .ThenBy(i => Section(i.Kind))
+            .ThenBy(i => i.Kind == ComicIssueKind.Issue && i.SortNumber < 1 && startAtOne.Contains(i.ComicRunId))
             .ThenBy(i => i.SortNumber)
+            .ThenBy(i => ComicTwins.IsTwin(i.IssueKey))
             .ThenBy(i => i.ReleaseDate)
             .ThenBy(i => i.Title, StringComparer.Ordinal)
             .ThenBy(i => i.Id))
