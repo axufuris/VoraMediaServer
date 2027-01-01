@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using Vora.Application.Books;
 using Vora.Application.Books.Files;
 using Vora.Application.Books.Reading;
+using Vora.Application.Books.Scanning;
 using Vora.Application.Comics;
 using Vora.Application.Media;
 using Vora.Application.Settings;
@@ -124,6 +125,13 @@ public sealed partial class KoreaderSyncManager(
                     await comics.SavePlaceAsync(profileId, file.ItemId, new ComicPlaceUpdate(page - 1, device), access, cancellationToken);
                 }
             }
+            else if (file.Container == EbookFormats.Pdf)
+            {
+                if (int.TryParse(progress, CultureInfo.InvariantCulture, out var page) && page >= 1)
+                {
+                    await books.SavePlaceAsync(profileId, file.ItemId, new ReadingUpdate(BookPagePlaces.LocatorFor(page - 1, percentage), percentage, device), access, cancellationToken);
+                }
+            }
             else if (await FromBookAsync(file, book => KoreaderPlaces.PlaceIn(book, progress, percentage), cancellationToken) is { } found)
             {
                 await books.SavePlaceAsync(profileId, file.ItemId, new ReadingUpdate(found.Locator, found.Progress, device), access, cancellationToken);
@@ -158,9 +166,12 @@ public sealed partial class KoreaderSyncManager(
 
     private async Task<KoreaderPlaceVM?> BookPlaceAsync(Guid profileId, RecognisedFile file, DateTime? since, MediaAccessFilter access, CancellationToken cancellationToken)
     {
-        if (file.Container != "epub") return null;
+        if (file.Container is not ("epub" or EbookFormats.Pdf)) return null;
         if (await books.GetStateAsync(profileId, file.ItemId, access, cancellationToken) is not { LastListenedAt: { } readAt, Locator: { } locator } state || readAt <= since) return null;
-        if (await FromBookAsync(file, book => KoreaderPlaces.PointerTo(book, locator), cancellationToken) is not { } pointer) return null;
+        var pointer = file.Container == EbookFormats.Pdf
+            ? (BookPagePlaces.PageIn(locator) + 1)?.ToString(CultureInfo.InvariantCulture)
+            : await FromBookAsync(file, book => KoreaderPlaces.PointerTo(book, locator), cancellationToken);
+        if (pointer == null) return null;
         return new KoreaderPlaceVM
         {
             Progress = pointer,

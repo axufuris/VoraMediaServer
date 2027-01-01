@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { comicService, type ComicIssueDetails, type ComicPages, type ComicReadingState } from '../../../api/Comics/comicService';
 import Button from '../../../components/Client/Primitives/Button';
@@ -9,6 +9,7 @@ import { toReaderPages } from '../../../components/Comics/readerPages';
 import { onSavedComic } from '../../../components/Comics/savedPlace';
 import { isStripComic, rememberStripView, stripView } from '../../../components/Comics/stripViews';
 import { useComicPlace } from '../../../components/Comics/useComicPlace';
+import { usePageAddresses } from '../../../components/Comics/usePageAddresses';
 import { useVoraVoices } from '../../../components/Voices/useVoraVoices';
 import { useDialog } from '../../../dialogs';
 import { PLAYLIST_PARAM, useNextInPlaylist, type NextInPlaylist } from '../../../hooks/useNextInPlaylist';
@@ -17,7 +18,6 @@ import { issueStarted } from '../../../utils/comicLabels';
 
 const FAILED = "The server couldn't open this comic";
 const FAR_IN = 5;
-const ADDRESSES_KEPT_MS = 60 * 60_000;
 
 interface OpenComic {
     issue: ComicIssueDetails;
@@ -116,9 +116,8 @@ interface OpenReaderProps extends OpenComic {
 
 function OpenReader({ issue, pages: opened, serverId, next, onClose, onNext }: OpenReaderProps) {
     const dialog = useDialog();
-    const [pages, setPages] = useState(opened.pages);
+    const [pages, renewAddresses] = usePageAddresses(opened.pages, useCallback(async () => (await comicService.getPages(issue.id, opened.versionId, serverId)).pages, [issue.id, opened.versionId, serverId]));
     const [start, setStart] = useState({ page: opened.startPage, opening: 0 });
-    const renewal = useRef<{ busy: boolean; at: number; failed: Set<number> }>({ busy: false, at: 0, failed: new Set() });
 
     const readerPages = useMemo(() => toReaderPages(pages), [pages]);
 
@@ -133,22 +132,6 @@ function OpenReader({ issue, pages: opened, serverId, next, onClose, onNext }: O
         return goes;
     }, [dialog]);
     const savePage = useComicPlace({ issueId: issue.id, serverId, opened: issue.state, onMovedElsewhere: askToMove });
-
-    const renewAddresses = (page: number) => {
-        const last = renewal.current;
-        if (last.busy) return;
-        if (Date.now() - last.at > ADDRESSES_KEPT_MS) last.failed.clear();
-        if (last.failed.has(page)) return;
-        last.failed.add(page);
-        last.busy = true;
-        comicService.getPages(issue.id, opened.versionId, serverId)
-            .then(fresh => {
-                last.at = Date.now();
-                setPages(fresh.pages);
-            })
-            .catch(error => console.warn('Failed to renew the page addresses', error))
-            .finally(() => { last.busy = false; });
-    };
 
     const voraVoices = useVoraVoices(serverId);
     const findPanels = useCallback((address: string, rightToLeft: boolean) => comicService.getPanels(address, rightToLeft, serverId), [serverId]);

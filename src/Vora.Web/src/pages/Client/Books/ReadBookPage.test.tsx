@@ -15,12 +15,12 @@ interface ReaderProps {
 }
 
 const mocks = vi.hoisted(() => ({
-    getBook: vi.fn(), getEbookAddress: vi.fn(), savePlace: vi.fn(), savePlaceWhileLeaving: vi.fn(), getState: vi.fn(), getPlaylist: vi.fn(), confirm: vi.fn(), placeFrom: vi.fn(), listVoices: vi.fn(),
+    getBook: vi.fn(), getEbookAddress: vi.fn(), getPages: vi.fn(), savePlace: vi.fn(), savePlaceWhileLeaving: vi.fn(), getState: vi.fn(), getPlaylist: vi.fn(), confirm: vi.fn(), placeFrom: vi.fn(), listVoices: vi.fn(),
     reader: { current: null as unknown as ReaderProps },
 }));
 
 vi.mock('../../../api/Books/bookService', () => ({
-    bookService: { getBook: mocks.getBook, getEbookAddress: mocks.getEbookAddress, savePlace: mocks.savePlace, savePlaceWhileLeaving: mocks.savePlaceWhileLeaving, getState: mocks.getState },
+    bookService: { getBook: mocks.getBook, getEbookAddress: mocks.getEbookAddress, getPages: mocks.getPages, savePlace: mocks.savePlace, savePlaceWhileLeaving: mocks.savePlaceWhileLeaving, getState: mocks.getState },
 }));
 vi.mock('../../../api/Books/recapService', () => ({ recapService: { get: vi.fn(() => new Promise(() => undefined)) } }));
 vi.mock('../../../api/Books/annotationService', () => ({ annotationService: { list: vi.fn(async () => []) } }));
@@ -31,6 +31,7 @@ vi.mock('../../../contexts/usePlayer', () => ({ usePlayer: () => player, usePlay
 vi.mock('../../../api/Books/readAlongService', () => ({ readAlongService: { placeFrom: mocks.placeFrom } }));
 vi.mock('../../../api/Voices/voiceService', () => ({ voiceService: { list: mocks.listVoices, speak: vi.fn() } }));
 vi.mock('../../../api/Collections/playlistService', () => ({ playlistService: { getPlaylist: mocks.getPlaylist } }));
+vi.mock('../../../components/Reader/PageBookReader', () => ({ default: ({ startPage }: { startPage: number }) => <p>Pages from {startPage}</p> }));
 vi.mock('../../../components/Reader/BookReader', () => ({
     default: (props: ReaderProps) => {
         mocks.reader.current = props;
@@ -205,5 +206,17 @@ describe('ReadBookPage', () => {
         act(() => mocks.reader.current.onProgress(place('c4'), 0.5));
 
         expect(mocks.savePlaceWhileLeaving).toHaveBeenCalledWith('b1', { locator: place('c4'), progress: 0.5 }, undefined);
+    });
+});
+
+describe('a PDF', () => {
+    it('opens as pages, and from where the audiobook stopped when asked', async () => {
+        mocks.getPages.mockResolvedValue({ startPage: 2, pages: Array.from({ length: 11 }, (_, index) => ({ index })), contents: [] });
+        mocks.getBook.mockResolvedValue({ ...book(null), opensAsPages: true, otherEditions: [{ id: 'a1', format: 'Audiobook', lastListenedAt: '2026-12-31T11:00:00Z' }] });
+        mocks.placeFrom.mockResolvedValue({ progress: 0.5, isExact: false });
+        mocks.confirm.mockResolvedValue(true);
+        show();
+        expect(await screen.findByText('Pages from 5')).toBeInTheDocument();
+        expect(mocks.getEbookAddress).not.toHaveBeenCalled();
     });
 });

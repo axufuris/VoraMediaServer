@@ -32,6 +32,7 @@ public static class EbookEndpoints
 {
     private const string Markdown = "text/markdown; charset=utf-8";
     private const string ReadScope = "ebook";
+    private const string CannotBeOpened = "This book can't be opened";
     private const string OwnNarration = "own";
     private const string ReadAloud = "aloud";
     private const string ContentPolicy = "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
@@ -57,6 +58,19 @@ public static class EbookEndpoints
         group.MapDelete("/{bookId:guid}/annotations/{annotationId:guid}", RemoveAnnotationAsync).WithName("RemoveBookAnnotation").Produces(StatusCodes.Status204NoContent).Produces(StatusCodes.Status404NotFound);
 
         group.MapGet("/unreadable-files", ListUnreadableFilesAsync).RequireAuthorization("AdminOnly").WithName("ListUnreadableBookFiles").Produces<List<UnreadableBookFileVM>>(StatusCodes.Status200OK);
+
+        group.MapGet("/{bookId:guid}/pages", GetPagesAsync)
+            .WithName("GetBookPages")
+            .Produces<BookPagesVM>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        routes.MapGet("/api/books/pages/{token}/{index:int}", ReadPageAsync)
+            .WithTags("Books")
+            .WithName("ReadBookPage")
+            .AllowAnonymous()
+            .Produces(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
 
         routes.MapGet("/api/books/read/{token}/{**path}", ReadAsync)
             .WithTags("Books")
@@ -86,7 +100,7 @@ public static class EbookEndpoints
         var opening = await opener.FindReadableFileAsync(bookId, ct);
         if (opening.FileId is not { } fileId)
         {
-            return Results.Problem(opening.WhyNot, statusCode: StatusCodes.Status409Conflict, title: "This book can't be opened");
+            return Results.Problem(opening.WhyNot, statusCode: StatusCodes.Status409Conflict, title: CannotBeOpened);
         }
 
         if (audiobookId is { } audiobook && await readAlong.FindMapAsync(bookId, fileId, audiobook, ct) == null)
@@ -100,6 +114,27 @@ public static class EbookEndpoints
             BaseUrl = $"/api/books/read/{signer.Sign(ReadScope, $"{bookId:N}|{fileId:N}|{narrator}", ReadTtl)}/",
             ExpiresAt = DateTime.UtcNow.Add(ReadTtl)
         });
+    }
+
+    private static async Task<IResult> GetPagesAsync(
+        Guid bookId, [FromQuery] int? largestSide, ClaimsPrincipal user, IBookPageManager pages, IReadingManager reading, CancellationToken ct)
+    {
+        var access = user.GetMediaAccessFilter();
+        var state = user.GetProfileId() is { } profileId ? await reading.GetStateAsync(profileId, bookId, access, ct) : null;
+        var answer = await pages.GetPagesAsync(bookId, largestSide, state, access, ct);
+        return answer.WhyNot is { } whyNot
+            ? Results.Problem(whyNot, statusCode: StatusCodes.Status409Conflict, title: CannotBeOpened)
+            : OrNotFound(answer.Pages);
+    }
+
+    private static async Task<IResult> ReadPageAsync(string token, int index, [FromQuery] int? w, HttpContext http, IBookPageManager pages, CancellationToken ct)
+    {
+        if (await pages.OpenPageAsync(token, index, w, ct) is not { } page) return Results.NotFound();
+
+        http.Response.RegisterForDispose(page);
+        http.Response.Headers.CacheControl = "private, max-age=86400";
+        http.Response.Headers.XContentTypeOptions = "nosniff";
+        return Results.Stream(page.Content, page.MediaType);
     }
 
     private static async Task<IResult> ReadAsync(

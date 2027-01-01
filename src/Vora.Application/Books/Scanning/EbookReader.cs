@@ -1,6 +1,7 @@
 using Vora.Application.Books.Files;
 using Vora.Application.Books.Files.Epub;
 using Vora.Application.Books.Files.Kindle;
+using Vora.Application.Comics.Pdf;
 using Vora.Plugins;
 
 namespace Vora.Application.Books.Scanning;
@@ -11,23 +12,25 @@ public sealed record EbookReading(EbookScanRecord? Record, string? WhyNot);
 
 public interface IEbookReader
 {
-    EbookReading Read(Guid libraryId, EbookFile file, string? customPattern);
+    Task<EbookReading> ReadAsync(Guid libraryId, EbookFile file, string? customPattern, CancellationToken cancellationToken = default);
     IReadOnlyList<string> ReadGenres(EbookFile file);
 }
 
-public sealed class EbookReader(IBookCoverStore covers) : IEbookReader
+public sealed class EbookReader(IBookCoverStore covers, IPdfPages pdf) : IEbookReader
 {
     public const string CalibreDetailsName = "metadata.opf";
 
+    private const int CoverWidth = 1200;
     private const long LargestDetailsBytes = 4 * 1024 * 1024;
 
     private sealed record Contents(BookMetadata Details, BookImage? Cover, bool IsProtected);
 
-    public EbookReading Read(Guid libraryId, EbookFile file, string? customPattern)
+    public async Task<EbookReading> ReadAsync(Guid libraryId, EbookFile file, string? customPattern, CancellationToken cancellationToken = default)
     {
         var check = BookFileSniffer.Check(file.Path);
         if (!check.IsBook) return new EbookReading(null, check.Reason ?? "The file isn't a book.");
 
+        var path = EbookPathNames.Read(file.Root, file.Path, file.SharesFolder, customPattern);
         Contents contents;
         try
         {
@@ -35,6 +38,7 @@ public sealed class EbookReader(IBookCoverStore covers) : IEbookReader
             {
                 BookFileFormat.Epub => ReadEpub(file.Path),
                 BookFileFormat.Mobi or BookFileFormat.Azw3 => ReadKindle(file.Path),
+                BookFileFormat.Pdf => await ReadPdfAsync(file.Path, path, cancellationToken),
                 _ => throw new BookFileException(BookFileProblem.Unsupported, $"Vora can't read {NameOf(check.Format)} files.")
             };
         }
@@ -50,7 +54,7 @@ public sealed class EbookReader(IBookCoverStore covers) : IEbookReader
         var folder = FolderOf(file);
         var ownsFolder = OwnsFolder(file);
         var details = WithCalibreDetails(contents.Details, folder, ownsFolder);
-        var identity = EbookIdentities.Resolve(EbookPathNames.Read(file.Root, file.Path, file.SharesFolder, customPattern), details, Path.GetFileNameWithoutExtension(file.Path));
+        var identity = EbookIdentities.Resolve(path, details, Path.GetFileNameWithoutExtension(file.Path));
 
         return new EbookReading(new EbookScanRecord
         {
@@ -111,6 +115,25 @@ public sealed class EbookReader(IBookCoverStore covers) : IEbookReader
     {
         using var book = KindleFile.Open(path);
         return new Contents(book.Metadata, CoverOf(book.ReadCover), book.Protection != BookProtection.None);
+    }
+
+    private async Task<Contents> ReadPdfAsync(string path, BookPathDetails named, CancellationToken cancellationToken)
+    {
+        var facts = await pdf.GetFactsAsync(path, cancellationToken);
+        if (facts.PageCount == 0) throw new BookFileException(BookFileProblem.Damaged, "The PDF has no pages.");
+        return new Contents(PdfDetails.From(facts, named, Path.GetFileNameWithoutExtension(path)), await FirstPageAsync(path, cancellationToken), false);
+    }
+
+    private async Task<BookImage?> FirstPageAsync(string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return BookImage.Read(await pdf.DrawAsync(path, 0, CoverWidth, cancellationToken));
+        }
+        catch (BookFileException)
+        {
+            return null;
+        }
     }
 
     private static BookImage? CoverOf(Func<BookImage?> read)

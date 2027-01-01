@@ -328,6 +328,18 @@ public sealed class ComicReaderTests : IDisposable
     }
 
     [Fact]
+    public async Task A_pdf_tells_its_title_author_and_contents()
+    {
+        var path = Save("a.pdf", TestComics.Pdf("Salt and Stone", "Ada Example", [("One", 0), ("Two", 2), ("Nowhere", 40)], (300, 400), (300, 400), (300, 400)));
+        var plain = Save("b.pdf", TestComics.Pdf((300, 400)));
+        var process = new PdfPageProcess(PdfPageHostEntry.Options());
+
+        var facts = await process.GetFactsAsync(path, Token);
+        facts.Should().BeEquivalentTo(new PdfFacts("Salt and Stone", "Ada Example", 3, [new PdfContentsEntry("One", 0, 0), new PdfContentsEntry("Two", 2, 0)]));
+        (await process.GetFactsAsync(plain, Token)).Should().BeEquivalentTo(new PdfFacts(null, null, 1, []));
+    }
+
+    [Fact]
     public async Task A_broken_pdf_is_refused()
     {
         var whole = TestComics.Pdf((300, 400));
