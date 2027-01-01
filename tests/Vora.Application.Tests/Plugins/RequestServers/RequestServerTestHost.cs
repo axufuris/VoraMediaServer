@@ -26,6 +26,12 @@ internal sealed class RequestServerTestHost : HttpMessageHandler, IHttpClientFac
         return this;
     }
 
+    public RequestServerTestHost Answer(string call, Func<string> json)
+    {
+        _answers.Insert(0, (call, () => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json()) }));
+        return this;
+    }
+
     public RequestServerTestHost Throw(string call, Exception exception)
     {
         _answers.Insert(0, (call, () => throw exception));

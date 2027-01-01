@@ -5,7 +5,7 @@ import { useDialog } from '../../../dialogs';
 import EntityCard from '../Primitives/EntityCard';
 import HealthBadge from '../Primitives/HealthBadge';
 import EmptyState from '../Primitives/EmptyState';
-import { MINIMUM_AVAILABILITY_HINT, REQUEST_SERVER_INFO, SEARCH_ON_ADD_HINT } from './requestServerText';
+import { MINIMUM_AVAILABILITY_HINT, offersSearchOnAdd, REQUEST_SERVER_INFO, searchHintFor } from './requestServerText';
 import { isReadingType, requestTypeLabel, requestTypesLabel, requestTypesOf, sameRequestType } from '../Requests/requestTypes';
 import ReadingServerFields from './ReadingServerFields';
 import FieldLabel from '../Primitives/FieldLabel';
@@ -179,7 +179,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                 return { ...prev, qualityProfileId: newProfileId, rootFolderPath: newRootPath };
             });
 
-            showModal('Success', 'Connection successful — settings populated.');
+            showModal('Success', profiles.length + folders.length > 0 ? 'Connection successful — settings populated.' : 'Connection successful.');
         } catch (err: unknown) {
             let errorMsg = 'Failed to connect. Please check your URL and API Key.';
             if (isAxiosError(err)) errorMsg = err.response?.data?.message || errorMsg;
@@ -426,6 +426,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
 
                             {takesReading && (
                                 <ReadingServerFields
+                                    providerId={editingRequestServer.providerId}
                                     mediaType={editingRequestServer.mediaType}
                                     settings={dynamicSettings}
                                     onChange={setDynamicSettings}
@@ -487,7 +488,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                                 </div>
                             )}
 
-                            <label className="flex items-start gap-3 cursor-pointer group select-none pt-2">
+                            {offersSearchOnAdd(editingRequestServer.providerId) && <label className="flex items-start gap-3 cursor-pointer group select-none pt-2">
                                 <Checkbox
                                     checked={(dynamicSettings.searchOnAdd as boolean) ?? true}
                                     onChange={e => setDynamicSettings({ ...dynamicSettings, searchOnAdd: e.target.checked })}
@@ -495,9 +496,9 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                                 />
                                 <span className="min-w-0">
                                     <span className="block text-sm text-[var(--vora-text-primary)]">Enable automatic search</span>
-                                    <span className="block text-xs text-[var(--vora-text-muted)]">{SEARCH_ON_ADD_HINT(provider?.name ?? 'the server')}</span>
+                                    <span className="block text-xs text-[var(--vora-text-muted)]">{searchHintFor(editingRequestServer.providerId, provider?.name ?? 'the server')}</span>
                                 </span>
-                            </label>
+                            </label>}
                         </div>
                     </section>
                 </div>
