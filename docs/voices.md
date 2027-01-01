@@ -1,6 +1,6 @@
 # Vora's voices
 
-The server can read any text aloud, so every client sounds the same and Roku, which has no voice for apps, can speak too. Used by comic read-along, and meant for ebooks without an audiobook as well. English only so far.
+The server can read any text aloud, so every client sounds the same and Roku, which has no voice for apps, can speak too. Used for comics, and for e-books without an audiobook. English only so far.
 
 `GET /api/voices` answers `areReady`, `defaultVoice` and `voices`. `POST /api/voices/speech` takes `text` (up to 2,000 letters), `voice` and `speed` (0.5 to 2, normally left at 1 so that everybody shares one clip) and answers a signed `url` to an MP3, its length in `seconds`, and `words`: where each word is in the text (`start`, `length`) and in the sound (`from`, `to`).
 
@@ -34,4 +34,4 @@ A profile's own pick, then the server's default, then Vora's choice (`VoiceChoic
 | `GET` / `PUT /api/voices/defaults` (admin) | the same for the whole server |
 | `GET` / `PUT /api/voices/profiles/{id}` (admin) | the same for somebody else's profile |
 
-The web shows one card for all three, `VoiceChoicesCard`, once the voices are downloaded. It leaves the e-book voice out until the web reads e-books with Vora's voices. A voice picked inside the comic reader is kept per device and wins there.
+The web shows one card for all three, `VoiceChoicesCard`, once the voices are downloaded. A voice picked inside a reader is kept per device and wins there.

@@ -32,6 +32,7 @@ export interface ReadAlongPlayer {
     playing: boolean;
     started: boolean;
     savedSeconds?: number;
+    finished?: boolean;
     onToggle: (from?: number) => void;
     onSeek: (seconds: number) => void;
 }
@@ -51,6 +52,7 @@ interface BookReaderProps {
     chapter?: string;
     canSearch?: boolean;
     readAlong?: ReadAlongPlayer;
+    aloudOptions?: ReactNode;
     onNarration?: (audio: string) => void;
     notes?: ReaderNotes;
     startReadingAlong?: boolean;
@@ -67,7 +69,7 @@ const NOTICE_MS = 6000;
 const NOTE_PREVIEW = 200;
 const CHANGED_FILE = "This book's file has changed, so this is the closest place we could find.";
 
-export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, onNarration, notes, onLookUp, startReadingAlong = false, abovePlayer = false, ending, next }: BookReaderProps) {
+export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, aloudOptions, onNarration, notes, onLookUp, startReadingAlong = false, abovePlayer = false, ending, next }: BookReaderProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const pageRef = useRef<HTMLDivElement>(null);
     const coreRef = useRef<ReaderCore | null>(null);
@@ -256,6 +258,15 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
     useEffect(() => {
         if (spokenSeconds !== undefined && opened) void coreRef.current?.speakAt(spokenSeconds);
     }, [spokenSeconds, opened]);
+
+    const readToTheEnd = readAlong?.finished === true;
+    const atEnd = useRef(false);
+    useEffect(() => { atEnd.current = position?.atEnd === true; }, [position]);
+    useEffect(() => {
+        if (!readToTheEnd) return;
+        coreRef.current?.stopSpeaking();
+        if (atEnd.current) void coreRef.current?.next();
+    }, [readToTheEnd]);
 
     const startedAlong = useRef(false);
     useEffect(() => {
@@ -459,7 +470,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                     onClose={closePanel}
                 />
             )}
-            {panel === 'look' && opened && <ReaderLookPanel preferences={preferences} onChange={changePreferences} fixed={opened.fixed} onClose={closePanel} />}
+            {panel === 'look' && opened && <ReaderLookPanel preferences={preferences} onChange={changePreferences} fixed={opened.fixed} onClose={closePanel}>{canReadAlong && aloudOptions}</ReaderLookPanel>}
             {lookedUp && <ReaderDictionaryPanel word={lookedUp} lookUp={lookUp} onClose={() => setLookedUp(null)} />}
             {selection && notes && !panel && !lookedUp && !tips && (
                 <ReaderSelectionBar selection={selection} background={background} onHighlight={color => void highlight(selection, color)} onLookUp={onLookUp && canLookUp(selection.text) ? () => setLookedUp(selection.text.trim()) : undefined} onNote={() => void addNote(selection)} onCopy={() => void copy(selection)} />

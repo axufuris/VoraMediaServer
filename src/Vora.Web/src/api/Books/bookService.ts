@@ -324,8 +324,8 @@ export const bookService = {
     saveProgressWhileLeaving: (bookId: string, positionSeconds: number, playbackSpeed: number, serverId?: string): void =>
         sendWhileLeaving('POST', `/books/${bookId}/progress`, { positionSeconds, playbackSpeed }, serverId),
 
-    getEbookAddress: async (bookId: string, serverId?: string, audiobookId?: string): Promise<EbookAddress> => {
-        const { data } = await apiClient.get<EbookAddress>(`/books/${bookId}/read-url`, { params: audiobookId ? { audiobookId } : {}, serverId, timeout: FIRST_OPENING_MS });
+    getEbookAddress: async (bookId: string, serverId?: string, audiobookId?: string, readAloud = false): Promise<EbookAddress> => {
+        const { data } = await apiClient.get<EbookAddress>(`/books/${bookId}/read-url`, { params: { ...(audiobookId ? { audiobookId } : readAloud && { readAloud }) }, serverId, timeout: FIRST_OPENING_MS });
         return { ...data, baseUrl: serverAddress(data.baseUrl, serverId) };
     },
 

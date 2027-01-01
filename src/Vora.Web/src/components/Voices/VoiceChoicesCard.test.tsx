@@ -24,6 +24,7 @@ it('shows what was picked and what counts otherwise, and saves a pick without to
     show();
     expect(await screen.findByLabelText('Speech in comics')).toHaveValue('george');
     expect(screen.getByLabelText('Captions in comics')).toHaveDisplayValue('Server default (George)');
+    expect(screen.getByLabelText('Ebooks')).toHaveValue('heart');
 
     fireEvent.change(screen.getByLabelText('Speech in comics'), { target: { value: '' } });
 

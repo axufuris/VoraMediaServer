@@ -37,6 +37,18 @@ Some EPUBs bring a recording and the time of each sentence (media overlays). `ma
 - They are kept in the audio cache as `narration_<hash>` for a day after they were last used.
 - **A recording's first bytes must be those of MP3, AAC, MP4 or Ogg** (`NarrationSoundFormat`). FFmpeg would follow a playlist that only calls itself an MP3 to other files on the server. One that fails, or can't be measured, is left out with its sentences.
 
+## Read aloud by a voice
+
+`GET /api/books/{id}/read-url?readAloud=true` answers a `baseUrl` for a book that [one of Vora's voices](voices.md), or the device's own, reads. It can't be combined with `audiobookId` (400).
+
+- `content/` and `document/` carry the sentence ids that [read-along](read-along.md) uses.
+- `narration.json` is `[{href, items: [{fragment, begin, end, text}]}]`. **`begin` and `end` are not seconds**: sentence n runs from n to n + 1 through the whole book, so an app moves the light by counting sentences. `text` is what the voice says (`SpokenPages`: no soft hyphens, pictures or note marks).
+- There is no `narration-audio` link, because there is no sound yet. The app asks for it one sentence at a time.
+- A book with its own recording answers as it does without `readAloud`, and so does any book for an account without read-along.
+- The list takes 0.3 seconds and about 2.7 MB before compression for a novel of 250,000 words.
+
+The web asks for every book this way. `useVoiceNarration` plays the sentences as a `ReadAlongPlayer` whose seconds are sentence numbers. It asks for the next six sentences **one after another**: the server speaks one text at a time, and asking for all of them at once can put the next sentence last. Books in other languages than English use the device's voice. A linked audiobook comes first, then the book's own recording, then the voice.
+
 ## The cache
 
 - Parsed books are kept by path, size and change time, so a replaced file is read again. No file stays open between requests.
