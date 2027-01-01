@@ -43,4 +43,6 @@ export const PLUGIN_FIELDS = {
     listenBrainz: ['read_token'],
     lastFm: ['api_key', 'api_secret'],
     genius: ['access_token'],
+    metron: ['api_token'],
+    comicVine: ['api_key'],
 } as const satisfies Record<string, readonly string[]>;

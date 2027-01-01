@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Vora.Application.Artwork.Drawn;
 using Vora.Application.Books;
 using Vora.Application.Books.Details;
+using Vora.Application.Books.Scanning;
 using Vora.Application.Books.ViewModels;
 using Vora.Application.Media;
 using Vora.Application.Search;
@@ -105,7 +106,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
             books = books.Where(b => EF.Functions.ILike(b.Title, pattern)
                 || (b.Authors != null && EF.Functions.ILike(b.Authors, pattern))
                 || (b.Narrators != null && EF.Functions.ILike(b.Narrators, pattern))
-                || (b.Series != null && EF.Functions.ILike(b.Series.Name, pattern)));
+                || (b.Series != null && (EF.Functions.ILike(b.Series.Name, pattern) || b.Series.OtherNames.Any(n => EF.Functions.ILike(n.Name, pattern)))));
         }
         return books;
     }
@@ -171,6 +172,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
             IsAbridged = extra.IsAbridged,
             IsProtected = extra.IsProtected,
             FileFormats = item.Format == BookFormat.EBook ? extra.Files.OfType<string>().Distinct().ToList() : [],
+            OpensAsPages = item.Format == BookFormat.EBook && extra.Files.FirstOrDefault() == EbookFormats.Pdf,
             State = ListeningRules.Describe(bookId, state),
             People = await context.MediaCastMembers
                 .AsNoTracking()
@@ -271,6 +273,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
             Name = person.Name,
             ImageUrl = person.ProfileImageUrl,
             Biography = person.Biography,
+            OtherNames = await context.PersonNames.AsNoTracking().Where(n => n.ActorId == personId).OrderBy(n => n.Name).Select(n => n.Name).ToListAsync(cancellationToken),
             IsAuthor = roles.Any(r => r.HasFlag(MediaCastRole.Author)),
             IsNarrator = roles.Any(r => r.HasFlag(MediaCastRole.Narrator)),
             Books = roles.Count,

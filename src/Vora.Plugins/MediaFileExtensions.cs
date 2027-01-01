@@ -17,7 +17,7 @@ public static class MediaFileExtensions
 
     public static readonly IReadOnlyList<string> Audiobook = [.. Audio, ".m4b"];
 
-    public static readonly IReadOnlyList<string> Ebook = [".epub", ".mobi", ".azw3", ".azw", ".kf8", ".prc"];
+    public static readonly IReadOnlyList<string> Ebook = [".epub", ".mobi", ".azw3", ".azw", ".kf8", ".prc", ".pdf"];
 
     public static readonly IReadOnlyList<string> Comic = [".cbz", ".cbr", ".cb7", ".cbt", ".pdf"];
 

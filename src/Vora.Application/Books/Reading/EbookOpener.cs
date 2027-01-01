@@ -1,3 +1,5 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Vora.Application.Books.Files;
@@ -14,13 +16,17 @@ public interface IEbookOpener
     Task<EbookContent?> ReadAsync(Ebook book, string pathInBook, bool withSentences = false, CancellationToken cancellationToken = default);
     Task<EbookContent?> ReadDocumentAsync(Ebook book, string pathInBook, bool withSentences = false, CancellationToken cancellationToken = default);
     Task<EbookContent?> ReadTvPictureAsync(Ebook book, string pathInBook, int? side, CancellationToken cancellationToken = default);
+    Task<EbookContent?> ReadSpokenPagesAsync(Ebook book, CancellationToken cancellationToken = default);
     Task<Ebook?> OpenAsync(Guid bookId, Guid fileId, CancellationToken cancellationToken = default);
 }
 
 public sealed class EbookOpener(
     IBookRepository books, IEbookShelf shelf, IOptions<StoragePathsOptions> paths, ILogger<EbookOpener> logger) : IEbookOpener
 {
+    private static readonly JsonSerializerOptions SpokenJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     public const string FileIsGone = "The book's file can't be found. It may have been moved or its drive may be offline.";
+    public const string OpensAsPages = "This book is a PDF, and this app can't show PDFs yet. Updating the app may help.";
     public const string CouldNotBeRead = "The book's file could not be read.";
 
     public async Task<EbookOpening> FindReadableFileAsync(Guid bookId, CancellationToken cancellationToken = default)
@@ -29,6 +35,11 @@ public sealed class EbookOpener(
         foreach (var file in await books.GetFilesAsync(bookId, cancellationToken))
         {
             if (!File.Exists(file.Path)) continue;
+            if (BookPageManager.IsPdf(file))
+            {
+                whyNot ??= OpensAsPages;
+                continue;
+            }
             try
             {
                 await OpenFileAsync(file.Path, cancellationToken);
@@ -70,6 +81,9 @@ public sealed class EbookOpener(
 
     public Task<EbookContent?> ReadTvPictureAsync(Ebook book, string pathInBook, int? side, CancellationToken cancellationToken = default) =>
         ReadAsync(pathInBook, () => book.ReadPicture(pathInBook) is { } picture ? TvPicture.Fit(picture, side) : null, cancellationToken);
+
+    public Task<EbookContent?> ReadSpokenPagesAsync(Ebook book, CancellationToken cancellationToken = default) =>
+        ReadAsync(EbookNarrationAddresses.TimesName, () => new EbookContent(JsonSerializer.SerializeToUtf8Bytes(book.SpokenPages(cancellationToken), SpokenJson), EbookNarrationAddresses.TimesType), cancellationToken);
 
     private async Task<EbookContent?> ReadAsync(string pathInBook, Func<EbookContent?> read, CancellationToken cancellationToken)
     {

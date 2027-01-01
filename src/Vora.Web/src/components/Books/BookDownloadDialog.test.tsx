@@ -29,7 +29,7 @@ describe('BookDownloadDialog', () => {
         const [kindle, comic] = await show();
 
         expect(within(kindle).getAllByRole('button').map(button => button.textContent)).toEqual(['Save AZW3', 'Save as EPUB', 'Send to e-reader']);
-        expect(within(comic).getAllByRole('button').map(button => button.textContent)).toEqual(['Download CBZ']);
+        expect(within(comic).getAllByRole('button').map(button => button.textContent)).toEqual(['Save CBZ']);
     });
 
     it('downloads through an address the server signs', async () => {

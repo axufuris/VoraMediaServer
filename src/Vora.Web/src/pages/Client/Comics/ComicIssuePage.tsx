@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { comicService, type ComicIssueDetails } from '../../../api/Comics/comicService';
 import CatalogCredits from '../../../components/Books/CatalogCredits';
-import { HIDDEN_OVERVIEW } from '../../../components/Books/spoilers';
+import EditReadingDetailsModal from '../../../components/Books/Editing/EditReadingDetailsModal';
+import { HIDDEN_OVERVIEW, hiddenCoverIcon } from '../../../components/Books/spoilers';
 import Button from '../../../components/Client/Primitives/Button';
 import DetailHero, { HeroChip, HeroIconButton, HeroMoreButton, HeroProgress } from '../../../components/Client/Primitives/DetailHero';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
@@ -59,6 +60,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
     const actions = useComicActions(serverId, onChanged);
     const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const { openMenu, menu } = useOpenedMenu();
+    const [editing, setEditing] = useState(false);
     const [versionId, setVersionId] = useState<string | undefined>();
     const [downloading, setDownloading] = useState(false);
     const beside = [
@@ -74,7 +76,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
     )))] : [];
     const download = bookDownloadService.isAllowed(serverId) ? [menuAction('save-file', 'Save file', () => setDownloading(true))] : [];
     const adminEntries = isAdmin
-        ? [menuSeparator('admin'), menuAction('edit-panels', 'Edit panels', () => actions.editPanels(issue.id, versionId))]
+        ? [menuSeparator('admin'), menuAction('edit-details', 'Edit details', () => setEditing(true)), menuAction('edit-panels', 'Edit panels', () => actions.editPanels(issue.id, versionId))]
         : [];
 
     return (
@@ -84,6 +86,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
                 softBackdrop
                 transitionKey={issue.id}
                 posterSrc={issue.coverUrl}
+                posterPlaceholderIcon={issue.hidesSpoilers ? hiddenCoverIcon : undefined}
                 eyebrow={<Button type="button" variant="link" size="sm" className="-ml-1.5" onClick={() => actions.openSeries(issue.seriesId)}>{issue.seriesTitle}</Button>}
                 title={issue.title}
                 subtitle={issue.storyTitle}
@@ -135,6 +138,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
             </div>
             {menu}
             {downloading && <BookDownloadDialog itemId={issue.id} title={issue.title} serverId={serverId} onClose={() => setDownloading(false)} />}
+            {editing && <EditReadingDetailsModal kind="comicIssue" id={issue.id} serverId={serverId} onClose={() => setEditing(false)} onSaved={onChanged} />}
         </div>
     );
 }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Json;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.PixelFormats;
@@ -12,6 +13,7 @@ public static class PdfPageHost
     public const string Switch = "--vora-pdf-pages";
     internal const string SizesCommand = "sizes";
     internal const string DrawCommand = "draw";
+    internal const string FactsCommand = "facts";
     internal const int Done = 0;
     internal const int Damaged = 20;
     internal const int Protected = 21;
@@ -19,6 +21,11 @@ public static class PdfPageHost
     internal const int NoLibrary = 23;
     internal const long MaxDrawnPixels = 40_000_000;
     private const int JpegQuality = 88;
+
+    private const int MostContents = 5_000;
+    private const int DeepestContents = 8;
+    private const int LongestText = 500;
+    private const int LargestTextBytes = 64 * 1024;
 
     public static bool IsRequested(string[] args) => args.Length > 0 && args[0] == Switch;
 
@@ -44,6 +51,7 @@ public static class PdfPageHost
         {
             SizesCommand => WriteSizes(document, int.Parse(args[3], CultureInfo.InvariantCulture), output),
             DrawCommand => Draw(document, int.Parse(args[3], CultureInfo.InvariantCulture), int.Parse(args[4], CultureInfo.InvariantCulture), output),
+            FactsCommand => WriteFacts(document, output),
             _ => Damaged
         };
     }
@@ -60,6 +68,48 @@ public static class PdfPageHost
             writer.Write(FormattableString.Invariant($"{(known ? size.Width : 0)} {(known ? size.Height : 0)}\n"));
         }
         return Done;
+    }
+
+    private static int WriteFacts(IntPtr document, Stream output)
+    {
+        var contents = new List<PdfContentsEntry>();
+        AddContents(document, IntPtr.Zero, 0, contents, []);
+        var facts = new PdfFacts(
+            Text((text, length) => Pdfium.FPDF_GetMetaText(document, "Title", text, length)),
+            Text((text, length) => Pdfium.FPDF_GetMetaText(document, "Author", text, length)),
+            Pdfium.FPDF_GetPageCount(document),
+            contents);
+        JsonSerializer.Serialize(output, facts);
+        return Done;
+    }
+
+    private static void AddContents(IntPtr document, IntPtr parent, int depth, List<PdfContentsEntry> contents, HashSet<IntPtr> seen)
+    {
+        for (var entry = Pdfium.FPDFBookmark_GetFirstChild(document, parent); entry != IntPtr.Zero && contents.Count < MostContents && seen.Add(entry); entry = Pdfium.FPDFBookmark_GetNextSibling(document, entry))
+        {
+            var bookmark = entry;
+            if (Text((text, length) => Pdfium.FPDFBookmark_GetTitle(bookmark, text, length)) is { } title && PageOf(document, entry) is { } page) contents.Add(new PdfContentsEntry(title, page, depth));
+            if (depth < DeepestContents) AddContents(document, entry, depth + 1, contents, seen);
+        }
+    }
+
+    private static int? PageOf(IntPtr document, IntPtr bookmark)
+    {
+        var destination = Pdfium.FPDFBookmark_GetDest(document, bookmark);
+        if (destination == IntPtr.Zero && Pdfium.FPDFBookmark_GetAction(bookmark) is var action && action != IntPtr.Zero) destination = Pdfium.FPDFAction_GetDest(document, action);
+        if (destination == IntPtr.Zero) return null;
+        var page = Pdfium.FPDFDest_GetDestPageIndex(document, destination);
+        return page >= 0 && page < Pdfium.FPDF_GetPageCount(document) ? page : null;
+    }
+
+    private static string? Text(Func<byte[]?, CULong, CULong> read)
+    {
+        var length = (ulong)read(null, new CULong(0)).Value;
+        if (length is <= 2 or > LargestTextBytes) return null;
+        var bytes = new byte[length];
+        read(bytes, new CULong((uint)length));
+        var text = new string(Encoding.Unicode.GetString(bytes).Select(c => char.IsControl(c) ? ' ' : c).ToArray()).Trim();
+        return text.Length == 0 ? null : text.Length <= LongestText ? text : text[..LongestText];
     }
 
     private static int Draw(IntPtr document, int index, int width, Stream output)

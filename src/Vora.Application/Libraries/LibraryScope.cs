@@ -1,3 +1,4 @@
+using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Entities.SmartLists;
@@ -27,6 +28,7 @@ public static class LibraryScope
         typeof(Album),
         typeof(Artist),
         typeof(UnreadableLibraryFile),
+        typeof(ComicSeriesName),
     };
 
     // Optional LibraryId: the entity exists in its own right and may POINT at a

@@ -13,7 +13,7 @@ import LinkEditionDialog from '../../../components/Books/LinkEditionDialog';
 import { bookDownloadService } from '../../../api/Books/bookDownloadService';
 import ReadAlongNotes from '../../../components/Books/ReadAlongNotes';
 import BookUpNextCard from '../../../components/Books/BookUpNextCard';
-import { HIDDEN_OVERVIEW } from '../../../components/Books/spoilers';
+import { HIDDEN_OVERVIEW, hiddenCoverIcon } from '../../../components/Books/spoilers';
 import { useBookUpNext } from '../../../components/Books/useBookUpNext';
 import { useBookActions } from '../../../components/Books/useBookActions';
 import { onSavedPlace } from '../../../components/Books/savedPlace';
@@ -21,6 +21,7 @@ import { useBookmarks } from '../../../components/Books/useBookmarks';
 import { useWantedBook } from '../../../components/Books/useWantedBook';
 import { wantedLabel } from '../../../components/Books/wantedBook';
 import { BookmarkIcon } from '../../../components/Client/Primitives/ActionIcons';
+import EditReadingDetailsModal from '../../../components/Books/Editing/EditReadingDetailsModal';
 import Button from '../../../components/Client/Primitives/Button';
 import DetailHero, { HeroChip, HeroCredits, HeroIconButton, HeroMoreButton, HeroProgress } from '../../../components/Client/Primitives/DetailHero';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
@@ -96,6 +97,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
     const dialog = useDialog();
     const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const [allChapters, setAllChapters] = useState(false);
+    const [editing, setEditing] = useState(false);
     const [inSeries, setInSeries] = useState<BookListItem[]>([]);
 
     const { seriesId, libraryId } = book;
@@ -135,6 +137,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
         ...(isEbook(book) && !book.isProtected && bookDownloadService.isAllowed(serverId) ? [menuAction('save-file', 'Save file', () => setDownloading(true))] : []),
         ...(isAdmin ? [
             menuSeparator('admin'),
+            menuAction('edit-details', 'Edit details', () => setEditing(true)),
             menuAction('fix-match', 'Fix match', () => setMatching(true)),
             menuAction('refresh-details', 'Refresh details', () => { void refreshDetails(); }),
             menuAction('link', isEbook(book) ? 'Link an audiobook' : 'Link an e-book', () => setLinking(true)),
@@ -167,6 +170,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                 softBackdrop
                 transitionKey={book.id}
                 posterSrc={book.coverUrl}
+                posterPlaceholderIcon={book.hidesSpoilers ? hiddenCoverIcon : undefined}
                 posterShape={coverShape(book.format)}
                 eyebrow={book.seriesName && (
                     <Button type="button" variant="link" size="sm" className="-ml-1.5" onClick={openSeries}>
@@ -239,6 +243,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
             {linking && <LinkEditionDialog book={book} serverId={serverId} onLinked={onChanged} onClose={() => setLinking(false)} />}
             {downloading && <BookDownloadDialog itemId={book.id} title={book.title} serverId={serverId} onClose={() => setDownloading(false)} />}
             {matching && <BookMatchModal book={book} serverId={serverId} onClose={() => setMatching(false)} onMatched={onChanged} />}
+            {editing && <EditReadingDetailsModal kind="book" id={book.id} squareCovers={!reads} serverId={serverId} onClose={() => setEditing(false)} onSaved={onChanged} />}
 
             <div className="space-y-10 px-12 pt-4 max-md:px-4">
                 {upNext && <BookUpNextCard upNext={upNext} serverId={serverId} />}

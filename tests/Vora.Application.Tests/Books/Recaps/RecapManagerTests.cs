@@ -37,6 +37,7 @@ public class RecapManagerTests
         _users.GetProfileByIdAsync(_me.Id).Returns(_me);
         _reading.GetStateAsync(_me.Id, _book, _access, Arg.Any<CancellationToken>()).Returns(_ => _state);
         _books.GetFactsAsync(_book, _access, Arg.Any<CancellationToken>()).Returns(Facts(BookFormat.EBook));
+        _writer.ListCharactersAsync(_me.Id, _book, Arg.Any<string?>(), Arg.Any<IProgress<double>>(), Arg.Any<CancellationToken>()).Returns([new BookCharacter("Mara", ["the keeper"], "Keeps the light.", "Chapter 1")]);
         _writer.WriteAsync(_me.Id, _book, Arg.Any<string?>(), Arg.Any<IProgress<double>>(), Arg.Any<CancellationToken>()).Returns(_ => _write());
 
         var scopes = new ServiceCollection().AddScoped(_ => _writer).BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
@@ -123,6 +124,35 @@ public class RecapManagerTests
         _write = () => throw new InvalidOperationException("AI monthly token limit reached");
         await Start();
         (await Finished()).Problem.Should().Be(RecapJobs.LimitReached);
+    }
+
+    [Fact]
+    public async Task The_characters_are_listed_apart_from_the_recap()
+    {
+        await Start();
+        await Finished();
+        (await _manager.GetCharactersAsync(_me.Id, _book, _access, TestContext.Current.CancellationToken))!.State.Should().Be(RecapState.None);
+
+        await _manager.StartCharactersAsync(_me.Id, _book, _access, TestContext.Current.CancellationToken);
+        BookCharactersVM? list;
+        do
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+            list = await _manager.GetCharactersAsync(_me.Id, _book, _access, TestContext.Current.CancellationToken);
+        } while (list is { State: RecapState.Making });
+
+        list!.Characters.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Name = "Mara", AlsoCalled = new[] { "the keeper" }, FirstSeen = "Chapter 1" });
+        (await Get())!.State.Should().Be(RecapState.Ready);
+    }
+
+    [Fact]
+    public async Task No_characters_are_listed_while_recaps_are_off()
+    {
+        _me.BookRecapsEnabled = false;
+
+        (await _manager.StartCharactersAsync(_me.Id, _book, _access, TestContext.Current.CancellationToken))!.State.Should().Be(RecapState.None);
+
+        await _writer.DidNotReceiveWithAnyArgs().ListCharactersAsync(default, default, default, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]

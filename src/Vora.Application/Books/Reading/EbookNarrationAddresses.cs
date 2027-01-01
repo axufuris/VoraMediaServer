@@ -18,7 +18,7 @@ public static class EbookNarrationAddresses
 
     public static EbookManifest WithoutNarration(this EbookManifest manifest) => manifest with { Links = manifest.Links.Except(Links).ToList() };
 
-    public static EbookManifest ReadByAnAudiobook(this EbookManifest manifest) => manifest with { Links = [.. manifest.Links.Except(Links), Times] };
+    public static EbookManifest WithTimesOnly(this EbookManifest manifest) => manifest with { Links = [.. manifest.Links.Except(Links), Times] };
 
     public static (double Speed, string FileName)? Parse(string path)
     {

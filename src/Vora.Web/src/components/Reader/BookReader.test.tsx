@@ -247,6 +247,18 @@ describe('BookReader read-along', () => {
         await openBook({ readAlong: asked, startReadingAlong: true });
         await waitFor(() => expect(asked.onToggle).toHaveBeenCalledExactlyOnceWith(3));
     });
+
+    it('turns past the last page when a voice has read the book to its end, and lets go of the sentence', async () => {
+        const { rerender } = await openBook({ readAlong: along({ seconds: 4, playing: true, started: true }) });
+        act(() => state.events!.moved(at(2), true));
+        vi.mocked(state.engine!.setMarks).mockClear();
+
+        await act(async () => rerender(<BookReader {...props} readAlong={along({ seconds: 4, finished: true })} />));
+
+        expect(state.engine!.next).toHaveBeenCalledTimes(1);
+        expect(state.engine!.setMarks).toHaveBeenLastCalledWith(expect.anything(), []);
+        expect(screen.queryByRole('button', { name: 'Follow' })).not.toBeInTheDocument();
+    });
 });
 
 describe('BookReader notes', () => {

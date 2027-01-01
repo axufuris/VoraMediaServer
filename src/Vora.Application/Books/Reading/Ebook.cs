@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text;
 using System.Xml.Linq;
 using Vora.Application.Books.Files;
@@ -105,14 +106,18 @@ public sealed class Ebook
 
     public ReadingDocument? ReadDocumentWithSentences(string pathInBook, CancellationToken cancellationToken = default) => ReadDocument(pathInBook, true, cancellationToken);
 
+    public IReadOnlyList<SpokenPage> SpokenPages(CancellationToken cancellationToken = default) => Reading.SpokenPages.Of(Sentences(cancellationToken));
+
     internal IReadOnlyList<BookPageSentences> Sentences(CancellationToken cancellationToken = default)
     {
         var pages = new List<BookPageSentences>();
+        var wanted = ContentsPlaces.Fragments(Manifest.Toc);
         using var archive = BookArchive.Open(_path);
         foreach (var path in _order.Where(IsPage))
         {
-            var (_, sentences) = MarkedPage(archive, path, cancellationToken);
-            if (sentences.Count > 0) pages.Add(new BookPageSentences(EbookAddresses.Href(path), sentences));
+            var (page, sentences) = MarkedPage(archive, path, cancellationToken);
+            var href = EbookAddresses.Href(path);
+            if (sentences.Count > 0) pages.Add(new BookPageSentences(href, sentences) { Anchors = wanted.TryGetValue(href, out var fragments) ? SentenceMarker.Anchors(page, fragments) : FrozenDictionary<string, int>.Empty });
         }
         return pages;
     }

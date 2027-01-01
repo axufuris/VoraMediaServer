@@ -37,6 +37,7 @@ Implementations live in `Vora.Infrastructure/Backups/Sections/`. `EntityTableBac
 | `users.devices` | `ClientDevices`, `ProfileDeviceSettings` |
 | `users.playback-choices` | `ProfileTitlePlaybackChoices`: the version, audio and subtitle each profile picked for a title on each device, matched to the title by identity |
 | `library.media-edits` | hand-made changes on rows a scan rebuilds — see **Metadata edits** below |
+| `library.reading-names` | `BookSeriesNames`, `ComicSeriesNames`, `PersonNames`: series and people renamed or merged by hand, matched by name. Restoring merges them again (`docs/editing-books-and-comics.md`) |
 | `library.collections` | admin-made `Collections` (`SystemGenerated = false`), their `CollectionItems` and the images uploaded for them (`CollectionArtwork` with `IsUserUploaded`; the image files are not in the zip) |
 | `library.smart-lists` | `SmartLists` (home rows) |
 | `library.comic-pages` | `ComicPageEdits`: the panels an admin set by hand, matched to their issue by identity |
@@ -161,5 +162,5 @@ A backup keeps paths as the old server saw them: `/media/Movies` from Docker, `D
 - **Watch history can be huge.** `StreamSession` dwarfs everything on long-lived servers; the size estimate shows how much it costs.
 - **Adding a section.** Implement `IBackupSection` (usually via `EntityTableBackupSection<T>`), register it in `AddVoraBackups` after the sections it references, and if its rows point at media, libraries, collections or channels, record identities through `BackupReferenceMapper` and resolve them on restore. Add its tables to `BackupCoverageTests` and its order to `BackupSectionsTests`. The manager, estimate and Settings picker pick it up automatically.
 - **A section that restores a path** maps it through `reader.Paths` first (`Map` / `MapOrNull` / `MapAll`) and, when the path is a folder an admin would recognise, lists it in `BackupFolders.ReadAsync`.
-- **A new lockable field** needs nothing here: `library.media-edits` backs up whatever property a lock names.
+- **A new lockable field** needs nothing here when it is a plain property: `library.media-edits` backs up whatever property a lock names. A book's series and the credits of a book or comic are saved beside it (`BookSeries`, `Credits`).
 - **Adding a table** fails `BackupCoverageTests` until it is backed up or given a reason to be left out. Rows a person makes (rather than a scan or Vora) belong in a section.

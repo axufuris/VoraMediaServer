@@ -37,7 +37,9 @@ internal static class TestComics
         return output.ToArray();
     }
 
-    public static byte[] Pdf(params (int Width, int Height)[] pages)
+    public static byte[] Pdf(params (int Width, int Height)[] pages) => Pdf(null, null, [], pages);
+
+    public static byte[] Pdf(string? title, string? author, (string Title, int Page)[] contents, params (int Width, int Height)[] pages)
     {
         var objects = new List<string>
         {
@@ -51,6 +53,25 @@ internal static class TestComics
             objects.Add($"<< /Length {drawing.Length} >>\nstream\n{drawing}\nendstream");
         }
 
+        if (contents.Length > 0)
+        {
+            var root = objects.Count + 1;
+            objects[0] = $"<< /Type /Catalog /Pages 2 0 R /Outlines {root} 0 R >>";
+            objects.Add($"<< /Type /Outlines /First {root + 1} 0 R /Last {root + contents.Length} 0 R /Count {contents.Length} >>");
+            for (var i = 0; i < contents.Length; i++)
+            {
+                var next = i + 1 < contents.Length ? $" /Next {root + i + 2} 0 R" : string.Empty;
+                var previous = i > 0 ? $" /Prev {root + i} 0 R" : string.Empty;
+                objects.Add($"<< /Title ({contents[i].Title}) /Parent {root} 0 R{next}{previous} /Dest [{3 + contents[i].Page * 2} 0 R /Fit] >>");
+            }
+        }
+        var info = string.Empty;
+        if (title != null || author != null)
+        {
+            objects.Add($"<< /Title ({title}) /Author ({author}) >>");
+            info = $" /Info {objects.Count} 0 R";
+        }
+
         var text = new StringBuilder("%PDF-1.4\n");
         var offsets = new List<int>();
         for (var i = 0; i < objects.Count; i++)
@@ -61,7 +82,7 @@ internal static class TestComics
         var table = text.Length;
         text.Append($"xref\n0 {objects.Count + 1}\n0000000000 65535 f \n");
         foreach (var offset in offsets) text.Append($"{offset:D10} 00000 n \n");
-        text.Append($"trailer\n<< /Size {objects.Count + 1} /Root 1 0 R >>\nstartxref\n{table}\n%%EOF\n");
+        text.Append($"trailer\n<< /Size {objects.Count + 1} /Root 1 0 R{info} >>\nstartxref\n{table}\n%%EOF\n");
         return Encoding.Latin1.GetBytes(text.ToString());
     }
 }

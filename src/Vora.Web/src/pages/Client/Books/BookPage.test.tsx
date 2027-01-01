@@ -71,8 +71,9 @@ describe('BookPage', () => {
     it('hides the cover and description of a book the reader has not reached', async () => {
         const book = await mocks.getBook();
         mocks.getBook.mockResolvedValue({ ...book, hidesSpoilers: true, coverUrl: null, overview: null });
-        renderPage();
+        const { container } = renderPage();
         expect(await screen.findByText(/hidden until you reach this one/)).toBeInTheDocument();
+        expect(container.querySelector('path[d^="M9.9 4.24"]')).toBeInTheDocument();
         expect(mocks.getUpNext).not.toHaveBeenCalled();
     });
 

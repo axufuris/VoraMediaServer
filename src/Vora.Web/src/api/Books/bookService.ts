@@ -101,6 +101,7 @@ export interface BookDetails extends BookListItem {
     serverAdminRating?: number | null;
     isAbridged: boolean;
     fileFormats?: string[];
+    opensAsPages?: boolean;
     people: BookPerson[];
     chapters: BookChapter[];
     otherEditions: BookEdition[];
@@ -118,6 +119,7 @@ export interface CatalogCredit {
 
 export interface BookPersonDetails extends BookPerson {
     biography?: string | null;
+    otherNames?: string[];
     credits?: CatalogCredit[];
 }
 
@@ -212,6 +214,26 @@ export interface ContinueReadingBook {
     lastReadAt: string;
 }
 
+export interface BookPageImage {
+    index: number;
+    width: number;
+    height: number;
+    isDoublePage: boolean;
+    smallUrl: string;
+    mediumUrl: string;
+    largeUrl: string;
+    zoomUrl: string;
+}
+
+export interface BookPages {
+    bookId: string;
+    fileId: string;
+    startPage: number;
+    expiresAt: string;
+    pages: BookPageImage[];
+    contents: { title: string; pageIndex: number; depth: number }[];
+}
+
 export interface EbookAddress {
     baseUrl: string;
     expiresAt: string;
@@ -303,9 +325,23 @@ export const bookService = {
     saveProgressWhileLeaving: (bookId: string, positionSeconds: number, playbackSpeed: number, serverId?: string): void =>
         sendWhileLeaving('POST', `/books/${bookId}/progress`, { positionSeconds, playbackSpeed }, serverId),
 
-    getEbookAddress: async (bookId: string, serverId?: string, audiobookId?: string): Promise<EbookAddress> => {
-        const { data } = await apiClient.get<EbookAddress>(`/books/${bookId}/read-url`, { params: audiobookId ? { audiobookId } : {}, serverId, timeout: FIRST_OPENING_MS });
+    getEbookAddress: async (bookId: string, serverId?: string, audiobookId?: string, readAloud = false): Promise<EbookAddress> => {
+        const { data } = await apiClient.get<EbookAddress>(`/books/${bookId}/read-url`, { params: { ...(audiobookId ? { audiobookId } : readAloud && { readAloud }) }, serverId, timeout: FIRST_OPENING_MS });
         return { ...data, baseUrl: serverAddress(data.baseUrl, serverId) };
+    },
+
+    getPages: async (bookId: string, serverId?: string): Promise<BookPages> => {
+        const { data } = await apiClient.get<BookPages>(`/books/${bookId}/pages`, { serverId, timeout: FIRST_OPENING_MS });
+        return {
+            ...data,
+            pages: data.pages.map(page => ({
+                ...page,
+                smallUrl: serverAddress(page.smallUrl, serverId),
+                mediumUrl: serverAddress(page.mediumUrl, serverId),
+                largeUrl: serverAddress(page.largeUrl, serverId),
+                zoomUrl: serverAddress(page.zoomUrl, serverId),
+            })),
+        };
     },
 
     getState: async (bookId: string, serverId?: string): Promise<ReadingState> =>

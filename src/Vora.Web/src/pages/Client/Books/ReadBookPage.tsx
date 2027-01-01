@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { dictionaryService } from '../../../api/Books/dictionaryService';
-import { bookService, type BookDetails, type ReadingState } from '../../../api/Books/bookService';
+import { bookService, type BookDetails, type BookPages, type ReadingState } from '../../../api/Books/bookService';
 import FinishedEbook from '../../../components/Reader/FinishedEbook';
 import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import BookReader, { type NextBook } from '../../../components/Reader/BookReader';
+import AloudOptions from '../../../components/Reader/AloudOptions';
+import { useAloudSettings } from '../../../components/Reader/aloudSettings';
+import PageBookReader from '../../../components/Reader/PageBookReader';
+import { pageFor } from '../../../components/Reader/pagePlaces';
 import { useOwnNarration } from '../../../components/Reader/useOwnNarration';
 import { useBookRecap } from '../../../components/Reader/useBookRecap';
 import { useReaderNotes } from '../../../components/Reader/useReaderNotes';
 import { useReadingPlace } from '../../../components/Reader/useReadingPlace';
+import { spokenLanguage, useVoiceNarration } from '../../../components/Reader/useVoiceNarration';
+import { useVoraVoices } from '../../../components/Voices/useVoraVoices';
 import { usePlayer } from '../../../contexts/usePlayer';
 import { narrationOf, placeElsewhere, placeQuestion } from '../../../components/Books/placeElsewhere';
 import { useReadingAlong } from '../../../components/Reader/readingAlong';
@@ -24,6 +30,12 @@ const FAILED = "The server couldn't open this book";
 
 interface ReturnState {
     cameFromVora?: boolean;
+}
+
+interface OpenPages {
+    book: BookDetails;
+    pages: BookPages;
+    startPage: number;
 }
 
 interface OpenBook {
@@ -43,7 +55,7 @@ async function openAddress(book: BookDetails, serverId: string | undefined, audi
             console.warn('Read-along is not available for this book', error);
         }
     }
-    return { baseUrl: (await bookService.getEbookAddress(book.id, serverId)).baseUrl };
+    return { baseUrl: (await bookService.getEbookAddress(book.id, serverId, undefined, true)).baseUrl };
 }
 
 export default function ReadBookPage() {
@@ -60,19 +72,22 @@ function ReadBook({ bookId, serverId }: { bookId: string; serverId?: string }) {
     const { currentMedia, isPlaying } = usePlayer();
     const listeningTo = useRef(isPlaying && currentMedia?.playbackContextType === 'Audiobook' ? currentMedia.id : undefined);
     const { playlistId, next } = useNextInPlaylist(bookId, serverId);
-    const [open, setOpen] = useState<OpenBook | null>(null);
+    const [open, setOpen] = useState<OpenBook | OpenPages | null>(null);
     const [failure, setFailure] = useState<string | null>(null);
 
     useEffect(() => {
         let current = true;
         const load = async () => {
             const book = await bookService.getBook(bookId, serverId);
-            const address = await openAddress(book, serverId, audiobookId ?? listeningTo.current);
-            const already = address.narration !== undefined && address.narration.audiobook.id === listeningTo.current;
+            const pages = book.opensAsPages ? await bookService.getPages(bookId, serverId) : null;
+            const address = pages ? null : await openAddress(book, serverId, audiobookId ?? listeningTo.current);
+            const already = address?.narration !== undefined && address.narration.audiobook.id === listeningTo.current;
             const elsewhere = already ? null : await placeElsewhere(book, serverId);
             if (!current) return;
             const moves = elsewhere !== null && await dialog.confirm(placeQuestion(book, elsewhere));
             if (!current) return;
+            if (pages) setOpen({ book, pages, startPage: moves ? pageFor(elsewhere.locator, elsewhere.progress, pages.pages.length) : pages.startPage });
+            if (!address) return;
             const saved = book.isFinished ? null : book.state.locator ?? null;
             setOpen({ book, ...address, startLocator: moves ? elsewhere.locator ?? null : saved, startReadingAlong: audiobookId !== undefined });
         };
@@ -96,7 +111,9 @@ function ReadBook({ bookId, serverId }: { bookId: string; serverId?: string }) {
 
     if (failure) return <EmptyState title="This book can't be opened" description={failure} action={<Button type="button" onClick={toBook}>Go to book</Button>} />;
     if (!open) return <p role="status" className="p-12 text-center text-sm text-[var(--vora-text-muted)]">Opening the book…</p>;
-    return <OpenReader open={open} serverId={serverId} onClose={close} onFailed={setFailure} next={next ? { title: next.title, onRead: () => readNext(next.id) } : undefined} />;
+    const nextBook = next ? { title: next.title, onRead: () => readNext(next.id) } : undefined;
+    if ('pages' in open) return <PageBookReader book={open.book} opened={open.pages} startPage={open.startPage} serverId={serverId} onClose={close} next={nextBook} />;
+    return <OpenReader open={open} serverId={serverId} onClose={close} onFailed={setFailure} next={nextBook} />;
 }
 
 interface OpenReaderProps {
@@ -114,7 +131,15 @@ function OpenReader({ open, serverId, onClose, onFailed, next }: OpenReaderProps
     const [start, setStart] = useState({ locator: open.startLocator, opening: 0 });
     const [ownNarration, setOwnNarration] = useState<string | null>(null);
     const ownSound = useOwnNarration(ownNarration, () => void dialog.alert("This book's recording can't be played."));
-    const readAlong = useReadAlong(open.narration, serverId) ?? ownSound;
+    const recorded = useReadAlong(open.narration, serverId) ?? ownSound;
+    const voraVoices = useVoraVoices(serverId);
+    const [aloudSettings, changeAloudSettings] = useAloudSettings();
+    const language = spokenLanguage(book.language);
+    const aloud = useVoiceNarration({
+        address: open.narration || ownNarration ? null : baseUrl,
+        settings: aloudSettings, voraVoices, language,
+        onFailed: () => void dialog.alert("This book can't be read aloud right now. Try again in a moment."),
+    });
     const { currentMedia, isMinimized } = usePlayer();
     const readingAlong = useReadingAlong();
     const renewals = useRef(0);
@@ -145,7 +170,7 @@ function OpenReader({ open, serverId, onClose, onFailed, next }: OpenReaderProps
             return;
         }
         renewals.current += 1;
-        bookService.getEbookAddress(book.id, serverId, open.narration?.audiobook.id)
+        bookService.getEbookAddress(book.id, serverId, open.narration?.audiobook.id, true)
             .then(address => setBaseUrl(address.baseUrl))
             .catch(error => onFailed(errorDetail(error, FAILED)));
     };
@@ -163,7 +188,8 @@ function OpenReader({ open, serverId, onClose, onFailed, next }: OpenReaderProps
             ending={next ? undefined : <FinishedEbook bookId={book.id} title={book.title} serverId={serverId} />}
             notes={notes}
             recap={recap}
-            readAlong={readAlong}
+            readAlong={recorded ?? aloud}
+            aloudOptions={!recorded && aloud ? <AloudOptions settings={aloudSettings} onChange={changeAloudSettings} voraVoices={voraVoices} language={language} /> : undefined}
             onNarration={setOwnNarration}
             startReadingAlong={open.startReadingAlong}
             abovePlayer={currentMedia !== null && isMinimized && currentMedia.id !== readingAlong}
