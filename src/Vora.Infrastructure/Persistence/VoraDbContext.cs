@@ -1241,6 +1241,7 @@ public class VoraDbContext : DbContext
         {
             entity.Property(e => e.Name).IsRequired().HasMaxLength(64);
             entity.Property(e => e.ProfileImageUrl).HasMaxLength(1024);
+            entity.Property(e => e.EReaderAddress).HasMaxLength(254);
             entity.Property(e => e.PinHash).HasMaxLength(256);
             entity.Property(e => e.SecurityStamp).IsRequired().HasMaxLength(32);
             entity.Property(e => e.LastFmSessionKey).HasMaxLength(128);
