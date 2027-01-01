@@ -10,6 +10,7 @@ using Vora.Application.Media.SmartPlaylists;
 using Vora.Application.Media.ViewModels;
 using Vora.Application.Podcasts;
 using Vora.Application.Podcasts.ViewModels;
+using Vora.Application.Recommendations.Reading;
 using Vora.Application.SmartLists;
 using Vora.Application.SmartLists.Dtos;
 using Vora.Application.SmartLists.ViewModels;
@@ -32,6 +33,7 @@ public class SmartListSourceResolverTests
     private readonly IBookRepository _books = Substitute.For<IBookRepository>();
     private readonly IComicRepository _comics = Substitute.For<IComicRepository>();
     private readonly IReadingShelfRepository _shelf = Substitute.For<IReadingShelfRepository>();
+    private readonly IReadingRecommendationManager _forYou = Substitute.For<IReadingRecommendationManager>();
     private readonly IContinueListeningManager _listening = Substitute.For<IContinueListeningManager>();
     private readonly IIptvRepository _iptv = Substitute.For<IIptvRepository>();
     private readonly SmartListSourceResolver _resolver;
@@ -55,10 +57,25 @@ public class SmartListSourceResolverTests
         _listening.GetEntriesAsync(Arg.Any<Guid>(), Arg.Any<PlaylistAccessFilter>(), Arg.Any<int>()).Returns(new List<SmartListEntryVM>());
         _epg.GetFilteredGuideAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<List<string>>(), Arg.Any<DateTime>(), Arg.Any<DateTime>())
             .Returns(new Dictionary<string, List<IptvProgramDto>>());
-        _resolver = new SmartListSourceResolver(_favorites, _users, _epg, _podcasts, _music, _listening, _books, _comics, _shelf, _iptv, NullLogger<SmartListSourceResolver>.Instance);
+        _resolver = new SmartListSourceResolver(_favorites, _users, _epg, _podcasts, _music, _listening, _books, _comics, _shelf, _forYou, _iptv, NullLogger<SmartListSourceResolver>.Instance);
     }
 
     private SmartListViewer Viewer => new(_accountId, _profileId, false, true, new List<Guid>(), new List<string>(), new List<string>(), false, new MusicAccessFilter());
+
+    [Fact]
+    public async Task For_you_in_books_shows_the_picks_in_their_order_to_apps_that_show_books()
+    {
+        var access = new MediaAccessFilter();
+        var (first, second) = (new BookListItemVM { Id = Guid.NewGuid(), Title = "First" }, new BookListItemVM { Id = Guid.NewGuid(), Title = "Second" });
+        _forYou.GetPicksAsync(_profileId, Arg.Is<ReadingShelfQuery>(q => q.Kinds.Single() == ReadingShelfKind.Book && q.Limit == 12), access, Arg.Any<CancellationToken>())
+            .Returns([new ReadingShelfPick(first.Id, ReadingShelfKind.Book), new ReadingShelfPick(second.Id, ReadingShelfKind.Book)]);
+        _books.GetItemsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), _profileId, access, Arg.Any<CancellationToken>()).Returns([second, first]);
+        var list = new SmartList { Title = "For You in Books", Source = SmartListSource.ReadingForYou, MaxItems = 12 };
+        var rules = new SmartListRulesDto { MediaTypes = ["Book"] };
+
+        (await _resolver.ResolveAsync(list, rules, Viewer with { EbookAccess = access })).Select(e => e.Title).Should().Equal("First", "Second");
+        (await _resolver.ResolveAsync(list, rules, Viewer)).Should().BeEmpty();
+    }
 
     [Fact]
     public async Task Continue_reading_lists_ebooks_only_for_apps_that_can_open_them()

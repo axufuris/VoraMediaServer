@@ -61,14 +61,14 @@ export default function SmartListRow({ list, serverId, excludeLibraryIds }: Smar
         if (sources.includes(source)) refresh();
     }, [source, refresh]);
 
-    useSignalREvent('LibraryUpdated', useCallback(() => refreshFor('Library', 'RecentlyAddedMusic', 'Reading', 'NextInSeries', 'FavoriteReading', 'NewFromFavorites'), [refreshFor]));
+    useSignalREvent('LibraryUpdated', useCallback(() => refreshFor('Library', 'RecentlyAddedMusic', 'Reading', 'NextInSeries', 'FavoriteReading', 'NewFromFavorites', 'ReadingForYou'), [refreshFor]));
     useSignalREvent('MediaItemUpdated', useCallback(() => refreshFor('Library'), [refreshFor]));
     useSignalREvent('MusicAlbumUpdated', useCallback(() => refreshFor('RecentlyAddedMusic'), [refreshFor]));
     useSignalREvent('ChannelFavoritesUpdated', useCallback(() => refreshFor('FavoriteChannels', 'FavoriteStations'), [refreshFor]));
     useSignalREvent('PodcastEpisodesUpdated', useCallback(() => refreshFor('NewPodcastEpisodes'), [refreshFor]));
     useSignalREvent('DvrSessionsUpdated', useCallback(() => refreshFor('RecentRecordings'), [refreshFor]));
-    useSignalREvent('ReadingStateChanged', useCallback(() => refreshFor('ContinueListening', 'ContinueReading', 'Reading', 'NextInSeries', 'FavoriteReading', 'NewFromFavorites'), [refreshFor]));
-    useSignalREvent('FavoritesChanged', useCallback(() => refreshFor('FavoriteReading', 'NewFromFavorites'), [refreshFor]));
+    useSignalREvent('ReadingStateChanged', useCallback(() => refreshFor('ContinueListening', 'ContinueReading', 'Reading', 'NextInSeries', 'FavoriteReading', 'NewFromFavorites', 'ReadingForYou'), [refreshFor]));
+    useSignalREvent('FavoritesChanged', useCallback(() => refreshFor('FavoriteReading', 'NewFromFavorites', 'ReadingForYou'), [refreshFor]));
     useSignalREvent('MusicResumeUpdated', useCallback(() => refreshFor('ContinueListening'), [refreshFor]));
 
     const openMedia = (id: string) => navigate(serverId ? `/server/${serverId}/media/${id}` : `/media/${id}`);
