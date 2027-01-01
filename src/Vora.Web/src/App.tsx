@@ -28,6 +28,7 @@ import ProfileSelectionPage from './pages/Profile/ProfileSelectionPage';
 const ClientLibraryPage = lazyPage(() => import('./pages/Client/LibraryPage'));
 const BookPage = lazyPage(() => import('./pages/Client/Books/BookPage'));
 const BookHistoryPage = lazyPage(() => import('./pages/Client/Books/BookHistoryPage'));
+const ReadingStatsPage = lazyPage(() => import('./pages/Client/Books/ReadingStatsPage'));
 const ComicSeriesPage = lazyPage(() => import('./pages/Client/Comics/ComicSeriesPage'));
 const ComicIssuePage = lazyPage(() => import('./pages/Client/Comics/ComicIssuePage'));
 const ReadComicPage = lazyPage(() => import('./pages/Client/Comics/ReadComicPage'));
@@ -264,6 +265,7 @@ export default function App() {
                         <Route path="read-comic/:id" element={<ReadComicPage />} />
                         <Route path="edit-panels/:id" element={<RequireAdmin><EditPanelsPage /></RequireAdmin>} />
                         <Route path="comic-history" element={<BookHistoryPage key="Comic" format="Comic" />} />
+                        <Route path="reading-stats" element={<ReadingStatsPage />} />
                         <Route path="collection/:id" element={<ClientCollectionDetailsPage />} />
                         <Route path="/actor/:id" element={<ClientActorDetailsPage />} />
                         <Route path="discovery" element={<ClientDiscoveryPage />} />
@@ -294,6 +296,7 @@ export default function App() {
                             <Route path="read-comic/:id" element={<ReadComicPage />} />
                             <Route path="edit-panels/:id" element={<RequireAdmin><EditPanelsPage /></RequireAdmin>} />
                             <Route path="comic-history" element={<BookHistoryPage key="Comic" format="Comic" />} />
+                            <Route path="reading-stats" element={<ReadingStatsPage />} />
                             <Route path="collection/:id" element={<ClientCollectionDetailsPage />} />
                             <Route path="actor/:id" element={<ClientActorDetailsPage />} />
                             <Route path="playlists" element={<ClientPlaylistsPage />} />

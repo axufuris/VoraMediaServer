@@ -2,13 +2,14 @@ using Vora.Domain.Enums;
 
 namespace Vora.Application.Books.Import;
 
-public sealed record ShelfBook(Guid Id, BookFormat Format, string Title, string? Authors, string? Isbn, Guid? WorkId);
+public sealed record ShelfBook(Guid Id, BookFormat Format, string Title, string? Authors, string? Isbn, Guid? WorkId, string? Asin = null, double? LengthSeconds = null);
 
 public sealed class ShelfMatcher
 {
     private static readonly char[] SubtitleMarks = [':', '(', '–', '—'];
 
     private readonly ILookup<string, ShelfBook> _byIsbn;
+    private readonly ILookup<string, ShelfBook> _byAsin;
     private readonly ILookup<Guid, ShelfBook> _byWork;
     private readonly ILookup<string, ShelfBook> _byTitle;
     private readonly ILookup<string, ShelfBook> _byMainTitle;
@@ -16,14 +17,17 @@ public sealed class ShelfMatcher
     public ShelfMatcher(IReadOnlyCollection<ShelfBook> shelf)
     {
         _byIsbn = Lookup(shelf, book => Files.BookIdentifiers.Isbn13(book.Isbn) is { } isbn ? [isbn] : []);
+        _byAsin = Lookup(shelf, book => string.IsNullOrWhiteSpace(book.Asin) ? [] : [book.Asin.ToUpperInvariant()]);
         _byWork = shelf.Where(book => book.WorkId != null).ToLookup(book => book.WorkId.GetValueOrDefault());
         _byTitle = Lookup(shelf, book => Keys(book.Title, BookNames.SplitPeople(book.Authors)));
         _byMainTitle = Lookup(shelf, book => Keys(MainTitle(book.Title), BookNames.SplitPeople(book.Authors)));
     }
 
-    public IReadOnlyList<ShelfBook> Find(ExportedBook wanted)
+    public IReadOnlyList<ShelfBook> Find(ExportedBook wanted, ShelfBook? sameFile = null)
     {
-        var found = wanted.Isbn is { } isbn ? _byIsbn[isbn].ToList() : [];
+        List<ShelfBook> found = sameFile == null ? [] : [sameFile];
+        if (found.Count == 0 && wanted.Asin is { } asin) found = _byAsin[asin.ToUpperInvariant()].ToList();
+        if (found.Count == 0 && wanted.Isbn is { } isbn) found = _byIsbn[isbn].ToList();
         if (found.Count == 0) found = Named(_byTitle, wanted.Title, wanted.Authors);
         if (found.Count == 0) found = OneWork(Named(_byMainTitle, MainTitle(wanted.Title), wanted.Authors));
 

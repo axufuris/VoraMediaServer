@@ -38,6 +38,7 @@ const TYPE_LABELS: Record<string, string> = {
     MusicMetadata: 'Music details',
     OverlayEngine: 'Poster overlays',
     PodcastDiscovery: 'Podcast search',
+    ReadingImport: 'Reading history import',
     Recommendation: 'For You',
     Request: 'Requests',
     SubtitleSearch: 'Subtitles',
