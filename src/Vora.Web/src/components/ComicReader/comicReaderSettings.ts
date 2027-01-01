@@ -6,13 +6,14 @@ export type ComicView = 'single' | 'spreads' | 'webtoon';
 export interface ComicReaderSettings {
     view: ComicView;
     fit: PageFit;
+    wholePageFirst: boolean;
     tipsSeen: boolean;
 }
 
 export const SETTINGS_KEY = 'comic_reader_settings';
 const VIEWS: ComicView[] = ['single', 'spreads', 'webtoon'];
 const FITS: PageFit[] = ['page', 'width', 'height', 'original'];
-const DEFAULTS: ComicReaderSettings = { view: 'single', fit: 'page', tipsSeen: false };
+const DEFAULTS: ComicReaderSettings = { view: 'single', fit: 'page', wholePageFirst: true, tipsSeen: false };
 
 export function readSettings(): ComicReaderSettings {
     try {
@@ -20,6 +21,7 @@ export function readSettings(): ComicReaderSettings {
         return {
             view: VIEWS.find(view => view === saved?.view) ?? DEFAULTS.view,
             fit: FITS.find(fit => fit === saved?.fit) ?? DEFAULTS.fit,
+            wholePageFirst: saved?.wholePageFirst !== false,
             tipsSeen: saved?.tipsSeen === true,
         };
     } catch {

@@ -657,6 +657,8 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Comics.Pdf.IPdfPages>(_ => new Vora.Application.Comics.Pdf.PdfPageProcess(Vora.Application.Comics.Pdf.PdfPageProcessOptions.ThisProgram()));
         services.AddSingleton<Vora.Application.Comics.IComicReader>(provider => new Vora.Application.Comics.ComicReader(
             provider.GetRequiredService<Vora.Application.Comics.ComicPageCache>(), provider.GetRequiredService<Vora.Application.Comics.Pdf.IPdfPages>(), provider.GetRequiredService<Vora.Application.Comics.IAvifDecoder>()));
+        services.AddSingleton<Vora.Application.Comics.Panels.IComicPanelFinder, Vora.Application.Comics.Panels.GutterPanelFinder>();
+        services.AddSingleton<Vora.Application.Comics.Panels.IComicPanels, Vora.Application.Comics.Panels.ComicPanels>();
         services.AddSingleton<Vora.Application.Comics.Scanning.IComicFileReader, Vora.Application.Comics.Scanning.ComicFileReader>();
         services.AddScoped<Vora.Application.Comics.Scanning.IComicScanManager, Vora.Application.Comics.Scanning.ComicScanManager>();
         services.AddScoped<Vora.Application.Comics.IComicReadingManager, Vora.Application.Comics.ComicReadingManager>();

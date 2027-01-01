@@ -144,6 +144,15 @@ export interface ComicPage {
     smallUrl: string;
     mediumUrl: string;
     largeUrl: string;
+    isCredits: boolean;
+    panelsUrl?: string | null;
+}
+
+export interface ComicPanel {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
 }
 
 export interface ComicPages {
@@ -285,6 +294,8 @@ export const comicService = {
         await apiClient.post(`/comics/series/${seriesId}/finished`, { finished, throughIssueId }, { serverId });
     },
 
+    getPanels: async (panelsUrl: string, rightToLeft: boolean, serverId?: string): Promise<ComicPanel[]> =>
+        (await apiClient.get<{ panels: ComicPanel[] }>(panelsUrl.replace(/^\/api|\?.*$/g, ''), { params: { rightToLeft }, serverId })).data.panels,
     getHistory: async (skip: number, take: number, serverId?: string): Promise<ComicHistoryPage> =>
         (await apiClient.get<ComicHistoryPage>('/comics/history', { params: { skip, take }, serverId })).data,
 };
