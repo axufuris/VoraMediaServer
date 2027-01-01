@@ -1,23 +1,29 @@
 import { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { bookService, type ReadingState } from '../../api/Books/bookService';
+import { bookService, type BookFormat, type ReadingState } from '../../api/Books/bookService';
 import { usePlayer } from '../../contexts/usePlayer';
 import { useDialog } from '../../dialogs';
 import { bookPlayable, type PlayableBook } from '../../utils/playables';
-import { listenLabel } from '../../utils/bookProgress';
+import { hasStarted, isEbook, startLabel } from '../../utils/bookProgress';
 import { menuAction, menuSeparator, type MenuEntry } from '../Client/Primitives/menuEntries';
 
 export interface ActionableBook extends PlayableBook {
     positionSeconds: number;
     isFinished: boolean;
+    progress?: number;
+    format?: BookFormat;
+    isProtected?: boolean;
 }
 
+type StartableBook = PlayableBook & { format?: BookFormat };
+
 export interface BookActions {
+    start: (book: StartableBook) => void;
     listen: (book: PlayableBook, atSeconds?: number) => void;
     open: (bookId: string) => void;
     markFinished: (bookId: string) => Promise<boolean>;
     markUnfinished: (bookId: string) => Promise<boolean>;
-    startOver: (book: PlayableBook) => Promise<boolean>;
+    startOver: (book: StartableBook) => Promise<boolean>;
     hide: (bookId: string) => Promise<boolean>;
     menuFor: (book: ActionableBook, options?: { onBookPage?: boolean }) => MenuEntry[];
 }
@@ -41,6 +47,11 @@ export function useBookActions(serverId?: string, onChanged?: () => void): BookA
         navigate(serverId ? `/server/${serverId}/book/${bookId}` : `/book/${bookId}`);
     }, [navigate, serverId]);
 
+    const start = useCallback((book: StartableBook, atSeconds?: number) => {
+        if (isEbook(book)) navigate(serverId ? `/server/${serverId}/read/${book.id}` : `/read/${book.id}`);
+        else listen(book, atSeconds);
+    }, [listen, navigate, serverId]);
+
     const send = useCallback(async (request: (bookId: string, serverId?: string) => Promise<ReadingState>, bookId: string) => {
         try {
             await request(bookId, serverId);
@@ -55,31 +66,32 @@ export function useBookActions(serverId?: string, onChanged?: () => void): BookA
 
     return useMemo<BookActions>(() => {
         const actions: BookActions = {
+            start,
             listen,
             open,
             markFinished: bookId => send(bookService.markFinished, bookId),
             markUnfinished: bookId => send(bookService.markUnfinished, bookId),
             startOver: async book => {
                 const reset = await send(bookService.startOver, book.id);
-                if (reset) listen(book, 0);
+                if (reset) start(book, 0);
                 return reset;
             },
             hide: bookId => send(bookService.hideFromContinueListening, bookId),
             menuFor: (book, options) => {
-                const started = book.positionSeconds > 0 || book.isFinished;
+                const started = hasStarted(book) || book.isFinished;
                 return [
                     ...(options?.onBookPage ? [] : [
-                        menuAction('listen', listenLabel(book), () => listen(book)),
+                        ...(book.isProtected ? [] : [menuAction('start', startLabel(book), () => start(book))]),
                         menuAction('open', 'Go to book', () => open(book.id)),
                         menuSeparator('marks'),
                     ]),
                     book.isFinished
                         ? menuAction('unread', 'Mark as unread', () => { void actions.markUnfinished(book.id); })
                         : menuAction('read', 'Mark as read', () => { void actions.markFinished(book.id); }),
-                    ...(started ? [menuAction('start-over', 'Start over', () => { void actions.startOver(book); })] : []),
+                    ...(started && !book.isProtected ? [menuAction('start-over', 'Start over', () => { void actions.startOver(book); })] : []),
                 ];
             },
         };
         return actions;
-    }, [listen, open, send]);
+    }, [listen, open, send, start]);
 }
