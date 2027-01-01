@@ -16,7 +16,7 @@ An Audiobook library (`LibraryType.Audiobook`) holds spoken books. [Ebooks](eboo
 - **Grouping** (`AudiobookFolders`). A folder is a book, with `CD 1`, `Disc 2` and `Part 3` folders folded into it. A folder whose files carry different names, and every file at the top of the library, is split by name instead. An `.m4b` beside a folder of MP3s is a version of its own. Files sort the way people count (`NaturalNameComparer`).
 - **Names** (`AudiobookIdentities`). Tags win when they hold a real title; `Track 01`, `Chapter 3` and a title cut short do not. The folder layout fills the rest: `Author/Title`, `Author/Series/3 - Title`, `Author/2019 - Title {Narrator}`, `Author/Title - Narrator`, `Author/Title (2019)` and the like (`LocalAudiobookPatterns`). A library can have its own pattern, tried first, which needs a `Title` group.
 - **Chapters** (`AudiobookTimeline`) come from the file's own chapters, then a `.cue` file, then one per file.
-- **Cover** is the picture inside the file.
+- **Cover** is the picture inside the file. A book without one gets [a cover Vora draws](drawn-covers.md).
 - Details from online sources are filled in after the scan by `BookDetailsManager` ([`book-and-comic-metadata.md`](book-and-comic-metadata.md)), not by the film and show lookup, which `LooksUpMetadataOnline` keeps away from books.
 
 Books whose files vanish go to the Media Trash like videos. A purge keeps reading places, history and bookmarks in `PreservedUserMediaData.ReadingJson`, and a book that returns gets them back.

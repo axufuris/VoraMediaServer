@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Vora.Application.Artwork.Drawn;
 using Vora.Application.Books;
 using Vora.Application.Books.Details;
 using Vora.Application.Books.Scanning;
@@ -201,7 +202,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
                     Format = b.Format,
                     Title = b.Title,
                     Narrators = b.Narrators,
-                    CoverUrl = b.PosterUrl,
+                    CoverUrl = b.PosterUrl ?? DrawnCoverAddress.For(b.Id, b.Title),
                     LengthSeconds = b.LengthSeconds ?? 0,
                     IsAbridged = b.IsAbridged,
                     Progress = context.UserReadingStates.Where(s => s.ProfileId == profileId && s.MediaItemId == b.Id).Select(s => s.Progress).FirstOrDefault(),
@@ -218,7 +219,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
     {
         var rows = await OnePerWork(OfFormat(InLibrary(Openable(access), libraryId), format))
             .Where(b => b.SeriesId != null && (favoritesOf == null || context.ProfileFavorites.Any(f => f.ProfileId == favoritesOf && f.BookSeriesId == b.SeriesId)))
-            .Select(b => new { b.SeriesId, Name = b.Series == null ? string.Empty : b.Series.Name, b.SeriesPosition, b.Title, b.PosterUrl, b.Authors })
+            .Select(b => new { b.Id, b.SeriesId, Name = b.Series == null ? string.Empty : b.Series.Name, b.SeriesPosition, b.Title, b.PosterUrl, b.Authors })
             .ToListAsync(cancellationToken);
 
         return rows
@@ -230,7 +231,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
                 {
                     Id = g.Key ?? Guid.Empty,
                     Name = first[0].Name,
-                    CoverUrl = first.Select(r => r.PosterUrl).FirstOrDefault(c => c != null),
+                    CoverUrl = first.Select(r => r.PosterUrl).FirstOrDefault(c => c != null) ?? DrawnCoverAddress.For(first[0].Id, first[0].Title),
                     Authors = first[0].Authors,
                     Books = first.Count
                 };
@@ -297,7 +298,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
             {
                 Id = r.Book.Id,
                 Title = r.Book.Title,
-                CoverUrl = r.Book.PosterUrl,
+                CoverUrl = r.Book.PosterUrl ?? DrawnCoverAddress.For(r.Book.Id, r.Book.Title),
                 Authors = r.Book.Authors,
                 Narrators = r.Book.Narrators,
                 ChapterTitle = context.MediaChapters
@@ -327,7 +328,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
             {
                 Id = r.Book.Id,
                 Title = r.Book.Title,
-                CoverUrl = r.Book.PosterUrl,
+                CoverUrl = r.Book.PosterUrl ?? DrawnCoverAddress.For(r.Book.Id, r.Book.Title),
                 Authors = r.Book.Authors,
                 SeriesName = r.Book.Series == null ? null : r.Book.Series.Name,
                 SeriesPosition = r.Book.SeriesPosition,
@@ -410,7 +411,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
                     Format = r.Book.Format,
                     Title = r.Book.Title,
                     Authors = r.Book.Authors,
-                    CoverUrl = r.Book.PosterUrl,
+                    CoverUrl = r.Book.PosterUrl ?? DrawnCoverAddress.For(r.Book.Id, r.Book.Title),
                     StartedAt = r.Entry.StartedAt,
                     LastListenedAt = r.Entry.LastReadAt,
                     FinishedAt = r.Entry.FinishedAt,
@@ -464,7 +465,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
         Format = b.Format,
         Title = b.Title,
         Subtitle = b.Subtitle,
-        CoverUrl = b.PosterUrl,
+        CoverUrl = b.PosterUrl ?? DrawnCoverAddress.For(b.Id, b.Title),
         Authors = b.Authors,
         Narrators = b.Narrators,
         SeriesId = b.SeriesId,

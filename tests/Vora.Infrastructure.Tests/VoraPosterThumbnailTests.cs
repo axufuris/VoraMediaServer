@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.PixelFormats;
+using Vora.Application.Artwork.Drawn;
 using Vora.Application.Artwork;
 using Vora.Application.Net;
 using Vora.Application.Settings;
@@ -28,7 +29,7 @@ public sealed class VoraPosterThumbnailTests : IDisposable
             Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "server") }),
             NullLogger<ArtworkThumbnailService>.Instance,
             Substitute.For<ILocalArtworkLocator>(),
-            _posters);
+            _posters, Substitute.For<IDrawnCovers>());
     }
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
