@@ -4,6 +4,7 @@ using Vora.Application.Libraries;
 using Vora.Application.Posters;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
+using Vora.Plugins;
 
 namespace Vora.Infrastructure.Persistence.Repositories;
 
@@ -90,8 +91,9 @@ public class LibraryRepository : ILibraryRepository
         if (library == null) return;
 
         var validFolders = library.FolderPaths ?? new List<string>();
+        bool Belongs(string path) => validFolders.Any(f => path.StartsWith(f, StringComparison.OrdinalIgnoreCase)) && !LibraryFileFilter.IsInExcludedFolder(path, library.ExcludeFilters);
 
-        await CleanUpOrphanedExtrasAsync(libraryId, validFolders);
+        await CleanUpOrphanedExtrasAsync(libraryId, Belongs);
 
         var allParts = await _context.MediaParts
             .Where(p => p.MediaItem != null && p.MediaItem.LibraryId == libraryId)
@@ -99,7 +101,7 @@ public class LibraryRepository : ILibraryRepository
             .ToListAsync();
 
         var orphanedPartIds = allParts
-            .Where(p => !validFolders.Any(f => p.FilePath.StartsWith(f, StringComparison.OrdinalIgnoreCase)))
+            .Where(p => !Belongs(p.FilePath))
             .Select(p => p.Id)
             .ToList();
 
@@ -120,6 +122,7 @@ public class LibraryRepository : ILibraryRepository
         var episodesToDelete = directItemsToDelete.Where(i => i.Type == "Episode").Select(i => i.Id).ToList();
         var moviesToDelete = directItemsToDelete.Where(i => i.Type == "Movie").Select(i => i.Id).ToList();
         var tracksToDelete = directItemsToDelete.Where(i => i.Type == "Track").Select(i => i.Id).ToList();
+        var othersToDelete = directItemsToDelete.Where(i => i.Type is not ("Episode" or "Movie" or "Track")).Select(i => i.Id).ToList();
 
         var urlsToSweep = directItemsToDelete.Select(i => i.PosterUrl).Concat(directItemsToDelete.Select(i => i.BackgroundUrl)).ToList();
 
@@ -186,10 +189,11 @@ public class LibraryRepository : ILibraryRepository
 
         await _context.MediaParts.Where(p => orphanedPartIds.Contains(p.Id)).ExecuteDeleteAsync();
 
-        if (episodesToDelete.Any() || moviesToDelete.Any() || tracksToDelete.Any())
+        if (directItemsToDelete.Count > 0)
         {
-            var directIds = episodesToDelete.Concat(moviesToDelete).Concat(tracksToDelete).ToList();
+            var directIds = episodesToDelete.Concat(moviesToDelete).Concat(tracksToDelete).Concat(othersToDelete).ToList();
             await _context.MediaItems.Where(m => directIds.Contains(m.Id)).ExecuteDeleteAsync();
+            await _context.ComicSeries.Where(s => s.LibraryId == libraryId && !_context.ComicIssues.Any(i => i.ComicSeriesId == s.Id)).ExecuteDeleteAsync();
         }
 
         if (seasonsToDelete.Any())
@@ -213,7 +217,7 @@ public class LibraryRepository : ILibraryRepository
         }
     }
 
-    private async Task CleanUpOrphanedExtrasAsync(Guid libraryId, List<string> validFolders)
+    private async Task CleanUpOrphanedExtrasAsync(Guid libraryId, Func<string, bool> belongs)
     {
         var extraParts = await _context.MediaParts
             .Where(p => p.MediaExtra != null && p.MediaExtra.MediaItem.LibraryId == libraryId)
@@ -221,7 +225,7 @@ public class LibraryRepository : ILibraryRepository
             .ToListAsync();
 
         var orphanedPartIds = extraParts
-            .Where(p => !validFolders.Any(f => p.FilePath.StartsWith(f, StringComparison.OrdinalIgnoreCase)))
+            .Where(p => !belongs(p.FilePath))
             .Select(p => p.Id)
             .ToList();
 

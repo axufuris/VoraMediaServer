@@ -23,11 +23,18 @@ public static class AudiobookPathNames
 
     public static BookPathDetails Read(AudiobookUnit unit, bool standsAlone, string? customPattern = null)
     {
-        var path = RelativePath(unit, standsAlone);
-        var names = string.Concat(path, "/", Path.GetFileName(unit.Files[0]));
-        var asin = BookIdentifiers.AsinIn(names);
+        return ReadCustom(unit, standsAlone, customPattern)
+            ?? Read(unit, standsAlone, BuiltIn)
+            ?? new BookPathDetails(null, Path.GetFileNameWithoutExtension(unit.Files[0]), null, null, null, null, AsinOf(unit, standsAlone), null);
+    }
 
-        var patterns = string.IsNullOrWhiteSpace(customPattern) ? BuiltIn : [Compile(customPattern.Trim()), .. BuiltIn];
+    public static BookPathDetails? ReadCustom(AudiobookUnit unit, bool standsAlone, string? customPattern) =>
+        string.IsNullOrWhiteSpace(customPattern) ? null : Read(unit, standsAlone, [Compile(customPattern.Trim())]);
+
+    private static BookPathDetails? Read(AudiobookUnit unit, bool standsAlone, IReadOnlyList<Regex> patterns)
+    {
+        var path = RelativePath(unit, standsAlone);
+        var asin = AsinOf(unit, standsAlone);
         foreach (var pattern in patterns)
         {
             var match = Match(pattern, path);
@@ -44,8 +51,11 @@ public static class AudiobookPathNames
                 BookIdentifiers.Isbn13(Group(match, "Isbn")));
         }
 
-        return new BookPathDetails(null, Path.GetFileNameWithoutExtension(unit.Files[0]), null, null, null, null, asin, null);
+        return null;
     }
+
+    private static string? AsinOf(AudiobookUnit unit, bool standsAlone) =>
+        BookIdentifiers.AsinIn(string.Concat(RelativePath(unit, standsAlone), "/", Path.GetFileName(unit.Files[0])));
 
     private static string RelativePath(AudiobookUnit unit, bool standsAlone)
     {

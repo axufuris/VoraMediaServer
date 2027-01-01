@@ -16,6 +16,7 @@ public class MediaLibraryVM
     public bool IsBeingWatched { get; set; }
     public int MinimumCollectionSize { get; set; }
     public string? DefaultAgeRating { get; set; }
+    public bool HideProtectedBooks { get; set; }
 
     public string MetadataProviderId { get; set; } = string.Empty;
     public bool FindExtras { get; set; }
@@ -71,6 +72,7 @@ public class MediaLibraryVM
             FindMarkersOnPlayback = l.FindMarkersOnPlayback,
             MinimumCollectionSize = l.MinimumCollectionSize,
             DefaultAgeRating = l.DefaultAgeRating,
+            HideProtectedBooks = l.HideProtectedBooks,
             ThirdPartyRating1ProviderId = l.ThirdPartyRating1ProviderId,
             ThirdPartyRating2ProviderId = l.ThirdPartyRating2ProviderId,
             ArtworkProviderId = l.ArtworkProviderId,

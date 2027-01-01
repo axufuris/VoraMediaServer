@@ -5,6 +5,7 @@ using Microsoft.Extensions.Caching.Memory;
 using System.IO.Compression;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Vora.Domain.Entities.Media;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
@@ -834,5 +835,58 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         Assert.Equal(2, (await DetailsOfAsync(issue.Id)).People.Count);
         Assert.False(await LookUpAsync(catalog));
         Assert.Equal("Now in the file, at last.", (await IssuesAsync())[0].Overview);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_librarys_own_pattern_names_its_comics()
+    {
+        await SeedAsync();
+        Add("Harbor Watch/2016 no 007.cbz");
+        await using (var db = database.NewContext())
+        {
+            await db.MediaLibraries.Where(l => l.Id == _libraryId).ExecuteUpdateAsync(set => set.SetProperty(l => l.ScannerRegex, @"^(?<Series>[^/]+)/(?<Year>\d{4}) no (?<Issue>\d+)$"), Token);
+        }
+
+        await ScanAsync();
+
+        (await IssuesAsync()).Single().Title.Should().Be("Harbor Watch #7");
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_series_is_unmatched_until_every_run_has_a_match()
+    {
+        await SeedAsync();
+        AddIssue(1);
+        AddIssue(1, volume: 2, year: 2020);
+        await ScanAsync();
+        var runs = (await IssuesAsync()).Select(i => i.ComicRunId).Distinct().ToList();
+        runs.Should().HaveCount(2);
+        Task<int> UnmatchedAsync() => UseAsync(async (comics, _) =>
+            (await comics.ListSeriesAsync(new ComicSeriesQuery { LibraryId = _libraryId, UnmatchedOnly = true }, _profileId, MediaAccessFilter.Everything, Token)).Total);
+
+        foreach (var run in runs)
+        {
+            (await UnmatchedAsync()).Should().Be(1);
+            await using var db = database.NewContext();
+            db.CatalogLinks.Add(new CatalogLink { ComicRunId = run, ProviderId = "one", ExternalId = run.ToString("N") });
+            await db.SaveChangesAsync(Token);
+        }
+
+        (await UnmatchedAsync()).Should().Be(0);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Taking_a_folder_off_a_library_takes_its_comics_and_empty_series_with_it()
+    {
+        await SeedAsync();
+        AddIssue(1);
+        await ScanAsync();
+        await using var db = database.NewContext();
+        await db.MediaLibraries.Where(l => l.Id == _libraryId).ExecuteUpdateAsync(set => set.SetProperty(l => l.FolderPaths, new List<string> { Path.Combine(_root, "elsewhere") }), Token);
+
+        await new LibraryRepository(db, Substitute.For<IOverlaySweepService>()).CleanUpOrphanedMediaAsync(_libraryId);
+
+        (await IssuesAsync()).Should().BeEmpty();
+        (await db.ComicSeries.AnyAsync(s => s.LibraryId == _libraryId, Token)).Should().BeFalse();
     }
 }
