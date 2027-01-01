@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ReadingState } from '../api/Books/bookService';
 import type { ComicReadingState } from '../api/Comics/comicService';
-import { afterAudiobookPlace, afterComicPlace, afterEbookPlace, afterFinished, afterUnfinished, afterVideoPlace } from './readingRules';
+import { afterAudiobookPlace, afterComicPlace, afterEbookPlace, afterFinished, afterStartOver, afterUnfinished, afterVideoPlace } from './readingRules';
 
 const NOW = '2027-01-01T12:00:00Z';
 const book: ReadingState = { bookId: 'b', positionSeconds: 0, progress: 0, isFinished: false, timesFinished: 0 };
@@ -21,7 +21,8 @@ describe('the places saved without the server', () => {
     it('keeps a finished e-book finished until it is really read again', () => {
         const done = afterFinished(book, NOW);
         expect(afterEbookPlace(done, { locator: '{}', progress: 0.01 }, NOW)).toBeNull();
-        expect(afterEbookPlace(done, { locator: '{}', progress: 0.1 }, NOW)).toMatchObject({ isFinished: false, timesFinished: 1, startedAt: NOW });
+        expect(afterEbookPlace({ ...done, startedAt: '2026-12-01T12:00:00Z' }, { locator: '{}', progress: 0.1 }, NOW))
+            .toMatchObject({ isFinished: false, timesFinished: 1, startedAt: '2026-12-01T12:00:00Z' });
     });
 
     it('finishes an audiobook half a minute before its end', () => {
@@ -37,9 +38,17 @@ describe('the places saved without the server', () => {
         expect(done && afterComicPlace(done, 20, 3, NOW)).toMatchObject({ isFinished: false, pageIndex: 3 });
     });
 
+    it('keeps the place in a book through finished and unfinished, and puts a comic back on its first page', () => {
+        const reading = { ...book, progress: 0.5, positionSeconds: 400, locator: '{}' };
+        const done = afterFinished(reading, NOW);
+        expect(done).toMatchObject({ isFinished: true, timesFinished: 1, progress: 0.5, positionSeconds: 400, locator: '{}' });
+        expect(afterUnfinished(done)).toMatchObject({ isFinished: false, finishedAt: null, progress: 0.5, positionSeconds: 400, locator: '{}' });
+        expect(afterUnfinished(afterFinished({ ...comic, pageIndex: 9, progress: 0.5 }, NOW))).toMatchObject({ isFinished: false, progress: 0, pageIndex: 0 });
+    });
+
     it('starts over from nothing', () => {
-        expect(afterUnfinished({ ...book, progress: 0.5, positionSeconds: 400, locator: '{}' })).toMatchObject({ progress: 0, positionSeconds: 0, locator: null });
-        expect(afterUnfinished({ ...comic, pageIndex: 9, progress: 0.5 })).toMatchObject({ progress: 0, pageIndex: 0 });
+        expect(afterStartOver({ ...book, progress: 0.5, positionSeconds: 400, locator: '{}' })).toMatchObject({ progress: 0, positionSeconds: 0, locator: null });
+        expect(afterStartOver({ ...comic, pageIndex: 9, progress: 0.5 })).toMatchObject({ progress: 0, pageIndex: 0 });
     });
 
     it('keeps the place in a video as the server does', () => {

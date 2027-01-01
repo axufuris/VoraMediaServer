@@ -12,7 +12,7 @@ import { findDownload, getDownloads, openDownloads } from './downloadManager';
 import { isDownloadServer, offlineProfileId, readSaved, writeSaved } from './offlineMode';
 import { changeNoted, noteProgress, type ProgressNote } from './progressList';
 import { answerVideo, answerVideoPlayer } from './videoAnswers';
-import { afterAudiobookPlace, afterComicPlace, afterEbookPlace, afterEpisodePlace, afterFinished, afterUnfinished } from './readingRules';
+import { afterAudiobookPlace, afterComicPlace, afterEbookPlace, afterEpisodePlace, afterFinished, afterStartOver, afterUnfinished } from './readingRules';
 
 const LOCAL = 'local-';
 const YEAR_MS = 365 * 24 * 60 * 60_000;
@@ -49,8 +49,8 @@ async function saveBookPlace(asked: AskedTitle): Promise<Answer> {
 async function startOver(asked: AskedTitle): Promise<Answer> {
     const { state, info } = asked.title;
     if (!state) return notHere();
-    const answer = await note(asked, { action: 'Unfinished' }, afterUnfinished(state));
-    if (info.type === 'Audiobook') await note(asked, { action: 'Place', positionSeconds: 0 }, afterUnfinished(state));
+    const answer = await note(asked, { action: 'Unfinished' }, afterStartOver(state));
+    if (info.type === 'Audiobook') await note(asked, { action: 'Place', positionSeconds: 0 }, afterStartOver(state));
     return answer;
 }
 

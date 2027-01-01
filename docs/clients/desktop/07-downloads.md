@@ -51,6 +51,9 @@ as *Waiting for the server* until the server reports a progress, and is asked fo
 `DownloadReady` comes, which also comes for a copy that failed. `savedPart` (`videoDownload.ts`)
 keeps one version in the saved details, with the tracks the saved file really has.
 
+A book, audiobook or comic never gets a progress while the server prepares it. It is shown as
+*Preparing on your server…* without a percentage, never as *Waiting for the server*.
+
 **Keep the next 3 episodes** (`kept-shows.json`, `nextEpisodes.ts`): after an episode is
 finished online and after each check, `keepNextEpisodes` saves the next unwatched ones from where
 the show's Play button would start, and removes the watched ones it saved itself (`keptFor`), five
