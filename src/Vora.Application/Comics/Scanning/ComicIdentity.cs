@@ -31,11 +31,21 @@ public static partial class ComicIdentities
     private const decimal WidestRange = 100;
     private const decimal LargestSortNumber = 99_999_999;
 
-    public static ComicIdentity Resolve(string relativePath, ComicInfo? info)
+    public static ComicIdentity Resolve(string relativePath, ComicInfo? info) => Resolve(relativePath, info, ComicPageNames.Silent, ComicVolumesOnDisk.None);
+
+    public static ComicIdentity Resolve(string relativePath, ComicInfo? info, ComicPageNames inside, ComicVolumesOnDisk volumes)
+    {
+        var named = ResolveByName(relativePath, info, inside.IsAnnual);
+        if (info?.Volume != null || named.RunNumber == null || inside.Volume is not { } volume || volume.SeriesKey != named.SeriesKey || volume.Number == named.RunNumber) return named;
+        return volumes.Has(named.SeriesKey, volume.Number, out var started) ? named with { RunNumber = volume.Number, RunYear = started } : named;
+    }
+
+    private static ComicIdentity ResolveByName(string relativePath, ComicInfo? info, bool isAnnualInside)
     {
         var name = ComicFileNames.Read(relativePath) ?? new ComicFileName { Series = Path.GetFileNameWithoutExtension(relativePath) };
         var number = Number(info?.Number) ?? Number(name.Issue);
         var kind = KindOf(name, info, number, relativePath);
+        if (kind == ComicIssueKind.Issue && isAnnualInside && info?.Number == null) kind = ComicIssueKind.Annual;
         var volumeInFile = info?.Volume is { } tagged ? tagged >= FirstYear ? null : tagged : name.Volume;
         var volumeIsItsOwn = VolumeIsItsOwn(kind, number, info, name, relativePath);
 
