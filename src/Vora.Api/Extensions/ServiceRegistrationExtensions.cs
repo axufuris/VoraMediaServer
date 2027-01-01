@@ -1032,12 +1032,13 @@ public static class ServiceRegistrationExtensions
             Vora.Plugins.Providers.Wiktionary.WiktionaryDictionaryProvider.HttpClientName,
         })
         {
-            services.AddHttpClient(catalogue, client =>
+            var catalogueClient = services.AddHttpClient(catalogue, client =>
             {
                 client.Timeout = TimeSpan.FromSeconds(30);
                 client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", $"Vora/{ServerVersion.Read(typeof(WorkerHub).Assembly).Version}");
                 client.DefaultRequestHeaders.Add("Accept", "application/json");
             });
+            if (catalogue == Vora.Plugins.Providers.Wiktionary.WiktionaryDictionaryProvider.HttpClientName) catalogueClient.RemoveAllLoggers();
         }
         services.AddHttpClient(Vora.Plugins.Providers.RequestServers.ReadingRequestProviderBase.HttpClientName, client =>
         {

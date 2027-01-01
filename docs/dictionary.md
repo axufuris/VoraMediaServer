@@ -14,7 +14,7 @@ Looking a word up while reading. Apple TV and Roku have no dictionary of their o
 - **Show the credit** with the meanings, linked to `creditUrl`, and link `url` for the whole article. Wiktionary's licence (CC BY-SA 4.0) asks for both.
 - `DictionaryWords` cleans the selection: quotes and punctuation around it, soft hyphens, curly apostrophes.
 - `DictionaryCache` keeps the last 2,000 answers for a day, also the words nobody knows.
-- The words people look up are never logged or stored.
+- The words people look up are never logged or stored. A word is part of the address asked for, so the `Wiktionary` HTTP client has no loggers.
 
 ## Wiktionary
 
