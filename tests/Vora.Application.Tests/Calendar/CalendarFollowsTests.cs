@@ -22,6 +22,8 @@ public class CalendarFollowsTests
         Wants();
         _follows.GetShowsBeingWatchedAsync(default, [], default).ReturnsForAnyArgs(new HashSet<Guid>());
         _follows.GetComicSeriesAsync(default, [], MediaAccessFilter.Everything, Token).ReturnsForAnyArgs([]);
+        _follows.GetBookSeriesAsync(default, MediaAccessFilter.Everything, Token).ReturnsForAnyArgs([]);
+        _follows.GetFavoritePeopleAsync(default, Token).ReturnsForAnyArgs([]);
         _library.GetShelfAsync(MediaAccessFilter.Everything, Token).ReturnsForAnyArgs([]);
         _reading.GetSeriesBeingReadAsync(default, Token).ReturnsForAnyArgs([]);
     }
@@ -87,6 +89,39 @@ public class CalendarFollowsTests
         (book.IsFollowed, book.IsWatchlisted).Should().Be((followed, false));
     }
 
+    [Theory]
+    [InlineData("Harbour Tales", "Ada Example", true, true)]
+    [InlineData("Harbour Tales", "Ada Example", false, true)]
+    [InlineData("Harbour Tales", "Somebody Else", true, false)]
+    [InlineData("Lamps", "Ada Example", true, false)]
+    public async Task A_book_names_its_series_on_the_shelf_and_is_followed_when_that_is_a_favorite(string name, string author, bool isFavorite, bool found)
+    {
+        var series = new BookSeriesOnShelf(Guid.NewGuid(), name, author, isFavorite);
+        _follows.GetBookSeriesAsync(default, MediaAccessFilter.Everything, Token).ReturnsForAnyArgs([series]);
+
+        var book = await MarkAsync(Book());
+
+        (book.BookSeriesId, book.IsFollowed).Should().Be((found ? series.Id : (Guid?)null, found && isFavorite));
+    }
+
+    [Theory]
+    [InlineData("Ada Example", true)]
+    [InlineData("Somebody Else", false)]
+    public async Task A_book_by_a_favorite_author_is_followed(string person, bool followed)
+    {
+        _follows.GetFavoritePeopleAsync(default, Token).ReturnsForAnyArgs([person]);
+
+        (await MarkAsync(Book())).Should().BeEquivalentTo(new { IsFollowed = followed, BookSeriesId = (Guid?)null });
+    }
+
+    [Fact]
+    public async Task An_issue_of_a_favorite_comic_series_is_followed()
+    {
+        _follows.GetComicSeriesAsync(default, [], MediaAccessFilter.Everything, Token).ReturnsForAnyArgs([new ComicSeriesOnShelf(Guid.NewGuid(), "9001", false, true)]);
+
+        (await MarkAsync(new CalendarEventDto { ExternalId = "9001", MediaType = "Comic" })).IsFollowed.Should().BeTrue();
+    }
+
     [Fact]
     public async Task A_book_on_the_shelf_opens_only_in_the_same_format()
     {
@@ -100,7 +135,7 @@ public class CalendarFollowsTests
     [Fact]
     public async Task An_issue_of_a_wanted_comic_series_is_followed()
     {
-        var series = new ComicSeriesOnShelf(Guid.NewGuid(), "9001", false);
+        var series = new ComicSeriesOnShelf(Guid.NewGuid(), "9001", false, false);
         _follows.GetComicSeriesAsync(default, [], MediaAccessFilter.Everything, Token).ReturnsForAnyArgs([series]);
         _follows.GetWatchlistAsync(default, Token).ReturnsForAnyArgs([
             new UserWatchlistItem { Type = "Comic", Title = "Harbor Watch", MediaItemId = series.Id },
@@ -116,7 +151,7 @@ public class CalendarFollowsTests
     [Fact]
     public async Task An_issue_of_a_comic_series_being_read_is_followed()
     {
-        var series = new ComicSeriesOnShelf(Guid.NewGuid(), "9001", true);
+        var series = new ComicSeriesOnShelf(Guid.NewGuid(), "9001", true, false);
         _follows.GetComicSeriesAsync(default, [], MediaAccessFilter.Everything, Token).ReturnsForAnyArgs([series]);
 
         (await MarkAsync(new CalendarEventDto { ExternalId = "9001", MediaType = "Comic" })).Should().BeEquivalentTo(new { LibraryItemId = (Guid?)series.Id, IsFollowed = true, IsInLibrary = false });

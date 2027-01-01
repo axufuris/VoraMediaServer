@@ -18,7 +18,7 @@ A book is asked for by title. A comic is asked for by *run*: one Comic Vine volu
 
 ## What a profile follows on the calendar
 
-`GET /api/calendar` sends `isFollowed` on every entry, for *Only what I follow*. `CalendarFollows` sets it for the asking profile: a title on its own watchlist (`isWatchlisted` on a film or episode is anyone's), a show it has watched some of, a book of a series it has started (the series as Chaptarr names it, with a shared author), or an issue of a comic series it has started or wants (by Comic Vine id). It also links a coming book to the copy on the shelf in the same format, and sets a book's and a comic issue's `isWatchlisted` for this profile alone.
+`GET /api/calendar` sends `isFollowed` on every entry, for *Only what I follow*. `CalendarFollows` sets it for the asking profile: a title on its own watchlist (`isWatchlisted` on a film or episode is anyone's), a show it has watched some of, a book of a series it has started or marked as a favorite (the series as Chaptarr names it, with a shared author) or by a favorite author, or an issue of a comic series it has started, wants or marked (by Comic Vine id). `bookSeriesId` is the book's series when the library has it, so an entry can offer *Add series to favorites*; for a comic that is `libraryItemId`. A series the library doesn't have can't be a favorite. It also links a coming book to the copy on the shelf in the same format, and sets a book's and a comic issue's `isWatchlisted` for this profile alone.
 
 ## The pieces
 
