@@ -6,7 +6,8 @@ export const announceSavedComic = (state: ComicReadingState): void => {
     window.dispatchEvent(new CustomEvent<ComicReadingState>(SAVED, { detail: state }));
 };
 
-export const onSavedComic = (listener: () => void): (() => void) => {
-    window.addEventListener(SAVED, listener);
-    return () => window.removeEventListener(SAVED, listener);
+export const onSavedComic = (listener: (state: ComicReadingState) => void): (() => void) => {
+    const onSaved = (event: Event) => { if (event instanceof CustomEvent) listener((event as CustomEvent<ComicReadingState>).detail); };
+    window.addEventListener(SAVED, onSaved);
+    return () => window.removeEventListener(SAVED, onSaved);
 };

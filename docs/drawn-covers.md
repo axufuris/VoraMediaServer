@@ -14,6 +14,8 @@ So a cover from the file, a provider or an admin replaces it the moment it is sa
 
 **A new list of books or comics needs the same fallback**, in its last `Select`, where EF runs the call itself. Inside a subquery that SQL has to run, build the address from `DrawnCoverAddress.Prefix`, the id and `Extension`, as `PlaylistRepository` does for the pictures on a playlist's tile; the version is optional.
 
+A cover the spoiler guard hides (`docs/reading-up-next.md`) stays empty: `HideAsync` runs on the finished list, after the fallback.
+
 ## The address
 
 `/api/artwork/vora/drawn/{id}.jpg?v={version}`

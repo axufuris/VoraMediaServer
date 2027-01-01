@@ -15,6 +15,8 @@ namespace Vora.Infrastructure.Persistence.Repositories;
 
 public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IBookRepository
 {
+    private readonly SpoilerGuard spoilers = new(context);
+
     public async Task<BookPageVM> ListAsync(BookListQuery query, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
     {
         var shelf = Openable(access);
@@ -36,7 +38,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
             _ => books
         };
 
-        return new BookPageVM
+        var page = new BookPageVM
         {
             Total = await books.CountAsync(cancellationToken),
             Items = await Sorted(books, query, profileId)
@@ -45,6 +47,8 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
                 .Select(ListItem(profileId))
                 .ToListAsync(cancellationToken)
         };
+        await spoilers.HideAsync(profileId, page.Items, cancellationToken);
+        return page;
     }
 
     public async Task<List<BookListItemVM>> SearchAsync(string text, BookFormat format, Guid? profileId, MediaAccessFilter access, int limit, CancellationToken cancellationToken = default)
@@ -61,14 +65,14 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
                 .Take(limit)
                 .Select(ListItem(profileId))
                 .ToListAsync(cancellationToken);
-            if (numbered.Count > 0) return numbered;
+            if (numbered.Count > 0) return await GuardedAsync(numbered);
         }
 
         var start = LikePattern.StartingWith(text.Trim());
         var phrase = LikePattern.Containing(text.Trim());
         var exactly = LikePattern.Exactly(text.Trim());
         var position = BookSearchTerms.From(text)?.Position;
-        return await Matching(OnePerWork(shelf), text)
+        return await GuardedAsync(await Matching(OnePerWork(shelf), text)
             .OrderBy(b => EF.Functions.ILike(b.Title, exactly) ? 0 : position != null && b.SeriesPosition == position ? 1 : EF.Functions.ILike(b.Title, start) ? 2 : EF.Functions.ILike(b.Title, phrase) ? 3 : 4)
             .ThenBy(b => b.Series == null ? null : b.Series.Name)
             .ThenBy(b => b.SeriesPosition)
@@ -76,7 +80,13 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
             .ThenBy(b => b.Id)
             .Take(limit)
             .Select(ListItem(profileId))
-            .ToListAsync(cancellationToken);
+            .ToListAsync(cancellationToken));
+
+        async Task<List<BookListItemVM>> GuardedAsync(List<BookListItemVM> found)
+        {
+            await spoilers.HideAsync(profileId, found, cancellationToken);
+            return found;
+        }
     }
 
     private static IQueryable<Book> Matching(IQueryable<Book> books, string? text)
@@ -100,8 +110,12 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
         return books;
     }
 
-    public Task<List<BookListItemVM>> GetItemsAsync(IReadOnlyCollection<Guid> bookIds, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
-        Openable(access).Where(b => bookIds.Contains(b.Id)).Select(ListItem(profileId)).ToListAsync(cancellationToken);
+    public async Task<List<BookListItemVM>> GetItemsAsync(IReadOnlyCollection<Guid> bookIds, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var items = await Openable(access).Where(b => bookIds.Contains(b.Id)).Select(ListItem(profileId)).ToListAsync(cancellationToken);
+        await spoilers.HideAsync(profileId, items, cancellationToken);
+        return items;
+    }
 
     public async Task<BookDetailsVM?> GetDetailsAsync(Guid bookId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
     {
@@ -117,7 +131,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
             ? null
             : await context.UserReadingStates.AsNoTracking().FirstOrDefaultAsync(s => s.ProfileId == profileId && s.MediaItemId == bookId, cancellationToken);
 
-        return new BookDetailsVM
+        var details = new BookDetailsVM
         {
             Id = item.Id,
             LibraryId = item.LibraryId,
@@ -194,6 +208,9 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
                 })
                 .ToListAsync(cancellationToken)
         };
+        await spoilers.HideAsync(profileId, [details], cancellationToken);
+        await spoilers.HideAsync(profileId, details.OtherEditions, cancellationToken);
+        return details;
     }
 
     public async Task<List<BookSeriesVM>> ListSeriesAsync(Guid? libraryId, BookFormat? format, MediaAccessFilter access, Guid? favoritesOf = null, CancellationToken cancellationToken = default)

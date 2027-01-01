@@ -7,4 +7,5 @@ public class ClientSettingsVM
     public required PlaybackPreferencesVM Playback { get; set; }
     public required TrackPreferencesVM Tracks { get; set; }
     public required LibrarySortVM LibrarySort { get; set; }
+    public required ReadingPreferencesVM Reading { get; set; }
 }

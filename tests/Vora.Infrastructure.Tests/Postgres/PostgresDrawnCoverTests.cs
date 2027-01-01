@@ -129,4 +129,30 @@ public sealed class PostgresDrawnCoverTests(PostgresDatabase database) : IClassF
 
         (await new MediaRepository(NullLogger<MediaRepository>.Instance, db).GetMissingMediaAsync()).Single(item => item.Id == ebook.Id).PosterUrl.Should().Be(Drawn(ebook));
     }
+
+    [Fact]
+    public async Task A_cover_the_spoiler_guard_hides_is_not_drawn_instead()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, "PostgreSQL is not configured.");
+        await using var db = database.NewContext();
+        var library = new MediaLibrary { Id = Guid.NewGuid(), Name = "Guarded " + _tag, Type = LibraryType.EBook, FolderPaths = ["/guarded"] };
+        var shelf = new BookSeries { Name = "Guarded " + _tag, MatchKey = "guarded " + _tag };
+        var books = Enumerable.Range(1, 3).Select(number => new Book { Id = Guid.NewGuid(), Title = $"Book {number} {_tag}", Format = BookFormat.EBook, Library = library, Series = shelf, SeriesPosition = number }).ToList();
+        var reader = new UserProfile { Id = _reader, Name = "R", SpoilerGuard = true, User = new User { DisplayName = _tag, Email = _tag + "@example.com", PasswordHash = "x" } };
+        db.AddRange(books);
+        db.Add(new UserReadingState { Profile = reader, MediaItem = books[0], Progress = 0.5 });
+        db.Add(new Playlist
+        {
+            Id = _playlist, Name = "P", Profile = reader, MediaType = PlaylistMediaType.Books,
+            Items = [new PlaylistItem { MediaItemId = books[2].Id, Order = 1 }, new PlaylistItem { MediaItemId = books[0].Id, Order = 2 }]
+        });
+        await db.SaveChangesAsync(Token);
+
+        var shown = await new BookRepository(db, Credits).GetItemsAsync(books.ConvertAll(book => book.Id), _reader, MediaAccessFilter.Everything, Token);
+        shown.Where(book => book.HidesSpoilers).Should().NotBeEmpty().And.OnlyContain(book => book.CoverUrl == null);
+        shown.Single(book => book.Id == books[0].Id).CoverUrl.Should().Be(Drawn(books[0]));
+
+        var tile = (await new PlaylistRepository(db).GetPlaylistsAsync(_reader, new PlaylistAccessFilter { ReadingTypes = PlaylistMediaTypes.Reading })).Single();
+        tile.PosterUrls.Should().Equal(Drawn(books[0]));
+    }
 }

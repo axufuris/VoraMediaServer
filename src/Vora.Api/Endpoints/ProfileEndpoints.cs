@@ -241,6 +241,13 @@ public static class ProfileEndpoints
             .Produces<LibrarySortVM>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest);
 
+        group.MapGet("/profiles/me/reading-preferences", GetMyReadingPreferencesAsync)
+            .WithName("GetMyReadingPreferences")
+            .Produces<ReadingPreferencesVM>(StatusCodes.Status200OK);
+        group.MapPut("/profiles/me/reading-preferences", SaveMyReadingPreferencesAsync)
+            .WithName("SaveMyReadingPreferences")
+            .Produces<ReadingPreferencesVM>(StatusCodes.Status200OK);
+
         group.MapGet("/profiles/me/track-preferences", GetMyTrackPreferencesAsync)
             .WithName("GetMyTrackPreferences")
             .Produces<TrackPreferencesVM>(StatusCodes.Status200OK);
@@ -472,6 +479,12 @@ public static class ProfileEndpoints
         var saved = await manager.SavePlaybackPreferencesAsync(profileId.Value, body);
         return Results.Ok(saved);
     }
+
+    private static async Task<IResult> GetMyReadingPreferencesAsync(HttpContext ctx, IUserManager manager) =>
+        ctx.User.GetProfileId() is { } profileId ? Results.Ok(await manager.GetReadingPreferencesAsync(profileId)) : Results.Unauthorized();
+
+    private static async Task<IResult> SaveMyReadingPreferencesAsync(HttpContext ctx, [FromBody] ReadingPreferencesVM body, IUserManager manager) =>
+        ctx.User.GetProfileId() is { } profileId ? Results.Ok(await manager.SaveReadingPreferencesAsync(profileId, body)) : Results.Unauthorized();
 
     private static async Task<IResult> GetMyLibrarySortAsync(HttpContext ctx, IUserManager manager)
     {

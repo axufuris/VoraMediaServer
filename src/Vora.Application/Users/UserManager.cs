@@ -47,6 +47,8 @@ public interface IUserManager
     Task<PlaybackPreferencesVM> GetPlaybackPreferencesAsync(Guid profileId);
     Task<PlaybackPreferencesVM> SavePlaybackPreferencesAsync(Guid profileId, PlaybackPreferencesVM prefs);
 
+    Task<ReadingPreferencesVM> GetReadingPreferencesAsync(Guid profileId);
+    Task<ReadingPreferencesVM> SaveReadingPreferencesAsync(Guid profileId, ReadingPreferencesVM prefs);
     Task<LibrarySortVM> GetLibrarySortAsync(Guid profileId);
     Task<LibrarySortVM> SaveLibrarySortAsync(Guid profileId, LibrarySortVM sort);
 }
@@ -472,6 +474,22 @@ public class UserManager(
         profile.Apply(profile.PlaybackOf().Updated(prefs));
         await repository.UpdateProfileAsync(profile);
         return profile.PlaybackOf().ToViewModel();
+    }
+
+    public async Task<ReadingPreferencesVM> GetReadingPreferencesAsync(Guid profileId)
+    {
+        var profile = await repository.GetProfileByIdAsync(profileId)
+            ?? throw new InvalidOperationException("Profile not found.");
+        return profile.ReadingOf().ToViewModel();
+    }
+
+    public async Task<ReadingPreferencesVM> SaveReadingPreferencesAsync(Guid profileId, ReadingPreferencesVM prefs)
+    {
+        var profile = await repository.GetProfileByIdAsync(profileId)
+            ?? throw new InvalidOperationException("Profile not found.");
+        profile.Apply(profile.ReadingOf().Updated(prefs));
+        await repository.UpdateProfileAsync(profile);
+        return profile.ReadingOf().ToViewModel();
     }
 
     public async Task<LibrarySortVM> GetLibrarySortAsync(Guid profileId)

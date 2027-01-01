@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Vora.Application.Books;
 using Vora.Application.Books.Import;
 using Vora.Application.Discovery;
 using Vora.Application.Discovery.Requests;
@@ -27,6 +28,7 @@ public sealed class ReadingDiscoveryTests
     private readonly IDiscoveryProvider _books = Substitute.For<IDiscoveryProvider>();
     private readonly List<DiscoveryRowConfig> _stored = [];
     private readonly DiscoveryReader _reader = new(Guid.NewGuid());
+    private readonly ISpoilerGuard _spoilers = Substitute.For<ISpoilerGuard>();
     private readonly ReadingDiscovery _reading;
     private readonly DiscoveryManager _manager;
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -45,7 +47,8 @@ public sealed class ReadingDiscoveryTests
         _libraries.GetAllProjectedAsync(Arg.Any<Expression<Func<MediaLibrary, LibraryType>>>()).Returns([LibraryType.Movie, LibraryType.EBook]);
         _shelf.GetShelfAsync(Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns([]);
         _requests.GetOpenRequestsAsync().Returns([]);
-        _reading = new ReadingDiscovery(_own, _shelf, _requests, _libraries, [_films, _books], NullLogger<ReadingDiscovery>.Instance);
+        _spoilers.FindHiddenAsync(Arg.Any<Guid?>(), Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
+        _reading = new ReadingDiscovery(_own, _shelf, _requests, _libraries, _spoilers, [_films, _books], NullLogger<ReadingDiscovery>.Instance);
         _manager = new DiscoveryManager([_films, _books], [], _rows, Substitute.For<IMediaRepository>(), _requests, _reading, NullLogger<DiscoveryManager>.Instance);
     }
 
@@ -74,6 +77,19 @@ public sealed class ReadingDiscoveryTests
             ("EBook", "popular_ebook", "This server"),
             ("EBook", "trending", "Books Online"));
         rows.Should().ContainSingle(row => !row.IsEnabled).Which.Section.Should().Be("Screen");
+    }
+
+    [Fact]
+    public async Task A_popular_book_the_reader_has_not_reached_keeps_its_cover_back()
+    {
+        var (reached, later, profileId) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        _own.GetPopularBooksAsync(BookFormat.EBook, Arg.Any<MediaAccessFilter>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([
+            new ServerTitle(reached, "Harbour", "Ada Example", 2001, "/one.jpg"), new ServerTitle(later, "Lanterns", "Ada Example", 2003, "/two.jpg")]);
+        _spoilers.FindHiddenAsync(profileId, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([later]);
+
+        var row = await _reading.GetRowItemsAsync("popular_ebook", profileId, MediaViewer.Everyone, Token);
+
+        row.Select(title => title.PosterUrl).Should().Equal("/one.jpg", null);
     }
 
     [Fact]

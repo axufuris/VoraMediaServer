@@ -7,7 +7,7 @@ An Audiobook library (`LibraryType.Audiobook`) holds spoken books. It is the fir
 - `Book : MediaItem` is one edition of one title (an audiobook today). Files are ordinary `MediaPart` rows; one of a book's parts may be one of many MP3 files, and all of them together are one timeline.
 - `BookSeries` and `SeriesPosition` (a decimal, so 2.5 works). Authors and narrators are `Actor` rows with a book role, so a person who narrates a book and plays in a film is one person.
 - `UserReadingState` (place, finished, times finished, speed), `ReadingHistory` (one row per listening run) and `BookBookmark`, all per profile. `UserMediaState` is never used for books.
-- `BookNames.WorkKey` (title plus first author) ties the editions of one work together. Finishing one edition marks the others finished.
+- `BookNames.WorkKey` (title plus first author) ties the editions of one work together. Finishing one edition marks the others finished, unless the profile turned that off (`docs/reading-up-next.md`).
 
 ## What a scan adds
 

@@ -158,6 +158,18 @@ describe('useAudiobookPlayback', () => {
         expect(video.pause).not.toHaveBeenCalled();
     });
 
+    it('has ended once the last place is saved, until the listener goes back', async () => {
+        const view = await open();
+        at(view, 1200);
+        Object.defineProperty(video, 'ended', { value: true, configurable: true });
+        fire('ended');
+        await waitFor(() => expect(view.result.current.hasEnded).toBe(true));
+        expect(mocks.saveProgress).toHaveBeenCalledWith('book', 1200, 1, undefined);
+
+        act(() => view.result.current.seekTo(600));
+        expect(view.result.current.hasEnded).toBe(false);
+    });
+
     it('asks for a new stream once when one breaks, then says the book cannot be played', async () => {
         const view = await open();
 
