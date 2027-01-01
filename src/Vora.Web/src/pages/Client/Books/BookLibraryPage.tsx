@@ -16,6 +16,8 @@ import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import MediaGrid from '../../../components/Client/Primitives/MediaGrid';
 import Tabs from '../../../components/Client/Primitives/Tabs';
+import { useBookActions } from '../../../components/Books/useBookActions';
+import { HeroMoreButton } from '../../../components/Client/Primitives/DetailHero';
 import { useFavorites } from '../../../hooks/useFavorites';
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
 import { LIBRARY_TYPE_LABELS } from '../../../utils/libraryTypes';
@@ -67,6 +69,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
     useSignalREvent('LibraryUpdated', useCallback((id: string) => {
         if (id.toLowerCase() === library.id.toLowerCase()) reload();
     }, [library.id, reload]));
+    const { seriesMarks } = useBookActions(serverId, reload);
     useSignalREvent('ReadingStateChanged', reload);
 
     const query: BookQuery = {
@@ -187,6 +190,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
                                 <h2 className="m-0 text-2xl font-semibold" style={{ color: 'var(--vora-text-primary)' }}>{params.get('name') ?? 'Books'}</h2>
                                 <Button type="button" size="xs" onClick={() => chooseTab('books')}>Show all books</Button>
                                 {seriesId && <FavoriteButton kind="series" id={seriesId} serverId={serverId} />}
+                                {seriesId && <HeroMoreButton title={params.get('name') ?? 'Series'} entries={seriesMarks(seriesId, format)} />}
                                 {personId && <FavoriteButton kind="people" id={personId} serverId={serverId} />}
                             </div>
                         )}

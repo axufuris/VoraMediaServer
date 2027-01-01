@@ -14,7 +14,8 @@ import { usePlaybackCapabilities } from '../../../hooks/usePlaybackCapabilities'
 import { useDialog } from '../../../dialogs';
 import MediaCard from '../../../components/Client/Primitives/MediaCard';
 import DetailHero, { HeroChip, HeroCredits, HeroIconButton } from '../../../components/Client/Primitives/DetailHero';
-import RatingBadge, { VoraRatingBadge } from '../../../components/Client/Primitives/RatingBadge';
+import RatingBadge from '../../../components/Client/Primitives/RatingBadge';
+import ViewerRatings from '../../../components/Media/ViewerRatings';
 import TrailerOverlay, { type TrailerSource } from '../../../components/Client/Primitives/TrailerOverlay';
 import { useBackdropTrailer } from '../../../components/Client/Primitives/BackdropTrailer';
 import { useIsPhone } from '../../../hooks/useIsPhone';
@@ -538,13 +539,7 @@ export default function MediaDetailsPage() {
 
     const heroRatings = (
         <>
-            {described.myRating != null && <VoraRatingBadge value={described.myRating} label="Your rating" />}
-            {described.serverAdminRating != null && !isAdmin && (
-                <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>Server admin</span>
-                    <VoraRatingBadge value={described.serverAdminRating} label="Server admin's rating" />
-                </div>
-            )}
+            <ViewerRatings myRating={described.myRating} serverAdminRating={described.serverAdminRating} isAdmin={isAdmin} />
             {described.thirdPartyRating1 != null && <RatingBadge value={described.thirdPartyRating1} name={described.thirdPartyRating1Name} />}
             {described.thirdPartyRating2 != null && <RatingBadge value={described.thirdPartyRating2} name={described.thirdPartyRating2Name} />}
         </>

@@ -392,6 +392,27 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task An_issue_and_its_series_show_the_viewers_own_rating()
+    {
+        await SeedAsync();
+        AddIssue(1);
+        await ScanAsync();
+        var issue = (await IssuesAsync()).Single();
+        await using (var db = database.NewContext())
+        {
+            var ratings = new UserMediaStateRepository(db);
+            await ratings.SetMediaRatingAsync(_profileId, issue.Id, 7m, isAdmin: false);
+            await ratings.SetMediaRatingAsync(_profileId, issue.ComicSeriesId, 8m, isAdmin: false);
+        }
+
+        var shownIssue = await UseAsync((comics, _) => comics.GetIssueAsync(issue.Id, _profileId, _everything, Token));
+        var shownSeries = await UseAsync((comics, _) => comics.GetSeriesAsync(issue.ComicSeriesId, _profileId, _everything, Token));
+
+        (shownIssue?.MyRating, shownIssue?.ServerAdminRating).Should().Be((7m, null));
+        (shownSeries?.MyRating, shownSeries?.ServerAdminRating).Should().Be((8m, null));
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task Details_come_from_the_copy_that_has_them()
     {
         await SeedAsync();

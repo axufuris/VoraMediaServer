@@ -38,6 +38,8 @@ public class BookDetailsVM : BookListItemVM
     public string? Isbn { get; set; }
     public string? Asin { get; set; }
     public string? AgeRating { get; set; }
+    public decimal? MyRating { get; set; }
+    public decimal? ServerAdminRating { get; set; }
     public List<string> Genres { get; set; } = [];
     public decimal? Rating { get; set; }
     public string? RatingSource { get; set; }

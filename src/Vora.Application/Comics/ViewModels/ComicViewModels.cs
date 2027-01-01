@@ -30,6 +30,8 @@ public class ComicSeriesDetailsVM : ComicSeriesListItemVM
 {
     public string? Overview { get; set; }
     public string? AgeRating { get; set; }
+    public decimal? MyRating { get; set; }
+    public decimal? ServerAdminRating { get; set; }
     public ComicDirection Direction { get; set; }
     public List<ComicRunVM> Runs { get; set; } = [];
     public List<ComicPersonVM> People { get; set; } = [];
@@ -99,6 +101,8 @@ public class ComicIssueDetailsVM : ComicIssueListItemVM
     public string? Overview { get; set; }
     public string? Publisher { get; set; }
     public string? AgeRating { get; set; }
+    public decimal? MyRating { get; set; }
+    public decimal? ServerAdminRating { get; set; }
     public ComicDirection Direction { get; set; }
     public List<ComicPersonVM> People { get; set; } = [];
     public List<ComicTopicVM> Topics { get; set; } = [];

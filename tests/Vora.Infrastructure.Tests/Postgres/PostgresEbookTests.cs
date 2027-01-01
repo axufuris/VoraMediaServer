@@ -331,6 +331,58 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_series_is_marked_up_to_a_book_or_whole_in_one_go()
+    {
+        await SeedAsync();
+        foreach (var number in new[] { 1, 2, 3 })
+        {
+            AddEpub($"{Author}/Part {number}.epub", "Part " + number,
+                $"""<meta property="belongs-to-collection" id="c">Harbour Lights {_tag}</meta><meta refines="#c" property="collection-type">series</meta><meta refines="#c" property="group-position">{number}</meta>""");
+        }
+        await ScanAsync();
+        var books = await BooksAsync();
+        var seriesId = books[0].SeriesId ?? throw new InvalidOperationException("The books have no series.");
+        async Task<List<bool>> ReadAsync() => (await UseAsync((shelf, _) => shelf.ListAsync(new BookListQuery { SeriesId = seriesId, Sort = BookSort.Series }, _profileId, _everything, Token))).Items.ConvertAll(b => b.IsFinished);
+        Task<bool> MarkAsync(bool finished, Guid? through, MediaAccessFilter? access = null) =>
+            UseAsync((_, reading) => reading.SetSeriesFinishedAsync(_profileId, seriesId, finished, BookFormat.EBook, through, access ?? _everything, Token));
+
+        (await MarkAsync(true, books[1].Id, new MediaAccessFilter { HasAllLibraryAccess = false })).Should().BeFalse();
+        _notifier.ClearReceivedCalls();
+        (await MarkAsync(true, books[1].Id)).Should().BeTrue();
+
+        (await ReadAsync()).Should().Equal(true, true, false);
+        await _notifier.Received(1).NotifyReadingStateChangedAsync(_profileId, books[1].Id);
+
+        (await MarkAsync(true, null)).Should().BeTrue();
+        (await ReadAsync()).Should().Equal(true, true, true);
+        var first = await UseAsync((_, reading) => reading.GetStateAsync(_profileId, books[0].Id, _everything, Token));
+        first?.TimesFinished.Should().Be(1, "a book already read is left as it was");
+
+        (await MarkAsync(false, null)).Should().BeTrue();
+        (await ReadAsync()).Should().Equal(false, false, false);
+        (await UseAsync((_, reading) => reading.SetSeriesFinishedAsync(_profileId, Guid.NewGuid(), true, null, null, _everything, Token))).Should().BeFalse();
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_book_shows_the_viewers_own_rating_and_the_admins()
+    {
+        await SeedAsync();
+        AddEpub($"{Author}/Salt.epub", "Salt");
+        await ScanAsync();
+        var id = (await BooksAsync()).Single().Id;
+        await using (var db = database.NewContext())
+        {
+            (await new UserMediaStateRepository(db).SetMediaRatingAsync(_profileId, id, 9m, isAdmin: true)).Found.Should().BeTrue();
+        }
+
+        var mine = await UseAsync((shelf, _) => shelf.GetDetailsAsync(id, _profileId, _everything, Token));
+        var theirs = await UseAsync((shelf, _) => shelf.GetDetailsAsync(id, Guid.NewGuid(), _everything, Token));
+
+        (mine?.MyRating, mine?.ServerAdminRating).Should().Be((9m, 9m));
+        (theirs?.MyRating, theirs?.ServerAdminRating).Should().Be((null, 9m));
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task A_moved_file_keeps_its_book_and_a_deleted_one_goes_to_the_trash()
     {
         await SeedAsync();

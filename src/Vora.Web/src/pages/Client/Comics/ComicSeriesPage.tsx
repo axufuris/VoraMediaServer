@@ -18,6 +18,8 @@ import { publisherPath } from '../../../components/Comics/comicPaths';
 import { useComicActions } from '../../../components/Comics/useComicActions';
 import { useComicChanges } from '../../../components/Comics/useComicChanges';
 import HeroFavorite from '../../../components/Favorites/HeroFavorite';
+import HeroRate from '../../../components/Media/HeroRate';
+import ViewerRatings from '../../../components/Media/ViewerRatings';
 import { useDialog } from '../../../dialogs';
 import { renderNavIcon } from '../../../layouts/parts/navIcons';
 import { errorDetail, isMissingOrForbidden } from '../../../utils/apiError';
@@ -104,6 +106,7 @@ function LoadedSeries({ series, collected, serverId, version, onChanged }: OpenS
                     </>
                 }
                 chips={series.ageRating && <HeroChip>{series.ageRating}</HeroChip>}
+                ratings={<ViewerRatings myRating={series.myRating} serverAdminRating={series.serverAdminRating} isAdmin={isAdmin} />}
                 actions={
                     <>
                         {upNext && (
@@ -115,6 +118,7 @@ function LoadedSeries({ series, collected, serverId, version, onChanged }: OpenS
                         <HeroIconButton label={wantedLabel('Comic', isWanted)} active={isWanted} onClick={() => { void toggleWanted(); }}>
                             <BookmarkIcon size={20} filled={isWanted} />
                         </HeroIconButton>
+                        <HeroRate id={series.id} title={series.title} myRating={series.myRating} serverId={serverId} onChanged={onChanged} />
                         <HeroFavorite kind="titles" id={series.id} serverId={serverId} />
                         <HeroMoreButton title={series.title} entries={[...actions.seriesMarks(series), ...adminEntries]} />
                     </>
