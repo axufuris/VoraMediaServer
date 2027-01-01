@@ -31,6 +31,8 @@ public class EnglishPronouncerTests
     [InlineData("NOOOO", "no")]
     [InlineData("1024", "ten twenty four")]
     [InlineData("99%", "ninety nine percent")]
+    [InlineData("St. Monica", "saint Monica")]
+    [InlineData("Mill St", "mill street")]
     public async Task ReadsComicSpellingLikeTheWordItMeans(string written, string meant)
     {
         var sounds = await SoundsOf(written + ".");

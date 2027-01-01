@@ -71,6 +71,7 @@ internal sealed partial class EnglishPronouncer(EnglishWords words, IWordSounder
             else
             {
                 var word = match.Value.Replace('’', '\'').Replace('‘', '\'');
+                if (word is "St." or "St") word = SaintAhead().IsMatch(text, end) ? "saint" : "street";
                 var isUpper = word.Any(char.IsLetter) && !word.Any(char.IsLower);
                 if (isUpper && word.Length > 1 && !isShouting && words.Find(word, WordRole.Any) is { } known)
                 {
@@ -82,6 +83,7 @@ internal sealed partial class EnglishPronouncer(EnglishWords words, IWordSounder
                     IsShouted = isUpper && word.Length > 1 && !isShouting,
                     JoinsPrevious = joins && pieces is [.., { IsMark: false }]
                 });
+                if (word == "street" && match.Value.EndsWith('.') && string.IsNullOrWhiteSpace(text[end..])) pieces.Add(new Piece(end - 1, 1, ".") { IsMark = true, Sounds = "." });
             }
         }
         return pieces;
@@ -155,8 +157,11 @@ internal sealed partial class EnglishPronouncer(EnglishWords words, IWordSounder
         return new PronouncedText(sounds.ToString(), spoken);
     }
 
-    [GeneratedRegex(@"(?<number>[$£€]?\d[\d,]*(?:\.\d+)?(?:%|(?:st|nd|rd|th|['’]?s)\b)?|[$£€]?\.\d+)|(?<word>(?:\p{L}\.){2,}|(?:Mr|Mrs|Ms|Dr|Prof|Jr|Sr|MR|MRS|MS|DR|PROF|JR|SR)\.|\p{L}[\p{L}\p{M}]*(?:['’‘]\p{L}[\p{L}\p{M}]*)*(?:(?<=[sS])['’](?=\s|$)|(?<=[iI][nN])['’])?|&)|(?<mark>\.{3,}|…|--+|[—–]|[!?]+|(?<=\s)-(?=\s)|[.,;:“”""()])")]
+    [GeneratedRegex(@"(?<number>[$£€]?\d[\d,]*(?:\.\d+)?(?:%|(?:st|nd|rd|th|['’]?s)\b)?|[$£€]?\.\d+)|(?<word>(?:\p{L}\.){2,}|(?:St|Mr|Mrs|Ms|Dr|Prof|Jr|Sr|MR|MRS|MS|DR|PROF|JR|SR)\.|\p{L}[\p{L}\p{M}]*(?:['’‘]\p{L}[\p{L}\p{M}]*)*(?:(?<=[sS])['’](?=\s|$)|(?<=[iI][nN])['’])?|&)|(?<mark>\.{3,}|…|--+|[—–]|[!?]+|(?<=\s)-(?=\s)|[.,;:“”""()])")]
     private static partial Regex Pieces();
+
+    [GeneratedRegex(@"\G\s+\p{Lu}")]
+    private static partial Regex SaintAhead();
 
     [GeneratedRegex(@"(\p{L})\1{2,}")]
     private static partial Regex LongRuns();
