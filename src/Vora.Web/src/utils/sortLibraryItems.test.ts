@@ -23,6 +23,11 @@ describe('sortLibraryItems', () => {
         expect(ids(sortLibraryItems(items, 'resolution', 'desc'))).toBe('uhd hd sd none');
     });
 
+    it('places every size the server names', () => {
+        const items = ['360p', '1440p', '480p', '2160p', '540p', '1080p'].map(resolution => item(resolution, { resolution }));
+        expect(ids(sortLibraryItems(items, 'resolution', 'desc'))).toBe('2160p 1440p 1080p 540p 480p 360p');
+    });
+
     it('sorts a show on its newest episode when sorting by date added', () => {
         const items = [
             item('film', { addedAt: '2026-06-01T00:00:00Z' }),

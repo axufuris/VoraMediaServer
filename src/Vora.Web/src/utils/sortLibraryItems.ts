@@ -8,7 +8,7 @@ const collator = new Intl.Collator();
 
 export const compareText = (a: string, b: string): number => collator.compare(a, b);
 
-const RESOLUTION_ORDER = ['8K', '4K', '2160p', '1080p', '720p', '576p', '480p', 'SD'];
+const RESOLUTION_ORDER = ['8K', '4320p', '4K', '2160p', '1440p', '1080p', '720p', '576p', '540p', '480p', 'SD', '360p', '240p'];
 
 function resolutionRank(res: string | undefined): number {
     if (!res) return -1;
