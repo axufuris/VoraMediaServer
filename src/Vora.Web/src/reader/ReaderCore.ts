@@ -129,6 +129,7 @@ export class ReaderCore {
             tapped: tap => this.tapped(tap),
             dragged: () => this.leaveSpoken(),
             swiped: side => void this.turnTowards(side),
+            swipedPastEnd: () => this.reached('end'),
             selected: selection => events.selected?.(selection && { ...selection, locator: this.named(selection.locator) }),
             linkOpened: address => events.linkOpened?.(address),
             chapterFailed: failed => { if (!this.opening) events.chapterFailed?.(failed); },
@@ -324,12 +325,16 @@ export class ReaderCore {
         this.leaveSpoken();
         const turned = await this.engine[direction]();
         if (turned || this.closed) return turned;
-        if (direction === 'next' && this.openedAtEnd) {
+        this.reached(direction === 'next' ? 'end' : 'start');
+        return turned;
+    }
+
+    private reached(side: 'start' | 'end'): void {
+        if (side === 'end' && this.openedAtEnd) {
             this.unsaved = { place: this.openedAtEnd, progress: 1 };
             this.savePlaceNow();
         }
-        this.events.bookEnd?.(direction === 'next' ? 'end' : 'start');
-        return turned;
+        this.events.bookEnd?.(side);
     }
 
     private leaveSpoken(): void {

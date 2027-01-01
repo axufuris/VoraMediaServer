@@ -100,7 +100,8 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
     const toggleFullscreen = useFullscreen(rootRef);
 
     const busy = panel !== null || lookedUp !== null || tips || webLink !== null || failure !== null || !opened;
-    const barsVisible = barsShown || busy;
+    // Hiding a slider while it is dragged would leave it stuck where it was.
+    const barsVisible = barsShown || busy || dragged !== null;
     const canReadAlong = opened?.canReadAlong || narrated;
 
     const showBars = useCallback(() => {
@@ -115,6 +116,13 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
         setBarsShown(shown => !shown);
     }, []);
     useEffect(() => () => window.clearTimeout(hideTimer.current), []);
+
+    const releaseSlider = async () => {
+        if (dragged === null) return;
+        showBars();
+        await coreRef.current?.goToProgress(dragged);
+        setDragged(now => (now === dragged ? null : now));
+    };
 
     const items = notes?.items;
     const placed = useMemo(() => placedNotes(items ?? []), [items]);
@@ -413,8 +421,9 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                             aria-valuetext={[percent, where, position?.chapterTitle].filter(Boolean).join(', ')}
                             disabled={!opened}
                             onChange={event => setDragged(Number(event.target.value) / 1000)}
-                            onPointerUp={() => { if (dragged !== null) void coreRef.current?.goToProgress(dragged); }}
-                            onKeyUp={() => { if (dragged !== null) void coreRef.current?.goToProgress(dragged); }}
+                            onPointerUp={() => void releaseSlider()}
+                            onPointerCancel={() => void releaseSlider()}
+                            onKeyUp={() => void releaseSlider()}
                             className="h-1.5 w-full cursor-pointer accent-[var(--vora-accent-500)]"
                         />
                         {opened?.contents.filter(entry => entry.depth === 0 && entry.start > 0).map((entry, index) => (

@@ -77,6 +77,26 @@ describe('BookReader', () => {
         expect(onRead).toHaveBeenCalled();
     });
 
+    it('keeps the bars while the place slider is dragged', async () => {
+        await openBook();
+        vi.useFakeTimers();
+        try {
+            const slider = screen.getByRole('slider', { name: 'Place in the book' });
+            const bar = slider.closest('footer')!;
+            fireEvent.pointerMove(bar, { pointerType: 'mouse' });
+            fireEvent.change(slider, { target: { value: '500' } });
+            act(() => void vi.advanceTimersByTime(10_000));
+            expect(bar).not.toHaveAttribute('inert');
+
+            await act(async () => void fireEvent.pointerUp(slider));
+            expect(state.engine!.goTo).toHaveBeenCalled();
+            act(() => void vi.advanceTimersByTime(10_000));
+            expect(bar).toHaveAttribute('inert');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('turns pages with the keys, but not while a panel is open', async () => {
         await openBook();
         fireEvent.keyDown(window, { key: 'ArrowRight' });
