@@ -8,6 +8,7 @@ import { findQuote, firstShownQuote, quoteOfElement, quoteOfRange, shortened } f
 import { cleanChapter, parseChapter } from './cleanChapter';
 import type { ReaderEngine, ReaderEngineFactory } from './ReaderEngine';
 import { addReaderFont, FONT_FAMILIES } from './readerFonts';
+import { selectionOn } from './markColors';
 import { fragmentOf, withoutFragment, type Arrival, type ReaderMark, type ReaderSelection, type ReadingLocator } from './readingTypes';
 
 const PAGE_EMS = { narrow: 48, normal: 40, wide: 32 };
@@ -15,6 +16,7 @@ const TWO_PAGES_FROM_EMS = 68;
 const ROOT_TEXT_PX = 16;
 const SETTLE_MS = 150;
 const SELECTION_MS = 200;
+const LONG_PRESS_MS = 500;
 const SCROLL_STEP = 0.9;
 
 type ChapterRead = (href: string, worked: boolean) => void;
@@ -91,7 +93,7 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
     let look = firstLook;
     let navigator: EpubNavigator | undefined;
     let place: ReadingLocator | undefined;
-    let pressed: { x: number; y: number; target: Element | undefined; dismissing: boolean } | undefined;
+    let pressed: { x: number; y: number; target: Element | undefined; dismissing: boolean; at: number; held: boolean } | undefined;
     let selecting = 0;
     let mouseDown = false;
     let toldSelection = '';
@@ -246,7 +248,7 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
         view.document.head.appendChild(linkStyle);
         void addReaderFont(view, look.font).catch(() => undefined);
         view.addEventListener('keydown', event => events.keyPressed(event));
-        view.addEventListener('mousemove', () => events.pointerMoved());
+        view.addEventListener('pointermove', event => { if (event.pointerType === 'mouse') events.pointerMoved(); });
         view.addEventListener('scroll', () => settle(), { passive: true });
         view.addEventListener('click', event => {
             const webLink = (event.target as Element).closest('[data-vora-link]')?.getAttribute('data-vora-link');
@@ -256,8 +258,9 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
             openWebLink(webLink);
         }, true);
         view.document.addEventListener('selectionchange', noteSelection);
-        const released = (): void => {
+        const released = (event: PointerEvent): void => {
             mouseDown = false;
+            if (pressed && event.pointerType !== 'mouse') pressed.held = Date.now() - pressed.at >= LONG_PRESS_MS;
             noteSelection();
         };
         view.addEventListener('pointerup', released, true);
@@ -272,6 +275,8 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
                 y: (box.top + event.clientY * scale - outer.top) / outer.height,
                 target: event.target as Element,
                 dismissing: frames().some(other => viewOf(other)?.getSelection()?.isCollapsed === false),
+                at: Date.now(),
+                held: false,
             };
         }, true);
     };
@@ -285,6 +290,7 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
     frameWatch.observe(page, { childList: true, subtree: true });
 
     const tapped = (): boolean => {
+        if (pressed?.held) return true;
         if (pressed?.dismissing) {
             clearSelection();
             return true;
@@ -331,6 +337,8 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
         textColor: look.colors.text,
         linkColor: look.colors.link,
         visitedColor: look.colors.link,
+        selectionBackgroundColor: selectionOn(look.colors.background).background,
+        selectionTextColor: selectionOn(look.colors.background).text,
         fontFamily: FONT_FAMILIES[look.font],
         fontSize: look.textScale,
         fontWeight: look.bold ? 700 : null,
