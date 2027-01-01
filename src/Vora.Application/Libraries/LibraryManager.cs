@@ -168,7 +168,7 @@ public class LibraryManager : ILibraryManager
         if (type.HoldsBooks())
         {
             if (string.IsNullOrWhiteSpace(requested)) return null;
-            if (AudiobookPathNames.ProblemWith(requested) is { } wrong) throw new ArgumentException(wrong);
+            if ((type == LibraryType.EBook ? EbookPathNames.ProblemWith(requested) : AudiobookPathNames.ProblemWith(requested)) is { } wrong) throw new ArgumentException(wrong);
             return requested.Trim();
         }
         return string.IsNullOrWhiteSpace(requested) ? DefaultScannerRegex(type) : requested;

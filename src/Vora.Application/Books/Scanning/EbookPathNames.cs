@@ -8,6 +8,8 @@ public static partial class EbookPathNames
 {
     private static readonly IReadOnlyList<Regex> BuiltIn = LocalEbookPatterns.Automatic.Select(Compile).ToList();
 
+    public static string? ProblemWith(string? pattern) => BookPathPatterns.ProblemWith(pattern, "Title", "FileTitle");
+
     public static BookPathDetails Read(string root, string filePath, bool sharesFolder, string? customPattern = null)
     {
         var path = Cleaned(Path.GetRelativePath(root, filePath).Replace('\\', '/'));

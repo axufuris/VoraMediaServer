@@ -19,20 +19,7 @@ public static class AudiobookPathNames
     private static readonly IReadOnlyList<Regex> BuiltIn =
         LocalAudiobookPatterns.Automatic.Select(Compile).ToList();
 
-    public static string? ProblemWith(string? pattern)
-    {
-        if (string.IsNullOrWhiteSpace(pattern)) return null;
-        try
-        {
-            return Compile(pattern.Trim()).GetGroupNames().Contains("Title")
-                ? null
-                : "The pattern needs a group named Title, such as (?<Title>.+).";
-        }
-        catch (ArgumentException ex)
-        {
-            return $"The pattern isn't a valid regular expression: {ex.Message}";
-        }
-    }
+    public static string? ProblemWith(string? pattern) => BookPathPatterns.ProblemWith(pattern, "Title");
 
     public static BookPathDetails Read(AudiobookUnit unit, bool standsAlone, string? customPattern = null)
     {

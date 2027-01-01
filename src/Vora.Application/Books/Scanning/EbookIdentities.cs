@@ -43,7 +43,7 @@ public static partial class EbookIdentities
         var key = BookNames.Key(title);
         if (key.Length == 0 && !title.Any(char.IsPunctuation)) return null;
         if (UnknownTitles.Contains(key) || MadeByAProgram().IsMatch(title)) return null;
-        return pathTitle != null && !title.Contains(' ') && key == BookNames.Key(fileStem) && key != BookNames.Key(pathTitle) ? null : title.Trim();
+        return pathTitle != null && FileNameLike().IsMatch(title.Trim()) && key == BookNames.Key(fileStem) && key != BookNames.Key(pathTitle) ? null : title.Trim();
     }
 
     private static string WithoutEdition(string title) =>
@@ -51,6 +51,9 @@ public static partial class EbookIdentities
 
     [GeneratedRegex(@"^microsoft word\b|\.(?:docx?|rtf|html?|indd|qxd|pdf|txt)$", RegexOptions.IgnoreCase)]
     private static partial Regex MadeByAProgram();
+
+    [GeneratedRegex(@"^(?=\S*(?:_|[A-Za-z]\d|\d[A-Za-z]|\d{5}))\S+$|^[a-z][a-z.-]*$")]
+    private static partial Regex FileNameLike();
 
     [GeneratedRegex(@"\s*[\[(](?:kindle edition|e-?book|retail|e-?pub|mobi|azw3|(?:a|an|the)\s[^()\[\]]*\bnovel(?:la)?|a novel(?:la)?)[\])](?:\s*[\[(][^()\[\]]*[\])])*\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex EditionSuffix();

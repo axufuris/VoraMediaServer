@@ -10,6 +10,21 @@ internal static class BookPathPatterns
     public static Regex Compile(string pattern) =>
         new(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeout);
 
+    public static string? ProblemWith(string? pattern, params string[] titleGroups)
+    {
+        if (string.IsNullOrWhiteSpace(pattern)) return null;
+        try
+        {
+            return Compile(pattern.Trim()).GetGroupNames().Intersect(titleGroups).Any()
+                ? null
+                : $"The pattern needs a group named {string.Join(" or ", titleGroups)}, such as (?<Title>.+).";
+        }
+        catch (ArgumentException ex)
+        {
+            return $"The pattern isn't a valid regular expression: {ex.Message}";
+        }
+    }
+
     public static Match? Match(Regex pattern, string path)
     {
         try

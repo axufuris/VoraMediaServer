@@ -213,6 +213,18 @@ public class LibraryManagerTests
         scanned.Should().Contain("Season").And.Contain("Episode");
     }
 
+    [Theory]
+    [InlineData(LibraryType.EBook, "^(?<Author>[^/]+)/(?<FileTitle>[^/]+)$", true)]
+    [InlineData(LibraryType.EBook, "^(?<Author>.+)$", false)]
+    [InlineData(LibraryType.Audiobook, "^(?<Author>[^/]+)/(?<FileTitle>[^/]+)$", false)]
+    public async Task A_book_pattern_has_to_name_the_title(LibraryType type, string pattern, bool accepted)
+    {
+        var create = () => _manager.CreateLibraryAsync(new CreateLibraryRequest { Name = "Books", Type = type, FolderPaths = ["/books"], ScannerRegex = pattern });
+
+        if (accepted) await create.Should().NotThrowAsync();
+        else await create.Should().ThrowAsync<ArgumentException>();
+    }
+
     [Fact]
     public async Task CreateLibraryAsync_keeps_custom_regex_when_supplied()
     {
