@@ -4,7 +4,7 @@ An Ebook library (`LibraryType.EBook`) holds books to read. It shares its tables
 
 ## The data
 
-- One `Book` with `BookFormat.EBook` is one title. Its EPUB, AZW3 and MOBI files are `MediaPart` rows, and `PartNumber` is the order Vora prefers them in: EPUB, AZW3, MOBI, then protected files in the same order.
+- One `Book` with `BookFormat.EBook` is one title. Its EPUB, AZW3, MOBI and PDF files are `MediaPart` rows, and `PartNumber` is the order Vora prefers them in: EPUB, AZW3, MOBI, PDF, then protected files in the same order.
 - `Book.IsProtected` is true when the preferred file is protected, so every file is.
 - `UserReadingState.Locator` is the place, a Readium locator kept as JSON text. `Progress` is 0 to 1. `DeviceName` is the device that saved it last.
 - `BookAnnotation` is a bookmark, highlight or note, for one profile.
