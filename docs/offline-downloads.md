@@ -33,7 +33,7 @@ Covers and backdrops are the title's artwork address, which can be on another si
 
 ## The file address
 
-`GET /api/downloads/file/{token}` is anonymous so the phone's own downloader can fetch it. The token is sealed for 24 hours in the `offline` scope and names one file of one title, never a path. It answers ranges and an `ETag`, so `Range` with `If-Range` continues a broken download, and a changed file starts over.
+`GET /api/downloads/file/{token}` is anonymous, because a download can outlive the sign-in token it was asked with. The token is sealed for 24 hours in the `offline` scope and names one file of one title, never a path. It answers ranges and an `ETag`, so `Range` with `If-Range` continues a broken download, and a changed file starts over.
 
 ## Progress
 
