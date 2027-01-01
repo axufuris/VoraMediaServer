@@ -3,11 +3,17 @@ import { bookService } from '../../api/Books/bookService';
 import type { PlaylistDetailsVM, PlaylistItemVM } from '../../api/Collections/playlistService';
 import { comicService, type ComicIssueItem } from '../../api/Comics/comicService';
 import type { AlbumVM, TrackVM } from '../../api/Music/musicService';
+import type { IptvRecordingSessionVM } from '../../api/Iptv/dvrService';
+import { mediaService, type Episode, type MediaItem } from '../../api/Media/mediaService';
 import type { PodcastEpisodeVM } from '../../api/Podcasts/podcastService';
-import type { DownloadGroupName } from '../../offline/downloadInfo';
+import type { CommercialBreak, DownloadGroupName } from '../../offline/downloadInfo';
 import type { DownloadTarget } from '../../offline/downloadManager';
+import { episodeName, episodePlace, videoType } from '../../offline/videoDownload';
 import { albumCover } from '../../utils/albumCover';
+import { formatAiredAt } from '../../utils/dvrDisplay';
 import { secureImageUrl } from '../../utils/secureImageUrl';
+import { seasonEpisodeLabel, seasonName } from '../../utils/seasonLabel';
+import { serverTimeMs } from '../../utils/serverTime';
 import type { DownloadRequest } from './startDownload';
 
 const PLACES_PER_DISC = 1000;
@@ -69,6 +75,12 @@ export const comicSeriesDownload = (seriesId: string, title: string, serverId?: 
 function playlistTarget(item: PlaylistItemVM, group: DownloadGroupName): DownloadTarget | null {
     if (item.book) return item.book.isProtected ? null : bookTarget(item.book);
     if (item.comicIssue) return issueTarget(item.comicIssue);
+    if (item.type === 'Movie' || item.type === 'Episode') {
+        return {
+            id: item.mediaItemId, type: item.type, title: item.type === 'Episode' ? episodeName(item) : item.title,
+            line: item.tvShowTitle, coverUrl: item.posterUrl ?? null,
+        };
+    }
     if (item.type !== 'Track') return null;
     return {
         id: item.mediaItemId, type: 'Track', title: item.title, line: item.artistName, coverUrl: item.albumArtworkUrl ?? null, group, place: item.order, lengthSeconds: item.durationSeconds,
@@ -81,3 +93,68 @@ export function playlistDownload(playlist: PlaylistDetailsVM): DownloadRequest |
     const different = [...new Map(targets.map(target => [target.id, target])).values()];
     return different.length > 0 ? { ...group, ids: different.map(({ id }) => id), load: () => Promise.resolve(different) } : null;
 }
+
+type ShownEpisode = Pick<Episode, 'id' | 'title' | 'seasonNumber' | 'episodeNumber' | 'endEpisodeNumber' | 'posterUrl'>;
+
+const showEpisodeTarget = (episode: ShownEpisode, show: DownloadGroupName, seasonNumber?: number): DownloadTarget => {
+    const season = episode.seasonNumber ?? seasonNumber;
+    return {
+        id: episode.id,
+        type: 'Episode',
+        title: episodeName({ ...episode, seasonNumber: season }),
+        line: show.title,
+        coverUrl: episode.posterUrl ?? null,
+        group: show,
+        place: episodePlace(season ?? 0, episode.episodeNumber),
+    };
+};
+
+export function videoTarget(media: MediaItem): DownloadTarget | null {
+    const type = videoType(media);
+    if (!type || (media.mediaParts?.length ?? 0) === 0) return null;
+    if (type !== 'Episode') return { id: media.id, type, title: media.title, coverUrl: media.posterUrl ?? null };
+    return showEpisodeTarget({ ...media, episodeNumber: media.episodeNumber ?? 0 }, { id: media.tvShowId ?? media.id, title: media.tvShowTitle ?? '' });
+}
+
+async function everyEpisode(show: MediaItem, serverId?: string): Promise<DownloadTarget[]> {
+    const name = { id: show.id, title: show.title };
+    if (show.episodes?.length) return show.episodes.map(episode => showEpisodeTarget(episode, name));
+    const seasons = await Promise.all((show.seasons ?? []).map(season => mediaService.getMediaItem(season.id, serverId)));
+    return seasons.flatMap(season => (season.episodes ?? []).map(episode => showEpisodeTarget(episode, name, season.seasonNumber)));
+}
+
+export function showDownload(media: MediaItem, serverId?: string): DownloadRequest | null {
+    if (media.type === 'TvShow') return { id: media.id, title: media.title, load: () => everyEpisode(media, serverId) };
+    if (media.type !== 'Season' || !media.episodes?.length) return null;
+    const show = { id: media.tvShowId ?? media.id, title: media.tvShowTitle ?? media.title };
+    const targets = media.episodes.map(episode => showEpisodeTarget(episode, show, media.seasonNumber));
+    return {
+        id: media.id,
+        title: [media.tvShowTitle, seasonName(media.seasonNumber, media.seasonName ?? media.title)].filter(Boolean).join(' · '),
+        ids: targets.map(({ id }) => id),
+        load: () => Promise.resolve(targets),
+    };
+}
+
+function commercialsOf(json?: string): CommercialBreak[] | undefined {
+    if (!json) return undefined;
+    try {
+        return JSON.parse(json) as CommercialBreak[];
+    } catch {
+        return undefined;
+    }
+}
+
+export const recordingTarget = (recording: IptvRecordingSessionVM): DownloadTarget => {
+    const number = recording.seasonNumber && recording.episodeNumber ? seasonEpisodeLabel(recording.seasonNumber, recording.episodeNumber) : null;
+    return {
+        id: recording.id,
+        type: 'Recording',
+        title: recording.title,
+        line: [number, recording.episodeTitle, formatAiredAt(recording.startTime)].filter(Boolean).join(' · '),
+        group: { id: `recordings-${recording.title}`, title: recording.title },
+        place: serverTimeMs(recording.startTime),
+        lengthSeconds: Math.max(0, (serverTimeMs(recording.endTime) - serverTimeMs(recording.startTime)) / 1000),
+        commercials: commercialsOf(recording.commercialMarkersJson),
+    };
+};

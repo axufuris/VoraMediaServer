@@ -66,6 +66,7 @@ export function usePlaybackController(engine: PlaybackEngine) {
     // video/audio change causes: the sidecar URL is per session, so the track
     // has to be re-attached against the new one.
     const desiredTextSubRef = useRef<string | null>(null);
+    const startedWithRef = useRef<string | null>(null);
 
     const activeStreamPart = mediaDetails?.mediaParts?.find((p: MediaPart) =>
         p.videoTracks?.some((vt: VideoTrackType) => vt.id === currentMedia?.videoTrackId)
@@ -264,6 +265,13 @@ export function usePlaybackController(engine: PlaybackEngine) {
     };
 
     useEffect(() => {
+        const started = currentMedia ? `${currentMedia.id}|${currentMedia.textSubtitleTrackId ?? ''}` : null;
+        if (startedWithRef.current === started) return;
+        startedWithRef.current = started;
+        desiredTextSubRef.current = currentMedia?.textSubtitleTrackId ?? null;
+    }, [currentMedia]);
+
+    useEffect(() => {
         if (currentMedia?.id) {
             if (currentMedia.playbackContextType !== 'LiveTv' && currentMedia.playbackContextType !== 'Dvr' && !currentMedia.isExtra) {
                 mediaService.getMediaItem(currentMedia.id, serverId).then(setMediaDetails).catch(console.error);
@@ -277,9 +285,7 @@ export function usePlaybackController(engine: PlaybackEngine) {
             window.setTimeout(() => {
                 setSelVideo(currentMedia.videoTrackId || '');
                 setSelAudio(currentMedia.audioTrackId || '');
-                const committedText = currentMedia.textSubtitleTrackId ?? null;
-                desiredTextSubRef.current = committedText;
-                setSelSub(committedText || currentMedia.subtitleTrackId || NoSubtitle);
+                setSelSub(desiredTextSubRef.current || currentMedia.subtitleTrackId || NoSubtitle);
             }, 0);
         }
     }, [currentMedia?.id, currentMedia?.videoTrackId, currentMedia?.audioTrackId, currentMedia?.subtitleTrackId, currentMedia?.textSubtitleTrackId, currentMedia?.isExtra, currentMedia?.playbackContextType, currentMedia?.playbackContextId, serverId]);

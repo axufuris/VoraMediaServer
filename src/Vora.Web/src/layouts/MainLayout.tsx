@@ -375,8 +375,8 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
         >
             <AddToPlaylistProvider>
             <AddToCollectionProvider>
-            <MediaItemMenuProvider>
             <StartDownloadProvider serverId={serverId}>
+            <MediaItemMenuProvider>
 
             <ServerManagerModal
                 isOpen={isServerManagerOpen}
@@ -452,8 +452,8 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
             <NowPlayingFullscreen />
             {flags.liveTv && <ProgramReminderNotices />}
             {isServerAdmin && <AllowedHoursNotice serverId={serverId} />}
-            </StartDownloadProvider>
             </MediaItemMenuProvider>
+            </StartDownloadProvider>
             </AddToCollectionProvider>
             </AddToPlaylistProvider>
         </div>

@@ -24,6 +24,17 @@ export interface PreparedFile {
     partIndex?: number | null;
     startSeconds?: number | null;
     durationSeconds?: number | null;
+    language?: string | null;
+    label?: string | null;
+    isForced?: boolean;
+    isHearingImpaired?: boolean;
+}
+
+export interface DownloadChoice {
+    quality: DownloadQuality;
+    sizeBytes: number;
+    isEstimate: boolean;
+    playsHere: boolean | null;
 }
 
 export interface PreparedDownload {
@@ -38,6 +49,7 @@ export interface PreparedDownload {
     progress: number | null;
     problem: string | null;
     files: PreparedFile[];
+    choices?: DownloadChoice[] | null;
 }
 
 export interface CheckedDownload {
@@ -60,6 +72,7 @@ export interface DownloadProgress {
     id: string;
     action: ProgressAction;
     secondsAgo: number;
+    startedSecondsAgo?: number;
     deviceName: string;
     positionSeconds?: number;
     playedSeconds?: number;

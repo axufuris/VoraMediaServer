@@ -2,8 +2,9 @@ import { annotationService } from '../api/Books/annotationService';
 import { bookService } from '../api/Books/bookService';
 import { getResponseStatus } from '../api/client';
 import { comicService } from '../api/Comics/comicService';
+import { profileService } from '../api/Users/profileService';
 import { podcastService } from '../api/Podcasts/podcastService';
-import { downloadService, type DownloadCheck, type PreparedDownload, type PreparedFile } from '../api/Downloads/downloadService';
+import { downloadService, type DownloadCheck, type DownloadQuality, type PreparedDownload, type PreparedFile } from '../api/Downloads/downloadService';
 import { onSavedPlace } from '../components/Books/savedPlace';
 import { onSavedComic } from '../components/Comics/savedPlace';
 import type { DownloadFile, DownloadSpace, SavedDownload } from '../desktop/desktopBridge';
@@ -12,12 +13,14 @@ import { serverTimeMs } from '../utils/serverTime';
 import { blockAccess, isLocked, readAccess, writeAccess, type DownloadAccess } from './downloadAccess';
 import {
     ANNOTATIONS_TEXT, BOOKMARKS_TEXT, describeTitle, DETAILS_TEXT, downloadKey, episodeState, isComicState, isEpisodeState, kindOf, parseInfo, STATE_TEXT,
-    type DownloadedTitle, type DownloadGroupName, type DownloadInfo, type DownloadType, type TitleDetails, type TitleState,
+    isVideo, isWatched, PREFERENCES_TEXT,
+    type CommercialBreak, type DownloadedTitle, type DownloadGroupName, type DownloadInfo, type DownloadType, type TitleDetails, type TitleState, type TitleTexts,
 } from './downloadInfo';
 import { downloadsBridge, isOffline, readSaved, writeSaved } from './offlineMode';
 import { forgetLeftPlaces } from './leftPlaces';
 import { hasProgressToSend, sendProgressList } from './progressList';
 import { rememberProfiles, removeOtherAccounts } from './savedProfiles';
+import { describeRecording, readVideoTexts, savesSubtitle, watchedStates } from './videoDownload';
 
 const QUEUE_TEXT = 'queue.json';
 const SETTINGS_TEXT = 'settings.json';
@@ -43,6 +46,8 @@ export interface DownloadTarget {
     place?: number | null;
     lengthSeconds?: number;
     feedId?: string;
+    quality?: DownloadQuality;
+    commercials?: CommercialBreak[];
     positionSeconds?: number;
     isPlayed?: boolean;
 }
@@ -240,6 +245,12 @@ async function refreshEpisodes(): Promise<void> {
     }
 }
 
+export async function refreshWatched(): Promise<void> {
+    if (!state.profileId || isOffline() || await hasProgressToSend(state.profileId)) return;
+    const videos = state.titles.filter(({ info }) => isWatched(info.type));
+    for (const [id, next] of await watchedStates(videos, server)) await rememberState(id, next);
+}
+
 export async function refreshState(id: string): Promise<void> {
     const title = findDownload(id);
     if (!title || !state.profileId || isOffline() || await hasProgressToSend(state.profileId)) return;
@@ -256,11 +267,11 @@ export async function removeFinished(): Promise<void> {
     for (const { info } of done) await removeDownload(info.id);
 }
 
-export async function prepareDownloads<T extends Pick<DownloadTarget, 'id' | 'type'>>(targets: T[]): Promise<{ target: T; prepared: PreparedDownload }[]> {
+export async function prepareDownloads<T extends Pick<DownloadTarget, 'id' | 'type' | 'quality'>>(targets: T[]): Promise<{ target: T; prepared: PreparedDownload }[]> {
     const answers: { target: T; prepared: PreparedDownload }[] = [];
     for (let at = 0; at < targets.length; at += PREPARE_AT_ONCE) {
         const asked = targets.slice(at, at + PREPARE_AT_ONCE);
-        const prepared = await downloadService.prepare(asked.map(({ id, type }) => ({ kind: kindOf(type), id, quality: 'Original' })), server);
+        const prepared = await downloadService.prepare(asked.map(({ id, type, quality }) => ({ kind: kindOf(type), id, quality: quality ?? 'Original' })), server);
         const byId = new Map(prepared.map(answer => [answer.id.toLowerCase(), answer]));
         for (const target of asked) {
             const answer = byId.get(target.id.toLowerCase());
@@ -329,7 +340,7 @@ export async function askForQueued(): Promise<void> {
 }
 
 const addressOf = (file: PreparedFile): string =>
-    file.role === 'Cover' && /^http:\/\//i.test(file.url) ? thumbUrl(file.url, 500, 'poster') ?? file.url : file.url;
+    /^http:\/\//i.test(file.url) && (file.role === 'Cover' || file.role === 'Backdrop') ? thumbUrl(file.url, file.role === 'Cover' ? 500 : 1920, 'poster') ?? file.url : file.url;
 
 const endingOf = (file: PreparedFile): string => /\.([a-z0-9]{2,4})$/i.exec(file.name)?.[1].toLowerCase() ?? 'mp3';
 
@@ -341,24 +352,27 @@ interface NamedFile {
 function nameFiles(files: PreparedFile[], withCover: boolean): NamedFile[] {
     const parts = files.filter(file => file.role === 'Audio').sort((a, b) => (a.partIndex ?? 0) - (b.partIndex ?? 0));
     const packaged = files.find(file => file.role === 'Package');
-    const cover = withCover ? files.find(file => file.role === 'Cover') : undefined;
+    const video = files.find(file => file.role === 'Video');
+    const picture = (role: 'Cover' | 'Backdrop', name: string): NamedFile[] => {
+        const found = withCover ? files.find(file => file.role === role) : undefined;
+        return found ? [{ file: found, name }] : [];
+    };
     return [
         ...(packaged ? [{ file: packaged, name: 'package.zip' }] : []),
         ...parts.map((file, index) => ({ file, name: `part-${index + 1}.${endingOf(file)}` })),
-        ...(cover ? [{ file: cover, name: 'cover' }] : []),
+        ...(video ? [{ file: video, name: `video.${endingOf(video)}` }] : []),
+        ...files.filter(savesSubtitle).map(file => ({ file, name: file.name.toLowerCase() })),
+        ...picture('Cover', 'cover'),
+        ...picture('Backdrop', 'backdrop'),
     ];
 }
 
 const toBridgeFile = ({ file, name }: NamedFile): DownloadFile => ({ name, url: addressOf(file), sizeBytes: file.sizeBytes, contentType: file.contentType });
 
-interface TitleTexts {
-    description: Omit<DownloadInfo, 'version' | 'serverState' | 'coverName' | 'packageName' | 'parts'>;
-    state: TitleState | null;
-    texts: [name: string, value: object][];
-}
-
-async function readTexts(target: DownloadTarget): Promise<TitleTexts> {
+async function readTexts(target: DownloadTarget, prepared: PreparedDownload): Promise<TitleTexts> {
     const { id, type } = target;
+    if (type === 'Recording') return describeRecording(target);
+    if (isVideo(type)) return readVideoTexts(target, prepared, findDownload(id)?.state ?? null, server);
     if (type === 'Track' || type === 'Podcast') {
         const lengthSeconds = target.lengthSeconds ?? 0;
         const reading = type === 'Podcast' ? findDownload(id)?.state ?? episodeState(id, target.positionSeconds ?? 0, target.isPlayed ?? false, lengthSeconds) : null;
@@ -385,15 +399,17 @@ async function saveTitle(target: DownloadTarget, prepared: PreparedDownload, wit
     const { profileId } = state;
     if (!bridge || !profileId) return;
     const { id } = target;
-    const { description, state: reading, texts } = await readTexts(target);
+    const { description, state: reading, texts } = await readTexts(target, prepared);
     const named = nameFiles(prepared.files, withCover);
     const info: DownloadInfo = {
         ...description,
         version: prepared.version,
         serverState: 'Ok',
+        quality: target.quality,
         coverName: named.find(each => each.file.role === 'Cover')?.name ?? null,
+        backdropName: named.find(each => each.file.role === 'Backdrop')?.name ?? null,
         packageName: named.find(each => each.file.role === 'Package')?.name ?? null,
-        parts: named.filter(each => each.file.role === 'Audio').map(({ file, name }) => ({ name, startSeconds: file.startSeconds ?? 0, durationSeconds: file.durationSeconds ?? 0 })),
+        parts: named.filter(each => each.file.role === 'Audio' || each.file.role === 'Video').map(({ file, name }) => ({ name, startSeconds: file.startSeconds ?? 0, durationSeconds: file.durationSeconds ?? 0 })),
     };
     const key = downloadKey(id);
     const download = await bridge.save(profileId, key, JSON.stringify(info), named.map(toBridgeFile));
@@ -404,8 +420,8 @@ async function saveTitle(target: DownloadTarget, prepared: PreparedDownload, wit
     update({ titles: withTitle(state.titles, { download: latest, info, state: reading }) });
 }
 
-const targetOf = ({ id, type, title, line, coverUrl, group, place, lengthSeconds, feedId }: DownloadInfo): DownloadTarget =>
-    ({ id, type, title, line, coverUrl, group, place, lengthSeconds, feedId });
+const targetOf = ({ id, type, title, line, coverUrl, group, place, lengthSeconds, feedId, quality, commercials }: DownloadInfo): DownloadTarget =>
+    ({ id, type, title, line, coverUrl, group, place, lengthSeconds, feedId, quality, commercials });
 
 async function renew(info: DownloadInfo, asked = false): Promise<void> {
     const last = renewed.get(info.id) ?? 0;
@@ -554,6 +570,7 @@ async function sync(): Promise<void> {
     await applyCheck(profileId, answer, deviceKey);
     if (state.titles.length > 0) await keepForOffline();
     for (const { info } of [...state.titles]) await refreshState(info.id).catch(failure => console.warn('Failed to refresh the place in a download', failure));
+    await refreshWatched().catch(failure => console.warn('Failed to refresh what was watched', failure));
     await refreshEpisodes().catch(failure => console.warn('Failed to refresh the places in podcasts', failure));
     await removeFinished();
     for (const { info, download } of state.titles) {
@@ -562,8 +579,19 @@ async function sync(): Promise<void> {
     await askForQueued();
 }
 
+async function rememberPreferences(): Promise<void> {
+    const { profileId } = state;
+    if (!profileId || !state.titles.some(({ info }) => isWatched(info.type))) return;
+    try {
+        await writeSaved(profileId, null, PREFERENCES_TEXT, await profileService.getMyPlaybackPreferences(server));
+    } catch (failure) {
+        console.warn('Failed to keep the playback settings for offline use', failure);
+    }
+}
+
 async function keepForOffline(): Promise<void> {
     await rememberProfiles(server);
+    await rememberPreferences();
     const answer = await fetch('/offline-files.json', { cache: 'no-store' });
     if (!answer.ok || !answer.headers.get('content-type')?.includes('json')) return;
     await downloadsBridge()?.saveApp(await answer.json() as string[]);

@@ -6,13 +6,15 @@ import { readSaved, writeSaved } from './offlineMode';
 const LIST_TEXT = 'progress.json';
 const AT_ONCE = 500;
 
-export type ProgressNote = Omit<DownloadProgress, 'key' | 'kind' | 'secondsAgo' | 'deviceName'> & { kind?: DownloadKind };
+export type ProgressNote = Omit<DownloadProgress, 'key' | 'kind' | 'secondsAgo' | 'startedSecondsAgo' | 'deviceName'> & { kind?: DownloadKind; startedAt?: number };
 
 interface ListedProgress extends ProgressNote {
     key: string;
     at: number;
     deviceName: string;
 }
+
+const secondsSince = (at: number): number => Math.max(0, Math.round((Date.now() - at) / 1000));
 
 let turn: Promise<void> = Promise.resolve();
 
@@ -39,7 +41,7 @@ export const noteProgress = (profileId: string, note: ProgressNote, deviceName: 
     return key;
 });
 
-export const changeNoted = (profileId: string, key: string, change: Partial<ProgressNote> | null): Promise<void> => inTurn(async () => {
+export const changeNoted = (profileId: string, key: string, change: Partial<ProgressNote & { at: number }> | null): Promise<void> => inTurn(async () => {
     const list = await read(profileId);
     await write(profileId, change ? list.map(entry => (entry.key === key ? { ...entry, ...change } : entry)) : list.filter(entry => entry.key !== key));
 });
@@ -51,10 +53,11 @@ export async function sendProgressList(profileId: string, serverId?: string): Pr
         const list = await inTurn(() => read(profileId));
         if (list.length === 0) return;
         const sent = [...list].sort((a, b) => a.at - b.at).slice(0, AT_ONCE);
-        const results = await downloadService.sendProgress(sent.map(({ at, ...entry }) => ({
+        const results = await downloadService.sendProgress(sent.map(({ at, startedAt, ...entry }) => ({
             ...entry,
             kind: entry.kind ?? 'Media',
-            secondsAgo: Math.max(0, Math.round((Date.now() - at) / 1000)),
+            secondsAgo: secondsSince(at),
+            ...(startedAt === undefined ? {} : { startedSecondsAgo: secondsSince(startedAt) }),
         })), serverId);
         const done = new Set(results.map(result => result.key));
         if (!sent.some(entry => done.has(entry.key))) return;

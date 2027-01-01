@@ -18,18 +18,24 @@ import { useDownloads } from '../../components/Downloads/useDownloads';
 import { usePlayer } from '../../contexts/usePlayer';
 import { useDialog } from '../../dialogs';
 import { renderNavIcon } from '../../layouts/parts/navIcons';
-import { isSound, type DownloadedTitle, type DownloadType } from '../../offline/downloadInfo';
+import { isSound, isVideo, isEpisodeState, type DownloadedTitle, type DownloadType } from '../../offline/downloadInfo';
 import { clearDownloadNotice, getNewerFile, keepDownloading, pauseDownload, syncDownloads } from '../../offline/downloadManager';
 import { isOffline, savedFileAddress } from '../../offline/offlineMode';
 import { askForServer, useServerReturn } from '../../offline/serverReturn';
+import { mediaService } from '../../api/Media/mediaService';
 import { podcastService } from '../../api/Podcasts/podcastService';
-import { bookPlayable, savedEpisodePlayable, savedTrackPlayable } from '../../utils/playables';
+import { mediaPath } from '../../utils/mediaPath';
+import { bookPlayable, savedEpisodePlayable, savedRecordingPlayable, savedTrackPlayable, savedVideoPlayable } from '../../utils/playables';
 
 const runInTurn = async (titles: DownloadedTitle[], change: (id: string) => Promise<void>) => {
     for (const { info } of titles) await change(info.id);
 };
 
-const hasPage = (type: DownloadType): boolean => type !== 'Track' && type !== 'Podcast';
+const PLAYED_HERE: readonly DownloadType[] = ['Track', 'Podcast', 'Recording'];
+
+const hasPage = (type: DownloadType): boolean => !PLAYED_HERE.includes(type);
+
+const startLabel = (type: DownloadType): string => (isVideo(type) || !hasPage(type) ? 'Play' : isSound(type) ? 'Listen' : 'Read');
 
 const ignoreFailure = (work: Promise<void>, what: string) => { work.catch(error => console.error(what, error)); };
 
@@ -53,12 +59,15 @@ export default function DownloadsPage() {
     const paused = titles.filter(({ download }) => download.state === 'paused' && download.hold === 'person');
     const warning = pageNotice(downloads, offline);
 
-    const openPage = (type: DownloadType, id: string) => { void navigate(`${root}/${type === 'Comic' ? 'comic' : 'book'}/${id}`); };
+    const openPage = (type: DownloadType, id: string, seasonId?: string) => {
+        if (isVideo(type)) void navigate(offline ? `${root}/media/${id}` : mediaPath({ id, type, seasonId }, serverId));
+        else void navigate(`${root}/${type === 'Comic' ? 'comic' : 'book'}/${id}`);
+    };
     const select = (title: DownloadedTitle) => {
         const { info, download } = title;
         if (isLocked && download.state === 'saved') void dialog.alert({ title: info.title, message: `${LOCKED_LINE}.` });
         else if (!hasPage(info.type)) { if (download.state === 'saved') begin(title); }
-        else if (!offline || download.state === 'saved') openPage(info.type, info.id);
+        else if (!offline || download.state === 'saved') openPage(info.type, info.id, info.seasonId);
     };
     const begin = (title: DownloadedTitle) => {
         const { info } = title;
@@ -66,8 +75,22 @@ export default function DownloadsPage() {
             const songs = groupsOf(titles).find(group => group.titles.includes(title))?.titles ?? [title];
             playQueue(songs.map(song => savedTrackPlayable(song.info, coverOf(song), serverId)), songs.indexOf(title));
         } else if (info.type === 'Podcast') void playEpisode(title);
+        else if (isVideo(info.type)) void playVideo(title);
         else if (info.type === 'Audiobook') playMedia(bookPlayable({ id: info.id, title: info.title, authors: info.line, coverUrl: coverOf(title) }, serverId));
         else void navigate(`${root}/${info.type === 'Comic' ? 'read-comic' : 'read'}/${info.id}`);
+    };
+    const playVideo = async ({ info, state }: DownloadedTitle) => {
+        try {
+            if (info.type === 'Recording') {
+                playMedia(await savedRecordingPlayable(info, serverId));
+                return;
+            }
+            const at = state && isEpisodeState(state) && !state.isFinished ? state.positionSeconds : 0;
+            playMedia(await savedVideoPlayable(await mediaService.getMediaItem(info.id, serverId), at, serverId));
+        } catch (error) {
+            console.error('Failed to play a downloaded video', error);
+            await dialog.alert({ title: 'Could not play this video', message: 'Please try again.', tone: 'danger' });
+        }
     };
     const playEpisode = async (title: DownloadedTitle) => {
         try {
@@ -84,7 +107,7 @@ export default function DownloadsPage() {
         const { info, download } = title;
         const stopped = download.state === 'failed' || download.hold === 'address';
         return [
-            ...(download.state === 'saved' && !isLocked ? [menuAction('start', !hasPage(info.type) ? 'Play' : isSound(info.type) ? 'Listen' : 'Read', () => begin(title))] : []),
+            ...(download.state === 'saved' && !isLocked ? [menuAction('start', startLabel(info.type), () => begin(title))] : []),
             ...(isActive(title) ? [menuAction('pause', 'Pause download', () => ignoreFailure(pauseDownload(info.id), 'Failed to pause a download'))] : []),
             ...(download.state === 'paused' && !stopped && !offline ? [menuAction('resume', 'Resume download', () => ignoreFailure(keepDownloading(info.id), 'Failed to resume a download'))] : []),
             ...(stopped && !offline ? [menuAction('again', 'Try again', () => ignoreFailure(keepDownloading(info.id), 'Failed to try a download again'))] : []),

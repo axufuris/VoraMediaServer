@@ -6,6 +6,8 @@ const EBOOK_FINISHED_FROM = 0.97;
 const READING_AGAIN_FROM = 0.02;
 const PEEK_BEFORE = 0.001;
 const ENDING_SECONDS = 30;
+const WATCHED_FROM = 0.9;
+const RESUMES_FROM_SECONDS = 30;
 
 interface Marks {
     isFinished: boolean;
@@ -48,6 +50,20 @@ export function afterEpisodePlace(state: EpisodeState, lengthSeconds: number, po
         progress: isFinished ? 1 : lengthSeconds > 0 ? Math.min(1, positionSeconds / lengthSeconds) : 0,
         isFinished,
         timesFinished: state.timesFinished + (isFinished && !state.isFinished ? 1 : 0),
+        lastListenedAt: now,
+    };
+}
+
+export function afterVideoPlace(state: EpisodeState, lengthSeconds: number, positionSeconds: number, now: string): EpisodeState {
+    const isComplete = lengthSeconds > 0 && positionSeconds >= lengthSeconds * WATCHED_FROM;
+    const isUnderWay = !isComplete && positionSeconds >= RESUMES_FROM_SECONDS;
+    const isFinished = isComplete || (state.isFinished && !isUnderWay);
+    return {
+        ...state,
+        positionSeconds: isUnderWay ? positionSeconds : 0,
+        progress: isFinished ? 1 : isUnderWay && lengthSeconds > 0 ? Math.min(1, positionSeconds / lengthSeconds) : 0,
+        isFinished,
+        timesFinished: state.timesFinished + (isComplete && !state.isFinished ? 1 : 0),
         lastListenedAt: now,
     };
 }

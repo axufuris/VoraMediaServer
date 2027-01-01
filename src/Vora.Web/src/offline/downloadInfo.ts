@@ -1,13 +1,18 @@
 import type { BookDetails, ReadingState } from '../api/Books/bookService';
 import type { ComicIssueDetails, ComicReadingState } from '../api/Comics/comicService';
-import type { DownloadKind } from '../api/Downloads/downloadService';
+import type { DownloadKind, DownloadQuality } from '../api/Downloads/downloadService';
 import type { SavedDownload } from '../desktop/desktopBridge';
 
-export type DownloadType = 'EBook' | 'Comic' | 'Audiobook' | 'Track' | 'Podcast';
+export type DownloadType = 'EBook' | 'Comic' | 'Audiobook' | 'Track' | 'Podcast' | 'Movie' | 'Episode' | 'HomeVideo' | 'Recording';
 
 export interface DownloadGroupName {
     id: string;
     title: string;
+}
+
+export interface CommercialBreak {
+    start: number;
+    end: number;
 }
 
 export interface DownloadPart {
@@ -26,8 +31,12 @@ export interface DownloadInfo {
     group: DownloadGroupName | null;
     place?: number | null;
     feedId?: string;
+    seasonId?: string;
+    quality?: DownloadQuality;
+    commercials?: CommercialBreak[];
     coverUrl: string | null;
     coverName: string | null;
+    backdropName?: string | null;
     packageName: string | null;
     parts: DownloadPart[];
     lengthSeconds: number;
@@ -55,6 +64,7 @@ export interface DownloadedTitle {
 export const DETAILS_TEXT = 'details.json';
 export const STATE_TEXT = 'state.json';
 export const BOOKMARKS_TEXT = 'bookmarks.json';
+export const PREFERENCES_TEXT = 'preferences.json';
 export const ANNOTATIONS_TEXT = 'annotations.json';
 
 export const downloadKey = (id: string): string => `media-${id.toLowerCase()}`;
@@ -67,7 +77,19 @@ export const isComicState = (state: TitleState): state is ComicReadingState => '
 
 export const isEpisodeState = (state: TitleState): state is EpisodeState => 'episodeId' in state;
 
-export const kindOf = (type: DownloadType): DownloadKind => (type === 'Podcast' ? 'PodcastEpisode' : 'Media');
+export interface TitleTexts {
+    description: Omit<DownloadInfo, 'version' | 'serverState' | 'coverName' | 'backdropName' | 'packageName' | 'parts'>;
+    state: TitleState | null;
+    texts: [name: string, value: object][];
+}
+
+const KINDS: Partial<Record<DownloadType, DownloadKind>> = { Podcast: 'PodcastEpisode', Recording: 'Recording' };
+
+export const kindOf = (type: DownloadType): DownloadKind => KINDS[type] ?? 'Media';
+
+export const isVideo = (type: DownloadType): boolean => type === 'Movie' || type === 'Episode' || type === 'HomeVideo' || type === 'Recording';
+
+export const isWatched = (type: DownloadType): boolean => isVideo(type) && type !== 'Recording';
 
 export const isSound = (type: DownloadType): boolean => type === 'Audiobook' || type === 'Track' || type === 'Podcast';
 

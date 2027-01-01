@@ -1,46 +1,22 @@
-import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios';
+import { type AxiosAdapter, type AxiosResponse } from 'axios';
 import type { Annotation, NewAnnotation } from '../api/Books/annotationService';
 import type { BookDetails, Bookmark, BookPages, BookStream, EbookAddress, ReadingPlace, ReadingState } from '../api/Books/bookService';
 import type { ComicIssueDetails, ComicIssueItem, ComicPages, ComicPanel, ComicReadingState } from '../api/Comics/comicService';
 import type { RecordPlayResponse } from '../api/Music/musicService';
 import { deviceName } from '../api/client';
 import { chapterAt } from '../utils/bookProgress';
-import { ANNOTATIONS_TEXT, BOOKMARKS_TEXT, DETAILS_TEXT, isBookState, isComicState, isEpisodeState, kindOf, type DownloadedTitle, type EpisodeState, type TitleState } from './downloadInfo';
+import { coverOf, fileOf, markFinished, markUnfinished, note, notHere, nowStamp, soundOf, type Answer, type AskedTitle, type OfflineRequest } from './answering';
+import { ANNOTATIONS_TEXT, BOOKMARKS_TEXT, DETAILS_TEXT, isBookState, isComicState, isEpisodeState, type DownloadedTitle, type EpisodeState } from './downloadInfo';
 import { takeLeftPlaces } from './leftPlaces';
-import { findDownload, getDownloads, openDownloads, rememberState } from './downloadManager';
-import { isDownloadServer, offlineProfileId, readSaved, savedFileAddress, writeSaved } from './offlineMode';
+import { findDownload, getDownloads, openDownloads } from './downloadManager';
+import { isDownloadServer, offlineProfileId, readSaved, writeSaved } from './offlineMode';
 import { changeNoted, noteProgress, type ProgressNote } from './progressList';
+import { answerVideo, answerVideoPlayer } from './videoAnswers';
 import { afterAudiobookPlace, afterComicPlace, afterEbookPlace, afterEpisodePlace, afterFinished, afterUnfinished } from './readingRules';
 
 const LOCAL = 'local-';
 const YEAR_MS = 365 * 24 * 60 * 60_000;
-const NEEDS_SERVER = 'This needs your server, and you are offline.';
-
-export interface OfflineRequest {
-    method: string;
-    path: string;
-    params?: Record<string, string | number | boolean | undefined>;
-    body?: object;
-}
-
-type Answer = object | null;
-
-interface AskedTitle {
-    profileId: string;
-    title: DownloadedTitle;
-    request: OfflineRequest;
-    rest: string;
-}
-
-const notHere = (): never => { throw new AxiosError(NEEDS_SERVER, AxiosError.ERR_NETWORK); };
-
 const farAhead = (): string => new Date(Date.now() + YEAR_MS).toISOString();
-
-const fileOf = ({ profileId, title }: Pick<AskedTitle, 'profileId' | 'title'>, name: string, inside?: string): string =>
-    savedFileAddress(profileId, title.download.key, name, inside);
-
-const coverOf = (asked: Pick<AskedTitle, 'profileId' | 'title'>): string | null =>
-    asked.title.info.coverName ? fileOf(asked, asked.title.info.coverName) : null;
 
 async function readPackage<T>(asked: AskedTitle, name: string): Promise<T> {
     const { packageName } = asked.title.info;
@@ -55,18 +31,6 @@ const detailsOf = async <T extends BookDetails | ComicIssueDetails>(profileId: s
 const bookState = ({ title }: AskedTitle): ReadingState => (title.state && isBookState(title.state) ? title.state : notHere());
 
 const comicState = ({ title }: AskedTitle): ComicReadingState => (title.state && isComicState(title.state) ? title.state : notHere());
-
-async function note(asked: AskedTitle, entry: Omit<ProgressNote, 'id'>, next: TitleState | null): Promise<Answer> {
-    if (!next) return asked.title.state;
-    const body = asked.request.body as { secondsAgo?: number } | undefined;
-    await noteProgress(asked.profileId, { ...entry, id: asked.title.info.id, kind: kindOf(asked.title.info.type) }, deviceName(), Date.now() - (body?.secondsAgo ?? 0) * 1000);
-    await rememberState(asked.title.info.id, next);
-    return next;
-}
-
-const soundOf = (asked: AskedTitle): string => (asked.title.info.parts.length > 0 ? fileOf(asked, asked.title.info.parts[0].name) : notHere());
-
-const nowStamp = (): string => new Date().toISOString();
 
 async function savedBook(asked: AskedTitle): Promise<BookDetails> {
     const details = await detailsOf<BookDetails>(asked.profileId, asked.title);
@@ -89,12 +53,6 @@ async function startOver(asked: AskedTitle): Promise<Answer> {
     if (info.type === 'Audiobook') await note(asked, { action: 'Place', positionSeconds: 0 }, afterUnfinished(state));
     return answer;
 }
-
-const markFinished = (asked: AskedTitle): Promise<Answer> =>
-    note(asked, { action: 'Finished' }, asked.title.state ? afterFinished(asked.title.state, nowStamp()) : notHere());
-
-const markUnfinished = (asked: AskedTitle): Promise<Answer> =>
-    note(asked, { action: 'Unfinished' }, asked.title.state ? afterUnfinished(asked.title.state) : notHere());
 
 interface Marked {
     id: string;
@@ -297,9 +255,10 @@ async function episodeAnswer(asked: AskedTitle): Promise<Answer> {
     }
 }
 
-const TITLE_PATH = /^\/(books|comics\/issues|music\/tracks|podcasts\/episodes)\/([0-9a-f-]{36})(?:\/(.*))?$/i;
+const TITLE_PATH = /^\/(media|books|comics\/issues|music\/tracks|podcasts\/episodes)\/([0-9a-f-]{36})(?:\/(.*))?$/i;
 
 const ANSWERS: Record<string, (asked: AskedTitle) => Promise<Answer>> = {
+    media: answerVideo,
     books: bookAnswer,
     'comics/issues': comicAnswer,
     'music/tracks': trackAnswer,
@@ -330,6 +289,10 @@ export async function answerOffline(request: OfflineRequest): Promise<Answer> {
 }
 
 async function answerTitle(profileId: string, request: OfflineRequest): Promise<Answer> {
+    if (!getDownloads().isLocked) {
+        const answer = await answerVideoPlayer(profileId, request);
+        if (answer !== undefined) return answer;
+    }
     const found = TITLE_PATH.exec(request.path.split('?')[0]);
     if (!found) return notHere();
     const title = findDownload(found[2]);
@@ -347,6 +310,6 @@ export const offlineAdapter = (serverId?: string): AxiosAdapter => async config 
         params: config.params as OfflineRequest['params'],
         body,
     });
-    const answer: AxiosResponse<Answer> = { data, status: 200, statusText: 'OK', headers: {}, config };
+    const answer: AxiosResponse<Answer> = { data: config.responseType === 'blob' && typeof data === 'string' ? new Blob([data], { type: 'text/vtt' }) : data, status: 200, statusText: 'OK', headers: {}, config };
     return answer;
 };

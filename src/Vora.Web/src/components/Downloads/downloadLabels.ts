@@ -1,5 +1,5 @@
 import type { DownloadSpace } from '../../desktop/desktopBridge';
-import type { DownloadedTitle, DownloadType, TitleState } from '../../offline/downloadInfo';
+import { isVideo, type DownloadedTitle, type DownloadType, type TitleState } from '../../offline/downloadInfo';
 import { USUAL_LIMIT_BYTES, type DownloadsState, type PreparedTarget, type QueuedTitle } from '../../offline/downloadManager';
 import { formatLength } from '../../utils/bookProgress';
 
@@ -26,6 +26,10 @@ const NAMES: Record<DownloadType, [one: string, many: string]> = {
     Comic: ['issue', 'issues'],
     Track: ['song', 'songs'],
     Podcast: ['episode', 'episodes'],
+    Movie: ['movie', 'movies'],
+    Episode: ['episode', 'episodes'],
+    HomeVideo: ['video', 'videos'],
+    Recording: ['recording', 'recordings'],
 };
 
 export function countLine(types: DownloadType[]): string {
@@ -63,7 +67,7 @@ const heldFor: Record<'device-space' | 'limit' | 'connection', string> = {
 
 export function readingLine(type: DownloadedTitle['info']['type'], state: TitleState | null, lengthSeconds: number): string {
     if (!state) return '';
-    if (state.isFinished) return 'Finished';
+    if (state.isFinished) return isVideo(type) ? 'Watched' : 'Finished';
     if (state.progress <= 0) return '';
     if (type !== 'EBook' && 'positionSeconds' in state) return `${formatLength(Math.max(0, lengthSeconds - state.positionSeconds))} left`;
     return `${Math.max(1, Math.round(state.progress * 100))}% read`;

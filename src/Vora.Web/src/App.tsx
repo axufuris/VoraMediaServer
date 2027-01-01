@@ -38,6 +38,7 @@ const ReadBookPage = lazyPage(() => import('./pages/Client/Books/ReadBookPage'))
 const LibraryDashboard = lazyPage(() => import('./pages/Client/LibraryDashboard'));
 const ManageLibrary = lazyPage(() => import('./pages/Admin/Libraries/ManageLibrary'));
 const ClientMediaDetailsPage = lazyPage(() => import('./pages/Client/Media/MediaDetailsPage'));
+const SavedTitlePage = lazyPage(() => import('./pages/Client/Media/SavedTitlePage'));
 const ClientCollectionDetailsPage = lazyPage(() => import('./pages/Client/Collections/CollectionDetailsPage'));
 const TaskDashboard = lazyPage(() => import('./pages/Admin/Tasks/TaskDashboard'));
 const ClientActorDetailsPage = lazyPage(() => import('./pages/Client/Media/ActorDetailsPage'));
@@ -261,7 +262,7 @@ export default function App() {
                         <Route path="playlists" element={<ClientPlaylistsPage />} />
                         <Route path="playlist/:id" element={<ClientPlaylistDetailsPage />} />
                         <Route path="smart-playlist/:id" element={<SmartPlaylistDetailsPage />} />
-                        <Route path="media/:id" element={<ClientMediaDetailsPage />} />
+                        <Route path="media/:id" element={isOffline() ? <SavedTitlePage /> : <ClientMediaDetailsPage />} />
                         <Route path="book/:id" element={<BookPage />} />
                         <Route path="read/:id" element={<ReadBookPage />} />
                         <Route path="listening-history" element={<BookHistoryPage key="Audiobook" format="Audiobook" />} />
@@ -293,7 +294,7 @@ export default function App() {
                             <Route path="history" element={<ProfileHistoryPage />} />
                             <Route path="search" element={<SearchPage />} />
                             <Route path="library/:id" element={<ClientLibraryPage />} />
-                            <Route path="media/:id" element={<ClientMediaDetailsPage />} />
+                            <Route path="media/:id" element={isOffline() ? <SavedTitlePage /> : <ClientMediaDetailsPage />} />
                             <Route path="book/:id" element={<BookPage />} />
                             <Route path="read/:id" element={<ReadBookPage />} />
                             <Route path="listening-history" element={<BookHistoryPage key="Audiobook" format="Audiobook" />} />

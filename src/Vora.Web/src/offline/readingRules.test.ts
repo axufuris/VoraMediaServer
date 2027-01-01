@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ReadingState } from '../api/Books/bookService';
 import type { ComicReadingState } from '../api/Comics/comicService';
-import { afterAudiobookPlace, afterComicPlace, afterEbookPlace, afterFinished, afterUnfinished } from './readingRules';
+import { afterAudiobookPlace, afterComicPlace, afterEbookPlace, afterFinished, afterUnfinished, afterVideoPlace } from './readingRules';
 
 const NOW = '2027-01-01T12:00:00Z';
 const book: ReadingState = { bookId: 'b', positionSeconds: 0, progress: 0, isFinished: false, timesFinished: 0 };
@@ -40,5 +40,15 @@ describe('the places saved without the server', () => {
     it('starts over from nothing', () => {
         expect(afterUnfinished({ ...book, progress: 0.5, positionSeconds: 400, locator: '{}' })).toMatchObject({ progress: 0, positionSeconds: 0, locator: null });
         expect(afterUnfinished({ ...comic, pageIndex: 9, progress: 0.5 })).toMatchObject({ progress: 0, pageIndex: 0 });
+    });
+
+    it('keeps the place in a video as the server does', () => {
+        const video = { episodeId: 'e', positionSeconds: 0, progress: 0, isFinished: false, timesFinished: 0 };
+        expect(afterVideoPlace(video, 1000, 20, NOW)).toMatchObject({ positionSeconds: 0, progress: 0, isFinished: false });
+        expect(afterVideoPlace(video, 1000, 300, NOW)).toMatchObject({ positionSeconds: 300, progress: 0.3, isFinished: false });
+        const watched = afterVideoPlace(video, 1000, 900, NOW);
+        expect(watched).toMatchObject({ positionSeconds: 0, progress: 1, isFinished: true, timesFinished: 1 });
+        expect(afterVideoPlace(watched, 1000, 10, NOW)).toMatchObject({ isFinished: true, timesFinished: 1 });
+        expect(afterVideoPlace(watched, 1000, 300, NOW)).toMatchObject({ isFinished: false, positionSeconds: 300 });
     });
 });
