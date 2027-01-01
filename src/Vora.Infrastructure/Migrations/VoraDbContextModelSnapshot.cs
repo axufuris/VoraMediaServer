@@ -2729,6 +2729,10 @@ namespace Vora.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("FilePath");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("FilePath"), "hash");
+
                     b.HasIndex("MediaExtraId");
 
                     b.HasIndex("MediaItemId");

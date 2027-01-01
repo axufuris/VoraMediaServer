@@ -16,7 +16,7 @@ public class MigrationHistoryTests
     public const string AddComicPageEdits = "20270101062816_AddComicPageEdits";
     public const string AddFavorites = "20270101072208_AddFavorites";
     public const string AddReadAlong = "20270101084001_AddReadAlong";
-    public const string AddReadingRows = "20270101093415_AddReadingRows";
+    public const string AddReadingRows = "20270101094506_AddReadingRows";
 
     [Fact]
     public void The_history_is_initial_then_changes_since_then_plain_migrations()

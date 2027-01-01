@@ -14,7 +14,7 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20270101093415_AddReadingRows")]
+    [Migration("20270101094506_AddReadingRows")]
     partial class AddReadingRows
     {
         /// <inheritdoc />
@@ -2731,6 +2731,10 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("FilePath");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("FilePath"), "hash");
 
                     b.HasIndex("MediaExtraId");
 

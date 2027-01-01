@@ -26,11 +26,21 @@ namespace Vora.Infrastructure.Migrations
                     { new Guid("c5f81e03-6b2d-4a94-97c5-e0284dba7f16"), null, null, null, null, null, "new-audiobooks", 15, "{\"mediaTypes\":[\"Audiobook\"]}", new List<Guid>(), 20, true, true, 0, 8, "New Audiobooks" },
                     { new Guid("e3a8c1d2-5f47-4b69-9a0e-7c16d2b84f35"), null, null, null, null, null, "next-in-your-series", 0, "{\"mediaTypes\":[\"Book\",\"Audiobook\"]}", new List<Guid>(), 20, true, true, 0, 9, "Next in Your Series" }
                 });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_MediaParts_FilePath",
+                table: "MediaParts",
+                column: "FilePath")
+                .Annotation("Npgsql:IndexMethod", "hash");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropIndex(
+                name: "IX_MediaParts_FilePath",
+                table: "MediaParts");
+
             migrationBuilder.DeleteData(
                 table: "SmartLists",
                 keyColumn: "Id",
