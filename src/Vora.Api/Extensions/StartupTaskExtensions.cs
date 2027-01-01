@@ -88,7 +88,9 @@ public static class StartupTaskExtensions
         {
             var tasks = scope.ServiceProvider.GetRequiredService<Vora.Application.Tasks.ITaskQueueManager>();
             var comics = scope.ServiceProvider.GetRequiredService<Vora.Application.Comics.Scanning.IComicScanRepository>();
-            foreach (var libraryId in await comics.GetLibrariesReadBeforeAsync(Vora.Application.Comics.Scanning.ComicScanManager.FilesAreReadThisWaySince)) tasks.QueueScanLibrary(libraryId);
+            var rules = scope.ServiceProvider.GetRequiredService<Vora.Application.Books.Scanning.IReadingRulesHistory>();
+            var readThisWaySince = await rules.InUseSinceAsync(Vora.Application.Books.Scanning.ReadingRules.Comics);
+            foreach (var libraryId in await comics.GetLibrariesReadBeforeAsync(readThisWaySince)) tasks.QueueScanLibrary(libraryId);
         }
         catch (Exception ex)
         {

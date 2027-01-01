@@ -34,14 +34,12 @@ public sealed class ComicScanManager(
     IClientNotifier notifier,
     IBookArrivals arrivals,
     IFileGenreFiller genres,
+    IReadingRulesHistory rules,
     ILogger<ComicScanManager> logger) : IComicScanManager
 {
     private const int FilesReadAtOnce = 4;
     private const int FilesReadAgainAtOnce = 2;
-    public static readonly DateTime FilesAreReadThisWaySince = new(2027, 1, 1, 21, 30, 0, DateTimeKind.Utc);
     private static readonly TimeSpan SameMoment = TimeSpan.FromSeconds(1);
-
-    public DateTime ReadAgainBefore { get; init; } = FilesAreReadThisWaySince;
 
     private sealed record ScanTarget(string Name, List<string> Folders, string? Pattern, List<string> Exclude);
 
@@ -92,8 +90,9 @@ public sealed class ComicScanManager(
         using var inLibrary = logger.BeginScope(new LogSubject { Library = target.Name, LibraryId = libraryId, Job = ReadingJobs.Scan });
         var known = (await comics.GetKnownFilesAsync(libraryId)).GroupBy(f => f.FilePath, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         var refused = (await refusals.GetUnreadableFilesAsync(libraryId, cancellationToken)).ToDictionary(f => f.FilePath, StringComparer.Ordinal);
+        var readThisWaySince = await rules.InUseSinceAsync(ReadingRules.Comics);
         var due = files
-            .Where(file => force || IsDue(file.Path, known.GetValueOrDefault(file.Path), refused.GetValueOrDefault(file.Path)))
+            .Where(file => force || IsDue(file.Path, known.GetValueOrDefault(file.Path), refused.GetValueOrDefault(file.Path), readThisWaySince))
             .OrderBy(file => file.Path, NaturalPathComparer.Instance)
             .ToList();
 
@@ -203,13 +202,13 @@ public sealed class ComicScanManager(
         await refusals.SaveUnreadableFileAsync(libraryId, new UnreadableBookFile(path, LinkedFiles.SizeOnDisk(path) ?? 0, File.GetLastWriteTimeUtc(path), reason, DateTime.UtcNow), cancellationToken);
     }
 
-    private bool IsDue(string path, KnownBookFile? known, UnreadableBookFile? refused)
+    private static bool IsDue(string path, KnownBookFile? known, UnreadableBookFile? refused, DateTime readThisWaySince)
     {
         if (refused != null)
         {
             return refused.SizeBytes != (LinkedFiles.SizeOnDisk(path) ?? 0) || (refused.ModifiedAt - File.GetLastWriteTimeUtc(path)).Duration() > SameMoment;
         }
-        return known is not { LastAnalyzedAt: { } analyzed } || analyzed < ReadAgainBefore || HasChanged(path, known);
+        return known is not { LastAnalyzedAt: { } analyzed } || analyzed < readThisWaySince || HasChanged(path, known);
     }
 
     private static bool HasChanged(string path, KnownBookFile known)

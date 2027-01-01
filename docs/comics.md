@@ -25,7 +25,7 @@ Series and issues are `MediaItem`s, so locks, artwork and the trash work as they
 - `GET /api/comics/misnamed-files` (admins) lists the files whose name disagrees with where they were placed.
 - **The run** is found by year, then by number, then a run that has neither. A file that names no run joins the series' only run.
 - Details come from the first version, and from another one when the first has no `ComicInfo.xml`. A moved file keeps its issue. When a file joins an issue that already exists, the place, favorites, lists and locked edits of the old one go along (`ComicScanRepository.FollowAsync`).
-- **When the rules change**, raise `ComicScanManager.FilesAreReadThisWaySince`. At the next start every comic library with older files is queued as a normal scan. Unchanged files are read two at a time and without their covers, so a slow share is hardly used.
+- **When the rules change**, raise the version number in `ReadingRules.Comics`. The first start with a new number keeps that moment (`ReadingRulesHistory`, in the `PluginSettings` table), and every file read before it is due, whenever the server was updated. Every comic library with such files is queued as a normal scan. Unchanged files are read two at a time and without their covers, so a slow share is hardly used.
 - **Order** (`ComicOrder`): collected editions last, then by run, kind and number. In a run that has a #1, numbers below it (#0, #-1) come after the numbered issues, so the series starts at #1 and takes its cover from there. It runs over the whole series after each scan and sets `ReadingOrder` and `IsCollected`. Manga volumes are the series itself, unless the series also has single issues.
 - An unreadable file is listed for the admin, as for ebooks.
 

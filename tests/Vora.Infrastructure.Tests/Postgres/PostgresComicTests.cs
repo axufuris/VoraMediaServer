@@ -116,12 +116,11 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         var covers = new BookCoverStore(Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "artwork") }), NullLogger<BookCoverStore>.Instance);
         var reader = new ComicReader(cache, Substitute.For<IPdfPages>(), Substitute.For<IAvifDecoder>());
         var comics = new ComicScanRepository(db, media, gate);
+        var rules = Substitute.For<IReadingRulesHistory>();
+        rules.InUseSinceAsync(ReadingRules.Comics).Returns(new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc));
         var manager = new ComicScanManager(
             new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), new SystemSettingsRepository(db), comics, new BookScanRepository(db, media, gate),
-            media, NoSeriesCanvases.Instance, new ComicFileReader(reader, covers), new ComicTwins(comics, new ComicComparer(reader)), cache, _notifier, _arrivals, new FileGenreFiller(new FileGenreRepository(db), NullLogger<FileGenreFiller>.Instance), NullLogger<ComicScanManager>.Instance)
-        {
-            ReadAgainBefore = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc),
-        };
+            media, NoSeriesCanvases.Instance, new ComicFileReader(reader, covers), new ComicTwins(comics, new ComicComparer(reader)), cache, _notifier, _arrivals, new FileGenreFiller(new FileGenreRepository(db), NullLogger<FileGenreFiller>.Instance), rules, NullLogger<ComicScanManager>.Instance);
         return only == null
             ? await manager.ScanLibraryAsync(_libraryId, false, Substitute.For<ITaskProgressReporter>(), Token)
             : await manager.ScanFolderOfAsync(_libraryId, only, Token);
