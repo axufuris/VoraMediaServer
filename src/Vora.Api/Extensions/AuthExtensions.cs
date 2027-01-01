@@ -161,6 +161,9 @@ public static class AuthExtensions
 
     public static bool CanSearchSubtitles(this ClaimsPrincipal user) => !DeniedBy(user, "canSearchSubtitles");
 
+    public static bool CanDownloadBookFiles(this ClaimsPrincipal user) =>
+        user.FindFirst("canDownloadBookFiles") is { } claim && bool.TryParse(claim.Value, out var value) && value;
+
     private static bool DeniedBy(ClaimsPrincipal user, string claimType) =>
         user.FindFirst(claimType) is { } claim && bool.TryParse(claim.Value, out var value) && !value;
 

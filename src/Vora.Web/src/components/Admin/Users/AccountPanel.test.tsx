@@ -27,6 +27,7 @@ const user: UserVM = {
     canUseDiscover: true,
     canUseReleaseCalendar: true,
     canSearchSubtitles: true,
+    canDownloadBookFiles: false,
     hasPassword: true,
     signInProviders: [],
     profiles: [],

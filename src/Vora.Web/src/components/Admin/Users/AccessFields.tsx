@@ -92,6 +92,13 @@ export default function AccessFields({ value, onChange, libraries, iptvPlaylists
                                 hint="Find Subtitles in the player searches the server's subtitle provider and adds the file they pick to the title, for everyone. When off, every app hides Find Subtitles for this account."
                                 disabled={isAdmin}
                             />
+                            <CheckboxRow
+                                checked={isAdmin || value.canDownloadBookFiles}
+                                onChange={v => set({ canDownloadBookFiles: v })}
+                                label="Allow book downloads"
+                                hint="Reading apps such as KOReader can download this account's e-book and comic files. Files stay on the device, outside Vora's control. Reading in Vora's own apps works either way."
+                                disabled={isAdmin}
+                            />
                         </div>
                     </>
                 )}

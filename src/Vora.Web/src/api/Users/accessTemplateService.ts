@@ -17,6 +17,7 @@ export interface AccessGrant {
     canUseDiscover: boolean;
     canUseReleaseCalendar: boolean;
     canSearchSubtitles: boolean;
+    canDownloadBookFiles: boolean;
 }
 
 export interface AccessTemplateVM extends AccessGrant {

@@ -24,7 +24,7 @@ const TAB_KEYWORDS: Record<string, string[]> = {
     'tasks/logs': ['server logs', 'errors', 'troubleshooting'],
     'users/sign-in': ['sso', 'oidc', 'ldap', 'openid', 'single sign-on'],
     'users/sign-up': ['register', 'registration', 'invite', 'email invitations', 'access code'],
-    'users/templates': ['permissions'],
+    'users/templates': ['permissions', 'book downloads'],
     'liveTv/dvr': ['recording', 'recordings', 'commercials', 'comskip'],
     'ai/usage': ['ai cost', 'tokens', 'stats'],
     'discover/rows': ['trending', 'popular', 'books', 'audiobooks', 'comics', 'open library', 'librivox', 'anilist'],
@@ -36,6 +36,7 @@ const TAB_KEYWORDS: Record<string, string[]> = {
     'connections/webhooks': ['library updates', 'lidarr', 'chaptarr'],
     'connections/outgoing-webhooks': ['discord', 'home assistant', 'notifications'],
     'connections/api-docs': ['openapi', 'swagger', 'api reference', 'endpoints', 'developer', 'integrations'],
+    'connections/reading-apps': ['opds', 'koreader', 'kobo', 'e-reader', 'ebook', 'comics', 'progress sync'],
 };
 
 const TABS: AdminSearchEntry[] = (Object.keys(TAB_PAGES) as TabPageKey[]).flatMap(pageKey => {

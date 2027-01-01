@@ -268,7 +268,12 @@ public sealed class LegacyDatabase : IAsyncDisposable
         UPDATE "SmartLists" SET "DisplayOrder" = "DisplayOrder" - 1 WHERE "DisplayOrder" >= 3;
         """;
 
+    private const string ColumnsOfLaterMigrations = """
+        ALTER TABLE "Users" DROP COLUMN IF EXISTS "CanDownloadBookFiles";
+        """;
+
     public const string SignInColumns = """
+        ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "CanDownloadBookFiles" boolean NOT NULL DEFAULT FALSE;
         ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "HasPassword" boolean NOT NULL DEFAULT TRUE;
         ALTER TABLE "ServerSettings" ADD COLUMN IF NOT EXISTS "PasswordSignInEnabled" boolean NOT NULL DEFAULT TRUE;
         ALTER TABLE "ServerSettings" ADD COLUMN IF NOT EXISTS "PublicBaseUrl" character varying(256);
@@ -425,6 +430,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
     {
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
+        await UndoLaterMigrationsAsync(db, cancellationToken);
         await db.Database.ExecuteSqlRawAsync(ColumnsSinceRelease, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, ReleasedMigration, "10.0.9", cancellationToken);
     }
@@ -433,6 +439,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
     {
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
+        await UndoLaterMigrationsAsync(db, cancellationToken);
         await db.Database.ExecuteSqlRawAsync(ColumnsSinceSecondRelease, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, SecondReleaseMigration, "10.0.9", cancellationToken);
     }
@@ -747,6 +754,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
     {
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
+        await UndoLaterMigrationsAsync(db, cancellationToken);
         await db.Database.ExecuteSqlRawAsync(
             "ALTER TABLE \"ServerSettings\" DROP COLUMN \"LiveTvX264Preset\"; ALTER TABLE \"ServerSettings\" ADD COLUMN \"MaxBackgroundTranscodes\" integer NOT NULL DEFAULT 0;",
             cancellationToken);
@@ -759,6 +767,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
     {
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
+        await UndoLaterMigrationsAsync(db, cancellationToken);
         await db.Database.ExecuteSqlRawAsync(
             "ALTER TABLE \"ServerSettings\" DROP COLUMN \"NewProfileAutoSkipIntro\", DROP COLUMN \"NewProfileAutoSkipCredits\", DROP COLUMN \"NewProfileAutoPlayNext\", DROP COLUMN \"NewProfileUpNextOrder\", DROP COLUMN \"NewProfileEpisodeLayout\", DROP COLUMN \"NewProfileMinimumCreditsSceneSeconds\", DROP COLUMN \"NewProfileAudioLanguage\", DROP COLUMN \"NewProfileSubtitleLanguage\", DROP COLUMN \"NewProfileSubtitleMode\", DROP COLUMN \"NewProfilePreferHearingImpairedSubtitles\", DROP COLUMN \"NewProfileLibrarySort\", DROP COLUMN \"NewProfileLibrarySortDescending\";",
             cancellationToken);
@@ -771,6 +780,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
     {
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
+        await UndoLaterMigrationsAsync(db, cancellationToken);
         await db.Database.ExecuteSqlRawAsync(
             "ALTER TABLE \"ServerSettings\" DROP COLUMN \"DeviceDefaultBitrate\", DROP COLUMN \"DeviceDefaultMaxResolution\", DROP COLUMN \"DeviceDefaultSkipBackSeconds\", DROP COLUMN \"DeviceDefaultSkipForwardSeconds\", DROP COLUMN \"DeviceDefaultVolumeStepPercent\", DROP COLUMN \"DeviceDefaultSoundOnClick\", DROP COLUMN \"DeviceDefaultSoundOnNavOpen\", DROP COLUMN \"DeviceDefaultSoundOnMove\", DROP COLUMN \"DeviceDefaultConfirmExit\", DROP COLUMN \"DeviceDefaultAutoPlayTrailers\";",
             cancellationToken);
@@ -908,6 +918,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
     {
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
+        await UndoLaterMigrationsAsync(db, cancellationToken);
         await db.Database.ExecuteSqlRawAsync(ColumnsSinceMusicSources + ColumnsSinceConfirmExit + ColumnsSinceAutoPlayTrailers + ColumnsSinceSkipSteps + ColumnsSinceResumePlaces + ColumnsSinceOnlineMarkers + ColumnsSinceContinueWatchingTiles + ColumnsSinceServerId + ColumnsSinceCodecTag + ColumnsSinceAutomaticUpdates + ColumnsSinceTurnedOffAccounts + ColumnsSinceAccessTemplates, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, MusicSourcesMigration, "10.0.9", cancellationToken);
     }
@@ -948,6 +959,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
     {
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
+        await UndoLaterMigrationsAsync(db, cancellationToken);
         await db.Database.ExecuteSqlRawAsync(ColumnsSinceAutoPlayTrailers + ColumnsSinceSkipSteps + ColumnsSinceResumePlaces + ColumnsSinceOnlineMarkers + ColumnsSinceContinueWatchingTiles + ColumnsSinceServerId + ColumnsSinceCodecTag + ColumnsSinceAutomaticUpdates + ColumnsSinceTurnedOffAccounts + ColumnsSinceAccessTemplates, cancellationToken);
         await db.Database.ExecuteSqlAsync($"UPDATE \"ServerSettings\" SET \"DeviceDefaultSeekStepSeconds\" = {seekStepSeconds}", cancellationToken);
         await ReplaceCombinedMigrationAsync(db, AutoPlayTrailersMigration, "10.0.9", cancellationToken);
@@ -1003,6 +1015,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
     {
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
+        await UndoLaterMigrationsAsync(db, cancellationToken);
         await db.Database.ExecuteSqlRawAsync(ColumnsSinceOnlineMarkers + ColumnsSinceContinueWatchingTiles + ColumnsSinceServerId + ColumnsSinceCodecTag + ColumnsSinceAutomaticUpdates + ColumnsSinceTurnedOffAccounts + ColumnsSinceAccessTemplates, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, OnlineMarkersMigration, "10.0.9", cancellationToken);
     }
@@ -1018,6 +1031,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
     {
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
+        await UndoLaterMigrationsAsync(db, cancellationToken);
         await db.Database.ExecuteSqlRawAsync(ColumnsSinceContinueWatchingTiles + ColumnsSinceServerId + ColumnsSinceCodecTag + ColumnsSinceAutomaticUpdates + ColumnsSinceTurnedOffAccounts + ColumnsSinceAccessTemplates, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, ContinueWatchingTilesMigration, "10.0.9", cancellationToken);
     }
@@ -1050,6 +1064,7 @@ public sealed class LegacyDatabase : IAsyncDisposable
     {
         await using var db = NewContext();
         await db.Database.MigrateAsync(cancellationToken);
+        await UndoLaterMigrationsAsync(db, cancellationToken);
         await db.Database.ExecuteSqlRawAsync(ColumnsSinceCodecTag + ColumnsSinceAutomaticUpdates + ColumnsSinceTurnedOffAccounts + ColumnsSinceAccessTemplates, cancellationToken);
         await ReplaceCombinedMigrationAsync(db, CodecTagMigration, "10.0.9", cancellationToken);
     }
@@ -1292,6 +1307,10 @@ public sealed class LegacyDatabase : IAsyncDisposable
     public async Task MigrateAsync(CancellationToken cancellationToken)
     {
         await using var db = NewContext();
+        if (await db.Database.CanConnectAsync(cancellationToken) && (await db.Database.GetPendingMigrationsAsync(cancellationToken)).Contains(MigrationHistoryTests.AddReaderApps))
+        {
+            await db.Database.ExecuteSqlRawAsync(ColumnsOfLaterMigrations, cancellationToken);
+        }
         await db.Database.MigrateAsync(cancellationToken);
     }
 

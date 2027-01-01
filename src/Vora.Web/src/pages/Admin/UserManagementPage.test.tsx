@@ -86,6 +86,7 @@ const user = (id: string, displayName: string, overrides: Partial<UserVM> = {}):
     canUseDiscover: true,
     canUseReleaseCalendar: true,
     canSearchSubtitles: true,
+    canDownloadBookFiles: false,
     hasPassword: true,
     signInProviders: [],
     isDisabled: false,
@@ -115,6 +116,7 @@ const template = (id: string, name: string, overrides: Partial<AccessTemplateVM>
     canUseDiscover: true,
     canUseReleaseCalendar: true,
     canSearchSubtitles: true,
+    canDownloadBookFiles: false,
     ...overrides,
 });
 

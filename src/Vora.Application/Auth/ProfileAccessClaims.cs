@@ -38,7 +38,8 @@ public static class ProfileAccessClaims
             new("canAddCustomPodcastFeeds", ((account.IsAdmin || account.CanAddCustomPodcastFeeds) && (profile.IsAdmin || profile.CanAddCustomPodcastFeeds)).ToString()),
             new("canUseDiscover", (account.IsAdmin || account.CanUseDiscover).ToString()),
             new("canUseReleaseCalendar", (account.IsAdmin || account.CanUseReleaseCalendar).ToString()),
-            new("canSearchSubtitles", (account.IsAdmin || account.CanSearchSubtitles).ToString())
+            new("canSearchSubtitles", (account.IsAdmin || account.CanSearchSubtitles).ToString()),
+            new("canDownloadBookFiles", (account.IsAdmin || account.CanDownloadBookFiles).ToString())
         };
 
         if (!hasAllAccess)

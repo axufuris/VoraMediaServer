@@ -90,7 +90,7 @@ internal sealed class PageCleaner
 
     private static BookFileException NotReadable(string path) => new(BookFileProblem.Damaged, $"{path} isn't a drawing.");
 
-    private static XElement Parse(byte[] content, string path, CancellationToken cancellationToken)
+    public static XElement Parse(byte[] content, string path, CancellationToken cancellationToken)
     {
         XElement? root;
         try

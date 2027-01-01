@@ -30,6 +30,7 @@ public class UserVM
     public bool CanUseDiscover { get; set; } = true;
     public bool CanUseReleaseCalendar { get; set; } = true;
     public bool CanSearchSubtitles { get; set; } = true;
+    public bool CanDownloadBookFiles { get; set; }
     public bool HasPassword { get; set; } = true;
     public List<string> SignInProviders { get; set; } = new();
 
@@ -60,6 +61,7 @@ public class UserVM
             CanUseDiscover = u.CanUseDiscover,
             CanUseReleaseCalendar = u.CanUseReleaseCalendar,
             CanSearchSubtitles = u.CanSearchSubtitles,
+            CanDownloadBookFiles = u.CanDownloadBookFiles,
             HasPassword = u.HasPassword,
             SignInProviders = u.ExternalIdentities
                 .Select(i => i.Provider == null ? string.Empty : i.Provider.DisplayName)
