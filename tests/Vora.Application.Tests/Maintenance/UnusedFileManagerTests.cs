@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Vora.Application.Artwork;
 using Vora.Application.Backups;
+using Vora.Application.Books.Reading;
 using Vora.Application.Maintenance;
 using Vora.Application.Settings;
 using Vora.Application.Streaming;
@@ -24,6 +25,7 @@ public sealed class UnusedFileManagerTests : IDisposable
     private readonly SubtitleFileReferences _subtitles = new(new HashSet<Guid>(), new List<string>());
     private readonly List<string> _originalPosterUrls = new();
     private readonly List<string> _recordings = new();
+    private readonly List<string> _ebooks = new();
 
     private string Artwork => Path.Combine(_root, "custom_artwork");
     private string Users => Path.Combine(_root, "users");
@@ -35,6 +37,7 @@ public sealed class UnusedFileManagerTests : IDisposable
     private string Fingerprints => Path.Combine(_root, "fingerprints");
     private string Transcode => Path.Combine(_root, "transcode");
     private string SubtitleCache => Path.Combine(Transcode, "subcache");
+    private string Converted => Path.Combine(_root, "bookcache", "converted");
     private string Recordings => Path.Combine(_root, "dvr");
 
     public UnusedFileManagerTests()
@@ -48,7 +51,8 @@ public sealed class UnusedFileManagerTests : IDisposable
             OriginalArtworkCache = Originals,
             Plugins = Plugins,
             AudioFingerprints = Fingerprints,
-            IptvDvr = Recordings
+            IptvDvr = Recordings,
+            ConvertedBooks = Converted
         };
 
         var settings = Substitute.For<ISystemSettingsRepository>();
@@ -67,6 +71,7 @@ public sealed class UnusedFileManagerTests : IDisposable
         _references.GetSubtitleFileReferencesAsync(Arg.Any<CancellationToken>()).Returns(_subtitles);
         _references.GetOriginalPosterUrlsAsync(Arg.Any<CancellationToken>()).Returns(_originalPosterUrls);
         _references.GetRecordingFilePathsAsync(Arg.Any<CancellationToken>()).Returns(_recordings);
+        _references.GetEbookFilePathsAsync(Arg.Any<CancellationToken>()).Returns(_ebooks);
 
         var folders = new AppStorageFolderResolver(settings, thumbnails, subtitleCache, backups, Options.Create(paths), NullLogger<AppStorageFolderResolver>.Instance);
         _manager = new UnusedFileManager(_references, folders, _artworkCache, NullLogger<UnusedFileManager>.Instance);
@@ -96,6 +101,37 @@ public sealed class UnusedFileManagerTests : IDisposable
     }
 
     private static UnusedFileGroupVM Group(UnusedFilesReportVM report, UnusedFileKind kind) => report.Groups.Single(g => g.Kind == kind);
+
+    [Fact]
+    public async Task Converted_books_whose_ebook_left_the_library_are_removed()
+    {
+        const string content = "0123456789abcdef0123456789abcdef";
+        _ebooks.Add("/books/kept.mobi");
+        var used = Old(Path.Combine(Converted, $"{ConvertedBookFiles.NameFor("/books/kept.mobi")}-{content}.epub"));
+        var orphan = Old(Path.Combine(Converted, $"{ConvertedBookFiles.NameFor("/books/gone.mobi")}-{content}.epub"));
+        var cutShort = Old(Path.Combine(Converted, "half.tmp"));
+        var strange = Old(Path.Combine(Converted, "notes.txt"));
+
+        await _manager.RemoveAsync(TestContext.Current.CancellationToken);
+
+        File.Exists(used).Should().BeTrue();
+        File.Exists(strange).Should().BeTrue();
+        File.Exists(orphan).Should().BeFalse();
+        File.Exists(cutShort).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_book_cover_no_book_shows_is_removed()
+    {
+        var used = Old(Path.Combine(Artwork, "book_cover_0123456789abcdef01234567.jpg"));
+        var orphan = Old(Path.Combine(Artwork, "book_cover_fedcba9876543210fedcba98.jpg"));
+        Reference(UnusedFileManager.ArtworkUrlPrefix, Path.GetFileName(used));
+
+        await _manager.RemoveAsync(TestContext.Current.CancellationToken);
+
+        File.Exists(used).Should().BeTrue();
+        File.Exists(orphan).Should().BeFalse();
+    }
 
     [Fact]
     public async Task Artwork_nothing_in_the_database_points_to_is_found_and_removed()

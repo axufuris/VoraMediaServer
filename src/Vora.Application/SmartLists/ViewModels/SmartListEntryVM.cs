@@ -16,7 +16,8 @@ public enum SmartListEntryKind
     Album,
     Recording,
     MusicResume,
-    Audiobook
+    Audiobook,
+    Ebook
 }
 
 public class SmartListEntryVM
@@ -34,4 +35,5 @@ public class SmartListEntryVM
     public IptvRecordingSessionVM? Recording { get; set; }
     public MusicResumeItemVM? MusicResume { get; set; }
     public ContinueListeningBookVM? Audiobook { get; set; }
+    public ContinueReadingBookVM? Ebook { get; set; }
 }

@@ -1,4 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Vora.Application.Books;
+using Vora.Application.Books.ViewModels;
 using Vora.Application.Iptv;
 using Vora.Application.Iptv.Dtos;
 using Vora.Application.Media;
@@ -25,6 +27,7 @@ public class SmartListSourceResolverTests
     private readonly IIptvEpgService _epg = Substitute.For<IIptvEpgService>();
     private readonly IPodcastManager _podcasts = Substitute.For<IPodcastManager>();
     private readonly IMusicManager _music = Substitute.For<IMusicManager>();
+    private readonly IBookRepository _books = Substitute.For<IBookRepository>();
     private readonly IContinueListeningManager _listening = Substitute.For<IContinueListeningManager>();
     private readonly IIptvRepository _iptv = Substitute.For<IIptvRepository>();
     private readonly SmartListSourceResolver _resolver;
@@ -48,10 +51,26 @@ public class SmartListSourceResolverTests
         _listening.GetEntriesAsync(Arg.Any<Guid>(), Arg.Any<PlaylistAccessFilter>(), Arg.Any<int>()).Returns(new List<SmartListEntryVM>());
         _epg.GetFilteredGuideAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<List<string>>(), Arg.Any<DateTime>(), Arg.Any<DateTime>())
             .Returns(new Dictionary<string, List<IptvProgramDto>>());
-        _resolver = new SmartListSourceResolver(_favorites, _users, _epg, _podcasts, _music, _listening, _iptv, NullLogger<SmartListSourceResolver>.Instance);
+        _resolver = new SmartListSourceResolver(_favorites, _users, _epg, _podcasts, _music, _listening, _books, _iptv, NullLogger<SmartListSourceResolver>.Instance);
     }
 
     private SmartListViewer Viewer => new(_accountId, _profileId, false, true, new List<Guid>(), new List<string>(), new List<string>(), false, new MusicAccessFilter());
+
+    [Fact]
+    public async Task Continue_reading_lists_ebooks_only_for_apps_that_can_open_them()
+    {
+        var access = new MediaAccessFilter();
+        var book = new ContinueReadingBookVM { Id = Guid.NewGuid(), Title = "The Paper Lighthouse", Authors = "Ada Example", Progress = 0.4 };
+        _books.GetUnreadAsync(_profileId, access, 10, Arg.Any<CancellationToken>()).Returns([book]);
+        var list = new SmartList { Title = "Continue Reading", Source = SmartListSource.ContinueReading, MaxItems = 10 };
+
+        var entry = (await _resolver.ResolveAsync(list, null, Viewer with { EbookAccess = access })).Should().ContainSingle().Subject;
+
+        entry.Kind.Should().Be(SmartListEntryKind.Ebook);
+        entry.Ebook.Should().BeSameAs(book);
+        entry.Subtitle.Should().Be("Ada Example");
+        (await _resolver.ResolveAsync(list, null, Viewer)).Should().BeEmpty();
+    }
 
     [Fact]
     public async Task Continue_listening_is_the_profiles_shared_continue_listening_row()

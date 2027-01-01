@@ -1,10 +1,10 @@
-using System.Globalization;
 using System.Text.RegularExpressions;
 using Vora.Plugins.Providers.Local;
+using static Vora.Application.Books.Scanning.BookPathPatterns;
 
 namespace Vora.Application.Books.Scanning;
 
-public sealed record AudiobookPathDetails(
+public sealed record BookPathDetails(
     string? Author,
     string? Title,
     string? Series,
@@ -16,27 +16,12 @@ public sealed record AudiobookPathDetails(
 
 public static class AudiobookPathNames
 {
-    private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(1);
-
     private static readonly IReadOnlyList<Regex> BuiltIn =
         LocalAudiobookPatterns.Automatic.Select(Compile).ToList();
 
-    public static string? ProblemWith(string? pattern)
-    {
-        if (string.IsNullOrWhiteSpace(pattern)) return null;
-        try
-        {
-            return Compile(pattern.Trim()).GetGroupNames().Contains("Title")
-                ? null
-                : "The pattern needs a group named Title, such as (?<Title>.+).";
-        }
-        catch (ArgumentException ex)
-        {
-            return $"The pattern isn't a valid regular expression: {ex.Message}";
-        }
-    }
+    public static string? ProblemWith(string? pattern) => BookPathPatterns.ProblemWith(pattern, "Title");
 
-    public static AudiobookPathDetails Read(AudiobookUnit unit, bool standsAlone, string? customPattern = null)
+    public static BookPathDetails Read(AudiobookUnit unit, bool standsAlone, string? customPattern = null)
     {
         var path = RelativePath(unit, standsAlone);
         var names = string.Concat(path, "/", Path.GetFileName(unit.Files[0]));
@@ -46,9 +31,9 @@ public static class AudiobookPathNames
         foreach (var pattern in patterns)
         {
             var match = Match(pattern, path);
-            if (match is not { Success: true } || Group(match, "Title") is not { } title) continue;
+            if (match is null || Group(match, "Title") is not { } title) continue;
 
-            return new AudiobookPathDetails(
+            return new BookPathDetails(
                 Group(match, "Author"),
                 title,
                 Group(match, "Series"),
@@ -59,7 +44,7 @@ public static class AudiobookPathNames
                 BookIdentifiers.Isbn13(Group(match, "Isbn")));
         }
 
-        return new AudiobookPathDetails(null, Path.GetFileNameWithoutExtension(unit.Files[0]), null, null, null, null, asin, null);
+        return new BookPathDetails(null, Path.GetFileNameWithoutExtension(unit.Files[0]), null, null, null, null, asin, null);
     }
 
     private static string RelativePath(AudiobookUnit unit, bool standsAlone)
@@ -69,25 +54,4 @@ public static class AudiobookPathNames
         if (folder == ".") return file;
         return standsAlone ? $"{folder}/{Path.GetFileNameWithoutExtension(file)}/{file}" : $"{folder}/{file}";
     }
-
-    private static Regex Compile(string pattern) =>
-        new(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeout);
-
-    private static Match? Match(Regex pattern, string path)
-    {
-        try
-        {
-            return pattern.Match(path);
-        }
-        catch (RegexMatchTimeoutException)
-        {
-            return null;
-        }
-    }
-
-    private static string? Group(Match match, string name) =>
-        match.Groups[name] is { Success: true } group && !string.IsNullOrWhiteSpace(group.Value) ? group.Value.Trim() : null;
-
-    private static decimal? Number(string? text) =>
-        decimal.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number) ? number : null;
 }

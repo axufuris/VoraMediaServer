@@ -20,6 +20,7 @@ const KIND_TEXT: Record<UnusedFileKind, { label: string; detail: string }> = {
     OriginalArtworkCache: { label: 'Original artwork', detail: 'Full-size posters kept to draw poster overlays on.' },
     SubtitleCache: { label: 'Subtitle cache', detail: 'Subtitles extracted from video files for streaming.' },
     RemovedPlugins: { label: 'Uninstalled plugins', detail: 'Plugin files left after an uninstall.' },
+    ConvertedBooks: { label: 'Converted e-books', detail: 'Kindle books turned into EPUB for reading. Made again when one is opened.' },
     UnfinishedFiles: { label: 'Unfinished files', detail: 'Temporary files over a day old, left by a restart or crash.' },
     Recordings: { label: 'Recordings Vora doesn’t know about', detail: 'Never removed here. Move or delete them yourself.' },
 };

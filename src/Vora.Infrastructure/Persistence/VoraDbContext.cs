@@ -47,6 +47,7 @@ public class VoraDbContext : DbContext
     public DbSet<Book> Books { get; set; }
     public DbSet<BookSeries> BookSeries { get; set; }
     public DbSet<BookWork> BookWorks { get; set; }
+    public DbSet<UnreadableLibraryFile> UnreadableLibraryFiles { get; set; }
     public DbSet<MediaItemChapter> MediaChapters { get; set; }
     public DbSet<Artist> Artists { get; set; }
     public DbSet<Album> Albums { get; set; }
@@ -957,6 +958,17 @@ public class VoraDbContext : DbContext
                   .OnDelete(DeleteBehavior.SetNull);
         });
 
+        modelBuilder.Entity<UnreadableLibraryFile>(entity =>
+        {
+            entity.Property(e => e.Reason).HasMaxLength(500);
+            entity.HasIndex(e => new { e.LibraryId, e.FilePath }).IsUnique();
+
+            entity.HasOne(e => e.Library)
+                  .WithMany()
+                  .HasForeignKey(e => e.LibraryId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<BookSeries>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -992,6 +1004,7 @@ public class VoraDbContext : DbContext
         modelBuilder.Entity<UserReadingState>(entity =>
         {
             entity.HasKey(e => e.Id);
+            entity.Property(e => e.DeviceName).HasMaxLength(256);
             entity.HasIndex(e => new { e.ProfileId, e.MediaItemId }).IsUnique();
             entity.HasIndex(e => new { e.ProfileId, e.LastReadAt });
             entity.HasIndex(e => e.MediaItemId);

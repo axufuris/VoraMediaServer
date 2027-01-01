@@ -37,6 +37,7 @@ public interface ITaskQueueManager
     void QueueScanMediaItem(Guid mediaItemId, string? mediaItemName = null, bool forceOverride = false, Guid? libraryId = null);
     void QueueScanNewFile(Guid libraryId, string filePath);
     void QueueScanAudiobookFolder(Guid libraryId, string filePath);
+    void QueueScanEbookFolder(Guid libraryId, string filePath);
     void QueueRereadChangedFiles(Guid libraryId, IReadOnlyList<string> filePaths);
     void QueueLibraryPostScan(Guid libraryId, string? libraryName = null, bool forceOverride = false, DateTime? since = null);
     void QueueLibraryAnalysis(Guid libraryId, string? libraryName, LibraryAnalysisReason reason, DateTime? since = null);
@@ -396,6 +397,18 @@ public class TaskQueueManager : ITaskQueueManager
         }, resourceKey: LibraryKey(libraryId), dedupeKey: $"audiobook-folder:{libraryId}:{folder}", rerunIfRunning: true, libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueScanAudiobookFolder), new { libraryId, filePath }));
     }
 
+    public void QueueScanEbookFolder(Guid libraryId, string filePath)
+    {
+        var folder = Path.GetDirectoryName(filePath) ?? filePath;
+        Enqueue($"Scan Ebook: {Path.GetFileNameWithoutExtension(filePath)}", async (ct, sp) =>
+        {
+            var logger = sp.GetService<ILogger<TaskQueueManager>>();
+            var announceSince = await StartAddedTitlesAsync(sp, libraryId, logger);
+            await sp.GetRequiredService<IEbookScanManager>().ScanFolderOfAsync(libraryId, filePath, ct);
+            await AnnounceAddedTitlesAsync(sp, libraryId, announceSince, null, logger);
+        }, resourceKey: LibraryKey(libraryId), dedupeKey: $"ebook-folder:{libraryId}:{folder}", rerunIfRunning: true, libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueScanEbookFolder), new { libraryId, filePath }));
+    }
+
     public void QueueRereadChangedFiles(Guid libraryId, IReadOnlyList<string> filePaths)
     {
         var paths = filePaths.Distinct(StringComparer.Ordinal).ToList();
@@ -408,6 +421,12 @@ public class TaskQueueManager : ITaskQueueManager
             if (libraryType == LibraryType.Audiobook)
             {
                 var scanner = sp.GetRequiredService<IAudiobookScanManager>();
+                foreach (var path in paths.DistinctBy(Path.GetDirectoryName)) await scanner.ScanFolderOfAsync(libraryId, path, ct);
+                return;
+            }
+            if (libraryType == LibraryType.EBook)
+            {
+                var scanner = sp.GetRequiredService<IEbookScanManager>();
                 foreach (var path in paths.DistinctBy(Path.GetDirectoryName)) await scanner.ScanFolderOfAsync(libraryId, path, ct);
                 return;
             }
@@ -1551,12 +1570,13 @@ public class TaskQueueManager : ITaskQueueManager
         await sp.GetRequiredService<IMediaRepository>().RestoreTrashedTitlesWithFilesAsync(libraryId, sp.GetRequiredService<ISeriesMultiAudioCanvases>());
 
         var libraryVm = await libraryManager.GetLibraryByIdAsync(libraryId);
-        if (libraryVm?.Type == nameof(LibraryType.Audiobook))
+        if (libraryVm?.Type is nameof(LibraryType.Audiobook) or nameof(LibraryType.EBook))
         {
-            var audiobookStopwatch = Stopwatch.StartNew();
-            await sp.GetRequiredService<IAudiobookScanManager>().ScanLibraryAsync(libraryId, forceOverride, progress, ct);
+            var bookStopwatch = Stopwatch.StartNew();
+            if (libraryVm.Type == nameof(LibraryType.EBook)) await sp.GetRequiredService<IEbookScanManager>().ScanLibraryAsync(libraryId, forceOverride, progress, ct);
+            else await sp.GetRequiredService<IAudiobookScanManager>().ScanLibraryAsync(libraryId, forceOverride, progress, ct);
             await AnnounceAddedTitlesAsync(sp, libraryId, announceSince, null, logger);
-            PublishScanFinished(sp, libraryId, libraryVm.Name, libraryVm.Type, audiobookStopwatch.Elapsed, forceOverride);
+            PublishScanFinished(sp, libraryId, libraryVm.Name, libraryVm.Type, bookStopwatch.Elapsed, forceOverride);
             progress.Report(null);
             return;
         }

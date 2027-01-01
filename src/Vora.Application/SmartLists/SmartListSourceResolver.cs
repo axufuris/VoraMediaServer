@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Vora.Application.Books;
 using Vora.Application.Iptv;
 using Vora.Application.Iptv.ViewModels;
 using Vora.Application.Media;
@@ -24,6 +25,7 @@ public class SmartListSourceResolver(
     IPodcastManager podcastManager,
     IMusicManager musicManager,
     IContinueListeningManager continueListening,
+    IBookRepository books,
     IIptvRepository iptvRepository,
     ILogger<SmartListSourceResolver> logger) : ISmartListSourceResolver
 {
@@ -37,6 +39,7 @@ public class SmartListSourceResolver(
         SmartListSource.RecentlyAddedMusic => ResolveAlbumsAsync(list, viewer),
         SmartListSource.RecentRecordings => ResolveRecordingsAsync(list, rules, viewer),
         SmartListSource.ContinueListening => ResolveContinueListeningAsync(list, viewer),
+        SmartListSource.ContinueReading => ResolveContinueReadingAsync(list, viewer),
         _ => Task.FromResult(new List<SmartListEntryVM>())
     };
 
@@ -199,6 +202,26 @@ public class SmartListSourceResolver(
             ImageUrl = a.ArtworkUrl,
             Album = a
         }).ToList();
+    }
+
+    private async Task<List<SmartListEntryVM>> ResolveContinueReadingAsync(SmartList list, SmartListViewer viewer)
+    {
+        if (viewer.ProfileId is not { } profileId || viewer.EbookAccess is not { } access)
+        {
+            return [];
+        }
+
+        return (await books.GetUnreadAsync(profileId, access, Math.Clamp(list.MaxItems, 1, 50)))
+            .Select(book => new SmartListEntryVM
+            {
+                Kind = SmartListEntryKind.Ebook,
+                Id = book.Id,
+                Title = book.Title,
+                Subtitle = book.Authors,
+                ImageUrl = book.CoverUrl,
+                Ebook = book
+            })
+            .ToList();
     }
 
     private async Task<List<SmartListEntryVM>> ResolveContinueListeningAsync(SmartList list, SmartListViewer viewer)

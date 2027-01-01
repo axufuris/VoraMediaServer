@@ -17,6 +17,9 @@ public class SaveListeningDto
 {
     public double PositionSeconds { get; set; }
     public double? PlaybackSpeed { get; set; }
+    public string? Locator { get; set; }
+    public double? Progress { get; set; }
+    public double? SecondsAgo { get; set; }
 }
 
 public class SaveBookmarkDto
@@ -89,18 +92,18 @@ public static class BookEndpoints
             Take = take ?? 100
         }, user.GetProfileId(), user.GetMediaAccessFilter(), ct));
 
-    private static async Task<IResult> ListSeriesAsync([FromQuery] Guid? libraryId, ClaimsPrincipal user, IBookRepository books, CancellationToken ct) =>
-        Results.Ok(await books.ListSeriesAsync(libraryId, user.GetMediaAccessFilter(), ct));
+    private static async Task<IResult> ListSeriesAsync([FromQuery] Guid? libraryId, [FromQuery] BookFormat? format, ClaimsPrincipal user, IBookRepository books, CancellationToken ct) =>
+        Results.Ok(await books.ListSeriesAsync(libraryId, format, user.GetMediaAccessFilter(), ct));
 
-    private static async Task<IResult> ListPeopleAsync([FromQuery] Guid? libraryId, [FromQuery] BookPersonRole? role, ClaimsPrincipal user, IBookRepository books, CancellationToken ct) =>
-        Results.Ok(await books.ListPeopleAsync(libraryId, role ?? BookPersonRole.Author, user.GetMediaAccessFilter(), ct));
+    private static async Task<IResult> ListPeopleAsync([FromQuery] Guid? libraryId, [FromQuery] BookPersonRole? role, [FromQuery] BookFormat? format, ClaimsPrincipal user, IBookRepository books, CancellationToken ct) =>
+        Results.Ok(await books.ListPeopleAsync(libraryId, role ?? BookPersonRole.Author, format, user.GetMediaAccessFilter(), ct));
 
     private static async Task<IResult> GetAsync(Guid bookId, ClaimsPrincipal user, IBookRepository books, CancellationToken ct) =>
         OrNotFound(await books.GetDetailsAsync(bookId, user.GetProfileId(), user.GetMediaAccessFilter(), ct));
 
     private static async Task<IResult> GetStreamUrlAsync(Guid bookId, [FromQuery] string? quality, [FromQuery] double? speed, ClaimsPrincipal user, IBookRepository books, IStreamingTokenSigner signer, CancellationToken ct)
     {
-        if (await books.GetFactsAsync(bookId, user.GetMediaAccessFilter(), ct) is not { } book) return Results.NotFound();
+        if (await books.GetFactsAsync(bookId, user.GetMediaAccessFilter(), ct) is not { Format: BookFormat.Audiobook } book) return Results.NotFound();
         var files = await books.GetFilesAsync(bookId, ct);
         if (files.Count == 0) return Results.NotFound();
 
@@ -158,8 +161,17 @@ public static class BookEndpoints
     }
 
     private static Task<IResult> SaveProgressAsync(Guid bookId, [FromBody] SaveListeningDto body, ClaimsPrincipal user, HttpRequest request, IReadingManager manager, CancellationToken ct) =>
-        WithProfileAsync(user, async profileId => OrNotFound(await manager.SaveProgressAsync(
-            profileId, bookId, new ListeningUpdate(body.PositionSeconds, body.PlaybackSpeed, request.ReadDeviceIdentity().DeviceName), user.GetMediaAccessFilter(), ct)));
+        WithProfileAsync(user, async profileId =>
+        {
+            var device = request.ReadDeviceIdentity().DeviceName;
+            if (body.Locator == null)
+            {
+                return OrNotFound(await manager.SaveProgressAsync(profileId, bookId, new ListeningUpdate(body.PositionSeconds, body.PlaybackSpeed, device), user.GetMediaAccessFilter(), ct));
+            }
+            return EbookRules.IsLocator(body.Locator)
+                ? OrNotFound(await manager.SavePlaceAsync(profileId, bookId, new ReadingUpdate(body.Locator, body.Progress ?? 0, device, body.SecondsAgo), user.GetMediaAccessFilter(), ct))
+                : Results.Problem("The place in the book is not a locator.", statusCode: StatusCodes.Status400BadRequest);
+        });
 
     private static Task<IResult> SetFinishedAsync(Guid bookId, bool finished, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) =>
         WithProfileAsync(user, async profileId => OrNotFound(await manager.SetFinishedAsync(profileId, bookId, finished, user.GetMediaAccessFilter(), ct)));
@@ -182,8 +194,8 @@ public static class BookEndpoints
     private static Task<IResult> RemoveBookmarkAsync(Guid bookId, Guid bookmarkId, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) =>
         WithProfileAsync(user, async profileId => await manager.RemoveBookmarkAsync(profileId, bookId, bookmarkId, ct) ? Results.NoContent() : Results.NotFound());
 
-    private static Task<IResult> GetHistoryAsync([FromQuery] int? skip, [FromQuery] int? take, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) =>
-        WithProfileAsync(user, async profileId => Results.Ok(await manager.GetHistoryAsync(profileId, user.GetMediaAccessFilter(), CanRemoveHistory(user), skip ?? 0, take ?? 50, ct)));
+    private static Task<IResult> GetHistoryAsync([FromQuery] BookFormat? format, [FromQuery] int? skip, [FromQuery] int? take, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) =>
+        WithProfileAsync(user, async profileId => Results.Ok(await manager.GetHistoryAsync(profileId, format, user.GetMediaAccessFilter(), CanRemoveHistory(user), skip ?? 0, take ?? 50, ct)));
 
     private static Task<IResult> RemoveHistoryAsync([FromBody] RemoveHistoryRequest body, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) =>
         WithProfileAsync(user, async profileId =>

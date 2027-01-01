@@ -15,4 +15,5 @@ public sealed record SmartListViewer(
 {
     public List<Guid> ExcludedLibraryIds { get; init; } = [];
     public MediaAccessFilter? AudiobookAccess { get; init; }
+    public MediaAccessFilter? EbookAccess { get; init; }
 }

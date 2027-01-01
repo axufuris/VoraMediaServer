@@ -1,0 +1,270 @@
+using System.IO.Compression;
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using NSubstitute;
+using Vora.Application.Analysis;
+using Vora.Application.Books;
+using Vora.Application.Books.Reading;
+using Vora.Application.Books.Scanning;
+using Vora.Application.Media;
+using Vora.Application.Metadata;
+using Vora.Application.Posters;
+using Vora.Application.Settings;
+using Vora.Domain.Entities.Books;
+using Vora.Domain.Entities.Library;
+using Vora.Domain.Entities.Users;
+using Vora.Domain.Enums;
+using Vora.Infrastructure.Persistence;
+using Vora.Infrastructure.Persistence.Repositories;
+using Vora.Plugins.Interfaces;
+
+namespace Vora.Infrastructure.Tests.Postgres;
+
+public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixture<PostgresDatabase>, IDisposable
+{
+    private const string Place = """{"href":"content/one.xhtml","locations":{"progression":0.5}}""";
+
+    private readonly string _root = Directory.CreateTempSubdirectory("vora-ebooks-").FullName;
+    private readonly Guid _libraryId = Guid.NewGuid();
+    private readonly Guid _profileId = Guid.NewGuid();
+    private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
+    private readonly IClientNotifier _notifier = Substitute.For<IClientNotifier>();
+    private readonly MediaAccessFilter _everything = MediaAccessFilter.Everything;
+
+    private string Shelf => Path.Combine(_root, "books");
+    private string Author => "Ada Example " + _tag;
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    private string Write(string relative, byte[] content)
+    {
+        var path = Path.Combine(Shelf, relative.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(path) ?? Shelf);
+        File.WriteAllBytes(path, content);
+        return path;
+    }
+
+    private string AddEpub(string relative, string title, string extra = "", bool isProtected = false) => Write(relative, Epub(title, Author, extra, isProtected));
+
+    private static byte[] Epub(string title, string author, string extra, bool isProtected)
+    {
+        using var output = new MemoryStream();
+        using (var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            void Add(string name, string text)
+            {
+                using var stream = zip.CreateEntry(name).Open();
+                stream.Write(Encoding.UTF8.GetBytes(text));
+            }
+
+            Add("mimetype", "application/epub+zip");
+            Add("META-INF/container.xml", """<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="book.opf" media-type="application/oebps-package+xml"/></rootfiles></container>""");
+            if (isProtected)
+            {
+                Add("META-INF/encryption.xml", """<encryption xmlns="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:e="http://www.w3.org/2001/04/xmlenc#"><e:EncryptedData><e:EncryptionMethod Algorithm="http://www.w3.org/2001/04/xmlenc#aes128-cbc"/><e:CipherData><e:CipherReference URI="one.xhtml"/></e:CipherData></e:EncryptedData></encryption>""");
+            }
+            Add("book.opf", $"""
+                <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+                <dc:identifier id="id">{title}</dc:identifier><dc:title>{title}</dc:title><dc:creator>{author}</dc:creator><dc:language>en</dc:language>{extra}</metadata>
+                <manifest><item id="one" href="one.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="one"/></spine></package>
+                """);
+            Add("one.xhtml", """<html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title></head><body><p>Words</p></body></html>""");
+        }
+        return output.ToArray();
+    }
+
+    private async Task SeedAsync()
+    {
+        Directory.CreateDirectory(Shelf);
+        await using var db = database.NewContext();
+        var account = new User { Email = _tag + "@example.com", DisplayName = "Reader " + _tag };
+        db.AddRange(
+            new MediaLibrary { Id = _libraryId, Name = "Ebooks " + _tag, Type = LibraryType.EBook, FolderPaths = [Shelf] },
+            account,
+            new UserProfile { Id = _profileId, Name = "Sam", UserId = account.Id });
+        await db.SaveChangesAsync(Token);
+    }
+
+    private async Task<BookScanResult> ScanAsync(string? only = null)
+    {
+        await using var db = database.NewContext();
+        var media = new MediaRepository(NullLogger<MediaRepository>.Instance, db);
+        var covers = new BookCoverStore(Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "artwork") }), NullLogger<BookCoverStore>.Instance);
+        var manager = new EbookScanManager(
+            new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), new SystemSettingsRepository(db), new BookScanRepository(db, media, new ReferenceWriteGate()),
+            media, NoSeriesCanvases.Instance, new EbookReader(covers), _notifier, NullLogger<EbookScanManager>.Instance);
+        return only == null
+            ? await manager.ScanLibraryAsync(_libraryId, false, Substitute.For<ITaskProgressReporter>(), Token)
+            : await manager.ScanFolderOfAsync(_libraryId, only, Token);
+    }
+
+    private async Task<List<Book>> BooksAsync()
+    {
+        await using var db = database.NewContext();
+        return await db.Books.AsNoTracking().AsSplitQuery().Include(b => b.MediaParts).Include(b => b.Series)
+            .Where(b => b.LibraryId == _libraryId).OrderBy(b => b.Title).ToListAsync(Token);
+    }
+
+    private async Task<T> UseAsync<T>(Func<BookRepository, ReadingManager, Task<T>> act)
+    {
+        await using var db = database.NewContext();
+        var books = new BookRepository(db);
+        return await act(books, new ReadingManager(books, new ReadingStateRepository(db), _notifier));
+    }
+
+    private Task<Application.Books.ViewModels.ReadingStateVM?> SaveAsync(Guid book, double progress, double? secondsAgo = null, string device = "Tablet") =>
+        UseAsync((_, reading) => reading.SavePlaceAsync(_profileId, book, new ReadingUpdate(Place, progress, device, secondsAgo), _everything, Token));
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Each_file_becomes_a_book_and_a_second_scan_changes_nothing()
+    {
+        await SeedAsync();
+        AddEpub($"{Author}/The Paper Lighthouse/The Paper Lighthouse.epub", "The Paper Lighthouse",
+            """<meta property="belongs-to-collection" id="c">Harbour Lights</meta><meta refines="#c" property="collection-type">series</meta><meta refines="#c" property="group-position">2</meta>""");
+        AddEpub($"{Author}/Everything/Salt.epub", "Salt");
+        AddEpub($"{Author}/Everything/Stone.epub", "Stone");
+
+        var first = await ScanAsync();
+        var second = await ScanAsync();
+
+        first.Added.Should().Be(3);
+        second.ChangedAnything.Should().BeFalse();
+        var books = await BooksAsync();
+        books.Select(b => b.Title).Should().Equal("Salt", "Stone", "The Paper Lighthouse");
+        books.Should().OnlyContain(b => b.Format == BookFormat.EBook && b.Authors == Author && b.IsProtected != true);
+        books[2].Series?.Name.Should().Be("Harbour Lights");
+        books[2].SeriesPosition.Should().Be(2);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_moved_file_keeps_its_book_and_a_deleted_one_goes_to_the_trash()
+    {
+        await SeedAsync();
+        var path = AddEpub($"{Author}/Salt.epub", "Salt");
+        await ScanAsync();
+        var id = (await BooksAsync()).Single().Id;
+
+        var moved = Path.Combine(Shelf, Author, "New", "Salt.epub");
+        Directory.CreateDirectory(Path.GetDirectoryName(moved) ?? Shelf);
+        File.Move(path, moved);
+        await ScanAsync();
+
+        var book = (await BooksAsync()).Single();
+        book.Id.Should().Be(id);
+        book.MissingSince.Should().BeNull();
+
+        File.Delete(moved);
+        await ScanAsync(moved);
+        (await BooksAsync()).Single().MissingSince.Should().NotBeNull();
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_damaged_file_is_listed_once_and_taken_off_when_it_is_replaced()
+    {
+        await SeedAsync();
+        var path = Write($"{Author}/Salt.epub", "not a book at all"u8.ToArray());
+
+        (await ScanAsync()).Failed.Should().Be(1);
+        (await ScanAsync()).Failed.Should().Be(0);
+        await using (var db = database.NewContext())
+        {
+            (await db.UnreadableLibraryFiles.AsNoTracking().SingleAsync(f => f.LibraryId == _libraryId, Token)).Reason.Should().NotBeEmpty();
+        }
+
+        AddEpub($"{Author}/Salt.epub", "Salt");
+        (await ScanAsync(path)).Added.Should().Be(1);
+        await using (var db = database.NewContext())
+        {
+            (await db.UnreadableLibraryFiles.AnyAsync(f => f.LibraryId == _libraryId, Token)).Should().BeFalse();
+        }
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_protected_book_is_shown_but_never_opened()
+    {
+        await SeedAsync();
+        AddEpub($"{Author}/Salt.epub", "Salt", isProtected: true);
+        await ScanAsync();
+        var book = (await BooksAsync()).Single();
+        book.IsProtected.Should().BeTrue();
+
+        await using var db = database.NewContext();
+        var opener = new EbookOpener(new BookRepository(db), new EbookShelf(), Options.Create(new StoragePathsOptions { ConvertedBooks = Path.Combine(_root, "converted") }), NullLogger<EbookOpener>.Instance);
+        var opening = await opener.FindReadableFileAsync(book.Id, Token);
+
+        opening.FileId.Should().BeNull();
+        opening.WhyNot.Should().NotBeNullOrEmpty();
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task The_latest_reading_wins_and_a_late_save_never_moves_it_back()
+    {
+        await SeedAsync();
+        AddEpub($"{Author}/Salt.epub", "Salt");
+        await ScanAsync();
+        var id = (await BooksAsync()).Single().Id;
+
+        (await SaveAsync(id, 0.0001))?.Locator.Should().BeNull();
+        (await SaveAsync(id, 0.6, device: "TV"))?.Progress.Should().Be(0.6);
+        var refused = await SaveAsync(id, 0.9, secondsAgo: 3600);
+        refused?.Progress.Should().Be(0.6);
+        refused?.DeviceName.Should().Be("TV");
+        (await SaveAsync(id, 0.3))?.Progress.Should().Be(0.3);
+
+        var unread = (await UseAsync((books, _) => books.GetUnreadAsync(_profileId, _everything, 10, Token))).Should().ContainSingle().Subject;
+        unread.Title.Should().Be("Salt");
+        unread.Progress.Should().Be(0.3);
+        (await UseAsync((books, _) => books.GetUnfinishedAsync(_profileId, _everything, 10, Token))).Should().BeEmpty();
+        await _notifier.Received(1).NotifyReadingStateChangedAsync(_profileId, id);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Finishing_reading_again_and_starting_over_keep_the_marks_right()
+    {
+        await SeedAsync();
+        AddEpub($"{Author}/Salt.epub", "Salt");
+        await ScanAsync();
+        var id = (await BooksAsync()).Single().Id;
+
+        (await SaveAsync(id, 0.98))?.IsFinished.Should().BeTrue();
+        (await UseAsync((books, _) => books.GetUnreadAsync(_profileId, _everything, 10, Token))).Should().BeEmpty();
+        (await SaveAsync(id, 0.01))?.IsFinished.Should().BeTrue();
+        var again = await SaveAsync(id, 0.1);
+        again?.IsFinished.Should().BeFalse();
+        again?.TimesFinished.Should().Be(1);
+
+        var over = await UseAsync((_, reading) => reading.StartOverAsync(_profileId, id, _everything, Token));
+        over?.Locator.Should().BeNull();
+        over?.Progress.Should().Be(0);
+
+        var history = await UseAsync((_, reading) => reading.GetHistoryAsync(_profileId, BookFormat.EBook, _everything, true, 0, 50, Token));
+        history.Items.Should().HaveCount(2).And.OnlyContain(h => h.Format == BookFormat.EBook && h.DeviceName == "Tablet");
+        (await UseAsync((_, reading) => reading.GetHistoryAsync(_profileId, BookFormat.Audiobook, _everything, true, 0, 50, Token))).Total.Should().Be(0);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Highlights_belong_to_the_profile_that_made_them()
+    {
+        await SeedAsync();
+        AddEpub($"{Author}/Salt.epub", "Salt");
+        await ScanAsync();
+        var id = (await BooksAsync()).Single().Id;
+        await using var db = database.NewContext();
+        var manager = new AnnotationManager(new BookRepository(db), new AnnotationRepository(db));
+
+        var made = await manager.AddAsync(_profileId, id, new NewAnnotation(AnnotationKind.Highlight, Place, " Words ", null, null), _everything, Token);
+
+        made?.Color.Should().Be("Yellow");
+        made?.QuotedText.Should().Be("Words");
+        var madeId = made?.Id ?? Guid.Empty;
+        (await manager.UpdateAsync(Guid.NewGuid(), id, madeId, "mine", "Blue", Token)).Should().BeFalse();
+        (await manager.UpdateAsync(_profileId, id, madeId, "mine", "Blue", Token)).Should().BeTrue();
+        (await manager.ListAsync(_profileId, id, _everything, Token)).Should().ContainSingle().Which.Should().BeEquivalentTo(new { Note = "mine", Color = "Blue", Locator = Place });
+        (await manager.RemoveAsync(Guid.NewGuid(), id, madeId, Token)).Should().BeFalse();
+        (await manager.RemoveAsync(_profileId, id, madeId, Token)).Should().BeTrue();
+        (await manager.ListAsync(_profileId, Guid.NewGuid(), _everything, Token)).Should().BeNull();
+    }
+}

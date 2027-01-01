@@ -265,7 +265,17 @@ public class SmartListManagerTests
     [Fact]
     public void The_defaults_are_numbered_from_the_top_without_a_gap_or_a_repeat()
     {
-        SmartListDefaults.All.Select(d => d.DisplayOrder).Should().Equal(Enumerable.Range(0, SmartListDefaults.All.Count));
+        SmartListDefaults.All.Where(d => d.Key != "continue-reading").Select(d => d.DisplayOrder).Should().Equal(Enumerable.Range(0, SmartListDefaults.All.Count - 1));
+    }
+
+    [Fact]
+    public void Continue_reading_shares_the_first_place_so_no_saved_order_has_to_change()
+    {
+        var reading = SmartListDefaults.All.Single(d => d.Key == "continue-reading");
+
+        reading.DisplayOrder.Should().Be(0);
+        reading.Source.Should().Be(SmartListSource.ContinueReading);
+        SmartListDefaults.All.OrderBy(d => d.DisplayOrder).ThenBy(d => d.Title).Take(2).Select(d => d.Key).Should().Equal("continue-listening", "continue-reading");
     }
 
     [Fact]
@@ -286,7 +296,7 @@ public class SmartListManagerTests
     [Fact]
     public void Continue_listening_is_the_first_default_row_and_stays_off_the_rows_an_empty_profile_sees()
     {
-        var first = SmartListDefaults.All.Single(d => d.DisplayOrder == 0);
+        var first = SmartListDefaults.All.OrderBy(d => d.DisplayOrder).ThenBy(d => d.Title).First();
 
         first.Key.Should().Be("continue-listening");
         first.Title.Should().Be("Continue Listening");
@@ -294,7 +304,6 @@ public class SmartListManagerTests
         first.MaxItems.Should().Be(10);
         first.FilterRulesJson.Should().Be("{}");
         first.ToEntity().ShowOnHomepage.Should().BeTrue();
-        SmartListDefaults.All.Select(d => d.DisplayOrder).Should().Equal(Enumerable.Range(0, SmartListDefaults.All.Count));
     }
 
     [Fact]
