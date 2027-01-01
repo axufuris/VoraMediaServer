@@ -25,6 +25,7 @@ export interface AudiobookPlayback {
     speed: number;
     error: string | null;
     isLoading: boolean;
+    hasEnded: boolean;
     setSpeed: (speed: number) => void;
     seekTo: (seconds: number) => void;
     previousChapter: () => void;
@@ -53,6 +54,7 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
     const [isLoading, setIsLoading] = useState(true);
     const [attempt, setAttempt] = useState(0);
     const [ready, setReady] = useState(false);
+    const [hasEnded, setHasEnded] = useState(false);
 
     const positionRef = useRef(0);
     const readyRef = useRef(false);
@@ -65,7 +67,7 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
     const rewindsRef = useRef(settings.rewindAfterPause);
     useEffect(() => { rewindsRef.current = settings.rewindAfterPause; }, [settings.rewindAfterPause]);
 
-    const save = useCallback((leaving = false) => {
+    const save = useCallback(async (leaving = false): Promise<void> => {
         if (!playedRef.current) return;
         const position = positionRef.current;
         const saved = savedRef.current;
@@ -75,7 +77,7 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
             bookService.saveProgressWhileLeaving(bookId, position, speedRef.current, serverId);
             return;
         }
-        bookService.saveProgress(bookId, position, speedRef.current, serverId)
+        await bookService.saveProgress(bookId, position, speedRef.current, serverId)
             .then(state => announceSavedPlace({ state, serverId }))
             .catch(failure => {
                 savedRef.current = saved;
@@ -191,6 +193,7 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
         };
         const onPlaying = () => {
             playedRef.current = true;
+            setHasEnded(false);
             setIsLoading(false);
             setError(null);
         };
@@ -213,7 +216,7 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
         };
         const onEnded = () => {
             positionRef.current = book.lengthSeconds;
-            save();
+            void save().then(() => { if (video.ended) setHasEnded(true); });
         };
         const onLeaving = () => save(true);
         const timer = window.setInterval(() => { if (!video.paused) save(); }, SAVE_EVERY_MS);
@@ -251,6 +254,7 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
         passedRef.current = null;
         pausedAtRef.current = null;
         positionRef.current = target;
+        setHasEnded(false);
         if (!readyRef.current) {
             setPendingPosition(target);
             return;
@@ -315,5 +319,5 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
 
     useVoiceProcessing({ videoRef, boostVoices: settings.boostVoices, skipSilence: settings.skipSilence, isPlaying, speed });
 
-    return { chapters, chapter, position, length, speed, error, isLoading, setSpeed, seekTo, previousChapter, nextChapter, hasNextChapter };
+    return { chapters, chapter, position, length, speed, error, isLoading, hasEnded, setSpeed, seekTo, previousChapter, nextChapter, hasNextChapter };
 }

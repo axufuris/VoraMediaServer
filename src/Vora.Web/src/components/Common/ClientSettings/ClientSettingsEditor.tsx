@@ -9,6 +9,7 @@ import {
 } from './clientSettingsForm';
 import LibrarySortFields from './LibrarySortFields';
 import PlaybackBehaviourFields from './PlaybackBehaviourFields';
+import ReadingFields from './ReadingFields';
 import TrackPreferenceFields from './TrackPreferenceFields';
 import Button from '../../Client/Primitives/Button';
 
@@ -71,6 +72,9 @@ export default function ClientSettingsEditor({ settings, onSave, onSaved, saveLa
             </Group>
             <Group title="Library sort order" description="How movie, TV and home video libraries are sorted when they are opened.">
                 <LibrarySortFields form={form.sort} onChange={patch => change('sort', patch)} />
+            </Group>
+            <Group title="Reading" description="What a series of books or comics shows before the reader gets there. Each one shows again when they reach it.">
+                <ReadingFields form={form.reading} onChange={patch => change('reading', patch)} />
             </Group>
             <div className="flex justify-end">
                 <Button variant="primary" type="button" onClick={save} disabled={saving || !dirty}>

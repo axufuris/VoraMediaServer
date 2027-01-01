@@ -3,6 +3,7 @@ import type {
     EpisodeLayout,
     LibrarySortVM,
     PlaybackPreferencesVM,
+    ReadingPreferencesVM,
     SaveClientSettingsRequest,
     SaveTrackPreferencesRequest,
     SubtitleMode,
@@ -35,10 +36,15 @@ export interface SortForm {
     descending: boolean;
 }
 
+export interface ReadingForm {
+    spoilerGuard: boolean;
+}
+
 export interface ClientSettingsForm {
     playback: PlaybackForm;
     tracks: TrackForm;
     sort: SortForm;
+    reading: ReadingForm;
 }
 
 export const playbackFormFrom = (prefs: PlaybackPreferencesVM): PlaybackForm => ({
@@ -76,14 +82,18 @@ export const sortRequestFrom = (form: SortForm): LibrarySortVM => ({
     descending: form.sortBy !== ServerDefault && form.descending,
 });
 
+export const readingFormFrom = (preferences: ReadingPreferencesVM): ReadingForm => ({ spoilerGuard: preferences.spoilerGuard });
+
 export const clientSettingsFormFrom = (settings: ClientSettingsVM): ClientSettingsForm => ({
     playback: playbackFormFrom(settings.playback),
     tracks: trackFormFrom(settings.tracks),
     sort: sortFormFrom(settings.librarySort),
+    reading: readingFormFrom(settings.reading),
 });
 
 export const clientSettingsRequestFrom = (form: ClientSettingsForm): SaveClientSettingsRequest => ({
     playback: playbackRequestFrom(form.playback),
     tracks: trackRequestFrom(form.tracks),
     librarySort: sortRequestFrom(form.sort),
+    reading: { ...form.reading },
 });

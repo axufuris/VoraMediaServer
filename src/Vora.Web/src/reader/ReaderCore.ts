@@ -51,6 +51,7 @@ export interface ReaderCoreEvents {
     linkOpened?(address: string): void;
     keyPressed?(event: KeyboardEvent): void;
     pointerMoved?(): void;
+    endReached?(): void;
 }
 
 interface ReaderCoreOptions {
@@ -318,7 +319,9 @@ export class ReaderCore {
 
     private async turn(direction: 'next' | 'previous'): Promise<boolean> {
         this.leaveSpoken();
-        return this.engine[direction]();
+        const moved = await this.engine[direction]();
+        if (!moved && direction === 'next' && this.chapterOf(this.engine.place()) === this.book.manifest.readingOrder.length - 1) this.events.endReached?.();
+        return moved;
     }
 
     private leaveSpoken(): void {

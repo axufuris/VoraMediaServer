@@ -5,6 +5,7 @@ import { usePlayerKeySteps } from '../../../hooks/usePlayerKeySteps';
 import { AUDIOBOOK_QUALITIES, audiobookSettingsStore, useAudiobookSettings } from '../../../utils/audiobookSettings';
 import { MAX_SPEED, MIN_SPEED, SPEED_CHOICES, SPEED_STEP, speedLabel, timeLeftLabel } from '../../../utils/bookProgress';
 import BookmarkList from '../../Books/BookmarkList';
+import FinishedBook from '../../Books/FinishedBook';
 import ChapterList from '../../Books/ChapterList';
 import { useBookmarks } from '../../Books/useBookmarks';
 import Button from '../../Client/Primitives/Button';
@@ -133,6 +134,11 @@ export default function AudiobookNowPlaying({ media, posterUrl, playback, isPlay
             }
         >
             <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center px-8 pb-4 max-md:px-4">
+                {playback.hasEnded && !error && (
+                    <div className="max-h-[60%] shrink-0 overflow-y-auto">
+                        <FinishedBook bookId={media.id} title={media.title} serverId={media.serverId} onLeaving={onMinimize} />
+                    </div>
+                )}
                 <NowPlayingArtwork
                     artworkKey={media.id}
                     posterUrl={posterUrl}

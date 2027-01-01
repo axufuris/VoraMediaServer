@@ -5,7 +5,7 @@ import { announceSavedPlace } from '../../../components/Books/savedPlace';
 import { DialogProvider } from '../../../dialogs';
 import BookPage from './BookPage';
 
-const mocks = vi.hoisted(() => ({ getBook: vi.fn(), getBooks: vi.fn(), getBookmarks: vi.fn(), markSeries: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getBook: vi.fn(), getUpNext: vi.fn(), getBooks: vi.fn(), getBookmarks: vi.fn(), markSeries: vi.fn() }));
 const media = vi.hoisted(() => ({ setRating: vi.fn() }));
 const watchlist = vi.hoisted(() => ({ check: vi.fn(), toggle: vi.fn() }));
 const favorites = vi.hoisted(() => ({ getFavorites: vi.fn(), addFavorite: vi.fn(), removeFavorite: vi.fn() }));
@@ -46,6 +46,7 @@ beforeEach(() => {
     watchlist.check.mockResolvedValue(false);
     watchlist.toggle.mockResolvedValue(true);
     mocks.getBookmarks.mockResolvedValue([]);
+    mocks.getUpNext.mockResolvedValue({ kind: 'None', hasMissingBooks: false });
     favorites.getFavorites.mockResolvedValue({ titles: [], series: [], people: [] });
     favorites.addFavorite.mockResolvedValue(undefined);
     mocks.getBook.mockResolvedValue({
@@ -63,6 +64,39 @@ describe('BookPage', () => {
 
         expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument();
         expect(screen.getByText('10 min left')).toBeInTheDocument();
+    });
+
+    it('hides the cover and description of a book the reader has not reached', async () => {
+        const book = await mocks.getBook();
+        mocks.getBook.mockResolvedValue({ ...book, hidesSpoilers: true, coverUrl: null, overview: null });
+        renderPage();
+        expect(await screen.findByText(/hidden until you reach this one/)).toBeInTheDocument();
+        expect(mocks.getUpNext).not.toHaveBeenCalled();
+    });
+
+    it('offers the next series, with a link when this server does not have it', async () => {
+        const book = await mocks.getBook();
+        mocks.getBook.mockResolvedValue({ ...book, isFinished: true });
+        mocks.getUpNext.mockResolvedValue({
+            kind: 'NextSeries', seriesName: 'Harbor Nights', hasMissingBooks: true, pageUrl: 'https://example.org/series', credit: { text: 'Wikidata', url: 'https://example.org' },
+        });
+        renderPage();
+        expect(await screen.findByRole('heading', { name: 'Harbor Nights' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'About this series' })).toHaveAttribute('href', 'https://example.org/series');
+        expect(screen.getByText(/later books that aren't on this server/)).toBeInTheDocument();
+        expect(mocks.getUpNext).toHaveBeenCalledWith('b1', 's1');
+    });
+
+    it('starts the next book from the end of this one', async () => {
+        const book = await mocks.getBook();
+        mocks.getBook.mockResolvedValue({ ...book, isFinished: true });
+        mocks.getUpNext.mockResolvedValue({
+            kind: 'NextBook', seriesName: 'Harbor', hasMissingBooks: false, book: { ...book, id: 'b2', format: 'EBook', title: 'Day Train', seriesPosition: 2 },
+        });
+        renderPage();
+        expect(await screen.findByText('Harbor, book 2')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Read' }));
+        expect(await screen.findByText(/\/server\/s1\/read\/b2/)).toBeInTheDocument();
     });
 
     it('ignores the same book on another server', async () => {

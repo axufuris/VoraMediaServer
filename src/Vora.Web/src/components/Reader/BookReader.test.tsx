@@ -102,6 +102,20 @@ describe('BookReader', () => {
         expect(onProgress.mock.calls.map(call => (JSON.parse(call[0] as string) as ReadingLocator).locations.position)).toEqual([2, 3]);
     });
 
+    it('shows what comes next once the last page is turned', async () => {
+        await openBook({ ending: <p>Up next</p> });
+        fireEvent.keyDown(window, { key: 'ArrowRight' });
+        expect(screen.queryByText('Up next')).not.toBeInTheDocument();
+
+        vi.mocked(state.engine!.next).mockResolvedValue(false);
+        fireEvent.keyDown(window, { key: 'ArrowRight' });
+        expect(await screen.findByText('Up next')).toBeInTheDocument();
+
+        fireEvent.keyDown(window, { key: 'ArrowLeft' });
+        expect(screen.queryByText('Up next')).not.toBeInTheDocument();
+        expect(state.engine!.previous).not.toHaveBeenCalled();
+    });
+
     it('starts at the saved place, and at the start when it cannot be read', async () => {
         const { unmount } = await openBook({ startLocator: JSON.stringify(at(4)) });
         unmount();

@@ -6,6 +6,7 @@ import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import ComicReader from '../../../components/ComicReader/ComicReader';
 import { isGuided, rememberGuided } from '../../../components/Comics/guidedSeries';
 import { toReaderPages } from '../../../components/Comics/readerPages';
+import { onSavedComic } from '../../../components/Comics/savedPlace';
 import { isStripComic, rememberStripView, stripView } from '../../../components/Comics/stripViews';
 import { useComicPlace } from '../../../components/Comics/useComicPlace';
 import { useDialog } from '../../../dialogs';
@@ -97,6 +98,23 @@ function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenRea
     const [start, setStart] = useState({ page: opened.startPage, opening: 0 });
     const renewal = useRef<{ busy: boolean; at: number; failed: Set<number> }>({ busy: false, at: 0, failed: new Set() });
 
+    const [next, setNext] = useState(issue.next);
+    const nextIsHidden = next?.hidesSpoilers === true;
+    useEffect(() => {
+        if (!nextIsHidden) return;
+        let current = true;
+        const stop = onSavedComic(state => {
+            if (state.issueId !== issue.id || !state.isFinished) return;
+            comicService.getIssue(issue.id, serverId)
+                .then(fresh => { if (current) setNext(fresh.next); })
+                .catch(error => console.warn('Failed to show the next issue', error));
+        });
+        return () => {
+            current = false;
+            stop();
+        };
+    }, [issue.id, nextIsHidden, serverId]);
+
     const readerPages = useMemo(() => toReaderPages(pages), [pages]);
 
     const askToMove = useCallback(async (state: ComicReadingState) => {
@@ -131,7 +149,6 @@ function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenRea
     const findText = useCallback((address: string, rightToLeft: boolean) => comicService.getText(address, rightToLeft, serverId), [serverId]);
 
     const isStrip = isStripComic(readerPages);
-    const { next } = issue;
     return (
         <ComicReader
             key={start.opening}
@@ -148,7 +165,7 @@ function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenRea
             onGuidedChange={guided => rememberGuided(issue.seriesId, guided)}
             ownView={isStrip ? stripView(issue.seriesId) : undefined}
             onOwnView={view => rememberStripView(issue.seriesId, view)}
-            next={next ? { title: next.title, detail: next.storyTitle, coverUrl: next.coverUrl, onRead: () => onNext(next.id) } : undefined}
+            next={next ? { title: next.title, detail: next.storyTitle, coverUrl: next.coverUrl, hidesSpoilers: next.hidesSpoilers, onRead: () => onNext(next.id) } : undefined}
         />
     );
 }
