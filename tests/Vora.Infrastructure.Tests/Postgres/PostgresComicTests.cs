@@ -21,6 +21,7 @@ using Vora.Application.Posters;
 using Vora.Application.Requests;
 using Vora.Application.Settings;
 using Vora.Application.Watchlist;
+using Vora.Domain.Entities.Actors;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Users;
@@ -295,6 +296,31 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         (await UseAsync((comics, _) => comics.ListIssuesAsync(new ComicIssueQuery { TopicId = arc.Id }, _profileId, _everything, Token))).Total.Should().Be(1);
         (await UseAsync((comics, _) => comics.ListPeopleAsync(_libraryId, _everything, Token))).Should().HaveCount(2);
         (await UseAsync((comics, _) => comics.ListPublishersAsync(_libraryId, _everything, Token))).Should().ContainSingle().Which.Series.Should().Be(1);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task People_and_topics_are_shared_between_issues_however_their_names_are_written()
+    {
+        await SeedAsync();
+        await EditAsync(async db =>
+        {
+            db.Actors.AddRange(new Actor { Name = $"Cleo_ {_tag}" }, new Actor { Name = $"Twin {_tag}" }, new Actor { Name = $"Twin {_tag}" }, new Actor { Name = $"CleoX {_tag}" });
+            return await db.SaveChangesAsync(Token);
+        });
+        AddIssue(1, info: $"<Writer>Ada {_tag}, ADA {_tag}, Cleo_ {_tag}, Twin {_tag}</Writer><Penciller>ada {_tag}</Penciller><Characters>The Keeper {_tag}, the keeper {_tag}, Mole {_tag}</Characters><Teams>Mole {_tag}</Teams>");
+        AddIssue(2, info: $"<Writer>ada {_tag}</Writer><Inker>cleo_ {_tag}</Inker><Editor>Twin {_tag}</Editor><Characters>THE KEEPER {_tag}</Characters>");
+        AddIssue(1, 2, 2020, info: $"<Characters>Mole {_tag}</Characters>");
+
+        await ScanAsync();
+
+        var people = await UseAsync((comics, _) => comics.ListPeopleAsync(_libraryId, _everything, Token));
+        people.Select(p => (p.Name.ToLowerInvariant(), p.Issues)).Should().BeEquivalentTo([($"ada {_tag}", 2), ($"cleo_ {_tag}", 2), ($"twin {_tag}", 2)]);
+        people.Single(p => p.Name.StartsWith("Ada", StringComparison.OrdinalIgnoreCase)).Roles.Should().Equal("Writer", "Penciller");
+        (await EditAsync(db => db.Actors.CountAsync(a => a.Name.EndsWith(_tag), Token))).Should().Be(6);
+
+        var characters = await UseAsync((comics, _) => comics.ListTopicsAsync(ComicTopicKind.Character, _libraryId, _everything, Token));
+        characters.Select(t => (t.Name.ToLowerInvariant(), t.Issues, t.Series)).Should().Equal(($"mole {_tag}", 2, 1), ($"the keeper {_tag}", 2, 1));
+        (await UseAsync((comics, _) => comics.ListTopicsAsync(ComicTopicKind.Team, _libraryId, _everything, Token))).Should().ContainSingle().Which.Issues.Should().Be(1);
     }
 
     private async Task<T> EditAsync<T>(Func<VoraDbContext, Task<T>> act)
