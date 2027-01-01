@@ -15,7 +15,7 @@ import ComicReaderPanel from './ComicReaderPanel';
 import ComicReaderTips from './ComicReaderTips';
 import ComicScrollView, { type PageJump } from './ComicScrollView';
 import { addressesAround, buildSpreads, sizeOf, spreadHolding, type ComicReaderPage, type PageSize, type PageSizes } from './comicPages';
-import { useComicReaderSettings } from './comicReaderSettings';
+import { useComicReaderSettings, type ComicView } from './comicReaderSettings';
 import { guidedSteps, stepAt, type ComicPanel, type GuidedStep } from './guidedView';
 import { steppedZoom } from './pageFit';
 import { hasDeviceVoice } from './deviceVoice';
@@ -40,6 +40,8 @@ interface ComicReaderProps {
     findText?: FindOnPage<ComicTextRegion>;
     startsGuided?: boolean;
     onGuidedChange?: (guided: boolean) => void;
+    ownView?: ComicView;
+    onOwnView?: (view: ComicView) => void;
 }
 
 const SCREEN_STEP = 0.85;
@@ -48,11 +50,11 @@ const QUIET_PAGE_MS = 2500;
 const QUIET_PANEL_MS = 1200;
 const NO_PAGES: string[] = [];
 
-export default function ComicReader({ title, pages, startPage = 0, rightToLeft: startsRightToLeft = false, onProgress, onClose, onPageFailed, next, findPanels, findText, startsGuided = false, onGuidedChange }: ComicReaderProps) {
+export default function ComicReader({ title, pages, startPage = 0, rightToLeft: startsRightToLeft = false, onProgress, onClose, onPageFailed, next, findPanels, findText, startsGuided = false, onGuidedChange, ownView, onOwnView }: ComicReaderProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<HTMLDivElement>(null);
     const view = useViewSize(viewRef);
-    const [settings, changeSettings] = useComicReaderSettings();
+    const [settings, changeSettings] = useComicReaderSettings(ownView, onOwnView);
     const [rightToLeft, setRightToLeft] = useState(startsRightToLeft);
     const [page, setPage] = useState(() => Math.max(0, pages.findIndex(each => each.index === startPage)));
     const [jump, setJump] = useState<PageJump>(() => ({ page, id: 0 }));
