@@ -1,3 +1,4 @@
+using Vora.Application.Artwork;
 using Vora.Application.Requests.Approval;
 
 namespace Vora.Application.Watchlist.ViewModels;
@@ -11,7 +12,10 @@ public class WatchlistItemVM
     public string Type { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string? Author { get; set; }
+
+    [RemoteImage]
     public string? PosterUrl { get; set; }
+
     public DateOnly? ReleaseDate { get; set; }
     public DateTime AddedAt { get; set; }
 

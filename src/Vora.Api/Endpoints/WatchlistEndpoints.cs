@@ -51,7 +51,7 @@ public static class WatchlistEndpoints
         if (profileId == null) return Results.Unauthorized();
 
         var titles = await manager.GetWatchlistAsync(profileId.Value, await user.GetMediaViewerAsync(requests));
-        return Results.Ok(titles.Where(title => http.ClientShowsLibrary(title.Type)));
+        return Results.Ok(http.ClientShows(ClientCapabilities.ReadingWatchlist) ? titles : titles.Where(title => !RequestTypes.IsReading(title.Type)));
     }
 
     private static async Task<IResult> CheckWatchlistAsync(

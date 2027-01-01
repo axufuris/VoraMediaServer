@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { watchlistService, type WatchlistItem } from '../../api/Watchlist/watchlistService';
+import WantedBooks from '../../components/Books/WantedBooks';
+import { isBookEntry } from '../../components/Books/wantedBook';
+import Chip from '../../components/Client/Primitives/Chip';
 import PageHeader from '../../components/Client/Primitives/PageHeader';
 import EmptyState from '../../components/Client/Primitives/EmptyState';
 import MediaCard from '../../components/Client/Primitives/MediaCard';
@@ -12,6 +15,24 @@ import { useWatchlistUpdated } from '../../hooks/useWatchlistUpdated';
 import { groupWatchlist, isShowEntry } from '../../utils/watchlistGroups';
 import { posterCaption } from '../../utils/posterCaption';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
+
+type Tab = 'video' | 'EBook' | 'Audiobook';
+
+const TAB_NAMES: Record<Tab, string> = { video: 'Movies & Shows', EBook: 'E-books', Audiobook: 'Audiobooks' };
+const TABS: Tab[] = ['video', 'EBook', 'Audiobook'];
+
+// Kept for the browser session, so Back from a book returns to its tab.
+const TAB_STORAGE_KEY = 'watchlist_active_tab';
+
+const readSavedTab = (): Tab => {
+    try {
+        return TABS.find(tab => tab === window.sessionStorage.getItem(TAB_STORAGE_KEY)) ?? 'video';
+    } catch {
+        return 'video';
+    }
+};
+
+const isIn = (tab: Tab, item: WatchlistItem) => (tab === 'video' ? !isBookEntry(item) : item.type === tab);
 
 interface WatchlistPageProps {
     embedded?: boolean;
@@ -29,7 +50,16 @@ export default function WatchlistPage({ embedded = false }: WatchlistPageProps =
     const [isLoading, setIsLoading] = useState(true);
 
     const activeProfileId = profileIdForServer(serverId) ?? '';
-    const groups = groupWatchlist(items);
+    const [savedTab, setSavedTab] = useState<Tab>(readSavedTab);
+    const tabs = TABS.filter(known => items.some(item => isIn(known, item)));
+    const tab = tabs.includes(savedTab) ? savedTab : tabs[0] ?? 'video';
+    const shown = items.filter(item => isIn(tab, item));
+    const groups = groupWatchlist(shown);
+
+    const pickTab = (picked: Tab) => {
+        setSavedTab(picked);
+        try { window.sessionStorage.setItem(TAB_STORAGE_KEY, picked); } catch { /* ignore */ }
+    };
 
     useEffect(() => {
         if (!activeProfileId) {
@@ -64,6 +94,13 @@ export default function WatchlistPage({ embedded = false }: WatchlistPageProps =
             )}
 
             <div className="px-8 max-md:px-4 pt-2">
+                {tabs.some(known => known !== 'video') && (
+                    <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label="What to show">
+                        {tabs.map(known => (
+                            <Chip key={known} type="button" size="lg" selected={known === tab} aria-pressed={known === tab} onClick={() => pickTab(known)}>{TAB_NAMES[known]}</Chip>
+                        ))}
+                    </div>
+                )}
                 {isLoading ? (
                     <MediaGrid>
                         {Array.from({ length: 12 }, (_, i) => <div key={i} className="vora-skeleton aspect-[2/3]" />)}
@@ -78,6 +115,8 @@ export default function WatchlistPage({ embedded = false }: WatchlistPageProps =
                             </svg>
                         )}
                     />
+                ) : tab !== 'video' ? (
+                    <WantedBooks key={tab} items={shown} type={tab} serverId={serverId} onChanged={reload} />
                 ) : (
                     groups.map(group => (
                         <section key={group.key} className="mb-10">
