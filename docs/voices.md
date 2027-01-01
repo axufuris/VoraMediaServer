@@ -12,7 +12,7 @@ The server can read any text aloud, so every client sounds the same and Roku, wh
 4. `KokoroSpeechEngine` runs Kokoro-82M (Apache-2.0) on the processor, 2 to 5 times faster than real time on 4 threads. The model also answers how long every sound lasts, which gives the time of each word.
 5. `FFmpegVoiceEncoder` makes the MP3.
 
-One text is spoken at a time. Clips stay in `<data>/bookcache/voices` (`VoiceClipCache`, up to 1 GB, the least used ones go first). **Change the number in `VoiceClipCache.NameOf` when the same text should sound different.**
+One text is spoken at a time. Up to 8 requests wait for their turn, more are answered with 503. Clips stay in `<data>/bookcache/voices` (`VoiceClipCache`, up to 1 GB, the least used ones go first). **Change the number in `VoiceClipCache.NameOf` when the same text should sound different.**
 
 `VoiceFolder` looks for the files named in `VoiceCatalog` in `<data>/models/voices`. Their addresses, sizes and SHA-256 are pinned there.
 

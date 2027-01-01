@@ -18,7 +18,8 @@ public enum SpeechProblem
     UnknownVoice,
     NothingToSay,
     TooLong,
-    BadSpeed
+    BadSpeed,
+    Busy
 }
 
 public sealed record SpeechAnswer(SpokenTextVM? Spoken, SpeechProblem? Problem);
@@ -33,6 +34,7 @@ public interface IVoiceManager
 public sealed class VoiceManager(IVoiceFiles files, ISpeechEngine engine, IPronouncer pronouncer, IVoiceEncoder encoder, VoiceClipCache clips, IStreamingTokenSigner signer) : IVoiceManager, IDisposable
 {
     public const int LongestText = 2000;
+    public const int MostWaiting = 8;
     public const double SlowestSpeed = 0.5;
     public const double FastestSpeed = 2;
 
@@ -40,6 +42,7 @@ public sealed class VoiceManager(IVoiceFiles files, ISpeechEngine engine, IProno
     private static readonly TimeSpan Ttl = TimeSpan.FromHours(24);
 
     private readonly SemaphoreSlim _turn = new(1, 1);
+    private int _waiting;
 
     public VoicesVM List() => new(files.AreReady, VoiceCatalog.DefaultId, VoiceCatalog.All.Select(voice => new VoiceVM(voice.Id, voice.Name, voice.Language)).ToList());
 
@@ -54,7 +57,16 @@ public sealed class VoiceManager(IVoiceFiles files, ISpeechEngine engine, IProno
         var name = VoiceClipCache.NameOf(text, voice.Id, speed);
         if (clips.Find(name) is { } kept) return Answer(name, kept);
 
-        await _turn.WaitAsync(cancellationToken);
+        try
+        {
+            if (Interlocked.Increment(ref _waiting) > MostWaiting) return new SpeechAnswer(null, SpeechProblem.Busy);
+            await _turn.WaitAsync(cancellationToken);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _waiting);
+        }
+
         try
         {
             if (clips.Find(name) is { } justMade) return Answer(name, justMade);

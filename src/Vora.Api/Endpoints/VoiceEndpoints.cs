@@ -15,7 +15,8 @@ public static class VoiceEndpoints
             .WithName("SpeakText")
             .Produces<SpokenTextVM>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
         routes.MapGet("/api/voices/clips/{token}", PlayAsync)
             .WithTags("Voices")
@@ -33,6 +34,7 @@ public static class VoiceEndpoints
         {
             null => Results.Ok(answer.Spoken),
             SpeechProblem.NotReady => Results.Problem("Vora's voices are not on this server yet.", statusCode: StatusCodes.Status409Conflict, title: "No voices"),
+            SpeechProblem.Busy => Results.Problem("The server is already speaking for others. Try again in a moment.", statusCode: StatusCodes.Status503ServiceUnavailable, title: "Busy"),
             SpeechProblem.TooLong => Bad($"A text can have up to {VoiceManager.LongestText} letters."),
             SpeechProblem.BadSpeed => Bad($"The speed must be between {VoiceManager.SlowestSpeed:0.#} and {VoiceManager.FastestSpeed:0.#}."),
             SpeechProblem.UnknownVoice => Bad("There is no such voice."),

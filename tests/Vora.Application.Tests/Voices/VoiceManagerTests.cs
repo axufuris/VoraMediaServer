@@ -70,6 +70,20 @@ public sealed class VoiceManagerTests : IDisposable
         (await _voices.SpeakAsync(text, voice, speed)).Problem.Should().Be(expected);
 
     [Fact]
+    public async Task SpeaksOneTextAtATimeAndTurnsRequestsAwayWhenTooManyWait()
+    {
+        var hold = new TaskCompletionSource<SpokenSounds>();
+        _engine.SpeakAsync(Arg.Any<string>(), Arg.Any<double>(), Arg.Any<VoiceFiles>(), Arg.Any<CancellationToken>()).Returns(hold.Task);
+
+        var asked = Enumerable.Range(0, VoiceManager.MostWaiting + 2).Select(number => _voices.SpeakAsync($"Bell {number}", null, 1)).ToList();
+
+        (await asked[^1]).Problem.Should().Be(SpeechProblem.Busy);
+        await _engine.ReceivedWithAnyArgs(1).SpeakAsync(default!, default, default!, default);
+        hold.SetResult(new SpokenSounds(new float[100], Enumerable.Range(0, 100).Select(at => at * 0.001).ToList()));
+        (await Task.WhenAll(asked.SkipLast(1))).Should().OnlyContain(answer => answer.Problem == null);
+    }
+
+    [Fact]
     public async Task SaysWhenTheVoicesAreNotThere()
     {
         _files.AreReady.Returns(false);
