@@ -1,6 +1,6 @@
 import { apiClient } from '../client';
 
-export type EmailTemplateKey = 'PasswordReset' | 'AdminInvite' | 'RequestAvailable' | 'TestEmail' | 'EmailChange' | 'EmailChangedNotice' | 'BookDelivery';
+export type EmailTemplateKey = 'PasswordReset' | 'AdminInvite' | 'RequestAvailable' | 'TestEmail';
 export type EmailDeliveryStatus = 'Queued' | 'Sent' | 'Failed' | 'Dropped';
 
 export interface EmailSettings {

@@ -54,6 +54,8 @@ const template = (id: string, name: string, isDefault = false): AccessTemplateVM
     canSearchSubtitles: true,
     canUseReadAlong: true,
     canDownloadBookFiles: false,
+    canSaveOffline: false,
+    bestOfflineQuality: 'Original',
 });
 
 const family = template('t-family', 'Family', true);

@@ -59,6 +59,7 @@ export interface ServerSettings {
     subtitleSearchProviderId: string;
     enableTrashAutoPurge: boolean;
     missingMediaRetentionDays: number;
+    offlineDays: number;
     resolveMovieTvdbIds: boolean;
     metadataLanguage: string;
     autoEnableSubtitlesForForeignAudio: boolean;

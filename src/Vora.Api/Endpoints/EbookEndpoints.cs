@@ -121,7 +121,7 @@ public static class EbookEndpoints
     {
         var access = user.GetMediaAccessFilter();
         var state = user.GetProfileId() is { } profileId ? await reading.GetStateAsync(profileId, bookId, access, ct) : null;
-        var answer = await pages.GetPagesAsync(bookId, largestSide, state, access, ct);
+        var answer = await pages.GetPagesAsync(bookId, fileId: null, largestSide, state, access, ct);
         return answer.WhyNot is { } whyNot
             ? Results.Problem(whyNot, statusCode: StatusCodes.Status409Conflict, title: CannotBeOpened)
             : OrNotFound(answer.Pages);

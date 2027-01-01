@@ -44,6 +44,8 @@ public class User
     public bool CanSearchSubtitles { get; set; } = true;
     public bool CanUseReadAlong { get; set; } = true;
     public bool CanDownloadBookFiles { get; set; }
+    public bool CanSaveOffline { get; set; }
+    public OfflineQuality BestOfflineQuality { get; set; }
 
     public virtual ICollection<UserProfile> Profiles { get; set; } = new List<UserProfile>();
     public virtual ICollection<UserProviderConnection> ProviderConnections { get; set; } = new List<UserProviderConnection>();

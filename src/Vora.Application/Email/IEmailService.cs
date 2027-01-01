@@ -113,8 +113,7 @@ public class EmailService : IEmailService
             ToDisplayName = message.ToDisplayName,
             Subject = rendered.Subject,
             HtmlBody = rendered.HtmlBody,
-            TextBody = rendered.TextBody,
-            Attachment = message.Attachment
+            TextBody = rendered.TextBody
         });
     }
 

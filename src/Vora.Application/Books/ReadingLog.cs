@@ -61,5 +61,8 @@ internal sealed class ReadingLog(IReadingStateRepository reading, IClientNotifie
         if (finished) state.TimesFinished++;
     }
 
+    public static bool ChangedSince(UserReadingState state, double? secondsAgo, DateTime at) =>
+        secondsAgo > 0 && (state.LastReadAt > at || state.FinishedAt > at);
+
     public static string? DeviceName(string? name) => name is { Length: > LongestDeviceName } ? name[..LongestDeviceName] : name;
 }

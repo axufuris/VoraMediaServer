@@ -148,7 +148,7 @@ public class PodcastRepository : IPodcastRepository
         _context.PodcastEpisodeProfileStates
             .FirstOrDefaultAsync(s => s.ProfileId == profileId && s.PodcastEpisodeId == episodeId);
 
-    public async Task<PodcastPlaceSaved> UpsertStateAsync(Guid profileId, Guid episodeId, double positionSeconds, bool isPlayed)
+    public async Task<PodcastPlaceSaved> UpsertStateAsync(Guid profileId, Guid episodeId, double positionSeconds, bool isPlayed, DateTime? listenedAt = null)
     {
         var state = await _context.PodcastEpisodeProfileStates
             .FirstOrDefaultAsync(s => s.ProfileId == profileId && s.PodcastEpisodeId == episodeId);
@@ -162,7 +162,7 @@ public class PodcastRepository : IPodcastRepository
                 PodcastEpisodeId = episodeId,
                 PositionSeconds = positionSeconds,
                 IsPlayed = isPlayed,
-                LastListenedAt = DateTime.UtcNow
+                LastListenedAt = listenedAt ?? DateTime.UtcNow
             };
             await _context.PodcastEpisodeProfileStates.AddAsync(state);
         }
@@ -171,7 +171,7 @@ public class PodcastRepository : IPodcastRepository
             if (Math.Abs(state.PositionSeconds - positionSeconds) >= MovedSeconds) state.HiddenFromContinueListening = false;
             state.PositionSeconds = positionSeconds;
             state.IsPlayed = isPlayed;
-            state.LastListenedAt = DateTime.UtcNow;
+            state.LastListenedAt = listenedAt ?? DateTime.UtcNow;
         }
 
         await _context.SaveChangesAsync();

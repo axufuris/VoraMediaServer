@@ -2,6 +2,8 @@ import { apiClient } from '../client';
 import type { AccountRequestApproval } from '../Discovery/requestApprovalService';
 
 // What an account can reach, as an account, a template and the access editor hold it.
+export type OfflineQuality = 'Original' | 'P1080' | 'P720';
+
 export interface AccessGrant {
     hasAllLibraryAccess: boolean;
     allowedLibraryIds: string[];
@@ -19,6 +21,8 @@ export interface AccessGrant {
     canSearchSubtitles: boolean;
     canUseReadAlong: boolean;
     canDownloadBookFiles: boolean;
+    canSaveOffline: boolean;
+    bestOfflineQuality: OfflineQuality;
 }
 
 export interface AccessTemplateVM extends AccessGrant {

@@ -558,6 +558,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Books.Details.IBookDetailsRepository, BookDetailsRepository>();
         services.AddScoped<Vora.Application.Comics.Details.IComicDetailsRepository, ComicDetailsRepository>();
         services.AddScoped<Vora.Application.Books.IBookRepository, BookRepository>();
+        services.AddScoped<Vora.Application.Downloads.IOfflineRepository, OfflineRepository>();
         services.AddScoped<Vora.Application.Books.ISpoilerGuard, SpoilerGuard>();
         services.AddScoped<Vora.Application.Books.UpNext.IBookUpNextRepository, BookUpNextRepository>();
         services.AddScoped<Vora.Application.Comics.Scanning.IComicScanRepository, ComicScanRepository>();
@@ -677,11 +678,13 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Books.Details.ICatalogCredits, Vora.Application.Books.Details.CatalogCredits>();
         services.AddScoped<Vora.Application.Books.Details.IBookDetailsManager, Vora.Application.Books.Details.BookDetailsManager>();
         services.AddScoped<Vora.Application.ReaderApps.IReaderAppRepository, Vora.Infrastructure.Persistence.Repositories.ReaderAppRepository>();
-        services.AddScoped<Vora.Application.BookDownloads.IBookDownloadManager, Vora.Application.BookDownloads.BookDownloadManager>();
         services.AddScoped<Vora.Application.ReaderApps.IReaderAppKeyManager, Vora.Application.ReaderApps.ReaderAppKeyManager>();
         services.AddScoped<Vora.Application.ReaderApps.IReaderAppFiles, Vora.Application.ReaderApps.ReaderAppFiles>();
         services.AddScoped<Vora.Application.ReaderApps.IKoreaderSyncManager, Vora.Application.ReaderApps.KoreaderSyncManager>();
         services.AddScoped<Vora.Application.ReaderApps.Opds.IOpdsCatalog, Vora.Application.ReaderApps.Opds.OpdsCatalog>();
+        services.AddSingleton<Vora.Application.Downloads.IOfflinePackages, Vora.Application.Downloads.OfflinePackages>();
+        services.AddScoped<Vora.Application.Downloads.IOfflineManager, Vora.Application.Downloads.OfflineManager>();
+        services.AddScoped<Vora.Application.Downloads.IOfflineProgressManager, Vora.Application.Downloads.OfflineProgressManager>();
         services.AddScoped<Vora.Application.Books.IAnnotationManager, Vora.Application.Books.AnnotationManager>();
         services.AddScoped<Vora.Application.Books.Reading.IEbookOpener, Vora.Application.Books.Reading.EbookOpener>();
         services.AddScoped<Vora.Application.Books.Reading.IBookPageManager, Vora.Application.Books.Reading.BookPageManager>();

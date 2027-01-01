@@ -203,6 +203,9 @@ public class ServerSetting
     public bool EnablePodcasts { get; set; } = true;
     public bool EnableReaderApps { get; set; }
 
+    public const int DefaultOfflineDays = 30;
+    public int OfflineDays { get; set; } = DefaultOfflineDays;
+
     public bool EnableReadAlong { get; set; }
     public string? ReadAlongModel { get; set; }
 

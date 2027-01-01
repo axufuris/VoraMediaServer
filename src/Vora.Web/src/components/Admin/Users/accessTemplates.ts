@@ -21,6 +21,8 @@ export const NEW_ACCOUNT_GRANT: AccessGrant = {
     canSearchSubtitles: true,
     canUseReadAlong: true,
     canDownloadBookFiles: false,
+    canSaveOffline: false,
+    bestOfflineQuality: 'Original',
 };
 
 export function grantOf(source: AccessGrant): AccessGrant {
@@ -41,6 +43,8 @@ export function grantOf(source: AccessGrant): AccessGrant {
         canSearchSubtitles: source.canSearchSubtitles,
         canUseReadAlong: source.canUseReadAlong,
         canDownloadBookFiles: source.canDownloadBookFiles,
+        canSaveOffline: source.canSaveOffline,
+        bestOfflineQuality: source.bestOfflineQuality,
     };
 }
 

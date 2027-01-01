@@ -65,21 +65,6 @@ public class ReaderAppRepository(VoraDbContext context) : IReaderAppRepository
         return items.ToDictionary(i => i.Id, i => new ReaderAppItem(i.Id, i.Overview, i.Language, i.Publisher, i.IsProtected ? [] : filesOf[i.Id].ToList()));
     }
 
-    public async Task<ReaderAppItemFiles?> GetFilesAsync(Guid itemId, MediaAccessFilter access, CancellationToken cancellationToken = default)
-    {
-        var item = await Readable(access)
-            .Where(m => m.Id == itemId)
-            .Select(m => new
-            {
-                m.Title,
-                Files = m.MediaParts.OrderBy(p => p.PartNumber).ThenBy(p => p.Id).Select(p => new { p.Id, p.FilePath, p.Container, p.FileSizeBytes }).ToList()
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-        return item == null
-            ? null
-            : new ReaderAppItemFiles(item.Title, item.Files.Select(f => new ReaderAppItemFile(f.Id, f.FilePath, f.Container ?? string.Empty, f.FileSizeBytes ?? 0)).ToList());
-    }
-
     public async Task<ReaderAppItemFile?> GetFileAsync(Guid itemId, Guid fileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
     {
         var file = await Readable(access)

@@ -65,11 +65,11 @@ public sealed class LegacyDatabase : IAsyncDisposable
         """;
 
     private const string BookRatingProfileColumns = """
-        ALTER TABLE "UserProfiles" ADD COLUMN "AllowedBookRatings" text NOT NULL DEFAULT '', ADD COLUMN "AllowedComicRatings" text NOT NULL DEFAULT '', ADD COLUMN "SpoilerGuard" boolean NOT NULL DEFAULT FALSE, ADD COLUMN "LinkedEditionsShareMarks" boolean NOT NULL DEFAULT TRUE, ADD COLUMN "AutoPlayNextBook" boolean NOT NULL DEFAULT FALSE, ADD COLUMN "BookRecapsEnabled" boolean NOT NULL DEFAULT FALSE, ADD COLUMN "EReaderAddress" character varying(254);
+        ALTER TABLE "UserProfiles" ADD COLUMN "AllowedBookRatings" text NOT NULL DEFAULT '', ADD COLUMN "AllowedComicRatings" text NOT NULL DEFAULT '', ADD COLUMN "SpoilerGuard" boolean NOT NULL DEFAULT FALSE, ADD COLUMN "LinkedEditionsShareMarks" boolean NOT NULL DEFAULT TRUE, ADD COLUMN "AutoPlayNextBook" boolean NOT NULL DEFAULT FALSE, ADD COLUMN "BookRecapsEnabled" boolean NOT NULL DEFAULT FALSE;
         """;
 
     private const string ColumnsSinceAudiobooks = """
-        ALTER TABLE "UserProfiles" DROP COLUMN "AllowedBookRatings", DROP COLUMN "AllowedComicRatings", DROP COLUMN "SpoilerGuard", DROP COLUMN "LinkedEditionsShareMarks", DROP COLUMN "AutoPlayNextBook", DROP COLUMN "BookRecapsEnabled", DROP COLUMN "EReaderAddress";
+        ALTER TABLE "UserProfiles" DROP COLUMN "AllowedBookRatings", DROP COLUMN "AllowedComicRatings", DROP COLUMN "SpoilerGuard", DROP COLUMN "LinkedEditionsShareMarks", DROP COLUMN "AutoPlayNextBook", DROP COLUMN "BookRecapsEnabled";
         """;
 
     public async Task BuildQaStateAsync(bool withSetupGuide, CancellationToken cancellationToken)
@@ -281,11 +281,15 @@ public sealed class LegacyDatabase : IAsyncDisposable
     private const string ColumnsOfLaterMigrations = """
         ALTER TABLE "Users" DROP COLUMN IF EXISTS "CanUseReadAlong";
         ALTER TABLE "Users" DROP COLUMN IF EXISTS "CanDownloadBookFiles";
+        ALTER TABLE "Users" DROP COLUMN IF EXISTS "CanSaveOffline";
+        ALTER TABLE "Users" DROP COLUMN IF EXISTS "BestOfflineQuality";
         """;
 
     public const string SignInColumns = """
         ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "CanUseReadAlong" boolean NOT NULL DEFAULT TRUE;
         ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "CanDownloadBookFiles" boolean NOT NULL DEFAULT FALSE;
+        ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "CanSaveOffline" boolean NOT NULL DEFAULT FALSE;
+        ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "BestOfflineQuality" integer NOT NULL DEFAULT 0;
         ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "HasPassword" boolean NOT NULL DEFAULT TRUE;
         ALTER TABLE "ServerSettings" ADD COLUMN IF NOT EXISTS "PasswordSignInEnabled" boolean NOT NULL DEFAULT TRUE;
         ALTER TABLE "ServerSettings" ADD COLUMN IF NOT EXISTS "PublicBaseUrl" character varying(256);

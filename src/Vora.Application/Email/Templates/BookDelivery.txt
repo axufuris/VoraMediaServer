@@ -1,3 +1,0 @@
-{{mediaTitle}}
-
-Sent to your e-reader from {{serverName}}. The file is attached.

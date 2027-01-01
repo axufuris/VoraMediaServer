@@ -8,9 +8,7 @@ import BookRow from '../../../components/Books/BookRow';
 import CatalogCredits from '../../../components/Books/CatalogCredits';
 import ChapterList from '../../../components/Books/ChapterList';
 import { placeElsewhere, placeQuestion, readableAlong } from '../../../components/Books/placeElsewhere';
-import BookDownloadDialog from '../../../components/Books/BookDownloadDialog';
 import LinkEditionDialog from '../../../components/Books/LinkEditionDialog';
-import { bookDownloadService } from '../../../api/Books/bookDownloadService';
 import ReadAlongNotes from '../../../components/Books/ReadAlongNotes';
 import BookUpNextCard from '../../../components/Books/BookUpNextCard';
 import { HIDDEN_OVERVIEW, hiddenCoverIcon } from '../../../components/Books/spoilers';
@@ -92,7 +90,6 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
     const bookmarks = useBookmarks(book.id, serverId);
     const upNext = useBookUpNext(book.id, serverId, book.isFinished);
     const [linking, setLinking] = useState(false);
-    const [downloading, setDownloading] = useState(false);
     const [matching, setMatching] = useState(false);
     const dialog = useDialog();
     const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
@@ -134,7 +131,6 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
     };
     const menuEntries = () => [
         ...actions.menuFor(book, { onBookPage: true }),
-        ...(isEbook(book) && !book.isProtected && bookDownloadService.isAllowed(serverId) ? [menuAction('save-file', 'Save file', () => setDownloading(true))] : []),
         ...(isAdmin ? [
             menuSeparator('admin'),
             menuAction('edit-details', 'Edit details', () => setEditing(true)),
@@ -241,7 +237,6 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                 overviewLines={5}
             />
             {linking && <LinkEditionDialog book={book} serverId={serverId} onLinked={onChanged} onClose={() => setLinking(false)} />}
-            {downloading && <BookDownloadDialog itemId={book.id} title={book.title} serverId={serverId} onClose={() => setDownloading(false)} />}
             {matching && <BookMatchModal book={book} serverId={serverId} onClose={() => setMatching(false)} onMatched={onChanged} />}
             {editing && <EditReadingDetailsModal kind="book" id={book.id} squareCovers={!reads} serverId={serverId} onClose={() => setEditing(false)} onSaved={onChanged} />}
 

@@ -15,6 +15,8 @@ public class ClientDevice
 
     public bool IsBlocked { get; set; }
 
+    public string? OfflineKey { get; set; }
+
     public int MaxAudioChannels { get; set; } = 2;
     public List<string> SupportedVideoCodecs { get; set; } = new();
     public List<string> SupportedAudioCodecs { get; set; } = new();

@@ -29,6 +29,8 @@ const user: UserVM = {
     canSearchSubtitles: true,
     canUseReadAlong: true,
     canDownloadBookFiles: false,
+    canSaveOffline: false,
+    bestOfflineQuality: 'Original',
     hasPassword: true,
     signInProviders: [],
     profiles: [],

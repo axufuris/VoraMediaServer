@@ -15,7 +15,7 @@ public interface IMusicRepository
     Task<SetMusicRatingResult> SetAlbumRatingAsync(Guid profileId, Guid albumId, decimal? rating, bool isAdmin);
     Task<SetMusicRatingResult> SetArtistRatingAsync(Guid profileId, Guid artistId, decimal? rating, bool isAdmin);
 
-    Task RecordPlayAsync(Guid profileId, Guid trackId, int durationListenedSeconds, bool completed, MusicPlaySource source = MusicPlaySource.None, Guid? sourceId = null);
+    Task RecordPlayAsync(Guid profileId, Guid trackId, int durationListenedSeconds, bool completed, MusicPlaySource source = MusicPlaySource.None, Guid? sourceId = null, DateTime? playedAt = null);
     Task<List<RecentPlay>> GetRecentPlaysAsync(Guid profileId, int limit);
     Task<List<Track>> GetTracksByIdsAsync(IReadOnlyCollection<Guid> trackIds, MusicAccessFilter access);
     Task<List<Track>> GetRecentlyPlayedTracksAsync(Guid profileId, MusicAccessFilter access, int limit);

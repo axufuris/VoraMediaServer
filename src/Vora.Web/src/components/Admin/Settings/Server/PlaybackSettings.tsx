@@ -261,6 +261,22 @@ export default function PlaybackSettings({ settings, patch, serverId, hardware }
                         </FieldHint>
                     </div>
             </SettingsCard>
+
+            <SettingsCard title="Offline downloads">
+                <FieldLabel htmlFor="offline-days">How long downloads work without the server (days)</FieldLabel>
+                <TextField
+                    id="offline-days"
+                    type="number"
+                    min={0}
+                    max={365}
+                    value={settings.offlineDays}
+                    onChange={e => patch({ offlineDays: parseInt(e.target.value) || 0 })}
+                    className="max-w-[8rem]"
+                />
+                <FieldHint>
+                    After this many days without reaching the server, an app locks what it has saved until it connects again. 0 means no limit. Who may save titles is set per account under Users & Access.
+                </FieldHint>
+            </SettingsCard>
         </>
     );
 }

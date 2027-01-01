@@ -55,7 +55,7 @@ public interface IMusicManager
     Task<SetMusicRatingResult> SetAlbumRatingAsync(Guid profileId, Guid albumId, decimal? rating, bool isAdmin, MusicAccessFilter access);
     Task<SetMusicRatingResult> SetArtistRatingAsync(Guid profileId, Guid artistId, decimal? rating, bool isAdmin, MusicAccessFilter access);
 
-    Task<RecordPlayOutcome> RecordTrackPlayAsync(Guid profileId, Guid trackId, int durationListenedSeconds, bool completed, MusicAccessFilter access, MusicPlaySource source = MusicPlaySource.None, Guid? sourceId = null);
+    Task<RecordPlayOutcome> RecordTrackPlayAsync(Guid profileId, Guid trackId, int durationListenedSeconds, bool completed, MusicAccessFilter access, MusicPlaySource source = MusicPlaySource.None, Guid? sourceId = null, DateTime? playedAt = null);
     Task UpdateNowPlayingAsync(Guid profileId, Guid trackId, MusicAccessFilter access, CancellationToken cancellationToken);
     Task<List<ArtistTrackVM>> GetRecentlyPlayedAsync(Guid profileId, MusicAccessFilter access, int limit);
     Task<List<ArtistTrackVM>> GetTopPlayedTracksAsync(Guid profileId, MusicAccessFilter access, int limit);
@@ -735,7 +735,7 @@ public class MusicManager : IMusicManager
         }).ToList();
     }
 
-    public async Task<RecordPlayOutcome> RecordTrackPlayAsync(Guid profileId, Guid trackId, int durationListenedSeconds, bool completed, MusicAccessFilter access, MusicPlaySource source = MusicPlaySource.None, Guid? sourceId = null)
+    public async Task<RecordPlayOutcome> RecordTrackPlayAsync(Guid profileId, Guid trackId, int durationListenedSeconds, bool completed, MusicAccessFilter access, MusicPlaySource source = MusicPlaySource.None, Guid? sourceId = null, DateTime? playedAt = null)
     {
         // Looked up rather than taken from the scrobble info, which also comes
         // back null for a track that exists but carries no artist tag. Only a
@@ -759,13 +759,13 @@ public class MusicManager : IMusicManager
             return RecordPlayOutcome.BelowThreshold;
         }
 
-        await _repository.RecordPlayAsync(profileId, trackId, durationListenedSeconds, completed, source, sourceId);
+        await _repository.RecordPlayAsync(profileId, trackId, durationListenedSeconds, completed, source, sourceId, playedAt);
 
         // The play is stored either way. Telling the profile's devices and
         // scrobbling are side effects that must not change what the caller is
         // told about its own request.
         await NotifyHistoryUpdatedAsync(profileId);
-        await ScrobbleAsync(profileId, trackId);
+        await ScrobbleAsync(profileId, trackId, playedAt ?? DateTime.UtcNow);
         return RecordPlayOutcome.Recorded;
     }
 
@@ -783,7 +783,7 @@ public class MusicManager : IMusicManager
         }
     }
 
-    private async Task ScrobbleAsync(Guid profileId, Guid trackId)
+    private async Task ScrobbleAsync(Guid profileId, Guid trackId, DateTime playedAt)
     {
         try
         {
@@ -793,7 +793,6 @@ public class MusicManager : IMusicManager
             var track = await ResolveScrobbleTrackAsync(trackId, MusicAccessFilter.Unrestricted);
             if (track == null) return;
 
-            var playedAt = DateTime.UtcNow;
             foreach (var (provider, credential) in accounts)
             {
                 try

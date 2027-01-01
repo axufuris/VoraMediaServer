@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import Radio from '../Primitives/Radio';
-import type { AccessGrant } from '../../../api/Users/accessTemplateService';
+import type { AccessGrant, OfflineQuality } from '../../../api/Users/accessTemplateService';
 import type { IptvPlaylistVM } from '../../../api/Iptv/iptvAdminService';
 import type { LibrarySummary } from '../../../api/Media/libraryService';
 import ProviderAccessList from '../../Common/ProviderAccessList';
@@ -99,6 +99,31 @@ export default function AccessFields({ value, onChange, libraries, iptvPlaylists
                                 hint="Reading apps such as KOReader can download this account's e-book and comic files. Files stay on the device, outside Vora's control. Reading in Vora's own apps works either way."
                                 disabled={isAdmin}
                             />
+                        </div>
+                        <div className="mt-4">
+                            <CheckboxRow
+                                checked={isAdmin || value.canSaveOffline}
+                                onChange={v => set({ canSaveOffline: v })}
+                                label="Allow downloads for offline use"
+                                hint="Save books, music, films and shows in Vora's phone, tablet and Windows apps to use them without a connection. They stay inside the app, and it removes them when this is turned off."
+                                disabled={isAdmin}
+                            />
+                            {(isAdmin || value.canSaveOffline) && (
+                                <div className="mt-3 pl-7">
+                                    <label htmlFor="access-offline-quality" className="block text-sm font-medium text-[var(--vora-text-primary)] mb-1.5">Best video quality they can save</label>
+                                    <SelectField
+                                        id="access-offline-quality"
+                                        value={isAdmin ? 'Original' : value.bestOfflineQuality}
+                                        onChange={e => set({ bestOfflineQuality: e.target.value as OfflineQuality })}
+                                        disabled={isAdmin}
+                                        className="max-w-xs"
+                                    >
+                                        <option value="Original">Original</option>
+                                        <option value="P1080">1080p</option>
+                                        <option value="P720">720p</option>
+                                    </SelectField>
+                                </div>
+                            )}
                         </div>
                         <div className="mt-4">
                             <CheckboxRow

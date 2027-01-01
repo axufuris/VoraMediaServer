@@ -58,9 +58,9 @@ public class EbookEndpointTests : IClassFixture<VoraApiTestFactory>
     [Fact]
     public async Task The_pages_of_a_pdf_come_with_an_address_that_works_without_signing_in()
     {
-        _pages.GetPagesAsync(_book, 2048, Arg.Any<ReadingStateVM?>(), Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>())
+        _pages.GetPagesAsync(_book, null, 2048, Arg.Any<ReadingStateVM?>(), Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>())
             .Returns(new BookPagesAnswer(new BookPagesVM { BookId = _book, Pages = [new BookPageImageVM { Width = 600, Height = 800, LargeUrl = "/api/books/pages/token/0?w=1600" }] }, null));
-        _pages.GetPagesAsync(_audiobook, null, Arg.Any<ReadingStateVM?>(), Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(new BookPagesAnswer(null, "It is protected."));
+        _pages.GetPagesAsync(_audiobook, null, null, Arg.Any<ReadingStateVM?>(), Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(new BookPagesAnswer(null, "It is protected."));
         _pages.OpenPageAsync("token", 0, 1600, Arg.Any<CancellationToken>()).Returns(new Application.Comics.ComicPageImage(new MemoryStream([1, 2, 3]), "image/webp"));
 
         var pages = await CreateClient().GetFromJsonAsync<BookPagesVM>($"/api/books/{_book}/pages?largestSide=2048", Token);

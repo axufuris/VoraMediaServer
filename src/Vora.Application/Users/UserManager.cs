@@ -22,7 +22,7 @@ public interface IUserManager
     Task<bool> IsMainProfileAsync(Guid accountId, Guid profileId);
     Task UpdateOwnProfileDetailsAsync(Guid profileId, string name, string? imageUrl, string? pin);
     Task<bool> AccountOwnsProfileAsync(Guid accountId, Guid profileId);
-    Task UpdateUserAccessAsync(Guid userId, bool hasAllLibraryAccess, List<Guid> allowedLibraries, bool canRequest, AccountRequestApproval? requestApproval, bool legacyAutoApprove, bool enableAiRecommendations, bool hasAllIptvAccess, List<Guid> allowedIptvPlaylists, bool canRecordLiveTv, long dvrStorageQuotaBytes, bool canTimeshiftIptv, bool canAddCustomPodcastFeeds, bool canUseDiscover, bool canUseReleaseCalendar, bool canSearchSubtitles, bool canUseReadAlong = true, bool canDownloadBookFiles = false);
+    Task UpdateUserAccessAsync(Guid userId, bool hasAllLibraryAccess, List<Guid> allowedLibraries, bool canRequest, AccountRequestApproval? requestApproval, bool legacyAutoApprove, bool enableAiRecommendations, bool hasAllIptvAccess, List<Guid> allowedIptvPlaylists, bool canRecordLiveTv, long dvrStorageQuotaBytes, bool canTimeshiftIptv, bool canAddCustomPodcastFeeds, bool canUseDiscover, bool canUseReleaseCalendar, bool canSearchSubtitles, bool canUseReadAlong = true, bool canDownloadBookFiles = false, bool canSaveOffline = false, OfflineQuality bestOfflineQuality = OfflineQuality.Original);
     Task<(List<UserProfileHistoryDto> Data, int Total)> GetUserPlayHistoryAsync(Guid userId, Guid? profileId, int page, int pageSize, string search, string typeFilter);
 
     Task<string?> GetProfileDeviceNavPrefsAsync(Guid profileId, string deviceId);
@@ -286,7 +286,7 @@ public class UserManager(
         bool canUseReleaseCalendar,
         bool canSearchSubtitles,
         bool canUseReadAlong = true,
-        bool canDownloadBookFiles = false)
+        bool canDownloadBookFiles = false, bool canSaveOffline = false, OfflineQuality bestOfflineQuality = OfflineQuality.Original)
     {
         var user = await repository.GetUserByIdAsync(userId)
             ?? throw new InvalidOperationException("User not found.");
@@ -318,6 +318,8 @@ public class UserManager(
         user.CanSearchSubtitles = user.IsAdmin || canSearchSubtitles;
         user.CanUseReadAlong = user.IsAdmin || canUseReadAlong;
         user.CanDownloadBookFiles = user.IsAdmin || canDownloadBookFiles;
+        user.CanSaveOffline = user.IsAdmin || canSaveOffline;
+        user.BestOfflineQuality = user.IsAdmin ? OfflineQuality.Original : bestOfflineQuality;
         user.AccessTemplateId = null;
         user.SecurityStamp = Guid.NewGuid().ToString("N");
 

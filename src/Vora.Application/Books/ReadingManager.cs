@@ -8,7 +8,7 @@ using Vora.Domain.Enums;
 
 namespace Vora.Application.Books;
 
-public sealed record ListeningUpdate(double PositionSeconds, double? PlaybackSpeed, string? DeviceName);
+public sealed record ListeningUpdate(double PositionSeconds, double? PlaybackSpeed, string? DeviceName, double? SecondsAgo = null);
 
 public sealed record ReadingUpdate(string Locator, double Progress, string? DeviceName, double? SecondsAgo = null);
 
@@ -18,6 +18,7 @@ public interface IReadingManager
     Task<ReadingStateVM?> SavePlaceAsync(Guid profileId, Guid bookId, ReadingUpdate update, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<ReadingStateVM?> SaveProgressAsync(Guid profileId, Guid bookId, ListeningUpdate update, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<ReadingStateVM?> SetFinishedAsync(Guid profileId, Guid bookId, bool finished, MediaAccessFilter access, CancellationToken cancellationToken = default);
+    Task<ReadingStateVM?> SetFinishedAgoAsync(Guid profileId, Guid bookId, bool finished, double secondsAgo, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<bool> SetSeriesFinishedAsync(Guid profileId, Guid seriesId, bool finished, BookFormat? format, Guid? throughBookId, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<ReadingStateVM?> StartOverAsync(Guid profileId, Guid bookId, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<ReadingStateVM?> HideFromContinueListeningAsync(Guid profileId, Guid bookId, MediaAccessFilter access, CancellationToken cancellationToken = default);
@@ -42,6 +43,8 @@ public sealed class ReadingManager(IBookRepository books, IReadingStateRepositor
             var position = Math.Clamp(double.IsFinite(update.PositionSeconds) ? update.PositionSeconds : 0, 0, book.LengthSeconds);
             var state = await reading.GetStateAsync(profileId, bookId, cancellationToken);
             if (book.Format != BookFormat.Audiobook) return (state, false);
+            var now = EbookRules.ReadAt(update.SecondsAgo, DateTime.UtcNow);
+            if (update.SecondsAgo > 0 && state?.LastReadAt > now) return (state, false);
             if (position < ListeningRules.MinimumSeconds && state is null or { IsFinished: true })
             {
                 if (state != null) state.PlaybackSpeed = ListeningRules.Speed(update.PlaybackSpeed) ?? state.PlaybackSpeed;
@@ -54,7 +57,6 @@ public sealed class ReadingManager(IBookRepository books, IReadingStateRepositor
                 return (state, false);
             }
 
-            var now = DateTime.UtcNow;
             var ended = ListeningRules.IsAtTheEnd(book, position);
             var wasFinished = state?.IsFinished ?? false;
             var joinsContinueListening = state is null or { IsHiddenFromContinue: true } || wasFinished;
@@ -114,24 +116,27 @@ public sealed class ReadingManager(IBookRepository books, IReadingStateRepositor
     }
 
     public Task<ReadingStateVM?> SetFinishedAsync(Guid profileId, Guid bookId, bool finished, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
-        MarkAsync(profileId, bookId, finished, notify: true, access, cancellationToken);
+        MarkAsync(profileId, bookId, finished, notify: true, secondsAgo: null, access, cancellationToken);
+
+    public Task<ReadingStateVM?> SetFinishedAgoAsync(Guid profileId, Guid bookId, bool finished, double secondsAgo, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
+        MarkAsync(profileId, bookId, finished, notify: true, secondsAgo, access, cancellationToken);
 
     public async Task<bool> SetSeriesFinishedAsync(Guid profileId, Guid seriesId, bool finished, BookFormat? format, Guid? throughBookId, MediaAccessFilter access, CancellationToken cancellationToken = default)
     {
         if (await books.GetIdsToMarkAsync(profileId, seriesId, finished, format, throughBookId, access, cancellationToken) is not { } ids) return false;
 
-        foreach (var id in ids) await MarkAsync(profileId, id, finished, notify: false, access, cancellationToken);
+        foreach (var id in ids) await MarkAsync(profileId, id, finished, notify: false, secondsAgo: null, access, cancellationToken);
         if (ids.Count > 0) await notifier.NotifyReadingStateChangedAsync(profileId, throughBookId ?? ids[^1]);
         return true;
     }
 
-    private async Task<ReadingStateVM?> MarkAsync(Guid profileId, Guid bookId, bool finished, bool notify, MediaAccessFilter access, CancellationToken cancellationToken)
+    private async Task<ReadingStateVM?> MarkAsync(Guid profileId, Guid bookId, bool finished, bool notify, double? secondsAgo, MediaAccessFilter access, CancellationToken cancellationToken)
     {
         var saved = await ChangeAsync(profileId, bookId, access, async book =>
         {
-            var now = DateTime.UtcNow;
+            var now = EbookRules.ReadAt(secondsAgo, DateTime.UtcNow);
             var state = await reading.GetStateAsync(profileId, bookId, cancellationToken);
-            if (!finished && state is null) return (null, false);
+            if (!finished && (state is null || ReadingLog.ChangedSince(state, secondsAgo, now))) return (state, false);
 
             state ??= log.NewState(profileId, bookId);
             if (finished) await log.CloseHistoryAsync(profileId, bookId, now, cancellationToken);
