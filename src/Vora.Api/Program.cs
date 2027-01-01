@@ -1,4 +1,7 @@
 ﻿using Vora.Api.Extensions;
+using Vora.Application.Comics.Pdf;
+
+if (PdfPageHost.IsRequested(args)) return PdfPageHost.Run(args);
 
 var builder = WebApplication.CreateBuilder(VoraHostOptions.For(args));
 
@@ -14,5 +17,6 @@ app.MapVoraEndpoints();
 await app.RunVoraStartupTasksAsync();
 
 app.Run();
+return 0;
 
 public partial class Program { }

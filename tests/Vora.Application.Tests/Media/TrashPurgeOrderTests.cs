@@ -42,14 +42,16 @@ public class TrashPurgeOrderTests
         var episode = Guid.NewGuid();
         var season = Guid.NewGuid();
         var show = Guid.NewGuid();
-        foreach (var id in new[] { episode, season, show }) Exists(id);
+        var comicSeries = Guid.NewGuid();
+        foreach (var id in new[] { episode, season, show, comicSeries }) Exists(id);
         _repository.GetExpiredMissingMediaIdsAsync(Arg.Any<DateTime>()).Returns([episode]);
         _repository.GetEmptyTrashedSeasonIdsAsync().Returns([season]);
         _repository.GetEmptyTrashedShowIdsAsync().Returns([show]);
+        _repository.GetEmptyTrashedComicSeriesIdsAsync().Returns([comicSeries]);
 
         var purged = await Manager().PurgeExpiredTrashAsync(30);
 
-        purged.Should().Be(3);
+        purged.Should().Be(4);
         Received.InOrder(() =>
         {
             _repository.DeleteMediaItemAsync(episode, Arg.Any<Vora.Application.Posters.ISeriesMultiAudioCanvases>());
@@ -57,6 +59,7 @@ public class TrashPurgeOrderTests
             _repository.DeleteMediaItemAsync(season, Arg.Any<Vora.Application.Posters.ISeriesMultiAudioCanvases>());
             _repository.GetEmptyTrashedShowIdsAsync();
             _repository.DeleteMediaItemAsync(show, Arg.Any<Vora.Application.Posters.ISeriesMultiAudioCanvases>());
+            _repository.DeleteMediaItemAsync(comicSeries, Arg.Any<Vora.Application.Posters.ISeriesMultiAudioCanvases>());
         });
     }
 
@@ -66,6 +69,7 @@ public class TrashPurgeOrderTests
         _repository.GetExpiredMissingMediaIdsAsync(Arg.Any<DateTime>()).Returns(new List<Guid>());
         _repository.GetEmptyTrashedSeasonIdsAsync().Returns(new List<Guid>());
         _repository.GetEmptyTrashedShowIdsAsync().Returns(new List<Guid>());
+        _repository.GetEmptyTrashedComicSeriesIdsAsync().Returns(new List<Guid>());
 
         var purged = await Manager().PurgeExpiredTrashAsync(30);
 

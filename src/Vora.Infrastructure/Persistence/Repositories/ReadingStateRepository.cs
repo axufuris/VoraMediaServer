@@ -11,6 +11,9 @@ public class ReadingStateRepository(VoraDbContext context) : IReadingStateReposi
     public Task<UserReadingState?> GetStateAsync(Guid profileId, Guid bookId, CancellationToken cancellationToken = default) =>
         context.UserReadingStates.FirstOrDefaultAsync(s => s.ProfileId == profileId && s.MediaItemId == bookId, cancellationToken);
 
+    public Task<List<UserReadingState>> GetStatesAsync(Guid profileId, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken = default) =>
+        context.UserReadingStates.Where(s => s.ProfileId == profileId && itemIds.Contains(s.MediaItemId)).ToListAsync(cancellationToken);
+
     public Task<List<UserReadingState>> GetEditionStatesAsync(Guid profileId, BookFacts book, CancellationToken cancellationToken = default) =>
         context.UserReadingStates
             .Where(s => s.ProfileId == profileId && context.Books.Any(b => b.Id == s.MediaItemId && b.WorkId == book.WorkId))
@@ -24,6 +27,16 @@ public class ReadingStateRepository(VoraDbContext context) : IReadingStateReposi
             .Where(h => h.ProfileId == profileId && h.MediaItemId == bookId && !h.IsClosed)
             .OrderByDescending(h => h.LastReadAt)
             .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task CloseHistoryAsync(Guid profileId, IReadOnlyCollection<Guid> itemIds, DateTime finishedAt, CancellationToken cancellationToken = default)
+    {
+        var open = await context.ReadingHistory.Where(h => h.ProfileId == profileId && itemIds.Contains(h.MediaItemId) && !h.IsClosed).ToListAsync(cancellationToken);
+        foreach (var entry in open)
+        {
+            entry.FinishedAt = finishedAt;
+            entry.IsClosed = true;
+        }
+    }
 
     public void Add(UserReadingState state) => context.UserReadingStates.Add(state);
 

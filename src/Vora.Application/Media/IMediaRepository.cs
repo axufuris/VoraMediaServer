@@ -31,6 +31,8 @@ public interface IMediaRepository
     Task RefreshShowStateAsync(Guid showId);
     Task<List<Guid>> GetEmptyTrashedSeasonIdsAsync();
     Task<List<Guid>> GetEmptyTrashedShowIdsAsync();
+    Task<List<Guid>> GetEmptyTrashedComicSeriesIdsAsync();
+    Task RefreshComicSeriesStateAsync(Guid seriesId);
     Task<Dtos.MatchedItemIds?> FindOtherItemByExternalIdAsync(Guid libraryId, Guid excludeId, bool tvShow, string source, string externalId);
     Task<bool> MediaItemExistsAsync(Guid id);
     Task<Guid?> GetSeasonIdByNumberAsync(Guid tvShowId, int seasonNumber);
