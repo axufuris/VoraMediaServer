@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Vora.Application.Artwork.Drawn;
 using Vora.Application.Artwork;
 using Vora.Application.Net;
 using Vora.Application.Settings;
@@ -30,7 +31,7 @@ public class ArtworkThumbnailRemovalTests : IDisposable
             Options.Create(new StoragePathsOptions { CustomArtwork = _root }),
             NullLogger<ArtworkThumbnailService>.Instance,
             Substitute.For<Vora.Application.Artwork.ILocalArtworkLocator>(),
-            Substitute.For<Vora.Application.Artwork.IVoraPosterCatalog>());
+            Substitute.For<Vora.Application.Artwork.IVoraPosterCatalog>(), Substitute.For<IDrawnCovers>());
     }
 
     public void Dispose()

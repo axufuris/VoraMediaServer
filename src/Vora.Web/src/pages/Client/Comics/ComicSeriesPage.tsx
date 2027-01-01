@@ -111,7 +111,7 @@ function LoadedSeries({ series, collected, serverId, version, onChanged }: OpenS
                 actions={
                     <>
                         {upNext && (
-                            <Button type="button" variant="primary" size="lg" onClick={() => actions.read(upNext.issue.id)}>
+                            <Button type="button" variant="primary" size="lg" className="max-md:basis-full" onClick={() => actions.read(upNext.issue.id)}>
                                 {renderNavIcon('EBook', 'h-[1.125rem] w-[1.125rem]')}
                                 {UP_NEXT_LABELS[upNext.kind]}
                             </Button>

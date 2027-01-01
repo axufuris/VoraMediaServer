@@ -61,6 +61,7 @@
     <EmbeddedResource Include="Email\Templates\BookDelivery.subject.txt" />
     <EmbeddedResource Include="Email\Templates\BookDelivery.html" />
     <EmbeddedResource Include="Email\Templates\BookDelivery.txt" />
+    <EmbeddedResource Include="Assets\Fonts\*.woff2" LogicalName="DrawnCoverFonts/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

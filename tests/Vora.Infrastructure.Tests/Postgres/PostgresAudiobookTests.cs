@@ -253,6 +253,26 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
         bookmarks.Should().ContainSingle().Which.ChapterTitle.Should().Be("Middle");
     }
 
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_save_that_does_not_move_the_place_keeps_when_the_listener_was_last_there()
+    {
+        await SeedAsync();
+        Add($"{Author}/The Long Road/book.m4b");
+        await ScanAsync();
+        var id = (await BooksAsync()).Single().Id;
+        Task<Vora.Application.Books.ViewModels.ReadingStateVM?> At(double seconds, double speed) =>
+            ReadAsync((_, reading) => reading.SaveProgressAsync(_profileId, id, new ListeningUpdate(seconds, speed, "Web"), MediaAccessFilter.Everything));
+        await At(900, 1);
+        var lastNight = new DateTime(2026, 12, 30, 22, 0, 0, DateTimeKind.Utc);
+        await using (var db = database.NewContext())
+        {
+            await db.UserReadingStates.Where(s => s.ProfileId == _profileId).ExecuteUpdateAsync(set => set.SetProperty(s => s.LastReadAt, lastNight), TestContext.Current.CancellationToken);
+        }
+
+        (await At(900.3, 1.5)).Should().BeEquivalentTo(new { LastListenedAt = lastNight, PositionSeconds = 900.0, PlaybackSpeed = 1.5 });
+        (await At(910, 1.5))?.LastListenedAt.Should().BeAfter(lastNight);
+    }
+
     [Theory(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     [InlineData(null, false)]
     [InlineData("Teen 13+", true)]
