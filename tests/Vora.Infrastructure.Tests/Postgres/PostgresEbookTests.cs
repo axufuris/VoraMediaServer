@@ -712,7 +712,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         (await SharedAsync(LibraryType.Audiobook, Shelf)).Should().ContainSingle().Which.Overlap.Should().Be(FolderOverlap.Same);
         (await SharedAsync(LibraryType.Audiobook, _root)).Should().ContainSingle().Which.Overlap.Should().Be(FolderOverlap.Around);
         (await SharedAsync(LibraryType.Music, Shelf, music.Id)).Should().BeEmpty();
-        (await SharedAsync(LibraryType.Comic, inner)).Should().BeEmpty();
+        (await SharedAsync(LibraryType.Movie, inner)).Should().BeEmpty();
 
         (await manager.LeaveOutFolderAsync(music.Id, inner)).Should().BeTrue();
         (await SharedAsync(LibraryType.Audiobook, inner)).Should().BeEmpty();
