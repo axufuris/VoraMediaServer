@@ -19,6 +19,8 @@ Failures are a `BookFileException`: a protected book is `Protected`, a PDF or co
 
 The narration's `begin` and `end` are on one timeline made of the `NarrationAudio` files one after another. The stream must join them in the same order, or the highlighting drifts.
 
+A book without narration can be read along with an audiobook instead: [`read-along.md`](read-along.md).
+
 ## The cache
 
 - Parsed books are kept by path, size and change time, so a replaced file is read again. No file stays open between requests.

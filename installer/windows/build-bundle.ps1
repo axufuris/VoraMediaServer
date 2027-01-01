@@ -38,6 +38,11 @@ Expand-ZipEntries -Zip $doviToolZip -Destination $tools -Keep { param($name) $na
 New-Item -ItemType Directory -Force -Path (Join-Path $licenses 'dovi_tool') | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'notices\dovi_tool-LICENSE.txt') -Destination (Join-Path $licenses 'dovi_tool\LICENSE.txt')
 
+$whisperZip = Get-VerifiedDownload 'whisper.cpp' $deps.whisper $Downloads
+Expand-ZipEntries -Zip $whisperZip -Destination (Join-Path $tools 'whisper') -StripPrefix 'Release/' -Keep { param($name) $name -in @('whisper-cli.exe', 'whisper.dll') -or $name -like 'ggml*.dll' }
+New-Item -ItemType Directory -Force -Path (Join-Path $licenses 'whisper.cpp') | Out-Null
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'notices\whisper.cpp-LICENSE.txt') -Destination (Join-Path $licenses 'whisper.cpp\LICENSE.txt')
+
 $comskipZip = Get-VerifiedDownload 'comskip' $deps.comskip $Downloads
 Expand-ZipEntries -Zip $comskipZip -Destination $tools -Keep { param($name) $name -eq 'comskip.exe' }
 Expand-ZipEntries -Zip $comskipZip -Destination (Join-Path $licenses 'comskip') -Keep { param($name) $name -eq 'readme.txt' }

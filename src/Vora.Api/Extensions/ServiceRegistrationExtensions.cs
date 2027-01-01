@@ -634,6 +634,12 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<ILibraryManager, LibraryManager>();
         services.AddScoped<Vora.Application.Books.IReadingManager, Vora.Application.Books.ReadingManager>();
         services.AddSingleton<Vora.Application.Books.IAudiobookSegments, Vora.Infrastructure.Books.FFmpegAudiobookSegments>();
+        services.AddSingleton<Vora.Application.Books.Reading.IEbookShelf, Vora.Application.Books.Reading.EbookShelf>();
+        services.AddSingleton<Vora.Application.Books.ReadAlong.ISpeechReader, Vora.Infrastructure.Books.WhisperSpeechReader>();
+        services.AddSingleton<Vora.Application.Books.ReadAlong.ISpeechModelStore, Vora.Application.Books.ReadAlong.SpeechModelStore>();
+        services.AddSingleton<Vora.Application.Books.ReadAlong.IReadAlongStore, Vora.Application.Books.ReadAlong.ReadAlongStore>();
+        services.AddSingleton<Vora.Application.Books.ReadAlong.IReadAlongMaker, Vora.Application.Books.ReadAlong.ReadAlongMaker>();
+        services.AddHttpClient(Vora.Application.Books.ReadAlong.SpeechModelStore.ClientName);
         services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookTagReader, Vora.Application.Books.Scanning.AudiobookTagReader>();
         services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookProbe, Vora.Infrastructure.Books.FFprobeAudiobookProbe>();
         services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookReader, Vora.Application.Books.Scanning.AudiobookReader>();

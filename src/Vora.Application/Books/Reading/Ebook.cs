@@ -1,6 +1,8 @@
 using System.Text;
+using System.Xml.Linq;
 using Vora.Application.Books.Files;
 using Vora.Application.Books.Files.Epub;
+using Vora.Application.Books.ReadAlong;
 
 namespace Vora.Application.Books.Reading;
 
@@ -10,6 +12,7 @@ public sealed class Ebook
     private readonly EbookAddresses _addresses;
     private readonly Dictionary<string, EpubResource> _resources;
     private readonly IReadOnlyList<NarrationClip> _clips;
+    private readonly IReadOnlyList<string> _order;
 
     private Ebook(string path, EpubFile epub, BookArchive archive)
     {
@@ -25,7 +28,8 @@ public sealed class Ebook
 
         Manifest = EbookManifestBuilder.Build(book, order, _resources, _addresses);
         Positions = EbookManifestBuilder.Positions(book, order, archive);
-        var read = order.Select(item => item.Resource.Path).ToHashSet(StringComparer.Ordinal);
+        _order = order.Select(item => item.Resource.Path).ToList();
+        var read = _order.ToHashSet(StringComparer.Ordinal);
         _clips = NarrationReader.Read(epub, order.Select(item => item.Resource), _addresses)
             .Where(clip => read.Contains(clip.Page) && EbookKinds.Of(_resources[clip.Audio].MediaType) == EbookKind.Sound)
             .ToList();
@@ -72,6 +76,28 @@ public sealed class Ebook
             default:
                 return new EbookContent(content, resource.MediaType);
         }
+    }
+
+    public EbookContent? ReadWithSentences(string pathInBook, CancellationToken cancellationToken = default) =>
+        MarkedPage(pathInBook, cancellationToken) is { } page
+            ? new EbookContent(PageCleaner.Write(page.Document), EbookKinds.PageType)
+            : Read(pathInBook, cancellationToken);
+
+    internal IReadOnlyList<BookPageSentences> Sentences(CancellationToken cancellationToken = default)
+    {
+        var pages = new List<BookPageSentences>();
+        foreach (var path in _order)
+        {
+            if (MarkedPage(path, cancellationToken) is { Sentences.Count: > 0 } page) pages.Add(new BookPageSentences(EbookAddresses.Href(path), page.Sentences));
+        }
+        return pages;
+    }
+
+    private (XDocument Document, IReadOnlyList<PageSentence> Sentences)? MarkedPage(string path, CancellationToken cancellationToken)
+    {
+        if (!_resources.TryGetValue(path, out var resource) || EbookKinds.Of(resource.MediaType) != EbookKind.Page) return null;
+        var page = PageCleaner.CleanPageTree(ReadBytes(path, EbookKind.Page), path, _addresses, cancellationToken);
+        return page.Root is { } root ? (page, SentenceMarker.Mark(root, cancellationToken)) : null;
     }
 
     public Stream OpenNarrationAudio(string pathInBook)
