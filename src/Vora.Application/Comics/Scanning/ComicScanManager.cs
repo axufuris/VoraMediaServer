@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Libraries;
+using Vora.Application.Logging;
 using Vora.Application.Media;
 using Vora.Application.Posters;
 using Vora.Application.Requests;
@@ -36,7 +37,7 @@ public sealed class ComicScanManager(
     private const int FilesReadAtOnce = 4;
     private static readonly TimeSpan SameMoment = TimeSpan.FromSeconds(1);
 
-    private sealed record ScanTarget(string Name, List<string> Folders, List<string> Exclude);
+    private sealed record ScanTarget(string Name, List<string> Folders, string? Pattern, List<string> Exclude);
 
     private sealed record ComicFile(string Root, string Path);
 
@@ -69,21 +70,20 @@ public sealed class ComicScanManager(
 
     private async Task<ScanTarget?> GetTargetAsync(Guid libraryId)
     {
-        var library = await libraries.GetProjectedByIdAsync(libraryId, l => new { l.Name, l.Type, l.FolderPaths, l.ExcludeFilters });
+        var library = await libraries.GetProjectedByIdAsync(libraryId, l => new { l.Name, l.Type, l.FolderPaths, l.ScannerRegex, l.ExcludeFilters });
         if (library is not { Type: LibraryType.Comic }) return null;
-        return new ScanTarget(library.Name, library.FolderPaths, LibraryFileFilter.Combine(library.ExcludeFilters, (await settings.GetSettingsAsync()).ScanIgnoredFolders));
+        return new ScanTarget(library.Name, library.FolderPaths, library.ScannerRegex, LibraryFileFilter.Combine(library.ExcludeFilters, (await settings.GetSettingsAsync()).ScanIgnoredFolders));
     }
 
     private static IEnumerable<ComicFile> ComicsIn(string root, IEnumerable<string> paths, ScanTarget target) =>
         paths
-            .Where(path => LibraryMediaFiles.IsSupportedFor(path, LibraryType.Comic)
-                && !Path.GetFileName(path).StartsWith('.')
-                && !LibraryFileFilter.IsExcluded(Path.GetRelativePath(root, path), target.Exclude))
+            .Where(path => LibraryMediaFiles.IsBookFile(root, path, LibraryType.Comic, target.Exclude))
             .Select(path => new ComicFile(root, path));
 
     private async Task<BookScanResult> ScanAsync(
         Guid libraryId, ScanTarget target, IReadOnlyList<ComicFile> files, Func<string, bool> covers, bool force, ITaskProgressReporter progress, CancellationToken cancellationToken)
     {
+        using var inLibrary = logger.BeginScope(new LogSubject { Library = target.Name, LibraryId = libraryId, Job = ReadingJobs.Scan });
         var known = (await comics.GetKnownFilesAsync(libraryId)).GroupBy(f => f.FilePath, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         var refused = (await refusals.GetUnreadableFilesAsync(libraryId, cancellationToken)).ToDictionary(f => f.FilePath, StringComparer.Ordinal);
         var due = files
@@ -100,10 +100,11 @@ public sealed class ComicScanManager(
         {
             await Parallel.ForEachAsync(due, new ParallelOptions { MaxDegreeOfParallelism = FilesReadAtOnce, CancellationToken = cancellationToken }, async (file, ct) =>
             {
+                using var inFile = logger.BeginScope(new LogSubject { Item = Path.GetFileName(file.Path), ItemId = known.GetValueOrDefault(file.Path)?.BookId });
                 progress.Report($"Reading {Path.GetFileName(file.Path)}… ({Volatile.Read(ref done) + 1}/{due.Count})");
                 try
                 {
-                    var reading = await reader.ReadAsync(libraryId, file.Root, file.Path, ct);
+                    var reading = await reader.ReadAsync(libraryId, file.Root, file.Path, target.Pattern, ct);
                     await saving.WaitAsync(ct);
                     try
                     {

@@ -1540,6 +1540,9 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("HideProtectedBooks")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("LocalMetadataMode")
                         .HasColumnType("integer");
 
@@ -6210,6 +6213,10 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<string>("ComicVoice")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
+
+                    b.Property<string>("EReaderAddress")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
 
                     b.Property<string>("EbookVoice")
                         .HasMaxLength(64)

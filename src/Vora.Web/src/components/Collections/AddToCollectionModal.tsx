@@ -17,6 +17,7 @@ interface AddToCollectionModalProps {
     onSaved: () => void;
     // The server the item is on, when that is not the one in the address bar.
     serverId?: string;
+    addedWithIt?: string[];
 }
 
 const librariesAndGlobal = async (libraryId: string, serverId?: string): Promise<CollectionSummary[]> => {
@@ -29,7 +30,7 @@ const librariesAndGlobal = async (libraryId: string, serverId?: string): Promise
 };
 
 export default function AddToCollectionModal({
-    isOpen, onClose, mediaId, libraryId, mediaType, initialCollectionIds, onSaved, serverId: serverIdProp }: AddToCollectionModalProps) {
+    isOpen, onClose, mediaId, libraryId, mediaType, initialCollectionIds, onSaved, serverId: serverIdProp, addedWithIt = [] }: AddToCollectionModalProps) {
     const dialog = useDialog();
     const { serverId: routeServerId } = useParams<{ serverId?: string }>();
     const serverId = serverIdProp ?? routeServerId;
@@ -67,6 +68,10 @@ export default function AddToCollectionModal({
         }
     }, [isOpen, initialCollectionIds, serverId, mediaType, libraryId]);
 
+    const addAll = async (collectionId: string) => {
+        for (const id of [mediaId, ...addedWithIt]) await collectionAdminService.addToCollection(collectionId, id, serverId);
+    };
+
     const toggleCollection = async (collectionId: string) => {
         const isCurrentlyChecked = checkedIds.has(collectionId);
 
@@ -79,7 +84,7 @@ export default function AddToCollectionModal({
             if (isCurrentlyChecked) {
                 await collectionAdminService.removeFromCollection(collectionId, mediaId, serverId);
             } else {
-                await collectionAdminService.addToCollection(collectionId, mediaId, serverId);
+                await addAll(collectionId);
             }
             onSaved();
         } catch {
@@ -107,7 +112,7 @@ export default function AddToCollectionModal({
             };
             const newId = await collectionAdminService.createCollection(req, serverId);
 
-            await collectionAdminService.addToCollection(newId, mediaId, serverId);
+            await addAll(newId);
 
             setNewTitle('');
             setIsCreating(false);
@@ -121,7 +126,7 @@ export default function AddToCollectionModal({
 
     return (
         <Modal isOpen={isOpen} onClose={onClose} size="md" cardClassName="flex flex-col max-h-[80vh]">
-            <ModalHeader title="Add to Collection" onClose={onClose} />
+            <ModalHeader title={addedWithIt.length > 0 ? `Add ${addedWithIt.length + 1} titles to a collection` : 'Add to Collection'} onClose={onClose} />
 
             <ModalBody className="space-y-2">
                 {loading ? (
@@ -134,6 +139,7 @@ export default function AddToCollectionModal({
                             <input
                                 type="checkbox"
                                 checked={checkedIds.has(c.id)}
+                                disabled={addedWithIt.length > 0 && checkedIds.has(c.id)}
                                 onChange={() => toggleCollection(c.id)}
                                 className="w-5 h-5 accent-[var(--vora-accent-500)] cursor-pointer"
                             />

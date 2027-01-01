@@ -10,6 +10,19 @@ public sealed class LogEntryVM
     public string Message { get; set; } = string.Empty;
     public string? Exception { get; set; }
     public bool HasException => !string.IsNullOrEmpty(Exception);
+    public LogSubject? Scope { get; set; }
+
+    public static LogEntryVM From(LogEntry entry) => new()
+    {
+        Id = entry.Id,
+        TimestampUtc = entry.TimestampUtc,
+        Level = entry.Level,
+        Category = entry.Category,
+        EventId = entry.EventId,
+        Message = entry.Message,
+        Exception = entry.Exception,
+        Scope = entry.Scope
+    };
 }
 
 public sealed class LogQueryRequest
@@ -17,6 +30,8 @@ public sealed class LogQueryRequest
     public List<VoraLogLevel>? Levels { get; set; }
     public string? CategoryPrefix { get; set; }
     public string? Search { get; set; }
+    public Guid? ItemId { get; set; }
+    public Guid? LibraryId { get; set; }
     public DateTime? SinceUtc { get; set; }
     public DateTime? UntilUtc { get; set; }
     public long? BeforeId { get; set; }

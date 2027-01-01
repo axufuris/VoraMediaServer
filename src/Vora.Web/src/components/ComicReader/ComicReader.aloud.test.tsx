@@ -56,6 +56,14 @@ afterEach(() => {
     vi.clearAllMocks();
 });
 
+it('says which voice reads while it reads aloud', async () => {
+    const onAloudChange = vi.fn();
+    await open({ onAloudChange });
+    press('r');
+    await pass(10);
+    expect(onAloudChange.mock.calls.map(([voice]) => voice)).toEqual([null, "the device's voice", null]);
+});
+
 it('reads the texts in order without sound effects, then turns the page', async () => {
     await open();
     expect(spoken.map(each => each.text)).toEqual(['Hello.']);

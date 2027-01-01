@@ -35,6 +35,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         if (query.LibraryId is { } libraryId) shelf = shelf.Where(s => s.LibraryId == libraryId);
         if (query.Publisher is { } publisher) shelf = shelf.Where(s => s.Publisher == publisher);
         if (query.FavoritesOnly) shelf = shelf.Where(s => context.ProfileFavorites.Any(f => f.ProfileId == profileId && f.MediaItemId == s.Id));
+        if (query.UnmatchedOnly) shelf = shelf.Where(s => issues.Any(i => i.ComicSeriesId == s.Id && !context.CatalogLinks.Any(l => l.ComicRunId == i.ComicRunId && l.ExternalId != null)));
         if (query.PersonId is { } personId) shelf = shelf.Where(s => issues.Any(i => i.ComicSeriesId == s.Id && i.Cast.Any(c => c.ActorId == personId)));
         if (query.TopicId is { } topicId) shelf = shelf.Where(s => issues.Any(i => i.ComicSeriesId == s.Id && i.Topics.Any(t => t.ComicTopicId == topicId)));
 

@@ -36,6 +36,7 @@ public sealed class BookPageManager(IBookRepository books, IComicReader reader, 
         string? whyNot = null;
         foreach (var file in files.Where(file => File.Exists(file.Path)))
         {
+            using var inBook = logger.BeginScope(EbookOpener.About(bookId, file.Path));
             try
             {
                 var pages = await reader.GetPagesAsync(file.Path, cancellationToken);
@@ -79,6 +80,7 @@ public sealed class BookPageManager(IBookRepository books, IComicReader reader, 
             return null;
         }
 
+        using var inBook = logger.BeginScope(EbookOpener.About(bookId, part.Path));
         try
         {
             return await reader.GetPageAsync(part.Path, index, width, cancellationToken: cancellationToken);

@@ -7,6 +7,7 @@ namespace Vora.Application.Books.Reading;
 public interface IEbookShelf
 {
     Ebook Open(string bookPath, string convertedFolder, CancellationToken cancellationToken = default);
+    string FindEpub(string bookPath, string convertedFolder, CancellationToken cancellationToken = default);
 }
 
 public sealed class EbookShelf : IEbookShelf
@@ -18,14 +19,17 @@ public sealed class EbookShelf : IEbookShelf
     private readonly LinkedList<(BookKey Key, Lazy<Ebook> Book)> _books = [];
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _conversions = new(StringComparer.Ordinal);
 
-    public Ebook Open(string bookPath, string convertedFolder, CancellationToken cancellationToken = default)
+    public Ebook Open(string bookPath, string convertedFolder, CancellationToken cancellationToken = default) =>
+        OpenEpub(FindEpub(bookPath, convertedFolder, cancellationToken));
+
+    public string FindEpub(string bookPath, string convertedFolder, CancellationToken cancellationToken = default)
     {
         var check = BookFileSniffer.Check(bookPath);
         if (!check.IsBook) throw new BookFileException(BookFileProblem.NotABook, check.Reason ?? "The file isn't a book.");
         return check.Format switch
         {
-            BookFileFormat.Epub => OpenEpub(bookPath),
-            BookFileFormat.Mobi or BookFileFormat.Azw3 => OpenEpub(Convert(bookPath, convertedFolder, cancellationToken)),
+            BookFileFormat.Epub => bookPath,
+            BookFileFormat.Mobi or BookFileFormat.Azw3 => Convert(bookPath, convertedFolder, cancellationToken),
             _ => throw new BookFileException(BookFileProblem.Unsupported, $"Vora can't show a {check.Format} file in the e-book reader.")
         };
     }

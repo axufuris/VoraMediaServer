@@ -1,6 +1,8 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import SetupGuideBanner from '../../components/Admin/SetupGuide/SetupGuideBanner';
+import { readingActivityService, type ReadingNow } from '../../api/Books/readingActivityService';
+import ReadingNowRow from '../../components/Admin/Dashboard/ReadingNowRow';
 import { streamingAdminService, type NowPlayingSession, type SystemStats } from '../../api/Streaming/streamingAdminService';
 import { adminNotificationService, type AdminNotificationVM } from '../../api/System/adminNotificationService';
 import { libraryService, type LibrarySummary } from '../../api/Media/libraryService';
@@ -152,6 +154,14 @@ function NowPlayingRow({ session, onPlay, onPause, onStop }: { session: NowPlayi
     );
 }
 
+function describeNow(streams: number, readers: number): string {
+    const parts = [
+        ...(streams > 0 ? [`${streams} active session${streams === 1 ? '' : 's'}`] : []),
+        ...(readers > 0 ? [`${readers} with a book or comic`] : []),
+    ];
+    return parts.join(' · ') || 'No active streams';
+}
+
 function NotificationRow({ n, onClick }: { n: AdminNotificationVM, onClick: () => void }) {
     const tone = n.severity === 'Error' ? 'error' : n.severity === 'Warning' ? 'warn' : 'info';
     return (
@@ -178,6 +188,7 @@ export default function DashboardPage() {
     const dialog = useDialog();
 
     const [sessions, setSessions] = useState<NowPlayingSession[]>([]);
+    const [readers, setReaders] = useState<ReadingNow[]>([]);
     const [stats, setStats] = useState<SystemStats | null>(null);
     const [libraries, setLibraries] = useState<LibrarySummary[]>([]);
     const [notifications, setNotifications] = useState<AdminNotificationVM[]>([]);
@@ -237,8 +248,20 @@ export default function DashboardPage() {
                 console.error('Failed to fetch live dashboard data:', error);
             }
         };
-        fetchLive();
-        const interval = setInterval(fetchLive, 5000);
+        const fetchReaders = async () => {
+            try {
+                const found = await readingActivityService.getNow(serverId);
+                if (current) setReaders(found);
+            } catch (error) {
+                console.error('Failed to fetch who is reading:', error);
+            }
+        };
+        const refresh = () => {
+            void fetchLive();
+            void fetchReaders();
+        };
+        refresh();
+        const interval = setInterval(refresh, 5000);
         return () => { current = false; clearInterval(interval); };
     }, [serverId]);
 
@@ -361,18 +384,19 @@ export default function DashboardPage() {
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                     <ListCard
                         title="Now Playing"
-                        description={sessions.length === 0 ? 'No active streams' : `${sessions.length} active session${sessions.length === 1 ? '' : 's'}`}
+                        description={describeNow(sessions.length, readers.length)}
                         className="lg:col-span-2"
                         maxBodyHeight="520px"
                     >
-                        {sessions.length === 0 ? (
+                        {sessions.length + readers.length === 0 ? (
                             <EmptyState
                                 title="Quiet right now"
-                                description="When users start watching or listening, you'll see live sessions here."
+                                description="When users start watching, listening or reading, you'll see live sessions here."
                                 icon={<svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /><circle cx="12" cy="12" r="9" strokeWidth={1.5} /></svg>}
                             />
                         ) : (
-                            sessions.map(session => (
+                            <>
+                            {sessions.map(session => (
                                 <NowPlayingRow
                                     key={session.sessionId}
                                     session={session}
@@ -380,7 +404,9 @@ export default function DashboardPage() {
                                     onPause={() => handleSessionCommand(session.sessionId, 'pause')}
                                     onStop={() => handleSessionStop(session.sessionId)}
                                 />
-                            ))
+                            ))}
+                            {readers.map(row => <ReadingNowRow key={`${row.profileId}/${row.itemId}/${row.deviceName}`} row={row} />)}
+                            </>
                         )}
                     </ListCard>
 
