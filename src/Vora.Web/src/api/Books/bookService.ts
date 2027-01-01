@@ -167,6 +167,7 @@ export interface BookStream {
     lengthSeconds: number;
     speed: number;
     expiresAt: string;
+    parts?: { url: string; startSeconds: number; durationSeconds: number }[];
 }
 
 export interface ReadingHistoryEntry {

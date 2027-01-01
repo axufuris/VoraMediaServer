@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type Hls from 'hls.js';
 import { bookService, type BookChapter, type BookDetails } from '../../../api/Books/bookService';
 import { usePlayer, usePlayerTime, type PlayableMedia, type PlayWishHold } from '../../../contexts/usePlayer';
+import { usePlaybackTransportHost } from '../../../contexts/usePlaybackTransport';
 import { useSleepTimer } from '../../../contexts/useSleepTimer';
 import { streamQualityOf, useAudiobookSettings } from '../../../utils/audiobookSettings';
 import { chapterAt, clampSpeed, resumeAfterPause } from '../../../utils/bookProgress';
 import { loadHls } from '../../../utils/loadHls';
 import { parseServerDate } from '../../../utils/serverTime';
 import { announceSavedPlace } from '../../Books/savedPlace';
+import { BookParts } from './bookParts';
 import { useVoiceProcessing } from './useVoiceProcessing';
 
 const SAVE_EVERY_MS = 15_000;
@@ -45,6 +47,7 @@ function startingPlace(book: BookDetails, startAt: number | undefined, rewinds: 
 export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
     const { videoRef, isPlaying, seek, playIfWanted, holdPlayWish } = usePlayer();
     const { currentTime } = usePlayerTime();
+    const { attachTimeline } = usePlaybackTransportHost();
     const { sleepTimer, cancelSleepTimer } = useSleepTimer();
     const settings = useAudiobookSettings();
     const { id: bookId, serverId, startPosition } = media;
@@ -62,6 +65,7 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
 
     const positionRef = useRef(0);
     const readyRef = useRef(false);
+    const partsRef = useRef<BookParts | null>(null);
     const playedRef = useRef(false);
     const speedRef = useRef(1);
     const savedRef = useRef({ position: -1, speed: 1 });
@@ -116,6 +120,7 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
         if (!book || !video) return;
         let live = true;
         let hls: Hls | null = null;
+        let detachParts: (() => void) | null = null;
 
         const stopWith = (message: string) => {
             wishHoldRef.current?.giveUp();
@@ -136,9 +141,12 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
         };
         const begin = () => {
             if (!live) return;
-            const length = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : book.lengthSeconds;
-            const at = Math.min(positionRef.current, Math.max(0, length - 1));
-            if (Math.abs(video.currentTime - at) > 0.25) video.currentTime = at;
+            if (partsRef.current) partsRef.current.settle();
+            else {
+                const length = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : book.lengthSeconds;
+                const at = Math.min(positionRef.current, Math.max(0, length - 1));
+                if (Math.abs(video.currentTime - at) > 0.25) video.currentTime = at;
+            }
             video.defaultPlaybackRate = speedRef.current;
             video.playbackRate = speedRef.current;
             pausedAtRef.current = null;
@@ -157,6 +165,13 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
         const attach = async () => {
             const stream = await bookService.getStream(bookId, streamQuality, serverId);
             if (!live) return;
+            if (stream.parts && stream.parts.length > 1) {
+                const parts = new BookParts(video, stream.parts, book.lengthSeconds);
+                partsRef.current = parts;
+                parts.seek(Math.min(positionRef.current, Math.max(0, book.lengthSeconds - 1)));
+                detachParts = attachTimeline(parts);
+                return;
+            }
             if (stream.kind === 'File') {
                 video.src = stream.url;
                 return;
@@ -184,16 +199,18 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
             video.removeEventListener('emptied', forget);
             video.removeEventListener('error', fail);
             hls?.destroy();
+            detachParts?.();
+            partsRef.current = null;
             video.removeAttribute('src');
             video.load();
         };
-    }, [book, bookId, serverId, streamQuality, attempt, videoRef, playIfWanted, holdPlayWish]);
+    }, [book, bookId, serverId, streamQuality, attempt, videoRef, playIfWanted, holdPlayWish, attachTimeline]);
 
     useEffect(() => {
         const video = videoRef.current;
         if (!video || !book) return;
         const onTime = () => {
-            if (readyRef.current && video.readyState > 0) positionRef.current = video.currentTime;
+            if (readyRef.current && video.readyState > 0) positionRef.current = partsRef.current?.position ?? video.currentTime;
         };
         const onPlaying = () => {
             playedRef.current = true;
@@ -211,10 +228,13 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
             const pausedAt = pausedAtRef.current;
             pausedAtRef.current = null;
             if (pausedAt === null || !rewindsRef.current || !readyRef.current) return;
-            const target = resumeAfterPause(video.currentTime, Date.now() - pausedAt, book.chapters);
-            if (video.currentTime - target <= 0.5) return;
+            const parts = partsRef.current;
+            const from = parts?.position ?? video.currentTime;
+            const target = resumeAfterPause(from, Date.now() - pausedAt, book.chapters);
+            if (from - target <= 0.5) return;
             positionRef.current = target;
-            video.currentTime = target;
+            if (parts) parts.seek(target);
+            else video.currentTime = target;
         };
         const onSeeked = () => {
             onTime();
@@ -222,6 +242,11 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
             save();
         };
         const onEnded = () => {
+            const nextPart = partsRef.current?.next() ?? null;
+            if (nextPart !== null) {
+                positionRef.current = nextPart;
+                return;
+            }
             positionRef.current = book.lengthSeconds;
             const atChapterEnd = timerRef.current.sleepTimer?.kind === 'endOfTrack';
             if (atChapterEnd) timerRef.current.cancelSleepTimer();

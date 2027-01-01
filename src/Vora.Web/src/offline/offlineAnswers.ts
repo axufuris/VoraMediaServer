@@ -169,7 +169,10 @@ async function bookAnswer(asked: AskedTitle): Promise<Answer> {
         case 'GET stream-url': {
             const [first] = title.info.parts;
             if (!first) return notHere();
-            const stream: BookStream = { url: fileOf(asked, first.name), kind: 'File', contentType: 'audio/mpeg', lengthSeconds: title.info.lengthSeconds, speed: 1, expiresAt: farAhead() };
+            const stream: BookStream = {
+                url: fileOf(asked, first.name), kind: 'File', contentType: 'audio/mpeg', lengthSeconds: title.info.lengthSeconds, speed: 1, expiresAt: farAhead(),
+                parts: title.info.parts.map(part => ({ url: fileOf(asked, part.name), startSeconds: part.startSeconds, durationSeconds: part.durationSeconds })),
+            };
             return stream;
         }
         case 'POST progress': return saveBookPlace(asked);
