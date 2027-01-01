@@ -2,8 +2,9 @@
 
 A self-hosted media server with a cinematic, template-themed client. Vora
 indexes your media library and surfaces it through a modern UI with
-support for movies, TV, music, IPTV with DVR, multi-server clients,
-profiles, plugins, and scheduled visual templates.
+support for movies, TV, music, e-books, audiobooks, comics, IPTV with
+DVR, multi-server clients, profiles, plugins, and scheduled visual
+templates.
 
 ## Community
 
@@ -142,6 +143,9 @@ docker run -d \
   -v /mnt/media/movies:/media/movies:ro \
   -v /mnt/media/shows:/media/shows:ro \
   -v /mnt/media/music:/media/music:ro \
+  -v /mnt/media/audiobooks:/media/audiobooks:ro \
+  -v /mnt/media/books:/media/books:ro \
+  -v /mnt/media/comics:/media/comics:ro \
   --link vora-postgres \
   ghcr.io/axufuris/vora-media-server:latest
 ```
@@ -153,7 +157,9 @@ playback and the GPU, remote access, sign-ups and email, the metadata,
 artwork and ratings services, Live TV, radio, podcasts, music, AI and
 backups. Each step saves as you go, every step after the basics can
 be skipped, and you can run it again any time from **Settings →
-Setup guide**. Then add your libraries.
+Setup guide**. Then add your libraries. Leave out the folders you don't
+have; what books and comics need is under
+[Books, audiobooks and comics](#books-audiobooks-and-comics).
 
 Key environment variables:
 
@@ -188,7 +194,8 @@ Key environment variables:
   user-uploaded artwork, the original-artwork download cache, the IPTV
   EPG cache, DVR recordings, user profile images, uploaded plugins,
   downloaded subtitles, scrub-bar thumbnails, custom client templates and
-  admin themes,
+  admin themes, converted e-books, resized comic pages, read-along
+  timings, speech models and voices,
   log files, backups and the keys that protect the saved SMTP password. Keep them all under
   one mounted volume so a single backup covers everything. The app's
   own folder (`/app`) is not writable, so a path must never point
@@ -275,10 +282,70 @@ services:
       - /mnt/media/movies:/media/movies:ro
       - /mnt/media/shows:/media/shows:ro
       - /mnt/media/music:/media/music:ro
+      - /mnt/media/audiobooks:/media/audiobooks:ro
+      - /mnt/media/books:/media/books:ro
+      - /mnt/media/comics:/media/comics:ro
 ```
 
 Bring it up with `docker compose up -d`. Vora will wait for the
 Postgres container to start, apply migrations, and then begin serving.
+
+### Books, audiobooks and comics
+
+Mount their folders like any other media, then add a library of each
+kind: **E-books**, **Audiobooks** or **Comics**. Give each kind a folder
+of its own.
+
+| Library | Files it takes | A layout that reads well |
+| --- | --- | --- |
+| E-books | EPUB, AZW3, MOBI (also `.azw`, `.kf8`, `.prc`) | `Author/Title/` or `Author/Series/02 - Title/`; a Calibre library works as it is |
+| Audiobooks | M4B, M4A, MP3, FLAC, OGG, Opus, AAC, WMA, WAV | `Author/Title/` or `Author/Series/3 - Title/`, one folder for each book |
+| Comics | CBZ, CBR, CB7, CBT, PDF | `Series (2016)/Series 012.cbz`; a `ComicInfo.xml` inside wins over the name |
+
+E-books with copy protection are listed but can't be opened in Vora.
+PDF files in an e-book library are skipped.
+
+- **Covers and details** come from the files first. Open Library and
+  Audnexus fill in books and audiobooks without a key. For comics, add a
+  free [Metron](https://metron.cloud) token or a
+  [Comic Vine](https://comicvine.gamespot.com/api) key (see
+  [Plugins and their settings](#plugins-and-their-settings)).
+- **Read-along** lights up the sentence of an e-book while its audiobook
+  plays. It is off until you turn it on under **Admin → Read-Along**,
+  because listening to an audiobook keeps the processor busy. The speech
+  model it needs (60 MB for the default one) is downloaded the first
+  time. A [transcode worker](#optional-transcode-workers) can do the
+  listening instead.
+- **Reading comics aloud** needs two downloads that never start by
+  themselves: press **Download** on the same page for the text reader
+  (31 MB) and for Vora's voices (330 MB, English). Both run on your
+  server.
+- **Requests** go to Chaptarr or LazyLibrarian for e-books and
+  audiobooks, and to Kapowarr or Mylar3 for comics. Add them under
+  **Requests → Request Servers**.
+- **Other reading apps**, such as KOReader, can browse your books over
+  OPDS and keep their place in step with Vora. This is off until you turn
+  on *Allow reading apps* under **Webhooks & API Keys → Reading Apps**.
+  An account also needs *Allow book downloads* to fetch files.
+- **Reading history** can be brought over from Goodreads, StoryGraph,
+  Calibre, Audiobookshelf, Komga or Kavita, by each person in their own
+  account settings. For the last three, first enter the server's address
+  on its plugin.
+
+What Vora makes for books stays under `/app/data`, and needs no mount or
+variable of its own:
+
+| Folder | Holds | Size |
+| --- | --- | --- |
+| `bookcache/converted` | Kindle books turned into EPUB for the reader; made again when needed | no limit; safe to empty at any time |
+| `bookcache/pages` | Comic pages resized for the screen; made again when needed | 4 GB at most |
+| `bookcache/voices` | Spoken sentences; made again when needed | 1 GB at most |
+| `readalong` | When each sentence of an audiobook is spoken; takes hours to make again and isn't in Vora's own backups, so copy it along when you move the server | a few MB a book |
+| `models` | The speech model, the comic text reader and the voices; downloaded again when needed | about 60 MB to 1 GB |
+
+Book folders can be mounted `:ro` like the rest. The one exception is a
+library with *Save read-along files beside the books* on, which writes a
+small file next to each book and needs a folder it can write to.
 
 ### Optional: GPU transcoding
 
@@ -686,6 +753,9 @@ Apply, then wait for the container to go green in the Docker tab.
 | Path: `/media/movies` | `/mnt/user/media/movies` — Access Mode `Read Only` |
 | Path: `/media/shows` | `/mnt/user/media/shows` — Access Mode `Read Only` |
 | Path: `/media/music` | `/mnt/user/media/music` — Access Mode `Read Only` |
+| Path: `/media/audiobooks` *(optional)* | `/mnt/user/media/audiobooks` — Access Mode `Read Only` |
+| Path: `/media/books` *(optional)* | `/mnt/user/media/books` — Access Mode `Read Only` |
+| Path: `/media/comics` *(optional)* | `/mnt/user/media/comics` — Access Mode `Read Only` |
 | Variable: `ASPNETCORE_HTTP_PORTS` | `8080` |
 | Variable: `ConnectionStrings__DefaultConnection` | `Host=vora-postgres;Port=5432;Database=vora;Username=vora;Password=<the password from above>` |
 | Variable: `Jwt__SecretKey` | a long random string (e.g. output of `openssl rand -base64 64` from any shell) |
@@ -896,6 +966,9 @@ in addition to the keys shown.
 | `theintrodb_markers` | TheIntroDB (skip markers) | `api_key`, `allow_sharing`, `min_confidence` |
 | `openlibrary_books` | Open Library (books) | — |
 | `audnexus_books` | Audnexus (audiobooks) | `region` *(Audible store, default `us`)* |
+| `openlibrary_discovery` | Open Library (book rows on Discover) | — |
+| `librivox_discovery` | LibriVox (audiobook rows on Discover) | — |
+| `anilist_discovery` | AniList (manga rows on Discover) | — |
 | `metron_comics` | Metron (comics) | `api_token` |
 | `comicvine_comics` | Comic Vine (comics) | `api_key` *(free, non-commercial use only)* |
 | `wiktionary_dictionary` | Wiktionary (dictionary) | — |
@@ -1178,6 +1251,20 @@ Project documentation lives under [`docs/`](docs/). Highlights:
   MusicBrainz and the optional Last.fm
 - [`docs/ai-playlists.md`](docs/ai-playlists.md) — AI music playlists
   built from the library's own songs, and what they cost
+- [`docs/audiobooks.md`](docs/audiobooks.md),
+  [`docs/ebooks.md`](docs/ebooks.md) and
+  [`docs/comics.md`](docs/comics.md) — the book libraries: what a scan
+  reads, how files become titles, reading and listening
+- [`docs/book-and-comic-metadata.md`](docs/book-and-comic-metadata.md) —
+  Open Library, Audnexus, Metron and Comic Vine
+- [`docs/book-requests.md`](docs/book-requests.md) — requests to
+  Chaptarr, LazyLibrarian, Kapowarr and Mylar3
+- [`docs/read-along.md`](docs/read-along.md) and
+  [`docs/voices.md`](docs/voices.md) — matching an audiobook to its
+  e-book, and Vora's own voices
+- [`docs/reader-apps.md`](docs/reader-apps.md) — OPDS and KOReader sync
+- [`docs/reading-import.md`](docs/reading-import.md) — reading history
+  from other services
 - [`docs/playlists.md`](docs/playlists.md) — manual and smart playlists
 - [`docs/smart-lists.md`](docs/smart-lists.md) — home-screen rows and
   their sources (library rules, favourite channels and stations, podcasts,
