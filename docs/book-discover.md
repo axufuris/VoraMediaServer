@@ -23,7 +23,7 @@ Reading rows, titles and search answer only when all of these hold (`ShowsReadin
 
 `vora_reading` is not a plugin. `ReadingDiscovery` answers it from the library and the profile's own reading, so its rows are made for each profile.
 
-A plugin provider says which sections it serves with `IDiscoveryProvider.Sections` (`Screen` unless it says otherwise) and puts `Section` on each row. A row with `IsOnByDefault` shows before an administrator has saved the page. `CatalogShelf` keeps each list for 24 hours and makes one request at a time for it; these are free services, so a provider must go through it.
+A plugin provider says which sections it serves with `IDiscoveryProvider.Sections` (`Screen` unless it says otherwise) and puts `Section` on each row. A row with `IsOnByDefault` shows before an administrator has saved the page. `CatalogShelf` keeps each list for 24 hours and makes one request at a time for it, which goes on when the person who asked has left the page; these are free services, so a provider must go through it.
 
 An administrator's save from a page that does not know the reading rows keeps them (`UpdateAdminRowConfigsAsync`).
 

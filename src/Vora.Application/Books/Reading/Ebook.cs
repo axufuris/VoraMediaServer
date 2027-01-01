@@ -27,7 +27,7 @@ public sealed class Ebook
         if (order.Count == 0) order = readable;
         if (order.Count == 0) throw new BookFileException(BookFileProblem.Damaged, "The book has no pages Vora can show.");
 
-        Manifest = EbookManifestBuilder.Build(book, order, _resources, _addresses);
+        Manifest = EbookManifestBuilder.Build(book, order, _resources, _addresses, archive);
         Positions = EbookManifestBuilder.Positions(book, order, archive);
         _order = order.Select(item => item.Resource.Path).ToList();
         var read = _order.ToHashSet(StringComparer.Ordinal);
@@ -35,7 +35,10 @@ public sealed class Ebook
             .Where(clip => read.Contains(clip.Page) && EbookKinds.Of(_resources[clip.Audio].MediaType) == EbookKind.Sound)
             .ToList();
         NarrationAudio = _clips.Select(clip => clip.Audio).Distinct(StringComparer.Ordinal).ToList();
+        if (_clips.Count > 0) Manifest = Manifest with { Links = [.. Manifest.Links, .. EbookNarrationAddresses.Links] };
     }
+
+    public string FilePath => _path;
 
     public EbookManifest Manifest { get; }
 

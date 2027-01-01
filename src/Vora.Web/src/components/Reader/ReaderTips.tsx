@@ -9,8 +9,9 @@ const KEYS: [string, string][] = [
     ['Esc', 'Close the book'],
 ];
 
-export default function ReaderTips({ canReadAlong, canSearch, onClose }: { canReadAlong: boolean; canSearch: boolean; onClose: () => void }) {
+export default function ReaderTips({ canReadAlong, canSearch, canMark, onClose }: { canReadAlong: boolean; canSearch: boolean; canMark: boolean; onClose: () => void }) {
     const rows: [string, string][] = [...KEYS];
+    if (canMark) rows.push(['Select text', 'Highlight it or add a note'], ['B', 'Bookmark this page']);
     if (canSearch) rows.push(['Ctrl + F', 'Search this book']);
     if (canReadAlong) rows.push(['Shift + Space', 'Play or pause read-along']);
     return (

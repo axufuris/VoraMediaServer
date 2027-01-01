@@ -1,7 +1,7 @@
 import type { ReaderEngine, ReaderEngineEvents } from './ReaderEngine';
 import { ReaderCore, type ReaderCoreEvents } from './ReaderCore';
 import { READER_THEMES } from './readerThemes';
-import type { ReaderLook, ReadingBook, ReadingLocator } from './readingTypes';
+import type { ReaderLook, ReadingBook, ReadingLocator, SpokenPart } from './readingTypes';
 
 const at = (href: string, progression: number, totalProgression: number, position: number): ReadingLocator =>
     ({ href, type: 'application/xhtml+xml', locations: { progression, totalProgression, position } });
@@ -39,6 +39,7 @@ function setUp(events: ReaderCoreEvents = {}, changed: Partial<ReadingBook> = {}
         clearSelection: vi.fn(),
         place: vi.fn(() => at('one', 0, 0.1, 2)),
         chapter: vi.fn(async () => new DOMParser().parseFromString('<p>a whale, a Whale</p>', 'text/html')),
+        hasReached: vi.fn((): boolean | undefined => undefined),
         shows: vi.fn((_: string, fragment: string) => shown.has(fragment)),
         close: vi.fn(async () => undefined),
     } satisfies ReaderEngine;
@@ -51,6 +52,86 @@ function setUp(events: ReaderCoreEvents = {}, changed: Partial<ReadingBook> = {}
     });
     return { core, engine, shown, tell: () => told };
 }
+
+describe('opening', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    it('opens the book again at the same place when the first try gets stuck', async () => {
+        const moved = vi.fn();
+        const chapterFailed = vi.fn();
+        const savePlace = vi.fn();
+        const { core, engine, tell } = setUp({ moved, chapterFailed, savePlace });
+        engine.open.mockReturnValueOnce(new Promise(() => undefined));
+        const opened = core.open();
+        tell().moved(at('cover', 0, 0, 1), false);
+        tell().chapterFailed(at('cover', 0, 0, 1));
+        await vi.advanceTimersByTimeAsync(10000);
+        expect((await opened).arrival).toBe('exact');
+        expect(engine.close).toHaveBeenCalledTimes(1);
+        expect(engine.open).toHaveBeenCalledTimes(2);
+        expect(moved).not.toHaveBeenCalled();
+        expect(chapterFailed).not.toHaveBeenCalled();
+        tell().moved(at('two', 0, 0.5, 4), false);
+        expect(moved).toHaveBeenCalledTimes(1);
+        expect(savePlace).not.toHaveBeenCalled();
+    });
+
+    it('gives up when the second try gets stuck too', async () => {
+        const { core, engine } = setUp();
+        engine.open.mockReturnValue(new Promise(() => undefined));
+        const failed = expect(core.open()).rejects.toThrow('too long');
+        await vi.advanceTimersByTimeAsync(40000);
+        await failed;
+        expect(engine.open).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not count the time the page is hidden, or try again once closed', async () => {
+        const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+        const { core, engine } = setUp();
+        engine.open.mockReturnValue(new Promise(() => undefined));
+        const failed = expect(core.open()).rejects.toThrow('too long');
+        await vi.advanceTimersByTimeAsync(60000);
+        expect(engine.open).toHaveBeenCalledTimes(1);
+        hidden.mockReturnValue(false);
+        await core.close();
+        await vi.advanceTimersByTimeAsync(10000);
+        await failed;
+        expect(engine.open).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("a book's own recording", () => {
+    const parts = book.spoken;
+
+    it('opens before the recording is ready, and says when it is', async () => {
+        let arrive = (all: SpokenPart[]): void => void all;
+        const narrationReady = vi.fn();
+        const { core, engine } = setUp({ narrationReady }, { spoken: [], ownNarration: { audio: 'sound.m3u8', parts: new Promise(resolve => { arrive = resolve; }) } });
+        expect((await core.open()).canReadAlong).toBe(false);
+        expect(narrationReady).not.toHaveBeenCalled();
+
+        arrive(parts);
+
+        await vi.waitFor(() => expect(narrationReady).toHaveBeenCalledWith('sound.m3u8'));
+        await core.speakAt(6);
+        expect(engine.goTo).toHaveBeenCalled();
+    });
+
+    it('stays quiet when the recording could not be read', async () => {
+        const narrationReady = vi.fn();
+        const { core } = setUp({ narrationReady }, { spoken: [], ownNarration: { audio: 'sound.m3u8', parts: Promise.resolve([]) } });
+        await core.open();
+        await Promise.resolve();
+        expect(narrationReady).not.toHaveBeenCalled();
+    });
+});
 
 describe('saving the place', () => {
     beforeEach(() => void vi.useFakeTimers());
@@ -111,6 +192,34 @@ describe('where the reader is', () => {
         expect(moved).toHaveBeenLastCalledWith(expect.objectContaining({ chapterTitle: undefined, contentsIndex: -1, pagesLeftInChapter: 0 }));
     });
 
+    it('tells apart the chapters that share one file, by what is on the page or else by where the server found them', async () => {
+        const moved = vi.fn();
+        const toc = [{ href: 'one#a', title: 'A', properties: { progression: 0 } }, { href: 'one#b', title: 'B', properties: { progression: 0.5 } }, { href: 'two', title: 'C' }];
+        const { core, engine, tell } = setUp({ moved }, { manifest: { ...book.manifest, toc } });
+        expect(core.contents.map(entry => entry.start)).toEqual([0.1, 0.3, 0.5].map(start => expect.closeTo(start, 5)));
+        tell().moved(at('one', 0.4, 0.26, 2), false);
+        expect(moved).toHaveBeenLastCalledWith(expect.objectContaining({ chapterTitle: 'A', contentsIndex: 0, pagesLeftInChapter: 0, place: expect.objectContaining({ title: 'A' }) }));
+        engine.hasReached.mockReturnValue(true);
+        tell().moved(at('one', 0.45, 0.28, 2), false);
+        expect(moved).toHaveBeenLastCalledWith(expect.objectContaining({ chapterTitle: 'B', contentsIndex: 1, pagesLeftInChapter: 1 }));
+
+        engine.hasReached.mockReturnValue(undefined);
+        await core.turnChapter(1);
+        expect(engine.goTo).toHaveBeenLastCalledWith(expect.objectContaining({ href: 'one#b' }));
+        engine.place.mockReturnValue(at('two', 0, 0.5, 4));
+        await core.turnChapter(-1);
+        expect(engine.goTo).toHaveBeenLastCalledWith(expect.objectContaining({ href: 'one#b' }));
+    });
+
+    it('names the right one of several chapters in a file for a search match', async () => {
+        const toc = [{ href: 'one#a', title: 'A' }, { href: 'one#b', title: 'B' }];
+        const { core, engine } = setUp({}, { manifest: { ...book.manifest, readingOrder: [{ href: 'one' }], toc } });
+        engine.chapter.mockResolvedValue(new DOMParser().parseFromString('<h2 id="a">A</h2><p>the first whale</p><h2 id="b">B</h2><p>the second whale</p>', 'text/html'));
+        const titles = [];
+        for await (const match of core.search('whale')) titles.push(match.chapterTitle);
+        expect(titles).toEqual(['A', 'B']);
+    });
+
     it('turns towards the side that was asked in both reading directions', async () => {
         const left = setUp();
         await left.core.turnTowards('right');
@@ -118,6 +227,8 @@ describe('where the reader is', () => {
         const right = setUp({}, { manifest: { ...book.manifest, metadata: { title: 'A book', readingProgression: 'rtl' } } });
         await right.core.turnTowards('right');
         expect(right.engine.previous).toHaveBeenCalled();
+        right.tell().swiped('left');
+        expect(right.engine.next).toHaveBeenCalled();
     });
 
     it('turns pages at the edges, opens the controls in the middle', () => {

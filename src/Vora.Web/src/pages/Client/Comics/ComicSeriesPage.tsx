@@ -1,22 +1,27 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { comicService, type ComicIssueItem, type ComicSeriesDetails } from '../../../api/Comics/comicService';
+import CatalogCredits from '../../../components/Books/CatalogCredits';
 import { useWantedBook } from '../../../components/Books/useWantedBook';
 import { wantedLabel } from '../../../components/Books/wantedBook';
 import { BookmarkIcon } from '../../../components/Client/Primitives/ActionIcons';
 import Button from '../../../components/Client/Primitives/Button';
 import DetailHero, { HeroChip, HeroIconButton, HeroMoreButton, HeroProgress } from '../../../components/Client/Primitives/DetailHero';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
+import { menuAction, menuSeparator } from '../../../components/Client/Primitives/menuEntries';
 import PillNav from '../../../components/Client/Primitives/PillNav';
 import SectionHeader from '../../../components/Client/Primitives/SectionHeader';
 import ComicCreditRows from '../../../components/Comics/ComicCreditRows';
 import { ComicIssueGrid, ComicIssueRow } from '../../../components/Comics/ComicIssues';
+import ComicMatchModal from '../../../components/Comics/ComicMatchModal';
 import { publisherPath } from '../../../components/Comics/comicPaths';
 import { useComicActions } from '../../../components/Comics/useComicActions';
 import { useComicChanges } from '../../../components/Comics/useComicChanges';
+import { useDialog } from '../../../dialogs';
 import { renderNavIcon } from '../../../layouts/parts/navIcons';
 import { errorDetail, isMissingOrForbidden } from '../../../utils/apiError';
 import { issueCount, pagePlace, seriesFacts, UP_NEXT_LABELS } from '../../../utils/comicLabels';
+import { StorageKeys } from '../../../utils/storageKeys';
 
 interface OpenSeries {
     series: ComicSeriesDetails;
@@ -66,6 +71,22 @@ function LoadedSeries({ series, collected, serverId, version, onChanged }: OpenS
     const [firstRunId] = useState(() => (runs.find(run => run.id === upNext?.issue.runId) ?? runs[0])?.id);
     const run = runs.find(each => each.id === params.get('run')) ?? runs.find(each => each.id === firstRunId) ?? runs[0];
     const { publisher } = series;
+    const dialog = useDialog();
+    const [matching, setMatching] = useState(false);
+    const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
+    const refreshDetails = async () => {
+        try {
+            await comicService.refreshDetails(series.id, serverId);
+            await dialog.alert({ title: 'Looking up details', message: 'New details show up here as they arrive.' });
+        } catch (error) {
+            await dialog.alert({ title: 'Could not refresh the details', message: errorDetail(error, 'Please try again.'), tone: 'danger' });
+        }
+    };
+    const adminEntries = isAdmin ? [
+        menuSeparator('admin'),
+        ...(run ? [menuAction('fix-match', runs.length > 1 ? `Fix match for ${run.title}` : 'Fix match', () => setMatching(true))] : []),
+        menuAction('refresh-details', 'Refresh details', () => { void refreshDetails(); }),
+    ] : [];
 
     return (
         <div className="min-h-full pb-20">
@@ -93,7 +114,7 @@ function LoadedSeries({ series, collected, serverId, version, onChanged }: OpenS
                         <HeroIconButton label={wantedLabel('Comic', isWanted)} active={isWanted} onClick={() => { void toggleWanted(); }}>
                             <BookmarkIcon size={20} filled={isWanted} />
                         </HeroIconButton>
-                        <HeroMoreButton title={series.title} entries={actions.seriesMarks(series)} />
+                        <HeroMoreButton title={series.title} entries={[...actions.seriesMarks(series), ...adminEntries]} />
                     </>
                 }
                 notice={upNext && (upNext.kind === 'Continue'
@@ -102,6 +123,7 @@ function LoadedSeries({ series, collected, serverId, version, onChanged }: OpenS
                 overview={series.overview}
                 overviewLines={5}
             />
+            {matching && run && <ComicMatchModal series={series} run={run} serverId={serverId} onClose={() => setMatching(false)} onMatched={onChanged} />}
 
             <div className="space-y-10 px-12 pt-4 max-md:px-4">
                 {run && (
@@ -117,6 +139,7 @@ function LoadedSeries({ series, collected, serverId, version, onChanged }: OpenS
                 )}
                 {collected.length > 0 && <ComicIssueRow title="Collected editions" issues={collected} serverId={serverId} onChanged={onChanged} />}
                 <ComicCreditRows topics={series.topics} people={series.people} libraryId={series.libraryId} serverId={serverId} />
+                <CatalogCredits credits={series.credits} />
             </div>
         </div>
     );
