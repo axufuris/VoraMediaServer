@@ -38,6 +38,9 @@ reader reports `chapterFailed` with the place. Ask for a new address and open th
 - **Progress** is where the page starts, and 1 on the last page of the book.
 - **Read-along**: the app plays the sound and calls `speakAt(seconds)`. The core lights the sentence and turns the page.
   Turning a page by hand stops following until `setFollowing(true)`. Tapping a sentence reports `spokenChosen`.
+- **A book's own recording** (`narration-audio` in the manifest) can take the server a few seconds the first time, so the
+  book opens without it. `opened` says `canReadAlong: false`, and `narrationReady` comes with the address of the sound once the
+  sentences are known. Play that HLS address and call `speakAt` with its time.
 - **Nothing in a book runs**: chapters are cleaned again on arrival (`cleanChapter.ts`), and links to
   websites (`data-vora-link`, http and https only) are reported to the app, which asks before opening one.
 - At most two pages side by side, however wide the window.

@@ -33,6 +33,7 @@ export interface ReadingManifest {
         layout?: 'fixed' | 'reflowable';
         readingProgression?: 'ltr' | 'rtl';
     };
+    links?: { href: string; rel?: string }[];
     readingOrder: ReadingLink[];
     toc?: ReadingLink[];
 }
@@ -49,6 +50,7 @@ export interface ReadingBook {
     manifest: ReadingManifest;
     positions: ReadingLocator[];
     spoken: SpokenPart[];
+    ownNarration?: { audio: string; parts: Promise<SpokenPart[]> };
 }
 
 export interface NarratedChapter {
