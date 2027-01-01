@@ -21,6 +21,7 @@ public sealed class EbookOpener(
     IBookRepository books, IEbookShelf shelf, IOptions<StoragePathsOptions> paths, ILogger<EbookOpener> logger) : IEbookOpener
 {
     public const string FileIsGone = "The book's file can't be found. It may have been moved or its drive may be offline.";
+    public const string OpensAsPages = "This book is a PDF, and this app can't show PDFs yet. Updating the app may help.";
     public const string CouldNotBeRead = "The book's file could not be read.";
 
     public async Task<EbookOpening> FindReadableFileAsync(Guid bookId, CancellationToken cancellationToken = default)
@@ -29,6 +30,11 @@ public sealed class EbookOpener(
         foreach (var file in await books.GetFilesAsync(bookId, cancellationToken))
         {
             if (!File.Exists(file.Path)) continue;
+            if (BookPageManager.IsPdf(file))
+            {
+                whyNot ??= OpensAsPages;
+                continue;
+            }
             try
             {
                 await OpenFileAsync(file.Path, cancellationToken);

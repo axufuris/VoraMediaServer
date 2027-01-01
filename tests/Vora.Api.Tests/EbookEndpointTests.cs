@@ -23,6 +23,7 @@ public class EbookEndpointTests : IClassFixture<VoraApiTestFactory>
     private readonly IBookScanRepository _scans = Substitute.For<IBookScanRepository>();
     private readonly IReadingManager _reading = Substitute.For<IReadingManager>();
     private readonly IReadAlongManager _readAlong = Substitute.For<IReadAlongManager>();
+    private readonly IBookPageManager _pages = Substitute.For<IBookPageManager>();
     private readonly Guid _book = Guid.NewGuid();
     private readonly Guid _audiobook = Guid.NewGuid();
 
@@ -36,7 +37,7 @@ public class EbookEndpointTests : IClassFixture<VoraApiTestFactory>
 
     private HttpClient CreateClient(bool? isAdmin = false)
     {
-        var client = _factory.SharedServer(stubs => stubs.Replace(_books).Replace(_opener).Replace(_narration).Replace(_annotations).Replace(_scans).Replace(_reading).Replace(_readAlong)).CreateClient();
+        var client = _factory.SharedServer(stubs => stubs.Replace(_books).Replace(_opener).Replace(_narration).Replace(_annotations).Replace(_scans).Replace(_reading).Replace(_readAlong).Replace(_pages)).CreateClient();
         if (isAdmin is { } admin) client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", JwtTestHelpers.IssueProfileToken(Guid.NewGuid(), Guid.NewGuid(), isAdmin: admin));
         return client;
     }
@@ -52,6 +53,25 @@ public class EbookEndpointTests : IClassFixture<VoraApiTestFactory>
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await response.Content.ReadAsStringAsync(Token)).Should().Contain("This book is protected.");
+    }
+
+    [Fact]
+    public async Task The_pages_of_a_pdf_come_with_an_address_that_works_without_signing_in()
+    {
+        _pages.GetPagesAsync(_book, 2048, Arg.Any<ReadingStateVM?>(), Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>())
+            .Returns(new BookPagesAnswer(new BookPagesVM { BookId = _book, Pages = [new BookPageImageVM { Width = 600, Height = 800, LargeUrl = "/api/books/pages/token/0?w=1600" }] }, null));
+        _pages.GetPagesAsync(_audiobook, null, Arg.Any<ReadingStateVM?>(), Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(new BookPagesAnswer(null, "It is protected."));
+        _pages.OpenPageAsync("token", 0, 1600, Arg.Any<CancellationToken>()).Returns(new Application.Comics.ComicPageImage(new MemoryStream([1, 2, 3]), "image/webp"));
+
+        var pages = await CreateClient().GetFromJsonAsync<BookPagesVM>($"/api/books/{_book}/pages?largestSide=2048", Token);
+        using var refused = await CreateClient().GetAsync($"/api/books/{_audiobook}/pages", Token);
+        using var page = await CreateClient(isAdmin: null).GetAsync(pages?.Pages[0].LargeUrl, Token);
+        using var missing = await CreateClient(isAdmin: null).GetAsync("/api/books/pages/token/1?w=1600", Token);
+
+        refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        page.Content.Headers.ContentType?.MediaType.Should().Be("image/webp");
+        (await page.Content.ReadAsByteArrayAsync(Token)).Should().Equal(1, 2, 3);
+        missing.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]

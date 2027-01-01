@@ -51,6 +51,30 @@ internal static class Pdfium
     [DllImport(Library)]
     public static extern void FPDF_RenderPageBitmap(IntPtr bitmap, IntPtr page, int left, int top, int width, int height, int rotate, int flags);
 
+    [DllImport(Library)]
+    public static extern CULong FPDF_GetMetaText(IntPtr document, [MarshalAs(UnmanagedType.LPStr)] string name, byte[]? text, CULong length);
+
+    [DllImport(Library)]
+    public static extern IntPtr FPDFBookmark_GetFirstChild(IntPtr document, IntPtr bookmark);
+
+    [DllImport(Library)]
+    public static extern IntPtr FPDFBookmark_GetNextSibling(IntPtr document, IntPtr bookmark);
+
+    [DllImport(Library)]
+    public static extern CULong FPDFBookmark_GetTitle(IntPtr bookmark, byte[]? text, CULong length);
+
+    [DllImport(Library)]
+    public static extern IntPtr FPDFBookmark_GetDest(IntPtr document, IntPtr bookmark);
+
+    [DllImport(Library)]
+    public static extern IntPtr FPDFBookmark_GetAction(IntPtr bookmark);
+
+    [DllImport(Library)]
+    public static extern IntPtr FPDFAction_GetDest(IntPtr document, IntPtr action);
+
+    [DllImport(Library)]
+    public static extern int FPDFDest_GetDestPageIndex(IntPtr document, IntPtr destination);
+
     [StructLayout(LayoutKind.Sequential)]
     public struct PageSize
     {

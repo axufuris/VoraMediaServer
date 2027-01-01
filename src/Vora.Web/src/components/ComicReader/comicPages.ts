@@ -1,3 +1,5 @@
+export type ReadingKind = 'comic' | 'book';
+
 export interface ComicReaderPage {
     index: number;
     address: string;
@@ -8,6 +10,8 @@ export interface ComicReaderPage {
     isCredits?: boolean;
     panelsAddress?: string;
     textAddress?: string;
+    sharpAddress?: string;
+    sharpFrom?: number;
 }
 
 export interface PageSize {

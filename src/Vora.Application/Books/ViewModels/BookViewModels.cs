@@ -48,6 +48,7 @@ public class BookDetailsVM : BookListItemVM
     public bool IsAbridged { get; set; }
     public bool IsProtected { get; set; }
     public List<string> FileFormats { get; set; } = [];
+    public bool OpensAsPages { get; set; }
     public List<BookPersonVM> People { get; set; } = [];
     public List<BookChapterVM> Chapters { get; set; } = [];
     public List<BookEditionVM> OtherEditions { get; set; } = [];
@@ -184,6 +185,35 @@ public class EbookAddressVM
 {
     public string BaseUrl { get; set; } = string.Empty;
     public DateTime ExpiresAt { get; set; }
+}
+
+public class BookPagesVM
+{
+    public Guid BookId { get; set; }
+    public Guid FileId { get; set; }
+    public int StartPage { get; set; }
+    public DateTime ExpiresAt { get; set; }
+    public List<BookPageImageVM> Pages { get; set; } = [];
+    public List<BookContentsEntryVM> Contents { get; set; } = [];
+}
+
+public class BookPageImageVM
+{
+    public int Index { get; set; }
+    public int Width { get; set; }
+    public int Height { get; set; }
+    public bool IsDoublePage { get; set; }
+    public string SmallUrl { get; set; } = string.Empty;
+    public string MediumUrl { get; set; } = string.Empty;
+    public string LargeUrl { get; set; } = string.Empty;
+    public string ZoomUrl { get; set; } = string.Empty;
+}
+
+public class BookContentsEntryVM
+{
+    public string Title { get; set; } = string.Empty;
+    public int PageIndex { get; set; }
+    public int Depth { get; set; }
 }
 
 public class UnreadableBookFileVM

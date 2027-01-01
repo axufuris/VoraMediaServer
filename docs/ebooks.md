@@ -21,7 +21,7 @@ An Ebook library (`LibraryType.EBook`) holds books to read. It shares its tables
 - **Details come from the preferred file only**, so a MOBI with poor details does not overwrite the EPUB's.
 - **Cover**: the picture inside the file, then `cover.jpg` or `folder.jpg` in a folder that holds only this book. Covers are saved by content as `book_cover_<hash>` with the custom artwork.
 - **A file that can't be read** is listed for the admin (`GET /api/books/unreadable-files`) and left alone until its size or date changes.
-- **PDF files are not taken in** yet.
+- **A PDF is a file of a book like the others**, ranked after MOBI. Its details are believed only when they agree with the file name (`PdfDetails`), because a PDF's title is often the name of a draft and its author a user name. Its cover is its first page.
 
 Books whose files vanish go to the Media Trash, as audiobooks do.
 
@@ -37,6 +37,12 @@ Apps that can open ebooks send `X-Vora-Capabilities: ebooks`. Without it the lib
 - The routes under `baseUrl` need no sign-in, because a web view and a book's own pictures can't send a header. The address is the permission. They answer with a content security policy that runs nothing and loads nothing from elsewhere.
 - `content/` holds the pages for a web view, `document/` and `picture/` the same book for the TVs ([`reading-documents.md`](reading-documents.md)).
 - Kindle files are turned into EPUB the first time and kept in `StoragePaths:ConvertedBooks`. The folder can be emptied at any time. **Remove Unused Files** deletes the copies of books that have left the library ([`unused-files.md`](unused-files.md)).
+
+### PDF
+
+A PDF's pages are pictures, so it is read as pages and never as text. `opensAsPages` on a book says its best file is a PDF; `read-url` answers 409 for such a book. `GET /api/books/{id}/pages?largestSide=` (`BookPageManager`) answers `{bookId, fileId, startPage, expiresAt, pages, contents}`. Each page has `smallUrl`, `mediumUrl`, `largeUrl` and `zoomUrl` (up to 3200 wide), drawn and cached by the comic reader (`docs/comic-files.md`). `contents` is the PDF's outline, entries without a page left out. `largestSide` keeps every picture within what a screen can draw.
+
+The place is an ordinary locator, `{"href":"book.pdf","type":"application/pdf","title":"Page 12","locations":{"position":12,"totalProgression":0.5}}` (`BookPagePlaces`); progress is the page's index over the last page's. A place saved in another file of the book opens at the page its progress falls on. There is no search, text selection, read-along or reading aloud.
 
 ## Read-along
 
@@ -73,6 +79,8 @@ A book brought in as being read by an [import](reading-import.md) has a start da
 - `ReadBookPage` is `/read/:id`, also under `/server/:serverId`. It asks for the book and a fresh address each time, opens [`BookReader`](clients/book-reader.md) at the saved place (a finished book at its start), and asks for a new address when a page fails, at most twice in a row. The address is never stored.
 - `useReadingPlace` saves the place. A save that fails is tried again every 15 seconds with `secondsAgo`, so a later place from another device wins. When the page comes back to the front it reads the state before saving, and asks whether to go to a place another device has reached in another chapter.
 - A Continue Reading tile (`ContinueReadingTile`) opens the reader straight away.
+
+A PDF opens in the comic reader instead (`PageBookReader` over `ComicReader` with `kind="book"`), with its contents, bookmarks and notes on pages. Past 1600 pixels wide a page is drawn again from `zoomUrl`.
 
 ## Tests
 

@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.Books;
 using Vora.Application.Books.Details;
+using Vora.Application.Books.Scanning;
 using Vora.Application.Books.ViewModels;
 using Vora.Application.Media;
 using Vora.Application.Search;
@@ -170,6 +171,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
             IsAbridged = extra.IsAbridged,
             IsProtected = extra.IsProtected,
             FileFormats = item.Format == BookFormat.EBook ? extra.Files.OfType<string>().Distinct().ToList() : [],
+            OpensAsPages = item.Format == BookFormat.EBook && extra.Files.FirstOrDefault() == EbookFormats.Pdf,
             State = ListeningRules.Describe(bookId, state),
             People = await context.MediaCastMembers
                 .AsNoTracking()

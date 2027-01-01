@@ -13,6 +13,7 @@ interface ReaderNotesPanelProps {
     unplaced: string[];
     contents: ContentsEntry[];
     background: string;
+    canHighlight?: boolean;
     onPick: (place: ReadingLocator) => void;
     onAddNote: () => void;
     onSave: () => void;
@@ -24,14 +25,14 @@ interface ReaderNotesPanelProps {
 
 const KINDS: Record<Annotation['kind'], string> = { Bookmark: 'Bookmark', Highlight: 'Highlight', Note: 'Note' };
 
-export default function ReaderNotesPanel({ notes, unplaced, contents, background, onPick, onAddNote, onSave, onEdit, onColor, onRemove, onClose }: ReaderNotesPanelProps) {
+export default function ReaderNotesPanel({ notes, unplaced, contents, background, canHighlight = true, onPick, onAddNote, onSave, onEdit, onColor, onRemove, onClose }: ReaderNotesPanelProps) {
     return (
         <ReaderPanel title="Notes and bookmarks" onClose={onClose}>
             <div className="flex flex-wrap gap-2 px-5 pb-3">
                 <Button type="button" size="sm" onClick={onAddNote}>Add a note to this page</Button>
                 {notes.length > 0 && <Button type="button" variant="ghost" size="sm" title="Save all notes and highlights as a Markdown file" onClick={onSave}>Save as file</Button>}
             </div>
-            {notes.length === 0 && <p className="px-5 pb-5 text-sm text-[var(--vora-text-muted)]">Select text to highlight it or add a note. Bookmark a page with the ribbon at the top.</p>}
+            {notes.length === 0 && <p className="px-5 pb-5 text-sm text-[var(--vora-text-muted)]">{canHighlight && 'Select text to highlight it or add a note. '}Bookmark a page with the ribbon at the top.</p>}
             <ul aria-label="Notes and bookmarks" className="m-0 list-none overflow-y-auto p-0 pb-3">
                 {notes.map(({ note, place }) => {
                     const chapter = chapterOf(place, contents);

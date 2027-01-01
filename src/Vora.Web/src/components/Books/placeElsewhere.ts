@@ -19,7 +19,7 @@ export async function placeElsewhere(book: BookDetails, serverId?: string): Prom
     if (!newest) return null;
     try {
         const place = await readAlongService.placeFrom(book.id, newest.id, serverId);
-        if (isEbook(book) && !place.locator) return null;
+        if (isEbook(book) && !book.opensAsPages && !place.locator) return null;
         return Math.abs(place.progress - book.state.progress) > WORTH_ASKING ? place : null;
     } catch {
         return null;
