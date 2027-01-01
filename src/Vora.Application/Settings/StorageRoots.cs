@@ -20,6 +20,7 @@ public static class StorageRoots
 
     public static string ConvertedBooks(StoragePathsOptions paths) => ConvertedBooks(paths, AppContext.BaseDirectory);
 
+    public static string ComicPages(StoragePathsOptions paths) => ComicPages(paths, AppContext.BaseDirectory);
     public static string ReadAlong(StoragePathsOptions paths) => ReadAlong(paths, AppContext.BaseDirectory);
 
     public static string Models(StoragePathsOptions paths) => Models(paths, AppContext.BaseDirectory);
@@ -66,6 +67,8 @@ public static class StorageRoots
     internal static string ConvertedBooks(StoragePathsOptions paths, string appFolder) =>
         Configured(paths.ConvertedBooks) ?? InDataFolder(paths, appFolder, Path.Combine("bookcache", "converted"));
 
+    internal static string ComicPages(StoragePathsOptions paths, string appFolder) =>
+        Configured(paths.ComicPages) ?? InDataFolder(paths, appFolder, Path.Combine("bookcache", "pages"));
     internal static string ReadAlong(StoragePathsOptions paths, string appFolder) =>
         Configured(paths.ReadAlong) ?? InDataFolder(paths, appFolder, "readalong");
 
@@ -102,6 +105,7 @@ public static class StorageRoots
         (nameof(StoragePathsOptions.Templates), Templates(paths, appFolder)),
         (nameof(StoragePathsOptions.Themes), Themes(paths, appFolder)),
         (nameof(StoragePathsOptions.ConvertedBooks), ConvertedBooks(paths, appFolder)),
+        (nameof(StoragePathsOptions.ComicPages), ComicPages(paths, appFolder)),
         (nameof(StoragePathsOptions.ReadAlong), ReadAlong(paths, appFolder)),
         (nameof(StoragePathsOptions.Models), Models(paths, appFolder)),
         (nameof(StoragePathsOptions.EpgCache), EpgCache(paths, appFolder)),

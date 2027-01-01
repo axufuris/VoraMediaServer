@@ -7,11 +7,12 @@ import type { RequestProviderVM, RequestServerVM } from '../../api/Discovery/req
 const mocks = vi.hoisted(() => ({
     getServers: vi.fn<(serverId?: string) => Promise<RequestServerVM[]>>(),
     getProviders: vi.fn<(serverId?: string) => Promise<RequestProviderVM[]>>(),
+    getProviderOptions: vi.fn(),
     saveServer: vi.fn<(server: RequestServerVM) => Promise<void>>(),
 }));
 
 vi.mock('../../api/Discovery/requestAdminService', () => ({
-    requestAdminService: { getServers: mocks.getServers, getProviders: mocks.getProviders, getProviderOptions: vi.fn(), saveServer: mocks.saveServer, deleteServer: vi.fn() },
+    requestAdminService: { getServers: mocks.getServers, getProviders: mocks.getProviders, getProviderOptions: mocks.getProviderOptions, saveServer: mocks.saveServer, deleteServer: vi.fn() },
 }));
 vi.mock('../../dialogs', () => ({ useDialog: () => ({ alert: vi.fn(), confirm: vi.fn(), prompt: vi.fn() }) }));
 
@@ -77,6 +78,27 @@ describe('RequestServersPage', () => {
 
         await waitFor(() => expect(mocks.saveServer).toHaveBeenCalled());
         expect(mocks.saveServer.mock.calls[0][0]).toMatchObject({ providerId: 'shelf_requester', mediaType: 'Audiobook', port: 8787 });
+    });
+
+    it('asks a book server for a folder and a profile per format, and saves only what was picked', async () => {
+        mocks.getProviderOptions.mockImplementation(({ optionType }: { optionType: string }) => Promise.resolve(optionType === 'rootFolders'
+            ? [{ id: '1', name: '/books', mediaTypes: ['EBook'] }, { id: '2', name: '/audio', mediaTypes: ['Audiobook'] }]
+            : [{ id: '4', name: 'EPUB', mediaTypes: ['EBook'] }, { id: '5', name: 'M4B', mediaTypes: ['Audiobook'] }]));
+        renderPage('/admin/requests/servers');
+        await openForm();
+        fireEvent.change(provider(), { target: { value: 'shelf_requester' } });
+        fireEvent.click(screen.getByRole('button', { name: /Test connection/ }));
+
+        const folder = await screen.findByLabelText('E-book root folder');
+        await waitFor(() => expect(within(folder).getAllByRole('option').map(o => o.textContent)).toEqual(['The server’s own default', '/books']));
+        fireEvent.change(folder, { target: { value: '/books' } });
+        fireEvent.change(screen.getByLabelText('Audiobook quality profile'), { target: { value: '5' } });
+        fireEvent.click(screen.getByRole('checkbox', { name: /Let people choose/ }));
+        expect(screen.queryByText('4K server')).not.toBeInTheDocument();
+        fireEvent.submit(provider().closest('form') as HTMLFormElement);
+
+        await waitFor(() => expect(mocks.saveServer).toHaveBeenCalled());
+        expect(JSON.parse(mocks.saveServer.mock.calls[0][0].providerSettingsJson)).toEqual({ searchOnAdd: true, ebookRootFolderPath: '/books', audiobookQualityProfileId: 5, letPersonChoose: true });
     });
 
     it('keeps a port the admin typed when the app changes', async () => {

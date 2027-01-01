@@ -1,0 +1,192 @@
+using System.Collections.Concurrent;
+using Microsoft.Extensions.Logging;
+using Vora.Application.Analysis;
+using Vora.Application.Books.Scanning;
+using Vora.Application.Libraries;
+using Vora.Application.Media;
+using Vora.Application.Posters;
+using Vora.Application.Settings;
+using Vora.Domain.Enums;
+using Vora.Plugins;
+using Vora.Plugins.Interfaces;
+
+namespace Vora.Application.Comics.Scanning;
+
+public interface IComicScanManager
+{
+    Task<BookScanResult> ScanLibraryAsync(Guid libraryId, bool force, ITaskProgressReporter progress, CancellationToken cancellationToken = default);
+    Task<BookScanResult> ScanFolderOfAsync(Guid libraryId, string filePath, CancellationToken cancellationToken = default);
+}
+
+public sealed class ComicScanManager(
+    ILibraryRepository libraries,
+    ISystemSettingsRepository settings,
+    IComicScanRepository comics,
+    IBookScanRepository refusals,
+    IMediaRepository media,
+    ISeriesMultiAudioCanvases canvases,
+    IComicFileReader reader,
+    ComicPageCache pages,
+    IClientNotifier notifier,
+    ILogger<ComicScanManager> logger) : IComicScanManager
+{
+    private const int FilesReadAtOnce = 4;
+    private static readonly TimeSpan SameMoment = TimeSpan.FromSeconds(1);
+
+    private sealed record ScanTarget(string Name, List<string> Folders, List<string> Exclude);
+
+    private sealed record ComicFile(string Root, string Path);
+
+    public async Task<BookScanResult> ScanLibraryAsync(Guid libraryId, bool force, ITaskProgressReporter progress, CancellationToken cancellationToken = default)
+    {
+        if (await GetTargetAsync(libraryId) is not { } target) return BookScanResult.Nothing;
+
+        var folders = target.Folders.Where(LibraryFolders.CanOpen).ToList();
+        var files = folders
+            .SelectMany(root => ComicsIn(root, ResilientDirectory.EnumerateFiles(root, (skipped, ex) => logger.LogWarning(ex, "Could not read {Folder} in comic library {Library}; skipping it.", skipped, target.Name)), target))
+            .DistinctBy(file => file.Path)
+            .ToList();
+        return await ScanAsync(libraryId, target, files, path => folders.Any(folder => LibraryFolders.Contains(folder, path)), force, progress, cancellationToken);
+    }
+
+    public async Task<BookScanResult> ScanFolderOfAsync(Guid libraryId, string filePath, CancellationToken cancellationToken = default)
+    {
+        if (await GetTargetAsync(libraryId) is not { } target) return BookScanResult.Nothing;
+        if (target.Folders.Where(folder => LibraryFolders.Contains(folder, filePath)).MaxBy(folder => folder.Length) is not { } root || !LibraryFolders.CanOpen(root))
+        {
+            return BookScanResult.Nothing;
+        }
+
+        var folder = Path.GetDirectoryName(filePath) ?? root;
+        var files = Directory.Exists(folder) ? ComicsIn(root, Directory.EnumerateFiles(folder), target).ToList() : [];
+        return await ScanAsync(libraryId, target, files, path => string.Equals(Path.GetDirectoryName(path), folder, StringComparison.Ordinal), force: false, new NullTaskProgressReporter(), cancellationToken);
+    }
+
+    private async Task<ScanTarget?> GetTargetAsync(Guid libraryId)
+    {
+        var library = await libraries.GetProjectedByIdAsync(libraryId, l => new { l.Name, l.Type, l.FolderPaths, l.ExcludeFilters });
+        if (library is not { Type: LibraryType.Comic }) return null;
+        return new ScanTarget(library.Name, library.FolderPaths, LibraryFileFilter.Combine(library.ExcludeFilters, (await settings.GetSettingsAsync()).ScanIgnoredFolders));
+    }
+
+    private static IEnumerable<ComicFile> ComicsIn(string root, IEnumerable<string> paths, ScanTarget target) =>
+        paths
+            .Where(path => LibraryMediaFiles.IsSupportedFor(path, LibraryType.Comic)
+                && !Path.GetFileName(path).StartsWith('.')
+                && !LibraryFileFilter.IsExcluded(Path.GetRelativePath(root, path), target.Exclude))
+            .Select(path => new ComicFile(root, path));
+
+    private async Task<BookScanResult> ScanAsync(
+        Guid libraryId, ScanTarget target, IReadOnlyList<ComicFile> files, Func<string, bool> covers, bool force, ITaskProgressReporter progress, CancellationToken cancellationToken)
+    {
+        var known = (await comics.GetKnownFilesAsync(libraryId)).GroupBy(f => f.FilePath, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        var refused = (await refusals.GetUnreadableFilesAsync(libraryId, cancellationToken)).ToDictionary(f => f.FilePath, StringComparer.Ordinal);
+        var due = files
+            .Where(file => force || IsDue(file.Path, known.GetValueOrDefault(file.Path), refused.GetValueOrDefault(file.Path)))
+            .OrderBy(file => file.Path, NaturalPathComparer.Instance)
+            .ToList();
+
+        int added = 0, updated = 0, failed = 0, done = 0;
+        var changed = new ConcurrentBag<Guid>();
+        var series = new ConcurrentDictionary<Guid, bool>();
+        using var saving = new SemaphoreSlim(1, 1);
+
+        try
+        {
+            await Parallel.ForEachAsync(due, new ParallelOptions { MaxDegreeOfParallelism = FilesReadAtOnce, CancellationToken = cancellationToken }, async (file, ct) =>
+            {
+                progress.Report($"Reading {Path.GetFileName(file.Path)}… ({Volatile.Read(ref done) + 1}/{due.Count})");
+                try
+                {
+                    var reading = await reader.ReadAsync(libraryId, file.Root, file.Path, ct);
+                    await saving.WaitAsync(ct);
+                    try
+                    {
+                        if (reading.Record is { } record)
+                        {
+                            var saved = await comics.SaveAsync(record, ct);
+                            changed.Add(saved.Id);
+                            foreach (var id in saved.ChangedSeriesIds) series.TryAdd(id, true);
+                            if (saved.IsNew) added++;
+                            else updated++;
+                            if (refused.ContainsKey(file.Path)) await refusals.ForgetUnreadableFilesAsync(libraryId, [file.Path], ct);
+                        }
+                        else
+                        {
+                            Interlocked.Increment(ref failed);
+                            await RefuseAsync(libraryId, file.Path, reading.WhyNot ?? "The file could not be read.", ct);
+                        }
+                    }
+                    finally
+                    {
+                        saving.Release();
+                    }
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    Interlocked.Increment(ref failed);
+                    logger.LogError(ex, "Could not add the comic {FilePath}.", file.Path);
+                }
+                finally
+                {
+                    Interlocked.Increment(ref done);
+                }
+            });
+        }
+        finally
+        {
+            foreach (var id in series.Keys) await comics.RefreshSeriesAsync(id, CancellationToken.None);
+        }
+
+        var missing = await RemoveMissingFilesAsync(libraryId, covers, cancellationToken);
+        var noLongerThere = refused.Keys.Where(path => covers(path) && !File.Exists(path)).ToList();
+        if (noLongerThere.Count > 0) await refusals.ForgetUnreadableFilesAsync(libraryId, noLongerThere, cancellationToken);
+
+        var result = new BookScanResult(added, updated, missing, failed, changed.Distinct().ToList());
+        if (result.ChangedAnything) await notifier.NotifyLibraryUpdatedAsync(libraryId);
+
+        logger.LogInformation(
+            "Scanned comic library {Library}: {Files} files on disk, {Added} comics added, {Updated} files updated, {Missing} files gone, {Failed} could not be read.",
+            target.Name, files.Count, added, updated, missing, failed);
+        return result;
+    }
+
+    private async Task RefuseAsync(Guid libraryId, string path, string reason, CancellationToken cancellationToken)
+    {
+        logger.LogWarning("Left {FilePath} out of its comic library: {Reason}", path, reason);
+        await refusals.SaveUnreadableFileAsync(libraryId, new UnreadableBookFile(path, LinkedFiles.SizeOnDisk(path) ?? 0, File.GetLastWriteTimeUtc(path), reason, DateTime.UtcNow), cancellationToken);
+    }
+
+    private static bool IsDue(string path, KnownBookFile? known, UnreadableBookFile? refused)
+    {
+        var size = LinkedFiles.SizeOnDisk(path);
+        var written = File.GetLastWriteTimeUtc(path);
+        if (refused != null) return refused.SizeBytes != (size ?? 0) || (refused.ModifiedAt - written).Duration() > SameMoment;
+        if (known is not { LastAnalyzedAt: { } analyzed }) return true;
+        return (size != null && size != known.SizeBytes) || (written > analyzed && written <= DateTime.UtcNow);
+    }
+
+    private async Task<int> RemoveMissingFilesAsync(Guid libraryId, Func<string, bool> covers, CancellationToken cancellationToken)
+    {
+        var gone = (await comics.GetKnownFilesAsync(libraryId)).Where(file => covers(file.FilePath) && !File.Exists(file.FilePath)).ToList();
+        foreach (var file in gone)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await media.MarkMediaMissingByFilePathAsync(file.FilePath, canvases);
+            ForgetPages(file.FilePath);
+        }
+        return gone.Count;
+    }
+
+    private void ForgetPages(string path)
+    {
+        try
+        {
+            pages.Remove(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning(ex, "Could not remove the kept pages of {FilePath}.", path);
+        }
+    }
+}

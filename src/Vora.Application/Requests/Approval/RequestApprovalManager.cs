@@ -37,6 +37,9 @@ public sealed class RequestApprovalManager(
         ["autoApproveShows"] = "Most shows are a sensible size; the limits below catch the rest.",
         ["maxMissingEpisodes"] = "Around 100 episodes covers most finished dramas without filling a disk.",
         ["maxMissingSeasons"] = "Ten seasons lets long favourites through but stops decades-long runs.",
+        ["autoApproveEBooks"] = "An e-book is one small file.",
+        ["autoApproveAudiobooks"] = "An audiobook is one title, about the size of a movie at most.",
+        ["autoApproveComics"] = "Asking for a comic series can fetch hundreds of issues.",
         ["maxEpisodesPerSeason"] = "Drama seasons rarely pass 40 episodes; daily shows do.",
         ["includeSpecials"] = "Specials are often extras, so they shouldn't push a show over a limit.",
         ["countExistingEpisodes"] = "Episodes you already have won't be downloaded again.",
@@ -108,7 +111,7 @@ public sealed class RequestApprovalManager(
     {
         var isShow = type.Equals("TvShow", StringComparison.OrdinalIgnoreCase);
         if (!isShow || policy.Mode is RequestApprovalMode.Automatic or RequestApprovalMode.Disabled)
-            return RequestApprovalPolicy.Decide(policy.Mode, policy.Rules, isShow ? RequestedTitle.Show(null) : RequestedTitle.Movie());
+            return RequestApprovalPolicy.Decide(policy.Mode, policy.Rules, isShow ? RequestedTitle.Show(null) : RequestedTitle.Of(type));
 
         var facts = await SeriesFactsAsync(externalId, providerId, cancellationToken);
         var holdings = facts is null ? [] : await SeasonHoldingsAsync(externalId, cancellationToken);

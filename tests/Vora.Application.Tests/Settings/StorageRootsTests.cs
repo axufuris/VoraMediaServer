@@ -39,6 +39,7 @@ public class StorageRootsTests
             Templates = Path.Combine(elsewhere, "looks"),
             Themes = Path.Combine(elsewhere, "admin-looks"),
             ConvertedBooks = Path.Combine(elsewhere, "made-books"),
+            ComicPages = Path.Combine(elsewhere, "pages"),
             ReadAlong = Path.Combine(elsewhere, "timings"),
             Models = Path.Combine(elsewhere, "speech"),
             Logs = Path.Combine(elsewhere, "log"),
@@ -59,6 +60,7 @@ public class StorageRootsTests
             [nameof(StoragePathsOptions.Templates)] = paths.Templates,
             [nameof(StoragePathsOptions.Themes)] = paths.Themes,
             [nameof(StoragePathsOptions.ConvertedBooks)] = paths.ConvertedBooks,
+            [nameof(StoragePathsOptions.ComicPages)] = paths.ComicPages,
             [nameof(StoragePathsOptions.ReadAlong)] = paths.ReadAlong,
             [nameof(StoragePathsOptions.Models)] = paths.Models,
             [nameof(StoragePathsOptions.Logs)] = paths.Logs,
@@ -85,6 +87,7 @@ public class StorageRootsTests
             [nameof(StoragePathsOptions.Templates)] = Path.Combine(Data, "templates"),
             [nameof(StoragePathsOptions.Themes)] = Path.Combine(Data, "themes"),
             [nameof(StoragePathsOptions.ConvertedBooks)] = Path.Combine(Data, "bookcache", "converted"),
+            [nameof(StoragePathsOptions.ComicPages)] = Path.Combine(Data, "bookcache", "pages"),
             [nameof(StoragePathsOptions.ReadAlong)] = Path.Combine(Data, "readalong"),
             [nameof(StoragePathsOptions.Models)] = Path.Combine(Data, "models"),
             [nameof(StoragePathsOptions.Logs)] = Path.Combine(Data, "logs"),
@@ -160,7 +163,7 @@ public class StorageRootsTests
         var folders = StorageRoots.All(ReadmeCompose(), null, App);
 
         folders.Select(f => f.Setting).Should().OnlyHaveUniqueItems();
-        folders.Should().HaveCount(16);
+        folders.Should().HaveCount(17);
     }
 
     [Fact]

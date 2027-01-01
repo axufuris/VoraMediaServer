@@ -31,7 +31,7 @@ public class RequestWebhookTests
         settings.GetSettingsAsync().Returns(new ServerSetting());
         var approval = new RequestApprovalManager(settings, _users, _requests, services, NullLogger<RequestApprovalManager>.Instance);
         _manager = new RequestManager(_requests, _media, _users, Substitute.For<IRequestNotificationService>(), Substitute.For<IClientNotifier>(),
-            NullLogger<RequestManager>.Instance, services, approval);
+            NullLogger<RequestManager>.Instance, services, approval, Substitute.For<IRequestedBookRepository>());
     }
 
     private static MediaRequestVM View(Guid id, RequestStatus status) => new()

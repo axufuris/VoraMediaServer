@@ -12,6 +12,7 @@ export const STORAGE_KIND_TEXT: Record<AppStorageKind, { label: string; detail: 
     DownloadedSubtitles: { label: 'Downloaded subtitles', detail: 'Subtitles fetched from a subtitle provider. Getting them again uses the provider’s daily quota.' },
     SubtitleCache: { label: 'Subtitle cache', detail: 'Subtitles taken out of video files for streaming. Made again when needed.' },
     ConvertedBooks: { label: 'Converted e-books', detail: 'Kindle books (MOBI, AZW3) turned into EPUB for the reader. Made again when needed.' },
+    ComicPages: { label: 'Comic pages', detail: 'Comic pages resized for the screen they are read on. Keeps itself under 4 GB and is made again as needed.' },
     ReadAlong: { label: 'Read-along timings', detail: 'When each sentence of a book is spoken in its audiobook. Making them again means listening to the audiobook again. Files saved beside your books aren’t counted here.' },
     SpeechModels: { label: 'Speech models', detail: 'What the server listens to audiobooks with. Remove one under Read-Along; it is downloaded again when a book needs it.' },
     ActiveTranscodes: { label: 'Active transcodes', detail: 'Video of the streams being converted right now. Cleared when they stop.' },

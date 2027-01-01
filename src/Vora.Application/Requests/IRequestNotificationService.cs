@@ -48,7 +48,7 @@ public class RequestNotificationService : IRequestNotificationService
         }
 
         var serverName = string.IsNullOrWhiteSpace(settings.ServerName) ? "Vora" : settings.ServerName;
-        var mediaLink = BuildMediaLink(PublicAddress.ForEmail(settings), mediaItemId, request.ExternalId);
+        var mediaLink = BuildMediaLink(PublicAddress.ForEmail(settings), mediaItemId, request);
         var anyChanged = false;
 
         foreach (var requester in pending)
@@ -69,7 +69,8 @@ public class RequestNotificationService : IRequestNotificationService
                     {
                         [EmailTemplateVariables.UserName] = user.DisplayName,
                         [EmailTemplateVariables.MediaTitle] = request.Title,
-                        [EmailTemplateVariables.MediaType] = request.Type,
+                        [EmailTemplateVariables.MediaType] = RequestTypes.InASentence(request.Type),
+                        [EmailTemplateVariables.MediaAction] = RequestTypes.Invitation(request.Type),
                         [EmailTemplateVariables.MediaLink] = mediaLink,
                         [EmailTemplateVariables.PosterUrl] = request.PosterUrl ?? string.Empty,
                         [EmailTemplateVariables.ServerName] = serverName
@@ -99,15 +100,15 @@ public class RequestNotificationService : IRequestNotificationService
         }
     }
 
-    private static string BuildMediaLink(string? configuredBaseUrl, Guid? mediaItemId, string externalId)
+    private static string BuildMediaLink(string? configuredBaseUrl, Guid? mediaItemId, MediaRequest request)
     {
         var baseUrl = string.IsNullOrWhiteSpace(configuredBaseUrl) ? string.Empty : configuredBaseUrl.TrimEnd('/');
 
         if (mediaItemId.HasValue)
         {
-            return $"{baseUrl}/media/{mediaItemId.Value}";
+            return $"{baseUrl}/{(RequestTypes.IsReading(request.Type) ? "book" : "media")}/{mediaItemId.Value}";
         }
 
-        return $"{baseUrl}/search?q={Uri.EscapeDataString(externalId)}";
+        return $"{baseUrl}/search?q={Uri.EscapeDataString(RequestTypes.IsReading(request.Type) ? request.Title : request.ExternalId)}";
     }
 }

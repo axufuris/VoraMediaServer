@@ -22,6 +22,7 @@ internal sealed record ServerLayout(string AppFolder, string DataRoot)
         ("Templates", "templates"),
         ("Themes", "themes"),
         ("ConvertedBooks", @"bookcache\converted"),
+        ("ComicPages", @"bookcache\pages"),
         ("ReadAlong", "readalong"),
         ("Models", "models")
     ];

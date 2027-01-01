@@ -167,6 +167,7 @@ public class LibraryManager : ILibraryManager
             if (EpisodeFileNames.ProblemWith(requested) is { } problem) throw new ArgumentException(problem);
             return requested?.Trim();
         }
+        if (type == LibraryType.Comic) return null;
         if (type.HoldsBooks())
         {
             if (string.IsNullOrWhiteSpace(requested)) return null;

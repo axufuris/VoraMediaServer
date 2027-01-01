@@ -12,6 +12,7 @@ using Vora.Application.Books.Scanning;
 using Vora.Application.Media;
 using Vora.Application.Metadata;
 using Vora.Application.Posters;
+using Vora.Application.Requests;
 using Vora.Application.Settings;
 using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Library;
@@ -32,6 +33,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
     private readonly Guid _profileId = Guid.NewGuid();
     private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
     private readonly IClientNotifier _notifier = Substitute.For<IClientNotifier>();
+    private readonly IBookArrivals _arrivals = Substitute.For<IBookArrivals>();
     private readonly MediaAccessFilter _everything = MediaAccessFilter.Everything;
 
     private string Shelf => Path.Combine(_root, "books");
@@ -96,7 +98,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         var covers = new BookCoverStore(Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "artwork") }), NullLogger<BookCoverStore>.Instance);
         var manager = new EbookScanManager(
             new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), new SystemSettingsRepository(db), new BookScanRepository(db, media, new ReferenceWriteGate()),
-            media, NoSeriesCanvases.Instance, new EbookReader(covers), _notifier, NullLogger<EbookScanManager>.Instance);
+            media, NoSeriesCanvases.Instance, new EbookReader(covers), _notifier, _arrivals, NullLogger<EbookScanManager>.Instance);
         return only == null
             ? await manager.ScanLibraryAsync(_libraryId, false, Substitute.For<ITaskProgressReporter>(), Token)
             : await manager.ScanFolderOfAsync(_libraryId, only, Token);
@@ -138,6 +140,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         books.Should().OnlyContain(b => b.Format == BookFormat.EBook && b.Authors == Author && b.IsProtected != true);
         books[2].Series?.Name.Should().Be("Harbour Lights");
         books[2].SeriesPosition.Should().Be(2);
+        await _arrivals.Received(1).ArrivedAsync(_libraryId, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.ToHashSet().SetEquals(books.Select(b => b.Id))), Arg.Any<CancellationToken>());
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]

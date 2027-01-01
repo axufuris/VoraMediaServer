@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
 using Vora.Application.Requests;
+using Vora.Application.Requests.Approval;
 using Vora.Application.Requests.Dtos;
 using Vora.Application.Requests.ViewModels;
 using Vora.Plugins.Interfaces;
@@ -35,6 +36,17 @@ public static class RequestEndpoints
         group.MapGet("/status", GetRequestStatusAsync)
             .WithName("GetRequestStatus")
             .Produces<RequestStatusVM>(StatusCodes.Status200OK);
+        group.MapGet("/reading/types", GetReadingTypesAsync)
+            .WithName("GetReadingRequestTypes")
+            .Produces<IEnumerable<ReadingRequestTypeVM>>(StatusCodes.Status200OK);
+        group.MapGet("/reading/search", SearchReadingAsync)
+            .WithName("SearchReadingRequestTitles")
+            .Produces<RequestableTitlesVM>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
+        group.MapPost("/reading", RequestReadingAsync)
+            .WithName("RequestReading")
+            .Produces<WatchlistRequestVM>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
     }
 
     private static void MapAdminEndpoints(IEndpointRouteBuilder routes)
@@ -46,6 +58,9 @@ public static class RequestEndpoints
         group.MapGet("/pending-count", GetPendingCountAsync)
             .Produces<RequestQueueCountVM>(StatusCodes.Status200OK);
         group.MapPut("/{id:guid}/approve", ApproveRequestAsync);
+        group.MapGet("/{id:guid}/progress", GetProgressAsync)
+            .Produces<RequestProgressVM>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
         group.MapDelete("/{id:guid}", DeleteRequestAsync);
 
         var serversGroup = group.MapGroup("/servers");
@@ -75,11 +90,29 @@ public static class RequestEndpoints
 
     private static async Task<IResult> ApproveRequestAsync(Guid id, [FromQuery] int? profileId, IRequestManager manager)
     {
-        var success = await manager.ApproveRequestAsync(id, null, profileId);
-        return success
+        var result = await manager.SendRequestAsync(id, null, profileId);
+        return result.IsSent
             ? Results.Ok()
-            : Results.BadRequest(new { Message = "Failed to send request to the external server. Check your plugin settings." });
+            : Results.BadRequest(new { Message = result.Message ?? "Failed to send request to the external server. Check your plugin settings." });
     }
+
+    private static async Task<IResult> GetReadingTypesAsync(ClaimsPrincipal user, IReadingRequestManager manager) =>
+        user.GetProfileId() is { } profileId ? Results.Ok(await manager.GetTypesAsync(profileId)) : Results.Unauthorized();
+
+    private static async Task<IResult> SearchReadingAsync(ClaimsPrincipal user, [FromQuery] string type, [FromQuery] string q, IReadingRequestManager manager, CancellationToken cancellationToken)
+    {
+        if (user.GetProfileId() is not { } profileId) return Results.Unauthorized();
+        return await manager.SearchAsync(profileId, type, q, cancellationToken) is { } found ? Results.Ok(found) : Results.NotFound();
+    }
+
+    private static async Task<IResult> RequestReadingAsync(ClaimsPrincipal user, [FromBody] CreateReadingRequestDto request, IReadingRequestManager manager, CancellationToken cancellationToken)
+    {
+        if (user.GetProfileId() is not { } profileId) return Results.Unauthorized();
+        return await manager.RequestAsync(profileId, request, cancellationToken) is { } outcome ? Results.Ok(outcome) : Results.NotFound();
+    }
+
+    private static async Task<IResult> GetProgressAsync(Guid id, IRequestManager manager, CancellationToken cancellationToken) =>
+        await manager.GetProgressAsync(id, cancellationToken) is { } progress ? Results.Ok(progress) : Results.NotFound();
 
     private static async Task<IResult> DeleteRequestAsync(Guid id, IRequestManager manager)
     {

@@ -25,13 +25,13 @@ public class CatalogPluginLoadingTests
     }
 
     [Fact]
-    public void Book_and_comic_request_servers_are_not_offered_yet()
+    public void Chaptarr_is_offered_and_Kapowarr_waits_for_comic_libraries()
     {
         var services = Load();
 
-        Registered<IRequestProvider>(services).Should().BeEquivalentTo([typeof(RadarrRequestProvider), typeof(SonarrRequestProvider)]);
+        Registered<IRequestProvider>(services).Should().BeEquivalentTo([typeof(RadarrRequestProvider), typeof(SonarrRequestProvider), typeof(ChaptarrRequestProvider)]);
         Registered<IVoraPlugin>(services).Should().NotContain(type => type != null && type.IsDefined(typeof(NotOfferedAttribute), false));
-        Registered<ICalendarProvider>(services).Should().Contain(typeof(RadarrCalendarProvider)).And.NotContain([typeof(ChaptarrCalendarProvider), typeof(KapowarrCalendarProvider)]);
+        Registered<ICalendarProvider>(services).Should().Contain([typeof(RadarrCalendarProvider), typeof(ChaptarrCalendarProvider)]).And.NotContain(typeof(KapowarrCalendarProvider));
     }
 
     private static ServiceCollection Load()

@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Threading.Channels;
 using Vora.Application.Books.ReadAlong;
 using Vora.Application.Books.Scanning;
+using Vora.Application.Comics.Scanning;
 using Vora.Application.Analysis;
 using Vora.Application.Analysis.OnlineMarkers;
 using Vora.Application.Artwork;
@@ -39,6 +40,7 @@ public interface ITaskQueueManager
     void QueueScanNewFile(Guid libraryId, string filePath);
     void QueueScanAudiobookFolder(Guid libraryId, string filePath);
     void QueueScanEbookFolder(Guid libraryId, string filePath);
+    void QueueScanComicFolder(Guid libraryId, string filePath);
     void QueueFindReadAlong();
     void QueueMakeReadAlong(Guid ebookId, Guid audiobookId, string? title = null);
     bool? IsReadAlongRunning(Guid ebookId, Guid audiobookId);
@@ -416,6 +418,18 @@ public class TaskQueueManager : ITaskQueueManager
         }, resourceKey: LibraryKey(libraryId), dedupeKey: $"ebook-folder:{libraryId}:{folder}", rerunIfRunning: true, libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueScanEbookFolder), new { libraryId, filePath }));
     }
 
+    public void QueueScanComicFolder(Guid libraryId, string filePath)
+    {
+        var folder = Path.GetDirectoryName(filePath) ?? filePath;
+        Enqueue($"Scan Comic: {Path.GetFileNameWithoutExtension(filePath)}", async (ct, sp) =>
+        {
+            var logger = sp.GetService<ILogger<TaskQueueManager>>();
+            var announceSince = await StartAddedTitlesAsync(sp, libraryId, logger);
+            await sp.GetRequiredService<IComicScanManager>().ScanFolderOfAsync(libraryId, filePath, ct);
+            await AnnounceAddedTitlesAsync(sp, libraryId, announceSince, null, logger);
+        }, resourceKey: LibraryKey(libraryId), dedupeKey: $"comic-folder:{libraryId}:{folder}", rerunIfRunning: true, libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueScanComicFolder), new { libraryId, filePath }));
+    }
+
     public void QueueFindReadAlong() =>
         Enqueue("Look for Books to Read Along", (ct, sp) => sp.GetRequiredService<IReadAlongManager>().QueueMissingAsync(ct),
             resourceKey: ReadAlongKey, dedupeKey: "read-along-find", rerunIfRunning: true, recipe: TaskRecipe.Of(nameof(QueueFindReadAlong)));
@@ -456,6 +470,12 @@ public class TaskQueueManager : ITaskQueueManager
                 var scanner = sp.GetRequiredService<IEbookScanManager>();
                 foreach (var path in paths.DistinctBy(Path.GetDirectoryName)) await scanner.ScanFolderOfAsync(libraryId, path, ct);
                 await sp.GetRequiredService<IReadAlongManager>().QueueMissingAsync(ct);
+                return;
+            }
+            if (libraryType == LibraryType.Comic)
+            {
+                var scanner = sp.GetRequiredService<IComicScanManager>();
+                foreach (var path in paths.DistinctBy(Path.GetDirectoryName)) await scanner.ScanFolderOfAsync(libraryId, path, ct);
                 return;
             }
 
@@ -1599,10 +1619,11 @@ public class TaskQueueManager : ITaskQueueManager
         await sp.GetRequiredService<IMediaRepository>().RestoreTrashedTitlesWithFilesAsync(libraryId, sp.GetRequiredService<ISeriesMultiAudioCanvases>());
 
         var libraryVm = await libraryManager.GetLibraryByIdAsync(libraryId);
-        if (libraryVm?.Type is nameof(LibraryType.Audiobook) or nameof(LibraryType.EBook))
+        if (libraryVm?.Type is nameof(LibraryType.Audiobook) or nameof(LibraryType.EBook) or nameof(LibraryType.Comic))
         {
             var bookStopwatch = Stopwatch.StartNew();
             if (libraryVm.Type == nameof(LibraryType.EBook)) await sp.GetRequiredService<IEbookScanManager>().ScanLibraryAsync(libraryId, forceOverride, progress, ct);
+            else if (libraryVm.Type == nameof(LibraryType.Comic)) await sp.GetRequiredService<IComicScanManager>().ScanLibraryAsync(libraryId, forceOverride, progress, ct);
             else await sp.GetRequiredService<IAudiobookScanManager>().ScanLibraryAsync(libraryId, forceOverride, progress, ct);
             await AnnounceAddedTitlesAsync(sp, libraryId, announceSince, null, logger);
             PublishScanFinished(sp, libraryId, libraryVm.Name, libraryVm.Type, bookStopwatch.Elapsed, forceOverride);
