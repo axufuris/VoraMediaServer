@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import SmartListRow from './SmartListRow';
 import type { SmartListClientDto, SmartListEntry } from '../../api/Collections/smartListService';
+import type { BookListItem } from '../../api/Books/bookService';
 import type { IptvChannelVM } from '../../api/Iptv/iptvAdminService';
 
 const mocks = vi.hoisted(() => ({ getListEntries: vi.fn(), playMedia: vi.fn(), resumeMusic: vi.fn(), hideMusicResume: vi.fn() }));
@@ -54,6 +55,20 @@ describe('SmartListRow', () => {
         await waitFor(() => expect(mocks.getListEntries).toHaveBeenCalled());
         await waitFor(() => expect(container).toBeEmptyDOMElement());
         expect(screen.queryByText('Favorite Channels')).not.toBeInTheDocument();
+    });
+
+    it('shows a book with its author and opens its page', async () => {
+        const entry: SmartListEntry = {
+            kind: 'Book', id: 'b1', title: 'Salt Road', subtitle: 'Ada Example',
+            book: { id: 'b1', libraryId: 'lib', title: 'Salt Road', authors: 'Ada Example', format: 'EBook', isFinished: false, progress: 0 } as BookListItem,
+        };
+        mocks.getListEntries.mockResolvedValue([entry]);
+
+        renderRow(row('Reading', 'Recently Added Books'));
+
+        expect(await screen.findByText('Recently Added Books')).toBeInTheDocument();
+        expect(screen.getByText('Ada Example')).toBeInTheDocument();
+        expect(screen.getByLabelText('Read Salt Road')).toBeInTheDocument();
     });
 
     it('plays a favorite channel straight from the row', async () => {

@@ -1,4 +1,4 @@
-import type { ContinueListeningBook, ContinueReadingBook } from '../Books/bookService';
+import type { BookListItem, ContinueListeningBook, ContinueReadingBook } from '../Books/bookService';
 import { apiClient } from '../client';
 import type { ContinueReadingComic } from '../Comics/comicService';
 import type { LibraryItem } from '../Media/libraryService';
@@ -15,7 +15,11 @@ export type SmartListSource =
     | 'RecentlyAddedMusic'
     | 'RecentRecordings'
     | 'ContinueListening'
-    | 'ContinueReading';
+    | 'ContinueReading'
+    | 'Reading'
+    | 'NextInSeries'
+    | 'FavoriteReading'
+    | 'NewFromFavorites';
 
 export type SmartListSortBy =
     | 'DateAddedDesc'
@@ -43,7 +47,7 @@ export interface SmartListClientDto {
     source?: SmartListSource;
 }
 
-export type SmartListEntryKind = 'Media' | 'Channel' | 'Station' | 'PodcastEpisode' | 'Album' | 'Recording' | 'MusicResume' | 'Audiobook' | 'Ebook' | 'Comic';
+export type SmartListEntryKind = 'Media' | 'Channel' | 'Station' | 'PodcastEpisode' | 'Album' | 'Recording' | 'MusicResume' | 'Audiobook' | 'Ebook' | 'Comic' | 'Book';
 
 export interface SmartListEntry {
     kind: SmartListEntryKind;
@@ -60,6 +64,7 @@ export interface SmartListEntry {
     audiobook?: ContinueListeningBook | null;
     ebook?: ContinueReadingBook | null;
     comic?: ContinueReadingComic | null;
+    book?: BookListItem | null;
 }
 
 export interface SmartListAdminDto {

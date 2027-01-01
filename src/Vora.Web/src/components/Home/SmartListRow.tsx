@@ -16,6 +16,7 @@ import { channelPlayable, podcastPlayable, recordingPlayable, trackPlayable } fr
 import { episodeProgressPercent } from '../../utils/podcastProgress';
 import MediaCard from '../Client/Primitives/MediaCard';
 import MediaRow, { MediaRowItem } from '../Client/Primitives/MediaRow';
+import BookTile from '../Books/BookTile';
 import ContinueReadingTile from '../Books/ContinueReadingTile';
 import ContinueReadingComicTile from '../Comics/ContinueReadingComicTile';
 import ContinueListeningTile from '../Music/ContinueListeningTile';
@@ -59,13 +60,14 @@ export default function SmartListRow({ list, serverId, excludeLibraryIds }: Smar
         if (sources.includes(source)) refresh();
     }, [source, refresh]);
 
-    useSignalREvent('LibraryUpdated', useCallback(() => refreshFor('Library', 'RecentlyAddedMusic'), [refreshFor]));
+    useSignalREvent('LibraryUpdated', useCallback(() => refreshFor('Library', 'RecentlyAddedMusic', 'Reading', 'NextInSeries', 'FavoriteReading', 'NewFromFavorites'), [refreshFor]));
     useSignalREvent('MediaItemUpdated', useCallback(() => refreshFor('Library'), [refreshFor]));
     useSignalREvent('MusicAlbumUpdated', useCallback(() => refreshFor('RecentlyAddedMusic'), [refreshFor]));
     useSignalREvent('ChannelFavoritesUpdated', useCallback(() => refreshFor('FavoriteChannels', 'FavoriteStations'), [refreshFor]));
     useSignalREvent('PodcastEpisodesUpdated', useCallback(() => refreshFor('NewPodcastEpisodes'), [refreshFor]));
     useSignalREvent('DvrSessionsUpdated', useCallback(() => refreshFor('RecentRecordings'), [refreshFor]));
-    useSignalREvent('ReadingStateChanged', useCallback(() => refreshFor('ContinueListening', 'ContinueReading'), [refreshFor]));
+    useSignalREvent('ReadingStateChanged', useCallback(() => refreshFor('ContinueListening', 'ContinueReading', 'Reading', 'NextInSeries', 'FavoriteReading', 'NewFromFavorites'), [refreshFor]));
+    useSignalREvent('FavoritesChanged', useCallback(() => refreshFor('FavoriteReading', 'NewFromFavorites'), [refreshFor]));
     useSignalREvent('MusicResumeUpdated', useCallback(() => refreshFor('ContinueListening'), [refreshFor]));
 
     const openMedia = (id: string) => navigate(serverId ? `/server/${serverId}/media/${id}` : `/media/${id}`);
@@ -105,6 +107,10 @@ export default function SmartListRow({ list, serverId, excludeLibraryIds }: Smar
 
         if (entry.kind === 'Comic' && entry.comic) {
             return <ContinueReadingComicTile comic={entry.comic} serverId={serverId} onChanged={refresh} />;
+        }
+
+        if (entry.kind === 'Book' && entry.book) {
+            return <BookTile book={entry.book} size="md" serverId={serverId} onChanged={refresh} />;
         }
 
         if (entry.kind === 'Media' && entry.media) {
