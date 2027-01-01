@@ -76,6 +76,9 @@ public sealed class Ebook
         }
     }
 
+    public byte[]? ReadPicture(string pathInBook) =>
+        _resources.TryGetValue(pathInBook, out var resource) && EbookKinds.Of(resource.MediaType) == EbookKind.Picture ? ReadBytes(resource.Path, EbookKind.Picture) : null;
+
     public ReadingDocument? ReadDocument(string pathInBook, CancellationToken cancellationToken = default)
     {
         if (!_resources.TryGetValue(pathInBook, out var resource)) return null;

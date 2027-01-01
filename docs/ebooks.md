@@ -34,6 +34,7 @@ Apps that can open ebooks send `X-Vora-Capabilities: ebooks`. Without it the lib
 
 - `EbookOpener` tries the files in order and answers the first that opens. When none does, the answer is a 409 whose `detail` says why: the file is missing, protected or damaged.
 - The routes under `baseUrl` need no sign-in, because a web view and a book's own pictures can't send a header. The address is the permission. They answer with a content security policy that runs nothing and loads nothing from elsewhere.
+- `content/` holds the pages for a web view, `document/` and `picture/` the same book for the TVs ([`reading-documents.md`](reading-documents.md)).
 - Kindle files are turned into EPUB the first time and kept in `StoragePaths:ConvertedBooks`. The folder can be emptied at any time. **Remove Unused Files** deletes the copies of books that have left the library ([`unused-files.md`](unused-files.md)).
 
 ## The place
