@@ -1,6 +1,7 @@
 ﻿using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Media;
+using Vora.Application.Requests;
 using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
 
@@ -16,7 +17,8 @@ public interface ICalendarManager
         List<string> allowedMovieRatings,
         List<string> allowedTvRatings,
         bool blockUnrated,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        bool showReading = false);
 }
 
 public class CalendarManager(
@@ -38,7 +40,8 @@ public class CalendarManager(
         List<string> allowedMovieRatings,
         List<string> allowedTvRatings,
         bool blockUnrated,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool showReading = false)
     {
         var access = new MediaAccessFilter
         {
@@ -51,6 +54,7 @@ public class CalendarManager(
         var restricted = access.IsRestricted();
 
         var allEvents = await CollectEventsFromActiveProvidersAsync(startDate, endDate, cancellationToken);
+        if (!showReading) allEvents.RemoveAll(ev => RequestTypes.IsReading(ev.MediaType));
         var libraryMap = await BuildExternalIdToLibraryMapAsync(allEvents, restricted ? access : null);
 
         foreach (var ev in allEvents)
@@ -222,7 +226,7 @@ public class CalendarManager(
             if (code.Success) return code.Value;
         }
 
-        return $"{e.ReleaseDate:yyyyMMdd}_{e.SubTitle}";
+        return RequestTypes.IsReading(e.MediaType) ? e.Id : $"{e.ReleaseDate:yyyyMMdd}_{e.SubTitle}";
     }
 
     private static List<CalendarEventDto> DeduplicateConcreteEvents(List<CalendarEventDto> concreteEvents) =>

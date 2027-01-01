@@ -1,8 +1,8 @@
 # The ebook reader
 
 One reader core shows ebooks on the web, in Vora Desktop, and in the Android, Fire, iPhone and iPad apps. Apple TV and
-Roku have no web view, so they draw books natively. The core is built and tested; no page opens it until the server
-serves books.
+Roku have no web view, so they draw books natively. The web opens it from `ReadBookPage`
+([`ebooks.md`](../ebooks.md)).
 
 ## Where things are
 

@@ -32,9 +32,7 @@ public sealed class BookCoverStore(IOptions<StoragePathsOptions> storagePaths, I
             if (!File.Exists(path))
             {
                 Directory.CreateDirectory(_artworkFolder);
-                var partial = $"{path}.{Guid.NewGuid():N}.tmp";
-                File.WriteAllBytes(partial, picture);
-                File.Move(partial, path, overwrite: true);
+                Publish(picture, path);
             }
             return CustomArtworkUrlPrefix + name;
         }
@@ -42,6 +40,20 @@ public sealed class BookCoverStore(IOptions<StoragePathsOptions> storagePaths, I
         {
             logger.LogWarning(ex, "Could not save the cover of {FilePath}.", bookPath);
             return null;
+        }
+    }
+
+    private static void Publish(byte[] picture, string path)
+    {
+        var partial = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllBytes(partial, picture);
+            File.Move(partial, path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && File.Exists(path))
+        {
+            File.Delete(partial);
         }
     }
 

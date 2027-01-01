@@ -1,0 +1,134 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import ReadBookPage from './ReadBookPage';
+
+interface ReaderProps {
+    baseUrl: string;
+    startLocator: string | null;
+    onProgress: (locator: string, progress: number) => void;
+    onClose: () => void;
+    onRetry: () => void;
+}
+
+const mocks = vi.hoisted(() => ({
+    getBook: vi.fn(), getEbookAddress: vi.fn(), savePlace: vi.fn(), savePlaceWhileLeaving: vi.fn(), getState: vi.fn(), confirm: vi.fn(),
+    reader: { current: null as unknown as ReaderProps },
+}));
+
+vi.mock('../../../api/Books/bookService', () => ({
+    bookService: { getBook: mocks.getBook, getEbookAddress: mocks.getEbookAddress, savePlace: mocks.savePlace, savePlaceWhileLeaving: mocks.savePlaceWhileLeaving, getState: mocks.getState },
+}));
+vi.mock('../../../dialogs', () => ({ useDialog: () => ({ confirm: mocks.confirm, alert: vi.fn() }) }));
+vi.mock('../../../components/Reader/BookReader', () => ({
+    default: (props: ReaderProps) => {
+        mocks.reader.current = props;
+        return <p>Reading from {props.startLocator ?? 'the start'} at {props.baseUrl}</p>;
+    },
+}));
+
+const place = (chapter: string) => JSON.stringify({ href: chapter, locations: {} });
+const state = (locator: string | null, progress: number, minute: number) => ({
+    bookId: 'b1', positionSeconds: 0, progress, isFinished: false, timesFinished: 0, locator, deviceName: 'Living room', lastListenedAt: `2026-12-31T10:${String(minute).padStart(2, '0')}:00Z`,
+});
+const book = (locator: string | null, isFinished = false) => ({ id: 'b1', title: 'The Paper Lighthouse', format: 'EBook', isFinished, state: state(locator, 0.2, 1) });
+
+const show = () => render(
+    <MemoryRouter initialEntries={['/read/b1']}>
+        <Routes>
+            <Route path="/read/:id" element={<ReadBookPage />} />
+            <Route path="/book/:id" element={<p>The book page</p>} />
+        </Routes>
+    </MemoryRouter>,
+);
+
+const setHidden = (hidden: boolean) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
+    document.dispatchEvent(new Event('visibilitychange'));
+};
+
+beforeEach(() => {
+    vi.clearAllMocks();
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    mocks.getBook.mockResolvedValue(book(place('c2')));
+    mocks.getEbookAddress.mockResolvedValue({ baseUrl: '/read/one/', expiresAt: '' });
+    mocks.savePlace.mockResolvedValue(state(place('c3'), 0.4, 2));
+    mocks.getState.mockResolvedValue(state(place('c3'), 0.4, 2));
+});
+
+describe('ReadBookPage', () => {
+    it('opens at the saved place and saves where the reader gets to', async () => {
+        show();
+        expect(await screen.findByText(/Reading from .*c2.* at \/read\/one\//)).toBeInTheDocument();
+
+        await act(async () => mocks.reader.current.onProgress(place('c3'), 0.4));
+
+        expect(mocks.savePlace).toHaveBeenCalledWith('b1', { locator: place('c3'), progress: 0.4 }, undefined);
+    });
+
+    it('starts a finished book again from the first page', async () => {
+        mocks.getBook.mockResolvedValue(book(place('c9'), true));
+        show();
+
+        expect(await screen.findByText(/Reading from the start/)).toBeInTheDocument();
+    });
+
+    it('says why a book cannot be opened', async () => {
+        mocks.getEbookAddress.mockRejectedValue({ isAxiosError: true, response: { status: 409, data: { detail: 'The book is protected.' } } });
+        show();
+
+        expect(await screen.findByText(/The book is protected\./)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Go to book' }));
+        expect(await screen.findByText('The book page')).toBeInTheDocument();
+    });
+
+    it('asks for a new address at most twice in a row', async () => {
+        show();
+        await screen.findByText(/Reading from/);
+        mocks.getEbookAddress.mockResolvedValue({ baseUrl: '/read/two/', expiresAt: '' });
+
+        await act(async () => mocks.reader.current.onRetry());
+        expect(screen.getByText(/at \/read\/two\//)).toBeInTheDocument();
+        await act(async () => mocks.reader.current.onRetry());
+        await act(async () => mocks.reader.current.onRetry());
+
+        expect(mocks.getEbookAddress).toHaveBeenCalledTimes(3);
+        expect(screen.getByText("The server couldn't open this book")).toBeInTheDocument();
+    });
+
+    it('offers the place another device got to when the page comes back', async () => {
+        mocks.confirm.mockResolvedValue(true);
+        mocks.getState.mockResolvedValue(state(place('c7'), 0.7, 30));
+        show();
+        await screen.findByText(/Reading from/);
+
+        act(() => setHidden(true));
+        await act(async () => setHidden(false));
+
+        expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'You were at 70% on Living room.' }));
+        expect(await screen.findByText(/Reading from .*c7/)).toBeInTheDocument();
+        expect(mocks.savePlace).not.toHaveBeenCalled();
+    });
+
+    it('does not ask when nobody read on elsewhere', async () => {
+        show();
+        await screen.findByText(/Reading from/);
+        await act(async () => mocks.reader.current.onProgress(place('c3'), 0.4));
+
+        act(() => setHidden(true));
+        await act(async () => setHidden(false));
+
+        await waitFor(() => expect(mocks.getState).toHaveBeenCalled());
+        expect(mocks.confirm).not.toHaveBeenCalled();
+    });
+
+    it('sends the last place while the page is being left', async () => {
+        show();
+        await screen.findByText(/Reading from/);
+        Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+
+        act(() => mocks.reader.current.onProgress(place('c4'), 0.5));
+
+        expect(mocks.savePlaceWhileLeaving).toHaveBeenCalledWith('b1', { locator: place('c4'), progress: 0.5 }, undefined);
+    });
+});

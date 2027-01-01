@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { bookService, type BookDetails, type BookListItem } from '../../../api/Books/bookService';
 import BookmarkList from '../../../components/Books/BookmarkList';
@@ -17,7 +17,8 @@ import type { MenuPoint } from '../../../components/Client/Primitives/menuEntrie
 import SectionHeader from '../../../components/Client/Primitives/SectionHeader';
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
 import { errorDetail, isMissingOrForbidden } from '../../../utils/apiError';
-import { chapterAt, formatLength, hasStarted, listenLabel, timeLeftLabel } from '../../../utils/bookProgress';
+import { chapterAt, coverShape, formatLength, hasStarted, isEbook, startLabel, timeLeftLabel } from '../../../utils/bookProgress';
+import { renderNavIcon } from '../../../layouts/parts/navIcons';
 import { serverVault } from '../../../utils/serverVault';
 
 const CHAPTERS_SHOWN = 12;
@@ -27,6 +28,7 @@ export default function BookPage() {
     const [book, setBook] = useState<BookDetails | null>(null);
     const [failure, setFailure] = useState<{ missing: boolean; message: string } | null>(null);
     const [version, setVersion] = useState(0);
+    const loaded = useRef(false);
     const reload = useCallback(() => setVersion(count => count + 1), []);
 
     useSignalREvent('ReadingStateChanged', useCallback((bookId: string) => {
@@ -35,8 +37,9 @@ export default function BookPage() {
 
     useEffect(() => onSavedPlace(({ state, serverId: savedOn }) => {
         if (state.bookId !== id || savedOn !== (serverId ?? serverVault.getActiveServer()?.id)) return;
+        if (!loaded.current) reload();
         setBook(shown => shown && { ...shown, positionSeconds: state.positionSeconds, progress: state.progress, isFinished: state.isFinished, state });
-    }), [id, serverId]);
+    }), [id, reload, serverId]);
 
     useEffect(() => {
         if (!id) return;
@@ -44,6 +47,7 @@ export default function BookPage() {
         bookService.getBook(id, serverId)
             .then(found => {
                 if (!current) return;
+                loaded.current = true;
                 setBook(found);
                 setFailure(null);
             })
@@ -86,6 +90,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
         if (seriesId) navigate(`${libraryPath}?${new URLSearchParams({ series: seriesId, name: book.seriesName ?? '' })}`);
     };
 
+    const reads = isEbook(book);
     const started = hasStarted(book);
     const currentChapter = started ? chapterAt(book.chapters, book.positionSeconds) : undefined;
     const shownChapters = allChapters ? book.chapters : book.chapters.slice(0, CHAPTERS_SHOWN);
@@ -100,7 +105,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                 softBackdrop
                 transitionKey={book.id}
                 posterSrc={book.coverUrl}
-                posterShape="square"
+                posterShape={coverShape(book.format)}
                 eyebrow={book.seriesName && (
                     <Button type="button" variant="link" size="sm" className="-ml-1.5" onClick={openSeries}>
                         {book.seriesPosition != null ? `${book.seriesName}, book ${book.seriesPosition}` : book.seriesName}
@@ -110,7 +115,9 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                 subtitle={book.subtitle}
                 chips={
                     <>
-                        <HeroChip>{formatLength(book.lengthSeconds)}</HeroChip>
+                        {reads
+                            ? book.fileFormats?.map(format => <HeroChip key={format}>{format.toUpperCase()}</HeroChip>)
+                            : <HeroChip>{formatLength(book.lengthSeconds)}</HeroChip>}
                         {book.year != null && <HeroChip>{book.year}</HeroChip>}
                         {book.ageRating && <HeroChip>{book.ageRating}</HeroChip>}
                         {book.isAbridged && <HeroChip>Abridged</HeroChip>}
@@ -128,10 +135,14 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                 }
                 actions={
                     <>
-                        <Button type="button" variant="primary" size="lg" onClick={() => actions.listen(book)}>
-                            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3" /></svg>
-                            {listenLabel(book)}
-                        </Button>
+                        {!book.isProtected && (
+                            <Button type="button" variant="primary" size="lg" onClick={() => actions.start(book)}>
+                                {reads
+                                    ? renderNavIcon('EBook', 'h-[1.125rem] w-[1.125rem]')
+                                    : <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3" /></svg>}
+                                {startLabel(book)}
+                            </Button>
+                        )}
                         <HeroIconButton
                             label={book.isFinished ? 'Mark as unread' : 'Mark as read'}
                             active={book.isFinished}
@@ -142,13 +153,17 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                         <MoreButton onOpen={setMenuAt} />
                     </>
                 }
-                notice={started && (
+                notice={book.isProtected ? (
+                    <p className="m-0 mt-4 text-sm" style={{ color: 'var(--vora-text-secondary)' }}>This book is copy protected, so it can&apos;t be opened in Vora.</p>
+                ) : started && (
                     <div className="mt-4 max-w-sm max-md:mx-auto">
                         <div className="h-1 overflow-hidden rounded-full" style={{ background: 'var(--vora-border-strong)' }}>
                             <div className="h-full" style={{ width: `${Math.max(1, book.progress * 100)}%`, background: 'var(--vora-accent-500)' }} />
                         </div>
                         <p className="m-0 mt-2 text-sm" style={{ color: 'var(--vora-text-secondary)' }}>
-                            {timeLeftLabel(book.lengthSeconds - book.positionSeconds)}{currentChapter ? ` · ${currentChapter.title}` : ''}
+                            {reads
+                                ? `${Math.round(book.progress * 100)}% read`
+                                : `${timeLeftLabel(book.lengthSeconds - book.positionSeconds)}${currentChapter ? ` · ${currentChapter.title}` : ''}`}
                         </p>
                     </div>
                 )}
@@ -176,7 +191,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                     </section>
                 )}
                 {book.people.length > 0 && (
-                    <MediaRow title="Authors and narrators" variant="section">
+                    <MediaRow title={reads ? 'Authors' : 'Authors and narrators'} variant="section">
                         {book.people.map(person => (
                             <MediaRowItem key={person.id}>
                                 <MediaCard
@@ -198,12 +213,12 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                             <MediaRowItem key={edition.id}>
                                 <MediaCard
                                     title={edition.title}
-                                    captionLines={[
+                                    captionLines={isEbook(edition) ? ['E-book'] : [
                                         edition.narrators ? `Narrated by ${edition.narrators}` : 'Audiobook',
                                         [formatLength(edition.lengthSeconds), edition.isAbridged && 'Abridged'].filter(Boolean).join(' · '),
                                     ]}
                                     imageUrl={edition.coverUrl}
-                                    shape="square"
+                                    shape={coverShape(edition.format)}
                                     size="sm"
                                     progressPercent={edition.progress > 0 && edition.progress < 1 ? edition.progress * 100 : undefined}
                                     navId={edition.id}

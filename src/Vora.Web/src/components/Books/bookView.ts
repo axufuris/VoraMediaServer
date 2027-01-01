@@ -1,4 +1,4 @@
-import type { BookSort, BookStatus } from '../../api/Books/bookService';
+import type { BookFormat, BookSort, BookStatus } from '../../api/Books/bookService';
 
 export interface BookView {
     sort: BookSort;
@@ -15,6 +15,11 @@ export const SORTS: readonly { value: BookSort; label: string }[] = [
     { value: 'RecentlyListened', label: 'Recently listened' },
     { value: 'Length', label: 'Length' },
 ];
+
+export const sortsFor = (format: BookFormat): readonly { value: BookSort; label: string }[] =>
+    format === 'EBook'
+        ? SORTS.filter(option => option.value !== 'Length').map(option => (option.value === 'RecentlyListened' ? { ...option, label: 'Recently read' } : option))
+        : SORTS;
 
 export const STATUSES: readonly { value: BookView['status']; label: string }[] = [
     { value: 'All', label: 'All' },

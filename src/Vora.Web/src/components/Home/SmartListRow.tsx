@@ -16,6 +16,7 @@ import { channelPlayable, podcastPlayable, recordingPlayable, trackPlayable } fr
 import { episodeProgressPercent } from '../../utils/podcastProgress';
 import MediaCard from '../Client/Primitives/MediaCard';
 import MediaRow, { MediaRowItem } from '../Client/Primitives/MediaRow';
+import ContinueReadingTile from '../Books/ContinueReadingTile';
 import ContinueListeningTile from '../Music/ContinueListeningTile';
 import { mediaMenuTarget } from '../Media/ItemMenu/mediaItemMenu';
 
@@ -63,7 +64,7 @@ export default function SmartListRow({ list, serverId, excludeLibraryIds }: Smar
     useSignalREvent('ChannelFavoritesUpdated', useCallback(() => refreshFor('FavoriteChannels', 'FavoriteStations'), [refreshFor]));
     useSignalREvent('PodcastEpisodesUpdated', useCallback(() => refreshFor('NewPodcastEpisodes'), [refreshFor]));
     useSignalREvent('DvrSessionsUpdated', useCallback(() => refreshFor('RecentRecordings'), [refreshFor]));
-    useSignalREvent('ReadingStateChanged', useCallback(() => refreshFor('ContinueListening'), [refreshFor]));
+    useSignalREvent('ReadingStateChanged', useCallback(() => refreshFor('ContinueListening', 'ContinueReading'), [refreshFor]));
     useSignalREvent('MusicResumeUpdated', useCallback(() => refreshFor('ContinueListening'), [refreshFor]));
 
     const openMedia = (id: string) => navigate(serverId ? `/server/${serverId}/media/${id}` : `/media/${id}`);
@@ -95,6 +96,10 @@ export default function SmartListRow({ list, serverId, excludeLibraryIds }: Smar
 
         if (source === 'ContinueListening') {
             return <ContinueListeningTile entry={entry} serverId={serverId} onOpenList={openResumeList} onChanged={refresh} />;
+        }
+
+        if (entry.kind === 'Ebook' && entry.ebook) {
+            return <ContinueReadingTile book={entry.ebook} serverId={serverId} onChanged={refresh} />;
         }
 
         if (entry.kind === 'Media' && entry.media) {

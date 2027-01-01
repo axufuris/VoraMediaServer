@@ -24,7 +24,7 @@ Books whose files vanish go to the Media Trash like videos. A purge keeps readin
 ## Who sees what
 
 - `MediaAccessRules.Openable` decides whether a profile can open a title, books included. `MediaAccessRules.Visible` is `Openable` without books. Every generic list (Home rows, search, collections, recently added) uses `Visible`, because apps released before books cannot draw one. **A new list that should hold books must ask for `Openable` on purpose.**
-- Apps that know books send `X-Vora-Capabilities: audiobooks` (`ClientCapabilities`). Without it the library list leaves audiobook libraries out and Continue Listening leaves audiobooks out. A missing header and an empty one mean the same. SignalR requests may not carry it.
+- Apps that know books send `X-Vora-Capabilities: audiobooks` (`ClientCapabilities`). Without it the library list leaves audiobook libraries out and Continue Listening leaves audiobooks out. A missing header and an empty one mean the same. SignalR requests may not carry it. `reading-calendar` in the same header asks for books and comics on the release calendar.
 - Age ratings use one scale, `BookAgeRatings.All`. A profile with any rating limit never sees an unrated book, unless the library has a `DefaultAgeRating`. A rating limit with no book ratings picked puts no limit on rated books.
 
 ## Listening
@@ -41,12 +41,12 @@ History can be removed by any profile without a rating limit, the same rule as v
 
 ## In the web app
 
-- `LibraryPage` opens `BookLibraryPage` for an Audiobook library (tabs Books, Series, Authors, Narrators). The tab, series and person are in the address, so Back works. `BookPage` is `/book/:id`, `ListeningHistoryPage` is `/listening-history`; both also live under `/server/:serverId`.
+- `LibraryPage` opens `BookLibraryPage` for an Audiobook library (tabs Books, Series, Authors, Narrators). The tab, series and person are in the address, so Back works. `BookPage` is `/book/:id`, `BookHistoryPage` is `/listening-history` (and `/reading-history` for e-books); both also live under `/server/:serverId`.
 - A book is played by `AudiobookPlayer` (`playbackContextType` `Audiobook`), not by the music player. `useAudiobookPlayback` opens the book, asks for a stream address, and saves the place every 15 seconds and on pause, seek, a new chapter, the end and leaving the page. When a stream breaks it asks once for a new address and goes on from the same place.
 - The seek bar is the current chapter. The time left in the whole book is under it.
 - **Going back a little after a pause** (`resumeAfterPause`): 3 to 30 seconds, more the longer the pause, never past the start of the chapter. It can be switched off in the player's Audio panel, beside quality, skip silence and boost voices. These are per device; speed is per book and follows the listener.
 - `useBookActions` holds what a book's menu, page and Home tile can do. Add an action there.
-- Smart lists and collections do not offer Audiobook libraries.
+- Smart lists and collections do not offer book libraries (`libraryHoldsBooks`).
 
 ## Tests
 

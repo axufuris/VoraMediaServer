@@ -27,7 +27,8 @@ import ProfileSelectionPage from './pages/Profile/ProfileSelectionPage';
 
 const ClientLibraryPage = lazyPage(() => import('./pages/Client/LibraryPage'));
 const BookPage = lazyPage(() => import('./pages/Client/Books/BookPage'));
-const ListeningHistoryPage = lazyPage(() => import('./pages/Client/Books/ListeningHistoryPage'));
+const BookHistoryPage = lazyPage(() => import('./pages/Client/Books/BookHistoryPage'));
+const ReadBookPage = lazyPage(() => import('./pages/Client/Books/ReadBookPage'));
 const LibraryDashboard = lazyPage(() => import('./pages/Client/LibraryDashboard'));
 const ManageLibrary = lazyPage(() => import('./pages/Admin/Libraries/ManageLibrary'));
 const ClientMediaDetailsPage = lazyPage(() => import('./pages/Client/Media/MediaDetailsPage'));
@@ -85,6 +86,7 @@ const ClientSettingsPage = lazyPage(() => import('./pages/Client/SettingsPage'))
 const MusicPage = lazyPage(() => import('./pages/Client/Audio/MusicPage'));
 const PodcastsPage = lazyPage(() => import('./pages/Client/Audio/PodcastsPage'));
 const RadioPage = lazyPage(() => import('./pages/Client/Audio/RadioPage'));
+const BookRequestsPage = lazyPage(() => import('./pages/Client/Discovery/BookRequestsPage'));
 const ClientDiscoveryPage = lazyPage(() => import('./pages/Client/Discovery/DiscoveryPage'));
 const ClientCalendarPage = lazyPage(() => import('./pages/Client/CalendarPage'));
 const LiveTvHubPage = lazyPage(() => import('./pages/Client/LiveTv/LiveTvHubPage'));
@@ -248,10 +250,13 @@ export default function App() {
                         <Route path="smart-playlist/:id" element={<SmartPlaylistDetailsPage />} />
                         <Route path="media/:id" element={<ClientMediaDetailsPage />} />
                         <Route path="book/:id" element={<BookPage />} />
-                        <Route path="listening-history" element={<ListeningHistoryPage />} />
+                        <Route path="read/:id" element={<ReadBookPage />} />
+                        <Route path="listening-history" element={<BookHistoryPage key="Audiobook" format="Audiobook" />} />
+                        <Route path="reading-history" element={<BookHistoryPage key="EBook" format="EBook" />} />
                         <Route path="collection/:id" element={<ClientCollectionDetailsPage />} />
                         <Route path="/actor/:id" element={<ClientActorDetailsPage />} />
                         <Route path="discovery" element={<ClientDiscoveryPage />} />
+                        <Route path="discovery/books" element={<BookRequestsPage />} />
                         <Route path="calendar" element={<ClientCalendarPage />} />
                         <Route path="livetv" element={<LiveTvHubPage />} />
                         <Route path="music" element={<MusicPage />} />
@@ -270,13 +275,16 @@ export default function App() {
                             <Route path="library/:id" element={<ClientLibraryPage />} />
                             <Route path="media/:id" element={<ClientMediaDetailsPage />} />
                             <Route path="book/:id" element={<BookPage />} />
-                            <Route path="listening-history" element={<ListeningHistoryPage />} />
+                            <Route path="read/:id" element={<ReadBookPage />} />
+                            <Route path="listening-history" element={<BookHistoryPage key="Audiobook" format="Audiobook" />} />
+                            <Route path="reading-history" element={<BookHistoryPage key="EBook" format="EBook" />} />
                             <Route path="collection/:id" element={<ClientCollectionDetailsPage />} />
                             <Route path="actor/:id" element={<ClientActorDetailsPage />} />
                             <Route path="playlists" element={<ClientPlaylistsPage />} />
                             <Route path="playlist/:id" element={<ClientPlaylistDetailsPage />} />
                             <Route path="smart-playlist/:id" element={<SmartPlaylistDetailsPage />} />
                             <Route path="discovery" element={<ClientDiscoveryPage />} />
+                        <Route path="discovery/books" element={<BookRequestsPage />} />
                             <Route path="calendar" element={<ClientCalendarPage />} />
                             <Route path="livetv" element={<LiveTvHubPage />} />
                             <Route path="music" element={<MusicPage />} />
