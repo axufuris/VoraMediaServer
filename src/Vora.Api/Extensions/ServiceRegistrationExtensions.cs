@@ -44,6 +44,7 @@ using Vora.Application.Podcasts;
 using Vora.Application.Posters;
 using Vora.Application.Providers;
 using Vora.Application.Recommendations;
+using Vora.Application.Recommendations.Reading;
 using Vora.Application.Requests;
 using Vora.Application.Requests.Approval;
 using Vora.Application.Search;
@@ -85,6 +86,7 @@ public static class ServiceRegistrationExtensions
     private const string CorsPolicyName = "AllowReactApp";
     private const string AdminPolicyName = "AdminOnly";
     private const long ComicPagesMaxBytes = 4L * 1024 * 1024 * 1024;
+    private const long SpokenClipsMaxBytes = 1024L * 1024 * 1024;
 
     public static WebApplicationBuilder AddVoraServices(this WebApplicationBuilder builder)
     {
@@ -582,6 +584,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IPodcastRepository, PodcastRepository>();
         services.AddScoped<IProviderConnectionRepository, ProviderConnectionRepository>();
         services.AddScoped<IRecommendationRepository, RecommendationRepository>();
+        services.AddScoped<IReadingTasteRepository, ReadingTasteRepository>();
         services.AddScoped<IRecommendationSnapshotRepository, RecommendationSnapshotRepository>();
         services.AddScoped<IReferenceRepository, ReferenceRepository>();
         services.AddScoped<IRequestRepository, RequestRepository>();
@@ -674,13 +677,20 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Books.IAudiobookSegments, Vora.Infrastructure.Books.FFmpegAudiobookSegments>();
         services.AddSingleton<Vora.Application.Books.Reading.IEbookShelf, Vora.Application.Books.Reading.EbookShelf>();
         services.AddSingleton<Vora.Application.Books.ReadAlong.ISpeechReader, Vora.Infrastructure.Books.WhisperSpeechReader>();
-        services.AddSingleton<Vora.Application.Books.ReadAlong.ISpeechModelStore, Vora.Application.Books.ReadAlong.SpeechModelStore>();
+        services.AddSingleton<Vora.Application.ModelFiles.IModelFileStore, Vora.Application.ModelFiles.ModelFileStore>();
         services.AddSingleton<Vora.Application.Books.ReadAlong.IReadAlongStore, Vora.Application.Books.ReadAlong.ReadAlongStore>();
         services.AddSingleton<Vora.Application.Books.ReadAlong.IReadAlongMaker, Vora.Application.Books.ReadAlong.ReadAlongMaker>();
         services.AddSingleton<Vora.Application.Books.ReadAlong.IReadAlongMeter, Vora.Application.Books.ReadAlong.ReadAlongMeter>();
         services.AddScoped<Vora.Application.Books.ReadAlong.IReadAlongManager, Vora.Application.Books.ReadAlong.ReadAlongManager>();
         services.AddScoped<Vora.Application.Books.IEditionManager, Vora.Application.Books.EditionManager>();
-        services.AddHttpClient(Vora.Application.Books.ReadAlong.SpeechModelStore.ClientName);
+        services.AddHttpClient(Vora.Application.ModelFiles.ModelFileStore.ClientName);
+        services.AddSingleton(provider => new Vora.Application.ModelFiles.ModelPacks(
+            [Vora.Application.Comics.Text.ComicTextModelFolder.Pack, Vora.Application.Voices.VoiceCatalog.Pack],
+            StorageRoots.Models(provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<StoragePathsOptions>>().Value),
+            provider.GetRequiredService<Vora.Application.ModelFiles.IModelFileStore>(),
+            provider.GetRequiredService<ILogger<Vora.Application.ModelFiles.ModelPacks>>()));
+        services.AddSingleton<Vora.Application.ModelFiles.IModelPacks>(provider => provider.GetRequiredService<Vora.Application.ModelFiles.ModelPacks>());
+        services.AddHostedService(provider => provider.GetRequiredService<Vora.Application.ModelFiles.ModelPacks>());
         services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookTagReader, Vora.Application.Books.Scanning.AudiobookTagReader>();
         services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookProbe, Vora.Infrastructure.Books.FFprobeAudiobookProbe>();
         services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookReader, Vora.Application.Books.Scanning.AudiobookReader>();
@@ -695,9 +705,18 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Comics.Panels.IComicPanelFinder, Vora.Application.Comics.Panels.GutterPanelFinder>();
         services.AddSingleton<Vora.Application.Comics.Panels.IComicPanels, Vora.Application.Comics.Panels.ComicPanels>();
         services.AddSingleton<Vora.Application.Comics.Text.IComicLetterReader, Vora.Infrastructure.Comics.OnnxComicLetterReader>();
-        services.AddSingleton<Vora.Application.Comics.Text.IComicTextModels>(provider => new Vora.Application.Comics.Text.ComicTextModelFolder(Path.Combine(
-            StorageRoots.DataFolder(provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<StoragePathsOptions>>().Value), "models", Vora.Application.Comics.Text.ComicTextModelFolder.FolderName)));
+        services.AddSingleton<Vora.Application.Comics.Text.IComicTextModels, Vora.Application.Comics.Text.ComicTextModelFolder>();
         services.AddSingleton<Vora.Application.Comics.Text.IComicTexts, Vora.Application.Comics.Text.ComicTexts>();
+        services.AddSingleton<Vora.Application.Voices.IVoiceFiles, Vora.Application.Voices.VoiceFolder>();
+        services.AddSingleton(provider => new Vora.Application.Voices.VoiceClipCache(
+            Path.Combine(StorageRoots.DataFolder(provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<StoragePathsOptions>>().Value), "bookcache", "voices"),
+            SpokenClipsMaxBytes,
+            provider.GetRequiredService<ILogger<Vora.Application.Voices.VoiceClipCache>>()));
+        services.AddSingleton<Vora.Application.Voices.IWordSounder>(provider => new Vora.Infrastructure.Voices.EspeakWordSounder(provider.GetRequiredService<ILogger<Vora.Infrastructure.Voices.EspeakWordSounder>>(), Vora.Transcoding.ToolPaths.Espeak));
+        services.AddSingleton<Vora.Application.Voices.IPronouncer, Vora.Application.Voices.Pronouncer>();
+        services.AddSingleton<Vora.Application.Voices.ISpeechEngine, Vora.Infrastructure.Voices.KokoroSpeechEngine>();
+        services.AddSingleton<Vora.Application.Voices.IVoiceEncoder, Vora.Infrastructure.Voices.FFmpegVoiceEncoder>();
+        services.AddSingleton<Vora.Application.Voices.IVoiceManager, Vora.Application.Voices.VoiceManager>();
         services.AddSingleton<Vora.Application.Comics.Scanning.IComicFileReader, Vora.Application.Comics.Scanning.ComicFileReader>();
         services.AddScoped<Vora.Application.Comics.Scanning.IComicScanManager, Vora.Application.Comics.Scanning.ComicScanManager>();
         services.AddScoped<Vora.Application.Comics.Details.IComicDetailsManager, Vora.Application.Comics.Details.ComicDetailsManager>();
@@ -760,6 +779,8 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IPosterOverlayManager, PosterOverlayManager>();
         services.AddScoped<IProviderConnectionManager, ProviderConnectionManager>();
         services.AddScoped<IRecommendationManager, RecommendationManager>();
+        services.AddScoped<IReadingAiRows, ReadingAiRows>();
+        services.AddScoped<IReadingRecommendationManager, ReadingRecommendationManager>();
         services.AddSingleton<IForYouRebuildQueue, ForYouRebuildQueue>();
         services.AddScoped<IRemoteAccessManager, RemoteAccessManager>();
         services.AddSingleton<ReachabilityProbe>();

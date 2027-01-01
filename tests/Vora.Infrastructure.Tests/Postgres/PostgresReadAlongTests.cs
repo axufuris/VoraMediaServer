@@ -6,6 +6,7 @@ using Vora.Application.Analysis;
 using Vora.Application.Books;
 using Vora.Application.Books.Reading;
 using Vora.Application.Books.ReadAlong;
+using Vora.Application.ModelFiles;
 using Vora.Application.Books.ViewModels;
 using Vora.Application.Media;
 using Vora.Application.Notifications;
@@ -94,7 +95,7 @@ public sealed class PostgresReadAlongTests : IClassFixture<PostgresDatabase>, ID
     {
         await using var db = _database.NewContext();
         var manager = new ReadAlongManager(
-            new ReadAlongRepository(db), new BookRepository(db, new Vora.Application.Books.Details.CatalogCredits([], [])), _opener, _maker, _store, _speech, Substitute.For<ISpeechModelStore>(), new ReadAlongMeter(), _tasks, _activity,
+            new ReadAlongRepository(db), new BookRepository(db, new Vora.Application.Books.Details.CatalogCredits([], [])), _opener, _maker, _store, _speech, Substitute.For<IModelFileStore>(), new ReadAlongMeter(), _tasks, _activity,
             new SystemSettingsRepository(db), _notices, Substitute.For<IClientNotifier>(), Options.Create(new StoragePathsOptions { ReadAlong = Path.Combine(_root, "kept") }),
             TimeProvider.System, NullLogger<ReadAlongManager>.Instance);
         return await use(manager, db);
@@ -204,7 +205,7 @@ public sealed class PostgresReadAlongTests : IClassFixture<PostgresDatabase>, ID
     public async Task A_model_that_cannot_be_downloaded_tells_the_admin_and_is_tried_again_later()
     {
         await SeedAsync();
-        _maker.Failure = new SpeechModelException("The speech model could not be downloaded.");
+        _maker.Failure = new ModelFileException("The speech model could not be downloaded.");
 
         for (var attempt = 0; attempt <= ReadAlongManager.MostAttempts; attempt++) await MakeAsync();
 

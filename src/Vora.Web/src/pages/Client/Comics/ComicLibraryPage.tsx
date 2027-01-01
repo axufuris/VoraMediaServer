@@ -21,14 +21,16 @@ import { topicParams } from '../../../components/Comics/comicPaths';
 import { useComicChanges } from '../../../components/Comics/useComicChanges';
 import { useOpenedMenu } from '../../../components/Comics/useOpenedMenu';
 import { useCardsInSteps } from '../../../hooks/useCardsInSteps';
+import { LibraryReadingForYou } from '../../../components/Media/ReadingForYou';
 import { useFavorites } from '../../../hooks/useFavorites';
+import { useFeatureFlags } from '../../../hooks/useFeatureFlags';
 import { errorDetail } from '../../../utils/apiError';
 import { issueCount, seriesCount } from '../../../utils/comicLabels';
 import { LIBRARY_TYPE_LABELS } from '../../../utils/libraryTypes';
 import { StorageKeys } from '../../../utils/storageKeys';
 
 type TileTab = 'arcs' | 'characters' | 'publishers' | 'creators';
-type ComicTab = 'series' | 'favorites' | TileTab;
+type ComicTab = 'series' | 'favorites' | 'for-you' | TileTab;
 
 const TABS: readonly { key: ComicTab; label: string }[] = [
     { key: 'series', label: 'Series' },
@@ -37,6 +39,7 @@ const TABS: readonly { key: ComicTab; label: string }[] = [
     { key: 'publishers', label: 'Publishers' },
     { key: 'creators', label: 'Creators' },
     { key: 'favorites', label: 'Favorites' },
+    { key: 'for-you', label: 'For You' },
 ];
 
 const SORTS: readonly { value: ComicSeriesSort; label: string }[] = [
@@ -82,7 +85,8 @@ async function loadTiles(tab: TileTab, libraryId: string, serverId?: string): Pr
 export default function ComicLibraryPage({ library, serverId }: { library: MediaLibrary; serverId?: string }) {
     const navigate = useNavigate();
     const { favorites } = useFavorites(serverId);
-    const tabs = TABS.filter(tab => tab.key !== 'favorites' || favorites);
+    const flags = useFeatureFlags();
+    const tabs = TABS.filter(tab => (tab.key !== 'favorites' || favorites) && (tab.key !== 'for-you' || flags.forYou));
     const [params, setParams] = useSearchParams();
     const tabKey = `vora_library_tab_${library.id}`;
     const viewKey = `vora_library_filter_${library.id}`;
@@ -128,7 +132,7 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
     }, [library.id, serverId, version]);
 
     useEffect(() => {
-        if (tab === 'favorites') return;
+        if (tab === 'favorites' || tab === 'for-you') return;
         let current = true;
         const load = async (): Promise<Shown> => {
             if (arcId) return { kind: 'issues', issues: await comicService.getAllIssues({ topicId: arcId }, serverId) };
@@ -190,7 +194,13 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
                 />
             </div>
 
-            <div className="px-8 pt-6 max-md:px-4">
+            {tab === 'for-you' && (
+                <div className="space-y-10 pt-8">
+                    <LibraryReadingForYou libraryId={library.id} howToStart="Read or favorite a few comics" serverId={serverId} version={version} onChanged={reload} />
+                </div>
+            )}
+
+            <div className={tab === 'for-you' ? 'hidden' : 'px-8 pt-6 max-md:px-4'}>
                 {isAdmin && <UnreadableFiles libraryId={library.id} serverId={serverId} version={version} />}
                 {narrowed && (
                     <div className="mb-4 flex flex-wrap items-center gap-3">

@@ -43,6 +43,21 @@ Expand-ZipEntries -Zip $whisperZip -Destination (Join-Path $tools 'whisper') -St
 New-Item -ItemType Directory -Force -Path (Join-Path $licenses 'whisper.cpp') | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'notices\whisper.cpp-LICENSE.txt') -Destination (Join-Path $licenses 'whisper.cpp\LICENSE.txt')
 
+$espeakMsi = Get-VerifiedDownload 'espeak-ng' $deps.espeak $Downloads
+$espeakFiles = Join-Path $work 'espeak'
+Expand-Msi -Msi $espeakMsi -Destination $espeakFiles
+$espeakFrom = Join-Path $espeakFiles 'eSpeak NG'
+$espeakTo = Join-Path $tools 'espeak-ng'
+$espeakEnglish = 'espeak-ng-data\lang\gmw'
+New-Item -ItemType Directory -Force -Path (Join-Path $espeakTo $espeakEnglish), (Join-Path $licenses 'espeak-ng') | Out-Null
+foreach ($file in @('espeak-ng.exe', 'libespeak-ng.dll')) { Copy-Item -LiteralPath (Join-Path $espeakFrom $file) -Destination $espeakTo }
+foreach ($file in @('en_dict', 'intonations', 'phondata', 'phonindex', 'phontab')) {
+    Copy-Item -LiteralPath (Join-Path $espeakFrom "espeak-ng-data\$file") -Destination (Join-Path $espeakTo 'espeak-ng-data')
+}
+Get-ChildItem -LiteralPath (Join-Path $espeakFrom $espeakEnglish) -File | Where-Object { $_.Name -eq 'en' -or $_.Name -like 'en-*' } |
+    Copy-Item -Destination (Join-Path $espeakTo $espeakEnglish)
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'notices\espeak-ng-COPYING.txt') -Destination (Join-Path $licenses 'espeak-ng\COPYING.txt')
+
 $comskipZip = Get-VerifiedDownload 'comskip' $deps.comskip $Downloads
 Expand-ZipEntries -Zip $comskipZip -Destination $tools -Keep { param($name) $name -eq 'comskip.exe' }
 Expand-ZipEntries -Zip $comskipZip -Destination (Join-Path $licenses 'comskip') -Keep { param($name) $name -eq 'readme.txt' }

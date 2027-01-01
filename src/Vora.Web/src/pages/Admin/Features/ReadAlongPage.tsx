@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { readAlongService, type ReadAlongOverview, type ReadAlongProblem, type SpeechModel } from '../../../api/Books/readAlongService';
+import ModelPackCards from '../../../components/Admin/Features/ModelPackCards';
 import HealthBadge from '../../../components/Admin/Primitives/HealthBadge';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import StatCard from '../../../components/Admin/Primitives/StatCard';
@@ -71,7 +72,7 @@ export default function ReadAlongPage() {
 
     return (
         <div data-vora-page="">
-            <PageHeader title="Read-Along" description="Follow the words in an e-book while its audiobook plays, and switch between reading and listening without losing your place." />
+            <PageHeader title="Read-Along" description="Follow the words in an e-book while its audiobook plays, and switch between reading and listening without losing your place. Comics can be read aloud too." />
             <div className="space-y-6 px-8 pb-10 pt-6 max-md:px-4">
                 {failure && <p role="alert" className="text-sm text-[var(--vora-danger-text)]">{failure}</p>}
                 {overview && (
@@ -129,6 +130,8 @@ export default function ReadAlongPage() {
                                 </ul>
                             </details>
                         </section>
+
+                        <ModelPackCards serverId={serverId} />
 
                         {overview.problems.length > 0 && (
                             <section className="vora-card p-5">

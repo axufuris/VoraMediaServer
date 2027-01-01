@@ -15,6 +15,9 @@ const favorites = vi.hoisted(() => ({ getFavorites: vi.fn(), addFavorite: vi.fn(
 
 vi.mock('../../../api/Favorites/favoriteService', () => ({ favoriteService: favorites }));
 vi.mock('../../../api/Comics/comicService', () => ({ comicService: mocks }));
+const getLibraryReading = vi.hoisted(() => vi.fn());
+vi.mock('../../../api/Discovery/recommendationService', () => ({ recommendationService: { getLibraryReading } }));
+vi.mock('../../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ forYou: true }) }));
 vi.mock('../../../hooks/useSignalREvent', () => ({ useSignalREvent: () => undefined }));
 
 const Reader = () => <p>Reading {useParams().id}</p>;
@@ -103,6 +106,17 @@ describe('ComicLibraryPage', () => {
         expect(screen.getByText('#1')).toBeInTheDocument();
         expect(screen.getByText('Cy Example')).toBeInTheDocument();
         expect(mocks.getAllIssues).toHaveBeenCalledWith({ libraryId: 'lib-1', favorite: true }, undefined);
+    });
+
+    it('suggests series under For You', async () => {
+        getLibraryReading.mockResolvedValue([
+            { title: 'Because you read Tin Orchard', type: 'ComicSeries', weight: 0, isAi: false, entries: [{ kind: 'ComicSeries', id: 's1', title: 'Harbor Watch', comicSeries: madeUpSeries() }] },
+        ]);
+        show('?tab=for-you');
+
+        expect(await screen.findByText('Because you read Tin Orchard')).toBeInTheDocument();
+        expect(screen.getByText('Harbor Watch')).toBeInTheDocument();
+        expect(getLibraryReading).toHaveBeenCalledWith('lib-1', undefined);
     });
 
     it('offers only what would change something', async () => {

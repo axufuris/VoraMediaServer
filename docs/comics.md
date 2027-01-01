@@ -68,7 +68,8 @@ Comic read-along speaks the lettering. A page carries a `textUrl`, signed like `
 - `OnnxComicLetterReader` finds the lines of lettering and reads them with two PaddleOCR models (PP-OCRv6 small, Apache-2.0, about 50 languages) on the processor, 1 to 3 seconds a page.
 - `ComicTextLayout.Group` joins lines into balloons: lines of about the same size, next to each other, with no outline between them (`BalloonShape`). A coloured or squared box is a caption, and large letters outside a balloon are a sound. `InOrder` sorts them panel by panel.
 - `ComicTexts` reads a page when it is first asked for and keeps the result in `ComicPageCache`. **Change its `Note` when the reading or the grouping changes.** A long strip is read in overlapping parts.
-- `ComicTextModelFolder` looks for `finder.onnx`, `reader.onnx` and `letters.yml` (the reader's `inference.yml`) in `<data>/models/comic-text`.
+- `ComicTextModelFolder` names the three files (31 MB) in `<data>/models/comic-text`. An admin downloads them on the Read-Along page, see [read-along.md](read-along.md#files-an-admin-downloads).
+- Reading aloud follows the account's read-along permission: without it there is no `textUrl`, and a page address made without it doesn't open the text.
 - Known limits: tight hand lettering can run two words together, and two balloons that touch can become one.
 
 ## The place

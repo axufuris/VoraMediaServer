@@ -49,6 +49,7 @@ export const SOURCE_OPTIONS: (Option<SmartListSource> & { description: string })
     { value: 'NextInSeries', label: 'Next in series', description: 'The next book or issue in every series a profile has finished one of.' },
     { value: 'FavoriteReading', label: 'Favorite books & comics', description: 'The books, audiobooks and comics each profile marked as favorites.' },
     { value: 'NewFromFavorites', label: 'New from favorites', description: "New titles by each profile's favorite people and in its favorite series." },
+    { value: 'ReadingForYou', label: 'For You in books & comics', description: 'Unread titles picked for each profile from what it has read, rated and favorited.' },
 ];
 
 export const SORT_OPTIONS: Record<SmartListSource, Option<SmartListSortBy>[]> = {
@@ -102,6 +103,7 @@ export const SORT_OPTIONS: Record<SmartListSource, Option<SmartListSortBy>[]> = 
         { value: 'DateAddedDesc', label: 'Recently added' },
         { value: 'ReleaseDateDesc', label: 'Newest published first' },
     ],
+    ReadingForYou: [{ value: 'DateAddedDesc', label: 'Best match first' }],
 };
 
 export const MEDIA_TYPES: Option<string>[] = [
@@ -119,7 +121,7 @@ export const READING_TYPES: Option<string>[] = [
     { value: 'ComicIssue', label: 'Comic issues' },
 ];
 
-const READING_SOURCES: SmartListSource[] = ['Reading', 'NextInSeries', 'FavoriteReading', 'NewFromFavorites'];
+const READING_SOURCES: SmartListSource[] = ['Reading', 'NextInSeries', 'FavoriteReading', 'NewFromFavorites', 'ReadingForYou'];
 
 export const readsBooks = (source: SmartListSource): boolean => READING_SOURCES.includes(source);
 
@@ -231,7 +233,8 @@ function rulesFor(form: SmartListForm): SmartListRulesDto {
         case 'Reading':
         case 'NextInSeries':
         case 'FavoriteReading':
-        case 'NewFromFavorites': {
+        case 'NewFromFavorites':
+        case 'ReadingForYou': {
             const rules: SmartListRulesDto = {};
             if (form.mediaTypes.length > 0) rules.mediaTypes = form.mediaTypes;
             if (form.source === 'Reading' && form.decade) rules.decade = Number.parseInt(form.decade, 10);
