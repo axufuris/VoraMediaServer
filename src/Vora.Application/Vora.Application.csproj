@@ -8,12 +8,15 @@
 
   <ItemGroup>
     <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
+    <PackageReference Include="bblanchon.PDFium.Linux" Version="162.0.8244" ExcludeAssets="all" GeneratePathProperty="true" />
+    <PackageReference Include="bblanchon.PDFium.Win32" Version="162.0.8244" ExcludeAssets="all" GeneratePathProperty="true" />
     <PackageReference Include="Microsoft.Extensions.Caching.Abstractions" Version="10.0.8" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.8" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.8" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.8" />
     <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.8" />
     <PackageReference Include="Open.Nat.V2" Version="3.2.1" />
+    <PackageReference Include="SharpCompress" Version="1.0.0" />
     <PackageReference Include="SixLabors.ImageSharp" Version="4.1.2" />
     <PackageReference Include="SixLabors.ImageSharp.Drawing" Version="3.1.2" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.18.0" />
@@ -23,6 +26,12 @@
     <ProjectReference Include="..\Vora.Domain\Vora.Domain.csproj" />
     <ProjectReference Include="..\Vora.Plugins\Vora.Plugins.csproj" />
     <ProjectReference Include="..\Vora.Transcoding\Vora.Transcoding.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="$(Pkgbblanchon_PDFium_Linux)\runtimes\linux-x64\native\libpdfium.so" Link="pdfium\linux-x64\libpdfium.so" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(Pkgbblanchon_PDFium_Linux)\runtimes\linux-arm64\native\libpdfium.so" Link="pdfium\linux-arm64\libpdfium.so" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(Pkgbblanchon_PDFium_Win32)\runtimes\win-x64\native\pdfium.dll" Link="pdfium\win-x64\pdfium.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>
