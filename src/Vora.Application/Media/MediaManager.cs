@@ -327,7 +327,13 @@ public class MediaManager : IMediaManager
             await DeleteMediaAsync(showId);
         }
 
-        return expiredIds.Count + emptySeasonIds.Count + emptyShowIds.Count;
+        var emptyComicSeriesIds = await _repository.GetEmptyTrashedComicSeriesIdsAsync();
+        foreach (var seriesId in emptyComicSeriesIds)
+        {
+            await DeleteMediaAsync(seriesId);
+        }
+
+        return expiredIds.Count + emptySeasonIds.Count + emptyShowIds.Count + emptyComicSeriesIds.Count;
     }
 
     public async Task TriggerTargetedScanAsync(Guid id, CancellationToken cancellationToken = default)

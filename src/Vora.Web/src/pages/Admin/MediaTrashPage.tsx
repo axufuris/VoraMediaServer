@@ -15,6 +15,8 @@ const TYPE_LABELS: Record<string, string> = {
     TvShow: 'Show',
     Season: 'Season',
     Episode: 'Episode',
+    Book: 'Book',
+    ComicIssue: 'Comic',
 };
 
 function seasonEpisodeLabel(item: TrashMediaItem): string | null {

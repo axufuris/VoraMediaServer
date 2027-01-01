@@ -46,7 +46,7 @@ public class LibraryPageQueryTests
 
         var sql = MediaRepository.TitlesInLibrary(db.MediaItems, Guid.NewGuid()).ToQueryString();
 
-        sql.Should().Contain("\"MediaType\" IN ('Movie', 'TvShow', 'Track', 'Book')");
+        sql.Should().Contain("\"MediaType\" IN ('Movie', 'TvShow', 'Track', 'Book', 'ComicSeries')");
         sql.Should().NotContain("<>");
         sql.Should().NotContain("NOT IN");
     }

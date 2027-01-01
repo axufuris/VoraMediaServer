@@ -410,6 +410,87 @@ namespace Vora.Infrastructure.Migrations
                     b.ToTable("CollectionThemeVerdicts");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicIssueTopic", b =>
+                {
+                    b.Property<Guid>("ComicIssueId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ComicTopicId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("Position")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)");
+
+                    b.HasKey("ComicIssueId", "ComicTopicId");
+
+                    b.HasIndex("ComicTopicId");
+
+                    b.ToTable("ComicIssueTopics");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ComicSeriesId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ComicVineId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Publisher")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<int?>("StartYear")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("VolumeNumber")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ComicSeriesId");
+
+                    b.ToTable("ComicRuns");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicTopic", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ImageUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("MatchKey")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Kind", "MatchKey")
+                        .IsUnique();
+
+                    b.ToTable("ComicTopics");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Discovery.DiscoveryRowConfig", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5818,11 +5899,15 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("character varying(32)");
 
                     b.Property<int?>("PageCount")
-                        .HasColumnType("integer");
+                        .ValueGeneratedOnUpdateSometimes()
+                        .HasColumnType("integer")
+                        .HasColumnName("PageCount");
 
                     b.Property<string>("Publisher")
+                        .ValueGeneratedOnUpdateSometimes()
                         .HasMaxLength(256)
-                        .HasColumnType("character varying(256)");
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("Publisher");
 
                     b.Property<Guid?>("SeriesId")
                         .HasColumnType("uuid");
@@ -5852,6 +5937,134 @@ namespace Vora.Infrastructure.Migrations
                     b.HasIndex("WorkId");
 
                     b.HasDiscriminator().HasValue("Book");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicIssue", b =>
+                {
+                    b.HasBaseType("Vora.Domain.Entities.Media.MediaItem");
+
+                    b.Property<Guid>("ComicRunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ComicSeriesId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ComicVineId")
+                        .ValueGeneratedOnUpdateSometimes()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("ComicVineId");
+
+                    b.Property<string>("Direction")
+                        .ValueGeneratedOnUpdateSometimes()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("ComicDirection");
+
+                    b.Property<bool>("IsCollected")
+                        .HasColumnType("boolean")
+                        .HasColumnName("IsCollectedEdition");
+
+                    b.Property<string>("IssueKey")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("ComicKind");
+
+                    b.Property<string>("Number")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("ComicNumber");
+
+                    b.Property<string>("NumberEnd")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("ComicNumberEnd");
+
+                    b.Property<int?>("PageCount")
+                        .ValueGeneratedOnUpdateSometimes()
+                        .HasColumnType("integer")
+                        .HasColumnName("PageCount");
+
+                    b.Property<string>("Publisher")
+                        .ValueGeneratedOnUpdateSometimes()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("Publisher");
+
+                    b.Property<int>("ReadingOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("ComicReadingOrder");
+
+                    b.Property<decimal>("SortNumber")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("ComicSortNumber");
+
+                    b.Property<string>("StoryTitle")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int?>("VolumeNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("ComicVolumeNumber");
+
+                    b.Property<int?>("VolumeNumberEnd")
+                        .HasColumnType("integer")
+                        .HasColumnName("ComicVolumeNumberEnd");
+
+                    b.Property<string>("Writers")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasIndex("ComicRunId", "IssueKey")
+                        .IsUnique();
+
+                    b.HasIndex("ComicSeriesId", "ReadingOrder");
+
+                    b.HasDiscriminator().HasValue("ComicIssue");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicSeries", b =>
+                {
+                    b.HasBaseType("Vora.Domain.Entities.Media.MediaItem");
+
+                    b.Property<string>("ComicVineId")
+                        .ValueGeneratedOnUpdateSometimes()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("ComicVineId");
+
+                    b.Property<string>("Direction")
+                        .ValueGeneratedOnUpdateSometimes()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("ComicDirection");
+
+                    b.Property<string>("Publisher")
+                        .ValueGeneratedOnUpdateSometimes()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("Publisher");
+
+                    b.Property<string>("SeriesKey")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int?>("StartYear")
+                        .HasColumnType("integer")
+                        .HasColumnName("ComicStartYear");
+
+                    b.HasIndex("LibraryId", "SeriesKey")
+                        .IsUnique();
+
+                    b.HasDiscriminator().HasValue("ComicSeries");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Media.Episode", b =>
@@ -6196,6 +6409,36 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("Collection");
 
                     b.Navigation("MediaItem");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicIssueTopic", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Comics.ComicIssue", "ComicIssue")
+                        .WithMany("Topics")
+                        .HasForeignKey("ComicIssueId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Vora.Domain.Entities.Comics.ComicTopic", "ComicTopic")
+                        .WithMany("Issues")
+                        .HasForeignKey("ComicTopicId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ComicIssue");
+
+                    b.Navigation("ComicTopic");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicRun", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Comics.ComicSeries", "ComicSeries")
+                        .WithMany("Runs")
+                        .HasForeignKey("ComicSeriesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ComicSeries");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Integrations.ApiKey", b =>
@@ -7020,6 +7263,25 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("Work");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicIssue", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Comics.ComicRun", "ComicRun")
+                        .WithMany("Issues")
+                        .HasForeignKey("ComicRunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Vora.Domain.Entities.Comics.ComicSeries", "ComicSeries")
+                        .WithMany("Issues")
+                        .HasForeignKey("ComicSeriesId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ComicRun");
+
+                    b.Navigation("ComicSeries");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Media.Episode", b =>
                 {
                     b.HasOne("Vora.Domain.Entities.Media.Season", "Season")
@@ -7065,6 +7327,16 @@ namespace Vora.Infrastructure.Migrations
             modelBuilder.Entity("Vora.Domain.Entities.Books.BookWork", b =>
                 {
                     b.Navigation("Editions");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicRun", b =>
+                {
+                    b.Navigation("Issues");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicTopic", b =>
+                {
+                    b.Navigation("Issues");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Iptv.IptvPlaylist", b =>
@@ -7162,6 +7434,18 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("AccessSchedules");
 
                     b.Navigation("DeviceSettings");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicIssue", b =>
+                {
+                    b.Navigation("Topics");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicSeries", b =>
+                {
+                    b.Navigation("Issues");
+
+                    b.Navigation("Runs");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Media.Season", b =>
