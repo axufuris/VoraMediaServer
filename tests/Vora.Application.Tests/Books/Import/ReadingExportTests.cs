@@ -10,6 +10,17 @@ public class ReadingExportTests
     public const string StoryGraphHeader = "Title,Authors,Contributors,ISBN/UID,Format,Read Status,Date Added,Last Date Read,Dates Read,Read Count,Star Rating,Review";
 
     [Fact]
+    public void A_Calibre_catalogue_gives_ratings_and_what_its_read_column_marks()
+    {
+        var export = ReadingExport.Read("\uFEFFauthor_sort,authors,isbn,rating,title,title_sort,uuid,#read\n\"Example, Ada\",\"Ada Example & Bo Sample\",\"9780306406157\",\"4.5\",\"Salt\",\"Salt\",\"made-up\",\"True\"\n\"\",\"Ada Example\",\"\",\"\",\"Stone\",\"Stone\",\"made-up-2\",\"\"\n")!;
+
+        export.Source.Should().Be(ReadingExportSource.Calibre);
+        export.Books[0].Should().BeEquivalentTo(new { Title = "Salt", Isbn = "9780306406157", Shelf = ExportedShelf.Read, Rating = 9m });
+        export.Books[0].Authors.Should().Equal("Ada Example", "Bo Sample");
+        export.Books[1].Should().BeEquivalentTo(new { Shelf = ExportedShelf.Other, Rating = (decimal?)null });
+    }
+
+    [Fact]
     public void A_goodreads_row_is_read()
     {
         var export = ReadingExport.Read(GoodreadsHeader + "\r\n"

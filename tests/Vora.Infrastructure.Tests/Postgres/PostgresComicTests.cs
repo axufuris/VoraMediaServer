@@ -7,6 +7,7 @@ using NSubstitute;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Vora.Application.Analysis;
+using Vora.Application.Books.Import;
 using Vora.Application.Books.Details;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Comics;
@@ -157,6 +158,41 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
 
     private static WatchlistRequest Run(string title, int? year, string id = "1", string provider = "kapowarr_requester") =>
         new() { Type = "Comic", ExternalId = id, ProviderId = provider, Title = title, Year = year };
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Another_servers_history_finds_issues_by_file_and_by_number_once()
+    {
+        await SeedAsync();
+        var file = AddIssue(1);
+        AddIssue(2);
+        await ScanAsync();
+        var issues = await IssuesAsync();
+        await WantAsync(issues[0].Id);
+        var history = new ReadingHistory([
+            new ReadTitle { Kind = ReadTitleKind.Comic, Title = "Renamed", Path = "/elsewhere/" + Path.GetFileName(file), Size = new FileInfo(file).Length, IsFinished = true, FinishedAt = new DateTime(2024, 1, 5, 9, 0, 0, DateTimeKind.Utc) },
+            new ReadTitle { Kind = ReadTitleKind.Comic, Title = "Two", Series = "Harbor Watch (2016)", Number = "2", PageIndex = 1, Progress = 0.5, LastReadAt = new DateTime(2024, 1, 6, 9, 0, 0, DateTimeKind.Utc) }]);
+
+        var mine = new MediaAccessFilter { HasAllLibraryAccess = false, AllowedLibraryIds = [_libraryId] };
+        var hidden = await ImportAsync(history, new MediaAccessFilter { HasAllLibraryAccess = false });
+        var first = await ImportAsync(history, mine);
+        var second = await ImportAsync(history, mine);
+
+        hidden.InLibrary.Should().Be(0);
+        first.Should().BeEquivalentTo(new { Comics = 2, InLibrary = 2, NewlyRead = 1, DatesAdded = 1, Started = 1, PlacesAdded = 1 });
+        second.Should().BeEquivalentTo(new { NewlyRead = 0, AlreadyRead = 1, DatesAdded = 0, Started = 0 });
+        (await WantedAsync()).Should().BeEmpty("the series was started");
+        await using var db = database.NewContext();
+        var states = await db.UserReadingStates.Where(state => state.ProfileId == _profileId).ToDictionaryAsync(state => state.MediaItemId, Token);
+        states[issues[0].Id].IsFinished.Should().BeTrue();
+        states[issues[1].Id].Should().BeEquivalentTo(new { PageIndex = (int?)1, Progress = 0.5 });
+    }
+
+    private async Task<ReadingImportVM> ImportAsync(ReadingHistory history, MediaAccessFilter access)
+    {
+        await using var db = database.NewContext();
+        return await new ReadingImportManager(new ReadingImportRepository(db), Substitute.For<Application.Books.Reading.IEbookPlaces>(), Watchlist(db), _notifier, NullLogger<ReadingImportManager>.Instance)
+            .RunAsync(_profileId, "Made-up server", history, false, true, access, Token);
+    }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task A_wanted_series_is_on_the_list_until_an_issue_of_it_is_started_or_read()
