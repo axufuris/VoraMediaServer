@@ -22,14 +22,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
         if (query.SeriesId is { } seriesId) shelf = shelf.Where(b => b.SeriesId == seriesId);
 
         var books = OnePerWork(shelf);
-        foreach (var word in (query.Search ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var pattern = $"%{word.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
-            books = books.Where(b => EF.Functions.ILike(b.Title, pattern)
-                || (b.Authors != null && EF.Functions.ILike(b.Authors, pattern))
-                || (b.Narrators != null && EF.Functions.ILike(b.Narrators, pattern))
-                || (b.Series != null && EF.Functions.ILike(b.Series.Name, pattern)));
-        }
+        books = Matching(books, query.Search);
 
         var states = context.UserReadingStates.Where(s => s.ProfileId == profileId);
         books = query.Status switch
@@ -49,6 +42,48 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
                 .Select(ListItem(profileId))
                 .ToListAsync(cancellationToken)
         };
+    }
+
+    public async Task<List<BookListItemVM>> SearchAsync(string text, BookFormat format, Guid? profileId, MediaAccessFilter access, int limit, CancellationToken cancellationToken = default)
+    {
+        var shelf = OfFormat(Openable(access), format);
+        var isbn = BookIdentifiers.Isbn13(text);
+        var asin = BookIdentifiers.Asin(text);
+        if (isbn != null || asin != null)
+        {
+            var numbered = await shelf
+                .Where(b => (isbn != null && b.Isbn == isbn) || (asin != null && b.Asin == asin))
+                .OrderBy(b => b.SortTitle ?? b.Title)
+                .ThenBy(b => b.Id)
+                .Take(limit)
+                .Select(ListItem(profileId))
+                .ToListAsync(cancellationToken);
+            if (numbered.Count > 0) return numbered;
+        }
+
+        var start = LikePattern.StartingWith(text.Trim());
+        var phrase = LikePattern.Containing(text.Trim());
+        return await Matching(OnePerWork(shelf), text)
+            .OrderBy(b => EF.Functions.ILike(b.Title, start) ? 0 : EF.Functions.ILike(b.Title, phrase) ? 1 : 2)
+            .ThenBy(b => b.Series == null ? null : b.Series.Name)
+            .ThenBy(b => b.SeriesPosition)
+            .ThenBy(b => b.SortTitle ?? b.Title)
+            .ThenBy(b => b.Id)
+            .Take(limit)
+            .Select(ListItem(profileId))
+            .ToListAsync(cancellationToken);
+    }
+
+    private static IQueryable<Book> Matching(IQueryable<Book> books, string? text)
+    {
+        foreach (var pattern in LikePattern.Words(text))
+        {
+            books = books.Where(b => EF.Functions.ILike(b.Title, pattern)
+                || (b.Authors != null && EF.Functions.ILike(b.Authors, pattern))
+                || (b.Narrators != null && EF.Functions.ILike(b.Narrators, pattern))
+                || (b.Series != null && EF.Functions.ILike(b.Series.Name, pattern)));
+        }
+        return books;
     }
 
     public async Task<BookDetailsVM?> GetDetailsAsync(Guid bookId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)

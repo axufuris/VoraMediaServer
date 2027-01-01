@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { MemoryRouter } from 'react-router-dom';
 import SearchBar from './SearchBar';
-import type { AggregatedGlobalSearchResponse, TaggedLiveTvSearchResult } from '../../api/Discovery/searchService';
+import type { AggregatedGlobalSearchResponse, TaggedBookSearchResult, TaggedLiveTvSearchResult } from '../../api/Discovery/searchService';
 import type { DiscoveryItem } from '../../api/Discovery/discoveryService';
 
 const mocks = vi.hoisted(() => ({
@@ -30,8 +30,16 @@ const library = (...titles: string[]): AggregatedGlobalSearchResponse => ({
     collections: [],
     music: [],
     liveTv: [],
+    books: [],
+    audiobooks: [],
+    comics: [],
+    bookPeople: [],
     failedServerIds: [],
     serverCount: 1,
+});
+
+const book = (overrides: Partial<TaggedBookSearchResult>): TaggedBookSearchResult => ({
+    id: 'b1', libraryId: 'l1', format: 'EBook', title: 'Salt Road', authors: 'Ada Salt', lengthSeconds: 7200, editions: 1, positionSeconds: 0, progress: 0, isFinished: false, addedAt: '2026-12-01T00:00:00Z', serverId: 's1', serverName: 'Home', ...overrides,
 });
 
 const PROGRAM = { id: 'prog1', channelId: 'sky.sports', title: 'Live Premier League', description: 'Arsenal v Chelsea', startTime: '2026-12-19T17:30:00Z', endTime: '2026-12-19T19:30:00Z', contentRating: 'NR' };
@@ -194,5 +202,28 @@ describe('SearchBar', () => {
 
         expect(screen.queryByText('Black Mirror')).toBeNull();
         expect(screen.getByText('Blade Runner 2099')).toBeInTheDocument();
+    });
+});
+
+describe('SearchBar books', () => {
+    it('lists books and audiobooks, then the people who made them', async () => {
+        mocks.discoverySearch.mockResolvedValue([]);
+        mocks.searchAllServers.mockResolvedValue({
+            ...library(),
+            books: [book({ id: 'e1', format: 'EBook', title: 'Salt Road' })],
+            audiobooks: [book({ id: 'a1', format: 'Audiobook', title: 'Salt Road Home' })],
+            comics: [{ id: 'c1', kind: 'Series', seriesId: 'c1', title: 'Salt Harbor', year: 2016, issues: 12, unread: 3, progress: 0, isFinished: false, serverId: 's1', serverName: 'Home' }],
+            bookPeople: [{ id: 'p1', name: 'Ada Salt', roles: ['Author', 'Narrator'], libraryId: 'l1', libraryType: 'EBook', titles: 2, serverId: 'home', serverName: 'Home' }],
+        });
+        renderBar();
+
+        type('salt');
+
+        expect(await screen.findByText('Salt Road', undefined, SETTLE)).toBeInTheDocument();
+        expect(screen.getByText('Book • Ada Salt')).toBeInTheDocument();
+        expect(screen.getByText('Audiobook • Ada Salt')).toBeInTheDocument();
+        expect(screen.getByText('Comic series')).toBeInTheDocument();
+        expect(screen.getByText('Author, Narrator')).toBeInTheDocument();
+        expect(screen.getByText('View more results')).toBeInTheDocument();
     });
 });
