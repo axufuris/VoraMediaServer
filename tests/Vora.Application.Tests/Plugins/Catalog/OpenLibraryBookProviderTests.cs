@@ -67,6 +67,20 @@ public sealed class OpenLibraryBookProviderTests
     }
 
     [Fact]
+    public async Task An_isbn_of_another_book_by_the_same_author_gives_way_to_the_title_and_is_kept_when_the_title_finds_nothing()
+    {
+        _host.Answer("/isbn/", """{"key":"/books/OL9M","title":"Typee","works":[{"key":"/works/OL9W"}]}""")
+            .Answer("/works/OL9W.json", """{"key":"/works/OL9W","title":"Typee"}""")
+            .Answer("OL9W&limit", """{"docs":[{"key":"/works/OL9W","title":"Typee","author_name":["Herman Melville"]}]}""");
+        var query = new BookQuery { Isbn = "9780142437247", Title = "Moby Dick", Author = "Herman Melville" };
+
+        (await _provider.FindBookAsync(query, Token)).Value!.ProviderId.Should().Be("OL102749W");
+
+        _host.Answer("title=", """{"docs":[]}""");
+        (await _provider.FindBookAsync(query, Token)).Value!.ProviderId.Should().Be("OL9W");
+    }
+
+    [Fact]
     public async Task A_title_and_author_take_two_requests()
     {
         var answer = await _provider.FindBookAsync(new BookQuery { Title = "Moby Dick", Author = "Herman Melville" }, Token);

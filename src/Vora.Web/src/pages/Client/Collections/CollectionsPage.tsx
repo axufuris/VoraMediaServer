@@ -6,6 +6,7 @@ import CreateCollectionModal from '../../../components/Collections/CreateCollect
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import MediaGrid from '../../../components/Client/Primitives/MediaGrid';
 import { StorageKeys } from '../../../utils/storageKeys';
+import { useSignalREvent } from '../../../hooks/useSignalREvent';
 import LibraryCollectionGrid from '../../../components/Collections/LibraryCollectionGrid';
 import { withHiddenByAdmin } from '../../../components/Collections/hiddenByAdmin';
 import { inSidebarOrder, isLibraryUnpinned, useSidebarItems } from '../../../layouts/sidebarItems';
@@ -29,12 +30,15 @@ export default function CollectionsPage() {
 
     const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
 
-    useEffect(() => {
+    const loadLibraries = useCallback(() => {
         libraryService.getLibraries(serverId).then(setLibraries).catch(error => {
             console.error(error);
-            setLibraries([]);
+            setLibraries(current => current ?? []);
         });
     }, [serverId]);
+
+    useEffect(loadLibraries, [loadLibraries]);
+    useSignalREvent('LibrariesChanged', loadLibraries);
 
     // A library the profile unpinned from the sidebar gets no tab here either,
     // and its collections aren't fetched, even from an old ?tab= link. Music

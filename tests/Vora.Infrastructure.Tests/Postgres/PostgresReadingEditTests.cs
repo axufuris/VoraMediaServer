@@ -254,7 +254,7 @@ public sealed class PostgresReadingEditTests(PostgresDatabase database) : IClass
     {
         await SeedAsync();
         var first = await ScanBookAsync("One", Author, "The Lights " + _tag, 1);
-        var second = await ScanBookAsync("Two", PenName, "The Lights " + _tag, 2);
+        var second = await ScanBookAsync("Two", PenName, "The Lamps " + _tag, 2);
         var (kept, merged) = (PersonId(await BookAsync(first)), PersonId(await BookAsync(second)));
         Assert.NotEqual((await BookAsync(first)).SeriesId, (await BookAsync(second)).SeriesId);
         await AddAsync(new ProfileFavorite { ProfileId = _profileId, ActorId = merged });
@@ -262,15 +262,15 @@ public sealed class PostgresReadingEditTests(PostgresDatabase database) : IClass
         Assert.Equal(NameChange.InUse, await ManageAsync(m => m.AddNameAsync(kept, PenName, Token)));
         Assert.Equal(NameChange.InUse, await ManageAsync(m => m.RenameAsync(NamedKind.Person, kept, PenName, Token)));
         Assert.Equal(NameChange.Done, await ManageAsync(m => m.MergeAsync(NamedKind.Person, kept, merged, Token)));
-        await ScanBookAsync("Two", PenName, "The Lights " + _tag, 2);
+        await ScanBookAsync("Two", PenName, "The Lamps " + _tag, 2);
         var third = await ScanBookAsync("Three", PenName, "The Lights " + _tag, 3);
 
         foreach (var id in new[] { second, third })
         {
             var book = await BookAsync(id);
             Assert.Equal((kept, Author), (PersonId(book), book.Authors));
-            Assert.Equal((await BookAsync(first)).SeriesId, book.SeriesId);
         }
+        Assert.Equal((await BookAsync(first)).SeriesId, (await BookAsync(third)).SeriesId);
         await using var db = database.NewContext();
         Assert.False(await db.Actors.AnyAsync(a => a.Id == merged, Token));
         Assert.Equal(1, await db.ProfileFavorites.CountAsync(f => f.ActorId == kept, Token));

@@ -98,6 +98,46 @@ public class LibraryManagerTests
     }
 
     [Fact]
+    public async Task Everybody_is_told_once_a_library_was_created()
+    {
+        await _manager.CreateLibraryAsync(new CreateLibraryRequest { Name = "Movies", Type = LibraryType.Movie, FolderPaths = new List<string>() });
+
+        Received.InOrder(() =>
+        {
+            _repo.CreateLibraryAsync(Arg.Any<Domain.Entities.Library.MediaLibrary>());
+            _notifier.NotifyLibrariesChangedAsync();
+        });
+    }
+
+    [Theory]
+    [InlineData("Films", 1)]
+    [InlineData("Movies", 0)]
+    public async Task Saving_a_library_tells_everybody_only_when_it_was_renamed(string name, int times)
+    {
+        var library = new Domain.Entities.Library.MediaLibrary { Id = Guid.NewGuid(), Name = "Movies", Type = LibraryType.Movie, FolderPaths = new List<string>() };
+        _repo.GetForUpdateAsync(library.Id).Returns(library);
+
+        await _manager.UpdateLibraryAsync(library.Id, new UpdateLibraryRequest { Name = name, FolderPaths = new List<string>() });
+
+        await _notifier.Received(times).NotifyLibrariesChangedAsync();
+    }
+
+    [Fact]
+    public async Task Everybody_is_told_once_a_library_is_gone()
+    {
+        WireThumbnailManager();
+        var libraryId = Guid.NewGuid();
+
+        await _manager.DeleteLibraryAsync(libraryId, TestContext.Current.CancellationToken);
+
+        Received.InOrder(() =>
+        {
+            _repo.DeleteLibraryAsync(libraryId, TestContext.Current.CancellationToken);
+            _notifier.NotifyLibrariesChangedAsync();
+        });
+    }
+
+    [Fact]
     public async Task CreateLibraryAsync_queues_initial_scan_when_folder_paths_present()
     {
         var libraryId = Guid.NewGuid();

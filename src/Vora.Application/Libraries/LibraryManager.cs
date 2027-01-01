@@ -110,6 +110,7 @@ public class LibraryManager : ILibraryManager
 
         var id = await _repository.CreateLibraryAsync(library);
         _cache.Remove(OnlineMarkerManager.PlaybackLibrariesCacheKey);
+        await _notifier.NotifyLibrariesChangedAsync();
 
         if (request.EnableRealTimeWatching)
         {
@@ -267,6 +268,7 @@ public class LibraryManager : ILibraryManager
         bool introWasOn = library.EnableIntroDetection;
         bool creditsWereOn = library.EnableCreditsDetection;
 
+        bool renamed = library.Name != request.Name;
         library.Name = request.Name;
         library.FolderPaths = newPaths;
         var leftOutBefore = library.ExcludeFilters.Where(LibraryFileFilter.IsFolderPath).ToList();
@@ -310,6 +312,7 @@ public class LibraryManager : ILibraryManager
 
         await _repository.UpdateLibraryAsync(library);
         _cache.Remove(OnlineMarkerManager.PlaybackLibrariesCacheKey);
+        if (renamed) await _notifier.NotifyLibrariesChangedAsync();
 
         if (LinkedVideoSettings.ExcludesAny(library.FindExtras, library.OnlyShowTrailers)
             && await _repository.RemoveUnwantedLinkedVideosAsync(library.Id) > 0)
@@ -395,6 +398,7 @@ public class LibraryManager : ILibraryManager
 
         cancellationToken.ThrowIfCancellationRequested();
         await _repository.DeleteLibraryAsync(id, cancellationToken);
+        await _notifier.NotifyLibrariesChangedAsync();
     }
 
     public async Task TriggerLibraryFolderAndFileScanAsync(Guid libraryId, CancellationToken cancellationToken = default)

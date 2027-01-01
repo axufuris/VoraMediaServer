@@ -95,6 +95,38 @@ public class BookDetailsManagerTests
     }
 
     [Fact]
+    public async Task One_failed_answer_skips_that_book_and_the_source_is_still_asked_about_the_others()
+    {
+        var shaky = Provider("shaky", LibraryKind.Audiobook);
+        shaky.FindBookAsync(Arg.Any<BookQuery>(), Arg.Any<CancellationToken>()).Returns(CatalogAnswer<BookMetadata>.Unavailable(CatalogProblem.Unreachable), CatalogAnswer<BookMetadata>.NotFound());
+        Due(Book(), Book(), Book());
+
+        await Manager().LookUpLibraryAsync(_library, null, new NullTaskProgressReporter(), Token);
+
+        await shaky.Received(3).FindBookAsync(Arg.Any<BookQuery>(), Arg.Any<CancellationToken>());
+        await _books.Received(2).SaveNotFoundAsync(Arg.Any<Guid>(), "shaky", Arg.Any<CancellationToken>());
+        _retries.Received(1).Wait(_library, Arg.Is<DateTime>(until => until > DateTime.UtcNow.AddMinutes(55)));
+    }
+
+    [Fact]
+    public async Task A_known_match_with_another_title_is_looked_up_again_and_kept_when_nothing_better_is_found()
+    {
+        var general = Provider("general", LibraryKind.Audiobook);
+        var wrong = new BookMetadata { ProviderId = "W1", Title = "Some Other Book" };
+        general.FindBookAsync(Arg.Is<BookQuery>(q => q.ProviderId == "W1"), Arg.Any<CancellationToken>()).Returns(CatalogAnswer<BookMetadata>.Found(wrong));
+        general.FindBookAsync(Arg.Is<BookQuery>(q => q.ProviderId == null), Arg.Any<CancellationToken>())
+            .Returns(CatalogAnswer<BookMetadata>.Found(wrong with { ProviderId = "W2", Title = "First Light" }), CatalogAnswer<BookMetadata>.NotFound());
+        var known = new KnownCatalogLink("general", "W1", null, [], DateTime.UtcNow.AddDays(-1));
+        Due(Book(new BookToLookUp { Id = Guid.NewGuid(), LibraryId = _library, Format = BookFormat.Audiobook, Title = "First Light", Links = [known] }));
+
+        await Manager().LookUpLibraryAsync(_library, DateTime.UtcNow, new NullTaskProgressReporter(), Token);
+        await Manager().LookUpLibraryAsync(_library, DateTime.UtcNow, new NullTaskProgressReporter(), Token);
+
+        await _books.Received(1).SaveFoundAsync(Arg.Any<Guid>(), "general", Arg.Is<FoundBook>(f => f.Book.ProviderId == "W2"), false, Arg.Any<CancellationToken>());
+        await _books.Received(1).SaveFoundAsync(Arg.Any<Guid>(), "general", Arg.Is<FoundBook>(f => f.Book.ProviderId == "W1"), false, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task A_cover_is_fetched_only_for_a_book_without_one()
     {
         Provider("audio", LibraryKind.Audiobook).FindBookAsync(Arg.Any<BookQuery>(), Arg.Any<CancellationToken>())

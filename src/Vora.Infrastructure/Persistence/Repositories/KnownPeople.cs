@@ -1,11 +1,13 @@
 using System.Linq.Expressions;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Vora.Application.Books;
 using Vora.Domain.Entities.Actors;
 using Vora.Domain.Entities.Media;
 
 namespace Vora.Infrastructure.Persistence.Repositories;
 
-internal static class KnownPeople
+internal static partial class KnownPeople
 {
     private const int LongestCredit = 1000;
 
@@ -19,31 +21,50 @@ internal static class KnownPeople
 
     public static async Task<Dictionary<string, Actor>> EnsureAsync(VoraDbContext context, IEnumerable<string> names, Expression<Func<MediaCastMember, bool>> sameKind, CancellationToken cancellationToken)
     {
-        var wanted = names.DistinctBy(KeyOf).ToDictionary(KeyOf);
+        var wanted = names.DistinctBy(KeyOf).ToDictionary(KeyOf, BookNames.PersonName);
         if (wanted.Count == 0) return [];
 
         var keys = wanted.Keys.ToList();
         var people = (await context.PersonNames.Where(n => keys.Contains(n.MatchKey)).Select(n => new { n.MatchKey, n.Actor }).ToListAsync(cancellationToken))
             .ToDictionary(n => n.MatchKey, n => n.Actor);
 
-        var patterns = wanted.Where(name => !people.ContainsKey(name.Key)).Select(name => LikePattern.Exactly(name.Value)).ToList();
+        var patterns = wanted.Where(name => !people.ContainsKey(name.Key)).SelectMany(name => Spellings(name.Key, name.Value)).Select(LikePattern.Exactly).Distinct().ToList();
         var rows = await context.Actors
             .Where(a => patterns.Any(pattern => EF.Functions.ILike(a.Name, pattern)))
             .Select(a => new { Person = a, IsSameKind = a.Roles.AsQueryable().Any(sameKind) })
             .ToListAsync(cancellationToken);
 
-        foreach (var matches in rows.GroupBy(r => KeyOf(r.Person.Name)).Select(g => g.ToList()))
+        var bySpelling = rows.ToLookup(r => KeyOf(BookNames.PersonName(r.Person.Name)));
+        var unknown = new List<(string Key, Actor Person)>();
+        foreach (var same in wanted.Where(name => !people.ContainsKey(name.Key)).GroupBy(name => KeyOf(name.Value)).ToList())
         {
-            var match = matches.Count == 1 ? matches[0] : matches.FirstOrDefault(m => m.IsSameKind);
-            if (match != null) people[KeyOf(match.Person.Name)] = match.Person;
+            var matches = bySpelling[same.Key].ToList();
+            var match = (matches.Count == 1 ? matches[0] : matches.Where(m => m.IsSameKind).MinBy(m => m.Person.Id))?.Person;
+            if (match != null)
+            {
+                foreach (var twin in matches.Where(m => m.Person != match && m.IsSameKind && IsOnlyAName(m.Person)).ToList()) await ReadingNames.MergeAsync(context, match, twin.Person, cancellationToken);
+                if (IsOnlyAName(match) && IsLowercase(match.Name) && same.Select(name => name.Value).FirstOrDefault(name => !IsLowercase(name)) is { } proper) await ReadingNames.RenameAsync(context, match, proper, cancellationToken);
+            }
+            foreach (var (key, name) in same)
+            {
+                if (match != null) people[key] = match;
+                else unknown.Add((key, unknown.Find(other => KeyOf(other.Person.Name) == KeyOf(name)).Person ?? new Actor { Name = name, IsCustom = true }));
+            }
         }
+        if (unknown.Count == 0) return people;
 
-        var added = wanted.Where(name => !people.ContainsKey(name.Key)).Select(name => new Actor { Name = name.Value, IsCustom = true }).ToList();
-        if (added.Count == 0) return people;
-
-        context.Actors.AddRange(added);
+        context.Actors.AddRange(unknown.Select(added => added.Person).Distinct());
         await context.SaveChangesAsync(cancellationToken);
-        foreach (var person in added) people[KeyOf(person.Name)] = person;
+        foreach (var (key, person) in unknown) people[key] = person;
         return people;
     }
+
+    private static IEnumerable<string> Spellings(string key, string name) => [key, name, SplitInitials().Replace(name, " ")];
+
+    private static bool IsOnlyAName(Actor person) => person is { IsCustom: true, TmdbId: 0, TvdbId: 0 };
+
+    private static bool IsLowercase(string name) => name == name.ToLowerInvariant() && name != name.ToUpperInvariant();
+
+    [GeneratedRegex(@"(?<=(?:^|[\s.])\p{L}\.)(?=\p{L}\.)")]
+    private static partial Regex SplitInitials();
 }

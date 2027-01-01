@@ -31,6 +31,50 @@ public class EbookPathNamesTests
         identity.SeriesPosition.Should().Be((decimal?)position);
     }
 
+    [Theory]
+    [InlineData("Ada Example/The Paper Lighthouse/A Example - [Harbour Lights] - The Paper Lighthouse.azw3", "Harbour Lights", null)]
+    [InlineData("Ada Example/The Paper Lighthouse/Ada Example - [Harbour Lights - Small Boats 01] - The Paper Lighthouse (epub).epub", "Small Boats", 1.0)]
+    public void Reads_a_series_without_a_number_and_a_series_inside_another(string path, string series, double? position)
+    {
+        var identity = Identify(path);
+
+        identity.Should().BeEquivalentTo(new { Title = "The Paper Lighthouse", Series = series, SeriesPosition = (decimal?)position });
+    }
+
+    [Theory]
+    [InlineData("The Paper Lighthouse (Harbour Lights 11)", 10.0)]
+    [InlineData("Harbour Lights #10: The Paper Lighthouse", 10.0)]
+    [InlineData("Harbour Lights 10 - The Paper Lighthouse", 10.0)]
+    [InlineData("A. Example - Harbour Lights 10", 10.0)]
+    public void A_title_that_carries_its_series_or_author_is_cleaned(string embedded, double position)
+    {
+        var identity = Identify(
+            "Ada Example/The Paper Lighthouse/A Example - [Harbour Lights 10] - The Paper Lighthouse (mobi).mobi",
+            details: BookMetadata.Empty with { Title = embedded, Creators = [new BookContributor("The Paper Lighthouse", null, [])] });
+
+        identity.Should().BeEquivalentTo(new { Title = "The Paper Lighthouse", Authors = new[] { "Ada Example" }, Series = "Harbour Lights", SeriesPosition = (decimal?)position });
+    }
+
+    [Theory]
+    [InlineData("Room 12 - A Mystery")]
+    [InlineData("Orbit 13")]
+    public void A_title_with_a_number_of_its_own_is_kept(string title) =>
+        Identify($"Ada Example/{title}/x1.epub", details: BookMetadata.Empty with { Title = title }).Title.Should().Be(title);
+
+    [Theory]
+    [InlineData("EDITORIAL REVIEW: A lamp goes out.", "A lamp goes out.")]
+    [InlineData("SUMMARY: A lamp goes out.", "A lamp goes out.")]
+    [InlineData("<h3>Product Description</h3><p>A lamp goes out.</p>", "A lamp goes out.")]
+    [InlineData("Summary justice comes to the coast.", "Summary justice comes to the coast.")]
+    public void A_label_before_a_description_is_left_out(string description, string shown) => BookText.Plain(description).Should().Be(shown);
+
+    [Theory]
+    [InlineData("A. B. Example", "A.B. Example")]
+    [InlineData("A.B. Example", "A.B. Example")]
+    [InlineData("Ada C. D. Example", "Ada C.D. Example")]
+    [InlineData("Ada C. Example", "Ada C. Example")]
+    public void Initials_are_written_one_way(string name, string written) => Vora.Application.Books.BookNames.PersonName(name).Should().Be(written);
+
     [Fact]
     public void A_folder_of_several_books_names_each_by_its_file()
     {
