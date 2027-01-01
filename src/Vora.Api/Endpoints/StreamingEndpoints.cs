@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Vora.Api.Extensions;
+using Vora.Api.Middleware;
 using Vora.Application.FileSystem;
 using Vora.Application.Settings;
 using Vora.Application.Streaming;
@@ -89,11 +90,13 @@ public static class StreamingEndpoints
             .RequireAuthorization();
         group.MapPut("/sessions/{sessionId:guid}/ping", PingSessionAsync)
             .WithName("PingStream")
+            .OpenOutsideHours()
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status404NotFound)
             .RequireAuthorization();
         group.MapDelete("/sessions/{sessionId:guid}", StopSessionAsync)
             .WithName("StopStream")
+            .OpenOutsideHours()
             .Produces(StatusCodes.Status204NoContent)
             .RequireAuthorization();
         group.MapGet("/bandwidth-sample", GetBandwidthSample)

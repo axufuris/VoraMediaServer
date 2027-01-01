@@ -37,6 +37,7 @@ public static class StartupTaskExtensions
         await CheckStorageFoldersAsync(services);
         await SeedPluginSettingsFromEnvironmentAsync(services);
         await KeepRetiredTemplatesAsync(services);
+        await DecideAllowedHoursNoticeAsync(services);
         await MoveLibrariesOffRetiredRatingsProvidersAsync(services);
         await RefreshSeasonRatingsAsync(services);
         await RemoveUnwantedLinkedVideosAsync(services);
@@ -47,6 +48,7 @@ public static class StartupTaskExtensions
         await RefreshVoraPosterAddressesAsync(services);
         await QueueScrubSheetSplitAsync(services);
         await QueueBooksToReadAgainAsync(services);
+        await QueueComicsToReadAgainAsync(services);
         await RemoveOnlineEndMarkersFromEpisodeRangesAsync(services);
         await PreloadIptvEpgCacheAsync(services);
     }
@@ -61,6 +63,19 @@ public static class StartupTaskExtensions
         catch (Exception ex)
         {
             scope.ServiceProvider.GetRequiredService<ILogger<Program>>().LogError(ex, "Could not keep the client templates that are no longer built in; it is tried again at the next start.");
+        }
+    }
+
+    private static async Task DecideAllowedHoursNoticeAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        try
+        {
+            await scope.ServiceProvider.GetRequiredService<Vora.Application.Users.AccessHours.IAllowedHoursNotice>().DecideAsync();
+        }
+        catch (Exception ex)
+        {
+            scope.ServiceProvider.GetRequiredService<ILogger<Program>>().LogWarning(ex, "Could not check whether profiles already have allowed hours; it is tried again at the next start.");
         }
     }
 
@@ -88,11 +103,30 @@ public static class StartupTaskExtensions
         {
             var tasks = scope.ServiceProvider.GetRequiredService<Vora.Application.Tasks.ITaskQueueManager>();
             var books = scope.ServiceProvider.GetRequiredService<Vora.Application.Books.Scanning.IBookScanRepository>();
-            foreach (var libraryId in await books.GetLibrariesReadBeforeAsync(Vora.Application.Books.Scanning.BookFileReading.FilesAreReadThisWaySince)) tasks.QueueScanLibrary(libraryId);
+            var rules = scope.ServiceProvider.GetRequiredService<Vora.Application.Books.Scanning.IReadingRulesHistory>();
+            var readThisWaySince = await rules.InUseSinceAsync(Vora.Application.Books.Scanning.ReadingRules.Books);
+            foreach (var libraryId in await books.GetLibrariesReadBeforeAsync(readThisWaySince)) tasks.QueueScanLibrary(libraryId);
         }
         catch (Exception ex)
         {
             scope.ServiceProvider.GetRequiredService<ILogger<Program>>().LogWarning(ex, "Could not check for books to read again; they are checked at the next start.");
+        }
+    }
+
+    private static async Task QueueComicsToReadAgainAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        try
+        {
+            var tasks = scope.ServiceProvider.GetRequiredService<Vora.Application.Tasks.ITaskQueueManager>();
+            var comics = scope.ServiceProvider.GetRequiredService<Vora.Application.Comics.Scanning.IComicScanRepository>();
+            var rules = scope.ServiceProvider.GetRequiredService<Vora.Application.Books.Scanning.IReadingRulesHistory>();
+            var readThisWaySince = await rules.InUseSinceAsync(Vora.Application.Books.Scanning.ReadingRules.Comics);
+            foreach (var libraryId in await comics.GetLibrariesReadBeforeAsync(readThisWaySince)) tasks.QueueScanLibrary(libraryId);
+        }
+        catch (Exception ex)
+        {
+            scope.ServiceProvider.GetRequiredService<ILogger<Program>>().LogWarning(ex, "Could not check for comics to read again; they are checked at the next start.");
         }
     }
 

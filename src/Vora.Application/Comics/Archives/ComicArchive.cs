@@ -22,11 +22,11 @@ internal abstract class ComicArchive : IDisposable
 
     public abstract void Dispose();
 
-    public static ComicArchive Open(string path, BookFileFormat format, ComicLimits limits) => format switch
+    public static ComicArchive Open(string path, BookFileFormat format, ComicLimits limits, bool inSmallPieces = false) => format switch
     {
-        BookFileFormat.ComicZip => new ZipComicArchive(path, limits),
-        BookFileFormat.ComicTar => new TarComicArchive(path, limits),
-        BookFileFormat.ComicRar or BookFileFormat.ComicSevenZip => new PackedComicArchive(path, format, limits),
+        BookFileFormat.ComicZip => new ZipComicArchive(OpenFile(path, inSmallPieces), limits),
+        BookFileFormat.ComicTar => new TarComicArchive(OpenFile(path, inSmallPieces), limits),
+        BookFileFormat.ComicRar or BookFileFormat.ComicSevenZip => new PackedComicArchive(OpenFile(path, inSmallPieces), format, limits),
         _ => throw new BookFileException(BookFileProblem.Unsupported, "The file isn't a comic archive.")
     };
 
@@ -43,6 +43,9 @@ internal abstract class ComicArchive : IDisposable
         return PageExtensions.Contains(Path.GetExtension(name))
             && !folders.Any(folder => folder.StartsWith('.') || folder.Equals("__MACOSX", StringComparison.OrdinalIgnoreCase));
     }
+
+    private static FileStream OpenFile(string path, bool inSmallPieces) =>
+        new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, inSmallPieces ? FileOptions.RandomAccess : FileOptions.None);
 
     protected static byte[] ReadAll(Stream source, string name, long maxBytes, CancellationToken cancellationToken)
     {

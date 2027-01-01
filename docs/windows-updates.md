@@ -6,7 +6,7 @@
 
 | Question | Answer |
 |---|---|
-| Default | **Notify, then one click.** An admin can turn on **Install updates automatically**, which installs in a window (03:00 to 05:00 in the server's time zone unless changed) when nothing is playing or recording. Off by default. |
+| Default | **Notify, then one click.** An admin can turn on **Install updates automatically**, which installs in a window (03:00 to 05:00 unless changed) when nothing is playing or recording. Off by default. |
 | Where it exists | Only an install made by our installer: `Vora:Install:Kind = WindowsInstaller` and a full `Vora:Install:UpdatesFolder` in the config file **and** `OperatingSystem.IsWindows()` (`ServerInstall.CanUpdate`). Anywhere else the endpoints return 404 and the web app never draws the card. |
 | What authenticates an update | A **detached signature** over a small manifest, checked against a public key built into the server, the worker and the update service. Not Authenticode. |
 | Who runs the installer | **`VoraUpdate`**, a separate on-demand service, after checking the signature itself. Never the server's own process. |
@@ -33,7 +33,7 @@ Code: `Vora.Application/Updates` (`ServerUpdateChecker`, `ServerUpdateRunner`, `
 
 ## Automatic mode
 
-Off by default. **Install updates automatically** on the update card turns it on, with the window it may install in: a start and an end time of day, 03:00 and 05:00 unless changed, read in the server's time zone (`ScheduleTimeZone` through `ScheduleClock`, like every other scheduled time). A window may cross midnight (23:00 to 01:00); one that starts and ends at the same time is refused.
+Off by default. **Install updates automatically** on the update card turns it on, with the window it may install in: a start and an end time of day, 03:00 and 05:00 unless changed, in the time zone of whoever set them, else the server's ([`schedules.md`](schedules.md)). A window may cross midnight (23:00 to 01:00); one that starts and ends at the same time is refused.
 
 - **Settings** are three `ServerSetting` columns, `AutomaticUpdatesEnabled` (false), `AutomaticUpdateWindowStart` (03:00) and `AutomaticUpdateWindowEnd` (05:00), so they are in the Server Settings backup section. They are saved with `PUT /api/system/update/automatic { enabled, windowStart, windowEnd }` (AdminOnly, `HH:mm`, 400 for a bad or empty window, 404 where updates do not exist) and come back on `GET /api/system/update` as `automatic`. The main settings form does not send them, so saving it never undoes the card.
 - **When it installs.** `AutomaticServerUpdateWorker` calls `AutomaticServerUpdater.TickAsync` 3 minutes after start and then every 5 minutes. It starts an install when all of these hold:

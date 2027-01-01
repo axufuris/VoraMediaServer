@@ -8,7 +8,7 @@
 
 - `year` left out is all time. `periods` is then one row per year, gaps included, and otherwise always twelve months.
 - `years` lists the years with something finished, newest first, whatever `year` was asked for.
-- `timeZone` is the viewer's own, so a book finished late on New Year's Eve stays in the old year. An unknown one falls back to the server's schedule time zone.
+- `timeZone` is the viewer's own, so a book finished late on New Year's Eve stays in the old year. An unknown one falls back to the server time zone.
 - `books`, `audiobooks`, `comics`, `audiobookSeconds` (the whole length of each finished audiobook), `pages` (e-books and comics whose page count is known).
 - `authors` and `genres` (books only) and `comicSeries`: the five with the most titles.
 - `titles`: the latest 60, `totalTitles` counts all.

@@ -2,7 +2,10 @@ using Vora.Application.Books.Files;
 
 namespace Vora.Application.Comics;
 
-public sealed record ComicBook(BookFileFormat Format, int PageCount, int CoverIndex, ComicInfo? Info);
+public sealed record ComicBook(BookFileFormat Format, int PageCount, int CoverIndex, ComicInfo? Info)
+{
+    public IReadOnlyList<string> PageNames { get; init; } = [];
+}
 
 public sealed record ComicPage(int Index, string Name, int Width, int Height, bool IsDoublePage)
 {

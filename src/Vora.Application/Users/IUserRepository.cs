@@ -22,6 +22,8 @@ public interface IUserRepository
     Task<string?> GetUserSecurityStampAsync(Guid userId);
     Task<string?> GetProfileSecurityStampAsync(Guid profileId);
     Task<bool> IsServerAdminProfileAsync(Guid profileId);
+    Task<List<AccessHours.ProfileHoursWindow>> GetProfileHoursAsync();
+    Task<List<AccessHours.ProfileWithHours>> GetProfilesWithHoursAsync();
     Task<string?> GetAnyListenBrainzTokenAsync(CancellationToken cancellationToken);
 
     Task AddUserAsync(User user);

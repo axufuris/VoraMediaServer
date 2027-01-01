@@ -1,9 +1,9 @@
+using Vora.Application.Settings;
+
 namespace Vora.Application.Backups;
 
 public static class BackupScheduleEvaluator
 {
-    private static readonly TimeSpan GapStep = TimeSpan.FromMinutes(1);
-
     public static DateTime? GetNextRunUtc(BackupSettings settings, DateTime afterUtc, TimeZoneInfo zone)
     {
         if (!IsScheduled(settings)) return null;
@@ -14,12 +14,12 @@ public static class BackupScheduleEvaluator
         var candidate = FirstCandidate(settings, localAfter);
         for (var attempt = 0; attempt < 3; attempt++)
         {
-            var candidateUtc = ToUtc(candidate, zone);
+            var candidateUtc = ScheduleClock.ToUtc(candidate, zone);
             if (candidateUtc > after) return candidateUtc;
             candidate = Advance(settings, candidate);
         }
 
-        return ToUtc(candidate, zone);
+        return ScheduleClock.ToUtc(candidate, zone);
     }
 
     public static DateTime? GetDisplayedNextRunUtc(BackupSettings settings, DateTime nowUtc, TimeZoneInfo zone)
@@ -61,15 +61,4 @@ public static class BackupScheduleEvaluator
         BackupCadence.Monthly => candidate.AddMonths(1),
         _ => candidate.AddDays(1)
     };
-
-    private static DateTime ToUtc(DateTime localWallTime, TimeZoneInfo zone)
-    {
-        var wallTime = localWallTime;
-        while (zone.IsInvalidTime(wallTime))
-        {
-            wallTime = wallTime.Add(GapStep);
-        }
-
-        return TimeZoneInfo.ConvertTimeToUtc(wallTime, zone);
-    }
 }

@@ -115,12 +115,14 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
 
     private async Task<BookScanResult> ScanAsync(string? only = null, ILogger<EbookScanManager>? logger = null)
     {
+        var rules = Substitute.For<IReadingRulesHistory>();
+        rules.InUseSinceAsync(ReadingRules.Books).Returns(_readAgainBefore);
         await using var db = database.NewContext();
         var media = new MediaRepository(NullLogger<MediaRepository>.Instance, db);
         var covers = new BookCoverStore(Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "artwork") }), NullLogger<BookCoverStore>.Instance);
         var manager = new EbookScanManager(
             new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), new SystemSettingsRepository(db), new BookScanRepository(db, media, new ReferenceWriteGate()),
-            media, NoSeriesCanvases.Instance, new EbookReader(covers, Pdf), _notifier, _arrivals, new FileGenreFiller(new FileGenreRepository(db), NullLogger<FileGenreFiller>.Instance), logger ?? NullLogger<EbookScanManager>.Instance) { ReadAgainBefore = _readAgainBefore };
+            media, NoSeriesCanvases.Instance, new EbookReader(covers, Pdf), _notifier, _arrivals, new FileGenreFiller(new FileGenreRepository(db), NullLogger<FileGenreFiller>.Instance), rules, logger ?? NullLogger<EbookScanManager>.Instance);
         return only == null
             ? await manager.ScanLibraryAsync(_libraryId, false, Substitute.For<ITaskProgressReporter>(), Token)
             : await manager.ScanFolderOfAsync(_libraryId, only, Token);

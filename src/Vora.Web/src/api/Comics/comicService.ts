@@ -92,6 +92,16 @@ export interface ComicPublisher {
     series: number;
 }
 
+export interface MisnamedComicFile {
+    issueId: string;
+    seriesId: string;
+    filePath: string;
+    filedAs: string;
+    volumeNumber?: number | null;
+    volumeYear?: number | null;
+    sharesItsNumber: boolean;
+}
+
 export interface ComicUpNext {
     kind: ComicUpNextKind;
     issue: ComicIssueItem;
@@ -299,6 +309,9 @@ export const comicService = {
 
     getPublishers: async (libraryId: string, serverId?: string): Promise<ComicPublisher[]> =>
         (await apiClient.get<ComicPublisher[]>('/comics/publishers', { params: { libraryId }, serverId })).data,
+
+    getMisnamedFiles: async (libraryId: string, serverId?: string): Promise<MisnamedComicFile[]> =>
+        (await apiClient.get<MisnamedComicFile[]>('/comics/misnamed-files', { params: { libraryId }, serverId })).data,
 
     getPages: async (issueId: string, versionId?: string, serverId?: string): Promise<ComicPages> => {
         const { data } = await apiClient.get<ComicPages>(`/comics/issues/${issueId}/pages`, { params: versionId ? { versionId } : {}, serverId, timeout: FIRST_OPENING_MS });

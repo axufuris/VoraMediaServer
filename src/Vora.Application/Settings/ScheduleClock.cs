@@ -7,6 +7,8 @@ namespace Vora.Application.Settings;
 // UTC-5 that is 9pm the previous evening, on a page that says "each night".
 public static class ScheduleClock
 {
+    private static readonly TimeSpan GapStep = TimeSpan.FromMinutes(1);
+
     // Resolution order: the admin's configured zone, then the container's own
     // (which honours a TZ environment variable), then UTC. An id that does not
     // resolve falls through rather than throwing — a typo in a settings field
@@ -21,6 +23,8 @@ public static class ScheduleClock
         return TimeZoneInfo.Local;
     }
 
+    public static TimeZoneInfo? Find(string timeZoneId) => TryFind(timeZoneId.Trim(), out var zone) ? zone : null;
+
     public static bool IsKnown(string? timeZoneId) =>
         string.IsNullOrWhiteSpace(timeZoneId) || TryFind(timeZoneId.Trim(), out _);
 
@@ -29,6 +33,18 @@ public static class ScheduleClock
 
     public static DateOnly Today(string? configuredTimeZoneId, DateTime utcNow) =>
         DateOnly.FromDateTime(Now(configuredTimeZoneId, utcNow));
+
+    // A time of day the clocks skip in spring is the first one after the gap.
+    public static DateTime ToUtc(DateTime localWallTime, TimeZoneInfo zone)
+    {
+        var wallTime = localWallTime;
+        while (zone.IsInvalidTime(wallTime))
+        {
+            wallTime = wallTime.Add(GapStep);
+        }
+
+        return TimeZoneInfo.ConvertTimeToUtc(wallTime, zone);
+    }
 
     private static bool TryFind(string id, out TimeZoneInfo zone)
     {

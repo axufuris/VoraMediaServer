@@ -32,7 +32,7 @@ public sealed class BackupSettingsStore : IBackupSettingsStore
         await repo.SaveChangesAsync();
     }
 
-    public async Task<TimeZoneInfo> GetScheduleTimeZoneAsync(CancellationToken ct = default)
+    public async Task<TimeZoneInfo> GetServerTimeZoneAsync(CancellationToken ct = default)
     {
         await using var scope = _scopeFactory.CreateAsyncScope();
         var repo = scope.ServiceProvider.GetRequiredService<ISystemSettingsRepository>();

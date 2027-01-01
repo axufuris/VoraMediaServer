@@ -3,6 +3,7 @@ import { SelectField, TextArea, TextField } from '../../../Client/Primitives/Fie
 import Button from '../../../Client/Primitives/Button';
 import Checkbox from '../../Primitives/Checkbox';
 import FieldLabel from '../../Primitives/FieldLabel';
+import ScheduleZoneNote from '../../Primitives/ScheduleZoneNote';
 import SettingsCard, { FieldHint } from './SettingsCard';
 import type { ServerSettingsSectionProps } from './useServerSettingsForm';
 
@@ -31,7 +32,8 @@ export default function ScanningSettings({ settings, patch, serverId, showModal,
                         disabled={!settings.enableNightlyScan}
                         className="w-auto"
                     />
-                    <FieldHint>Looks for new and removed files in every library and refreshes details. It follows the time zone under Settings → General.</FieldHint>
+                    <ScheduleZoneNote setIn={settings.timeZonesBySchedule?.nightlyScan} />
+                    <FieldHint>Looks for new and removed files in every library and refreshes details.</FieldHint>
                 </div>
             </SettingsCard>
 

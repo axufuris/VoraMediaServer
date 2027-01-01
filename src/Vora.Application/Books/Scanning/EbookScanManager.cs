@@ -29,11 +29,11 @@ public sealed class EbookScanManager(
     IClientNotifier notifier,
     IBookArrivals arrivals,
     IFileGenreFiller genres,
+    IReadingRulesHistory rules,
     ILogger<EbookScanManager> logger) : IEbookScanManager
 {
     private const int FilesReadAtOnce = 4;
     private const int FilesReadAgainAtOnce = 2;
-    public DateTime ReadAgainBefore { get; init; } = BookFileReading.FilesAreReadThisWaySince;
 
     private static readonly TimeSpan SameMoment = TimeSpan.FromSeconds(1);
 
@@ -99,7 +99,8 @@ public sealed class EbookScanManager(
         using var inLibrary = logger.BeginScope(new LogSubject { Library = target.Name, LibraryId = libraryId, Job = ReadingJobs.Scan });
         var known = (await books.GetKnownFilesAsync(libraryId)).GroupBy(f => f.FilePath, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         var refused = (await books.GetUnreadableFilesAsync(libraryId, cancellationToken)).ToDictionary(f => f.FilePath, StringComparer.Ordinal);
-        var due = force ? files : files.Where(file => IsDue(file, known.GetValueOrDefault(file.Path), refused.GetValueOrDefault(file.Path))).ToList();
+        var readThisWaySince = await rules.InUseSinceAsync(ReadingRules.Books);
+        var due = force ? files : files.Where(file => IsDue(file, known.GetValueOrDefault(file.Path), refused.GetValueOrDefault(file.Path), readThisWaySince)).ToList();
 
         var atOnce = due.Any(file => !known.ContainsKey(file.Path)) ? FilesReadAtOnce : FilesReadAgainAtOnce;
         int added = 0, updated = 0, failed = 0, done = 0;
@@ -169,12 +170,12 @@ public sealed class EbookScanManager(
         await books.SaveUnreadableFileAsync(libraryId, new UnreadableBookFile(file.Path, LinkedFiles.SizeOnDisk(file.Path) ?? 0, File.GetLastWriteTimeUtc(file.Path), reason, DateTime.UtcNow), cancellationToken);
     }
 
-    private bool IsDue(EbookFile file, KnownBookFile? known, UnreadableBookFile? refused)
+    private static bool IsDue(EbookFile file, KnownBookFile? known, UnreadableBookFile? refused, DateTime readThisWaySince)
     {
         var size = LinkedFiles.SizeOnDisk(file.Path);
         var written = File.GetLastWriteTimeUtc(file.Path);
         if (refused != null) return refused.SizeBytes != (size ?? 0) || (refused.ModifiedAt - written).Duration() > SameMoment;
-        if (known is not { LastAnalyzedAt: { } analyzed } || analyzed < ReadAgainBefore) return true;
+        if (known is not { LastAnalyzedAt: { } analyzed } || analyzed < readThisWaySince) return true;
         if (size != null && size != known.SizeBytes) return true;
         return WrittenSince(written, analyzed)
             || WrittenSince(File.GetLastWriteTimeUtc(Path.Combine(Path.GetDirectoryName(file.Path) ?? file.Root, EbookReader.CalibreDetailsName)), analyzed);

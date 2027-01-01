@@ -75,12 +75,14 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
 
     private async Task<BookScanResult> ScanAsync(string? only = null)
     {
+        var rules = Substitute.For<IReadingRulesHistory>();
+        rules.InUseSinceAsync(ReadingRules.Books).Returns(_readAgainBefore);
         await using var db = database.NewContext();
         var media = new MediaRepository(NullLogger<MediaRepository>.Instance, db);
         var reader = new AudiobookReader(_files, _files, new BookCoverStore(Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "artwork") }), NullLogger<BookCoverStore>.Instance), NullLogger<AudiobookReader>.Instance);
         var manager = new AudiobookScanManager(
             new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), new SystemSettingsRepository(db), new BookScanRepository(db, media, new ReferenceWriteGate()),
-            media, NoSeriesCanvases.Instance, reader, _notifier, _arrivals, new FileGenreFiller(new FileGenreRepository(db), NullLogger<FileGenreFiller>.Instance), NullLogger<AudiobookScanManager>.Instance) { ReadAgainBefore = _readAgainBefore };
+            media, NoSeriesCanvases.Instance, reader, _notifier, _arrivals, new FileGenreFiller(new FileGenreRepository(db), NullLogger<FileGenreFiller>.Instance), rules, NullLogger<AudiobookScanManager>.Instance);
         return only == null
             ? await manager.ScanLibraryAsync(_libraryId, false, Substitute.For<ITaskProgressReporter>(), TestContext.Current.CancellationToken)
             : await manager.ScanFolderOfAsync(_libraryId, only, TestContext.Current.CancellationToken);

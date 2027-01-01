@@ -2,14 +2,17 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Vora.Api.Extensions;
+using Vora.Api.Middleware;
 using Vora.Application.Iptv;
 using Vora.Application.Media;
 using Vora.Application.Media.Requests;
 using Vora.Application.Media.ViewModels;
+using Vora.Application.Settings.Schedules;
 using Vora.Application.Streaming;
 using Vora.Application.Streaming.Requests;
 using Vora.Application.Streaming.ViewModels;
 using Vora.Application.Users;
+using Vora.Application.Users.AccessHours;
 using Vora.Application.Users.ViewModels;
 using Vora.Domain.Enums;
 
@@ -154,17 +157,20 @@ public static class ProfileEndpoints
 
         group.MapPost("/{userId:guid}/profiles", CreateProfileAsync)
             .WithName("CreateProfile")
-            .Produces(StatusCodes.Status201Created);
+            .Produces(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
 
         group.MapPost("/profiles/{profileId:guid}/validate-pin", ValidatePinAsync)
             .WithName("ValidateProfilePin")
+            .OpenOutsideHours()
             .RequireRateLimiting(VoraRateLimitPolicies.AuthStrict)
             .Produces<ValidatePinResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status403Forbidden);
 
         group.MapPut("/profiles/{profileId:guid}", UpdateProfileAsync)
             .WithName("UpdateProfile")
-            .Produces(StatusCodes.Status204NoContent);
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
         group.MapDelete("/profiles/{profileId:guid}", DeleteProfileAsync)
             .WithName("DeleteProfile")
             .Produces(StatusCodes.Status204NoContent);
@@ -172,6 +178,10 @@ public static class ProfileEndpoints
         group.MapGet("/profiles/me/live-tv-permissions", GetMyLiveTvPermissionsAsync)
             .WithName("GetMyLiveTvPermissions")
             .Produces<LiveTvPermissionsVM>(StatusCodes.Status200OK);
+        group.MapGet("/profiles/me/access-hours", GetMyAccessHoursAsync)
+            .WithName("GetMyAccessHours")
+            .OpenOutsideHours()
+            .Produces<ProfileHoursVM>(StatusCodes.Status200OK);
         group.MapGet("/profiles/me/showtimes-location", GetMyShowtimesLocationAsync)
             .WithName("GetMyShowtimesLocation")
             .Produces<ShowtimesLocationDto>(StatusCodes.Status200OK);
@@ -320,6 +330,7 @@ public static class ProfileEndpoints
     private static async Task<IResult> CreateProfileAsync(Guid userId, [FromBody] CreateProfileDto request, ClaimsPrincipal user, IUserManager manager)
     {
         if (!await ManagesProfilesAsync(user, userId, manager)) return Results.Forbid();
+        if (ScheduleTimes.ProblemWith(request.AccessSchedules) is { } problem) return ScheduleNotSaved(problem);
 
         var profileId = await manager.CreateManagedProfileAsync(
             userId,
@@ -361,6 +372,8 @@ public static class ProfileEndpoints
             await manager.UpdateOwnProfileDetailsAsync(profileId, request.Name, request.ProfileImageUrl, request.Pin);
             return Results.NoContent();
         }
+
+        if (ScheduleTimes.ProblemWith(request.AccessSchedules) is { } problem) return ScheduleNotSaved(problem);
 
         await manager.UpdateManagedProfileAsync(
             profileId,
@@ -406,6 +419,16 @@ public static class ProfileEndpoints
         var profileId = ctx.User.GetProfileId();
         if (!profileId.HasValue) return Results.Unauthorized();
         return Results.Ok(await dvr.GetPermissionsAsync(profileId.Value));
+    }
+
+    private static IResult ScheduleNotSaved(string problem) =>
+        Results.Problem(problem, statusCode: StatusCodes.Status400BadRequest, title: "Allowed times not saved");
+
+    private static async Task<IResult> GetMyAccessHoursAsync(HttpContext ctx, IProfileHours hours, IScheduleViewer schedules)
+    {
+        if (ctx.User.GetProfileId() is not { } profileId) return Results.Unauthorized();
+        var view = await schedules.GetAsync();
+        return Results.Ok(ProfileHoursVM.From(hours.StatusOf(profileId), view.ShownIn.Id));
     }
 
     private static async Task<IResult> SaveMyShowtimesLocationAsync(HttpContext ctx, [FromBody] ShowtimesLocationDto body, IUserManager manager)
