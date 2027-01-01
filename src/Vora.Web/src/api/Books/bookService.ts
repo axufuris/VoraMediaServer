@@ -1,4 +1,5 @@
 import { apiClient, sendWhileLeaving } from '../client';
+import type { BookReadAlong } from './readAlongService';
 import type { RemovedHistoryVM } from '../Media/historyService';
 import { serverVault } from '../../utils/serverVault';
 
@@ -60,6 +61,7 @@ export interface BookEdition {
     isAbridged: boolean;
     progress: number;
     lastListenedAt?: string | null;
+    readAlong?: BookReadAlong | null;
 }
 
 export interface ReadingState {

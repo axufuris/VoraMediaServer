@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { bookService, type BookDetails, type BookListItem } from '../../../api/Books/bookService';
+import { readAlongService } from '../../../api/Books/readAlongService';
+import { useDialog } from '../../../dialogs';
 import BookmarkList from '../../../components/Books/BookmarkList';
 import BookRow from '../../../components/Books/BookRow';
 import ChapterList from '../../../components/Books/ChapterList';
+import LinkEditionDialog from '../../../components/Books/LinkEditionDialog';
+import ReadAlongNotes from '../../../components/Books/ReadAlongNotes';
 import { useBookActions } from '../../../components/Books/useBookActions';
 import { onSavedPlace } from '../../../components/Books/savedPlace';
 import { useBookmarks } from '../../../components/Books/useBookmarks';
@@ -13,12 +17,13 @@ import DetailHero, { HeroChip, HeroCredits, HeroIconButton } from '../../../comp
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import MediaCard from '../../../components/Client/Primitives/MediaCard';
 import MediaRow, { MediaRowItem } from '../../../components/Client/Primitives/MediaRow';
-import type { MenuPoint } from '../../../components/Client/Primitives/menuEntries';
+import { menuAction, menuSeparator, type MenuPoint } from '../../../components/Client/Primitives/menuEntries';
 import SectionHeader from '../../../components/Client/Primitives/SectionHeader';
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
 import { errorDetail, isMissingOrForbidden } from '../../../utils/apiError';
 import { chapterAt, coverShape, formatLength, hasStarted, isEbook, startLabel, timeLeftLabel } from '../../../utils/bookProgress';
 import { renderNavIcon } from '../../../layouts/parts/navIcons';
+import { StorageKeys } from '../../../utils/storageKeys';
 import { serverVault } from '../../../utils/serverVault';
 
 const CHAPTERS_SHOWN = 12;
@@ -68,9 +73,11 @@ export default function BookPage() {
 
 function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId?: string; onChanged: () => void }) {
     const navigate = useNavigate();
+    const dialog = useDialog();
     const actions = useBookActions(serverId, onChanged);
     const bookmarks = useBookmarks(book.id, serverId);
     const [menuAt, setMenuAt] = useState<MenuPoint | null>(null);
+    const [linking, setLinking] = useState(false);
     const [allChapters, setAllChapters] = useState(false);
     const [inSeries, setInSeries] = useState<BookListItem[]>([]);
 
@@ -89,6 +96,24 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
     const openSeries = () => {
         if (seriesId) navigate(`${libraryPath}?${new URLSearchParams({ series: seriesId, name: book.seriesName ?? '' })}`);
     };
+
+    const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
+    const unlink = async () => {
+        try {
+            await readAlongService.unlink(book.id, serverId);
+            onChanged();
+        } catch (error) {
+            await dialog.alert({ title: "Couldn't unlink this book", message: errorDetail(error, 'Try again in a moment.'), tone: 'danger' });
+        }
+    };
+    const menuEntries = () => [
+        ...actions.menuFor(book, { onBookPage: true }),
+        ...(isAdmin ? [
+            menuSeparator('editions'),
+            menuAction('link', isEbook(book) ? 'Link an audiobook' : 'Link an e-book', () => setLinking(true)),
+            ...(book.otherEditions.length > 0 ? [menuAction('unlink', 'Unlink from other editions', () => { void unlink(); })] : []),
+        ] : []),
+    ];
 
     const reads = isEbook(book);
     const started = hasStarted(book);
@@ -170,7 +195,8 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                 overview={book.overview}
                 overviewLines={5}
             />
-            {menuAt && <ActionMenu at={menuAt} title={book.title} entries={actions.menuFor(book, { onBookPage: true })} onClose={() => setMenuAt(null)} />}
+            {menuAt && <ActionMenu at={menuAt} title={book.title} entries={menuEntries()} onClose={() => setMenuAt(null)} />}
+            {linking && <LinkEditionDialog book={book} serverId={serverId} onLinked={onChanged} onClose={() => setLinking(false)} />}
 
             <div className="space-y-10 px-12 pt-4 max-md:px-4">
                 {book.chapters.length > 1 && (
@@ -228,6 +254,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                         ))}
                     </MediaRow>
                 )}
+                <ReadAlongNotes book={book} serverId={serverId} onChanged={onChanged} />
                 {others.length > 0 && (
                     <BookRow title={`More in ${book.seriesName ?? 'this series'}`} books={others} serverId={serverId} onMore={openSeries} onChanged={onChanged} showSeriesPosition />
                 )}

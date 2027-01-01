@@ -92,6 +92,10 @@ Folded into `ChangesSinceInitial` (`docs/database.md`); every existing account i
 
 *Allow subtitle downloads* (`Users.CanSearchSubtitles`, on by default, the editor's Libraries tab) is the same kind of account switch, copied by templates. Off, the profile token's `canSearchSubtitles` is `False`, so `GET /api/server/features` answers `subtitleSearch` false and every client hides Find Subtitles, and `/api/media/{id}/subtitles/search` and `/download` answer 403 (`SubtitleSearchEndpoints`, `docs/subtitles.md`). A download is added to the title for every account, which is why an admin may want it off for some. An admin keeps it. Folded into `ChangesSinceInitial`; every existing account and template is on.
 
+## Read-along
+
+*Allow read-along* (`Users.CanUseReadAlong`, on by default, the editor's Libraries tab) works the same way, through the profile token's `canUseReadAlong`. Off, a book's details say nothing about read-along and `read-url?audiobookId=` answers 404 ([`read-along.md`](read-along.md)).
+
 ## Recording Live TV
 
 *Record Live TV* is set on the account and on each profile, and both count: a profile records only when its account may (or is the server admin) and it is the main profile or has the switch itself (`LiveTvPermissions.CanRecord`). A profile that may not record sees no DVR tab and no Record action on any client. See `docs/iptv-and-dvr.md` → Series recording vs single.

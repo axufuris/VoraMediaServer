@@ -71,6 +71,8 @@ export interface CreateLibraryRequest {
     findMarkersOnPlayback: boolean;
     localMetadataMode: number;
     preferLocalArtwork: boolean;
+    enableReadAlong?: boolean;
+    saveReadAlongBesideBooks?: boolean;
     defaultAgeRating?: string | null;
 }
 

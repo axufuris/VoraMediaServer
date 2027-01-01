@@ -10,6 +10,8 @@ import { libraryHasVideoContent, libraryHoldsBooks } from '../../../utils/librar
 import MinimumCollectionSizeField from '../../../components/Admin/Libraries/MinimumCollectionSizeField';
 import DefaultAgeRatingField from '../../../components/Admin/Libraries/DefaultAgeRatingField';
 import LocalFilesFields from '../../../components/Admin/Libraries/LocalFilesFields';
+import ReadAlongFields from '../../../components/Admin/Libraries/ReadAlongFields';
+import RemoveReadAlongFiles from '../../../components/Admin/Libraries/RemoveReadAlongFiles';
 import SkipMarkerFields from '../../../components/Admin/Libraries/SkipMarkerFields';
 import EpisodeFileNamesFields from '../../../components/Admin/Libraries/EpisodeFileNamesFields';
 import { errorDetail } from '../../../utils/apiError';
@@ -583,6 +585,17 @@ export default function ManageLibrary() {
                         )}
 
                         {isBooks && <DefaultAgeRatingField value={library.defaultAgeRating} onChange={rating => handleChange('defaultAgeRating', rating)} />}
+
+                        {isBooks && (
+                            <ReadAlongFields
+                                isEbookLibrary={library.type.toLowerCase() === 'ebook'}
+                                isOn={library.enableReadAlong ?? true}
+                                savesBesideBooks={library.saveReadAlongBesideBooks ?? false}
+                                onToggle={isOn => handleChange('enableReadAlong', isOn)}
+                                onToggleBesideBooks={saves => handleChange('saveReadAlongBesideBooks', saves)}
+                            />
+                        )}
+                        {library.type.toLowerCase() === 'ebook' && <RemoveReadAlongFiles libraryId={library.id} serverId={serverId} />}
 
                         {showVideoOptions && (
                             <LocalFilesFields

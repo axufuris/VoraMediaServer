@@ -56,7 +56,7 @@ const SECRET = 'vora_' + 'ab'.repeat(32);
 const grant: AccessGrant = {
     hasAllLibraryAccess: true, allowedLibraryIds: [], hasAllIptvAccess: true, allowedIptvPlaylistIds: [], canRequestMedia: true,
     requestApproval: 'ServerDefault', enableAiRecommendations: false, canRecordLiveTv: false, dvrStorageQuotaBytes: 0,
-    canTimeshiftIptv: false, canAddCustomPodcastFeeds: false, canUseDiscover: true, canUseReleaseCalendar: true, canSearchSubtitles: false
+    canTimeshiftIptv: false, canAddCustomPodcastFeeds: false, canUseDiscover: true, canUseReleaseCalendar: true, canSearchSubtitles: false, canUseReadAlong: false
 };
 
 const profile = (id: string, name: string, isAdmin: boolean): UserProfileVM => ({

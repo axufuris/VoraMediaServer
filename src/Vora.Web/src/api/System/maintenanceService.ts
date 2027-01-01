@@ -8,6 +8,7 @@ export type UnusedFileKind =
     | 'OriginalArtworkCache'
     | 'SubtitleCache'
     | 'ConvertedBooks'
+    | 'ReadAlong'
     | 'RemovedPlugins'
     | 'UnfinishedFiles'
     | 'Recordings';
@@ -39,6 +40,8 @@ export type AppStorageKind =
     | 'DownloadedSubtitles'
     | 'SubtitleCache'
     | 'ConvertedBooks'
+    | 'ReadAlong'
+    | 'SpeechModels'
     | 'ActiveTranscodes'
     | 'LiveTvBuffer'
     | 'MusicAudioCache'
