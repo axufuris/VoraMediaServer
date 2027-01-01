@@ -686,6 +686,11 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Books.Reading.IEbookOpener, Vora.Application.Books.Reading.EbookOpener>();
         services.AddScoped<Vora.Application.Books.Reading.IBookPageManager, Vora.Application.Books.Reading.BookPageManager>();
         services.AddScoped<Vora.Application.Books.IReadingManager, Vora.Application.Books.ReadingManager>();
+        services.AddSingleton<Vora.Application.Books.Activity.IReadingActivity, Vora.Application.Books.Activity.ReadingActivity>();
+        services.AddScoped<Vora.Application.Books.Activity.IReadingActivityRepository, Vora.Infrastructure.Persistence.Repositories.ReadingActivityRepository>();
+        services.AddScoped<Vora.Application.Books.Activity.IReadingNowManager, Vora.Application.Books.Activity.ReadingNowManager>();
+        services.AddSingleton<Vora.Application.Books.Activity.IReaderErrorLimiter, ReaderErrorLimiter>();
+        services.AddScoped<Vora.Application.Books.Activity.IReaderErrorManager, Vora.Application.Books.Activity.ReaderErrorManager>();
         services.AddScoped<Vora.Application.Books.Stats.IReadingStatsManager, Vora.Application.Books.Stats.ReadingStatsManager>();
         services.AddScoped<Vora.Application.Books.Import.IReadingImportManager, Vora.Application.Books.Import.ReadingImportManager>();
         services.AddScoped<Vora.Application.Books.Import.IReadingServerImport, Vora.Application.Books.Import.ReadingServerImport>();

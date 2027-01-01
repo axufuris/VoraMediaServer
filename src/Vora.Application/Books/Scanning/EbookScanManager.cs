@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
 using Vora.Application.Libraries;
+using Vora.Application.Logging;
 using Vora.Application.Media;
 using Vora.Application.Posters;
 using Vora.Application.Requests;
@@ -92,6 +93,7 @@ public sealed class EbookScanManager(
     private async Task<BookScanResult> ScanAsync(
         Guid libraryId, ScanTarget target, IReadOnlyList<EbookFile> files, Func<string, bool> covers, bool force, ITaskProgressReporter progress, CancellationToken cancellationToken)
     {
+        using var inLibrary = logger.BeginScope(new LogSubject { Library = target.Name, LibraryId = libraryId, Job = ReadingJobs.Scan });
         var known = (await books.GetKnownFilesAsync(libraryId)).GroupBy(f => f.FilePath, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         var refused = (await books.GetUnreadableFilesAsync(libraryId, cancellationToken)).ToDictionary(f => f.FilePath, StringComparer.Ordinal);
         var due = force ? files : files.Where(file => IsDue(file, known.GetValueOrDefault(file.Path), refused.GetValueOrDefault(file.Path))).ToList();
@@ -104,6 +106,7 @@ public sealed class EbookScanManager(
         {
             await Parallel.ForEachAsync(formats, new ParallelOptions { MaxDegreeOfParallelism = FilesReadAtOnce, CancellationToken = cancellationToken }, async (file, ct) =>
             {
+                using var inFile = logger.BeginScope(new LogSubject { Item = Path.GetFileName(file.Path), ItemId = known.GetValueOrDefault(file.Path)?.BookId });
                 progress.Report($"Reading {Path.GetFileName(file.Path)}… ({Volatile.Read(ref done) + 1}/{due.Count})");
                 try
                 {

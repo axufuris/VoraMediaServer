@@ -5,6 +5,7 @@ using Vora.Application.Comics.Names;
 using Vora.Application.Comics.Scanning;
 using Vora.Application.Comics.ViewModels;
 using Vora.Application.Libraries;
+using Vora.Application.Logging;
 using Vora.Application.Media;
 using Vora.Domain.Enums;
 using Vora.Plugins.Dtos;
@@ -52,12 +53,15 @@ public sealed class ComicDetailsManager(
         }
     }
 
+    private static LogSubject About(ComicRunToLookUp run) => new() { LibraryId = run.LibraryId, Item = run.SeriesTitle, ItemId = run.SeriesId, Job = ReadingJobs.Details };
+
     public async Task<bool> HasWorkAsync(Guid libraryId, CancellationToken cancellationToken = default) =>
         await GetProvidersAsync(libraryId, cancellationToken) is { Count: > 0 } asked
         && (await comics.GetDueRunsAsync(libraryId, Ids(asked), DateTime.UtcNow - CatalogTimes.AskAgainAfter, Beginning, cancellationToken)).Count > 0;
 
     public async Task LookUpLibraryAsync(Guid libraryId, DateTime? refreshedBefore, ITaskProgressReporter progress, CancellationToken cancellationToken = default)
     {
+        using var inLibrary = logger.BeginScope(new LogSubject { LibraryId = libraryId, Job = ReadingJobs.Details });
         var asked = await GetProvidersAsync(libraryId, cancellationToken);
         if (asked.Count == 0) return;
 
@@ -72,6 +76,7 @@ public sealed class ComicDetailsManager(
             var label = $"Looking up series ({++done}/{due.Count})";
             progress.Report(label);
             if (await comics.GetRunAsync(id, cancellationToken) is not { } comic) continue;
+            using var inSeries = logger.BeginScope(About(comic));
 
             if (!await LookUpRunAsync(comic, run, label, progress, cancellationToken)) continue;
             found++;
@@ -86,6 +91,7 @@ public sealed class ComicDetailsManager(
     public async Task<ComicMatchesVM?> SearchAsync(Guid runId, string? name, int? year, CancellationToken cancellationToken = default)
     {
         if (await comics.GetRunAsync(runId, cancellationToken) is not { } run) return null;
+        using var inSeries = logger.BeginScope(About(run));
 
         var query = new SeriesQuery { Name = string.IsNullOrWhiteSpace(name) ? run.SeriesTitle : name.Trim(), YearBegan = string.IsNullOrWhiteSpace(name) ? year ?? run.StartYear : year };
         var answers = await Task.WhenAll((await GetProvidersAsync(run.LibraryId, cancellationToken)).Select(async provider =>
@@ -113,6 +119,7 @@ public sealed class ComicDetailsManager(
     public async Task<ComicLookup> ChooseAsync(Guid runId, string providerId, string externalId, CancellationToken cancellationToken = default)
     {
         if (await comics.GetRunAsync(runId, cancellationToken) is not { } run) return new ComicLookup(CatalogLookupOutcome.NotInLibrary);
+        using var inSeries = logger.BeginScope(About(run));
         if ((await GetProvidersAsync(run.LibraryId, cancellationToken)).FirstOrDefault(p => p.Id == providerId) is not { } provider) return new ComicLookup(CatalogLookupOutcome.NoMatch, run.LibraryId);
 
         var answer = await provider.FindSeriesAsync(new SeriesQuery { ProviderId = externalId }, cancellationToken);

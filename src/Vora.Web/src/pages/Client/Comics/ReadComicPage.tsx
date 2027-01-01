@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { readingActivityService } from '../../../api/Books/readingActivityService';
 import { comicService, type ComicIssueDetails, type ComicPages, type ComicReadingState } from '../../../api/Comics/comicService';
 import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
@@ -116,7 +117,8 @@ interface OpenReaderProps extends OpenComic {
 
 function OpenReader({ issue, pages: opened, serverId, next, onClose, onNext }: OpenReaderProps) {
     const dialog = useDialog();
-    const [pages, renewAddresses] = usePageAddresses(opened.pages, useCallback(async () => (await comicService.getPages(issue.id, opened.versionId, serverId)).pages, [issue.id, opened.versionId, serverId]));
+    const reportPage = useCallback((page: number) => readingActivityService.report({ kind: 'page', message: 'The page could not be shown, also not with a new address.', itemId: issue.id, position: `page ${page + 1}` }, serverId), [issue.id, serverId]);
+    const [pages, renewAddresses] = usePageAddresses(opened.pages, useCallback(async () => (await comicService.getPages(issue.id, opened.versionId, serverId)).pages, [issue.id, opened.versionId, serverId]), reportPage);
     const [start, setStart] = useState({ page: opened.startPage, opening: 0 });
 
     const readerPages = useMemo(() => toReaderPages(pages), [pages]);
@@ -131,7 +133,8 @@ function OpenReader({ issue, pages: opened, serverId, next, onClose, onNext }: O
         if (goes) setStart(before => ({ page: state.pageIndex, opening: before.opening + 1 }));
         return goes;
     }, [dialog]);
-    const savePage = useComicPlace({ issueId: issue.id, serverId, opened: issue.state, onMovedElsewhere: askToMove });
+    const voice = useRef<string | null>(null);
+    const savePage = useComicPlace({ issueId: issue.id, serverId, voice, opened: issue.state, onMovedElsewhere: askToMove });
 
     const voraVoices = useVoraVoices(serverId);
     const findPanels = useCallback((address: string, rightToLeft: boolean) => comicService.getPanels(address, rightToLeft, serverId), [serverId]);
@@ -146,6 +149,7 @@ function OpenReader({ issue, pages: opened, serverId, next, onClose, onNext }: O
             startPage={start.page}
             rightToLeft={opened.direction === 'RightToLeft'}
             onProgress={savePage}
+            onAloudChange={name => { voice.current = name; }}
             onClose={onClose}
             onPageFailed={renewAddresses}
             findPanels={findPanels}

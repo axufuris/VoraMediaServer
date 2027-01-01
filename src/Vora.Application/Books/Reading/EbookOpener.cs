@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Vora.Application.Books.Files;
 using Vora.Application.Books.Reading.Documents;
+using Vora.Application.Logging;
 using Vora.Application.Settings;
 
 namespace Vora.Application.Books.Reading;
@@ -40,6 +41,7 @@ public sealed class EbookOpener(
                 whyNot ??= OpensAsPages;
                 continue;
             }
+            using var inBook = logger.BeginScope(About(bookId, file.Path));
             try
             {
                 await OpenFileAsync(file.Path, cancellationToken);
@@ -62,6 +64,7 @@ public sealed class EbookOpener(
     public async Task<Ebook?> OpenAsync(Guid bookId, Guid fileId, CancellationToken cancellationToken = default)
     {
         if ((await books.GetFilesAsync(bookId, cancellationToken)).FirstOrDefault(f => f.Id == fileId) is not { } file) return null;
+        using var inBook = logger.BeginScope(About(bookId, file.Path));
         try
         {
             return await OpenFileAsync(file.Path, cancellationToken);
@@ -74,29 +77,32 @@ public sealed class EbookOpener(
     }
 
     public Task<EbookContent?> ReadAsync(Ebook book, string pathInBook, bool withSentences = false, CancellationToken cancellationToken = default) =>
-        ReadAsync(pathInBook, () => withSentences ? book.ReadWithSentences(pathInBook, cancellationToken) : book.Read(pathInBook, cancellationToken), cancellationToken);
+        ReadAsync(book, pathInBook, () => withSentences ? book.ReadWithSentences(pathInBook, cancellationToken) : book.Read(pathInBook, cancellationToken), cancellationToken);
 
     public Task<EbookContent?> ReadDocumentAsync(Ebook book, string pathInBook, bool withSentences = false, CancellationToken cancellationToken = default) =>
-        ReadAsync(pathInBook, () => (withSentences ? book.ReadDocumentWithSentences(pathInBook, cancellationToken) : book.ReadDocument(pathInBook, cancellationToken)) is { } document ? new EbookContent(document.ToJson(), ReadingDocument.MediaType) : null, cancellationToken);
+        ReadAsync(book, pathInBook, () => (withSentences ? book.ReadDocumentWithSentences(pathInBook, cancellationToken) : book.ReadDocument(pathInBook, cancellationToken)) is { } document ? new EbookContent(document.ToJson(), ReadingDocument.MediaType) : null, cancellationToken);
 
     public Task<EbookContent?> ReadTvPictureAsync(Ebook book, string pathInBook, int? side, CancellationToken cancellationToken = default) =>
-        ReadAsync(pathInBook, () => book.ReadPicture(pathInBook) is { } picture ? TvPicture.Fit(picture, side) : null, cancellationToken);
+        ReadAsync(book, pathInBook, () => book.ReadPicture(pathInBook) is { } picture ? TvPicture.Fit(picture, side) : null, cancellationToken);
 
     public Task<EbookContent?> ReadSpokenPagesAsync(Ebook book, CancellationToken cancellationToken = default) =>
-        ReadAsync(EbookNarrationAddresses.TimesName, () => new EbookContent(JsonSerializer.SerializeToUtf8Bytes(book.SpokenPages(cancellationToken), SpokenJson), EbookNarrationAddresses.TimesType), cancellationToken);
+        ReadAsync(book, EbookNarrationAddresses.TimesName, () => new EbookContent(JsonSerializer.SerializeToUtf8Bytes(book.SpokenPages(cancellationToken), SpokenJson), EbookNarrationAddresses.TimesType), cancellationToken);
 
-    private async Task<EbookContent?> ReadAsync(string pathInBook, Func<EbookContent?> read, CancellationToken cancellationToken)
+    private async Task<EbookContent?> ReadAsync(Ebook book, string pathInBook, Func<EbookContent?> read, CancellationToken cancellationToken)
     {
+        using var inBook = logger.BeginScope(new LogSubject { Item = Path.GetFileName(book.FilePath), Job = ReadingJobs.Reading });
         try
         {
             return await Task.Run(read, cancellationToken);
         }
         catch (Exception ex) when (ex is BookFileException or IOException or UnauthorizedAccessException)
         {
-            logger.LogWarning(ex, "Could not read {PathInBook} of an ebook.", pathInBook);
+            logger.LogWarning(ex, "Could not read {PathInBook} of {FilePath}.", pathInBook, book.FilePath);
             return null;
         }
     }
+
+    internal static LogSubject About(Guid bookId, string path) => new() { Item = Path.GetFileName(path), ItemId = bookId, Job = ReadingJobs.Reading };
 
     private Task<Ebook> OpenFileAsync(string path, CancellationToken cancellationToken) =>
         Task.Run(() => shelf.Open(path, StorageRoots.ConvertedBooks(paths.Value), cancellationToken), cancellationToken);

@@ -303,7 +303,7 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
             await using var own = database.NewContext();
             return await act(new KoreaderSyncManager(
                 repository, files, Substitute.For<IReadingManager>(), new ComicReadingManager(new ComicRepository(own, new CatalogCredits([], [])), new ReadingStateRepository(own), Watchlist(own), _notifier),
-                Substitute.For<IEbookShelf>(), Options.Create(new StoragePathsOptions()), TimeProvider.System, NullLogger<KoreaderSyncManager>.Instance));
+                Substitute.For<IEbookShelf>(), Options.Create(new StoragePathsOptions()), TimeProvider.System, Substitute.For<Vora.Application.Books.Activity.IReadingActivity>(), NullLogger<KoreaderSyncManager>.Instance));
         }
         await files.RecogniseAsync(issue.MediaParts.Single().Id, path, Token);
 

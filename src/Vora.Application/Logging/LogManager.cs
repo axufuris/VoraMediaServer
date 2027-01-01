@@ -36,7 +36,7 @@ public sealed class LogManager : ILogManager
 
         return new LogQueryResultVM
         {
-            Entries = page.Select(ToVM).ToList(),
+            Entries = page.Select(LogEntryVM.From).ToList(),
             TotalMatched = filtered.Count,
             MoreAvailable = filtered.Count > page.Count,
             OldestId = page.Count > 0 ? page[0].Id : null,
@@ -54,7 +54,7 @@ public sealed class LogManager : ILogManager
         {
             contentType = "application/json";
             fileName = $"vora-logs-{stamp}.json";
-            var json = JsonSerializer.SerializeToUtf8Bytes(filtered.Select(ToVM).ToList());
+            var json = JsonSerializer.SerializeToUtf8Bytes(filtered.Select(LogEntryVM.From).ToList());
             return new MemoryStream(json);
         }
 
@@ -66,7 +66,9 @@ public sealed class LogManager : ILogManager
         {
             sb.Append(e.TimestampUtc.ToString("O")).Append(' ')
               .Append('[').Append(e.Level.ToString().ToUpperInvariant()).Append(']').Append(' ')
-              .Append(e.Category).Append(": ").Append(e.Message).AppendLine();
+              .Append(e.Category).Append(": ").Append(e.Message);
+            if (e.Scope is { } scope) sb.Append(" {").Append(scope).Append('}');
+            sb.AppendLine();
             if (!string.IsNullOrEmpty(e.Exception))
             {
                 sb.AppendLine(e.Exception);
@@ -126,12 +128,16 @@ public sealed class LogManager : ILogManager
             q = q.Where(e => e.Category.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
         }
 
+        if (request.ItemId is { } itemId) q = q.Where(e => e.Scope?.ItemId == itemId);
+        if (request.LibraryId is { } libraryId) q = q.Where(e => e.Scope?.LibraryId == libraryId);
+
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             var needle = request.Search.Trim();
             q = q.Where(e =>
                 e.Message.Contains(needle, StringComparison.OrdinalIgnoreCase)
-                || (e.Exception != null && e.Exception.Contains(needle, StringComparison.OrdinalIgnoreCase)));
+                || (e.Exception != null && e.Exception.Contains(needle, StringComparison.OrdinalIgnoreCase))
+                || (e.Scope != null && e.Scope.ToString().Contains(needle, StringComparison.OrdinalIgnoreCase)));
         }
 
         if (request.SinceUtc.HasValue)
@@ -154,15 +160,4 @@ public sealed class LogManager : ILogManager
 
         return q;
     }
-
-    private static LogEntryVM ToVM(LogEntry e) => new()
-    {
-        Id = e.Id,
-        TimestampUtc = e.TimestampUtc,
-        Level = e.Level,
-        Category = e.Category,
-        EventId = e.EventId,
-        Message = e.Message,
-        Exception = e.Exception
-    };
 }

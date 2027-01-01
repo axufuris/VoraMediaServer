@@ -2,7 +2,9 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
 using Vora.Application.Books;
+using Vora.Application.Books.Activity;
 using Vora.Application.Books.Details;
+using Vora.Application.Books.Stats;
 using Vora.Application.Comics;
 using Vora.Application.Comics.Details;
 using Vora.Application.Comics.Panels;
@@ -18,6 +20,7 @@ public class SaveComicPlaceDto
 {
     public int PageIndex { get; set; }
     public double? SecondsAgo { get; set; }
+    public string? Voice { get; set; }
 }
 
 public class SetComicSeriesFinishedDto
@@ -244,9 +247,14 @@ public static class ComicEndpoints
     private static Task<IResult> GetStateAsync(Guid issueId, ClaimsPrincipal user, IComicReadingManager manager, CancellationToken ct) =>
         WithProfileAsync(user, async profileId => OrNotFound(await manager.GetStateAsync(profileId, issueId, user.GetMediaAccessFilter(), ct)));
 
-    private static Task<IResult> SavePlaceAsync(Guid issueId, [FromBody] SaveComicPlaceDto body, ClaimsPrincipal user, HttpRequest request, IComicReadingManager manager, CancellationToken ct) =>
+    private static Task<IResult> SavePlaceAsync(Guid issueId, [FromBody] SaveComicPlaceDto body, ClaimsPrincipal user, HttpRequest request, IComicReadingManager manager, IReadingActivity activity, CancellationToken ct) =>
         WithProfileAsync(user, async profileId =>
-            OrNotFound(await manager.SavePlaceAsync(profileId, issueId, new ComicPlaceUpdate(body.PageIndex, request.ReadDeviceIdentity().DeviceName, body.SecondsAgo), user.GetMediaAccessFilter(), ct)));
+        {
+            var device = request.ReadReadingDevice();
+            var read = await manager.SavePlaceAsync(profileId, issueId, new ComicPlaceUpdate(body.PageIndex, device.DeviceName, body.SecondsAgo), user.GetMediaAccessFilter(), ct);
+            if (read != null) activity.Note(new ReadingMoment { ProfileId = profileId, ItemId = issueId, Kind = ReadingKind.Comic, Device = device, Progress = read.Progress, PageIndex = Math.Max(0, body.PageIndex), Voice = body.Voice }, body.SecondsAgo);
+            return OrNotFound(read);
+        });
 
     private static Task<IResult> SetFinishedAsync(Guid issueId, bool finished, ClaimsPrincipal user, IComicReadingManager manager, CancellationToken ct) =>
         WithProfileAsync(user, async profileId => OrNotFound(await manager.SetFinishedAsync(profileId, issueId, finished, user.GetMediaAccessFilter(), ct)));

@@ -27,6 +27,7 @@ import DetailHero, { HeroChip, HeroCredits, HeroIconButton, HeroMoreButton, Hero
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import MediaCard from '../../../components/Client/Primitives/MediaCard';
 import MediaRow, { MediaRowItem } from '../../../components/Client/Primitives/MediaRow';
+import { logPath } from '../../../components/Admin/logLinks';
 import { menuAction, menuSeparator } from '../../../components/Client/Primitives/menuEntries';
 import HeroFavorite from '../../../components/Favorites/HeroFavorite';
 import HeroRate from '../../../components/Media/HeroRate';
@@ -140,6 +141,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
             menuAction('edit-details', 'Edit details', () => setEditing(true)),
             menuAction('fix-match', 'Fix match', () => setMatching(true)),
             menuAction('refresh-details', 'Refresh details', () => { void refreshDetails(); }),
+            menuAction('view-log', 'View log', () => { void navigate(logPath({ itemId: book.id, item: book.title }, serverId)); }),
             menuAction('link', isEbook(book) ? 'Link an audiobook' : 'Link an e-book', () => setLinking(true)),
             ...(book.otherEditions.length > 0 ? [menuAction('unlink', 'Unlink from other editions', () => { void unlink(); })] : []),
         ] : []),

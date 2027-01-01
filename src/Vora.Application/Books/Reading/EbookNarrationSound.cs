@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Books.Files;
 using Vora.Application.Books.Scanning;
+using Vora.Application.Logging;
 using Vora.Application.Maintenance;
 
 namespace Vora.Application.Books.Reading;
@@ -35,6 +36,7 @@ public sealed class EbookNarrationSound(IAudiobookProbe probe, ILogger<EbookNarr
     public async Task<EbookSound?> GetAsync(Ebook book, string transcodeFolder, CancellationToken cancellationToken = default)
     {
         if (book.NarrationAudio.Count == 0) return null;
+        using var inBook = logger.BeginScope(new LogSubject { Item = Path.GetFileName(book.FilePath), Job = ReadingJobs.Audio });
         var parent = Path.Combine(transcodeFolder, AppStorageFolders.AudioCacheFolderName);
         if (Fingerprint(book.FilePath) is not { } fingerprint) return null;
         var folder = Path.Combine(parent, FolderPrefix + fingerprint);

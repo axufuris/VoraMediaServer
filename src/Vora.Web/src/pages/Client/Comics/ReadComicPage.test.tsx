@@ -8,11 +8,12 @@ import ReadComicPage from './ReadComicPage';
 type ReaderProps = Parameters<typeof ComicReader>[0];
 
 const mocks = vi.hoisted(() => ({
-    getIssue: vi.fn(), getPages: vi.fn(), getSeries: vi.fn(), getState: vi.fn(), savePlace: vi.fn(), savePlaceWhileLeaving: vi.fn(), markSeries: vi.fn(), getPlaylist: vi.fn(),
+    getIssue: vi.fn(), getPages: vi.fn(), getSeries: vi.fn(), getState: vi.fn(), savePlace: vi.fn(), savePlaceWhileLeaving: vi.fn(), markSeries: vi.fn(), getPlaylist: vi.fn(), report: vi.fn(),
     dialog: { confirm: vi.fn(), alert: vi.fn() },
     reader: { current: null as unknown as ReaderProps },
 }));
 
+vi.mock('../../../api/Books/readingActivityService', () => ({ readingActivityService: { report: mocks.report } }));
 vi.mock('../../../api/Comics/comicService', () => ({ comicService: mocks }));
 vi.mock('../../../components/Voices/useVoraVoices', () => ({ useVoraVoices: () => undefined }));
 vi.mock('../../../api/Collections/playlistService', () => ({ playlistService: { getPlaylist: mocks.getPlaylist } }));
@@ -195,9 +196,22 @@ describe('opening', () => {
 
         await act(async () => mocks.reader.current.onPageFailed?.(1));
         expect(screen.getByText(/\/two\/0/)).toBeInTheDocument();
+        expect(mocks.report).not.toHaveBeenCalled();
+        await act(async () => mocks.reader.current.onPageFailed?.(1));
         await act(async () => mocks.reader.current.onPageFailed?.(1));
 
+        expect(mocks.report).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'page', itemId: 'i1', position: 'page 2' }), undefined);
         expect(mocks.getPages.mock.calls).toEqual([['i1', undefined, undefined], ['i1', 'v1', undefined]]);
+    });
+
+    it('says with a saved page which voice reads it aloud', async () => {
+        show();
+        await screen.findByText(/one/);
+        act(() => mocks.reader.current.onAloudChange?.('Iris'));
+        act(() => mocks.reader.current.onProgress(1));
+        setHidden(true);
+        await later(6000);
+        expect([...mocks.savePlace.mock.calls, ...mocks.savePlaceWhileLeaving.mock.calls][0][1]).toMatchObject({ pageIndex: 1, voice: 'Iris' });
     });
 
     it('follows the playlist it was opened from instead of the series', async () => {

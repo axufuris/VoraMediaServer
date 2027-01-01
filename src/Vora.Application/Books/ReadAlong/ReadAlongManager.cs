@@ -5,6 +5,7 @@ using Vora.Application.Analysis;
 using Vora.Application.Books.Files;
 using Vora.Application.Books.Reading;
 using Vora.Application.Books.ViewModels;
+using Vora.Application.Logging;
 using Vora.Application.ModelFiles;
 using Vora.Application.Notifications;
 using Vora.Application.Settings;
@@ -138,6 +139,7 @@ public sealed class ReadAlongManager(
 
     private async Task MakeAsync(ReadAlongPair pair, ITaskProgressReporter progress, CancellationToken cancellationToken)
     {
+        using var inBook = logger.BeginScope(new LogSubject { Item = pair.Title, ItemId = pair.EbookId, Job = ReadingJobs.ReadAlong });
         var asset = pair.Asset ?? new ReadAlongAsset { EbookId = pair.EbookId, AudiobookId = pair.AudiobookId };
         if (pair.HasChanged) asset.Attempts = 0;
         asset.BookBytes = pair.BookBytes;
@@ -300,6 +302,7 @@ public sealed class ReadAlongManager(
     {
         if (await pairs.FindAsync(ebookId, audiobookId, cancellationToken) is not { HasChanged: false, Asset: { Status: ReadAlongStatus.Ready, AudioFingerprint: { } audio } made }
             || (await books.GetFilesAsync(ebookId, cancellationToken)).FirstOrDefault(file => file.Id == fileId) is not { } ebook) return null;
+        using var inBook = logger.BeginScope(new LogSubject { Item = Path.GetFileName(ebook.Path), ItemId = ebookId, Job = ReadingJobs.ReadAlong });
         try
         {
             return await Task.Run(() => BookFingerprint.Of(ebook.Path) is var book && book == made.BookFingerprint ? store.Find(ebook.Path, book, audio, ReadAlongFolder) : null, cancellationToken);

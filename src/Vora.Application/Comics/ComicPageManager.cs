@@ -4,6 +4,7 @@ using Vora.Application.Books.Files;
 using Vora.Application.Comics.Panels;
 using Vora.Application.Comics.Text;
 using Vora.Application.Comics.ViewModels;
+using Vora.Application.Logging;
 using Vora.Application.Media;
 using Vora.Application.Streaming;
 using Vora.Domain.Entities.Comics;
@@ -43,6 +44,7 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
         foreach (var file in (await comics.GetFilesAsync(issueId, cancellationToken)).Where(f => versionId == null || f.Id == versionId))
         {
             if (!File.Exists(file.Path)) continue;
+            using var inComic = logger.BeginScope(About(issueId, file.Path, ReadingJobs.Reading));
             try
             {
                 var pages = await reader.GetPagesAsync(file.Path, cancellationToken);
@@ -81,6 +83,7 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
         if (piece is { } wanted && (wanted.Of is < 1 or > MostPieces || wanted.Index < 0 || wanted.Index >= wanted.Of)) return null;
         if (await FileForAsync(token, index, cancellationToken) is not { } part) return null;
 
+        using var inComic = logger.BeginScope(About(part.IssueId, part.Path, ReadingJobs.Reading));
         try
         {
             var page = await reader.GetPageAsync(part.Path, index, width, cancellationToken: cancellationToken);
@@ -97,6 +100,7 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
     {
         if (await FileForAsync(token, index, cancellationToken) is not { } part) return null;
 
+        using var inComic = logger.BeginScope(About(part.IssueId, part.Path, ReadingJobs.Panels));
         try
         {
             if ((await reader.GetPagesAsync(part.Path, cancellationToken)).ElementAtOrDefault(index) is not { } page) return null;
@@ -118,6 +122,7 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
     {
         if (!texts.AreOffered || await FileForAsync(token, index, cancellationToken) is not { HasText: true } part) return null;
 
+        using var inComic = logger.BeginScope(About(part.IssueId, part.Path, ReadingJobs.Text));
         try
         {
             if ((await reader.GetPagesAsync(part.Path, cancellationToken)).ElementAtOrDefault(index) is not { } page) return null;
@@ -143,6 +148,8 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
             return null;
         }
     }
+
+    private static LogSubject About(Guid issueId, string path, string job) => new() { Item = Path.GetFileName(path), ItemId = issueId, Job = job };
 
     private async Task<(IReadOnlyList<ComicPanel> Panels, bool IsEdited)> PanelsOnAsync(Guid issueId, string path, ComicPage page, bool rightToLeft, CancellationToken cancellationToken)
     {
