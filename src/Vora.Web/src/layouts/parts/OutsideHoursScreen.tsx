@@ -1,6 +1,9 @@
 import { useEffect } from 'react';
 import { usePlayer } from '../../contexts/usePlayer';
 import Button from '../../components/Client/Primitives/Button';
+import { serverVault } from '../../utils/serverVault';
+
+const openServerId = (serverId?: string) => serverId || serverVault.getActiveServer()?.id;
 
 interface OutsideHoursScreenProps {
     message?: string | null;
@@ -11,7 +14,7 @@ interface OutsideHoursScreenProps {
 
 export default function OutsideHoursScreen({ message, serverId, onSwitchProfile, onSignOut }: OutsideHoursScreenProps) {
     const { currentMedia, closePlayer } = usePlayer();
-    const isPlayingFromHere = !!currentMedia && currentMedia.serverId === serverId;
+    const isPlayingFromHere = !!currentMedia && openServerId(currentMedia.serverId) === openServerId(serverId);
 
     useEffect(() => {
         if (isPlayingFromHere) closePlayer();
