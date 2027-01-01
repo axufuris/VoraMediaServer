@@ -79,6 +79,19 @@ public class OpenAiThemeProviderTests
     }
 
     [Fact]
+    public async Task Books_near_the_theme_are_checked_beside_the_films()
+    {
+        _themes.Nearest.Add(_trickRTreat.Id);
+        _themes.NearestReading.Add(_saw.Id);
+        _belonging = new[] { "Trick 'r Treat", "Saw" };
+
+        var members = await SyncAsync();
+
+        members.Should().BeEquivalentTo(new[] { _trickRTreat.Id, _saw.Id });
+        _judgePrompts.Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task The_answers_are_kept_so_a_second_sync_asks_the_ai_nothing()
     {
         _themes.Nearest.AddRange(new[] { _trickRTreat.Id, _saw.Id });
