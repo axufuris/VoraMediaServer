@@ -1,6 +1,7 @@
 ﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
+using Vora.Application.Books.Scanning;
 using Vora.Application.Libraries;
 using Vora.Application.Libraries.Requests;
 using Vora.Application.Libraries.ViewModels;
@@ -70,6 +71,19 @@ public static class LibraryEndpoints
         group.MapPost("/episode-names/preview", PreviewEpisodeFileNamesAsync)
             .WithName("PreviewEpisodeFileNames")
             .Produces<EpisodeNamePreviewVM>(StatusCodes.Status200OK);
+
+        group.MapPost("/book-names/preview", async ([FromBody] PreviewBookFileNamesRequest request, IBookNamePreviewer previewer, CancellationToken ct) => Results.Ok(await previewer.PreviewAsync(request, ct)))
+            .WithName("PreviewBookFileNames")
+            .Produces<BookNamePreviewVM>(StatusCodes.Status200OK);
+
+        group.MapPost("/shared-folders", async ([FromBody] FindSharedFoldersRequest request, ILibraryManager manager) => Results.Ok(await manager.FindSharedFoldersAsync(request)))
+            .WithName("FindSharedFolders")
+            .Produces<List<SharedFolderVM>>(StatusCodes.Status200OK);
+
+        group.MapPost("/{id:guid}/left-out-folders", async (Guid id, [FromBody] LeaveOutFolderRequest request, ILibraryManager manager) => await manager.LeaveOutFolderAsync(id, request.FolderPath) ? Results.NoContent() : Results.NotFound())
+            .WithName("LeaveOutFolder")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status404NotFound);
 
         group.MapDelete("/{id:guid}", DeleteLibraryAsync)
             .Produces(StatusCodes.Status204NoContent);

@@ -162,12 +162,12 @@ describe('BookPage', () => {
 
     it('shows what the online sources gave and links to them', async () => {
         const plain = await mocks.getBook();
-        mocks.getBook.mockResolvedValue({ ...plain, genres: ['Mystery', 'Travel'], rating: 8.25, ratingSource: 'Open Library', credits: [{ text: 'Data from Open Library', url: 'https://openlibrary.org/works/OL1W' }] });
+        mocks.getBook.mockResolvedValue({ ...plain, genres: ['Mystery', 'Travel'], rating: 8.25, ratingSource: 'Open Library', credits: [{ text: 'Data from Example Books', url: 'https://example.com/works/1' }] });
         renderPage();
 
         expect(await screen.findByText('Mystery, Travel')).toBeInTheDocument();
         expect(screen.getByText(/^★ 8\.\d Open Library$/)).toBeInTheDocument();
-        expect(screen.getByRole('link', { name: 'Data from Open Library' })).toHaveAttribute('href', 'https://openlibrary.org/works/OL1W');
+        expect(screen.getByRole('link', { name: 'Data from Example Books' })).toHaveAttribute('href', 'https://example.com/works/1');
     });
 
     it('offers Fix match and Refresh details to an admin only', async () => {

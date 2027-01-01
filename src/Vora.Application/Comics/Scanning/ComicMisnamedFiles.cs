@@ -11,10 +11,10 @@ public sealed class ComicMisnamedFiles(ILibraryRepository libraries, IComicScanR
 {
     public async Task<List<MisnamedComicFileVM>> ListAsync(Guid libraryId, CancellationToken cancellationToken = default)
     {
-        var folders = await libraries.GetProjectedByIdAsync(libraryId, l => l.FolderPaths) ?? [];
+        if (await libraries.GetProjectedByIdAsync(libraryId, l => new { l.FolderPaths, l.ScannerRegex }) is not { } library) return [];
         return (await comics.GetFiledComicsAsync(libraryId, cancellationToken))
-            .Select(file => (File: file, Root: folders.Where(folder => LibraryFolders.Contains(folder, file.FilePath)).MaxBy(folder => folder.Length)))
-            .Where(found => found.Root is { } root && SaysSomethingElse(found.File, ComicIdentities.Resolve(Path.GetRelativePath(root, found.File.FilePath), null)))
+            .Select(file => (File: file, Root: library.FolderPaths.Where(folder => LibraryFolders.Contains(folder, file.FilePath)).MaxBy(folder => folder.Length)))
+            .Where(found => found.Root is { } root && SaysSomethingElse(found.File, ComicIdentities.Resolve(Path.GetRelativePath(root, found.File.FilePath), null, library.ScannerRegex)))
             .OrderBy(found => found.File.FilePath, NaturalPathComparer.Instance)
             .Select(found => new MisnamedComicFileVM
             {

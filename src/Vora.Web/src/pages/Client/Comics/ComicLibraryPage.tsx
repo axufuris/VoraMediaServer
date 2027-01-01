@@ -5,7 +5,9 @@ import { comicService, type ComicIssueItem, type ComicPerson, type ComicSeriesIt
 import type { MediaLibrary } from '../../../api/Media/libraryService';
 import BookLibraryMenu from '../../../components/Books/BookLibraryMenu';
 import BookToolbar from '../../../components/Books/BookToolbar';
-import { readLibraryView, type LibraryView } from '../../../components/Books/bookView';
+import SelectionBar from '../../../components/Books/Selecting/SelectionBar';
+import { useSelection } from '../../../components/Books/Selecting/useSelection';
+import { readLibraryView, statusQuery, type LibraryView } from '../../../components/Books/bookView';
 import { FavoriteButton } from '../../../components/Books/BookGroupGrids';
 import HistoryButton from '../../../components/Books/HistoryButton';
 import UnreadableFiles from '../../../components/Books/UnreadableFiles';
@@ -35,7 +37,6 @@ import { useFeatureFlags } from '../../../hooks/useFeatureFlags';
 import { errorDetail } from '../../../utils/apiError';
 import { issueCount, seriesCount } from '../../../utils/comicLabels';
 import { LIBRARY_TYPE_LABELS } from '../../../utils/libraryTypes';
-import { StorageKeys } from '../../../utils/storageKeys';
 import { isDrawnCover } from '../../../utils/thumbnails';
 
 type TileTab = 'arcs' | 'characters' | 'publishers' | 'creators';
@@ -111,13 +112,15 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
     const savedTab = tabs.find(tab => tab.key === (params.get('tab') ?? lastTab))?.key;
     const tab: ComicTab = narrowed ? 'series' : savedTab ?? 'series';
 
-    const [view, setView] = useState<LibraryView<ComicSeriesSort>>(() => readLibraryView(localStorage.getItem(viewKey), SORTS));
+    const isAdmin = isServerAdmin();
+    const [view, setView] = useState<LibraryView<ComicSeriesSort>>(() => readLibraryView(localStorage.getItem(viewKey), SORTS, isAdmin));
+    const selection = useSelection();
     const [search, setSearch] = useState('');
     const wantedSearch = search.trim();
     const [loaded, setLoaded] = useState<{ place: string; shown: Shown } | null>(null);
     const [failure, setFailure] = useState<string | null>(null);
     const [samples, setSamples] = useState<{ total: number; covers: string[] }>({ total: 0, covers: [] });
-    const [version, reload] = useComicChanges(library.id);
+    const [version, reload, whileHeld] = useComicChanges(library.id);
     const names = useNameActions({
         serverId,
         onChanged: renamed => {
@@ -132,7 +135,7 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
         personId,
         publisher,
         search: wantedSearch || undefined,
-        status: view.status === 'All' ? undefined : view.status,
+        ...statusQuery(view.status),
         sort: view.sort,
         descending: view.descending,
     };
@@ -174,6 +177,7 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
     }, [arcId, library.id, place, queryKey, serverId, tab, version, wantedSearch]);
 
     const chooseTab = (next: ComicTab) => {
+        selection.stop();
         localStorage.setItem(tabKey, next);
         setLastTab(next);
         setSearch('');
@@ -184,6 +188,7 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
         localStorage.setItem(viewKey, JSON.stringify(next));
     };
     const narrowTo = (by: Record<string, string>) => {
+        selection.stop();
         setSearch('');
         setParams(by);
     };
@@ -199,7 +204,6 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
         }
     };
 
-    const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const shown = loaded?.place === place ? loaded.shown : null;
     const filtered = narrowed || view.status !== 'All' || wantedSearch !== '';
 
@@ -269,11 +273,13 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
                         : <EmptyState title="No issues in this story arc" />
                 ) : (
                     <>
-                        {(shown.series.length > 0 || filtered) && (
-                            <BookToolbar sorts={SORTS} startsDescending={startsDescending} noun="series" nouns="series" view={view} onChange={chooseView} search={search} onSearch={setSearch} count={shown.series.length} />
+                        {selection.isOn ? (
+                            <SelectionBar kind="comicSeries" titles={shown.series} libraryId={library.id} selection={selection} whileHeld={whileHeld} serverId={serverId} />
+                        ) : (shown.series.length > 0 || filtered) && (
+                            <BookToolbar sorts={SORTS} startsDescending={startsDescending} noun="series" nouns="series" view={view} onChange={chooseView} search={search} onSearch={setSearch} count={shown.series.length} isAdmin={isAdmin} onSelect={selection.start} />
                         )}
                         {shown.series.length > 0 ? (
-                            <ComicSeriesGrid series={shown.series} serverId={serverId} onChanged={reload} />
+                            <ComicSeriesGrid series={shown.series} serverId={serverId} onChanged={reload} selection={selection} />
                         ) : filtered ? (
                             <EmptyState title="No series match" description="Try another search or filter." />
                         ) : (

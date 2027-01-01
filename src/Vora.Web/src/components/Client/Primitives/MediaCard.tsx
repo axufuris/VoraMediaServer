@@ -56,6 +56,9 @@ export interface MediaCardProps {
     // The one card a page has chosen, such as the episode a season page
     // describes: ringed in the accent and marked as current.
     selected?: boolean;
+    // While a page lets people pick many cards: whether this one is picked.
+    // The whole card becomes a toggle with a tick in its corner.
+    picked?: boolean;
     // A round play button over the artwork, for a card whose click does
     // something else (selects it). Shown on hover and focus, always on touch.
     onPlay?: () => void;
@@ -107,7 +110,7 @@ export default function MediaCard({
     item, title, captionLines, captionExtra, imageUrl, imageFit = 'cover', uncachedImage, mosaicUrls,
     shape = 'poster', size = 'md', fill, onClick,
     isPlayed, unplayedCount, progressPercent, inWatchlist,
-    badge, hoverBadge, topLeftBadge, bottomLeftBadge, placeholderIcon, onRemove, onDelete, menu, onMenu, selected, onPlay, playLabel, playBadge, hideCaption, onFocus, navId, className,
+    badge, hoverBadge, topLeftBadge, bottomLeftBadge, placeholderIcon, onRemove, onDelete, menu, onMenu, selected, picked, onPlay, playLabel, playBadge, hideCaption, onFocus, navId, className,
 }: MediaCardProps) {
     const menuTrigger = useMenuTrigger(useMediaMenuOpener(menu) ?? onMenu);
     const caption = item ? posterCaption(item) : { title: title ?? '', lines: captionLines ?? [] };
@@ -153,6 +156,7 @@ export default function MediaCard({
             role={onClick ? 'button' : undefined}
             tabIndex={onClick ? 0 : undefined}
             aria-current={selected ? 'true' : undefined}
+            aria-pressed={picked}
             data-nav-id={onClick ? (navId ?? menu?.id ?? `${displayTitle}|${lines[0] ?? ''}`) : undefined}
             onClick={onClick}
             onKeyDown={handleKeyDown}
@@ -162,11 +166,11 @@ export default function MediaCard({
             style={{ ...menuTrigger?.style, width: fill ? '100%' : WIDTH_VAR[size], background: 'transparent', border: 'none', padding: 0 }}
         >
             <div
-                className={`vora-media-card-art relative isolate overflow-hidden border ${selected ? 'border-[var(--vora-card-highlight,var(--vora-accent-500))]' : 'border-[var(--vora-card-border,var(--vora-border-subtle))] group-hover:border-[var(--vora-card-highlight,var(--vora-accent-500))]'}`}
+                className={`vora-media-card-art relative isolate overflow-hidden border ${selected || picked ? 'border-[var(--vora-card-highlight,var(--vora-accent-500))]' : 'border-[var(--vora-card-border,var(--vora-border-subtle))] group-hover:border-[var(--vora-card-highlight,var(--vora-accent-500))]'}`}
                 style={{
                     aspectRatio: ASPECT[shape],
                     borderRadius: round ? '50%' : 'var(--vora-shape-card)',
-                    boxShadow: selected ? '0 0 0 2px var(--vora-card-highlight, var(--vora-accent-500)), var(--vora-shadow-md)' : 'var(--vora-shadow-md)',
+                    boxShadow: selected || picked ? '0 0 0 2px var(--vora-card-highlight, var(--vora-accent-500)), var(--vora-shadow-md)' : 'var(--vora-shadow-md)',
                     background: 'var(--vora-bg-surface)',
                     transition: 'transform var(--vora-duration-med, 240ms) var(--vora-ease-out), border-color var(--vora-duration-med, 240ms) var(--vora-ease-out)',
                 }}
@@ -206,6 +210,8 @@ export default function MediaCard({
                         <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor"><path d="M5 4a2 2 0 012-2h6a2 2 0 012 2v14l-5-2.5L5 18V4z" /></svg>
                     </div>
                 )}
+
+                {picked !== undefined && <PickMark picked={picked} />}
 
                 {topLeftBadge && <div className="absolute left-2 top-2 z-10">{topLeftBadge}</div>}
 
@@ -313,5 +319,21 @@ export default function MediaCard({
                 </div>
             )}
         </div>
+    );
+}
+
+function PickMark({ picked }: { picked: boolean }) {
+    return (
+        <span
+            aria-hidden="true"
+            className="absolute left-2 top-2 z-20 flex h-7 w-7 items-center justify-center rounded-full"
+            style={{
+                background: picked ? 'var(--vora-accent-500)' : 'color-mix(in srgb, var(--vora-bg-canvas) 72%, transparent)',
+                border: picked ? '2px solid var(--vora-accent-500)' : '2px solid var(--vora-text-primary)',
+                color: 'var(--vora-accent-contrast)',
+            }}
+        >
+            {picked && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>}
+        </span>
     );
 }

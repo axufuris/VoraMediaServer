@@ -10,7 +10,7 @@ public sealed record ComicReading(ComicScanRecord? Record, string? WhyNot);
 
 public interface IComicFileReader
 {
-    Task<ComicReading> ReadAsync(Guid libraryId, string root, string path, ComicVolumesOnDisk volumes, bool withCover = true, CancellationToken cancellationToken = default);
+    Task<ComicReading> ReadAsync(Guid libraryId, string root, string path, ComicVolumesOnDisk volumes, string? customPattern, bool withCover = true, CancellationToken cancellationToken = default);
     Task<string?> ReadCoverAsync(string path, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<string>?> ReadGenresAsync(string path, CancellationToken cancellationToken = default);
 }
@@ -19,7 +19,7 @@ public sealed class ComicFileReader(IComicReader comics, IBookCoverStore covers)
 {
     private const int CoverWidth = 800;
 
-    public async Task<ComicReading> ReadAsync(Guid libraryId, string root, string path, ComicVolumesOnDisk volumes, bool withCover = true, CancellationToken cancellationToken = default)
+    public async Task<ComicReading> ReadAsync(Guid libraryId, string root, string path, ComicVolumesOnDisk volumes, string? customPattern, bool withCover = true, CancellationToken cancellationToken = default)
     {
         ComicBook comic;
         try
@@ -35,7 +35,7 @@ public sealed class ComicFileReader(IComicReader comics, IBookCoverStore covers)
         return new ComicReading(new ComicScanRecord
         {
             LibraryId = libraryId,
-            Identity = ComicIdentities.Resolve(Path.GetRelativePath(root, path), comic.Info, inside, volumes),
+            Identity = ComicIdentities.Resolve(Path.GetRelativePath(root, path), comic.Info, inside, volumes, customPattern),
             FilePath = path,
             SizeBytes = LinkedFiles.SizeOnDisk(path) ?? 0,
             Container = ContainerOf(comic.Format),

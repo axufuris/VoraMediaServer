@@ -43,7 +43,7 @@ public sealed class ComicScanManager(
 
     public DateTime ReadAgainBefore { get; init; } = FilesAreReadThisWaySince;
 
-    private sealed record ScanTarget(string Name, List<string> Folders, List<string> Exclude);
+    private sealed record ScanTarget(string Name, List<string> Folders, string? Pattern, List<string> Exclude);
 
     private sealed record ComicFile(string Root, string Path);
 
@@ -76,16 +76,14 @@ public sealed class ComicScanManager(
 
     private async Task<ScanTarget?> GetTargetAsync(Guid libraryId)
     {
-        var library = await libraries.GetProjectedByIdAsync(libraryId, l => new { l.Name, l.Type, l.FolderPaths, l.ExcludeFilters });
+        var library = await libraries.GetProjectedByIdAsync(libraryId, l => new { l.Name, l.Type, l.FolderPaths, l.ScannerRegex, l.ExcludeFilters });
         if (library is not { Type: LibraryType.Comic }) return null;
-        return new ScanTarget(library.Name, library.FolderPaths, LibraryFileFilter.Combine(library.ExcludeFilters, (await settings.GetSettingsAsync()).ScanIgnoredFolders));
+        return new ScanTarget(library.Name, library.FolderPaths, library.ScannerRegex, LibraryFileFilter.Combine(library.ExcludeFilters, (await settings.GetSettingsAsync()).ScanIgnoredFolders));
     }
 
     private static IEnumerable<ComicFile> ComicsIn(string root, IEnumerable<string> paths, ScanTarget target) =>
         paths
-            .Where(path => LibraryMediaFiles.IsSupportedFor(path, LibraryType.Comic)
-                && !Path.GetFileName(path).StartsWith('.')
-                && !LibraryFileFilter.IsExcluded(Path.GetRelativePath(root, path), target.Exclude))
+            .Where(path => LibraryMediaFiles.IsBookFile(root, path, LibraryType.Comic, target.Exclude))
             .Select(path => new ComicFile(root, path));
 
     private async Task<BookScanResult> ScanAsync(
@@ -119,7 +117,7 @@ public sealed class ComicScanManager(
                     try
                     {
                         var onlyReadAgain = !force && known.TryGetValue(file.Path, out var before) && !HasChanged(file.Path, before);
-                        var reading = await reader.ReadAsync(libraryId, file.Root, file.Path, volumes, withCover: !onlyReadAgain, ct);
+                        var reading = await reader.ReadAsync(libraryId, file.Root, file.Path, volumes, target.Pattern, withCover: !onlyReadAgain, ct);
                         await saving.WaitAsync(ct);
                         try
                         {
@@ -181,10 +179,10 @@ public sealed class ComicScanManager(
     {
         foreach (var path in paths)
         {
-            if (target.Folders.Where(folder => LibraryFolders.Contains(folder, path)).MaxBy(folder => folder.Length) is not { } root) continue;
+            if (target.Folders.Where(folder => LibraryFolders.Contains(folder, path)).MaxBy(folder => folder.Length) is not { } root || !ComicsIn(root, [path], target).Any()) continue;
             try
             {
-                var reading = await reader.ReadAsync(libraryId, root, path, volumes, cancellationToken: cancellationToken);
+                var reading = await reader.ReadAsync(libraryId, root, path, volumes, target.Pattern, cancellationToken: cancellationToken);
                 if (reading.Record is { } record) await comics.SaveAsync(await twins.PlaceAsync(record, cancellationToken), cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -196,8 +194,8 @@ public sealed class ComicScanManager(
 
     private static ComicVolumesOnDisk VolumesOnDisk(ScanTarget target, IEnumerable<string> paths) =>
         new(paths.Distinct(StringComparer.Ordinal)
-            .Select(path => target.Folders.Where(folder => LibraryFolders.Contains(folder, path)).MaxBy(folder => folder.Length) is { } root ? Path.GetRelativePath(root, path) : null)
-            .OfType<string>());
+            .Select(path => target.Folders.Where(folder => LibraryFolders.Contains(folder, path)).MaxBy(folder => folder.Length) is { } root && ComicsIn(root, [path], target).Any() ? Path.GetRelativePath(root, path) : null)
+            .OfType<string>(), target.Pattern);
 
     private async Task RefuseAsync(Guid libraryId, string path, string reason, CancellationToken cancellationToken)
     {

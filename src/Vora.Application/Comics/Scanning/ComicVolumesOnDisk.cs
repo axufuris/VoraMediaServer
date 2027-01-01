@@ -6,11 +6,11 @@ public sealed class ComicVolumesOnDisk
 
     public static ComicVolumesOnDisk None { get; } = new([]);
 
-    public ComicVolumesOnDisk(IEnumerable<string> relativePaths)
+    public ComicVolumesOnDisk(IEnumerable<string> relativePaths, string? customPattern = null)
     {
         foreach (var path in relativePaths)
         {
-            var identity = ComicIdentities.Resolve(path, null);
+            var identity = ComicIdentities.Resolve(path, null, customPattern);
             if (identity.RunNumber is not { } number) continue;
             _volumes[(identity.SeriesKey, number)] = _volumes.GetValueOrDefault((identity.SeriesKey, number)) ?? identity.RunYear;
         }

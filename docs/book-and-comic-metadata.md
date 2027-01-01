@@ -25,7 +25,7 @@ Every call answers a `CatalogAnswer<T>`:
 - **NotFound**: the service answered and has no sure match. It can be stored, so the title is not asked about again soon.
 - **Unavailable**, with a `Problem` and, for a rate limit or an outage, `RetryAtUtc`. Never store it as "no match". A caller that works through a library stops asking that provider until `RetryAtUtc`.
 
-`Credit` is the line and link to show wherever a provider's data is shown. Metron also sends `TextSources` with a record whose text came from elsewhere; show those next to the description.
+`Credit` is the line and link to show wherever a provider's data is shown. Only a source whose terms require one has it (see Terms). Metron also sends `TextSources` with a record whose text came from elsewhere; show those next to the description.
 
 ## Matching
 
@@ -49,7 +49,7 @@ Every call answers a `CatalogAnswer<T>`:
 
 An admin can pick the match: `GET /api/books/{id}/matches` and `POST /api/books/{id}/match`, `GET /api/comics/runs/{id}/matches` and `POST /api/comics/runs/{id}/match`. It replaces everything supplied before. `POST .../refresh-details` asks again. In the web app these are **Fix match** and **Refresh details** in a book's menu (`BookMatchModal` on the shared `CatalogMatchModal`).
 
-`ICatalogCredits` turns links into the `credits` on a book, person, comic series and issue. Every client has to show them (see Terms).
+`ICatalogCredits` turns links into the `credits` on a book, person, comic series and issue. They are empty for a source that requires none, and every client has to show the ones it gets (see Terms).
 
 ## Being a good guest
 
@@ -70,10 +70,13 @@ Requests carry the User-Agent `Vora/<version>` and the title, author, ISBN or id
 
 ## Terms
 
-- **Open Library** asks for no bulk downloads and a link back.
-- **Audnexus** calls this API its legacy one and keeps it running for existing apps.
-- **Metron**'s data is CC BY-SA 4.0: show the credit and the record's own sources.
-- **Comic Vine**'s keys are personal and for non-commercial use, and a page that shows its data links back to it.
+Read on 2027-01-01. A credit is shown only where the terms require it.
+
+- **Open Library** asks for no bulk downloads. It claims no rights over its data, and calls a link back "appreciated" but not required, so none is shown.
+- **Audnexus** calls this API its legacy one and keeps it running for existing apps. It asks for no credit, so none is shown.
+- **Wikidata** (which series follows another, `docs/reading-up-next.md`) is CC0, so none is shown.
+- **Metron**'s data is CC BY-SA 4.0: the credit and the record's own sources stay.
+- **Comic Vine**'s keys are personal and for non-commercial use, and it asks for a link back on every page that uses its data: the credit stays.
 
 ## Tests
 

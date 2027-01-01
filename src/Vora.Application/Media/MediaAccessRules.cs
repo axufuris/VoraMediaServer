@@ -29,7 +29,7 @@ public static class MediaAccessRules
         || access.BlockUnratedContent;
 
     public static Expression<Func<MediaItem, bool>> Visible(MediaAccessFilter access) =>
-        Openable(access).And(m => !(m is Book) && !(m is ComicSeries) && !(m is ComicIssue));
+        Allowed(access).And(m => !(m is Book) && !(m is ComicSeries) && !(m is ComicIssue));
 
     public static Expression<Func<MediaItem, bool>> InCollections(MediaAccessFilter access)
     {
@@ -42,10 +42,17 @@ public static class MediaAccessRules
                 && ((ebooks && m is Book && ((Book)m).Format == BookFormat.EBook)
                     || (audiobooks && m is Book && ((Book)m).Format == BookFormat.Audiobook)
                     || (comics && (m is ComicSeries || m is ComicIssue))));
-        return access.LimitsAnyTitle() ? Openable(access).And(drawn) : drawn;
+        if (access.HidesProtectedBooks && ebooks) drawn = drawn.And(NotHiddenAsProtected);
+        return access.LimitsAnyTitle() ? Allowed(access).And(drawn) : drawn;
     }
 
-    public static Expression<Func<MediaItem, bool>> Openable(MediaAccessFilter access)
+    private static readonly Expression<Func<MediaItem, bool>> NotHiddenAsProtected =
+        m => !(m is Book) || !((Book)m).IsProtected || !m.Library.HideProtectedBooks;
+
+    public static Expression<Func<MediaItem, bool>> Openable(MediaAccessFilter access) =>
+        access.HidesProtectedBooks ? Allowed(access).And(NotHiddenAsProtected) : Allowed(access);
+
+    private static Expression<Func<MediaItem, bool>> Allowed(MediaAccessFilter access)
     {
         Expression<Func<MediaItem, bool>> visible = m => m.MissingSince == null;
 

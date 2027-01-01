@@ -16,6 +16,7 @@ using Vora.Application.Tasks;
 using Vora.Application.Watchers;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Enums;
+using Vora.Plugins;
 using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
 using Vora.Plugins.Providers.Local;
@@ -38,6 +39,8 @@ public interface ILibraryManager
     Task DeleteLibraryAsync(Guid id, CancellationToken cancellationToken = default);
     Task ToggleWatchingAsync(Guid libraryId, bool enable);
     Task<EpisodeNamePreviewVM> PreviewEpisodeFileNamesAsync(PreviewEpisodeFileNamesRequest request);
+    Task<List<SharedFolderVM>> FindSharedFoldersAsync(FindSharedFoldersRequest request);
+    Task<bool> LeaveOutFolderAsync(Guid libraryId, string folderPath);
 }
 
 public class LibraryManager : ILibraryManager
@@ -93,6 +96,7 @@ public class LibraryManager : ILibraryManager
             EnablePreviewDetection = request.EnablePreviewDetection && detectsMarkers,
             MinimumCollectionSize = Vora.Application.Collections.CollectionVisibility.Clamp(request.MinimumCollectionSize, Vora.Application.Collections.CollectionVisibility.DefaultMinimum),
             DefaultAgeRating = request.Type.HoldsBooks() ? BookAgeRatings.Known(request.DefaultAgeRating) : null,
+            HideProtectedBooks = request.HideProtectedBooks && request.Type == LibraryType.EBook,
             EnableRealTimeWatching = request.EnableRealTimeWatching,
 
             EpisodeSorting = (Domain.Enums.EpisodeSortOrder)request.EpisodeSorting,
@@ -159,6 +163,51 @@ public class LibraryManager : ILibraryManager
         return EpisodeNamePreviewVM.From(preview);
     }
 
+    public async Task<List<SharedFolderVM>> FindSharedFoldersAsync(FindSharedFoldersRequest request)
+    {
+        var folders = LibraryFolders.Normalize(request.FolderPaths.Where(path => !string.IsNullOrWhiteSpace(path)));
+        var filters = request.ExcludeFilters ?? [];
+        var others = await _repository.GetAllProjectedAsync(l => new { l.Id, l.Name, l.Type, l.FolderPaths, l.ExcludeFilters });
+        var read = LibraryMediaFiles.ExtensionsFor(request.Type);
+
+        return (from other in others
+                where other.Id != request.LibraryId && other.Type != LibraryType.LiveTv && LibraryMediaFiles.ExtensionsFor(other.Type).Intersect(read).Any()
+                from folder in folders
+                from theirs in other.FolderPaths
+                let overlap = LibraryFolders.Overlap(folder, theirs)
+                where overlap switch
+                {
+                    FolderOverlap.Inside => !LibraryFileFilter.IsInExcludedFolder(folder + "/x", other.ExcludeFilters),
+                    FolderOverlap.Around => !LibraryFileFilter.IsInExcludedFolder(theirs + "/x", filters),
+                    null => false,
+                    _ => true
+                }
+                orderby other.Name, folder
+                select new SharedFolderVM
+                {
+                    LibraryId = other.Id,
+                    LibraryName = other.Name,
+                    LibraryType = other.Type.ToString(),
+                    FolderPath = folder,
+                    OtherFolderPath = theirs,
+                    Overlap = overlap ?? FolderOverlap.Same
+                }).ToList();
+    }
+
+    public async Task<bool> LeaveOutFolderAsync(Guid libraryId, string folderPath)
+    {
+        var folder = LibraryFolders.Normalize([folderPath])[0].Trim();
+        if (await _repository.GetForUpdateAsync(libraryId) is not { } library) return false;
+        if (!library.FolderPaths.Any(own => LibraryFolders.Overlap(folder, own) == FolderOverlap.Inside)) throw new ArgumentException("That folder isn't inside one of the library's folders.");
+        if (LibraryFileFilter.IsInExcludedFolder(folder + "/x", library.ExcludeFilters)) return true;
+
+        library.ExcludeFilters = [.. library.ExcludeFilters, folder];
+        await _repository.UpdateLibraryAsync(library);
+        await _repository.CleanUpOrphanedMediaAsync(libraryId);
+        await _notifier.NotifyLibraryUpdatedAsync(libraryId);
+        return true;
+    }
+
     private static string? ResolveScannerRegex(LibraryType type, string? requested)
     {
         if (type == LibraryType.TvShow)
@@ -167,11 +216,10 @@ public class LibraryManager : ILibraryManager
             if (EpisodeFileNames.ProblemWith(requested) is { } problem) throw new ArgumentException(problem);
             return requested?.Trim();
         }
-        if (type == LibraryType.Comic) return null;
         if (type.HoldsBooks())
         {
             if (string.IsNullOrWhiteSpace(requested)) return null;
-            if ((type == LibraryType.EBook ? EbookPathNames.ProblemWith(requested) : AudiobookPathNames.ProblemWith(requested)) is { } wrong) throw new ArgumentException(wrong);
+            if (BookNamePatterns.ProblemWith(type, requested) is { } wrong) throw new ArgumentException(wrong);
             return requested.Trim();
         }
         return string.IsNullOrWhiteSpace(requested) ? DefaultScannerRegex(type) : requested;
@@ -221,7 +269,11 @@ public class LibraryManager : ILibraryManager
 
         library.Name = request.Name;
         library.FolderPaths = newPaths;
+        var leftOutBefore = library.ExcludeFilters.Where(LibraryFileFilter.IsFolderPath).ToList();
         library.ExcludeFilters = request.ExcludeFilters ?? new List<string>();
+        var leftOutNow = library.ExcludeFilters.Where(LibraryFileFilter.IsFolderPath).ToList();
+        bool leavesOutMore = leftOutNow.Except(leftOutBefore, StringComparer.OrdinalIgnoreCase).Any();
+        bool takesFolderBack = leftOutBefore.Except(leftOutNow, StringComparer.OrdinalIgnoreCase).Any();
         library.MetadataProviderId = request.MetadataProviderId;
         library.FindExtras = request.FindExtras;
         library.OnlyShowTrailers = request.OnlyShowTrailers;
@@ -230,6 +282,7 @@ public class LibraryManager : ILibraryManager
         library.EnablePreviewDetection = request.EnablePreviewDetection && library.Type.DetectsMarkers();
         library.MinimumCollectionSize = Vora.Application.Collections.CollectionVisibility.Clamp(request.MinimumCollectionSize, library.MinimumCollectionSize);
         library.DefaultAgeRating = library.Type.HoldsBooks() ? BookAgeRatings.Known(request.DefaultAgeRating) : null;
+        library.HideProtectedBooks = (request.HideProtectedBooks ?? library.HideProtectedBooks) && library.Type == LibraryType.EBook;
 
         library.EpisodeSorting = (Domain.Enums.EpisodeSortOrder)request.EpisodeSorting;
         library.EpisodeOrder = (Domain.Enums.EpisodeOrdering)request.EpisodeOrder;
@@ -286,13 +339,13 @@ public class LibraryManager : ILibraryManager
             _taskQueueManager.QueueRefreshLibraryRatings(library.Id);
         }
 
-        if (removedPaths.Any())
+        if (removedPaths.Any() || leavesOutMore)
         {
             await _repository.CleanUpOrphanedMediaAsync(library.Id);
             await _notifier.NotifyLibraryUpdatedAsync(library.Id);
         }
 
-        if (pathsChanged && newPaths.Any())
+        if ((pathsChanged || takesFolderBack) && newPaths.Any())
         {
             _taskQueueManager.QueueLibraryUpdated(library.Id, library.Name);
         }

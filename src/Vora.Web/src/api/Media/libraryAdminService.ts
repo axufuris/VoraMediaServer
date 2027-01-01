@@ -73,6 +73,7 @@ export interface CreateLibraryRequest {
     preferLocalArtwork: boolean;
     enableReadAlong?: boolean;
     saveReadAlongBesideBooks?: boolean;
+    hideProtectedBooks?: boolean;
     defaultAgeRating?: string | null;
 }
 
@@ -130,7 +131,61 @@ export interface PreviewEpisodeFileNamesRequest {
     excludeFilters?: string[];
 }
 
+export type BookNameOutcome = 'Pattern' | 'Automatic' | 'TitleOnly';
+
+export interface BookNamePreviewFileVM {
+    path: string;
+    outcome: BookNameOutcome;
+    title: string;
+    author?: string | null;
+    narrator?: string | null;
+    series?: string | null;
+    number?: string | null;
+    year?: number | null;
+}
+
+export interface BookNamePreviewVM {
+    patternProblem?: string | null;
+    titlesFound: number;
+    moreFilesThanChecked: boolean;
+    readByPattern: number;
+    readAutomatically: number;
+    titleOnly: number;
+    automaticReadsDifferently?: number | null;
+    files: BookNamePreviewFileVM[];
+}
+
+export interface PreviewBookFileNamesRequest extends PreviewEpisodeFileNamesRequest {
+    type: string;
+}
+
+export interface SharedFolderVM {
+    libraryId: string;
+    libraryName: string;
+    libraryType: string;
+    folderPath: string;
+    otherFolderPath: string;
+    overlap: 'Same' | 'Inside' | 'Around';
+}
+
+export interface FindSharedFoldersRequest {
+    type: string;
+    folderPaths: string[];
+    excludeFilters?: string[];
+    libraryId?: string;
+}
+
 export const libraryAdminService = {
+    previewBookFileNames: async (request: PreviewBookFileNamesRequest, serverId?: string): Promise<BookNamePreviewVM> =>
+        (await apiClient.post<BookNamePreviewVM, PreviewBookFileNamesRequest>('/libraries/book-names/preview', request, { serverId })).data,
+
+    findSharedFolders: async (request: FindSharedFoldersRequest, serverId?: string): Promise<SharedFolderVM[]> =>
+        (await apiClient.post<SharedFolderVM[], FindSharedFoldersRequest>('/libraries/shared-folders', request, { serverId })).data,
+
+    leaveOutFolder: async (libraryId: string, folderPath: string, serverId?: string): Promise<void> => {
+        await apiClient.post(`/libraries/${libraryId}/left-out-folders`, { folderPath }, { serverId });
+    },
+
     previewEpisodeFileNames: async (request: PreviewEpisodeFileNamesRequest, serverId?: string): Promise<EpisodeNamePreviewVM> => {
         const response = await apiClient.post<EpisodeNamePreviewVM, PreviewEpisodeFileNamesRequest>('/libraries/episode-names/preview', request, { serverId });
         return response.data;

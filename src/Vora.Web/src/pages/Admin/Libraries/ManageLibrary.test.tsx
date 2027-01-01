@@ -23,6 +23,7 @@ vi.mock('../../../api/System/pluginAdminService', () => ({
 }));
 vi.mock('../../../api/Media/libraryAdminService', () => ({
     libraryAdminService: {
+        findSharedFolders: () => Promise.resolve([]),
         refreshMetadata: mocks.refreshMetadata,
         updateLibrary: mocks.updateLibrary,
         getLibraryMarkerCoverage: () => new Promise(() => {}),
