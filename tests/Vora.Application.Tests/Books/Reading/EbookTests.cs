@@ -148,14 +148,7 @@ public sealed class EbookTests : IDisposable
     [Fact]
     public void Puts_the_narration_on_one_timeline()
     {
-        var builder = new EpubBuilder
-        {
-            Manifest = """<item id="n" href="n.xhtml" media-type="application/xhtml+xml" media-overlay="s1"/><item id="m" href="m.xhtml" media-type="application/xhtml+xml" media-overlay="s2"/><item id="s1" href="smil/1.smil" media-type="application/smil+xml"/><item id="s2" href="smil/2.smil" media-type="application/smil+xml"/><item id="a1" href="a1.mp3" media-type="audio/mpeg"/><item id="a2" href="a2.mp3" media-type="audio/mpeg"/>""",
-            SpineAttributes = "><itemref idref=\"n\"/><itemref idref=\"m\"/></spine><spine"
-        };
-        builder.Add("OPS/n.xhtml", EpubBuilder.Page("x")).Add("OPS/m.xhtml", EpubBuilder.Page("y")).Add("OPS/a1.mp3", "sound one").Add("OPS/a2.mp3", "sound two")
-            .Add("OPS/smil/1.smil", """<smil xmlns="http://www.w3.org/ns/SMIL"><body><seq><par><text src="../n.xhtml#one"/><audio src="../a1.mp3" clipBegin="0:00:00.5" clipEnd="2.25s"/></par><par><text src="../n.xhtml#two"/><audio src="../a1.mp3" clipBegin="2250ms"/></par></seq><par><text src="../n.xhtml#bad"/><audio src="../a1.mp3" clipBegin="9s" clipEnd="3s"/></par></body></smil>""")
-            .Add("OPS/smil/2.smil", """<smil><body><par><text src="../m.xhtml#one"/><audio src="../a2.mp3" clipBegin="1s" clipEnd="2s"/></par></body></smil>""");
+        var builder = EpubBuilder.Narrated("sound one"u8.ToArray(), "sound two"u8.ToArray());
         var book = Open(builder);
 
         book.NarrationAudio.Should().Equal("OPS/a1.mp3", "OPS/a2.mp3");
@@ -165,6 +158,7 @@ public sealed class EbookTests : IDisposable
             new EbookNarrationPart("content/OPS/n.xhtml", "content/OPS/a1.mp3", [new("one", 0.5, 2.25), new("two", 2.25, 10)]),
             new EbookNarrationPart("content/OPS/m.xhtml", "content/OPS/a2.mp3", [new("one", 11, 12)])
         ], options => options.WithStrictOrdering());
+        book.Manifest.Links.Select(link => link.Rel).Should().Equal("self", null, "narration", "narration-audio");
         using var sound = new StreamReader(book.OpenNarrationAudio("OPS/a2.mp3"));
         sound.ReadToEnd().Should().Be("sound two");
         var missing = () => book.Narration(new Dictionary<string, double>());

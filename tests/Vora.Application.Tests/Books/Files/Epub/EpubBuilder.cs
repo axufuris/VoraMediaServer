@@ -21,6 +21,19 @@ internal sealed class EpubBuilder
         return this;
     }
 
+    public static EpubBuilder Narrated(byte[] soundOne, byte[] soundTwo)
+    {
+        var builder = new EpubBuilder
+        {
+            Manifest = """<item id="n" href="n.xhtml" media-type="application/xhtml+xml" media-overlay="s1"/><item id="m" href="m.xhtml" media-type="application/xhtml+xml" media-overlay="s2"/><item id="s1" href="smil/1.smil" media-type="application/smil+xml"/><item id="s2" href="smil/2.smil" media-type="application/smil+xml"/><item id="a1" href="a1.mp3" media-type="audio/mpeg"/><item id="a2" href="a2.mp3" media-type="audio/mpeg"/>""",
+            SpineAttributes = "><itemref idref=\"n\"/><itemref idref=\"m\"/></spine><spine"
+        };
+        builder.Add("OPS/n.xhtml", Page("x")).Add("OPS/m.xhtml", Page("y")).Add("OPS/a1.mp3", soundOne).Add("OPS/a2.mp3", soundTwo)
+            .Add("OPS/smil/1.smil", """<smil xmlns="http://www.w3.org/ns/SMIL"><body><seq><par><text src="../n.xhtml#one"/><audio src="../a1.mp3" clipBegin="0:00:00.5" clipEnd="2.25s"/></par><par><text src="../n.xhtml#two"/><audio src="../a1.mp3" clipBegin="2250ms"/></par></seq><par><text src="../n.xhtml#bad"/><audio src="../a1.mp3" clipBegin="9s" clipEnd="3s"/></par></body></smil>""")
+            .Add("OPS/smil/2.smil", """<smil><body><par><text src="../m.xhtml#one"/><audio src="../a2.mp3" clipBegin="1s" clipEnd="2s"/></par></body></smil>""");
+        return builder;
+    }
+
     public byte[] Build()
     {
         var package = $"""
