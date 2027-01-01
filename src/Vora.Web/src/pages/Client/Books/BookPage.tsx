@@ -11,7 +11,7 @@ import { placeElsewhere, placeQuestion, readableAlong } from '../../../component
 import LinkEditionDialog from '../../../components/Books/LinkEditionDialog';
 import ReadAlongNotes from '../../../components/Books/ReadAlongNotes';
 import BookUpNextCard from '../../../components/Books/BookUpNextCard';
-import { HIDDEN_OVERVIEW } from '../../../components/Books/spoilers';
+import { HIDDEN_OVERVIEW, hiddenCoverIcon } from '../../../components/Books/spoilers';
 import { useBookUpNext } from '../../../components/Books/useBookUpNext';
 import { useBookActions } from '../../../components/Books/useBookActions';
 import { onSavedPlace } from '../../../components/Books/savedPlace';
@@ -163,6 +163,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                 softBackdrop
                 transitionKey={book.id}
                 posterSrc={book.coverUrl}
+                posterPlaceholderIcon={book.hidesSpoilers ? hiddenCoverIcon : undefined}
                 posterShape={coverShape(book.format)}
                 eyebrow={book.seriesName && (
                     <Button type="button" variant="link" size="sm" className="-ml-1.5" onClick={openSeries}>
