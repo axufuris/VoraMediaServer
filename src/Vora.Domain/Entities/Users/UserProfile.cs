@@ -48,6 +48,7 @@ public class UserProfile
     public UpNextOrder UpNextOrder { get; set; } = UpNextOrder.WhereILeftOff;
     public EpisodeLayout EpisodeLayout { get; set; } = EpisodeLayout.Row;
     public int MinimumCreditsSceneSeconds { get; set; } = 15;
+    public bool SpoilerGuard { get; set; }
 
     public string? PreferredAudioLanguage { get; set; }
     public string? PreferredSubtitleLanguage { get; set; }

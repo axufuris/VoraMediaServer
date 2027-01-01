@@ -37,6 +37,10 @@ public static class ProfileClientSettings
         profile.PreferHearingImpairedSubtitles = tracks.PreferHearingImpaired;
     }
 
+    public static ReadingPreferences ReadingOf(this UserProfile profile) => new(profile.SpoilerGuard);
+
+    public static void Apply(this UserProfile profile, ReadingPreferences reading) => profile.SpoilerGuard = reading.SpoilerGuard;
+
     public static LibrarySortChoice LibrarySortOf(this UserProfile profile) => new(
         profile.LibrarySort,
         profile.LibrarySortDescending);

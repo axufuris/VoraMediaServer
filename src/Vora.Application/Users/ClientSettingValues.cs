@@ -42,6 +42,13 @@ public sealed record PlaybackBehaviour(
     };
 }
 
+public sealed record ReadingPreferences(bool SpoilerGuard)
+{
+    public ReadingPreferences Updated(ReadingPreferencesVM prefs) => new(prefs.SpoilerGuard ?? SpoilerGuard);
+
+    public ReadingPreferencesVM ToViewModel() => new() { SpoilerGuard = SpoilerGuard };
+}
+
 public sealed record LibrarySortChoice(LibrarySortField? Sort, bool Descending)
 {
     public static LibrarySortChoice From(LibrarySortVM sort)

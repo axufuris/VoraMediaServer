@@ -25,6 +25,8 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         (MediaCastRole.Letterer, "Letterer"), (MediaCastRole.CoverArtist, "Cover artist"), (MediaCastRole.Editor, "Editor"), (MediaCastRole.Translator, "Translator")
     ];
 
+    private readonly SpoilerGuard spoilers = new(context);
+
     public async Task<ComicSeriesPageVM> ListSeriesAsync(ComicSeriesQuery query, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
     {
         var issues = Issues(access);
@@ -108,7 +110,14 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             foreach (var pattern in LikePattern.Words(text)) stories = stories.Where(i => i.StoryTitle != null && EF.Functions.ILike(i.StoryTitle, pattern));
             found.AddRange(await IssueResultsAsync(stories, limit));
         }
-        return found.DistinctBy(r => r.Id).Take(limit).ToList();
+        var results = found.DistinctBy(r => r.Id).Take(limit).ToList();
+        var hidden = await spoilers.FindHiddenAsync(profileId, results.Where(r => r is { Kind: ComicSearchResultKind.Issue, IsFinished: false }).Select(r => r.Id).ToList(), cancellationToken);
+        foreach (var result in results.Where(r => hidden.Contains(r.Id)))
+        {
+            result.HidesSpoilers = true;
+            result.CoverUrl = null;
+        }
+        return results;
 
         Task<List<ComicSearchResultVM>> IssueResultsAsync(IQueryable<ComicIssue> wanted, int most) =>
             wanted
@@ -146,7 +155,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             .FirstAsync(cancellationToken);
         var own = issues.Where(i => i.ComicSeriesId == seriesId);
 
-        return new ComicSeriesDetailsVM
+        var details = new ComicSeriesDetailsVM
         {
             Id = item.Id,
             LibraryId = item.LibraryId,
@@ -170,6 +179,8 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             UpNext = await GetUpNextAsync(own, profileId, cancellationToken),
             Credits = await GetCreditsAsync(l => l.ExternalId != null && own.Any(i => i.ComicRunId == l.ComicRunId), cancellationToken)
         };
+        if (details.UpNext is { } upNext) await spoilers.HideAsync(profileId, [upNext.Issue], cancellationToken);
+        return details;
     }
 
     public async Task<ComicIssuePageVM> ListIssuesAsync(ComicIssueQuery query, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
@@ -192,7 +203,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
                 .ThenBy(i => i.ReleaseDate)
                 .ThenBy(i => i.SortTitle ?? i.Title);
 
-        return new ComicIssuePageVM
+        var page = new ComicIssuePageVM
         {
             Total = await issues.CountAsync(cancellationToken),
             Items = await ordered
@@ -202,6 +213,8 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
                 .Select(IssueItem(profileId))
                 .ToListAsync(cancellationToken)
         };
+        await spoilers.HideAsync(profileId, page.Items, cancellationToken);
+        return page;
     }
 
     public async Task<ComicIssueDetailsVM?> GetIssueAsync(Guid issueId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
@@ -228,7 +241,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         var beside = issues.Where(i => i.ComicSeriesId == item.SeriesId && i.IsCollected == item.IsCollected);
         var state = await context.UserReadingStates.AsNoTracking().FirstOrDefaultAsync(s => s.ProfileId == profileId && s.MediaItemId == issueId, cancellationToken);
 
-        return new ComicIssueDetailsVM
+        var details = new ComicIssueDetailsVM
         {
             Id = item.Id,
             LibraryId = item.LibraryId,
@@ -265,6 +278,8 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             State = ComicReadingRules.Describe(issueId, state),
             Credits = await GetCreditsAsync(l => l.MediaItemId == issueId && l.Supplied.Count > 0, cancellationToken)
         };
+        await spoilers.HideAsync(profileId, new[] { details, details.Previous, details.Next }.OfType<ComicIssueListItemVM>().ToList(), cancellationToken);
+        return details;
     }
 
     private async Task<List<CatalogCreditVM>> GetCreditsAsync(Expression<Func<CatalogLink, bool>> which, CancellationToken cancellationToken) =>

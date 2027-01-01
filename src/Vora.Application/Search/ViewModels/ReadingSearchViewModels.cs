@@ -20,6 +20,7 @@ public class ComicSearchResultVM
     public int Unread { get; set; }
     public double Progress { get; set; }
     public bool IsFinished { get; set; }
+    public bool HidesSpoilers { get; set; }
 }
 
 public class BookPersonSearchResultVM

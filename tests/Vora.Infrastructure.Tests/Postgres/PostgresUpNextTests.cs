@@ -1,0 +1,167 @@
+using Microsoft.EntityFrameworkCore;
+using Vora.Application.Books;
+using Vora.Application.Books.Details;
+using Vora.Application.Books.UpNext;
+using Vora.Application.Comics;
+using Vora.Application.Media;
+using Vora.Domain.Entities.Books;
+using Vora.Domain.Entities.Comics;
+using Vora.Domain.Entities.Library;
+using Vora.Domain.Entities.Users;
+using Vora.Domain.Enums;
+using Vora.Infrastructure.Persistence.Repositories;
+
+namespace Vora.Infrastructure.Tests.Postgres;
+
+public sealed class PostgresUpNextTests(PostgresDatabase database) : IClassFixture<PostgresDatabase>
+{
+    private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
+    private readonly Guid _ebooks = Guid.NewGuid();
+    private readonly Guid _audiobooks = Guid.NewGuid();
+    private readonly Guid _comics = Guid.NewGuid();
+    private readonly Guid _profileId = Guid.NewGuid();
+    private readonly List<Book> _books = [];
+    private readonly List<ComicIssue> _issues = [];
+    private Guid _seriesId, _comicSeriesId;
+
+    private static MediaAccessFilter Everything => MediaAccessFilter.Everything;
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private async Task SeedAsync(bool guarded = true)
+    {
+        await using var db = database.NewContext();
+        var user = new User { DisplayName = _tag, Email = _tag + "@example.com", PasswordHash = "x" };
+        var series = new BookSeries { Name = "Tideline " + _tag, MatchKey = "tideline " + _tag };
+        var comic = new ComicSeries { Title = "Salt Harbor " + _tag, SeriesKey = "salt harbor " + _tag, LibraryId = _comics };
+        var run = new ComicRun { ComicSeries = comic };
+        for (var i = 1; i <= 4; i++)
+        {
+            _books.Add(new Book { Title = $"Tideline {i} {_tag}", LibraryId = _ebooks, Format = BookFormat.EBook, Series = series, SeriesPosition = i, PosterUrl = $"/{i}.jpg", Overview = "It ends badly", Authors = "Ada Example" });
+            _issues.Add(new ComicIssue { Title = $"{comic.Title} #{i}", IssueKey = $"{i}", LibraryId = _comics, ComicSeries = comic, ComicRun = run, Number = $"{i}", ReadingOrder = i, PosterUrl = $"/{i}.jpg", Overview = "It ends badly" });
+        }
+        db.AddRange(
+            new MediaLibrary { Id = _ebooks, Name = "E " + _tag, Type = LibraryType.EBook, FolderPaths = ["/e"] },
+            new MediaLibrary { Id = _audiobooks, Name = "A " + _tag, Type = LibraryType.Audiobook, FolderPaths = ["/a"] },
+            new MediaLibrary { Id = _comics, Name = "C " + _tag, Type = LibraryType.Comic, FolderPaths = ["/c"] },
+            user, new UserProfile { Id = _profileId, Name = _tag, User = user, SpoilerGuard = guarded }, series, comic, run);
+        db.AddRange(_books);
+        db.AddRange(_issues);
+        await db.SaveChangesAsync(Token);
+        (_seriesId, _comicSeriesId) = (series.Id, comic.Id);
+    }
+
+    private async Task ReadAsync(Guid itemId, bool finished)
+    {
+        await using var db = database.NewContext();
+        await db.UserReadingStates.Where(s => s.ProfileId == _profileId && s.MediaItemId == itemId).ExecuteDeleteAsync(Token);
+        db.Add(new UserReadingState { ProfileId = _profileId, MediaItemId = itemId, Progress = finished ? 1 : 0.4, IsFinished = finished, TimesFinished = finished ? 1 : 0 });
+        await db.SaveChangesAsync(Token);
+    }
+
+    private async Task<List<bool>> HiddenBooksAsync(Guid? profileId = null)
+    {
+        await using var db = database.NewContext();
+        var page = await new BookRepository(db, new CatalogCredits([], [])).ListAsync(new BookListQuery { SeriesId = _seriesId, Sort = BookSort.Series }, profileId ?? _profileId, Everything, Token);
+        page.Items.Should().OnlyContain(b => b.HidesSpoilers == (b.CoverUrl == null));
+        return page.Items.OrderBy(b => b.SeriesPosition).Select(b => b.HidesSpoilers).ToList();
+    }
+
+    private async Task<T> UpNextAsync<T>(Func<BookUpNextRepository, Task<T>> act)
+    {
+        await using var db = database.NewContext();
+        return await act(new BookUpNextRepository(db));
+    }
+
+    private Task<Guid?> NextAfterAsync(Book book, MediaAccessFilter? access = null) => UpNextAsync(async shelf =>
+        await shelf.FindNextInSeriesAsync(await shelf.GetPlaceAsync(book.Id, access ?? Everything, Token) ?? throw new InvalidOperationException(), _profileId, access ?? Everything, Token));
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Later_books_stay_hidden_until_the_one_before_is_finished()
+    {
+        await SeedAsync();
+        (await HiddenBooksAsync()).Should().Equal(false, false, false, false);
+
+        await ReadAsync(_books[1].Id, finished: false);
+        (await HiddenBooksAsync()).Should().Equal(false, false, true, true);
+
+        await ReadAsync(_books[1].Id, finished: true);
+        (await HiddenBooksAsync()).Should().Equal(false, false, false, true);
+        (await HiddenBooksAsync(Guid.NewGuid())).Should().Equal(false, false, false, false);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task The_guard_is_off_unless_the_profile_asks()
+    {
+        await SeedAsync(guarded: false);
+        await ReadAsync(_books[0].Id, finished: false);
+
+        (await HiddenBooksAsync()).Should().Equal(false, false, false, false);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_hidden_book_keeps_its_description_back_on_its_page_and_in_search()
+    {
+        await SeedAsync();
+        await ReadAsync(_books[0].Id, finished: false);
+        await using var db = database.NewContext();
+        var books = new BookRepository(db, new CatalogCredits([], []));
+
+        var later = (await books.GetDetailsAsync(_books[2].Id, _profileId, Everything, Token))!;
+        var current = (await books.GetDetailsAsync(_books[0].Id, _profileId, Everything, Token))!;
+        var found = await books.GetItemsAsync(_books.ConvertAll(b => b.Id), _profileId, Everything, Token);
+
+        (later.HidesSpoilers, later.CoverUrl, later.Overview).Should().Be((true, null, null));
+        (current.HidesSpoilers, current.Overview).Should().Be((false, "It ends badly"));
+        found.Count(b => b.HidesSpoilers).Should().Be(3);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Later_issues_stay_hidden_everywhere_an_issue_is_listed()
+    {
+        await SeedAsync();
+        await ReadAsync(_issues[1].Id, finished: false);
+        await using var db = database.NewContext();
+        var comics = new ComicRepository(db, new CatalogCredits([], []));
+
+        var page = await comics.ListIssuesAsync(new ComicIssueQuery { SeriesId = _comicSeriesId }, _profileId, Everything, Token);
+        var current = (await comics.GetIssueAsync(_issues[1].Id, _profileId, Everything, Token))!;
+        var later = (await comics.GetIssueAsync(_issues[2].Id, _profileId, Everything, Token))!;
+
+        page.Items.OrderBy(i => i.Title).Select(i => i.HidesSpoilers).Should().Equal(false, false, true, true);
+        (current.Previous!.HidesSpoilers, current.HidesSpoilers, current.Next!.HidesSpoilers, current.Next.CoverUrl).Should().Be((false, false, true, null));
+        (later.HidesSpoilers, later.Overview).Should().Be((true, null));
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task The_next_book_skips_finished_ones_and_prefers_the_same_format()
+    {
+        await SeedAsync();
+        var recording = new Book { Title = "Tideline 2 read aloud", LibraryId = _audiobooks, Format = BookFormat.Audiobook, SeriesId = _seriesId, SeriesPosition = 2, AddedAt = DateTime.UtcNow.AddDays(-9) };
+        await using (var db = database.NewContext())
+        {
+            db.Add(recording);
+            await db.SaveChangesAsync(Token);
+        }
+
+        (await NextAfterAsync(_books[0])).Should().Be(_books[1].Id);
+        (await NextAfterAsync(_books[0], new MediaAccessFilter { HasAllLibraryAccess = false, AllowedLibraryIds = [_ebooks] })).Should().Be(_books[1].Id);
+
+        await ReadAsync(_books[1].Id, finished: true);
+        await ReadAsync(recording.Id, finished: true);
+        (await NextAfterAsync(_books[0])).Should().Be(_books[2].Id);
+        (await NextAfterAsync(_books[3])).Should().BeNull();
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_series_is_found_by_its_key_only_where_the_reader_may_open_it()
+    {
+        await SeedAsync();
+        await ReadAsync(_books[0].Id, finished: true);
+
+        var found = await UpNextAsync(s => s.FindSeriesAsync(["other", "tideline " + _tag], BookFormat.EBook, _profileId, Everything, Token));
+        var barred = await UpNextAsync(s => s.FindSeriesAsync(["tideline " + _tag], BookFormat.EBook, _profileId, new MediaAccessFilter { HasAllLibraryAccess = false, AllowedLibraryIds = [_comics] }, Token));
+
+        (found!.Id, found.FirstUnreadBookId).Should().Be((_seriesId, _books[1].Id));
+        barred.Should().BeNull();
+    }
+}

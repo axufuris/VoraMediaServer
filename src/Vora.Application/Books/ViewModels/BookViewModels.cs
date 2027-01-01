@@ -22,6 +22,7 @@ public class BookListItemVM
     public double Progress { get; set; }
     public bool IsFinished { get; set; }
     public DateTime AddedAt { get; set; }
+    public bool HidesSpoilers { get; set; }
 }
 
 public class BookPageVM

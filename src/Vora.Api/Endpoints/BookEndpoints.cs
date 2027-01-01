@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
 using Vora.Application.Books;
 using Vora.Application.Books.Details;
+using Vora.Application.Books.UpNext;
 using Vora.Application.Books.ViewModels;
 using Vora.Application.Media;
 using Vora.Application.Settings;
@@ -61,6 +62,7 @@ public static class BookEndpoints
         MapLookup(group.MapPost("/{bookId:guid}/match", ChooseMatchAsync), "ChooseBookMatch");
         MapLookup(group.MapPost("/{bookId:guid}/refresh-details", RefreshDetailsAsync), "RefreshBookDetails");
         group.MapGet("/{bookId:guid}", GetAsync).WithName("GetBook").Produces<BookDetailsVM>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
+        group.MapGet("/{bookId:guid}/up-next", GetUpNextAsync).WithName("GetBookUpNext").Produces<BookUpNextVM>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
         group.MapGet("/{bookId:guid}/stream-url", GetStreamUrlAsync).WithName("GetBookStreamUrl").Produces<BookStreamVM>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
 
         MapState(group.MapPost("/{bookId:guid}/progress", SaveProgressAsync), "SaveBookProgress");
@@ -151,6 +153,9 @@ public static class BookEndpoints
 
     private static async Task<IResult> GetAsync(Guid bookId, ClaimsPrincipal user, IBookRepository books, CancellationToken ct) =>
         OrNotFound(await books.GetDetailsAsync(bookId, user.GetProfileId(), user.GetMediaAccessFilter(), ct));
+
+    private static async Task<IResult> GetUpNextAsync(Guid bookId, ClaimsPrincipal user, IBookUpNextManager upNext, CancellationToken ct) =>
+        user.GetProfileId() is { } profileId ? OrNotFound(await upNext.GetAsync(profileId, bookId, user.GetMediaAccessFilter(), ct)) : Results.NotFound();
 
     private static async Task<IResult> GetStreamUrlAsync(Guid bookId, [FromQuery] string? quality, [FromQuery] double? speed, ClaimsPrincipal user, IBookRepository books, IStreamingTokenSigner signer, CancellationToken ct)
     {
