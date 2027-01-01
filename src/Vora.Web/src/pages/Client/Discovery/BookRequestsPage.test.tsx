@@ -27,7 +27,7 @@ const open = async () => fireEvent.click(await screen.findByRole('button', { nam
 beforeEach(() => {
     mocks.getTypes.mockReset().mockResolvedValue([type('EBook'), type('Audiobook')]);
     mocks.search.mockReset().mockResolvedValue({ titles: [title()] });
-    mocks.request.mockReset().mockResolvedValue({ requestStatus: 'Pending', autoApproved: false, messages: [] });
+    mocks.request.mockReset().mockResolvedValue({ requestStatus: 'Pending', autoApproved: false });
 });
 
 describe('requesting a book', () => {

@@ -8,8 +8,10 @@ import ComicIssuePage from './ComicIssuePage';
 import ComicSeriesPage from './ComicSeriesPage';
 
 const mocks = vi.hoisted(() => ({ getSeries: vi.fn(), getIssue: vi.fn(), getAllIssues: vi.fn(), markFinished: vi.fn(), markSeries: vi.fn() }));
+const requests = vi.hoisted(() => ({ getMissingIssues: vi.fn(), request: vi.fn() }));
 
 vi.mock('../../../api/Comics/comicService', () => ({ comicService: mocks }));
+vi.mock('../../../api/Discovery/readingRequestService', () => ({ readingRequestService: requests }));
 vi.mock('../../../hooks/useSignalREvent', () => ({ useSignalREvent: () => undefined }));
 
 const Reader = () => {
@@ -31,6 +33,7 @@ const show = (path: string) => render(
 
 beforeEach(() => {
     vi.clearAllMocks();
+    requests.getMissingIssues.mockResolvedValue([]);
     mocks.getSeries.mockResolvedValue(madeUpSeriesDetails());
     mocks.getIssue.mockResolvedValue(madeUpIssueDetails(2));
     mocks.getAllIssues.mockResolvedValue([madeUpIssue(1), madeUpIssue(2)]);
@@ -67,6 +70,26 @@ describe('ComicSeriesPage', () => {
         fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark this and earlier as read' }));
 
         expect(mocks.markSeries).toHaveBeenCalledWith('s1', true, 'i2', undefined);
+    });
+
+    it('asks for one issue the library is missing', async () => {
+        const missing = { externalId: '18166#3', title: 'Harbor Watch #3', issueNumber: '3', hasBothFormats: false };
+        requests.getMissingIssues.mockResolvedValue([missing]);
+        requests.request.mockResolvedValue({ requestStatus: 'Pending', autoApproved: false });
+        show('/comic-series/s1');
+
+        expect(await screen.findByRole('heading', { name: /Missing from this series/ })).toBeInTheDocument();
+        fireEvent.click(screen.getByText('#3'));
+        fireEvent.click(await screen.findByRole('button', { name: 'Request this issue' }));
+
+        expect(await screen.findByText(/is requested and waiting for an administrator/)).toBeInTheDocument();
+        expect(requests.request).toHaveBeenCalledWith('Comic', missing, false, undefined);
+    });
+
+    it('has no row of missing issues when none can be asked for', async () => {
+        show('/comic-series/s1');
+        await screen.findByText('#2');
+        expect(screen.queryByText('Missing from this series')).toBeNull();
     });
 
     it('keeps its collected editions in a row of their own', async () => {

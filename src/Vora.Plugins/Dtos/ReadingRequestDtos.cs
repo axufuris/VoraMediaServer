@@ -69,14 +69,23 @@ public sealed record ReadingRequest
     public required string Id { get; init; }
     public IReadOnlyList<BookFormat> Formats { get; init; } = [];
     public bool OnlyTheseFormats { get; init; }
-    public IReadOnlyList<string> IssueIds { get; init; } = [];
+    public IReadOnlyList<string> IssueNumbers { get; init; } = [];
     public bool IsCollectedEdition { get; init; }
+}
+
+public sealed record RequestIssue
+{
+    public required string Number { get; init; }
+    public string? Title { get; init; }
+    public DateOnly? Date { get; init; }
+    public bool IsOnServer { get; init; }
+    public bool IsWanted { get; init; }
 }
 
 public sealed record RequestPartResult
 {
     public BookFormat? Format { get; init; }
-    public string? IssueId { get; init; }
+    public string? IssueNumber { get; init; }
     public RequestProblem Problem { get; init; }
     public string? Message { get; init; }
     public bool IsAccepted => Problem == RequestProblem.None;
@@ -96,7 +105,7 @@ public enum RequestStage
 public sealed record RequestPartState
 {
     public BookFormat? Format { get; init; }
-    public string? IssueId { get; init; }
+    public string? IssueNumber { get; init; }
     public RequestStage Stage { get; init; }
     public int? Percent { get; init; }
     public int? Have { get; init; }

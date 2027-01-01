@@ -734,6 +734,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IRequestManager, RequestManager>();
         services.AddScoped<IBookArrivals>(provider => provider.GetRequiredService<IRequestManager>());
         services.AddScoped<IReadingRequestManager, ReadingRequestManager>();
+        services.AddScoped<IComicIssueListings, ComicIssueListings>();
         services.AddScoped<ISearchManager, SearchManager>();
         services.AddScoped<ILiveTvSearch, LiveTvSearch>();
         services.AddScoped<ISmartListManager, SmartListManager>();

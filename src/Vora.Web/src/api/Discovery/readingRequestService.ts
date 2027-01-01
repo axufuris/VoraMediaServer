@@ -18,6 +18,8 @@ export interface RequestableTitle {
     publisher?: string | null;
     description?: string | null;
     issueCount?: number | null;
+    issueNumber?: string | null;
+    releaseDate?: string | null;
     hasBothFormats: boolean;
     coverUrl?: string | null;
     mediaItemId?: string | null;
@@ -38,7 +40,6 @@ export interface ReadingRequestOutcome {
     requestStatus: DiscoveryRequestStatus;
     autoApproved: boolean;
     couldNotSend?: boolean;
-    messages: string[];
 }
 
 export const readingRequestService = {
@@ -61,6 +62,16 @@ export const readingRequestService = {
     match: async (type: ReadingType, title: string, author: string | undefined, serverId?: string): Promise<RequestableMatch> => {
         const response = await apiClient.get<RequestableMatch>('/requests/reading/match', { params: { type, title, author }, serverId });
         return response.data;
+    },
+
+    // The issues a run has that the library doesn't. Empty when there is nothing to offer, and for an older server.
+    getMissingIssues: async (runId: string, serverId?: string): Promise<RequestableTitle[]> => {
+        try {
+            const response = await apiClient.get<RequestableTitles>('/requests/reading/missing-issues', { params: { runId }, serverId });
+            return Array.isArray(response.data?.titles) ? response.data.titles : [];
+        } catch {
+            return [];
+        }
     },
 
     request: async (type: ReadingType, title: RequestableTitle, bothFormats: boolean, serverId?: string): Promise<ReadingRequestOutcome> => {

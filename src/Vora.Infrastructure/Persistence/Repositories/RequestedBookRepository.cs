@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.Requests;
 using Vora.Domain.Entities.Books;
+using Vora.Domain.Enums;
 
 namespace Vora.Infrastructure.Persistence.Repositories;
 
@@ -33,18 +34,45 @@ public sealed class RequestedBookRepository(VoraDbContext context) : IRequestedB
             .ToListAsync(cancellationToken);
     }
 
-    public Task<Guid?> FindComicSeriesAsync(RequestedComic comic, CancellationToken cancellationToken = default)
+    public Task<ComicRunToComplete?> GetComicRunAsync(Guid runId, CancellationToken cancellationToken = default) =>
+        context.ComicRuns.AsNoTracking()
+            .Where(run => run.Id == runId)
+            .Select(run => new ComicRunToComplete(
+                run.Id,
+                run.ComicSeries.Title,
+                run.ComicVineId,
+                run.StartYear ?? (run.VolumeNumber == null || run.VolumeNumber == 1 ? run.ComicSeries.StartYear : null),
+                run.Issues
+                    .Where(issue => issue.MissingSince == null && issue.Kind == ComicIssueKind.Issue)
+                    .OrderBy(issue => issue.Id)
+                    .Select(issue => new ComicIssueNumbers(issue.Number, issue.NumberEnd))
+                    .ToList()))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<Guid?> FindComicSeriesAsync(RequestedComic comic, CancellationToken cancellationToken = default)
     {
         var (id, key, year) = (comic.ComicVineId, comic.SeriesKey, comic.Year);
-        return context.ComicRuns.AsNoTracking()
+        var runs = context.ComicRuns.AsNoTracking()
             .Where(run => run.Issues.Any(issue => issue.MissingSince == null))
             .Where(run => run.ComicVineId == id
                 || run.ComicVineId == null && year != null && key != string.Empty && run.ComicSeries.SeriesKey == key
                     && (run.StartYear ?? (run.VolumeNumber == null || run.VolumeNumber == 1 ? run.ComicSeries.StartYear : null)) == year)
             .OrderBy(run => run.ComicVineId == id ? 0 : 1)
-            .ThenBy(run => run.Id)
-            .Select(run => (Guid?)run.ComicSeriesId)
-            .FirstOrDefaultAsync(cancellationToken);
+            .ThenBy(run => run.Id);
+        if (comic.IssueNumber is not { } number) return await runs.Select(run => (Guid?)run.ComicSeriesId).FirstOrDefaultAsync(cancellationToken);
+
+        var shelved = await runs
+            .Select(run => new
+            {
+                run.ComicSeriesId,
+                Issues = run.Issues
+                    .Where(issue => issue.MissingSince == null && issue.Kind == ComicIssueKind.Issue)
+                    .OrderBy(issue => issue.Id)
+                    .Select(issue => new ComicIssueNumbers(issue.Number, issue.NumberEnd))
+                    .ToList()
+            })
+            .ToListAsync(cancellationToken);
+        return shelved.FirstOrDefault(run => run.Issues.Exists(issue => issue.Holds(number)))?.ComicSeriesId;
     }
 
     private static string? LongestWord(string title) => title
