@@ -4,6 +4,7 @@ import { bookService, type BookDetails, type ReadingState } from '../../../api/B
 import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import BookReader from '../../../components/Reader/BookReader';
+import { useReaderNotes } from '../../../components/Reader/useReaderNotes';
 import { useReadingPlace } from '../../../components/Reader/useReadingPlace';
 import { useDialog } from '../../../dialogs';
 import { errorDetail } from '../../../utils/apiError';
@@ -61,6 +62,7 @@ function OpenReader({ open, serverId, onClose, onFailed }: OpenReaderProps) {
     const [baseUrl, setBaseUrl] = useState(open.baseUrl);
     const [start, setStart] = useState({ locator: book.isFinished ? null : book.state.locator ?? null, opening: 0 });
     const renewals = useRef(0);
+    const notes = useReaderNotes(book.id, serverId);
 
     const askToMove = useCallback(async (state: ReadingState) => {
         const goes = await dialog.confirm({
@@ -99,6 +101,7 @@ function OpenReader({ open, serverId, onClose, onFailed }: OpenReaderProps) {
             onClose={onClose}
             onRetry={renewAddress}
             canSearch
+            notes={notes}
         />
     );
 }

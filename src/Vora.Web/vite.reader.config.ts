@@ -25,6 +25,7 @@ const licences: Plugin = {
 const REWRITES: [RegExp, string][] = [
     [/(\.documentElement\)\.zoom\),\w+=parseFloat\([^;]{20,120}\.zoom\);return\(\w+\|\|1\))/g, '$1/(parseFloat(getComputedStyle(document.documentElement).zoom)||1)'],
     [/font-family:\s*revert/g, 'font-family:inherit'],
+    [/this\.wnd\.innerWidth\/3\*\((\w+)>0\?2:1\)/g, '($1>0?this.wnd.innerWidth-Math.min(this.wnd.innerWidth/3,100):Math.min(this.wnd.innerWidth/3,100))'],
     [/body\[onload\]:not\(body\[onload=(''|"")\]\)/g, "body[onload]:not([onload=''])"],
 ];
 
@@ -43,7 +44,7 @@ function oldWebViews(): Plugin {
         },
         buildEnd(error) {
             if (!error && used.size !== REWRITES.length)
-                throw new Error('Readium changed a line that vite.reader.config.ts fixes for older Android WebViews. Check it on one before updating.');
+                throw new Error('Readium changed a line that vite.reader.config.ts fixes. Check the reader on an old Android WebView and on a tablet before updating.');
         },
     };
 }
@@ -55,7 +56,7 @@ export default defineConfig({
     build: {
         outDir: 'dist-reader',
         target: 'chrome58',
-        cssTarget: 'chrome58',
+        cssTarget: ['chrome58', 'safari15'],
         modulePreload: false,
         assetsInlineLimit: 0,
         chunkSizeWarningLimit: 800,

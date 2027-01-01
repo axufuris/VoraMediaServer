@@ -18,8 +18,8 @@ Roku have no web view, so they draw books natively. The web opens it from `ReadB
 Only `ReadiumEngine.ts` imports Readium. A screen that opens books loads `BookReader` with `lazyPage`, so nobody else
 downloads the reader. `startLocator` and the first argument of `onProgress` are the locator as JSON text, as the server
 stores it. A new `baseUrl` opens the book again at the same place, so `onRetry` can ask for a fresh address. A new
-`chapter` (an href from the manifest) jumps there. `canSearch` and `readAlong` turn on search and read-along; both are
-off without them.
+`chapter` (an href from the manifest) jumps there. `canSearch`, `readAlong` and `notes` turn on search,
+read-along, and highlights, notes and bookmarks; all are off without them. `useReaderNotes` loads and saves the notes.
 
 ## What the server gives
 
@@ -40,6 +40,18 @@ reader reports `chapterFailed` with the place. Ask for a new address and open th
   Turning a page by hand stops following until `setFollowing(true)`. Tapping a sentence reports `spokenChosen`.
 - **Nothing in a book runs**: chapters are cleaned again on arrival (`cleanChapter.ts`), and links to
   websites (`data-vora-link`, http and https only) are reported to the app, which asks before opening one.
+- **Selecting text** (long press or mouse) reports `selected` with `text` (at most 4,000 characters, cut at a whole word),
+  `locator` and `box`, and again whenever one of them changes. `box` is in CSS pixels from the top left of the web view:
+  points on iPhone, dp on Android. Show the highlight button beside it. Save `text` as `quotedText` and `locator` as it
+  is, then call `setMarks` and `clearSelection()`. `selectionCleared` comes when nothing is selected any more, or when it
+  is off the screen. Turning the page clears the selection; the tap that ends one does nothing else.
+- **A long press** of half a second or more is never a tap, so holding between two words does not open the controls.
+- **Colours** of highlights and underlines for light and dark pages are in `src/reader/markColors.ts`. Use the same ones
+  in the apps.
+- **A note about a page** has no selection: save it with the place from `moved`, without `quotedText`, and leave it out of
+  `setMarks`. The text in that place is the page's first words, so they would be underlined.
+- **The empty margins** beside the text work like the page: taps, swipes, and scrolling in a scrolling book
+  (`marginTouch.ts`). The chapter's frame only hears what happens on the text.
 - At most two pages side by side, however wide the window.
 
 ## What Readium gets wrong, and where it is fixed
@@ -51,6 +63,9 @@ reader reports `chapterFailed` with the place. Ask for a new address and open th
 | A new text size loses the place | `arrange` goes back to the saved words |
 | Four columns on a wide window | `columnsFor` stops at two |
 | The last page of a chapter counts as 100% of it | `shownPart` measures it |
+| A page that never answers leaves the book opening for ever | `arriveInTime` in `ReaderCore` starts again after 10 seconds, and gives up 30 seconds later. Time in the background doesn't count |
+| Readium knows files, not the chapters inside one | `entryAt` in `ReaderCore` looks which headings the page has reached. The manifest's contents say how far into a file each one starts (`properties.progression`) |
+| On a wide page a swipe must cross a third of it, so short swipes do nothing (apps only) | `REWRITES`: 100 px is enough |
 | A highlight is as tall as the font claims, over the line above | `LINE_BOX` in `readerFonts.ts` |
 | Blank pages, misplaced highlights and lost fonts on Android WebView 87 and older | `REWRITES` in `vite.reader.config.ts` |
 

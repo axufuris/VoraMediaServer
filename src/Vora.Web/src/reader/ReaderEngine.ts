@@ -1,8 +1,10 @@
-import type { Arrival, ReaderLook, ReaderMark, ReaderTap, ReadingBook, ReadingLocator } from './readingTypes';
+import type { Arrival, ReaderLook, ReaderMark, ReaderSelection, ReaderTap, ReadingBook, ReadingLocator } from './readingTypes';
 
 export interface ReaderEngineEvents {
     moved(locator: ReadingLocator, atEnd: boolean): void;
     tapped(tap: ReaderTap): void;
+    swiped(side: 'left' | 'right'): void;
+    selected(selection: ReaderSelection | undefined): void;
     chapterFailed(place: ReadingLocator): void;
     linkOpened(address: string): void;
     keyPressed(event: KeyboardEvent): void;
@@ -16,9 +18,11 @@ export interface ReaderEngine {
     goTo(locator: ReadingLocator): Promise<Arrival>;
     setLook(look: ReaderLook): Promise<void>;
     setMarks(group: string, marks: ReaderMark[]): Promise<string[]>;
+    clearSelection(): void;
     place(): ReadingLocator | undefined;
     chapter(href: string): Promise<Document | undefined>;
     shows(href: string, fragment: string): boolean;
+    hasReached(fragment: string): boolean | undefined;
     close(): Promise<void>;
 }
 

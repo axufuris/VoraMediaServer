@@ -22,7 +22,7 @@ export interface ReadingLink {
     href: string;
     type?: string;
     title?: string;
-    properties?: { page?: 'left' | 'right' | 'center' };
+    properties?: { page?: 'left' | 'right' | 'center'; progression?: number };
     children?: ReadingLink[];
 }
 
@@ -90,6 +90,12 @@ export interface ReaderTap {
     x: number;
     y: number;
     elementIds: string[];
+}
+
+export interface ReaderSelection {
+    text: string;
+    locator: ReadingLocator;
+    box: { left: number; top: number; width: number; height: number };
 }
 
 export type Arrival = 'exact' | 'near' | 'missing';
