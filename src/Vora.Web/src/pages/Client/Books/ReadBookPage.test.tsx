@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../../api/Books/bookService', () => ({
     bookService: { getBook: mocks.getBook, getEbookAddress: mocks.getEbookAddress, savePlace: mocks.savePlace, savePlaceWhileLeaving: mocks.savePlaceWhileLeaving, getState: mocks.getState },
 }));
+vi.mock('../../../api/Books/annotationService', () => ({ annotationService: { list: vi.fn(async () => []) } }));
 vi.mock('../../../dialogs', () => ({ useDialog: () => ({ confirm: mocks.confirm, alert: vi.fn() }) }));
 vi.mock('../../../components/Reader/BookReader', () => ({
     default: (props: ReaderProps) => {

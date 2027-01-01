@@ -5,11 +5,11 @@ namespace Vora.Application.Books.Reading;
 
 internal static class EbookManifestBuilder
 {
-    public static EbookManifest Build(EpubBook book, List<EpubSpineItem> order, Dictionary<string, EpubResource> resources, EbookAddresses addresses)
+    public static EbookManifest Build(EpubBook book, List<EpubSpineItem> order, Dictionary<string, EpubResource> resources, EbookAddresses addresses, BookArchive archive)
     {
         var read = order.Select(item => item.Resource.Path).ToHashSet(StringComparer.Ordinal);
         var titles = new Dictionary<string, string>(StringComparer.Ordinal);
-        var toc = Toc(book.Contents, resources, titles);
+        var toc = Toc(book.Contents, resources, titles, ContentsPlaces.Find(book.Contents, resources, archive));
         return new EbookManifest(
             "https://readium.org/webpub-manifest/context.jsonld",
             Metadata(book),
@@ -22,7 +22,7 @@ internal static class EbookManifestBuilder
                 Href = EbookAddresses.Href(item.Resource.Path),
                 Type = ServedType(item.Resource),
                 Title = titles.GetValueOrDefault(item.Resource.Path),
-                Properties = Side(item.Properties) is { } side ? new EbookLinkProperties(side) : null
+                Properties = Side(item.Properties) is { } side ? new EbookLinkProperties { Page = side } : null
             }).ToList(),
             resources.Values.Where(resource => !read.Contains(resource.Path) && EbookKinds.Of(resource.MediaType) != EbookKind.Other)
                 .Select(resource => new EbookLink
@@ -75,17 +75,23 @@ internal static class EbookManifestBuilder
         };
     }
 
-    private static List<EbookLink> Toc(IReadOnlyList<EpubTocEntry> entries, Dictionary<string, EpubResource> resources, Dictionary<string, string> titles)
+    private static List<EbookLink> Toc(IReadOnlyList<EpubTocEntry> entries, Dictionary<string, EpubResource> resources, Dictionary<string, string> titles, IReadOnlyDictionary<(string Path, string Fragment), double> places)
     {
         var links = new List<EbookLink>();
         foreach (var entry in entries)
         {
             var path = entry.Path is { } known && resources.TryGetValue(known, out var resource) && EbookKinds.Of(resource.MediaType) is EbookKind.Page or EbookKind.Drawing ? known : null;
             if (path is not null) titles.TryAdd(path, entry.Title);
-            var children = Toc(entry.Children, resources, titles);
+            var children = Toc(entry.Children, resources, titles, places);
             var href = path is not null ? EbookAddresses.Href(path, entry.Fragment) : children.FirstOrDefault()?.Href;
             if (href is null) continue;
-            links.Add(new EbookLink { Href = href, Title = entry.Title, Children = children.Count == 0 ? null : children });
+            links.Add(new EbookLink
+            {
+                Href = href,
+                Title = entry.Title,
+                Properties = path is null ? children[0].Properties : entry.Fragment is { } fragment && places.TryGetValue((path, fragment), out var place) ? new EbookLinkProperties { Progression = place } : null,
+                Children = children.Count == 0 ? null : children
+            });
         }
         return links;
     }
