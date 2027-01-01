@@ -101,6 +101,10 @@ public class MediaManager : IMediaManager
     public async Task<IEnumerable<LibraryItemVM>> GetLibraryContentAsync(Guid libraryId, Guid? profileId, bool hasAllAccess, List<Guid> allowedLibs, List<string> allowedMovieRatings, List<string> allowedTvRatings, bool blockUnrated)
     {
         var items = await _repository.GetLibraryItemsAsync(libraryId, profileId, hasAllAccess, allowedLibs, allowedMovieRatings, allowedTvRatings, blockUnrated);
+
+        // Cameras reuse their names, so two home videos called IMG_0001 are two videos.
+        if (await _repository.IsHomeVideoLibraryAsync(libraryId)) return items;
+
         return items.GroupBy(e => $"{e.Title.ToLower().Trim()}_{e.ReleaseDate?.Year}").Select(g => g.First()).ToList();
     }
 
