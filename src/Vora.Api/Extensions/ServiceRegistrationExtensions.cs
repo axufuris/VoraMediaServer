@@ -22,6 +22,7 @@ using Vora.Application.Ai;
 using Vora.Application.Analysis;
 using Vora.Application.Artwork;
 using Vora.Application.Auth;
+using Vora.Application.Books.Reading;
 using Vora.Application.Calendar;
 using Vora.Application.Collections;
 using Vora.Application.Devices;
@@ -144,7 +145,9 @@ public static class ServiceRegistrationExtensions
                 "application/vnd.apple.mpegurl",
                 "image/svg+xml",
                 "application/xml",
-                "application/rss+xml"
+                "application/rss+xml",
+                EbookPositions.MediaType,
+                EbookNarrationAddresses.TimesType
             });
         });
 

@@ -5,9 +5,13 @@ import { bookService, type BookDetails, type ReadingState } from '../../../api/B
 import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import BookReader, { type NextBook } from '../../../components/Reader/BookReader';
+import AloudOptions from '../../../components/Reader/AloudOptions';
+import { useAloudSettings } from '../../../components/Reader/aloudSettings';
 import { useOwnNarration } from '../../../components/Reader/useOwnNarration';
 import { useReaderNotes } from '../../../components/Reader/useReaderNotes';
 import { useReadingPlace } from '../../../components/Reader/useReadingPlace';
+import { spokenLanguage, useVoiceNarration } from '../../../components/Reader/useVoiceNarration';
+import { useVoraVoices } from '../../../components/Voices/useVoraVoices';
 import { usePlayer } from '../../../contexts/usePlayer';
 import { narrationOf, placeElsewhere, placeQuestion } from '../../../components/Books/placeElsewhere';
 import { useReadingAlong } from '../../../components/Reader/readingAlong';
@@ -41,7 +45,7 @@ async function openAddress(book: BookDetails, serverId: string | undefined, audi
             console.warn('Read-along is not available for this book', error);
         }
     }
-    return { baseUrl: (await bookService.getEbookAddress(book.id, serverId)).baseUrl };
+    return { baseUrl: (await bookService.getEbookAddress(book.id, serverId, undefined, true)).baseUrl };
 }
 
 export default function ReadBookPage() {
@@ -112,7 +116,15 @@ function OpenReader({ open, serverId, onClose, onFailed, next }: OpenReaderProps
     const [start, setStart] = useState({ locator: open.startLocator, opening: 0 });
     const [ownNarration, setOwnNarration] = useState<string | null>(null);
     const ownSound = useOwnNarration(ownNarration, () => void dialog.alert("This book's recording can't be played."));
-    const readAlong = useReadAlong(open.narration, serverId) ?? ownSound;
+    const recorded = useReadAlong(open.narration, serverId) ?? ownSound;
+    const voraVoices = useVoraVoices(serverId);
+    const [aloudSettings, changeAloudSettings] = useAloudSettings();
+    const language = spokenLanguage(book.language);
+    const aloud = useVoiceNarration({
+        address: open.narration || ownNarration ? null : baseUrl,
+        settings: aloudSettings, voraVoices, language,
+        onFailed: () => void dialog.alert("This book can't be read aloud right now. Try again in a moment."),
+    });
     const { currentMedia, isMinimized } = usePlayer();
     const readingAlong = useReadingAlong();
     const renewals = useRef(0);
@@ -142,7 +154,7 @@ function OpenReader({ open, serverId, onClose, onFailed, next }: OpenReaderProps
             return;
         }
         renewals.current += 1;
-        bookService.getEbookAddress(book.id, serverId, open.narration?.audiobook.id)
+        bookService.getEbookAddress(book.id, serverId, open.narration?.audiobook.id, true)
             .then(address => setBaseUrl(address.baseUrl))
             .catch(error => onFailed(errorDetail(error, FAILED)));
     };
@@ -158,7 +170,8 @@ function OpenReader({ open, serverId, onClose, onFailed, next }: OpenReaderProps
             onRetry={renewAddress}
             canSearch
             notes={notes}
-            readAlong={readAlong}
+            readAlong={recorded ?? aloud}
+            aloudOptions={!recorded && aloud ? <AloudOptions settings={aloudSettings} onChange={changeAloudSettings} voraVoices={voraVoices} language={language} /> : undefined}
             onNarration={setOwnNarration}
             startReadingAlong={open.startReadingAlong}
             abovePlayer={currentMedia !== null && isMinimized && currentMedia.id !== readingAlong}
