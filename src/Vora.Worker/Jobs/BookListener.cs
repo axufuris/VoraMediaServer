@@ -50,19 +50,23 @@ internal sealed class BookListener(JobRunnerSettings settings, ISpeechProcess sp
 
     public void Accept(StartListening job, IJobReports reports)
     {
-        string refusal;
         lock (_gate)
         {
-            if (!_draining && _current is null)
+            if (!_draining)
             {
+                var earlier = _current;
+                _ = earlier?.Stop.CancelAsync();
                 var listening = new Listening(job.JobId);
                 _current = listening;
-                listening.Completion = Task.Run(() => RunAsync(listening, job, reports));
+                listening.Completion = Task.Run(async () =>
+                {
+                    if (earlier is not null) await earlier.Completion;
+                    await RunAsync(listening, job, reports);
+                });
                 return;
             }
-            refusal = _draining ? "this worker is shutting down" : "this worker is already listening to a book";
         }
-        _ = ReportFailedAsync(reports, job.JobId, refusal);
+        _ = ReportFailedAsync(reports, job.JobId, "this worker is shutting down");
     }
 
     public void Stop(Guid jobId)
@@ -122,7 +126,10 @@ internal sealed class BookListener(JobRunnerSettings settings, ISpeechProcess sp
         finally
         {
             DeleteDirectory(folder);
-            lock (_gate) _current = null;
+            lock (_gate)
+            {
+                if (_current == listening) _current = null;
+            }
         }
         if (failure is not null) await ReportFailedAsync(reports, job.JobId, failure);
     }

@@ -137,6 +137,38 @@ public sealed class WorkerListeningEndToEndTests(VoraApiTestFactory factory) : I
     }
 
     [Fact]
+    public async Task The_next_part_waits_while_the_worker_still_tidies_up_the_last_one()
+    {
+        var started = new TaskCompletionSource();
+        var tidied = new TaskCompletionSource();
+        var calls = 0;
+        var speech = new Speech(async (_, _, _, cancellationToken) =>
+        {
+            if (Interlocked.Increment(ref calls) > 1) return [5];
+            started.SetResult();
+            await tidied.Task;
+            cancellationToken.ThrowIfCancellationRequested();
+            return [];
+        });
+        await using var host = Host();
+        await using var node = Worker(host, speech);
+        await RegisteredAsync(host);
+        var listening = host.Services.GetRequiredService<IWorkerListening>();
+        using var turnedOff = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+
+        var first = listening.ListenAsync(Work([1], [2]), turnedOff.Token);
+        await started.Task.WaitAsync(EventuallyLimit, Ct);
+        await turnedOff.CancelAsync();
+        await FluentActions.Awaiting(() => first).Should().ThrowAsync<OperationCanceledException>();
+        var second = listening.ListenAsync(Work([3], [2]), Ct);
+        await Task.Delay(300, Ct);
+        second.IsCompleted.Should().BeFalse();
+        tidied.SetResult();
+
+        (await second.WaitAsync(EventuallyLimit, Ct)).Should().Equal(5);
+    }
+
+    [Fact]
     public async Task A_worker_that_shuts_down_gives_the_part_back_at_once()
     {
         var started = new TaskCompletionSource();
