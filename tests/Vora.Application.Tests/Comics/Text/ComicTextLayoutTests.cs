@@ -50,6 +50,17 @@ public class ComicTextLayoutTests
         found[0].Kind.Should().Be(ComicTextKind.Speech);
     }
 
+    [Theory]
+    [InlineData("WAIT，STOP！", "WAIT, STOP!")]
+    [InlineData("WAIT， STOP", "WAIT, STOP")]
+    [InlineData("待って！", "待って！")]
+    public void Wide_marks_stay_only_in_east_asian_text(string found, string shown)
+    {
+        var page = Page((new Rectangle(100, 100, 300, 200), true, White));
+
+        ComicTextLayout.Group(page, [Line(found, 180, 185, 140)]).Should().ContainSingle().Which.Text.Should().Be(shown);
+    }
+
     [Fact]
     public void Two_balloons_close_together_stay_apart()
     {

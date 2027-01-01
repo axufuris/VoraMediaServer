@@ -25,6 +25,8 @@ public static class ComicTextLayout
     private const double SureOfShort = 0.9;
     private const int PlainSpread = 40;
     private const int PlainLight = 190;
+    private const char WideFrom = '\uff01';
+    private const char WideTo = '\uff5e';
     private static readonly DecoderOptions FirstFrame = new() { MaxFrames = 1 };
 
     private sealed record Line(Rectangle Box, string Text, double Sureness, bool IsUpright)
@@ -141,8 +143,28 @@ public static class ComicTextLayout
             else if (!line.IsUpright) text.Append(' ');
             text.Append(line.Text);
         }
-        return text.ToString();
+        return WithPlainMarks(text.ToString());
     }
+
+    private static string WithPlainMarks(string text)
+    {
+        if (text.Any(IsEastAsianLetter)) return text;
+        var plain = new StringBuilder(text.Length);
+        for (var at = 0; at < text.Length; at++)
+        {
+            if (text[at] is not (>= WideFrom and <= WideTo))
+            {
+                plain.Append(text[at]);
+                continue;
+            }
+            var mark = (char)(text[at] - WideFrom + '!');
+            plain.Append(mark);
+            if (",!?:;.".Contains(mark) && at + 1 < text.Length && char.IsLetter(text[at + 1])) plain.Append(' ');
+        }
+        return plain.ToString();
+    }
+
+    private static bool IsEastAsianLetter(char letter) => letter is >= '\u3040' and <= '\u30ff' or >= '\u3400' and <= '\u9fff' or >= '\uac00' and <= '\ud7af';
 
     private static IEnumerable<Line> InLines(List<Line> lines)
     {
