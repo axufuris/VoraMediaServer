@@ -46,7 +46,7 @@ export default function BookHistoryPage({ format }: { format: 'Audiobook' | 'EBo
         return () => { current = false; };
     }, [format, words, page, serverId, version]);
 
-    const removal = useHistoryRemoval('books', ids => bookService.removeHistory(ids, serverId), () => setVersion(count => count + 1));
+    const removal = useHistoryRemoval(format === 'EBook' ? 'ebooks' : 'audiobooks', ids => bookService.removeHistory(ids, serverId), () => setVersion(count => count + 1));
     const canRemove = history?.canRemove === true;
     const total = history?.total ?? 0;
     const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
