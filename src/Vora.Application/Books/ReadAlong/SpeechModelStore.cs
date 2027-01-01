@@ -66,7 +66,7 @@ public sealed class SpeechModelStore(IHttpClientFactory clients, ILogger<SpeechM
             logger.LogInformation("Downloaded the speech model {File} ({Size:N0} bytes).", model.FileName, model.SizeBytes);
             return path;
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
             throw new SpeechModelException(
                 $"Vora couldn't get {model.FileName}. It can also be copied into {folder} by hand from {model.Address} (SHA-256 {model.Sha256}).", ex);

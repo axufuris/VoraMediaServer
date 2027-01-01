@@ -185,7 +185,7 @@ public sealed class ReadAlongManager(
         catch (Exception ex) when (ex is BooksNotThereException or BookFileException or SpeechReaderException)
         {
             logger.LogWarning(ex, "Could not get read-along ready for {Book}.", pair.Title);
-            Fail(asset, ex.Message, countsAsAttempt: speech.IsAvailable);
+            Fail(asset, ex.Message, countsAsAttempt: speech.IsAvailable && ex is not BooksNotThereException);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
