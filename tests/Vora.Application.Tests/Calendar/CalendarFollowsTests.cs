@@ -98,6 +98,22 @@ public class CalendarFollowsTests
     }
 
     [Fact]
+    public async Task An_issue_of_a_wanted_comic_series_is_followed()
+    {
+        var series = new ComicSeriesOnShelf(Guid.NewGuid(), "9001", false);
+        _follows.GetComicSeriesAsync(default, [], MediaAccessFilter.Everything, Token).ReturnsForAnyArgs([series]);
+        _follows.GetWatchlistAsync(default, Token).ReturnsForAnyArgs([
+            new UserWatchlistItem { Type = "Comic", Title = "Harbor Watch", MediaItemId = series.Id },
+            new UserWatchlistItem { Type = "Comic", Title = "Paper Lanterns", ProviderId = "kapowarr_requester", ExternalId = "9002" },
+            new UserWatchlistItem { Type = "Comic", Title = "Tide Table", ProviderId = "anilist_discovery", ExternalId = "9003" }]);
+
+        foreach (var (id, wanted) in new[] { ("9001", true), ("9002", true), ("9003", false) })
+        {
+            (await MarkAsync(new CalendarEventDto { ExternalId = id, MediaType = "Comic" })).Should().BeEquivalentTo(new { IsWatchlisted = wanted, IsFollowed = wanted });
+        }
+    }
+
+    [Fact]
     public async Task An_issue_of_a_comic_series_being_read_is_followed()
     {
         var series = new ComicSeriesOnShelf(Guid.NewGuid(), "9001", true);

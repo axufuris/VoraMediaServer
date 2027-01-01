@@ -36,7 +36,7 @@ public class WatchlistManagerTests
             .Returns(new Dictionary<Guid, DateOnly>());
         _requests.GetRequestsAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<string>())
             .Returns(new Dictionary<string, MediaRequest>());
-        _reading.GetBookAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((BookOnWatchlist?)null);
+        _reading.GetTitleAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((TitleOnWatchlist?)null);
         _reading.DescribeAsync(Arg.Any<IReadOnlyCollection<UserWatchlistItem>>(), Arg.Any<MediaViewer>(), Arg.Any<CancellationToken>()).Returns([]);
         _manager = new WatchlistManager(_repo, _media, _requests, _discovery, _reading, _notifier, NullLogger<WatchlistManager>.Instance);
     }

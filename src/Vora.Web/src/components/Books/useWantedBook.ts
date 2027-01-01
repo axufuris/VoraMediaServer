@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { BookFormat } from '../../api/Books/bookService';
+import type { ReadingType } from '../../api/Discovery/readingRequestService';
 import { watchlistService } from '../../api/Watchlist/watchlistService';
 import { useDialog } from '../../dialogs';
 import { useWatchlistUpdated } from '../../hooks/useWatchlistUpdated';
@@ -7,11 +7,11 @@ import { useWatchlistUpdated } from '../../hooks/useWatchlistUpdated';
 interface WantableBook {
     id: string;
     title: string;
-    format?: BookFormat;
+    format?: ReadingType;
     coverUrl?: string | null;
 }
 
-/** Whether the book is on the profile's watchlist, and the switch for it. */
+/** Whether the book or comic series is on the profile's watchlist, and the switch for it. */
 export function useWantedBook(book: WantableBook | null, serverId?: string): { isWanted: boolean; toggle: () => Promise<void> } {
     const dialog = useDialog();
     const [known, setKnown] = useState<{ id: string; isWanted: boolean } | null>(null);

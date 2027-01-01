@@ -113,6 +113,7 @@ public sealed class ReadingRequestManager(
     {
         var takers = await TakersAsync(profileId);
         if (takers.FirstOrDefault(known => known.Type == RequestTypes.Canonical(dto.Type)) is not { } taker) return null;
+        if (dto.ProviderId is { Length: > 0 } provider && provider != taker.Server.ProviderId) return null;
         if (string.IsNullOrWhiteSpace(dto.ExternalId) || dto.ExternalId.Length > LongestId || string.IsNullOrWhiteSpace(dto.Title)) return null;
 
         var chooses = LetsPersonChoose(taker);
@@ -135,7 +136,7 @@ public sealed class ReadingRequestManager(
             ? await SendAsync(profileId, dto, taker, taker.Type, bothFormats: true, chooses)
             : await SendEachAsync(profileId, dto, taker, missing.Zip(asked, (type, request) => request?.Type ?? type).Distinct(), chooses);
 
-        if (outcome != null && RequestTypes.IsBook(taker.Type)) await KeepOnWatchlistAsync(profileId, dto, taker, cancellationToken);
+        if (outcome != null) await KeepOnWatchlistAsync(profileId, dto, taker, cancellationToken);
         return outcome;
     }
 
@@ -147,7 +148,8 @@ public sealed class ReadingRequestManager(
             Type = taker.Type,
             Title = dto.Title,
             Author = dto.Author,
-            PosterUrl = WebAddress(dto.CoverUrl)
+            PosterUrl = WebAddress(dto.CoverUrl),
+            Year = dto.Year
         }, cancellationToken);
 
     private async Task<WatchlistRequestVM?> SendEachAsync(Guid profileId, CreateReadingRequestDto dto, Taker taker, IEnumerable<string> types, bool chooses)

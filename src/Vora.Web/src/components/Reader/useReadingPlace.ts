@@ -38,13 +38,13 @@ export function useReadingPlace({ bookId, serverId, opened, onMovedElsewhere }: 
     const moved = useRef(onMovedElsewhere);
     useEffect(() => { moved.current = onMovedElsewhere; }, [onMovedElsewhere]);
 
-    const send = useCallback(async function sendPlace(): Promise<void> {
+    const send = useCallback(async function sendPlace(leaving = false): Promise<void> {
         const place = unsaved.current;
-        if (!place || checking.current || sending.current) return;
+        if (!place || (!leaving && (checking.current || sending.current))) return;
         const secondsAgo = Math.round((Date.now() - place.readAt) / 1000);
         const body = { locator: place.locator, progress: place.progress, ...(secondsAgo > 1 ? { secondsAgo } : {}) };
         window.clearTimeout(retry.current);
-        if (document.hidden) {
+        if (leaving || document.hidden) {
             unsaved.current = null;
             bookService.savePlaceWhileLeaving(bookId, body, serverId);
             return;
@@ -85,8 +85,13 @@ export function useReadingPlace({ bookId, serverId, opened, onMovedElsewhere }: 
             }
         };
         const listener = () => { void onVisible(); };
+        const onLeaving = () => { void send(true); };
         document.addEventListener('visibilitychange', listener);
-        return () => document.removeEventListener('visibilitychange', listener);
+        window.addEventListener('pagehide', onLeaving);
+        return () => {
+            document.removeEventListener('visibilitychange', listener);
+            window.removeEventListener('pagehide', onLeaving);
+        };
     }, [bookId, send, serverId]);
 
     return useCallback((locator: string, progress: number) => {
