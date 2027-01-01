@@ -1,13 +1,13 @@
-# Media webhooks (Radarr, Sonarr, Lidarr, or anything that can send one)
+# Media webhooks (Radarr, Sonarr, Lidarr, Chaptarr, or anything that can send one)
 
-Radarr, Sonarr and Lidarr can tell Vora the moment a file is imported, upgraded, renamed or deleted, through the **Webhook** connection each has under Settings → Connect, and so can any other system that sends a webhook. Vora ingests just that file, or moves the deleted one to Media Trash, without waiting for the folder watcher. It also lets a library's real-time watching be switched off, which matters on a network share where polling the whole tree is the expensive part.
+Radarr, Sonarr, Lidarr and Chaptarr can tell Vora the moment a file is imported, upgraded, renamed or deleted, through the **Webhook** connection each has under Settings → Connect, and so can any other system that sends a webhook. Vora ingests just that file, or moves the deleted one to Media Trash, without waiting for the folder watcher. It also lets a library's real-time watching be switched off, which matters on a network share where polling the whole tree is the expensive part.
 
 The admin page is **Admin → Webhooks & API Keys → Incoming Webhooks** (`/admin/external-connections`; the old Library Updates address redirects there; `docs/frontend-admin.md`).
 
 ## Connections and templates
 
 - A **connection** is one thing that sends webhooks: a name, its own address and secret, its own path mappings, on or off, whether it handles deletes, and the settings of its template. An admin adds as many as they like, so two Radarrs (4K and HD, each with its own mount) are two connections. They are rows of `WebhookConnections` (`WebhookConnection`), like the request servers under Requests.
-- A **template** is a `MediaWebhook` plugin (`IMediaWebhookProvider`): it knows one source's payload. Built in: `radarr_webhook`, `sonarr_webhook`, `lidarr_webhook` and **`custom_webhook`**, for any other system. A connection names its template (`ProviderId`) and never changes it.
+- A **template** is a `MediaWebhook` plugin (`IMediaWebhookProvider`): it knows one source's payload. Built in: `radarr_webhook`, `sonarr_webhook`, `lidarr_webhook`, `chaptarr_webhook` and **`custom_webhook`**, for any other system. A connection names its template (`ProviderId`) and never changes it.
 
 Vora owns everything the same for every source: the endpoint, the secret, path mapping, choosing the library, checking the disk and queueing. A template only turns a payload into file changes.
 
@@ -83,11 +83,11 @@ Tick the import and upgrade triggers (Radarr and Sonarr call them **On File Impo
 
 | Event | Vora does |
 |---|---|
-| Radarr / Sonarr / Lidarr `Download` | ingests the new file(s); for each file in `deletedFiles` that the import replaced, checks and removes it |
+| Radarr / Sonarr / Lidarr / Chaptarr `Download` | ingests the new file(s); for each file in `deletedFiles` that the import replaced, checks and removes it |
 | `Rename` | ingests the new path, checks and removes the previous one |
-| Lidarr `Retag` | ingests the file again |
-| `MovieFileDelete`, `EpisodeFileDelete` | checks and removes that file |
-| `MovieDelete`, `SeriesDelete`, `ArtistDelete`, `AlbumDelete` with `deletedFiles` true | sweeps the title's folder for files that are gone (a deleted album sweeps the artist's folder) |
+| Lidarr / Chaptarr `Retag` | ingests the file again |
+| `MovieFileDelete`, `EpisodeFileDelete`, `BookFileDelete` | checks and removes that file |
+| `MovieDelete`, `SeriesDelete`, `ArtistDelete`, `AlbumDelete`, `AuthorDelete`, `BookDelete` with `deletedFiles` true | sweeps the title's folder for files that are gone (a deleted album sweeps the artist's folder, a deleted book the author's) |
 | the same, `deletedFiles` false | nothing: the files are still there |
 | `Test` | answers, and lists it |
 | a Custom event | by its settings above |
@@ -96,6 +96,8 @@ Tick the import and upgrade triggers (Radarr and Sonarr call them **On File Impo
 Sonarr's **On Import Complete** arrives with `eventType` `Download` but a list, `episodeFiles`, where **On File Import** has one `episodeFile`. The parser reads both. A path both added and removed in one event (an upgrade in place) is only added. A connection with **Move deleted files to Media Trash** off (`HandleDeletes`) still ingests but ignores every removal and says so in its deliveries.
 
 ## Finding the file
+
+A template can serve more than one kind of library (`ResolveLibraryKinds`). Chaptarr serves e-books and audiobooks from one connection, and a path goes to the libraries whose kind takes that file's extension, even where both share a folder. A path with no such extension, such as a deleted author's folder, goes to the first match of either kind. Chaptarr's payloads were read from its source, not seen from a running server.
 
 The apps report paths as *they* see the disk, such as `/tv/Show/Season 1/e1.mkv`, which may be `/media/tv/...` to Vora. `MediaWebhookPathResolver` turns one into a path inside a library folder of the connection's kind, in this order:
 
@@ -107,7 +109,7 @@ A path with a `..` folder in it is refused. A path nothing matches is listed wit
 
 ### Filling in from a Request Server
 
-A Radarr or Sonarr template offers **Fill in from a Request Server** (`RequestServerProviderId`: `radarr_requester`, `sonarr_requester`), for the servers already under Requests → Request Servers. `GET /request-servers/{id}/mappings` asks that server for its root folders (`GET /api/v3/rootfolder`, with its API key, 10 seconds, `ArrRootFolderClient`) and suggests a mapping per root (`MediaWebhookMappingSuggester`): to the library folder of the template's kind, or a folder above it, whose ending shares the most folder names with the root (any case), so a root `/movies` is matched to `/media/movies` when the libraries are `/media/movies/1080p` and `/media/movies/4K`, and `/movies/1080p` to `/media/movies/1080p`; else to the only library folder there is; else the root is listed as unmatched. It is a suggestion: Try a sample payload shows where a path really lands. The page fills the name and the mappings box; if the server can't be reached the answer carries the reason in `error` and nothing is filled. Lidarr has no request server, so none is offered.
+A Radarr, Sonarr or Chaptarr template offers **Fill in from a Request Server** (`RequestServerProviderId`: `radarr_requester`, `sonarr_requester`, `chaptarr_requester`), for the servers already under Requests → Request Servers. `GET /request-servers/{id}/mappings` asks that server for its root folders (`GET /api/v3/rootfolder`, or the template's `RootFolderApiPath`, v1 for Chaptarr, with its API key, 10 seconds, `ArrRootFolderClient`) and suggests a mapping per root (`MediaWebhookMappingSuggester`): to the library folder of the template's kind, or a folder above it, whose ending shares the most folder names with the root (any case), so a root `/movies` is matched to `/media/movies` when the libraries are `/media/movies/1080p` and `/media/movies/4K`, and `/movies/1080p` to `/media/movies/1080p`; else to the only library folder there is; else the root is listed as unmatched. It is a suggestion: Try a sample payload shows where a path really lands. The page fills the name and the mappings box; if the server can't be reached the answer carries the reason in `error` and nothing is filled. Lidarr has no request server, so none is offered.
 
 ## Adding a file
 

@@ -19,7 +19,7 @@ public sealed record MediaWebhookWork(
     string ProviderId,
     string? InstanceName,
     string EventName,
-    LibraryType? LibraryType,
+    IReadOnlyList<LibraryType> LibraryTypes,
     string PathMappings,
     bool HandleDeletes,
     IReadOnlyDictionary<string, string> Settings,
