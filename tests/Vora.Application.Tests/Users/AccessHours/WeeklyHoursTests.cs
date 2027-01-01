@@ -9,7 +9,7 @@ public class WeeklyHoursTests
         new DateTime(2027, 1, 3).AddDays((int)day) + TimeSpan.Parse(time, System.Globalization.CultureInfo.InvariantCulture);
 
     private static WeeklyHours Hours(params (DayOfWeek Day, string Start, string End)[] windows) =>
-        new(windows.Select(w => new HoursWindow(w.Day, TimeSpan.Parse(w.Start, System.Globalization.CultureInfo.InvariantCulture), TimeSpan.Parse(w.End, System.Globalization.CultureInfo.InvariantCulture))).ToList());
+        new(windows.Select(w => new HoursWindow(w.Day, TimeSpan.Parse(w.Start, System.Globalization.CultureInfo.InvariantCulture), TimeSpan.Parse(w.End, System.Globalization.CultureInfo.InvariantCulture), TimeZoneInfo.Utc)).ToList());
 
     [Theory]
     [InlineData("07:59", false)]
@@ -58,6 +58,44 @@ public class WeeklyHoursTests
         var hours = Hours((DayOfWeek.Monday, "08:00", "12:00"), (DayOfWeek.Monday, "12:00", "15:00"), (DayOfWeek.Monday, "14:00", "20:00"));
 
         hours.ClosesAt(On(DayOfWeek.Monday, "09:00")).Should().Be(On(DayOfWeek.Monday, "20:00"));
+    }
+
+    [Theory]
+    [InlineData("2027-03-08T14:00:00Z", "2027-03-15T13:00:00Z")]
+    [InlineData("2027-11-01T13:00:00Z", "2027-11-08T14:00:00Z")]
+    public void Eight_in_the_morning_stays_eight_when_the_clocks_change(string thisMonday, string nextMonday)
+    {
+        var chicago = TimeZoneInfo.FindSystemTimeZoneById("America/Chicago");
+        var hours = new WeeklyHours([new HoursWindow(DayOfWeek.Monday, TimeSpan.FromHours(8), TimeSpan.FromHours(20), chicago)]);
+        var opens = DateTimeOffset.Parse(thisMonday, System.Globalization.CultureInfo.InvariantCulture).UtcDateTime;
+
+        hours.IsOpen(opens).Should().BeTrue();
+        hours.IsOpen(opens.AddSeconds(-1)).Should().BeFalse();
+        hours.OpensAt(opens).Should().Be(DateTimeOffset.Parse(nextMonday, System.Globalization.CultureInfo.InvariantCulture).UtcDateTime);
+    }
+
+    [Fact]
+    public void Always_open_stays_so_in_the_week_the_clocks_change()
+    {
+        var chicago = TimeZoneInfo.FindSystemTimeZoneById("America/Chicago");
+        var hours = new WeeklyHours(Enum.GetValues<DayOfWeek>().Select(day => new HoursWindow(day, TimeSpan.Zero, new TimeSpan(23, 59, 0), chicago)).ToList());
+
+        for (var at = new DateTime(2027, 3, 1, 0, 30, 0, DateTimeKind.Utc); at.Month < 4; at = at.AddHours(1))
+        {
+            hours.IsOpen(at).Should().BeTrue();
+            hours.ClosesAt(at).Should().BeNull();
+        }
+    }
+
+    [Fact]
+    public void Blocks_set_in_two_time_zones_each_keep_their_own()
+    {
+        var hours = new WeeklyHours([
+            new HoursWindow(DayOfWeek.Monday, TimeSpan.FromHours(8), TimeSpan.FromHours(9), TimeZoneInfo.FindSystemTimeZoneById("America/New_York")),
+            new HoursWindow(DayOfWeek.Monday, TimeSpan.FromHours(8), TimeSpan.FromHours(9), TimeZoneInfo.FindSystemTimeZoneById("America/Chicago"))
+        ]);
+
+        hours.ClosesAt(On(DayOfWeek.Monday, "13:30")).Should().Be(On(DayOfWeek.Monday, "15:00"));
     }
 
     [Fact]

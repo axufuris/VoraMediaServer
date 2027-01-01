@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Vora.Application.Auth;
 using Vora.Application.Settings;
+using Vora.Application.Settings.Schedules;
 using Vora.Application.Streaming;
 using Vora.Application.Users;
 using Vora.Application.Users.AccessHours;
@@ -24,6 +25,7 @@ public sealed class ProfileHoursTests : IDisposable
     private readonly Clock _clock = new() { Now = new DateTimeOffset(2027, 1, 4, 18, 0, 0, TimeSpan.Zero) };
     private readonly IUserRepository _users = Substitute.For<IUserRepository>();
     private readonly ISystemSettingsRepository _settings = Substitute.For<ISystemSettingsRepository>();
+    private readonly IViewerTimeZone _viewer = Substitute.For<IViewerTimeZone>();
     private readonly ServiceProvider _services;
     private readonly ProfileHours _hours;
 
@@ -31,7 +33,7 @@ public sealed class ProfileHoursTests : IDisposable
     {
         _settings.GetSettingsAsync().Returns(new ServerSetting { ScheduleTimeZone = "America/Chicago" });
         _services = new ServiceCollection().AddScoped(_ => _users).AddScoped(_ => _settings).BuildServiceProvider();
-        _hours = new ProfileHours(_services.GetRequiredService<IServiceScopeFactory>(), _clock, NullLogger<ProfileHours>.Instance);
+        _hours = new ProfileHours(_services.GetRequiredService<IServiceScopeFactory>(), _clock, NullLogger<ProfileHours>.Instance, _viewer);
         Save(Monday("08:00", "20:00"));
     }
 
@@ -41,8 +43,8 @@ public sealed class ProfileHoursTests : IDisposable
         _services.Dispose();
     }
 
-    private static ProfileHoursWindow Monday(string start, string end) =>
-        new(Kids, "Kids", DayOfWeek.Monday, TimeOnly.Parse(start, System.Globalization.CultureInfo.InvariantCulture).ToTimeSpan(), TimeOnly.Parse(end, System.Globalization.CultureInfo.InvariantCulture).ToTimeSpan());
+    private static ProfileHoursWindow Monday(string start, string end, string zone = "") =>
+        new(Kids, "Kids", DayOfWeek.Monday, TimeOnly.Parse(start, System.Globalization.CultureInfo.InvariantCulture).ToTimeSpan(), TimeOnly.Parse(end, System.Globalization.CultureInfo.InvariantCulture).ToTimeSpan(), zone);
 
     private void Save(params ProfileHoursWindow[] windows) => _users.GetProfileHoursAsync().Returns(windows.ToList());
 
@@ -58,6 +60,20 @@ public sealed class ProfileHoursTests : IDisposable
         var closed = _hours.StatusOf(Kids);
         closed.Should().BeEquivalentTo(new { IsOpen = false, OpensAt = new DateTime(2027, 1, 11, 14, 0, 0, DateTimeKind.Utc), Message = "Kids can use Vora again next Monday at 8:00 AM." });
         _hours.Closed().Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task The_message_is_in_the_readers_time_zone_also_when_the_player_is_stopped()
+    {
+        Save(Monday("08:00", "11:00", "America/New_York"));
+        await _hours.RefreshAsync();
+        _hours.Closed().Single().Message.Should().Be("Kids can use Vora again next Monday at 8:00 AM.");
+
+        _viewer.Zone.Returns(TimeZoneInfo.FindSystemTimeZoneById("America/Los_Angeles"));
+        _hours.StatusOf(Kids).Should().BeEquivalentTo(new { OpensAt = new DateTime(2027, 1, 11, 13, 0, 0, DateTimeKind.Utc), Message = "Kids can use Vora again next Monday at 5:00 AM." });
+
+        _viewer.Zone.Returns((TimeZoneInfo?)null);
+        _hours.Closed().Single().Message.Should().Be("Kids can use Vora again next Monday at 5:00 AM.");
     }
 
     [Fact]

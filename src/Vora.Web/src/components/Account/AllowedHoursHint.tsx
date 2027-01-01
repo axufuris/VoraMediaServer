@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { profileService } from '../../api/Users/profileService';
+import { isOwnTimeZone, timeZoneLabel } from '../../utils/scheduleTimeZones';
 
 export default function AllowedHoursHint({ serverId }: { serverId?: string }) {
     const [timeZone, setTimeZone] = useState<string | null>(null);
@@ -14,7 +15,7 @@ export default function AllowedHoursHint({ serverId }: { serverId?: string }) {
 
     return (
         <p className="mt-2 text-xs text-[var(--vora-text-muted)]">
-            Outside these times the profile can't browse or play anything, in any app, and whatever is playing stops. Times are in the server's time zone{timeZone ? ` (${timeZone})` : ''}. An end time earlier than the start runs past midnight into the next day.
+            Outside these times the profile can't browse or play anything, in any app, and whatever is playing stops. Times are in {isOwnTimeZone(timeZone) ? 'your' : "the server's"} time zone{timeZone ? ` (${timeZoneLabel(timeZone)})` : ''}. An end time earlier than the start runs past midnight into the next day.
         </p>
     );
 }

@@ -8,6 +8,7 @@ using Vora.Application.FileSystem;
 using Vora.Application.Integrations;
 using Vora.Application.Libraries;
 using Vora.Application.Posters;
+using Vora.Application.Settings.Schedules;
 using Vora.Application.Tasks;
 using Vora.Application.Templates;
 using Vora.Application.Watchers;
@@ -38,6 +39,7 @@ public sealed class BackupManager : IBackupManager
     private readonly IBackupSizeEstimator _sizeEstimator;
     private readonly BackupManagerOptions _options;
     private readonly TimeProvider _clock;
+    private readonly IViewerTimeZone? _viewer;
     private readonly ILogger<BackupManager> _logger;
 
     public BackupManager(
@@ -46,10 +48,12 @@ public sealed class BackupManager : IBackupManager
         IBackupSizeEstimator sizeEstimator,
         BackupManagerOptions options,
         TimeProvider clock,
-        ILogger<BackupManager> logger)
+        ILogger<BackupManager> logger,
+        IViewerTimeZone? viewer = null)
     {
         _scopeFactory = scopeFactory;
         _settingsStore = settingsStore;
+        _viewer = viewer;
         _sizeEstimator = sizeEstimator;
         _options = options;
         _clock = clock;
@@ -136,7 +140,7 @@ public sealed class BackupManager : IBackupManager
     {
         var existing = await _settingsStore.GetAsync(ct);
         var sections = await GetAvailableSectionsAsync(ct);
-        var updated = BackupSettingsMapper.FromVM(request, existing, sections.Select(s => s.Key));
+        var updated = BackupSettingsMapper.FromVM(request, existing, sections.Select(s => s.Key), await ViewAsync(ct));
         await _settingsStore.SaveAsync(updated, ct);
         return await ToSettingsVMAsync(updated, ct);
     }
@@ -148,9 +152,11 @@ public sealed class BackupManager : IBackupManager
     {
         var directory = await GetEffectiveDirectoryAsync(ct);
         var sections = await GetAvailableSectionsAsync(ct);
-        var zone = await _settingsStore.GetScheduleTimeZoneAsync(ct);
-        return BackupSettingsMapper.ToVM(settings, directory, sections, zone, UtcNow);
+        return BackupSettingsMapper.ToVM(settings, directory, sections, await ViewAsync(ct));
     }
+
+    private async Task<ScheduleView> ViewAsync(CancellationToken ct) =>
+        new(await _settingsStore.GetServerTimeZoneAsync(ct), _viewer?.Zone, UtcNow);
 
     public async Task<BackupSummaryVM> CreateBackupAsync(string reason, CancellationToken ct = default)
     {

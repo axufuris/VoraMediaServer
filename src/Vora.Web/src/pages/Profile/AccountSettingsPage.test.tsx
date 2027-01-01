@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import AccountSettingsPage from './AccountSettingsPage';
+import * as serverSettingOptions from '../../utils/serverSettingOptions';
 import { StorageKeys } from '../../utils/storageKeys';
 import { serverVault } from '../../utils/serverVault';
 import type { UserVM } from '../../api/Users/userService';
@@ -153,13 +154,15 @@ describe('AccountSettingsPage', () => {
     });
 
     it('says what the allowed hours do and in which time zone, and why a time was refused', async () => {
-        const kid = { id: 'profile-2', name: 'Kid', isAdmin: false, hasPin: false, accessSchedules: [{ dayOfWeek: 1, startTime: '20:00', endTime: '02:00' }] };
+        vi.spyOn(serverSettingOptions, 'browserTimeZone').mockReturnValue('America/Chicago');
+        const kid = { id: 'profile-2', name: 'Kid', isAdmin: false, hasPin: false, accessSchedules: [{ dayOfWeek: 1, startTime: '20:00', endTime: '02:00', timeZone: 'Asia/Tokyo' }] };
         getUserAccount.mockResolvedValue({ ...account, profiles: [...account.profiles, kid] } as unknown as UserVM);
         renderPage();
 
         fireEvent.click(await screen.findByText('Kid'));
         fireEvent.click(await screen.findByText('Schedule'));
-        expect(await screen.findByText(/server's time zone \(America\/Chicago\)/)).toBeInTheDocument();
+        expect(await screen.findByText(/Times are in your time zone \(America\/Chicago\)/)).toBeInTheDocument();
+        expect(screen.getByText('Shown in your time zone. It was set in Asia/Tokyo.')).toBeInTheDocument();
 
         updateProfile.mockRejectedValueOnce(new Error('"" isn\'t a time. Write it like 08:00.'));
         fireEvent.click(screen.getByRole('button', { name: 'Save Profile' }));

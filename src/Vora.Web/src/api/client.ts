@@ -1,5 +1,6 @@
 import axios, { type AxiosInstance, type InternalAxiosRequestConfig, type AxiosRequestConfig, isAxiosError } from 'axios';
 import { serverVault, type VoraServer } from '../utils/serverVault';
+import { browserTimeZone } from '../utils/serverSettingOptions';
 import { StorageKeys, SessionKeys, decodeJwtPayload, getAccountIdFromToken, getProfileIdFromToken, type JwtPayload } from '../utils/storageKeys';
 import { defaultApiBaseUrl } from '../utils/apiBase';
 import { getDesktopBridge } from '../desktop/desktopPlayback';
@@ -74,11 +75,18 @@ function clientIdentity(): ClientIdentity {
 // client doesn't name out of its answers.
 const SUPPORTED_MEDIA = 'audiobooks,ebooks,comics,reading-calendar,reading-watchlist,reading-discovery,reading-playlists,reading-collections';
 
+// The server shows and saves every schedule in the time zone named here.
+function timeZoneHeader(): Record<string, string> {
+    const timeZone = browserTimeZone();
+    return timeZone ? { 'X-Vora-Time-Zone': timeZone } : {};
+}
+
 function deviceHeaders(): Record<string, string> {
     const deviceId = localStorage.getItem(StorageKeys.deviceId);
-    if (!deviceId) return {};
+    if (!deviceId) return timeZoneHeader();
     const identity = clientIdentity();
     return {
+        ...timeZoneHeader(),
         'X-Vora-Device-Id': deviceId,
         'X-Vora-Client': identity.client,
         'X-Vora-Device': identity.device,

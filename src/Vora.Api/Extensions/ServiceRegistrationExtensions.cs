@@ -852,6 +852,8 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Voices.IVoiceChoiceManager, Vora.Application.Voices.VoiceChoiceManager>();
         services.AddScoped<ISyncAndStateManager, SyncAndStateManager>();
         services.AddScoped<ISystemSettingsManager, SystemSettingsManager>();
+        services.AddSingleton<Vora.Application.Settings.Schedules.IViewerTimeZone, Vora.Api.Authentication.HttpViewerTimeZone>();
+        services.AddScoped<Vora.Application.Settings.Schedules.IScheduleViewer, Vora.Application.Settings.Schedules.ScheduleViewer>();
         services.AddScoped<IClientDefaultsManager, ClientDefaultsManager>();
         services.AddScoped<IProfileClientSettingsManager, ProfileClientSettingsManager>();
         services.AddScoped<IProfileDeviceSettingsManager, ProfileDeviceSettingsManager>();

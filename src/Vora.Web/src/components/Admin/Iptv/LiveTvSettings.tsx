@@ -1,5 +1,6 @@
 import { useNoticeModal } from '../Primitives/NoticeModal';
 import FieldLabel from '../Primitives/FieldLabel';
+import ScheduleZoneNote from '../Primitives/ScheduleZoneNote';
 import { TextField } from '../../Client/Primitives/Field';
 import ServerSettingsFormFrame from '../Settings/Server/ServerSettingsFormFrame';
 import SettingsCard, { FieldHint } from '../Settings/Server/SettingsCard';
@@ -43,6 +44,7 @@ export default function LiveTvSettings({ isRadio, serverId }: LiveTvSettingsProp
                         onChange={e => patch({ iptvHealthCheckTime: e.target.value })}
                         className="max-w-[10rem]"
                     />
+                    <ScheduleZoneNote setIn={settings.timeZonesBySchedule?.iptvHealthCheck} />
                     <FieldHint>Only sources with "Hide channels that do not work" ticked are checked. A channel comes back by itself once it works again. Live TV and Internet Radio share this time.</FieldHint>
                 </SettingsCard>
             </ServerSettingsFormFrame>

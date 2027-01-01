@@ -4,6 +4,8 @@ export interface ProfileScheduleVM {
     dayOfWeek: number;
     startTime: string;
     endTime: string;
+    // Where the block was set; its times are in the viewer's zone.
+    timeZone?: string | null;
 }
 
 export interface ProfileHoursVM {

@@ -121,7 +121,7 @@ public class UserRepository(VoraDbContext context) : IUserRepository
         context.ProfileAccessSchedules
             .AsNoTracking()
             .Where(s => !s.UserProfile.IsAdmin)
-            .Select(s => new ProfileHoursWindow(s.UserProfileId, s.UserProfile.Name, s.DayOfWeek, s.StartTime, s.EndTime))
+            .Select(s => new ProfileHoursWindow(s.UserProfileId, s.UserProfile.Name, s.DayOfWeek, s.StartTime, s.EndTime, s.TimeZone))
             .ToListAsync();
 
     public Task<List<ProfileWithHours>> GetProfilesWithHoursAsync() =>

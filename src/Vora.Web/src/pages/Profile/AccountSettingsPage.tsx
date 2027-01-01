@@ -18,6 +18,7 @@ import PlexImportPanel from '../../components/LibraryMigration/PlexImportPanel';
 import ReadingImportPanel from '../../components/LibraryMigration/ReadingImportPanel';
 import ReadingServerImportPanel from '../../components/LibraryMigration/ReadingServerImportPanel';
 import AllowedHoursHint from '../../components/Account/AllowedHoursHint';
+import ScheduleZoneNote from '../../components/Admin/Primitives/ScheduleZoneNote';
 import LinkedSignIns from '../../components/Account/LinkedSignIns';
 import LinkDeviceCard from '../../components/Account/LinkDeviceCard';
 import ListenBrainzConnectionPanel from '../../components/Account/ListenBrainzConnectionPanel';
@@ -667,7 +668,8 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
                             {editSchedules.length > 0 ? (
                                 <div className="space-y-2 bg-[var(--vora-bg-canvas)] p-3 rounded-md border border-[var(--vora-border-subtle)]">
                                     {editSchedules.map((schedule, idx) => (
-                                        <div key={idx} className="flex gap-3 items-center">
+                                        <div key={idx}>
+                                        <div className="flex gap-3 items-center">
                                             <SelectField fieldSize="sm" value={schedule.dayOfWeek} onChange={e => updateSchedule(idx, 'dayOfWeek', parseInt(e.target.value))}>
                                                 <option value={0}>Sunday</option><option value={1}>Monday</option><option value={2}>Tuesday</option>
                                                 <option value={3}>Wednesday</option><option value={4}>Thursday</option><option value={5}>Friday</option><option value={6}>Saturday</option>
@@ -676,6 +678,8 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
                                             <span className="text-[var(--vora-text-disabled)] text-sm font-bold">to</span>
                                             <TextField fieldSize="sm" type="time" value={schedule.endTime} onChange={e => updateSchedule(idx, 'endTime', e.target.value)} />
                                             <IconButton shape="square" type="button" onClick={() => setEditSchedules(prev => prev.filter((_, i) => i !== idx))} className="ml-auto h-7 w-7 text-[var(--vora-danger-text)]">✕</IconButton>
+                                        </div>
+                                        <ScheduleZoneNote setIn={schedule.timeZone} />
                                         </div>
                                     ))}
                                 </div>

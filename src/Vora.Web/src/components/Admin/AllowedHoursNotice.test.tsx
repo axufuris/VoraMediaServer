@@ -35,7 +35,7 @@ describe('AllowedHoursNotice', () => {
         expect(screen.getByRole('link', { name: 'Kid' })).toHaveAttribute('href', '/account?schedule=kid');
         expect(screen.getByText(/on Sam's account/)).toBeInTheDocument();
         expect(screen.getByText('America/Chicago')).toBeInTheDocument();
-        expect(screen.getByRole('link', { name: 'Change the time zone' })).toHaveAttribute('href', '/admin/settings');
+        expect(screen.getByRole('link', { name: 'Change the server time zone' })).toHaveAttribute('href', '/admin/settings');
     });
 
     it('is ended for good by Got it, and only put off by Remind me later', async () => {

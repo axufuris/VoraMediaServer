@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
 using Vora.Application.Requests.Approval;
 using Vora.Application.Settings;
+using Vora.Application.Settings.Schedules;
 using Vora.Application.Users.AccessHours;
 using Vora.Application.Users.ViewModels;
 using Vora.Domain.Entities.Users;
@@ -60,13 +61,27 @@ public class UserManager(
     IClientNotifier notifier,
     IClientDefaultsManager clientDefaults,
     ILogger<UserManager> logger,
-    IProfileHours? hours = null) : IUserManager
+    IProfileHours? hours = null,
+    IScheduleViewer? schedules = null) : IUserManager
 {
-    public Task<List<UserVM>> GetAllUsersAsync() =>
-        repository.GetAllProjectedUsersAsync();
+    public async Task<List<UserVM>> GetAllUsersAsync()
+    {
+        var accounts = await repository.GetAllProjectedUsersAsync();
+        foreach (var account in accounts) await ShowSchedulesAsync(account);
+        return accounts;
+    }
 
-    public Task<UserVM?> GetUserAccountAsync(Guid userId) =>
-        repository.GetProjectedUserByIdAsync(userId, UserVM.Projection);
+    public async Task<UserVM?> GetUserAccountAsync(Guid userId)
+    {
+        var account = await repository.GetProjectedUserByIdAsync(userId, UserVM.Projection);
+        if (account != null) await ShowSchedulesAsync(account);
+        return account;
+    }
+
+    private async Task ShowSchedulesAsync(UserVM account)
+    {
+        if (schedules != null && account.Profiles.Any(profile => profile.AccessSchedules.Count > 0)) account.ShowTo(await schedules.GetAsync());
+    }
 
     public async Task<bool> AccountOwnsProfileAsync(Guid accountId, Guid profileId)
     {
@@ -93,7 +108,7 @@ public class UserManager(
         List<Guid> allowedLibraries,
         bool hasAllIptvAccess,
         List<Guid> allowedIptvPlaylists,
-        List<ProfileScheduleVM> schedules,
+        List<ProfileScheduleVM> allowedHours,
         bool canAddCustomPodcastFeeds,
         bool canRecordLiveTv,
         string? showtimesLocation,
@@ -125,7 +140,7 @@ public class UserManager(
             profile.PinHash = BCrypt.Net.BCrypt.HashPassword(pin);
         }
 
-        foreach (var schedule in BuildScheduleEntities(profile.Id, schedules))
+        foreach (var schedule in await ReadScheduleAsync(profile.Id, allowedHours, []))
         {
             profile.AccessSchedules.Add(schedule);
         }
@@ -192,7 +207,7 @@ public class UserManager(
         List<Guid> allowedLibraries,
         bool hasAllIptvAccess,
         List<Guid> allowedIptvPlaylists,
-        List<ProfileScheduleVM> schedules,
+        List<ProfileScheduleVM> allowedHours,
         bool canAddCustomPodcastFeeds,
         bool? canRecordLiveTv,
         string? showtimesLocation,
@@ -212,8 +227,9 @@ public class UserManager(
 
         try
         {
+            var blocks = await ReadScheduleAsync(profileId, allowedHours, profile.AccessSchedules);
             await repository.UpdateProfileAsync(profile);
-            await repository.ReplaceProfileSchedulesAsync(profileId, BuildScheduleEntities(profileId, schedules));
+            await repository.ReplaceProfileSchedulesAsync(profileId, blocks);
             if (hours != null) await hours.RefreshAsync(now: true);
             await notifier.NotifyProfileAccessUpdatedAsync(profileId);
         }
@@ -513,21 +529,10 @@ public class UserManager(
         return profile.LibrarySortOf().ToViewModel();
     }
 
-    private static IEnumerable<ProfileAccessSchedule> BuildScheduleEntities(Guid profileId, IEnumerable<ProfileScheduleVM> schedules)
+    private async Task<List<ProfileAccessSchedule>> ReadScheduleAsync(Guid profileId, List<ProfileScheduleVM>? sent, IEnumerable<ProfileAccessSchedule> saved)
     {
-        foreach (var schedule in schedules)
-        {
-            if (ScheduleTimes.TryRead(schedule.StartTime, out var start) && ScheduleTimes.TryRead(schedule.EndTime, out var end))
-            {
-                yield return new ProfileAccessSchedule
-                {
-                    UserProfileId = profileId,
-                    DayOfWeek = (DayOfWeek)schedule.DayOfWeek,
-                    StartTime = start,
-                    EndTime = end
-                };
-            }
-        }
+        if (sent is not { Count: > 0 }) return [];
+        var view = schedules == null ? ScheduleView.Of(null, null, DateTime.UtcNow) : await schedules.GetAsync();
+        return ScheduleBlocks.Read(profileId, sent, saved, view);
     }
-
 }

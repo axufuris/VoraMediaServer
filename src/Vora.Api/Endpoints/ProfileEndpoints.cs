@@ -7,7 +7,7 @@ using Vora.Application.Iptv;
 using Vora.Application.Media;
 using Vora.Application.Media.Requests;
 using Vora.Application.Media.ViewModels;
-using Vora.Application.Settings;
+using Vora.Application.Settings.Schedules;
 using Vora.Application.Streaming;
 using Vora.Application.Streaming.Requests;
 using Vora.Application.Streaming.ViewModels;
@@ -424,11 +424,11 @@ public static class ProfileEndpoints
     private static IResult ScheduleNotSaved(string problem) =>
         Results.Problem(problem, statusCode: StatusCodes.Status400BadRequest, title: "Allowed times not saved");
 
-    private static async Task<IResult> GetMyAccessHoursAsync(HttpContext ctx, IProfileHours hours, ISystemSettingsRepository settings)
+    private static async Task<IResult> GetMyAccessHoursAsync(HttpContext ctx, IProfileHours hours, IScheduleViewer schedules)
     {
         if (ctx.User.GetProfileId() is not { } profileId) return Results.Unauthorized();
-        var zone = ScheduleClock.Resolve((await settings.GetSettingsAsync()).ScheduleTimeZone);
-        return Results.Ok(ProfileHoursVM.From(hours.StatusOf(profileId), zone.Id));
+        var view = await schedules.GetAsync();
+        return Results.Ok(ProfileHoursVM.From(hours.StatusOf(profileId), view.ShownIn.Id));
     }
 
     private static async Task<IResult> SaveMyShowtimesLocationAsync(HttpContext ctx, [FromBody] ShowtimesLocationDto body, IUserManager manager)

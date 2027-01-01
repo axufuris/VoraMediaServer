@@ -10,7 +10,7 @@ namespace Vora.Infrastructure.Tests.Postgres;
 
 public class PostgresAccessHoursTests(PostgresDatabase database) : IClassFixture<PostgresDatabase>
 {
-    private static ProfileAccessSchedule Saturday() => new() { DayOfWeek = DayOfWeek.Saturday, StartTime = TimeSpan.FromHours(8), EndTime = TimeSpan.FromHours(20) };
+    private static ProfileAccessSchedule Saturday() => new() { DayOfWeek = DayOfWeek.Saturday, StartTime = TimeSpan.FromHours(8), EndTime = TimeSpan.FromHours(20), TimeZone = "America/Chicago" };
 
     private static UserProfile Profile(User account, string name, bool isMain = false)
     {
@@ -37,7 +37,7 @@ public class PostgresAccessHoursTests(PostgresDatabase database) : IClassFixture
         read.Select(window => window.ProfileId).Should().Contain(adminKid.Id).And.NotContain([adminMain.Id, memberMain.Id]);
         var named = await new UserRepository(db).GetProfilesWithHoursAsync();
         named.Should().Contain(new ProfileWithHours(adminKid.Id, "Kid", admin.Id, "Admin")).And.NotContain(profile => profile.ProfileId == memberMain.Id);
-        read.Single(window => window.ProfileId == adminKid.Id).Should().Be(new ProfileHoursWindow(adminKid.Id, "Kid", DayOfWeek.Saturday, TimeSpan.FromHours(8), TimeSpan.FromHours(20)));
+        read.Single(window => window.ProfileId == adminKid.Id).Should().Be(new ProfileHoursWindow(adminKid.Id, "Kid", DayOfWeek.Saturday, TimeSpan.FromHours(8), TimeSpan.FromHours(20), "America/Chicago"));
     }
 
     [Fact]

@@ -77,7 +77,7 @@ export default function AllowedHoursNotice({ serverId }: { serverId?: string }) 
                     ))}
                 </ul>
                 <p className="text-sm text-[var(--vora-text-secondary)]">
-                    The times are read in the server's time zone, now <strong>{notice?.timeZone}</strong>. <Link to={resolveAdminPath('/admin/settings', serverId)} onClick={close} className={link}>Change the time zone</Link>
+                    Hours saved before this version are read in the server's time zone, now <strong>{notice?.timeZone}</strong>. <Link to={resolveAdminPath('/admin/settings', serverId)} onClick={close} className={link}>Change the server time zone</Link>
                 </p>
                 {failed && <p role="alert" className="text-sm text-[var(--vora-danger-text)]">That could not be saved. Try again.</p>}
                 <div className="flex flex-wrap justify-end gap-2">

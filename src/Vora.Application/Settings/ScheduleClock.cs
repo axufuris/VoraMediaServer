@@ -23,6 +23,8 @@ public static class ScheduleClock
         return TimeZoneInfo.Local;
     }
 
+    public static TimeZoneInfo? Find(string timeZoneId) => TryFind(timeZoneId.Trim(), out var zone) ? zone : null;
+
     public static bool IsKnown(string? timeZoneId) =>
         string.IsNullOrWhiteSpace(timeZoneId) || TryFind(timeZoneId.Trim(), out _);
 

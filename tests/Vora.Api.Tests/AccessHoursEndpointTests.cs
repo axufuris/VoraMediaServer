@@ -60,6 +60,37 @@ public class AccessHoursEndpointTests(VoraApiTestFactory factory) : IClassFixtur
     }
 
     [Fact]
+    public async Task Hours_set_in_one_time_zone_are_read_in_another()
+    {
+        var home = await SeedAsync(kidHasHours: false);
+        using var parent = As(home.AccountId, home.MainId);
+        parent.DefaultRequestHeaders.Add("X-Vora-Time-Zone", "America/Phoenix");
+        using var save = await parent.PutAsJsonAsync($"/api/users/profiles/{home.KidId}", new { name = "Kid", accessSchedules = new[] { new { dayOfWeek = (int)AnotherDay, startTime = "08:00", endTime = "09:00" } } }, TestContext.Current.CancellationToken);
+        save.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        async Task<JsonElement> BlockAsync(HttpClient client)
+        {
+            var account = await client.GetFromJsonAsync<JsonElement>($"/api/users/{home.AccountId}", TestContext.Current.CancellationToken);
+            return account.GetProperty("profiles").EnumerateArray().Single(p => p.GetProperty("name").GetString() == "Kid").GetProperty("accessSchedules")[0];
+        }
+
+        (await BlockAsync(parent)).GetProperty("startTime").GetString().Should().Be("08:00");
+        using var elsewhere = As(home.AccountId, home.MainId);
+        elsewhere.DefaultRequestHeaders.Add("X-Vora-Time-Zone", "Asia/Tokyo");
+        var block = await BlockAsync(elsewhere);
+        block.GetProperty("dayOfWeek").GetInt32().Should().Be(((int)AnotherDay + 1) % 7);
+        block.GetProperty("startTime").GetString().Should().Be("00:00");
+        block.GetProperty("timeZone").GetString().Should().Be("America/Phoenix");
+
+        using var kid = As(home.AccountId, home.KidId);
+        kid.DefaultRequestHeaders.Add("X-Vora-Time-Zone", "America/Phoenix");
+        using var refused = await kid.GetAsync("/api/libraries", TestContext.Current.CancellationToken);
+        (await refused.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Should().Contain("at 8:00 AM");
+        var hours = await kid.GetFromJsonAsync<JsonElement>("/api/users/profiles/me/access-hours", TestContext.Current.CancellationToken);
+        hours.GetProperty("timeZone").GetString().Should().Be("America/Phoenix");
+    }
+
+    [Fact]
     public async Task It_cannot_start_a_film_or_change_its_own_hours()
     {
         var home = await SeedAsync();
