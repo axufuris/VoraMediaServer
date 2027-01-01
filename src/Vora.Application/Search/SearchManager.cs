@@ -1,3 +1,6 @@
+using Vora.Domain.Enums;
+using Vora.Application.Books;
+using Vora.Application.Comics;
 using Vora.Application.Media;
 using Vora.Application.Settings;
 using Vora.Application.Search.ViewModels;
@@ -16,10 +19,11 @@ public interface ISearchManager
         bool blockUnrated,
         int limitPerCategory = 10,
         LiveTvSearchViewer? liveTvViewer = null,
+        ReadingSearchViewer? readingViewer = null,
         CancellationToken cancellationToken = default);
 }
 
-public class SearchManager(ISearchRepository repository, IMusicManager musicManager, IServerCalendar calendar, ILiveTvSearch liveTvSearch) : ISearchManager
+public class SearchManager(ISearchRepository repository, IMusicManager musicManager, IServerCalendar calendar, ILiveTvSearch liveTvSearch, IBookRepository books, IComicRepository comics) : ISearchManager
 {
     private const int MinimumQueryLength = 3;
 
@@ -33,6 +37,7 @@ public class SearchManager(ISearchRepository repository, IMusicManager musicMana
         bool blockUnrated,
         int limitPerCategory = 10,
         LiveTvSearchViewer? liveTvViewer = null,
+        ReadingSearchViewer? readingViewer = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(query) || query.Length < MinimumQueryLength)
@@ -67,6 +72,12 @@ public class SearchManager(ISearchRepository repository, IMusicManager musicMana
         cancellationToken.ThrowIfCancellationRequested();
         var liveTv = liveTvViewer is null ? [] : await liveTvSearch.SearchAsync(query, liveTvViewer, cancellationToken: cancellationToken);
 
+        var viewer = readingViewer is { ShowsAnything: true } ? readingViewer : null;
+        var ebooks = viewer is { ShowsEbooks: true } ? await books.SearchAsync(query, BookFormat.EBook, viewer.ProfileId, viewer.Access, limitPerCategory, cancellationToken) : [];
+        var audiobooks = viewer is { ShowsAudiobooks: true } ? await books.SearchAsync(query, BookFormat.Audiobook, viewer.ProfileId, viewer.Access, limitPerCategory, cancellationToken) : [];
+        var comicResults = viewer is { ShowsComics: true } ? await comics.SearchAsync(query, viewer.ProfileId, viewer.Access, limitPerCategory, cancellationToken) : [];
+        var bookPeople = viewer is null ? [] : await repository.SearchBookPeopleAsync(query, limitPerCategory, viewer, cancellationToken);
+
         return new GlobalSearchVM
         {
             Query = query,
@@ -75,6 +86,10 @@ public class SearchManager(ISearchRepository repository, IMusicManager musicMana
             Actors = actors,
             Collections = collections,
             Music = music,
+            Books = ebooks,
+            Audiobooks = audiobooks,
+            Comics = comicResults,
+            BookPeople = bookPeople,
             LiveTv = liveTv
         };
     }

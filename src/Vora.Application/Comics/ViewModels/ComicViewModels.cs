@@ -206,11 +206,13 @@ public class ComicPageVM
     public List<string> PieceUrls { get; set; } = [];
     public bool IsCredits { get; set; }
     public string? PanelsUrl { get; set; }
+    public bool IsEdited { get; set; }
 }
 
 public class ComicPanelsVM
 {
     public List<ComicPanelVM> Panels { get; set; } = [];
+    public bool IsEdited { get; set; }
 }
 
 public class ComicPanelVM

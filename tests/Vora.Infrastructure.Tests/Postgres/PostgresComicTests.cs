@@ -11,6 +11,7 @@ using Vora.Application.Books.Details;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Comics;
 using Vora.Application.Comics.Details;
+using Vora.Application.Comics.Panels;
 using Vora.Application.Comics.Pdf;
 using Vora.Application.Comics.Scanning;
 using Vora.Application.Comics.ViewModels;
@@ -23,8 +24,11 @@ using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Users;
 using Vora.Domain.Enums;
+using Vora.Infrastructure.Backups;
+using Vora.Infrastructure.Backups.Sections;
 using Vora.Infrastructure.Persistence;
 using Vora.Infrastructure.Persistence.Repositories;
+using Vora.Infrastructure.Tests.Backups;
 using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
 using CatalogIssueQuery = Vora.Plugins.Dtos.ComicIssueQuery;
@@ -203,6 +207,54 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         (await UseAsync((comics, _) => comics.ListIssuesAsync(new ComicIssueQuery { TopicId = arc.Id }, _profileId, _everything, Token))).Total.Should().Be(1);
         (await UseAsync((comics, _) => comics.ListPeopleAsync(_libraryId, _everything, Token))).Should().HaveCount(2);
         (await UseAsync((comics, _) => comics.ListPublishersAsync(_libraryId, _everything, Token))).Should().ContainSingle().Which.Series.Should().Be(1);
+    }
+
+    private async Task<T> EditAsync<T>(Func<VoraDbContext, Task<T>> act)
+    {
+        await using var db = database.NewContext();
+        return await act(db);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Panels_set_by_hand_stay_through_a_scan_and_come_back_from_a_backup()
+    {
+        await SeedAsync();
+        AddIssue(1);
+        await ScanAsync();
+        var issue = (await IssuesAsync()).Single().Id;
+        var page = new ComicPage(1, "001.png", 40, 60, false);
+        Task<List<ComicPageEdit>> KeptAsync() => EditAsync(db => new ComicPageEditRepository(db).ListAsync(issue, Token));
+        Task<bool> SaveAsync(List<ComicPanel>? panels, bool? credits) => EditAsync(async db =>
+        {
+            var edits = new ComicPageEditRepository(db);
+            await edits.SavePanelsAsync(issue, page, panels, Token);
+            await edits.SaveCreditsAsync(issue, page, credits, Token);
+            return true;
+        });
+
+        await SaveAsync([new ComicPanel(0, 0, 1, 1)], null);
+        await SaveAsync([new ComicPanel(0.5, 0, 0.5, 1), new ComicPanel(0, 0, 0.5, 1)], true);
+        await ScanAsync();
+
+        var kept = (await KeptAsync()).Should().ContainSingle().Subject;
+        kept.Panels.Should().Equal(new ComicPanel(0.5, 0, 0.5, 1), new ComicPanel(0, 0, 0.5, 1));
+        kept.IsCredits.Should().BeTrue();
+
+        var archive = new MemoryBackupArchive();
+        await EditAsync(async db =>
+        {
+            await new ComicPageEditsBackupSection(db, new BackupReferenceMapper(db)).WriteAsync(archive, Token);
+            return true;
+        });
+        await SaveAsync(null, null);
+        (await KeptAsync()).Should().BeEmpty();
+
+        var restored = await EditAsync(db => new ComicPageEditsBackupSection(db, new BackupReferenceMapper(db)).ReadAsync(archive, Token));
+        restored.RowsImported.Should().BeGreaterThan(0);
+        (await KeptAsync()).Should().ContainSingle().Which.Panels.Should().HaveCount(2);
+
+        await SaveAsync([], null);
+        (await KeptAsync()).Should().ContainSingle().Which.Panels.Should().BeEmpty();
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]

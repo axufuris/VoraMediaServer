@@ -10,14 +10,15 @@ interface BookCardProps {
     onStart: (book: BookListItem) => void;
     fill?: boolean;
     showSeriesPosition?: boolean;
+    captionLines?: string[];
 }
 
-export default function BookCard({ book, onOpen, onMenu, onStart, fill, showSeriesPosition }: BookCardProps) {
+export default function BookCard({ book, onOpen, onMenu, onStart, fill, showSeriesPosition, captionLines }: BookCardProps) {
     const numbered = showSeriesPosition && book.seriesPosition != null ? [`Book ${book.seriesPosition}`] : undefined;
     return (
         <MediaCard
             item={bookCaption(book)}
-            captionLines={numbered}
+            captionLines={captionLines ?? numbered}
             imageUrl={book.coverUrl}
             shape={coverShape(book.format)}
             size="sm"

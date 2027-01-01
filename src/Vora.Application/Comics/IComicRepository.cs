@@ -1,6 +1,7 @@
 using Vora.Application.Books;
 using Vora.Application.Comics.ViewModels;
 using Vora.Application.Media;
+using Vora.Application.Search.ViewModels;
 using Vora.Domain.Enums;
 
 namespace Vora.Application.Comics;
@@ -47,6 +48,7 @@ public sealed record ComicFile(Guid Id, string Path);
 public interface IComicRepository
 {
     Task<ComicSeriesPageVM> ListSeriesAsync(ComicSeriesQuery query, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default);
+    Task<List<ComicSearchResultVM>> SearchAsync(string text, Guid? profileId, MediaAccessFilter access, int limit, CancellationToken cancellationToken = default);
     Task<ComicSeriesDetailsVM?> GetSeriesAsync(Guid seriesId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<ComicIssuePageVM> ListIssuesAsync(ComicIssueQuery query, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<ComicIssueDetailsVM?> GetIssueAsync(Guid issueId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default);
