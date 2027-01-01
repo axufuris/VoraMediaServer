@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Vora.Application.Actors.ViewModels;
 using Vora.Application.Media.ViewModels;
 using Vora.Application.Posters;
+using Vora.Application.Libraries.ViewModels;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Enums;
 
@@ -90,7 +91,9 @@ public class MediaDetailsVM
     // episodes, files) and the viewer's watch state come in one more
     // (IMediaRepository.GetMediaDetailsAsync): projected here as well, they
     // cost a query each, one per fallback, 26 for any item.
-    public static Expression<Func<MediaItem, MediaDetailsVM>> Fields =>
+    public static Expression<Func<MediaItem, MediaDetailsVM>> Fields => WithoutVersions.Assign(vm => vm.Resolution, BestVersion.Resolution);
+
+    private static Expression<Func<MediaItem, MediaDetailsVM>> WithoutVersions =>
         item => new MediaDetailsVM
         {
             Id = item.Id,
@@ -112,7 +115,6 @@ public class MediaDetailsVM
                 : item is Season ? ((Season)item).TvShow.LogoUrl
                 : item.LogoUrl,
             ContentRating = item is Episode ? ((Episode)item).Season.TvShow.ContentRating : item.ContentRating,
-            Resolution = item.MediaParts.FirstOrDefault() != null ? item.MediaParts.FirstOrDefault()!.Resolution : null,
             LockedFields = item.LockedFields,
             LibraryId = item.LibraryId,
             IsHomeVideo = item.Library != null && item.Library.Type == LibraryType.HomeVideo,
