@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.Calendar;
 using Vora.Application.Media;
+using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Discovery;
 using Vora.Domain.Entities.Media;
@@ -29,6 +30,28 @@ public sealed class CalendarFollowsRepository(VoraDbContext context) : ICalendar
             .Select(run => new ComicSeriesOnShelf(
                 run.ComicSeriesId,
                 run.ComicVineId ?? string.Empty,
-                run.ComicSeries.Issues.Any(issue => context.UserReadingStates.Any(state => state.ProfileId == profileId && state.MediaItemId == issue.Id && (state.StartedAt != null || state.LastReadAt != null || state.TimesFinished > 0)))))
+                run.ComicSeries.Issues.Any(issue => context.UserReadingStates.Any(state => state.ProfileId == profileId && state.MediaItemId == issue.Id && (state.StartedAt != null || state.LastReadAt != null || state.TimesFinished > 0))),
+                context.ProfileFavorites.Any(favorite => favorite.ProfileId == profileId && favorite.MediaItemId == run.ComicSeriesId)))
+            .ToListAsync(cancellationToken);
+
+    public async Task<List<BookSeriesOnShelf>> GetBookSeriesAsync(Guid profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var openable = context.MediaItems.AsNoTracking().Where(MediaAccessRules.Openable(access)).OfType<Book>();
+        return await context.BookSeries.AsNoTracking()
+            .Where(series => openable.Any(book => book.SeriesId == series.Id))
+            .OrderBy(series => series.Name)
+            .ThenBy(series => series.Id)
+            .Select(series => new BookSeriesOnShelf(
+                series.Id,
+                series.Name,
+                openable.Where(book => book.SeriesId == series.Id).OrderBy(book => book.SeriesPosition).Select(book => book.Authors).FirstOrDefault(),
+                context.ProfileFavorites.Any(favorite => favorite.ProfileId == profileId && favorite.BookSeriesId == series.Id)))
+            .ToListAsync(cancellationToken);
+    }
+
+    public Task<List<string>> GetFavoritePeopleAsync(Guid profileId, CancellationToken cancellationToken = default) =>
+        context.ProfileFavorites.AsNoTracking()
+            .Where(favorite => favorite.ProfileId == profileId && favorite.Actor != null)
+            .Select(favorite => favorite.Actor == null ? string.Empty : favorite.Actor.Name)
             .ToListAsync(cancellationToken);
 }
