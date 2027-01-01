@@ -31,7 +31,9 @@ public class RelatedTitlesRepository(VoraDbContext context) : IRelatedTitlesRepo
                 m is Movie ? RelatedSubjectType.Movie
                     : m is TvShow ? RelatedSubjectType.Show
                     : m is Season ? RelatedSubjectType.Season
-                    : RelatedSubjectType.Episode))
+                    : RelatedSubjectType.Episode,
+                m is Season ? ((Season)m).TvShow.Title : m is Episode ? ((Episode)m).Season.TvShow.Title : m.Title,
+                m is Season ? ((Season)m).TvShow.ReleaseDate : m is Episode ? ((Episode)m).Season.TvShow.ReleaseDate : m.ReleaseDate))
             .FirstOrDefaultAsync();
 
     public Task<List<RelatedCollection>> GetCollectionsAsync(RelatedSubject subject, MediaAccessFilter access, DateOnly today, int count)
@@ -73,7 +75,8 @@ public class RelatedTitlesRepository(VoraDbContext context) : IRelatedTitlesRepo
                 ci.MediaItem.SortTitle ?? ci.MediaItem.Title,
                 ci.MediaItem.ReleaseDate,
                 ci.MediaItem.AddedAt,
-                ci.SortOrder))
+                ci.SortOrder,
+                ci.MediaItem.Title))
             .ToListAsync();
 
     public async Task<List<RelatedTitle>> GetSimilarAsync(RelatedSubject subject, IReadOnlyCollection<Guid> shown, MediaAccessFilter access, int count)
@@ -138,10 +141,10 @@ public class RelatedTitlesRepository(VoraDbContext context) : IRelatedTitlesRepo
         var hits = await VectorSearch.WideAsync(context, count * 10, () => query
             .OrderBy(e => e.Embedding!.CosineDistance(vector))
             .Take(count)
-            .Select(e => new { e.MediaItemId, e.MediaItem.TmdbId, Distance = e.Embedding!.CosineDistance(vector) })
+            .Select(e => new { e.MediaItemId, e.MediaItem.TmdbId, e.MediaItem.Title, e.MediaItem.ReleaseDate, Distance = e.Embedding!.CosineDistance(vector) })
             .ToListAsync());
 
-        return hits.Where(h => h.Distance < SimilarDistanceThreshold).Select(h => new RelatedTitle(h.MediaItemId, h.TmdbId)).ToList();
+        return hits.Where(h => h.Distance < SimilarDistanceThreshold).Select(h => new RelatedTitle(h.MediaItemId, h.TmdbId, h.Title, h.ReleaseDate)).ToList();
     }
 
     private async Task<List<RelatedTitle>> SharingGenresAsync(RelatedSubject subject, IReadOnlyCollection<Guid> shown, MediaAccessFilter access, int count)
@@ -162,7 +165,7 @@ public class RelatedTitlesRepository(VoraDbContext context) : IRelatedTitlesRepo
             .ThenByDescending(m => m.ThirdPartyRating1)
             .ThenBy(m => m.Id)
             .Take(count)
-            .Select(m => new RelatedTitle(m.Id, m.TmdbId))
+            .Select(m => new RelatedTitle(m.Id, m.TmdbId, m.Title, m.ReleaseDate))
             .ToListAsync();
     }
 }

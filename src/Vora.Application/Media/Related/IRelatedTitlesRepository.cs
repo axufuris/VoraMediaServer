@@ -22,14 +22,20 @@ public enum RelatedSubjectType
     Episode
 }
 
-public sealed record RelatedSubject(Guid ItemId, Guid TitleId, string? TmdbId, LibraryType LibraryType, RelatedSubjectType Type)
+public sealed record RelatedSubject(Guid ItemId, Guid TitleId, string? TmdbId, LibraryType LibraryType, RelatedSubjectType Type, string Title = "", DateOnly? ReleaseDate = null)
 {
     public bool IsMovie => Type == RelatedSubjectType.Movie;
 }
 
 public sealed record RelatedCollection(Guid Id, string Title, CollectionSortOrder Sort);
 
-public sealed record RelatedTitle(Guid Id, string? TmdbId);
+public sealed record RelatedTitle(Guid Id, string? TmdbId, string Title = "", DateOnly? ReleaseDate = null)
+{
+    public bool IsAnotherCopyOf(RelatedTitle other) =>
+        Id == other.Id
+        || TmdbId != null && TmdbId == other.TmdbId
+        || (TmdbId == null || other.TmdbId == null) && Title.Length > 0 && ReleaseDate?.Year == other.ReleaseDate?.Year && string.Equals(Title.Trim(), other.Title.Trim(), StringComparison.OrdinalIgnoreCase);
+}
 
 public sealed record RelatedMember(
     Guid CollectionId,
@@ -39,4 +45,5 @@ public sealed record RelatedMember(
     string SortTitle,
     DateOnly? ReleaseDate,
     DateTime AddedAt,
-    decimal SortOrder);
+    decimal SortOrder,
+    string Title = "");

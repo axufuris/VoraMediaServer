@@ -16,6 +16,7 @@ using Vora.Application.Iptv;
 using Vora.Application.Libraries;
 using Vora.Application.Maintenance;
 using Vora.Application.Media;
+using Vora.Application.Media.HomeVideos;
 using Vora.Application.Metadata;
 using Vora.Application.Notifications;
 using Vora.Application.Posters;
@@ -350,6 +351,8 @@ public class TaskQueueManager : ITaskQueueManager
 
             ct.ThrowIfCancellationRequested();
             await analyzerManager.TriggerMediaItemFileAnalysisAsync(itemId, null, ct);
+            var mergedInto = await sp.GetRequiredService<IHomeVideoVersionManager>().MergeVersionsAsync(libraryId, ct);
+            itemId = mergedInto.GetValueOrDefault(itemId, itemId);
 
             // Analysis has just written this item's subtitle tracks, so the
             // pre-extraction target is known. Queued rather than awaited: it
@@ -1766,6 +1769,11 @@ public class TaskQueueManager : ITaskQueueManager
         if (libraryType == LibraryType.TvShow)
         {
             await RunStepAsync("Merging duplicate shows…", () => dedupeManager.MergeDuplicateTvShowsAsync(libraryId, ct));
+        }
+
+        if (libraryVm?.Type == nameof(LibraryType.HomeVideo))
+        {
+            await RunStepAsync("Merging versions of the same video…", () => sp.GetRequiredService<IHomeVideoVersionManager>().MergeVersionsAsync(libraryId, ct));
         }
 
         await RunStepAsync("Refreshing actor metadata…", () => metadataManager.TriggerActorMetadataRefreshAsync(ct));
