@@ -558,6 +558,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Comics.Panels.IComicPageEditRepository, ComicPageEditRepository>();
         services.AddScoped<Vora.Application.Books.IReadingStateRepository, ReadingStateRepository>();
         services.AddScoped<Vora.Application.Favorites.IFavoriteRepository, FavoriteRepository>();
+        services.AddScoped<IReadingShelfRepository, ReadingShelfRepository>();
         services.AddScoped<Vora.Application.Favorites.IFavoritesManager, Vora.Application.Favorites.FavoritesManager>();
         services.AddScoped<Vora.Application.Books.IAnnotationRepository, AnnotationRepository>();
         services.AddScoped<Vora.Application.Books.IEditionRepository, EditionRepository>();

@@ -229,6 +229,23 @@ public class SmartListManagerTests
         list.Source.Should().Be(SmartListSource.FavoriteChannels);
     }
 
+    [Theory]
+    [InlineData(SmartListSource.Reading, true)]
+    [InlineData(SmartListSource.NextInSeries, true)]
+    [InlineData(SmartListSource.FavoriteReading, true)]
+    [InlineData(SmartListSource.NewFromFavorites, true)]
+    [InlineData(SmartListSource.ContinueReading, false)]
+    public async Task Rows_of_books_and_comics_keep_the_libraries_they_are_set_to(SmartListSource source, bool keeps)
+    {
+        var list = Stored(source, _ => { });
+        var library = Guid.NewGuid();
+
+        await _manager.UpdateListAsync(list.Id, new SmartListSaveRequest { Title = "Books", Source = source, CollectionId = Guid.NewGuid(), LibraryIds = [library, library] });
+
+        list.LibraryIds.Should().Equal(keeps ? [library] : Array.Empty<Guid>());
+        list.CollectionId.Should().BeNull();
+    }
+
     [Fact]
     public async Task Restoring_adds_back_only_the_deleted_defaults_after_the_last_row()
     {
@@ -259,23 +276,23 @@ public class SmartListManagerTests
     {
         SmartListDefaults.All.Select(d => d.Key).Should().OnlyHaveUniqueItems();
         SmartListDefaults.All.Select(d => d.Id).Should().OnlyHaveUniqueItems();
-        SmartListDefaults.All.Select(d => d.Source).Distinct().Should().HaveCount(Enum.GetValues<SmartListSource>().Length);
+        SmartListDefaults.All.Select(d => d.Source).Distinct().Should().BeEquivalentTo(Enum.GetValues<SmartListSource>().Except([SmartListSource.FavoriteReading]));
     }
 
     [Fact]
     public void The_defaults_are_numbered_from_the_top_without_a_gap_or_a_repeat()
     {
-        SmartListDefaults.All.Where(d => d.Key != "continue-reading").Select(d => d.DisplayOrder).Should().Equal(Enumerable.Range(0, SmartListDefaults.All.Count - 1));
+        SmartListDefaults.All.Where(d => d.Key is not ("continue-reading" or "next-in-your-series")).Select(d => d.DisplayOrder).Should().Equal(Enumerable.Range(0, SmartListDefaults.All.Count - 2));
     }
 
     [Fact]
-    public void Continue_reading_shares_the_first_place_so_no_saved_order_has_to_change()
+    public void The_rows_for_reading_on_share_the_first_place_so_no_saved_order_has_to_change()
     {
         var reading = SmartListDefaults.All.Single(d => d.Key == "continue-reading");
 
         reading.DisplayOrder.Should().Be(0);
         reading.Source.Should().Be(SmartListSource.ContinueReading);
-        SmartListDefaults.All.OrderBy(d => d.DisplayOrder).ThenBy(d => d.Title).Take(2).Select(d => d.Key).Should().Equal("continue-listening", "continue-reading");
+        SmartListDefaults.All.OrderBy(d => d.DisplayOrder).ThenBy(d => d.Title).Take(3).Select(d => d.Key).Should().Equal("continue-listening", "continue-reading", "next-in-your-series");
     }
 
     [Fact]

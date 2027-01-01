@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { SmartListAdminDto } from '../../../api/Collections/smartListService';
+import type { SmartListAdminDto, SmartListRulesDto, SmartListSource } from '../../../api/Collections/smartListService';
 import { describeLibraries, describeList, emptyForm, formFromList, requestFromForm, requestTurningOn, sortOptionsFor, toggleLibrary, withSource } from './smartListForm';
 
 const list = (overrides: Partial<SmartListAdminDto> = {}): SmartListAdminDto => ({
@@ -133,6 +133,34 @@ describe('smart list form', () => {
         expect(toggleLibrary(['lib-2'], 'lib-2')).toEqual([]);
         expect(requestFromForm({ ...emptyForm(), title: 'x', libraryIds: picked }, 0).libraryIds).toEqual(['lib-1', 'lib-2']);
         expect(requestFromForm({ ...emptyForm(), title: 'x' }, 0).libraryIds).toEqual([]);
+    });
+
+    it('rows of books and comics keep the rules their source can use', () => {
+        const form = { ...emptyForm(), title: 'x', libraryIds: ['books'], mediaTypes: ['Book', 'ComicIssue'], decade: '1990', unwatchedOnly: true, days: '90' };
+        const rules = (source: SmartListSource) => JSON.parse(requestFromForm({ ...form, source }, 0).filterRulesJson) as SmartListRulesDto;
+
+        expect(rules('Reading')).toEqual({ mediaTypes: ['Book', 'ComicIssue'], decade: 1990, unwatchedOnly: true });
+        expect(rules('FavoriteReading')).toEqual({ mediaTypes: ['Book', 'ComicIssue'], unwatchedOnly: true });
+        expect(rules('NextInSeries')).toEqual({ mediaTypes: ['Book', 'ComicIssue'] });
+        expect(rules('NewFromFavorites')).toEqual({ mediaTypes: ['Book', 'ComicIssue'], days: 90 });
+        expect(requestFromForm({ ...form, source: 'Reading' }, 0).libraryIds).toEqual(['books']);
+        expect(requestFromForm({ ...form, source: 'ContinueReading' }, 0).libraryIds).toEqual([]);
+    });
+
+    it('describes a row of books and where it reads from', () => {
+        const books = list({ source: 'Reading', libraryIds: [], activeStartMonth: null, filterRulesJson: '{"mediaTypes":["Book","Audiobook"],"decade":1990,"unwatchedOnly":true}' });
+
+        expect(describeList(books, () => undefined)).toBe('Books, audiobooks & comics · E-books & Audiobooks · 1990s · Unread only');
+        expect(describeLibraries(books, () => undefined)).toBe('All book and comic libraries');
+    });
+
+    it('moving between films and books drops the types the other one has', () => {
+        const films = { ...emptyForm(), mediaTypes: ['Movie'] };
+        const books = withSource(films, 'Reading');
+
+        expect(books.mediaTypes).toEqual([]);
+        expect(withSource({ ...books, mediaTypes: ['Book'] }, 'NewFromFavorites').mediaTypes).toEqual(['Book']);
+        expect(withSource({ ...books, mediaTypes: ['Book'] }, 'Library').mediaTypes).toEqual([]);
     });
 
     it('a new source starts on all of its libraries', () => {

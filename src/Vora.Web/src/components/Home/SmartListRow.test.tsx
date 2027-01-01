@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import SmartListRow from './SmartListRow';
+import { madeUpIssue, madeUpSeries } from '../Comics/madeUpComics';
 import type { SmartListClientDto, SmartListEntry } from '../../api/Collections/smartListService';
+import type { BookListItem } from '../../api/Books/bookService';
 import type { IptvChannelVM } from '../../api/Iptv/iptvAdminService';
 
 const mocks = vi.hoisted(() => ({ getListEntries: vi.fn(), playMedia: vi.fn(), resumeMusic: vi.fn(), hideMusicResume: vi.fn() }));
@@ -56,6 +58,20 @@ describe('SmartListRow', () => {
         expect(screen.queryByText('Favorite Channels')).not.toBeInTheDocument();
     });
 
+    it('shows a book with its author and opens its page', async () => {
+        const entry: SmartListEntry = {
+            kind: 'Book', id: 'b1', title: 'Salt Road', subtitle: 'Ada Example',
+            book: { id: 'b1', libraryId: 'lib', title: 'Salt Road', authors: 'Ada Example', format: 'EBook', isFinished: false, progress: 0 } as BookListItem,
+        };
+        mocks.getListEntries.mockResolvedValue([entry]);
+
+        renderRow(row('Reading', 'Recently Added Books'));
+
+        expect(await screen.findByText('Recently Added Books')).toBeInTheDocument();
+        expect(screen.getByText('Ada Example')).toBeInTheDocument();
+        expect(screen.getByLabelText('Read Salt Road')).toBeInTheDocument();
+    });
+
     it('plays a favorite channel straight from the row', async () => {
         const entry: SmartListEntry = { kind: 'Channel', id: 'ch-1', title: 'News 4', subtitle: 'Evening News', imageUrl: channel.logoUrl, channel };
         mocks.getListEntries.mockResolvedValue([entry]);
@@ -70,6 +86,20 @@ describe('SmartListRow', () => {
         expect(mocks.playMedia).toHaveBeenCalledWith(expect.objectContaining({
             id: 'ch-1', streamUrl: 'https://streams.test/news.m3u8', subtitle: 'Evening News', container: 'hls', playbackContextType: 'LiveTv',
         }));
+    });
+
+    it('draws comic series with what is unread, and single issues under their series', async () => {
+        mocks.getListEntries.mockResolvedValue([
+            { kind: 'ComicSeries', id: 's1', title: 'Harbor Watch', comicSeries: madeUpSeries({ unread: 7 }) },
+            { kind: 'ComicIssue', id: 'i3', title: 'Tin Orchard #3', comicIssue: madeUpIssue(3, { seriesTitle: 'Tin Orchard' }) },
+        ] satisfies SmartListEntry[]);
+
+        renderRow(row('NewFromFavorites', 'New from Your Favorites'));
+
+        expect(await screen.findByText('2016 · 42 issues')).toBeInTheDocument();
+        expect(screen.getByText('7')).toBeInTheDocument();
+        expect(screen.getByText('Tin Orchard')).toBeInTheDocument();
+        expect(screen.getByText('#3')).toBeInTheDocument();
     });
 
     describe('Continue Listening', () => {
