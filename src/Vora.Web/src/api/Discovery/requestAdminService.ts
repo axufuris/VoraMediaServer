@@ -28,6 +28,8 @@ export interface RequestProviderVM {
 export interface ProviderOptionDto {
     id: string;
     name: string;
+    // The kinds of media it is for, when it isn't for everything the app takes.
+    mediaTypes?: string[] | null;
 }
 
 export interface ProviderOptionsRequestDto {
@@ -56,6 +58,9 @@ export interface MediaRequestVM {
     type: string;
     title: string;
     posterUrl?: string;
+    // For a book: who wrote it, and whether the e-book and the audiobook were both asked for.
+    author?: string | null;
+    bothFormats?: boolean;
     status: number; // 0=Pending, 1=Approved, 2=Denied, 3=Processing, 4=Available
     createdAt: string;
     // What the approval rules decided when the request was made: the reason codes,
@@ -68,6 +73,16 @@ export interface MediaRequestVM {
     // The request server it was sent to. A server from before this was added leaves it out.
     assignedServerName?: string | null;
     requesters: MediaRequestUserVM[];
+}
+
+export type RequestStage = 'NotRequested' | 'Requested' | 'Searching' | 'Downloading' | 'Importing' | 'NeedsAttention' | 'Available';
+
+export interface RequestProgressVM {
+    stage: RequestStage;
+    percent?: number | null;
+    have?: number | null;
+    wanted?: number | null;
+    message?: string | null;
 }
 
 export const requestAdminService = {
@@ -107,6 +122,11 @@ export const requestAdminService = {
         let url = `/requests/${requestId}/approve`;
         if (profileId) url += `?profileId=${profileId}`;
         await apiClient.put(url, null, { serverId });
+    },
+
+    getProgress: async (requestId: string, serverId?: string): Promise<RequestProgressVM> => {
+        const response = await apiClient.get<RequestProgressVM>(`/requests/${requestId}/progress`, { serverId });
+        return response.data;
     },
 
     deleteRequest: async (requestId: string, serverId?: string): Promise<void> => {

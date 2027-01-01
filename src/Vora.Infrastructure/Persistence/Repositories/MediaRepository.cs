@@ -14,6 +14,7 @@ using Vora.Domain.Entities.Actors;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Entities.Users;
+using Vora.Application.Requests;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Enums;
 using Vora.Plugins;
@@ -2685,6 +2686,8 @@ public partial class MediaRepository : IMediaRepository
                 .AnyAsync(m => m.TmdbId == externalId && m.MissingSince == null);
         }
 
+        if (RequestTypes.IsReading(type)) return false;
+
         return await _context.MediaItems.AnyAsync(m => m.TmdbId == externalId && m.MissingSince == null);
     }
 
@@ -2714,6 +2717,7 @@ public partial class MediaRepository : IMediaRepository
         {
             "Movie" => reachable.Where(m => m is Movie),
             "TvShow" => reachable.Where(m => m is TvShow),
+            _ when RequestTypes.IsReading(type) => reachable.Where(m => false),
             _ => reachable
         };
     }

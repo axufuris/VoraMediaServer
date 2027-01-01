@@ -5,9 +5,9 @@ namespace Vora.Infrastructure.Webhooks;
 
 public class ArrRootFolderClient(HttpClient httpClient) : IArrRootFolderClient
 {
-    public async Task<IReadOnlyList<string>> GetRootFoldersAsync(string baseUrl, string apiKey, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<string>> GetRootFoldersAsync(string baseUrl, string path, string apiKey, CancellationToken cancellationToken = default)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl.TrimEnd('/')}/api/v3/rootfolder");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl.TrimEnd('/')}/{path}");
         request.Headers.Add("X-Api-Key", apiKey);
 
         using var response = await httpClient.SendAsync(request, cancellationToken);

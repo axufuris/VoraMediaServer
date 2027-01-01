@@ -7,6 +7,16 @@ export const SEARCH_ON_ADD_HINT = (name: string) =>
 export const RELEASE_CALENDAR_HINT = (name: string, what: string) =>
     `Shows the ${what} ${name} is tracking on the Release Calendar, with their upcoming release dates.`;
 
+export const READING_SERVER_TEXT = {
+    serversChoice: 'The server’s own default',
+    rootFolder: 'Where the files go once they are downloaded. Pick a folder one of your Vora libraries also covers, so the title shows up and its request is marked as done.',
+    qualityProfile: 'Which kinds of file to look for. These are the profiles set up on that server for this format.',
+    addsOther: 'Saves asking twice when you usually want both.',
+    letPersonChoose: 'Anyone asking for a book can pick just this format or both, and only what they pick is asked for. Off: the choices above decide.',
+    monitorNewBooks: 'Off: only the requested book is downloaded. On: every later book by that author is downloaded too.',
+    monitorNewIssues: 'On: issues that come out after the request are downloaded as well.',
+} as const;
+
 export const REQUEST_SERVER_INFO = {
     name: 'What you call this server in Vora. It helps when you have more than one, such as one for 1080p and one for 4K.',
     provider: 'The app that runs on this server. Each one handles the kinds of media named beside it, so add a server for every kind people can ask for.',

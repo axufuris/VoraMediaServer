@@ -525,6 +525,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IDeviceRepository, DeviceRepository>();
         services.AddScoped<IDiscoveryRepository, DiscoveryRepository>();
         services.AddScoped<IWatchlistRepository, WatchlistRepository>();
+        services.AddScoped<IReadingWatchlistRepository, ReadingWatchlistRepository>();
         services.AddScoped<IEmailDeliveryLogRepository, EmailDeliveryLogRepository>();
         services.AddScoped<IEmailTemplateRepository, EmailTemplateRepository>();
         services.AddScoped<IInvitationRepository, InvitationRepository>();
@@ -541,8 +542,10 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Books.IBookRepository, BookRepository>();
         services.AddScoped<Vora.Application.Comics.Scanning.IComicScanRepository, ComicScanRepository>();
         services.AddScoped<Vora.Application.Comics.IComicRepository, ComicRepository>();
+        services.AddScoped<IRequestedBookRepository, RequestedBookRepository>();
         services.AddScoped<Vora.Application.Books.IReadingStateRepository, ReadingStateRepository>();
         services.AddScoped<Vora.Application.Books.IAnnotationRepository, AnnotationRepository>();
+        services.AddScoped<Vora.Application.Books.Import.IReadingImportRepository, ReadingImportRepository>();
         services.AddScoped<Vora.Application.Maintenance.IStorageReferenceRepository, StorageReferenceRepository>();
         services.AddScoped<Vora.Application.Maintenance.IDatabaseSizeReader, DatabaseSizeReader>();
         services.AddScoped<IMusicRepository, MusicRepository>();
@@ -627,6 +630,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IDeviceManager, DeviceManager>();
         services.AddScoped<IDiscoveryManager, DiscoveryManager>();
         services.AddScoped<IWatchlistManager, WatchlistManager>();
+        services.AddScoped<IReadingWatchlist, ReadingWatchlist>();
         services.AddScoped<IDvrManager, DvrManager>();
         services.AddScoped<IEmailSettingsManager, EmailSettingsManager>();
         services.AddScoped<IEmailTemplateManager, EmailTemplateManager>();
@@ -639,6 +643,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Books.IAnnotationManager, Vora.Application.Books.AnnotationManager>();
         services.AddScoped<Vora.Application.Books.Reading.IEbookOpener, Vora.Application.Books.Reading.EbookOpener>();
         services.AddScoped<Vora.Application.Books.IReadingManager, Vora.Application.Books.ReadingManager>();
+        services.AddScoped<Vora.Application.Books.Import.IReadingImportManager, Vora.Application.Books.Import.ReadingImportManager>();
         services.AddSingleton<Vora.Application.Books.IAudiobookSegments, Vora.Infrastructure.Books.FFmpegAudiobookSegments>();
         services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookTagReader, Vora.Application.Books.Scanning.AudiobookTagReader>();
         services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookProbe, Vora.Infrastructure.Books.FFprobeAudiobookProbe>();
@@ -715,6 +720,8 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<ReachabilityProbe>();
         services.AddScoped<IRequestApprovalManager, RequestApprovalManager>();
         services.AddScoped<IRequestManager, RequestManager>();
+        services.AddScoped<IBookArrivals>(provider => provider.GetRequiredService<IRequestManager>());
+        services.AddScoped<IReadingRequestManager, ReadingRequestManager>();
         services.AddScoped<ISearchManager, SearchManager>();
         services.AddScoped<ILiveTvSearch, LiveTvSearch>();
         services.AddScoped<ISmartListManager, SmartListManager>();

@@ -18,7 +18,9 @@ public abstract class ArrWebhookProviderBase : IMediaWebhookProvider
     public abstract string Description { get; }
     public abstract string SetupInstructions { get; }
     public virtual string? RequestServerProviderId => null;
+    public virtual string RootFolderApiPath => "api/v3/rootfolder";
     protected abstract LibraryKind Kind { get; }
+    public virtual IReadOnlyList<LibraryKind> Kinds => [Kind];
 
     public string DefaultConnectionName => App;
     public string Version => "1.0.0";
@@ -26,11 +28,13 @@ public abstract class ArrWebhookProviderBase : IMediaWebhookProvider
     public string DeveloperName => "System";
     public bool IsSystemPlugin => true;
 
-    public IEnumerable<LibraryKind> SupportedLibraryKinds => new[] { Kind };
+    public IEnumerable<LibraryKind> SupportedLibraryKinds => Kinds;
 
     public IEnumerable<PluginSettingDefinitionDto> GetSettingDefinitions() => Array.Empty<PluginSettingDefinitionDto>();
 
     public LibraryKind? ResolveLibraryKind(IReadOnlyDictionary<string, string> settings) => Kind;
+
+    public IReadOnlyList<LibraryKind> ResolveLibraryKinds(IReadOnlyDictionary<string, string> settings) => Kinds;
 
     public abstract MediaWebhookParseResult Parse(string body, IReadOnlyDictionary<string, string> settings);
 

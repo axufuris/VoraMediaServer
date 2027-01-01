@@ -1,6 +1,6 @@
 import { apiClient } from '../client';
 
-export type WebhookLibraryKind = 'Movie' | 'TvShow' | 'Music' | 'HomeVideo';
+export type WebhookLibraryKind = 'Movie' | 'TvShow' | 'Music' | 'HomeVideo' | 'EBook' | 'Audiobook';
 export type WebhookSettingType = 'text' | 'textarea' | 'select' | 'library';
 export type WebhookChangeKind = 'Added' | 'Removed' | 'FolderRemoved' | 'ScanLibrary';
 

@@ -181,7 +181,7 @@ public class BookRepository(VoraDbContext context) : IBookRepository
         var books = Openable(access).Where(b => b.Format == BookFormat.Audiobook);
         var rows = await context.UserReadingStates
             .AsNoTracking()
-            .Where(s => s.ProfileId == profileId && !s.IsFinished && !s.IsHiddenFromContinue && s.PositionSeconds >= ListeningRules.MinimumSeconds && s.LastReadAt != null)
+            .Where(s => s.ProfileId == profileId && !s.IsFinished && !s.IsHiddenFromContinue && (s.PositionSeconds >= ListeningRules.MinimumSeconds || (s.PositionSeconds == null && s.StartedAt != null)) && s.LastReadAt != null)
             .Join(books, s => s.MediaItemId, b => b.Id, (s, b) => new { State = s, Book = b })
             .OrderByDescending(r => r.State.LastReadAt)
             .Take(limit)
@@ -211,7 +211,7 @@ public class BookRepository(VoraDbContext context) : IBookRepository
     public Task<List<ContinueReadingBookVM>> GetUnreadAsync(Guid profileId, MediaAccessFilter access, int limit, CancellationToken cancellationToken = default) =>
         context.UserReadingStates
             .AsNoTracking()
-            .Where(s => s.ProfileId == profileId && !s.IsFinished && !s.IsHiddenFromContinue && s.Locator != null && s.LastReadAt != null)
+            .Where(s => s.ProfileId == profileId && !s.IsFinished && !s.IsHiddenFromContinue && (s.Locator != null || s.StartedAt != null) && s.LastReadAt != null)
             .Join(Openable(access).Where(b => b.Format == BookFormat.EBook), s => s.MediaItemId, b => b.Id, (s, b) => new { State = s, Book = b })
             .OrderByDescending(r => r.State.LastReadAt)
             .Take(limit)

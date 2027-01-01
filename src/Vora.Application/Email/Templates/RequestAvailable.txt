@@ -6,4 +6,4 @@ The {{mediaType}} you requested is now in the library:
 
 {{mediaTitle}}
 
-Watch it here: {{mediaLink}}
+{{mediaAction}} now: {{mediaLink}}

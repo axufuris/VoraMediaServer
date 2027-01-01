@@ -9,7 +9,6 @@ using Vora.Plugins.Providers.RequestServers;
 
 namespace Vora.Plugins.Providers.Chaptarr;
 
-[NotOffered]
 public sealed class ChaptarrRequestProvider(IHttpClientFactory clients, ILogger<ChaptarrRequestProvider> logger) : ReadingRequestProviderBase(logger)
 {
     public const string PluginId = "chaptarr_requester";
@@ -22,7 +21,7 @@ public sealed class ChaptarrRequestProvider(IHttpClientFactory clients, ILogger<
     public override string Description => "Sends e-book and audiobook requests to Chaptarr, follows them, and reads its upcoming books.";
     public override string DocumentationUrl => "https://github.com/Chaptarr/chaptarr";
     public override IEnumerable<LibraryKind> SupportedLibraryKinds => [LibraryKind.EBook, LibraryKind.Audiobook];
-    public override string[] SupportedMediaTypes => [MediaType];
+    public override string[] SupportedMediaTypes => [MediaType, nameof(BookFormat.EBook), nameof(BookFormat.Audiobook)];
     public override int DefaultPort => 8789;
 
     public override async Task<PluginConnectionTestResult> TestConnectionAsync(RequestServerConnection server, CancellationToken cancellationToken = default)

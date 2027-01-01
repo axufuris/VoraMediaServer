@@ -75,4 +75,5 @@ public class WatchlistRequestVM
 {
     public RequestStatus RequestStatus { get; set; }
     public bool AutoApproved { get; set; }
+    public bool CouldNotSend { get; set; }
 }
