@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
+using Vora.Application.Books.Details;
 using Vora.Application.Collections;
 using Vora.Application.Iptv;
 using Vora.Application.Libraries;
@@ -99,6 +100,8 @@ public class ScheduledJobWorker : BackgroundService
             _overlayLayoutChecked = true;
             await RedrawOverlaysFromAnOlderLayoutAsync(scope.ServiceProvider.GetRequiredService<IPosterOverlayManager>(), taskQueue);
         }
+
+        foreach (var libraryId in scope.ServiceProvider.GetRequiredService<ICatalogRetries>().TakeDue(DateTime.UtcNow)) taskQueue.QueueLookUpBookDetails(libraryId);
 
         var settings = await settingsRepo.GetSettingsAsync();
 
