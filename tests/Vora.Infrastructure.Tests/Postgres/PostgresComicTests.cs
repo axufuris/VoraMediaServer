@@ -141,7 +141,7 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         requests.GetRequestsAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<string>()).Returns([]);
         return new ReadingWatchlist(
             new ReadingWatchlistRepository(db), new ReadingImportRepository(db), new MediaRepository(NullLogger<MediaRepository>.Instance, db),
-            requests, _notifier, NullLogger<ReadingWatchlist>.Instance);
+            requests, new SpoilerGuard(db), _notifier, NullLogger<ReadingWatchlist>.Instance);
     }
 
     private async Task<T> WatchlistAsync<T>(Func<ReadingWatchlist, Task<T>> act)

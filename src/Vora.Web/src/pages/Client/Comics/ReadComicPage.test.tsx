@@ -59,6 +59,22 @@ beforeEach(() => {
 
 afterEach(() => { vi.useRealTimers(); });
 
+describe('the next issue under the spoiler guard', () => {
+    it('shows its cover once this one is finished', async () => {
+        const next = madeUpIssue(2);
+        mocks.getIssue.mockResolvedValueOnce({ ...madeUpIssueDetails(1), next: { ...next, coverUrl: null, hidesSpoilers: true } });
+        mocks.savePlace.mockResolvedValue(madeUpState({ pageIndex: 2, isFinished: true }));
+        show();
+        await screen.findByText(/from page 1/);
+        expect(mocks.reader.current.next?.hidesSpoilers).toBe(true);
+
+        mocks.getIssue.mockResolvedValue({ ...madeUpIssueDetails(1), next: { ...next, coverUrl: '/two.jpg', hidesSpoilers: false } });
+        act(() => mocks.reader.current.onProgress(2, 1));
+        await later(5_000);
+        expect(mocks.reader.current.next).toMatchObject({ coverUrl: '/two.jpg', hidesSpoilers: false });
+    });
+});
+
 describe('a comic of tall strips', () => {
     it('opens as a webtoon until another view is picked for its series', async () => {
         const tall = pagesOf('one');

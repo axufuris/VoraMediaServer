@@ -55,7 +55,7 @@ export default function ReadingNowRow({ row }: { row: ReadingNow }) {
                     </span>
                 </div>
             </div>
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5 max-md:w-full max-md:pl-15">
                 <HealthBadge tone="neutral" showDot={false}>{KIND_LABELS[row.kind]}</HealthBadge>
                 {row.isReadAlong && <HealthBadge tone="info" showDot={false}>{row.voice ? `Read aloud by ${row.voice}` : 'Read-along with the audiobook'}</HealthBadge>}
             </div>

@@ -509,7 +509,7 @@ function LogRow({ entry, isExpanded, onToggleExpand, onPickScope }: { entry: Log
                 <span className={`shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${tone.bg} ${tone.fg}`}>
                     {entry.level.slice(0, 4)}
                 </span>
-                <span className="shrink-0 text-[var(--vora-text-secondary)] max-w-[280px] truncate" title={entry.category}>
+                <span className="shrink-0 text-[var(--vora-text-secondary)] max-w-[280px] truncate max-md:hidden" title={entry.category}>
                     {entry.category}
                 </span>
                 {scope?.item && !isExpanded && (
