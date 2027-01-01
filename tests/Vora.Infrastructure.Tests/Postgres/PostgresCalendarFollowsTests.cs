@@ -1,5 +1,7 @@
 using Vora.Application.Calendar;
 using Vora.Application.Media;
+using Vora.Domain.Entities.Actors;
+using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Discovery;
 using Vora.Domain.Entities.Library;
@@ -49,13 +51,28 @@ public class PostgresCalendarFollowsTests(PostgresDatabase database) : IClassFix
             new UserReadingState { ProfileId = mine.Id, MediaItemId = read.Issue.Id, StartedAt = DateTime.UtcNow },
             new UserWatchlistItem { ProfileId = mine.Id, Title = "Mine", ExternalId = "1", ProviderId = "p", Type = "Movie" },
             new UserWatchlistItem { ProfileId = theirs.Id, Title = "Theirs", ExternalId = "2", ProviderId = "p", Type = "Movie" });
+        var books = new MediaLibrary { Name = "Books", Type = LibraryType.EBook, FolderPaths = ["/books"] };
+        var (loved, plain) = (new BookSeries { Name = "Loved", MatchKey = "loved" }, new BookSeries { Name = "Plain", MatchKey = "plain" });
+        var author = new Actor { Name = "Ada Example" };
+        db.AddRange(books, loved, plain, author,
+            new Book { Title = "Loved 1", LibraryId = books.Id, Format = BookFormat.EBook, SeriesId = loved.Id, Authors = "Ada Example" },
+            new Book { Title = "Plain 1", LibraryId = books.Id, Format = BookFormat.EBook, SeriesId = plain.Id },
+            new ProfileFavorite { ProfileId = mine.Id, BookSeriesId = loved.Id },
+            new ProfileFavorite { ProfileId = mine.Id, ActorId = author.Id },
+            new ProfileFavorite { ProfileId = mine.Id, MediaItemId = unread.Series.Id },
+            new ProfileFavorite { ProfileId = theirs.Id, BookSeriesId = plain.Id });
         await db.SaveChangesAsync(Token);
         var follows = new CalendarFollowsRepository(db);
 
         (await follows.GetWatchlistAsync(mine.Id, Token)).Select(entry => entry.Title).Should().Equal("Mine");
         (await follows.GetShowsBeingWatchedAsync(mine.Id, [started.Show.Id, other.Show.Id], Token)).Should().Equal(started.Show.Id);
         (await follows.GetComicSeriesAsync(mine.Id, ["9001", "9002", "9003"], MediaAccessFilter.Everything, Token)).Should().BeEquivalentTo(
-            [new ComicSeriesOnShelf(read.Series.Id, "9001", true), new ComicSeriesOnShelf(unread.Series.Id, "9002", false)]);
+            [new ComicSeriesOnShelf(read.Series.Id, "9001", true, false), new ComicSeriesOnShelf(unread.Series.Id, "9002", false, true)]);
         (await follows.GetComicSeriesAsync(mine.Id, ["9001"], new MediaAccessFilter { HasAllLibraryAccess = false, AllowedLibraryIds = [tv.Id] }, Token)).Should().BeEmpty();
+        (await follows.GetBookSeriesAsync(mine.Id, MediaAccessFilter.Everything, Token)).Should().Equal(
+            new BookSeriesOnShelf(loved.Id, "Loved", "Ada Example", true), new BookSeriesOnShelf(plain.Id, "Plain", null, false));
+        (await follows.GetBookSeriesAsync(mine.Id, new MediaAccessFilter { HasAllLibraryAccess = false, AllowedLibraryIds = [tv.Id] }, Token)).Should().BeEmpty();
+        (await follows.GetFavoritePeopleAsync(mine.Id, Token)).Should().Equal("Ada Example");
+        (await follows.GetFavoritePeopleAsync(theirs.Id, Token)).Should().BeEmpty();
     }
 }
