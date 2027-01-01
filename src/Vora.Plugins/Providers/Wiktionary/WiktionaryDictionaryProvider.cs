@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,12 +14,15 @@ public sealed partial class WiktionaryDictionaryProvider : IDictionaryProvider, 
     public const string PluginId = "wiktionary_dictionary";
     public const string HttpClientName = "Wiktionary";
     public const string BaseUrl = "https://en.wiktionary.org/";
+    public const string ContactKey = "contact";
+    public const string DefaultContact = "https://github.com/axufuris/VoraMediaServer";
     public const int MostMeanings = 12;
     public const int MostDefinitions = 10;
     public static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(3);
     private const int MostTextLength = 600;
+    private const int LongestContact = 200;
     private const string NoRealLanguage = "Translingual";
-    private static readonly CatalogGate SharedGate = new(new CatalogGateOptions(TimeSpan.FromMilliseconds(100)) { LongestWait = LongestWait });
+    private static readonly CatalogGate SharedGate = new(new CatalogGateOptions(TimeSpan.FromMilliseconds(250)) { LongestWait = LongestWait });
 
     private readonly CatalogClient _client;
 
@@ -29,7 +33,7 @@ public sealed partial class WiktionaryDictionaryProvider : IDictionaryProvider, 
     public string Id => PluginId;
     public string Name => "Wiktionary";
     public string Version => "1.0.0";
-    public string Description => "Looks up a word while you read, in the English Wiktionary: words of many languages, explained in English. Only the word and the server's own address are sent. No account or key.";
+    public string Description => "Looks up a word while you read, in the English Wiktionary: words of many languages, explained in English. Only the word, the server's own address and the contact below are sent. No account or key.";
     public bool IsSystemPlugin => true;
     public string Type => "Dictionary";
     public string DeveloperName => "Andy Xufuris";
@@ -47,7 +51,17 @@ public sealed partial class WiktionaryDictionaryProvider : IDictionaryProvider, 
         _client = new CatalogClient(PluginId, Name, HttpClientName, httpClientFactory, scopeFactory, logger, gate);
     }
 
-    public IEnumerable<PluginSettingDefinitionDto> GetSettingDefinitions() => [];
+    public IEnumerable<PluginSettingDefinitionDto> GetSettingDefinitions() =>
+    [
+        new()
+        {
+            Key = ContactKey,
+            Label = "Contact",
+            DefaultValue = DefaultContact,
+            Placeholder = DefaultContact,
+            Description = "Wikimedia, which runs Wiktionary, asks programs to say how someone can be reached if they cause trouble, and answers them more often in return. Vora's own page is filled in, so you don't have to change anything. To be reached yourself, enter a web address or an email address. It is sent with every look-up."
+        }
+    ];
 
     public Task<bool> IsConfiguredAsync(CancellationToken cancellationToken = default) => Task.FromResult(true);
 
@@ -72,7 +86,9 @@ public sealed partial class WiktionaryDictionaryProvider : IDictionaryProvider, 
     }
 
     public Task<PluginConnectionTestResult> TestConnectionAsync(IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken = default) =>
-        _client.TestAsync(new CatalogRequest(Address("book"), "wiktionary"), cancellationToken);
+        settings.GetValueOrDefault(ContactKey)?.Trim() is { Length: > 0 } entered && UsableContact(entered) == null
+            ? Task.FromResult(PluginConnectionTestResult.Fail("Enter a full web address, such as https://example.com, or an email address as the contact."))
+            : _client.TestAsync(new CatalogRequest(Address("book"), "wiktionary") { Contact = UsableContact(settings.GetValueOrDefault(ContactKey)) ?? DefaultContact }, cancellationToken);
 
     private async Task<(List<DictionaryMeaning> Meanings, bool Whole)> WithRootsAsync(string word, List<Group> groups, string language, CancellationToken cancellationToken)
     {
@@ -100,7 +116,8 @@ public sealed partial class WiktionaryDictionaryProvider : IDictionaryProvider, 
 
     private async Task<CatalogAnswer<List<Group>>> GetAsync(string word, CancellationToken cancellationToken)
     {
-        var answer = await _client.GetAsync(new CatalogRequest(Address(word), "wiktionary"), cancellationToken);
+        var contact = UsableContact(await _client.SettingAsync(ContactKey)) ?? DefaultContact;
+        var answer = await _client.GetAsync(new CatalogRequest(Address(word), "wiktionary") { Contact = contact }, cancellationToken);
         return answer.Map(json =>
         {
             var groups = Read(json.Root);
@@ -148,6 +165,13 @@ public sealed partial class WiktionaryDictionaryProvider : IDictionaryProvider, 
     {
         var owner = word.EndsWith("'s", StringComparison.OrdinalIgnoreCase) ? word[..^2] : word;
         return new[] { word, word.ToLowerInvariant(), owner, owner.ToLowerInvariant() }.Where(spelling => spelling.Length > 0).Distinct(StringComparer.Ordinal);
+    }
+
+    private static string? UsableContact(string? entered)
+    {
+        if (entered?.Trim() is not { Length: > 0 and <= LongestContact } contact || contact.Any(letter => letter is <= ' ' or > '~' or '(' or ')' or '\\')) return null;
+        var isWebAddress = Uri.TryCreate(contact, UriKind.Absolute, out var address) && (address.Scheme == Uri.UriSchemeHttp || address.Scheme == Uri.UriSchemeHttps);
+        return isWebAddress || MailAddress.TryCreate(contact, out _) ? contact : null;
     }
 
     private static string Address(string word) => $"{BaseUrl}api/rest_v1/page/definition/{Uri.EscapeDataString(word)}";

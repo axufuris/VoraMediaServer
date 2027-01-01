@@ -44,6 +44,36 @@ public sealed class WiktionaryDictionaryProviderTests
         entry.Meanings[1].Definitions.Should().Equal(new DictionaryDefinition("To move swiftly.", "Run, and you might still catch the train!"), new DictionaryDefinition("To move on two feet."));
     }
 
+    [Theory]
+    [InlineData(null, WiktionaryDictionaryProvider.DefaultContact)]
+    [InlineData(" ", WiktionaryDictionaryProvider.DefaultContact)]
+    [InlineData("https://example.com/books", "https://example.com/books")]
+    [InlineData(" reader@example.com ", "reader@example.com")]
+    [InlineData("call me", WiktionaryDictionaryProvider.DefaultContact)]
+    [InlineData("https://example.com/) Other/1.0 (", WiktionaryDictionaryProvider.DefaultContact)]
+    [InlineData("https://example.com\r\nX-Other: 1", WiktionaryDictionaryProvider.DefaultContact)]
+    public async Task Says_who_to_contact_the_way_Wikimedia_asks_for(string? entered, string sent)
+    {
+        if (entered != null) _host.Settings[WiktionaryDictionaryProvider.ContactKey] = entered;
+        _host.Answer("/definition/run", Run);
+
+        await _provider.LookUpAsync("run", "en", Token);
+
+        _host.UserAgents.Should().Equal($"Vora/1.2 ({sent})");
+    }
+
+    [Fact]
+    public async Task The_contact_is_filled_in_and_a_wrong_one_is_pointed_out()
+    {
+        _provider.GetSettingDefinitions().Should().ContainSingle().Which.Should().Match<PluginSettingDefinitionDto>(setting => setting.DefaultValue == WiktionaryDictionaryProvider.DefaultContact && !setting.Required);
+        _host.Answer("/definition/book", Run);
+
+        (await _provider.TestConnectionAsync(new Dictionary<string, string> { [WiktionaryDictionaryProvider.ContactKey] = "call me" }, Token)).Success.Should().BeFalse();
+        _host.Requests.Should().BeEmpty();
+        (await _provider.TestConnectionAsync(new Dictionary<string, string>(), Token)).Success.Should().BeTrue();
+        _host.UserAgents.Should().Equal($"Vora/1.2 ({WiktionaryDictionaryProvider.DefaultContact})");
+    }
+
     [Fact]
     public async Task A_word_at_the_start_of_a_sentence_is_tried_in_lower_case()
     {
