@@ -124,6 +124,21 @@ describe('the downloads of a profile', () => {
         expect(fake.records.size).toBe(1);
     });
 
+    it('keeps the allowed hours with the check, and does not take being outside them for a blocked device', async () => {
+        fake.put(savedDownload(bookInfo()), { 'state.json': state });
+        const openTimes = [{ from: '2027-01-04T14:00:00Z', until: '2027-01-05T02:00:00Z' }];
+        mocks.check.mockResolvedValueOnce(answer({ openTimes }));
+        await openDownloads(PROFILE);
+        await syncDownloads();
+        expect(fake.read(null, 'check.json')).toMatchObject({ openTimes });
+
+        const config = { headers: new AxiosHeaders() };
+        mocks.check.mockRejectedValueOnce(new AxiosError('closed', undefined, config, undefined, { status: 403, statusText: '', data: { code: 'outside_allowed_hours' }, headers: {}, config }));
+        await syncDownloads();
+        expect(getDownloads().isLocked).toBe(false);
+        expect(fake.records.size).toBe(1);
+    });
+
     it('locks every profile here when the sign-in is refused, and removes nothing', async () => {
         const second = '44444444-4444-4444-8444-444444444444';
         fake.put(savedDownload(bookInfo()), { 'state.json': state });

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { profileService, type ProfileHoursVM } from '../api/Users/profileService';
 import { profileIdForServer, tokenClaimsForServer } from '../api/client';
 import { isOffline } from '../offline/offlineMode';
-import { closedMessage } from '../offline/savedHours';
+import { readAccess } from '../offline/downloadAccess';
+import { closedMessage } from '../offline/openTimes';
 import { readSavedProfile } from '../offline/savedProfiles';
 import { browserTimeZone } from '../utils/serverSettingOptions';
 
@@ -16,8 +17,8 @@ const hasHours = (serverId?: string): boolean => {
 
 const savedHours = async (serverId?: string): Promise<ProfileHoursVM> => {
     const profileId = profileIdForServer(serverId);
-    const profile = profileId ? await readSavedProfile(profileId) : null;
-    const message = profile ? closedMessage(profile.hours, profile.name, new Date()) : null;
+    const [access, profile] = profileId ? await Promise.all([readAccess(profileId), readSavedProfile(profileId)]) : [null, null];
+    const message = closedMessage(access?.openTimes, profile?.name ?? 'This profile');
     return { isLimited: true, isOpen: message === null, message, timeZone: browserTimeZone() ?? 'UTC' };
 };
 

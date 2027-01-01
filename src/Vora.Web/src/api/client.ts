@@ -15,6 +15,9 @@ export function getResponseStatus(err: unknown): number | undefined {
     return isAxiosError(err) ? err.response?.status : undefined;
 }
 
+export const isOutsideHours = (err: unknown): boolean =>
+    isAxiosError<{ code?: string } | null>(err) && err.response?.status === 403 && err.response.data?.code === 'outside_allowed_hours';
+
 export const SIGN_IN_LOST = 'vora:sign-in-lost';
 export const SERVER_SILENT = 'vora:server-silent';
 

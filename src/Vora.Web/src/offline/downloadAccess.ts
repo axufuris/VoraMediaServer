@@ -1,3 +1,4 @@
+import type { OpenTime } from '../api/Downloads/downloadService';
 import { readSaved, writeSaved } from './offlineMode';
 
 const CHECK_TEXT = 'check.json';
@@ -8,6 +9,7 @@ export interface DownloadAccess {
     validForSeconds: number | null;
     allowed: boolean;
     blocked: boolean;
+    openTimes?: OpenTime[] | null;
 }
 
 export const readAccess = (profileId: string): Promise<DownloadAccess | null> => readSaved<DownloadAccess>(profileId, null, CHECK_TEXT);
@@ -16,7 +18,7 @@ export const writeAccess = (profileId: string, access: DownloadAccess): Promise<
 
 export const blockAccess = async (profileId: string): Promise<DownloadAccess> => {
     const before = await readAccess(profileId);
-    const blocked: DownloadAccess = { checkedAt: before?.checkedAt ?? Date.now(), validForSeconds: before?.validForSeconds ?? null, allowed: before?.allowed ?? false, blocked: true };
+    const blocked: DownloadAccess = { checkedAt: before?.checkedAt ?? Date.now(), validForSeconds: before?.validForSeconds ?? null, allowed: before?.allowed ?? false, blocked: true, openTimes: before?.openTimes };
     await writeAccess(profileId, blocked);
     return blocked;
 };

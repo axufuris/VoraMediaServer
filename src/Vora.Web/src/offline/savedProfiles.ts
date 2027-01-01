@@ -1,8 +1,6 @@
 import { userIdForServer } from '../api/client';
 import { userService } from '../api/Users/userService';
-import { browserTimeZone } from '../utils/serverSettingOptions';
 import { downloadsBridge, readSaved, writeSaved } from './offlineMode';
-import type { SavedHours } from './savedHours';
 
 const PROFILE_TEXT = 'profile.json';
 
@@ -12,7 +10,6 @@ export interface SavedProfile {
     name: string;
     imageUrl: string | null;
     hasPin: boolean;
-    hours: SavedHours;
 }
 
 export const readSavedProfile = (profileId: string): Promise<SavedProfile | null> => readSaved<SavedProfile>(profileId, null, PROFILE_TEXT);
@@ -50,7 +47,6 @@ export async function rememberProfiles(serverId?: string): Promise<void> {
             name: profile.name,
             imageUrl: profile.profileImageUrl ?? null,
             hasPin: profile.hasPin,
-            hours: { timeZone: browserTimeZone() || 'UTC', blocks: profile.isAdmin ? [] : profile.accessSchedules ?? [] },
         });
     }
 }

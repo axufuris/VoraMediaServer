@@ -1,6 +1,6 @@
 import { annotationService } from '../api/Books/annotationService';
 import { bookService } from '../api/Books/bookService';
-import { getResponseStatus } from '../api/client';
+import { getResponseStatus, isOutsideHours } from '../api/client';
 import { comicService } from '../api/Comics/comicService';
 import { profileService } from '../api/Users/profileService';
 import { podcastService } from '../api/Podcasts/podcastService';
@@ -330,11 +330,11 @@ export async function removeFinished(): Promise<void> {
     for (const { info } of done) await removeDownload(info.id);
 }
 
-export async function prepareDownloads<T extends Pick<DownloadTarget, 'id' | 'type' | 'quality'>>(targets: T[]): Promise<{ target: T; prepared: PreparedDownload }[]> {
+export async function prepareDownloads<T extends Pick<DownloadTarget, 'id' | 'type' | 'quality'>>(targets: T[], onlyChoices = false): Promise<{ target: T; prepared: PreparedDownload }[]> {
     const answers: { target: T; prepared: PreparedDownload }[] = [];
     for (let at = 0; at < targets.length; at += PREPARE_AT_ONCE) {
         const asked = targets.slice(at, at + PREPARE_AT_ONCE);
-        const prepared = await downloadService.prepare(asked.map(({ id, type, quality }) => ({ kind: kindOf(type), id, quality: quality ?? 'Original' })), server);
+        const prepared = await downloadService.prepare(asked.map(({ id, type, quality }) => ({ kind: kindOf(type), id, quality: quality ?? 'Original' })), server, onlyChoices);
         const byId = new Map(prepared.map(answer => [answer.id.toLowerCase(), answer]));
         for (const target of asked) {
             const answer = byId.get(target.id.toLowerCase());
@@ -610,7 +610,7 @@ async function applyCheck(profileId: string, answer: DownloadCheck, deviceKey: s
         }
     }
     if (answer.deviceKey && answer.deviceKey !== deviceKey) await writeSaved(null, null, DEVICE_TEXT, { deviceKey: answer.deviceKey });
-    const next: DownloadAccess = { checkedAt: Date.now(), validForSeconds: answer.validForSeconds, allowed: answer.allowed, blocked: false };
+    const next: DownloadAccess = { checkedAt: Date.now(), validForSeconds: answer.validForSeconds, allowed: answer.allowed, blocked: false, openTimes: answer.openTimes };
     await writeAccess(profileId, next);
     applyAccess(next);
 }
@@ -626,6 +626,7 @@ async function sync(): Promise<void> {
     try {
         answer = await checkWithServer(deviceKey);
     } catch (failure) {
+        if (isOutsideHours(failure)) return;
         if (getResponseStatus(failure) === 403) applyAccess(await blockAccess(profileId));
         else if (getResponseStatus(failure) === 404) update({ isAllowed: false });
         else throw failure;

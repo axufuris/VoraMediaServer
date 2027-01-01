@@ -1,11 +1,11 @@
 import { useEffect, useId, useState } from 'react';
-import { getResponseStatus } from '../../api/client';
+import { getResponseStatus, isOutsideHours } from '../../api/client';
 import type { DownloadQuality } from '../../api/Downloads/downloadService';
-import { findDownload, isQueued, keepShow, prepareDownloads, startDownloads, type PreparedTarget } from '../../offline/downloadManager';
+import { findDownload, isQueued, keepShow, startDownloads, type PreparedTarget } from '../../offline/downloadManager';
 import { resolveReason } from '../../utils/apiError';
 import Button from '../Client/Primitives/Button';
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '../Common/Modal';
-import { canBeSaved, prepareIn, qualityOptions, usualQuality } from './downloadChoices';
+import { askChoices, canBeSaved, prepareIn, qualityOptions, usualQuality } from './downloadChoices';
 import { downloadSize, freeLine, leftOutLine, sizeLine } from './downloadLabels';
 import DownloadSettingsDialog from './DownloadSettingsDialog';
 import type { DownloadRequest } from './startDownload';
@@ -30,7 +30,7 @@ async function ask(request: DownloadRequest): Promise<Answer | string> {
     const wanted = targets.filter(({ id }) => !findDownload(id) && !isQueued(id));
     if (wanted.length === 0 && isKept) return { chosen: [], leftOut: 0 };
     if (wanted.length === 0) return targets.length > 0 ? 'Everything in it is already downloaded or on its way.' : 'There is nothing in it to download.';
-    const answers = await prepareDownloads(wanted);
+    const answers = await askChoices(wanted);
     const chosen = answers.filter(canBeSaved);
     if (chosen.length > 0 || isKept) return { chosen, leftOut: wanted.length - chosen.length };
     const [first] = answers;
@@ -56,7 +56,7 @@ export default function StartDownloadDialog({ request, onStarted, onClose }: Sta
             })
             .catch(error => {
                 console.error('Failed to prepare a download', error);
-                if (current) setProblem(getResponseStatus(error) === 403 ? 'This profile may not keep titles on a device.' : resolveReason(error) ?? FAILED);
+                if (current) setProblem(isOutsideHours(error) ? "This profile can't use Vora right now." : getResponseStatus(error) === 403 ? 'This profile may not keep titles on a device.' : resolveReason(error) ?? FAILED);
             });
         return () => { current = false; };
     }, [request]);

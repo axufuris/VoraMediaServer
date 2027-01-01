@@ -42,20 +42,21 @@ describe('the dialog that starts a download', () => {
 
     it('offers the qualities of an episode list and asks the server for a smaller copy only once it is chosen', async () => {
         const [big, small] = [film('big'), film('small')];
-        const asItIs = answer(small, { choices: [choice('Original', 1)] });
-        mocks.prepareDownloads.mockResolvedValueOnce([answer(big, { choices: [choice('Original', 24), choice('P1080', 7), choice('P720', 3)] }), asItIs]);
+        const asItIs = answer(small, { status: 'Choices', choices: [choice('Original', 1)] });
+        mocks.prepareDownloads.mockResolvedValueOnce([answer(big, { status: 'Choices', choices: [choice('Original', 24), choice('P1080', 7), choice('P720', 3)] }), asItIs]);
         show([big, small]);
 
         expect(await screen.findByRole('radio', { name: 'Original · 25 GB' })).toBeChecked();
         expect(screen.getByText('2 episodes · 50 GB free')).toBeTruthy();
         await userEvent.click(screen.getByRole('radio', { name: '720p · about 4 GB' }));
-        expect(mocks.prepareDownloads).toHaveBeenCalledTimes(1);
+        expect(mocks.prepareDownloads.mock.calls).toEqual([[[big, small], true]]);
 
         const copy = answer({ ...big, quality: 'P720' }, { status: 'Preparing' });
-        mocks.prepareDownloads.mockResolvedValueOnce([copy]);
+        const file = answer(small);
+        mocks.prepareDownloads.mockResolvedValueOnce([copy, file]);
         await userEvent.click(screen.getByRole('button', { name: 'Download' }));
-        expect(mocks.prepareDownloads).toHaveBeenLastCalledWith([{ ...big, quality: 'P720' }]);
-        expect(mocks.startDownloads).toHaveBeenCalledWith([asItIs, copy]);
+        expect(mocks.prepareDownloads).toHaveBeenLastCalledWith([{ ...big, quality: 'P720' }, { ...small, quality: 'Original' }]);
+        expect(mocks.startDownloads).toHaveBeenCalledWith([copy, file]);
     });
 
     it('starts on the best quality that plays here, and says what the server could not make', async () => {

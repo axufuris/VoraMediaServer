@@ -1,5 +1,6 @@
 import type { DownloadChoice, DownloadQuality } from '../../api/Downloads/downloadService';
-import { prepareDownloads, type PreparedTarget } from '../../offline/downloadManager';
+import { isWatched } from '../../offline/downloadInfo';
+import { prepareDownloads, type DownloadTarget, type PreparedTarget } from '../../offline/downloadManager';
 import { downloadSize } from './downloadLabels';
 
 const BEST_FIRST: readonly DownloadQuality[] = ['Original', 'P1080', 'P720'];
@@ -13,7 +14,15 @@ export interface QualityOption {
 }
 
 export const canBeSaved = ({ prepared }: PreparedTarget): boolean =>
-    prepared.status === 'Ready' || prepared.status === 'Preparing' || (prepared.status === 'NotPossible' && (prepared.choices?.length ?? 0) > 0);
+    prepared.status === 'Ready' || prepared.status === 'Preparing' || (prepared.choices?.length ?? 0) > 0;
+
+export async function askChoices(wanted: DownloadTarget[]): Promise<PreparedTarget[]> {
+    const videos = wanted.filter(({ type }) => isWatched(type));
+    const answers = videos.length > 0 ? await prepareDownloads(videos, true) : [];
+    const shown = answers.filter(title => title.prepared.status !== 'Choices' || canBeSaved(title));
+    const others = wanted.filter(({ id }) => !shown.some(({ target }) => target.id === id));
+    return [...shown, ...(others.length > 0 ? await prepareDownloads(others) : [])];
+}
 
 function choiceFor({ prepared }: PreparedTarget, quality: DownloadQuality): DownloadChoice | null {
     const inOrder = [...prepared.choices ?? []].sort((a, b) => BEST_FIRST.indexOf(a.quality) - BEST_FIRST.indexOf(b.quality));
@@ -34,7 +43,8 @@ export const usualQuality = (options: QualityOption[]): DownloadQuality => (opti
 
 export async function prepareIn(chosen: PreparedTarget[], quality: DownloadQuality): Promise<PreparedTarget[]> {
     const asked = chosen.map(title => ({ title, wanted: choiceFor(title, quality)?.quality ?? 'Original' }));
-    const asItIs = asked.filter(({ wanted }) => wanted === 'Original').map(({ title }) => title);
-    const smaller = asked.filter(({ wanted }) => wanted !== 'Original').map(({ title, wanted }) => ({ ...title.target, quality: wanted }));
-    return smaller.length > 0 ? [...asItIs, ...await prepareDownloads(smaller)] : asItIs;
+    const isReady = ({ title, wanted }: (typeof asked)[number]) => wanted === 'Original' && title.prepared.status !== 'Choices';
+    const asItIs = asked.filter(isReady).map(({ title }) => title);
+    const others = asked.filter(each => !isReady(each)).map(({ title, wanted }) => ({ ...title.target, quality: wanted }));
+    return others.length > 0 ? [...asItIs, ...await prepareDownloads(others)] : asItIs;
 }

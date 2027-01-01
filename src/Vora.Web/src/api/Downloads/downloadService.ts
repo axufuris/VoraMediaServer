@@ -2,7 +2,7 @@ import { apiClient } from '../client';
 
 export type DownloadKind = 'Media' | 'PodcastEpisode' | 'Recording';
 export type DownloadQuality = 'Original' | 'P1080' | 'P720';
-export type DownloadStatus = 'Ready' | 'Preparing' | 'NotPossible' | 'NotFound';
+export type DownloadStatus = 'Ready' | 'Preparing' | 'Choices' | 'NotPossible' | 'NotFound';
 export type DownloadRole = 'Package' | 'Audio' | 'Video' | 'Subtitle' | 'Cover' | 'Backdrop';
 export type CheckedState = 'Ok' | 'NotAllowed' | 'Gone' | 'Newer';
 export type ProgressAction = 'Place' | 'Finished' | 'Unfinished' | 'Played' | 'Bookmark' | 'Annotation';
@@ -58,12 +58,18 @@ export interface CheckedDownload {
     state: CheckedState;
 }
 
+export interface OpenTime {
+    from: string;
+    until: string;
+}
+
 export interface DownloadCheck {
     allowed: boolean;
     removeAll: boolean;
     deviceKey: string | null;
     validForSeconds: number | null;
     bestQuality?: DownloadQuality;
+    openTimes?: OpenTime[] | null;
     items: CheckedDownload[];
 }
 
@@ -98,8 +104,8 @@ export const downloadService = {
     check: async (deviceKey: string | null, items: { kind: DownloadKind; id: string; version: string | null }[], serverId?: string): Promise<DownloadCheck> =>
         (await apiClient.post<DownloadCheck>('/downloads/check', { deviceKey, items }, { serverId })).data,
 
-    prepare: async (items: DownloadItem[], serverId?: string): Promise<PreparedDownload[]> =>
-        (await apiClient.post<{ items: PreparedDownload[] }>('/downloads/prepare', { items, audioFormats: AUDIO_FORMATS }, { serverId })).data.items,
+    prepare: async (items: DownloadItem[], serverId?: string, onlyChoices = false): Promise<PreparedDownload[]> =>
+        (await apiClient.post<{ items: PreparedDownload[] }>('/downloads/prepare', { items, audioFormats: AUDIO_FORMATS, onlyChoices }, { serverId })).data.items,
 
     sendProgress: async (entries: DownloadProgress[], serverId?: string): Promise<ProgressResult[]> =>
         (await apiClient.post<{ results: ProgressResult[] }>('/downloads/progress', { entries }, { serverId })).data.results,
