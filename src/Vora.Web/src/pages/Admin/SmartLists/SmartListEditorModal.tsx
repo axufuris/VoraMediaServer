@@ -8,7 +8,10 @@ import {
     MAX_ITEMS,
     MEDIA_TYPES,
     MIN_ITEMS,
+    READING_TYPES,
     SOURCE_OPTIONS,
+    allLibrariesLabel,
+    readsBooks,
     sortOptionsFor,
     toggleLibrary,
     withSource,
@@ -33,6 +36,12 @@ interface SmartListEditorModalProps {
     onSave: (form: SmartListForm) => void;
 }
 
+const DAYS_LABELS: Partial<Record<SmartListForm['source'], string>> = {
+    NewPodcastEpisodes: 'Published in the last',
+    RecentRecordings: 'Recorded in the last',
+    NewFromFavorites: 'Added in the last',
+};
+
 function Check({ id, checked, onChange, info, label = 'this option', children }: { id: string; checked: boolean; onChange: (checked: boolean) => void; info?: string; label?: string; children: ReactNode }) {
     return (
         <WithInfo label={label} info={info}>
@@ -51,9 +60,14 @@ export default function SmartListEditorModal({ isOpen, isEditing, initial, colle
     const isLibrary = form.source === 'Library';
     const usesRules = isLibrary && form.mode === 'rules';
     const sourceInfo = SOURCE_OPTIONS.find(o => o.value === form.source);
-    const libraryChoices = form.source === 'RecentlyAddedMusic'
+    const isReading = readsBooks(form.source);
+    const usesDecade = usesRules || form.source === 'Reading';
+    const usesUnseen = usesDecade || form.source === 'FavoriteReading';
+    const libraryChoices = isReading
+        ? libraries.filter(l => libraryHoldsBooks(l.type) || l.type === 'Comic')
+        : form.source === 'RecentlyAddedMusic'
         ? libraries.filter(l => l.type === 'Music')
-        : libraries.filter(l => l.type !== 'Music' && l.type !== 'LiveTv' && !libraryHoldsBooks(l.type));
+        : libraries.filter(l => l.type !== 'Music' && l.type !== 'LiveTv' && l.type !== 'Comic' && !libraryHoldsBooks(l.type));
     const selectedLibraryIds = form.libraryIds.filter(id => libraryChoices.some(l => l.id === id));
 
     const toggleMediaType = (type: string) =>
@@ -102,38 +116,38 @@ export default function SmartListEditorModal({ isOpen, isEditing, initial, colle
                         </div>
                     )}
 
-                    {usesRules && (
+                    {(usesRules || isReading) && (
                         <>
                             <fieldset>
                                 <legend className="mb-1.5 block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">Media types</legend>
                                 <div className="flex flex-wrap gap-x-4 gap-y-2">
-                                    {MEDIA_TYPES.map(type => (
+                                    {(isReading ? READING_TYPES : MEDIA_TYPES).map(type => (
                                         <Check key={type.value} id={`smartlist-type-${type.value}`} checked={form.mediaTypes.includes(type.value)} onChange={() => toggleMediaType(type.value)}>{type.label}</Check>
                                     ))}
                                 </div>
-                                <p className="mt-1.5 text-[13px] text-[var(--vora-text-muted)]">None ticked means movies and shows.</p>
+                                <p className="mt-1.5 text-[13px] text-[var(--vora-text-muted)]">{isReading ? 'None ticked means e-books, audiobooks and comic series.' : 'None ticked means movies and shows.'}</p>
                             </fieldset>
-                            <div className="grid gap-4 sm:grid-cols-2">
-                                <div>
+                            {usesUnseen && <div className="grid gap-4 sm:grid-cols-2">
+                                {usesDecade && <div>
                                     <FieldLabel htmlFor="smartlist-decade" info="Only titles first released in these ten years.">Decade</FieldLabel>
                                     <SelectField id="smartlist-decade" value={form.decade} onChange={e => update({ decade: e.target.value })}>
                                         <option value="">Any</option>
                                         {DECADES.map(d => <option key={d} value={String(d)}>{d}s</option>)}
                                     </SelectField>
-                                </div>
+                                </div>}
                                 <div className="flex items-end pb-2">
-                                    <Check id="smartlist-unwatched" checked={form.unwatchedOnly} onChange={unwatchedOnly => update({ unwatchedOnly })}>Only what the profile hasn't watched</Check>
+                                    <Check id="smartlist-unwatched" checked={form.unwatchedOnly} onChange={unwatchedOnly => update({ unwatchedOnly })}>{isReading ? "Only what the profile hasn't finished" : "Only what the profile hasn't watched"}</Check>
                                 </div>
-                            </div>
+                            </div>}
                         </>
                     )}
 
-                    {(usesRules || form.source === 'RecentlyAddedMusic') && (
+                    {(usesRules || isReading || form.source === 'RecentlyAddedMusic') && (
                         <fieldset>
                             <legend className="mb-1.5 block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">Libraries</legend>
                             <div className="flex flex-wrap gap-x-4 gap-y-2">
                                 <Check id="smartlist-library-all" checked={selectedLibraryIds.length === 0} onChange={() => update({ libraryIds: [] })}>
-                                    {form.source === 'RecentlyAddedMusic' ? 'All music libraries' : 'All libraries'}
+                                    {allLibrariesLabel(form.source)}
                                 </Check>
                                 {libraryChoices.map(l => (
                                     <Check key={l.id} id={"smartlist-library-" + l.id} checked={selectedLibraryIds.includes(l.id)} onChange={() => update({ libraryIds: toggleLibrary(selectedLibraryIds, l.id) })}>{l.name}</Check>
@@ -147,9 +161,9 @@ export default function SmartListEditorModal({ isOpen, isEditing, initial, colle
                         <Check id="smartlist-unplayed" checked={form.unwatchedOnly} onChange={unwatchedOnly => update({ unwatchedOnly })}>Only episodes the profile hasn't finished</Check>
                     )}
 
-                    {(form.source === 'NewPodcastEpisodes' || form.source === 'RecentRecordings') && (
+                    {DAYS_LABELS[form.source] && (
                         <div>
-                            <FieldLabel htmlFor="smartlist-days">{form.source === 'NewPodcastEpisodes' ? 'Published in the last' : 'Recorded in the last'}</FieldLabel>
+                            <FieldLabel htmlFor="smartlist-days">{DAYS_LABELS[form.source]}</FieldLabel>
                             <div className="flex items-center gap-2">
                                 <TextField id="smartlist-days" type="number" min={1} max={365} placeholder="Any" value={form.days} onChange={e => update({ days: e.target.value })} className="w-28" />
                                 <span className="text-sm text-[var(--vora-text-secondary)]">days</span>

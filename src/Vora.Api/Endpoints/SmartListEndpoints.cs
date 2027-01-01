@@ -85,8 +85,13 @@ public static class SmartListEndpoints
     private static async Task<IResult> GetActiveListsAsync(ClaimsPrincipal user, HttpRequest request, ISmartListManager manager)
     {
         var lists = await manager.GetActiveSmartListsAsync(user.IsAdmin());
-        return Results.Ok(lists.Where(l => l.Source != SmartListSource.ContinueReading || request.ClientShows(ClientCapabilities.Ebooks) || request.ClientShows(ClientCapabilities.Comics)));
+        return Results.Ok(lists.Where(l => !l.Source.HoldsReading() || Shows(l.Source, request)));
     }
+
+    private static bool Shows(SmartListSource source, HttpRequest request) =>
+        request.ClientShows(ClientCapabilities.Ebooks)
+        || request.ClientShows(ClientCapabilities.Comics)
+        || (source != SmartListSource.ContinueReading && request.ClientShows(ClientCapabilities.Audiobooks));
 
     private static async Task<IResult> GetListItemsAsync(Guid id, ClaimsPrincipal user, ISmartListManager manager)
     {

@@ -19,7 +19,10 @@ public enum SmartListEntryKind
     MusicResume,
     Audiobook,
     Ebook,
-    Comic
+    Comic,
+    Book,
+    ComicSeries,
+    ComicIssue
 }
 
 public class SmartListEntryVM
@@ -39,4 +42,7 @@ public class SmartListEntryVM
     public ContinueListeningBookVM? Audiobook { get; set; }
     public ContinueReadingBookVM? Ebook { get; set; }
     public ContinueReadingComicVM? Comic { get; set; }
+    public BookListItemVM? Book { get; set; }
+    public ComicSeriesListItemVM? ComicSeries { get; set; }
+    public ComicIssueListItemVM? ComicIssue { get; set; }
 }
