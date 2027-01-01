@@ -39,6 +39,7 @@ export type AppStorageKind =
     | 'DownloadedSubtitles'
     | 'SubtitleCache'
     | 'ConvertedBooks'
+    | 'ComicPages'
     | 'ActiveTranscodes'
     | 'LiveTvBuffer'
     | 'MusicAudioCache'

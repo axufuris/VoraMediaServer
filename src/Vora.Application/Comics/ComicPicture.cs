@@ -52,6 +52,18 @@ internal static class ComicPicture
         return result.ToArray();
     }
 
+    public static byte[] CutToJpeg(byte[] content, int piece, int pieces)
+    {
+        using var image = Image.Load<Rgba32>(FirstFrame, content);
+        var top = (int)((long)image.Height * piece / pieces);
+        var bottom = Math.Max(top + 1, (int)((long)image.Height * (piece + 1) / pieces));
+        image.Mutate(picture => picture.Crop(new Rectangle(0, top, image.Width, bottom - top)).BackgroundColor(Color.White));
+
+        using var result = new MemoryStream();
+        image.SaveAsJpeg(result, new JpegEncoder { Quality = JpegQuality });
+        return result.ToArray();
+    }
+
     private static (int Width, int Height)? Identify(ReadOnlySpan<byte> content)
     {
         try

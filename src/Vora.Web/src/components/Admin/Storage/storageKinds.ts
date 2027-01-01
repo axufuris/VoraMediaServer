@@ -12,6 +12,7 @@ export const STORAGE_KIND_TEXT: Record<AppStorageKind, { label: string; detail: 
     DownloadedSubtitles: { label: 'Downloaded subtitles', detail: 'Subtitles fetched from a subtitle provider. Getting them again uses the provider’s daily quota.' },
     SubtitleCache: { label: 'Subtitle cache', detail: 'Subtitles taken out of video files for streaming. Made again when needed.' },
     ConvertedBooks: { label: 'Converted e-books', detail: 'Kindle books (MOBI, AZW3) turned into EPUB for the reader. Made again when needed.' },
+    ComicPages: { label: 'Comic pages', detail: 'Comic pages resized for the screen they are read on. Keeps itself under 4 GB and is made again as needed.' },
     ActiveTranscodes: { label: 'Active transcodes', detail: 'Video of the streams being converted right now. Cleared when they stop.' },
     LiveTvBuffer: { label: 'Live TV buffer', detail: 'The pause-and-rewind buffer of live channels being watched. Cleared when viewers leave.' },
     MusicAudioCache: { label: 'Music audio cache', detail: 'Songs converted for players that can’t play the original. Keeps itself under 1 GB.' },

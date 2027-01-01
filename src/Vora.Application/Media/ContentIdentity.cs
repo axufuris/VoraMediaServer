@@ -1,5 +1,6 @@
 using Vora.Application.Books;
 using Vora.Domain.Entities.Books;
+using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Enums;
 
@@ -39,7 +40,10 @@ public static class ContentIdentity
     }
 
     public static string? Compute(ContentIdentitySource source) =>
-        source.Type == "book" ? BookKey(source) : Compute(
+        source.Type == "book" ? BookKey(source)
+        : source.Type == "comic" ? ComicKey(source)
+        : source.Type == "comic-series" ? $"comic-series:{source.ComicSeriesKey}"
+        : Compute(
             source.Type, source.TmdbId, source.ImdbId, source.TvdbId,
             source.SeasonNumber, source.EpisodeNumber,
             source.SeriesTmdbId, source.SeriesImdbId, source.SeriesTvdbId);
@@ -53,6 +57,8 @@ public static class ContentIdentity
                 : m is Season ? "season"
                 : m is Episode ? "episode"
                 : m is Book ? "book"
+                : m is ComicIssue ? "comic"
+                : m is ComicSeries ? "comic-series"
                 : "other",
             Title = m.Title,
             BookFormat = m is Book ? ((Book)m).Format : null,
@@ -60,6 +66,12 @@ public static class ContentIdentity
             BookIsbn = m is Book ? ((Book)m).Isbn : null,
             BookAuthors = m is Book ? ((Book)m).Authors : null,
             BookNarrators = m is Book ? ((Book)m).Narrators : null,
+            ComicSeriesKey = m is ComicIssue ? ((ComicIssue)m).ComicSeries.SeriesKey
+                : m is ComicSeries ? ((ComicSeries)m).SeriesKey
+                : null,
+            ComicIssueKey = m is ComicIssue ? ((ComicIssue)m).IssueKey : null,
+            ComicRunYear = m is ComicIssue ? ((ComicIssue)m).ComicRun.StartYear : null,
+            ComicRunNumber = m is ComicIssue ? ((ComicIssue)m).ComicRun.VolumeNumber : null,
             ReleaseDate = m.ReleaseDate,
             LibraryId = m.LibraryId,
             TmdbId = m.TmdbId,
@@ -97,6 +109,9 @@ public static class ContentIdentity
             : $"ebook:{work}";
     }
 
+    private static string ComicKey(ContentIdentitySource source) =>
+        $"comic:{source.ComicSeriesKey}|{source.ComicRunYear?.ToString() ?? $"v{source.ComicRunNumber}"}|{source.ComicIssueKey}";
+
     private static string? PickId(string? tmdbId, string? imdbId, string? tvdbId)
     {
         if (!string.IsNullOrWhiteSpace(tmdbId)) return $"tmdb:{tmdbId}";
@@ -128,4 +143,8 @@ public sealed class ContentIdentitySource
     public string? BookIsbn { get; set; }
     public string? BookAuthors { get; set; }
     public string? BookNarrators { get; set; }
+    public string? ComicSeriesKey { get; set; }
+    public string? ComicIssueKey { get; set; }
+    public int? ComicRunYear { get; set; }
+    public int? ComicRunNumber { get; set; }
 }
