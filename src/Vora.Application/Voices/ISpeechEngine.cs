@@ -1,3 +1,5 @@
+using Vora.Application.ModelFiles;
+
 namespace Vora.Application.Voices;
 
 public sealed record SpokenSounds(float[] Samples, IReadOnlyList<double> SoundStarts)
@@ -24,12 +26,10 @@ public interface IVoiceFiles
     Task<VoiceFiles> GetAsync(Voice voice, CancellationToken cancellationToken = default);
 }
 
-public sealed class VoiceFolder(string folder) : IVoiceFiles
+public sealed class VoiceFolder(IModelPacks packs) : IVoiceFiles
 {
-    public const string FolderName = "voices";
-
-    public bool AreReady => File.Exists(Path.Combine(folder, VoiceCatalog.Speaker.FileName)) && VoiceCatalog.All.All(voice => File.Exists(Path.Combine(folder, voice.File.FileName)));
+    public bool AreReady => packs.IsReady(VoiceCatalog.Pack);
 
     public Task<VoiceFiles> GetAsync(Voice voice, CancellationToken cancellationToken = default) =>
-        Task.FromResult(new VoiceFiles(Path.Combine(folder, VoiceCatalog.Speaker.FileName), Path.Combine(folder, voice.File.FileName)));
+        Task.FromResult(new VoiceFiles(packs.PathOf(VoiceCatalog.Pack, VoiceCatalog.Speaker), packs.PathOf(VoiceCatalog.Pack, voice.File)));
 }

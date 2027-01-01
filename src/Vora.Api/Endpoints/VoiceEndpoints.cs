@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
+using Vora.Api.Extensions;
 using Vora.Application.Voices;
 
 namespace Vora.Api.Endpoints;
@@ -10,11 +12,12 @@ public static class VoiceEndpoints
     public static IEndpointRouteBuilder MapVoiceEndpoints(this IEndpointRouteBuilder routes)
     {
         var group = routes.MapGroup("/api/voices").WithTags("Voices").RequireAuthorization();
-        group.MapGet("/", (IVoiceManager voices) => Results.Ok(voices.List())).WithName("ListVoices").Produces<VoicesVM>(StatusCodes.Status200OK);
+        group.MapGet("/", (ClaimsPrincipal user, IVoiceManager voices) => Results.Ok(voices.List(user.CanUseReadAlong()))).WithName("ListVoices").Produces<VoicesVM>(StatusCodes.Status200OK);
         group.MapPost("/speech", SpeakAsync)
             .WithName("SpeakText")
             .Produces<SpokenTextVM>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
 
@@ -27,8 +30,9 @@ public static class VoiceEndpoints
         return routes;
     }
 
-    private static async Task<IResult> SpeakAsync([FromBody] SpeakTextDto body, IVoiceManager voices, CancellationToken ct)
+    private static async Task<IResult> SpeakAsync([FromBody] SpeakTextDto body, ClaimsPrincipal user, IVoiceManager voices, CancellationToken ct)
     {
+        if (!user.CanUseReadAlong()) return Results.Forbid();
         var answer = await voices.SpeakAsync(body.Text, body.Voice, body.Speed ?? 1, ct);
         return answer.Problem switch
         {

@@ -5,6 +5,7 @@ using Vora.Application.Analysis;
 using Vora.Application.Books.Files;
 using Vora.Application.Books.Reading;
 using Vora.Application.Books.ViewModels;
+using Vora.Application.ModelFiles;
 using Vora.Application.Notifications;
 using Vora.Application.Settings;
 using Vora.Application.Tasks;
@@ -44,7 +45,7 @@ public sealed class ReadAlongManager(
     IReadAlongMaker maker,
     IReadAlongStore store,
     ISpeechReader speech,
-    ISpeechModelStore models,
+    IModelFileStore models,
     IReadAlongMeter meter,
     ITaskQueueManager tasks,
     IServerActivity activity,
@@ -176,7 +177,7 @@ public sealed class ReadAlongManager(
             logger.LogInformation("Stopped getting read-along ready for {Book}, because it was turned off.", pair.Title);
             return;
         }
-        catch (Exception ex) when (ex is SpeechModelException)
+        catch (Exception ex) when (ex is ModelFileException)
         {
             logger.LogError(ex, "Could not get the speech model for {Book}.", pair.Title);
             Fail(asset, ex.Message, countsAsAttempt: false);

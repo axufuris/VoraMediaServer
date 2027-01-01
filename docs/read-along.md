@@ -47,7 +47,7 @@ It is safe to call again at any time:
 - The audio is listened to in parts of ten minutes, and the words of each part are kept. After a stop or a restart only the missing parts are done.
 - When the e-book file changes, or `ReadAlongMap.CurrentVersion` does, the kept words are matched again without listening. That takes seconds.
 
-One book at a time is enough: whisper.cpp uses half the processor, eight threads at most, at a lower priority. It can be a `SpeechReaderException` (no whisper.cpp, or it failed), a `SpeechModelException` (no model; its message says how to copy one by hand) or a `BookFileException`.
+One book at a time is enough: whisper.cpp uses half the processor, eight threads at most, at a lower priority. It can be a `SpeechReaderException` (no whisper.cpp, or it failed), a `ModelFileException` (no model; its message says how to copy one by hand) or a `BookFileException`.
 
 `IReadAlongStore.Find(bookPath, BookFingerprint.Of(bookPath), BookFingerprint.Of(audio), folder)` only looks for a map.
 
@@ -76,7 +76,7 @@ One book at a time is enough: whisper.cpp uses half the processor, eight threads
 ## whisper.cpp and its models
 
 - The program is pinned by version and SHA-256 in `src/Vora.Api/Dockerfile` (amd64 and arm64) and `installer/windows/dependencies.json`. It runs on the processor only. **Raise both together.**
-- Models aren't shipped. `SpeechModelStore` downloads the chosen one the first time it is needed, goes on after a broken download and checks the SHA-256. All are multilingual.
+- Models aren't shipped. `ModelFileStore` downloads the chosen one the first time it is needed, goes on after a broken download and checks the SHA-256. All are multilingual.
 
 | Id | Download | Speed |
 | --- | --- | --- |

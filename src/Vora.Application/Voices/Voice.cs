@@ -1,8 +1,8 @@
+using Vora.Application.ModelFiles;
+
 namespace Vora.Application.Voices;
 
-public sealed record VoiceFile(string FileName, long SizeBytes, string Sha256, Uri Address);
-
-public sealed record Voice(string Id, string Name, string Language, VoiceFile File)
+public sealed record Voice(string Id, string Name, string Language, ModelFile File)
 {
     public bool IsBritish => Language == VoiceCatalog.British;
 }
@@ -16,7 +16,7 @@ public static class VoiceCatalog
     private const string SpeakerRoot = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/";
     private const long VoiceBytes = 522_240;
 
-    public static readonly VoiceFile Speaker = new(
+    public static readonly ModelFile Speaker = new(
         "speaker.onnx", 325_532_171, "651ea8291843a92276a4a003581a215cb07d15e47dde6fcfb1b768f9a1682054",
         new Uri("https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX-timestamped/resolve/dd4401a9add81ac692d20e240d22ec9dda82cc29/onnx/model.onnx"));
 
@@ -33,8 +33,10 @@ public static class VoiceCatalog
         Of("fable", "Fable", British, "bm_fable", "f889083196807b4adb15e9204252165f503b8d33d3982e681c52443c49d798f1")
     ];
 
+    public static readonly ModelPack Pack = new("voices", "voices", [Speaker, .. All.Select(voice => voice.File)]);
+
     public static Voice? Find(string? id) => All.FirstOrDefault(voice => voice.Id == id);
 
     private static Voice Of(string id, string name, string language, string file, string sha256) =>
-        new(id, name, language, new VoiceFile($"{file}.bin", VoiceBytes, sha256, new Uri($"{SpeakerRoot}{file}.bin")));
+        new(id, name, language, new ModelFile($"{file}.bin", VoiceBytes, sha256, new Uri($"{SpeakerRoot}{file}.bin")));
 }

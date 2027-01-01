@@ -176,7 +176,7 @@ public static class ComicEndpoints
     {
         var access = user.GetMediaAccessFilter();
         var state = user.GetProfileId() is { } profileId ? await reading.GetStateAsync(profileId, issueId, access, ct) : null;
-        var answer = await pages.GetPagesAsync(issueId, versionId, largestSide, state is { IsFinished: false } ? state.PageIndex : 0, access, ct);
+        var answer = await pages.GetPagesAsync(issueId, versionId, largestSide, state is { IsFinished: false } ? state.PageIndex : 0, access, user.CanUseReadAlong(), ct);
         return answer.WhyNot is { } whyNot
             ? Results.Problem(whyNot, statusCode: StatusCodes.Status409Conflict, title: "This comic can't be opened")
             : OrNotFound(answer.Pages);

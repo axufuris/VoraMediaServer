@@ -4,20 +4,20 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using Microsoft.Extensions.Logging;
 
-namespace Vora.Application.Books.ReadAlong;
+namespace Vora.Application.ModelFiles;
 
-public interface ISpeechModelStore
+public interface IModelFileStore
 {
-    bool IsReady(SpeechModel model, string folder);
-    bool Remove(SpeechModel model, string folder);
-    Task<string> GetAsync(SpeechModel model, string folder, IProgress<double>? progress = null, CancellationToken cancellationToken = default);
+    bool IsReady(ModelFile model, string folder);
+    bool Remove(ModelFile model, string folder);
+    Task<string> GetAsync(ModelFile model, string folder, IProgress<double>? progress = null, CancellationToken cancellationToken = default);
 }
 
-public sealed class SpeechModelException(string message, Exception? inner = null) : Exception(message, inner);
+public sealed class ModelFileException(string message, Exception? inner = null) : Exception(message, inner);
 
-public sealed class SpeechModelStore(IHttpClientFactory clients, ILogger<SpeechModelStore> logger) : ISpeechModelStore
+public sealed class ModelFileStore(IHttpClientFactory clients, ILogger<ModelFileStore> logger) : IModelFileStore
 {
-    public const string ClientName = "SpeechModels";
+    public const string ClientName = "ModelFiles";
 
     private const string CheckedEnding = ".checked";
     private const string UnfinishedEnding = ".part";
@@ -28,13 +28,13 @@ public sealed class SpeechModelStore(IHttpClientFactory clients, ILogger<SpeechM
 
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _busy = new(StringComparer.Ordinal);
 
-    public bool IsReady(SpeechModel model, string folder)
+    public bool IsReady(ModelFile model, string folder)
     {
         var path = Path.Combine(folder, model.FileName);
         return File.Exists(path) && new FileInfo(path).Length == model.SizeBytes;
     }
 
-    public bool Remove(SpeechModel model, string folder)
+    public bool Remove(ModelFile model, string folder)
     {
         var path = Path.Combine(folder, model.FileName);
         var wasThere = File.Exists(path);
@@ -45,7 +45,7 @@ public sealed class SpeechModelStore(IHttpClientFactory clients, ILogger<SpeechM
         return wasThere;
     }
 
-    public async Task<string> GetAsync(SpeechModel model, string folder, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+    public async Task<string> GetAsync(ModelFile model, string folder, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
     {
         var path = Path.Combine(folder, model.FileName);
         var gate = _busy.GetOrAdd(path, _ => new SemaphoreSlim(1, 1));
@@ -59,16 +59,16 @@ public sealed class SpeechModelStore(IHttpClientFactory clients, ILogger<SpeechM
             if (await HashAsync(path + UnfinishedEnding, cancellationToken) != model.Sha256)
             {
                 File.Delete(path + UnfinishedEnding);
-                throw new SpeechModelException($"The download of {model.FileName} was damaged, so it was thrown away.");
+                throw new ModelFileException($"The download of {model.FileName} was damaged, so it was thrown away.");
             }
             File.Move(path + UnfinishedEnding, path, overwrite: true);
             MarkChecked(path, model);
-            logger.LogInformation("Downloaded the speech model {File} ({Size:N0} bytes).", model.FileName, model.SizeBytes);
+            logger.LogInformation("Downloaded the model file {File} ({Size:N0} bytes).", model.FileName, model.SizeBytes);
             return path;
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            throw new SpeechModelException(
+            throw new ModelFileException(
                 $"Vora couldn't get {model.FileName}. It can also be copied into {folder} by hand from {model.Address} (SHA-256 {model.Sha256}).", ex);
         }
         finally
@@ -77,20 +77,20 @@ public sealed class SpeechModelStore(IHttpClientFactory clients, ILogger<SpeechM
         }
     }
 
-    private async Task<bool> IsIntactAsync(SpeechModel model, string path, CancellationToken cancellationToken)
+    private async Task<bool> IsIntactAsync(ModelFile model, string path, CancellationToken cancellationToken)
     {
         var stamp = Stamp(path, model);
         if (File.Exists(path + CheckedEnding) && await File.ReadAllTextAsync(path + CheckedEnding, cancellationToken) == stamp) return true;
         if (await HashAsync(path, cancellationToken) != model.Sha256)
         {
-            logger.LogWarning("The speech model {File} isn't the one Vora expects, so it is downloaded again.", model.FileName);
+            logger.LogWarning("The model file {File} isn't the one Vora expects, so it is downloaded again.", model.FileName);
             return false;
         }
         MarkChecked(path, model);
         return true;
     }
 
-    private async Task DownloadAsync(SpeechModel model, string path, IProgress<double>? progress, CancellationToken cancellationToken)
+    private async Task DownloadAsync(ModelFile model, string path, IProgress<double>? progress, CancellationToken cancellationToken)
     {
         await using var file = new FileStream(path, FileMode.OpenOrCreate, FileAccess.Write, FileShare.Read, BufferSize, useAsync: true);
         if (file.Length > model.SizeBytes) file.SetLength(0);
@@ -99,7 +99,7 @@ public sealed class SpeechModelStore(IHttpClientFactory clients, ILogger<SpeechM
         var free = new DriveInfo(Path.GetFullPath(path)).AvailableFreeSpace;
         if (free < model.SizeBytes - file.Length + SpareBytes)
         {
-            throw new SpeechModelException($"There isn't enough free space for {model.FileName}. It needs {model.SizeBytes / 1_000_000} MB.");
+            throw new ModelFileException($"There isn't enough free space for {model.FileName}. It needs {model.SizeBytes / 1_000_000} MB.");
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, model.Address);
@@ -138,7 +138,7 @@ public sealed class SpeechModelStore(IHttpClientFactory clients, ILogger<SpeechM
         return Convert.ToHexStringLower(await SHA256.HashDataAsync(file, cancellationToken));
     }
 
-    private static void MarkChecked(string path, SpeechModel model) => File.WriteAllText(path + CheckedEnding, Stamp(path, model));
+    private static void MarkChecked(string path, ModelFile model) => File.WriteAllText(path + CheckedEnding, Stamp(path, model));
 
-    private static string Stamp(string path, SpeechModel model) => $"{model.Sha256} {File.GetLastWriteTimeUtc(path).Ticks}";
+    private static string Stamp(string path, ModelFile model) => $"{model.Sha256} {File.GetLastWriteTimeUtc(path).Ticks}";
 }

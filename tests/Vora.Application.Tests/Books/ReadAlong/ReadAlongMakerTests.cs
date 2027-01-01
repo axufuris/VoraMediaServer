@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Application.Books;
 using Vora.Application.Books.Reading;
 using Vora.Application.Books.ReadAlong;
+using Vora.Application.ModelFiles;
 using Vora.Application.Tests.Books.Files.Epub;
 
 namespace Vora.Application.Tests.Books.ReadAlong;
@@ -159,12 +160,12 @@ public sealed partial class ReadAlongMakerTests : IDisposable
         public void Report(ReadAlongProgress value) => progress.Add(value);
     }
 
-    private sealed class Models : ISpeechModelStore
+    private sealed class Models : IModelFileStore
     {
-        public bool IsReady(SpeechModel model, string folder) => true;
-        public bool Remove(SpeechModel model, string folder) => false;
+        public bool IsReady(ModelFile model, string folder) => true;
+        public bool Remove(ModelFile model, string folder) => false;
 
-        public Task<string> GetAsync(SpeechModel model, string folder, IProgress<double>? progress = null, CancellationToken cancellationToken = default) =>
+        public Task<string> GetAsync(ModelFile model, string folder, IProgress<double>? progress = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(Path.Combine(folder, model.FileName));
     }
 
