@@ -2962,6 +2962,9 @@ namespace Vora.Infrastructure.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<int?>("Rotation")
+                        .HasColumnType("integer");
+
                     b.Property<int>("StreamIndex")
                         .HasColumnType("integer");
 

@@ -555,8 +555,10 @@ public static class StreamingEndpoints
         decision.SelectedSubtitleStreamIndex = pickedSubtitleIdx;
         decision.SelectedSubtitleExternalPath = pickedSubtitle?.ExternalFilePath;
         decision.SourceVideoCodec = pickedVideo?.Codec;
-        decision.SourceWidth = pickedVideo?.Width ?? 0;
-        decision.SourceHeight = pickedVideo?.Height ?? 0;
+        var displayed = PictureTurn.Displayed(pickedVideo?.Width, pickedVideo?.Height, pickedVideo?.Rotation);
+        decision.SourceWidth = displayed?.Width ?? 0;
+        decision.SourceHeight = displayed?.Height ?? 0;
+        decision.SourceIsTurned = PictureTurn.IsTurned(pickedVideo?.Rotation);
         decision.SourceAudioCodec = pickedAudio?.Codec;
         decision.SourceDurationSeconds = part?.Duration?.TotalSeconds ?? 0.0;
         decision.StartPositionSeconds = session.StartPosition;
