@@ -50,6 +50,8 @@ Apps that can open ebooks send `X-Vora-Capabilities: ebooks`. Without it the lib
 
 **Continue Reading** is a row of its own on Home (`SmartListSource.ContinueReading`), also at `GET /api/books/continue-reading`. Audiobooks stay in Continue Listening.
 
+A book brought in as being read by an [import](reading-import.md) has a start date and no place. It is in Continue Reading and opens at the beginning.
+
 ## Bookmarks, highlights and notes
 
 `AnnotationManager`, under `/api/books/{id}/annotations`. A highlight needs its text (4,000 characters at most) and is yellow unless a colour is picked: yellow, green, blue, pink or purple. Colours are names, and each app draws them from its theme. A profile only ever reaches its own.
