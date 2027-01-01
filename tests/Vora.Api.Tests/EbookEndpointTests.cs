@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using NSubstitute;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Books;
+using Vora.Application.Books.ReadAlong;
 using Vora.Application.Books.Reading;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Books.ViewModels;
@@ -21,18 +22,21 @@ public class EbookEndpointTests : IClassFixture<VoraApiTestFactory>
     private readonly IAnnotationManager _annotations = Substitute.For<IAnnotationManager>();
     private readonly IBookScanRepository _scans = Substitute.For<IBookScanRepository>();
     private readonly IReadingManager _reading = Substitute.For<IReadingManager>();
+    private readonly IReadAlongManager _readAlong = Substitute.For<IReadAlongManager>();
     private readonly Guid _book = Guid.NewGuid();
+    private readonly Guid _audiobook = Guid.NewGuid();
 
     public EbookEndpointTests(VoraApiTestFactory factory)
     {
         _factory = factory;
         _books.GetFactsAsync(_book, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(new BookFacts(_book, null, 0, null, BookFormat.EBook));
+        _books.GetFactsAsync(_audiobook, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(new BookFacts(_audiobook, null, 60, null, BookFormat.Audiobook));
         _scans.GetUnreadableFilesAsync(default, default).ReturnsForAnyArgs([]);
     }
 
     private HttpClient CreateClient(bool? isAdmin = false)
     {
-        var client = _factory.SharedServer(stubs => stubs.Replace(_books).Replace(_opener).Replace(_narration).Replace(_annotations).Replace(_scans).Replace(_reading)).CreateClient();
+        var client = _factory.SharedServer(stubs => stubs.Replace(_books).Replace(_opener).Replace(_narration).Replace(_annotations).Replace(_scans).Replace(_reading).Replace(_readAlong)).CreateClient();
         if (isAdmin is { } admin) client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", JwtTestHelpers.IssueProfileToken(Guid.NewGuid(), Guid.NewGuid(), isAdmin: admin));
         return client;
     }
@@ -107,6 +111,38 @@ public class EbookEndpointTests : IClassFixture<VoraApiTestFactory>
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         await _annotations.DidNotReceiveWithAnyArgs().AddAsync(default, default, null!, null!, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Read_along_is_refused_until_it_is_ready_and_hidden_from_accounts_without_it()
+    {
+        _opener.FindReadableFileAsync(_book, Arg.Any<CancellationToken>()).Returns(new EbookOpening(Guid.NewGuid(), null));
+        _readAlong.FindMapAsync(default, default, default, Arg.Any<CancellationToken>()).ReturnsForAnyArgs((ReadAlongMap?)null);
+
+        using var early = await CreateClient().GetAsync($"/api/books/{_book}/read-url?audiobookId={_audiobook}", Token);
+        using var wrong = await CreateClient().GetAsync($"/api/books/{_book}/read-url?audiobookId={_book}", Token);
+        var denied = CreateClient(isAdmin: null);
+        denied.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", JwtTestHelpers.IssueProfileToken(Guid.NewGuid(), Guid.NewGuid(), extraClaims: [new("canUseReadAlong", "False")]));
+        using var hidden = await denied.GetAsync($"/api/books/{_book}/read-url?audiobookId={_audiobook}", Token);
+
+        early.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        wrong.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Only_an_admin_manages_read_along_and_links_books()
+    {
+        var viewer = CreateClient();
+        using var overview = await viewer.GetAsync("/api/read-along", Token);
+        using var make = await viewer.PostAsync($"/api/books/{_book}/read-along/{_audiobook}", null, Token);
+        using var link = await viewer.PostAsJsonAsync($"/api/books/{_book}/link", new { otherBookId = _audiobook }, Token);
+        _readAlong.RequestAsync(_book, _audiobook, Arg.Any<CancellationToken>()).Returns(ReadAlongRequestOutcome.TurnedOffForLibrary);
+        using var off = await CreateClient(isAdmin: true).PostAsync($"/api/books/{_book}/read-along/{_audiobook}", null, Token);
+
+        new[] { overview, make, link }.Should().OnlyContain(response => response.StatusCode == HttpStatusCode.Forbidden);
+        off.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await off.Content.ReadAsStringAsync(Token)).Should().Contain("Read-along is off for this library.");
     }
 
     [Fact]

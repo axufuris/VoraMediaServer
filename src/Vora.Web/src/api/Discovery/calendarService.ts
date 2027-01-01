@@ -5,6 +5,7 @@ export interface CalendarEventVM {
     externalId?: string;
     externalProviderId?: string;
     libraryItemId?: string;
+    bookSeriesId?: string;
     title: string;
     subTitle?: string;
     mediaType: string;
@@ -16,7 +17,7 @@ export interface CalendarEventVM {
     backgroundUrl?: string;
     isInLibrary: boolean;
     isWatchlisted: boolean;
-    // On this profile's watchlist, or in a show or series it is part way through.
+    // On this profile's watchlist, a favorite series or author, or a show or series it is part way through.
     isFollowed?: boolean;
 }
 

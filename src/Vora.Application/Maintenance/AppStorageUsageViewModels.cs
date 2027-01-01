@@ -21,6 +21,8 @@ public enum AppStorageKind
     AudioFingerprints,
     ConvertedBooks,
     ComicPages,
+    ReadAlong,
+    SpeechModels,
     EncryptionKeys,
     Other
 }

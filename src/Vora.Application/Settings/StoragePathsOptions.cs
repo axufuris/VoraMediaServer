@@ -24,4 +24,6 @@ public class StoragePathsOptions
     public string? Themes { get; set; }
     public string? ConvertedBooks { get; set; }
     public string? ComicPages { get; set; }
+    public string? ReadAlong { get; set; }
+    public string? Models { get; set; }
 }

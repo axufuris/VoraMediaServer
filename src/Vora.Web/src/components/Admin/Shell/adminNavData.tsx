@@ -73,6 +73,7 @@ export const ADMIN_NAV: AdminNavEntry[] = [
     { label: 'Live TV & DVR', pathTemplate: '/admin/live-tv', section: 'Features', icon: 'tv', keywords: ['iptv', 'playlists', 'guide', 'epg', 'dvr', 'recording', 'tuners', 'hdhomerun'] },
     { label: 'Internet Radio', pathTemplate: '/admin/internet-radio', section: 'Features', icon: 'radio', keywords: ['streams', 'stations'] },
     { label: 'Podcasts', pathTemplate: '/admin/podcasts', section: 'Features', icon: 'mic', keywords: ['rss', 'feeds', 'catalog'] },
+    { label: 'Read-Along', pathTemplate: '/admin/read-along', section: 'Features', icon: 'mic', keywords: ['books', 'e-books', 'audiobooks', 'whisper', 'speech model', 'immersion reading', 'sync', 'read along'] },
     { label: 'Discover', pathTemplate: '/admin/discovery', section: 'Features', icon: 'compass', keywords: ['discovery', 'tmdb', 'release calendar', 'upcoming'] },
     { label: 'For You', pathTemplate: '/admin/for-you', section: 'Features', icon: 'star', keywords: ['recommendations', 'mixes'] },
     { label: 'Users & Access', pathTemplate: '/admin/users', section: 'People', icon: 'users', keywords: ['accounts', 'profiles', 'register', 'password', 'turn off', 'disable', 'delete'] },

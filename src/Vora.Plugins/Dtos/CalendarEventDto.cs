@@ -9,6 +9,7 @@ public class CalendarEventDto
     public string? ExternalId { get; set; }
     public string? ExternalProviderId { get; set; }
     public Guid? LibraryItemId { get; set; }
+    public Guid? BookSeriesId { get; set; }
 
     public string Title { get; set; } = string.Empty;
     public string? SubTitle { get; set; }

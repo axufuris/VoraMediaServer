@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { bookService, type BookDetails, type BookListItem } from '../../../api/Books/bookService';
+import { readAlongService } from '../../../api/Books/readAlongService';
 import BookMatchModal from '../../../components/Books/BookMatchModal';
 import BookmarkList from '../../../components/Books/BookmarkList';
 import BookRow from '../../../components/Books/BookRow';
 import CatalogCredits from '../../../components/Books/CatalogCredits';
 import ChapterList from '../../../components/Books/ChapterList';
+import { placeElsewhere, placeQuestion, readableAlong } from '../../../components/Books/placeElsewhere';
+import LinkEditionDialog from '../../../components/Books/LinkEditionDialog';
+import ReadAlongNotes from '../../../components/Books/ReadAlongNotes';
 import { useBookActions } from '../../../components/Books/useBookActions';
 import { onSavedPlace } from '../../../components/Books/savedPlace';
 import { useBookmarks } from '../../../components/Books/useBookmarks';
@@ -80,6 +84,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
     const actions = useBookActions(serverId, onChanged);
     const { isWanted, toggle: toggleWanted } = useWantedBook(book, serverId);
     const bookmarks = useBookmarks(book.id, serverId);
+    const [linking, setLinking] = useState(false);
     const [matching, setMatching] = useState(false);
     const dialog = useDialog();
     const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
@@ -110,13 +115,36 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
             await dialog.alert({ title: 'Nothing was changed', message: errorDetail(error, 'Please try again') });
         }
     };
-    const adminEntries = isAdmin ? [
-        menuSeparator('admin'),
-        menuAction('fix-match', 'Fix match', () => setMatching(true)),
-        menuAction('refresh-details', 'Refresh details', () => { void refreshDetails(); }),
-    ] : [];
+    const unlink = async () => {
+        try {
+            await readAlongService.unlink(book.id, serverId);
+            onChanged();
+        } catch (error) {
+            await dialog.alert({ title: "Couldn't unlink this book", message: errorDetail(error, 'Try again in a moment.'), tone: 'danger' });
+        }
+    };
+    const menuEntries = () => [
+        ...actions.menuFor(book, { onBookPage: true }),
+        ...(isAdmin ? [
+            menuSeparator('admin'),
+            menuAction('fix-match', 'Fix match', () => setMatching(true)),
+            menuAction('refresh-details', 'Refresh details', () => { void refreshDetails(); }),
+            menuAction('link', isEbook(book) ? 'Link an audiobook' : 'Link an e-book', () => setLinking(true)),
+            ...(book.otherEditions.length > 0 ? [menuAction('unlink', 'Unlink from other editions', () => { void unlink(); })] : []),
+        ] : []),
+    ];
 
     const reads = isEbook(book);
+    const alongside = book.isProtected ? undefined : readableAlong(book).find(edition => edition.format !== book.format);
+    const readAlong = (other: string) => {
+        const [ebookId, audiobookId] = reads ? [book.id, other] : [other, book.id];
+        void navigate(`${serverId ? `/server/${serverId}` : ''}/read/${ebookId}`, { state: { readAlong: audiobookId } });
+    };
+    const begin = async () => {
+        const elsewhere = reads ? null : await placeElsewhere(book, serverId);
+        if (elsewhere && await dialog.confirm(placeQuestion(book, elsewhere))) actions.listen(book, elsewhere.positionSeconds);
+        else actions.start(book);
+    };
     const started = hasStarted(book);
     const currentChapter = started ? chapterAt(book.chapters, book.positionSeconds) : undefined;
     const shownChapters = allChapters ? book.chapters : book.chapters.slice(0, CHAPTERS_SHOWN);
@@ -165,13 +193,14 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                 actions={
                     <>
                         {!book.isProtected && (
-                            <Button type="button" variant="primary" size="lg" onClick={() => actions.start(book)}>
+                            <Button type="button" variant="primary" size="lg" onClick={() => { void begin(); }}>
                                 {reads
                                     ? renderNavIcon('EBook', 'h-[1.125rem] w-[1.125rem]')
                                     : <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3" /></svg>}
                                 {startLabel(book)}
                             </Button>
                         )}
+                        {alongside && <Button type="button" size="lg" onClick={() => readAlong(alongside.id)}>Read along</Button>}
                         <HeroIconButton
                             label={book.isFinished ? 'Mark as unread' : 'Mark as read'}
                             active={book.isFinished}
@@ -184,7 +213,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                         </HeroIconButton>
                         <HeroRate id={book.id} title={book.title} myRating={book.myRating} serverId={serverId} onChanged={onChanged} />
                         <HeroFavorite kind="titles" id={book.id} serverId={serverId} />
-                        <HeroMoreButton title={book.title} entries={[...actions.menuFor(book, { onBookPage: true }), ...adminEntries]} />
+                        <HeroMoreButton title={book.title} entries={menuEntries()} />
                     </>
                 }
                 notice={book.isProtected ? (
@@ -199,6 +228,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                 overview={book.overview}
                 overviewLines={5}
             />
+            {linking && <LinkEditionDialog book={book} serverId={serverId} onLinked={onChanged} onClose={() => setLinking(false)} />}
             {matching && <BookMatchModal book={book} serverId={serverId} onClose={() => setMatching(false)} onMatched={onChanged} />}
 
             <div className="space-y-10 px-12 pt-4 max-md:px-4">
@@ -257,6 +287,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                         ))}
                     </MediaRow>
                 )}
+                <ReadAlongNotes book={book} serverId={serverId} onChanged={onChanged} />
                 {others.length > 0 && (
                     <BookRow title={`More in ${book.seriesName ?? 'this series'}`} books={others} serverId={serverId} onMore={openSeries} onChanged={onChanged} showSeriesPosition />
                 )}

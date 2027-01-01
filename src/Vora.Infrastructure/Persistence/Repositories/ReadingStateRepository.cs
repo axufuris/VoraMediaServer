@@ -38,6 +38,9 @@ public class ReadingStateRepository(VoraDbContext context) : IReadingStateReposi
         }
     }
 
+    public Task<int> CountReadersSinceAsync(DateTime sinceUtc, CancellationToken cancellationToken = default) =>
+        context.UserReadingStates.Where(s => s.LastReadAt >= sinceUtc).Select(s => s.ProfileId).Distinct().CountAsync(cancellationToken);
+
     public void Add(UserReadingState state) => context.UserReadingStates.Add(state);
 
     public void Add(ReadingHistoryEntry entry) => context.ReadingHistory.Add(entry);

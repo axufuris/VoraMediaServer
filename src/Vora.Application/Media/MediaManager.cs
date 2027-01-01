@@ -238,10 +238,10 @@ public class MediaManager : IMediaManager
         item.ContentRating = request.ContentRating;
         item.ReleaseDate = request.ReleaseDate;
 
-        var identityLocks = item.LockedFields.Where(MediaMatchManager.IsIdentityLock).ToList();
+        var locksKeptByTheServer = item.LockedFields.Where(IsKeptByTheServer).ToList();
         item.LockedFields = request.LockedFields
-            .Where(field => !MediaMatchManager.IsIdentityLock(field))
-            .Concat(identityLocks)
+            .Where(field => !IsKeptByTheServer(field))
+            .Concat(locksKeptByTheServer)
             .ToList();
 
         await _repository.UpdateMediaItemAsync(item);
@@ -250,6 +250,9 @@ public class MediaManager : IMediaManager
 
         await _notifier.NotifyMediaItemUpdatedAsync(item.Id);
     }
+
+    private static bool IsKeptByTheServer(string field) =>
+        MediaMatchManager.IsIdentityLock(field) || HomeVideos.HomeVideoVersionManager.IsKeptApartLock(field);
 
     public async Task UpdateSeasonMetadataAsync(Guid id, UpdateSeasonRequest request)
     {

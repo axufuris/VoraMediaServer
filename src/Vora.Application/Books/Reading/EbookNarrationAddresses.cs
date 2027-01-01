@@ -8,11 +8,17 @@ public static class EbookNarrationAddresses
     public const string TimesType = "application/vnd.vora.narration+json";
     public const string SoundFolder = "narration/";
 
+    private static readonly EbookLink Times = new() { Href = TimesName, Type = TimesType, Rel = "narration" };
+
     public static IReadOnlyList<EbookLink> Links { get; } =
     [
-        new() { Href = TimesName, Type = TimesType, Rel = "narration" },
+        Times,
         new() { Href = SoundFolder + AudiobookStreaming.PlaylistName, Type = AudiobookStreaming.PlaylistContentType, Rel = "narration-audio" }
     ];
+
+    public static EbookManifest WithoutNarration(this EbookManifest manifest) => manifest with { Links = manifest.Links.Except(Links).ToList() };
+
+    public static EbookManifest ReadByAnAudiobook(this EbookManifest manifest) => manifest with { Links = [.. manifest.Links.Except(Links), Times] };
 
     public static (double Speed, string FileName)? Parse(string path)
     {

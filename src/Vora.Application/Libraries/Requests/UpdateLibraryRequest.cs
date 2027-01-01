@@ -30,4 +30,6 @@ public class UpdateLibraryRequest
     public string? ArtworkProviderId { get; set; }
     public int? LocalMetadataMode { get; set; }
     public bool? PreferLocalArtwork { get; set; }
+    public bool? EnableReadAlong { get; set; }
+    public bool? SaveReadAlongBesideBooks { get; set; }
 }

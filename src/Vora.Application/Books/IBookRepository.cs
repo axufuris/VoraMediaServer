@@ -37,6 +37,7 @@ public interface IReadingStateRepository
     void Add(UserReadingState state);
     void Add(ReadingHistoryEntry entry);
     void Discard();
+    Task<int> CountReadersSinceAsync(DateTime sinceUtc, CancellationToken cancellationToken = default);
     Task<bool> TrySaveAsync(CancellationToken cancellationToken = default);
     Task<int> RemoveHistoryAsync(Guid profileId, IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
     Task<List<BookmarkVM>> GetBookmarksAsync(Guid profileId, Guid bookId, CancellationToken cancellationToken = default);

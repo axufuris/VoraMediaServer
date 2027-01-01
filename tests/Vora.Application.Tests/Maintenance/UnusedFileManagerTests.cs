@@ -26,6 +26,7 @@ public sealed class UnusedFileManagerTests : IDisposable
     private readonly List<string> _originalPosterUrls = new();
     private readonly List<string> _recordings = new();
     private readonly List<string> _ebooks = new();
+    private readonly HashSet<string> _readAlong = new();
 
     private string Artwork => Path.Combine(_root, "custom_artwork");
     private string Users => Path.Combine(_root, "users");
@@ -38,6 +39,7 @@ public sealed class UnusedFileManagerTests : IDisposable
     private string Transcode => Path.Combine(_root, "transcode");
     private string SubtitleCache => Path.Combine(Transcode, "subcache");
     private string Converted => Path.Combine(_root, "bookcache", "converted");
+    private string ReadAlong => Path.Combine(_root, "readalong");
     private string Recordings => Path.Combine(_root, "dvr");
 
     public UnusedFileManagerTests()
@@ -52,7 +54,8 @@ public sealed class UnusedFileManagerTests : IDisposable
             Plugins = Plugins,
             AudioFingerprints = Fingerprints,
             IptvDvr = Recordings,
-            ConvertedBooks = Converted
+            ConvertedBooks = Converted,
+            ReadAlong = ReadAlong
         };
 
         var settings = Substitute.For<ISystemSettingsRepository>();
@@ -72,6 +75,7 @@ public sealed class UnusedFileManagerTests : IDisposable
         _references.GetOriginalPosterUrlsAsync(Arg.Any<CancellationToken>()).Returns(_originalPosterUrls);
         _references.GetRecordingFilePathsAsync(Arg.Any<CancellationToken>()).Returns(_recordings);
         _references.GetEbookFilePathsAsync(Arg.Any<CancellationToken>()).Returns(_ebooks);
+        _references.GetReadAlongFingerprintsAsync(Arg.Any<CancellationToken>()).Returns(_readAlong);
 
         var folders = new AppStorageFolderResolver(settings, thumbnails, subtitleCache, backups, Options.Create(paths), NullLogger<AppStorageFolderResolver>.Instance);
         _manager = new UnusedFileManager(_references, folders, _artworkCache, NullLogger<UnusedFileManager>.Instance);
@@ -118,6 +122,19 @@ public sealed class UnusedFileManagerTests : IDisposable
         File.Exists(strange).Should().BeTrue();
         File.Exists(orphan).Should().BeFalse();
         File.Exists(cutShort).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Timings_of_books_that_left_the_library_are_removed()
+    {
+        _readAlong.UnionWith(["book1", "audio1"]);
+        string[] kept = ["book1-audio1.map.json.gz", "audio1.base.en.0.words.json.gz", "notes.json.gz"];
+        string[] gone = ["book1-audio2.map.json.gz", "book2-audio1.map.json.gz", "audio2.base.en.0.words.json.gz", "half.tmp"];
+        foreach (var name in kept.Concat(gone)) Old(Path.Combine(ReadAlong, name));
+
+        await _manager.RemoveAsync(TestContext.Current.CancellationToken);
+
+        Directory.GetFiles(ReadAlong).Select(Path.GetFileName).Should().BeEquivalentTo(kept);
     }
 
     [Fact]

@@ -23,6 +23,9 @@ public sealed class ReadAlongStore : IReadAlongStore
     public static string MapPath(string folder, string bookFingerprint, string audioFingerprint) =>
         Path.Combine(folder, $"{bookFingerprint}-{audioFingerprint}.map.json.gz");
 
+    public static IReadOnlyList<string> FingerprintsIn(string fileName) =>
+        fileName.EndsWith(".map.json.gz", StringComparison.Ordinal) || fileName.EndsWith(".words.json.gz", StringComparison.Ordinal) ? fileName.Split('.')[0].Split('-') : [];
+
     public ReadAlongMap? Find(string bookPath, string bookFingerprint, string audioFingerprint, string folder)
     {
         bool Fits(ReadAlongMap? map) =>

@@ -83,6 +83,7 @@ public class BookEditionVM
     public bool IsAbridged { get; set; }
     public double Progress { get; set; }
     public DateTime? LastListenedAt { get; set; }
+    public BookReadAlongVM? ReadAlong { get; set; }
 }
 
 public class BookSeriesVM
@@ -207,4 +208,59 @@ public enum BookStreamKind
 {
     File,
     Hls
+}
+
+public class BookReadAlongVM
+{
+    public ReadAlongStatus Status { get; set; }
+    public double? Progress { get; set; }
+    public double? Coverage { get; set; }
+    public bool MayBeAnotherEdition { get; set; }
+    public bool CanBeMade { get; set; }
+    public bool IsOffForLibrary { get; set; }
+    public string? Error { get; set; }
+}
+
+public class ReadAlongOverviewVM
+{
+    public bool IsOn { get; set; }
+    public bool CanListen { get; set; }
+    public string Model { get; set; } = string.Empty;
+    public string ModelsFolder { get; set; } = string.Empty;
+    public List<SpeechModelVM> Models { get; set; } = [];
+    public int Books { get; set; }
+    public int Ready { get; set; }
+    public int Waiting { get; set; }
+    public int Failed { get; set; }
+    public List<ReadAlongProblemVM> Problems { get; set; } = [];
+}
+
+public class SpeechModelVM
+{
+    public string Id { get; set; } = string.Empty;
+    public string FileName { get; set; } = string.Empty;
+    public long SizeBytes { get; set; }
+    public string Sha256 { get; set; } = string.Empty;
+    public string Address { get; set; } = string.Empty;
+    public bool IsDownloaded { get; set; }
+}
+
+public class ReadAlongProblemVM
+{
+    public Guid EbookId { get; set; }
+    public Guid AudiobookId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? Narrators { get; set; }
+    public ReadAlongStatus Status { get; set; }
+    public double? Coverage { get; set; }
+    public string? Error { get; set; }
+}
+
+public class BookPlaceVM
+{
+    public double PositionSeconds { get; set; }
+    public string? Locator { get; set; }
+    public double Progress { get; set; }
+    public bool IsExact { get; set; }
+    public DateTime? ReadAt { get; set; }
 }

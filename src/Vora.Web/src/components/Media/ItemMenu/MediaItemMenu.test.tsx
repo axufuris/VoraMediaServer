@@ -33,6 +33,8 @@ const admin = {
     deleteMediaItem: vi.fn<(id: string, serverId?: string) => Promise<void>>(),
     clearMatch: vi.fn<(id: string, serverId?: string) => Promise<void>>(),
     removeMetadata: vi.fn<(id: string, serverId?: string) => Promise<void>>(),
+    splitVersions: vi.fn<(id: string, serverId?: string) => Promise<void>>(),
+    combineVersions: vi.fn<(id: string, serverId?: string) => Promise<{ mediaItemId: string }>>(),
 };
 
 vi.mock('../../../api/Media/mediaService', () => ({
@@ -60,6 +62,8 @@ vi.mock('../../../api/Media/libraryAdminService', () => ({
         deleteMediaItem: (id: string, serverId?: string) => admin.deleteMediaItem(id, serverId),
         clearMatch: (id: string, serverId?: string) => admin.clearMatch(id, serverId),
         removeMetadata: (id: string, serverId?: string) => admin.removeMetadata(id, serverId),
+        splitVersions: (id: string, serverId?: string) => admin.splitVersions(id, serverId),
+        combineVersions: (id: string, serverId?: string) => admin.combineVersions(id, serverId),
     },
 }));
 
@@ -670,6 +674,59 @@ describe('the menu on the title page', () => {
 
         expect(screen.getAllByRole('menuitem').map(item => item.textContent)).toEqual(['Media info', 'Add to playlist']);
         expect(watchlist.check).not.toHaveBeenCalled();
+    });
+});
+
+describe('the versions of a home video', () => {
+    beforeAll(() => vi.stubGlobal('PointerEvent', TestPointerEvent));
+    afterAll(() => vi.unstubAllGlobals());
+
+    beforeEach(() => {
+        localStorage.setItem(StorageKeys.isServerAdmin, 'true');
+        admin.getThumbnailsLock.mockResolvedValue({ locked: false });
+        watchlist.check.mockResolvedValue(false);
+    });
+
+    afterEach(() => {
+        cleanup();
+        vi.clearAllMocks();
+        localStorage.clear();
+    });
+
+    const twoFiles = [{ id: 'part-1' }, { id: 'part-2' }] as MediaItem['mediaParts'];
+
+    it('can be split by an admin after a confirmation', async () => {
+        admin.splitVersions.mockResolvedValue();
+        await openMenuFor(title({ isHomeVideo: true, mediaParts: twoFiles }));
+        openManage();
+
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Split into separate videos…' }));
+        expect(admin.splitVersions).not.toHaveBeenCalled();
+        fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Split' }));
+
+        await waitFor(() => expect(admin.splitVersions).toHaveBeenCalledWith('movie-1', 'srv1'));
+    });
+
+    it('can be combined again once split', async () => {
+        admin.combineVersions.mockResolvedValue({ mediaItemId: 'movie-1' });
+        await openMenuFor(title({ isHomeVideo: true, lockedFields: ['Versions'] }));
+        openManage();
+
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Combine versions again…' }));
+        fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Combine' }));
+
+        await waitFor(() => expect(admin.combineVersions).toHaveBeenCalledWith('movie-1', 'srv1'));
+    });
+
+    it.each([
+        ['a film with two versions', title({ mediaParts: twoFiles })],
+        ['a home video with one file', title({ isHomeVideo: true })],
+    ])('is not offered for %s', async (_, media) => {
+        await openMenuFor(media);
+        openManage();
+
+        expect(screen.queryByRole('menuitem', { name: 'Split into separate videos…' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('menuitem', { name: 'Combine versions again…' })).not.toBeInTheDocument();
     });
 });
 

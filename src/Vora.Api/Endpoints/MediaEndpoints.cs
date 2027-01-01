@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
 using Vora.Application.Media;
+using Vora.Application.Media.HomeVideos;
 using Vora.Application.Media.Related;
 using Vora.Application.Media.Requests;
 using Vora.Application.Media.ViewModels;
@@ -63,6 +64,17 @@ public static class MediaEndpoints
 
         adminGroup.MapPost("/{id:guid}/scan", QueueScanAsync)
             .Produces(StatusCodes.Status202Accepted);
+
+        adminGroup.MapPost("/{id:guid}/versions/split", SplitVersionsAsync)
+            .WithName("SplitHomeVideoVersions")
+            .Produces(StatusCodes.Status202Accepted)
+            .Produces(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status404NotFound);
+
+        adminGroup.MapDelete("/{id:guid}/versions/split", CombineVersionsAsync)
+            .WithName("CombineHomeVideoVersions")
+            .Produces<CombinedVersionsVM>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
 
         adminGroup.MapPost("/{id:guid}/metadata", QueueRefreshMetadataAsync)
             .Produces(StatusCodes.Status202Accepted);
@@ -290,6 +302,15 @@ public static class MediaEndpoints
         await matchManager.RemoveMetadataAsync(id);
         return Results.Accepted();
     }
+
+    private static async Task<IResult> SplitVersionsAsync(Guid id, IHomeVideoVersionManager versions)
+    {
+        await versions.SplitAsync(id);
+        return Results.Accepted();
+    }
+
+    private static async Task<IResult> CombineVersionsAsync(Guid id, IHomeVideoVersionManager versions, CancellationToken cancellationToken) =>
+        Results.Ok(new CombinedVersionsVM { MediaItemId = await versions.CombineAgainAsync(id, cancellationToken) });
 
     private static IResult QueueAnalyzeAsync(Guid id, ITaskQueueManager taskQueue)
     {
