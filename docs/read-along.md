@@ -11,6 +11,7 @@ A book with narration of its own (EPUB media overlays) needs none of this. Its t
 - **Which books:** an e-book and an audiobook of the same `BookWork`. The scan links them by title and author. An admin links or unlinks by hand from a book's menu (`EditionManager`), and a scan never changes that (`BookWorkLinkSource.Manual`). Protected e-books are left out, and abridged audiobooks are only made when an admin asks.
 - **When:** `QueueMissingAsync` runs after every scan of a book library and when a switch is turned on. It queues one *Read-Along Analysis* task for each pair without timings, one at a time (resource key `read-along`).
 - **Giving way:** before each ten-minute part it waits while a stream or Live TV is playing. It doesn't hold back an automatic update, because it goes on where it was after a restart.
+- **On a worker:** with transcode workers on (`Workers__Dispatch`), a part goes to a worker that offers to listen, and the server listens itself when none is free or one fails. See [`distributed-transcoding.md`](distributed-transcoding.md#listening-to-audiobooks).
 - **What is stored:** `ReadAlongAsset` keeps the outcome of a pair (`Ready`, `NoMatch`, `Failed`), the coverage and the fingerprints. Waiting and progress are read from the task queue. A pair is made again when the size of a file changes.
 - **Failures** are tried three times, then left until an admin presses Try again. A model that can't be downloaded doesn't count, and raises an admin notification.
 - **Low matches:** under 25 % it is a `NoMatch` and never offered. Under 80 % it is offered with a warning.
@@ -63,7 +64,7 @@ One book at a time is enough: whisper.cpp uses half the processor, eight threads
 ## How the times are found
 
 1. **Sentences** (`SentenceMarker`, and the `SentenceSplitter` reading documents use): each page is split into sentences, numbered from the top. Note marks, hidden text and contents lists aren't read aloud, so they get none. A sentence longer than 220 characters is split at a pause.
-2. **Words** (`WhisperSpeechReader`): ffmpeg makes a 16 kHz mono file of each part, and whisper.cpp writes down the words with their times. Those come out about 0.15 seconds late, which is taken off. Parts overlap by ten seconds so no word is cut in two.
+2. **Words** (`WhisperSpeechReader`): ffmpeg makes a 16 kHz mono file of each part, and whisper.cpp (`SpeechTool`, here or on a worker) writes down the words with their times. Those come out about 0.15 seconds late, which is taken off. Parts overlap by ten seconds so no word is cut in two.
 3. **Matching** (`WordMatcher`): both sides are reduced to plain words (`SpokenText`: case, accents, apostrophes, short forms and small numbers). Phrases that occur once on both sides tie the two together, in order, and the words between them are then matched one by one, with room for misheard ones.
 4. **Times** (`SentenceTimer`): a sentence gets its first and last matched word. One that was misheard as a whole gets its share of the gap between its neighbours. Text that isn't in the audio, and audio that isn't in the text, such as a publisher's introduction, is left out.
 
@@ -75,7 +76,7 @@ One book at a time is enough: whisper.cpp uses half the processor, eight threads
 
 ## whisper.cpp and its models
 
-- The program is pinned by version and SHA-256 in `src/Vora.Api/Dockerfile` (amd64 and arm64) and `installer/windows/dependencies.json`. It runs on the processor only. **Raise both together.**
+- The program is pinned by version and SHA-256 in `src/Vora.Api/Dockerfile` (the `speech` stage both images start from, amd64 and arm64) and `installer/windows/dependencies.json`. It runs on the processor only. **Raise both together.**
 - Models aren't shipped. `SpeechModelStore` downloads the chosen one the first time it is needed, goes on after a broken download and checks the SHA-256. All are multilingual.
 
 | Id | Download | Speed |

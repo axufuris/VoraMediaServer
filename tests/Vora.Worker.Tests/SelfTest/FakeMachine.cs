@@ -26,6 +26,10 @@ internal sealed class FakeMachine : IMachine
         get { lock (_probesRun) return _probesRun.ToList(); }
     }
 
+    public bool HasSpeechTool { get; set; }
+
+    public Task<bool> SpeechToolRunsAsync(CancellationToken cancellationToken) => Task.FromResult(HasSpeechTool);
+
     public HostFacts DetectHost() => new(JellyfinFfmpeg: true, Wsl2: false, NvidiaVulkanIcd: false);
 
     public IReadOnlyList<GpuDevice> DiscoverGpus() => Gpus;
