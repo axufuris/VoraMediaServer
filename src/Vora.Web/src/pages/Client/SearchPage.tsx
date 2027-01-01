@@ -11,6 +11,7 @@ import PageHeader from '../../components/Client/Primitives/PageHeader';
 import EmptyState from '../../components/Client/Primitives/EmptyState';
 import { formatDate, parseServerDate, yearOf } from '../../utils/serverTime';
 import BookSearchResult from '../../components/Books/BookSearchResult';
+import ComicSearchResult from '../../components/Comics/ComicSearchResult';
 import { bookPersonPath } from '../../utils/bookSearchLabels';
 import LiveTvSearchList from '../../components/Search/LiveTvSearchList';
 import { useLiveTvSearchActions } from '../../components/Search/useLiveTvSearchActions';
@@ -129,7 +130,7 @@ export default function SearchPage() {
         searchService.searchAllServers(query).then(setResults).catch(error => console.error('Could not search again', error));
     };
 
-    const hasResults = results.books.length > 0 || results.audiobooks.length > 0 || results.bookPeople.length > 0 || results.movies.length > 0 || results.tvShows.length > 0 || results.actors.length > 0 || results.collections.length > 0 || (results.music?.length ?? 0) > 0 || results.liveTv.length > 0 || discoveryResults.length > 0;
+    const hasResults = results.books.length > 0 || results.audiobooks.length > 0 || results.comics.length > 0 || results.bookPeople.length > 0 || results.movies.length > 0 || results.tvShows.length > 0 || results.actors.length > 0 || results.collections.length > 0 || (results.music?.length ?? 0) > 0 || results.liveTv.length > 0 || discoveryResults.length > 0;
 
     return (
         <div className="min-h-full pb-16">
@@ -204,6 +205,14 @@ export default function SearchPage() {
                         ))}
                     </MediaGrid>
                 ))}
+
+                {results.comics.length > 0 && (
+                    <MediaGrid title="Comics">
+                        {results.comics.map(comic => (
+                            <ComicSearchResult key={`${comic.serverId}-${comic.id}`} comic={comic} showServer={showServerLabels} onChanged={refresh} />
+                        ))}
+                    </MediaGrid>
+                )}
 
                 {results.collections.length > 0 && (
                     <MediaGrid title="Collections">

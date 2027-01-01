@@ -48,6 +48,21 @@ export interface BookPersonSearchResult {
     titles: number;
 }
 
+export interface ComicSearchResult {
+    id: string;
+    kind: 'Series' | 'Issue';
+    seriesId: string;
+    title: string;
+    storyTitle?: string | null;
+    coverUrl?: string | null;
+    year?: number | null;
+    publisher?: string | null;
+    issues: number;
+    unread: number;
+    progress: number;
+    isFinished: boolean;
+}
+
 export interface LiveTvSearchResult {
     channel: IptvChannelVM;
     program?: IptvProgramDto | null;
@@ -67,6 +82,7 @@ export interface GlobalSearchResponse {
     liveTv?: LiveTvSearchResult[];
     books?: BookListItem[];
     audiobooks?: BookListItem[];
+    comics?: ComicSearchResult[];
     bookPeople?: BookPersonSearchResult[];
 }
 
@@ -80,6 +96,7 @@ export type TaggedActorSearchResult = ActorSearchResult & ServerOrigin;
 export type TaggedCollectionSearchResult = CollectionSearchResult & ServerOrigin;
 export type TaggedMusicSearchResult = MusicSearchResult & ServerOrigin;
 export type TaggedBookSearchResult = BookListItem & ServerOrigin;
+export type TaggedComicSearchResult = ComicSearchResult & ServerOrigin;
 export type TaggedBookPersonSearchResult = BookPersonSearchResult & ServerOrigin;
 export type TaggedLiveTvSearchResult = LiveTvSearchResult & ServerOrigin;
 
@@ -93,6 +110,7 @@ export interface AggregatedGlobalSearchResponse {
     liveTv: TaggedLiveTvSearchResult[];
     books: TaggedBookSearchResult[];
     audiobooks: TaggedBookSearchResult[];
+    comics: TaggedComicSearchResult[];
     bookPeople: TaggedBookPersonSearchResult[];
     failedServerIds: string[];
     serverCount: number;
@@ -112,7 +130,7 @@ export const searchService = {
     searchAllServers: async (query: string): Promise<AggregatedGlobalSearchResponse> => {
         const servers = serverVault.getServers();
         if (servers.length === 0) {
-            return { query, movies: [], tvShows: [], actors: [], collections: [], music: [], liveTv: [], books: [], audiobooks: [], bookPeople: [], failedServerIds: [], serverCount: 0 };
+            return { query, movies: [], tvShows: [], actors: [], collections: [], music: [], liveTv: [], books: [], audiobooks: [], comics: [], bookPeople: [], failedServerIds: [], serverCount: 0 };
         }
 
         const probes = await Promise.allSettled(
@@ -127,6 +145,7 @@ export const searchService = {
         const liveTv: TaggedLiveTvSearchResult[] = [];
         const books: TaggedBookSearchResult[] = [];
         const audiobooks: TaggedBookSearchResult[] = [];
+        const comics: TaggedComicSearchResult[] = [];
         const bookPeople: TaggedBookPersonSearchResult[] = [];
         const failedServerIds: string[] = [];
 
@@ -181,6 +200,7 @@ export const searchService = {
             }
             books.push(...(data.books ?? []).map(book => ({ ...book, ...origin })));
             audiobooks.push(...(data.audiobooks ?? []).map(book => ({ ...book, ...origin })));
+            comics.push(...(data.comics ?? []).map(comic => ({ ...comic, ...origin })));
             bookPeople.push(...(data.bookPeople ?? []).map(person => ({ ...person, ...origin })));
             for (const r of data.liveTv ?? []) {
                 const tagged = { ...r, ...origin };
@@ -191,6 +211,6 @@ export const searchService = {
             }
         }
 
-        return { query, movies, tvShows, actors, collections, music, liveTv, books, audiobooks, bookPeople, failedServerIds, serverCount: servers.length };
+        return { query, movies, tvShows, actors, collections, music, liveTv, books, audiobooks, comics, bookPeople, failedServerIds, serverCount: servers.length };
     }
 };

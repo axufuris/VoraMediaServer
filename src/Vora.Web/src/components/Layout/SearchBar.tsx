@@ -110,7 +110,7 @@ export default function SearchBar() {
     };
 
     const totalLocalResults = localResults ?
-        localResults.movies.length + localResults.tvShows.length + localResults.actors.length + localResults.collections.length + (localResults.music?.length ?? 0) + localResults.liveTv.length + localResults.books.length + localResults.audiobooks.length + localResults.bookPeople.length
+        localResults.movies.length + localResults.tvShows.length + localResults.actors.length + localResults.collections.length + (localResults.music?.length ?? 0) + localResults.liveTv.length + localResults.books.length + localResults.audiobooks.length + localResults.comics.length + localResults.bookPeople.length
         : 0;
 
     const showServerLabels = (localResults?.serverCount ?? 0) > 1;
@@ -220,6 +220,15 @@ export default function SearchBar() {
                                         imageUrl={book.coverUrl}
                                         isSquare={!isEbook(book)}
                                         onClick={() => handleItemClick(`/server/${book.serverId}/book/${book.id}`)}
+                                    />
+                                ))}
+                                {localResults?.comics.slice(0, 3).map(comic => (
+                                    <DropdownItem
+                                        key={`comic-${comic.serverId}-${comic.id}`}
+                                        title={comic.title}
+                                        subtitle={appendServer(comic.kind === 'Series' ? 'Comic series' : 'Comic', comic.serverName)}
+                                        imageUrl={comic.coverUrl}
+                                        onClick={() => handleItemClick(`/server/${comic.serverId}/${comic.kind === 'Series' ? 'comic-series' : 'comic'}/${comic.id}`)}
                                     />
                                 ))}
                                 {localResults?.collections.slice(0, 3).map(c => (

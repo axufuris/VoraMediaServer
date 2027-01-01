@@ -44,6 +44,7 @@ const local = (titles: string[]): AggregatedGlobalSearchResponse => ({
     liveTv: [],
     books: [],
     audiobooks: [],
+    comics: [],
     bookPeople: [],
     failedServerIds: [],
     serverCount: 1,
@@ -201,6 +202,7 @@ describe('SearchPage book results', () => {
             actors: [{ id: 'x1', name: 'Sal Actor', serverId: 's1', serverName: 'Home' }],
             books: [book({ id: 'e1', title: 'Salt Road', seriesName: 'Tideline', seriesPosition: 1 })],
             audiobooks: [book({ id: 'a1', title: 'Salt Road Home', format: 'Audiobook' })],
+            comics: [{ id: 'c1', kind: 'Series', seriesId: 'c1', title: 'Salt Harbor', year: 2016, issues: 12, unread: 3, progress: 0, isFinished: false, serverId: 's1', serverName: 'Home' }],
             bookPeople: [{ id: 'p1', name: 'Ada Example', roles: ['Author'], libraryId: 'l1', libraryType: 'EBook', titles: 2, serverId: 's1', serverName: 'Home' }],
         });
 
@@ -209,7 +211,8 @@ describe('SearchPage book results', () => {
         expect(await screen.findByText('Salt Road')).toBeInTheDocument();
         expect(screen.getByText('Tideline #1')).toBeInTheDocument();
         expect(screen.getByText('2 hr')).toBeInTheDocument();
+        expect(screen.getByText('2016 · 12 issues')).toBeInTheDocument();
         const headings = screen.getAllByRole('heading').map(heading => heading.textContent);
-        expect(headings.filter(text => ['Movies', 'Books', 'Audiobooks', 'People', 'Authors & Creators'].includes(text ?? ''))).toEqual(['Movies', 'Books', 'Audiobooks', 'People', 'Authors & Creators']);
+        expect(headings.filter(text => ['Movies', 'Books', 'Audiobooks', 'Comics', 'People', 'Authors & Creators'].includes(text ?? ''))).toEqual(['Movies', 'Books', 'Audiobooks', 'Comics', 'People', 'Authors & Creators']);
     });
 });

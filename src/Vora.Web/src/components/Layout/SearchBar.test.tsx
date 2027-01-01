@@ -32,6 +32,7 @@ const library = (...titles: string[]): AggregatedGlobalSearchResponse => ({
     liveTv: [],
     books: [],
     audiobooks: [],
+    comics: [],
     bookPeople: [],
     failedServerIds: [],
     serverCount: 1,
@@ -211,6 +212,7 @@ describe('SearchBar books', () => {
             ...library(),
             books: [book({ id: 'e1', format: 'EBook', title: 'Salt Road' })],
             audiobooks: [book({ id: 'a1', format: 'Audiobook', title: 'Salt Road Home' })],
+            comics: [{ id: 'c1', kind: 'Series', seriesId: 'c1', title: 'Salt Harbor', year: 2016, issues: 12, unread: 3, progress: 0, isFinished: false, serverId: 's1', serverName: 'Home' }],
             bookPeople: [{ id: 'p1', name: 'Ada Salt', roles: ['Author', 'Narrator'], libraryId: 'l1', libraryType: 'EBook', titles: 2, serverId: 'home', serverName: 'Home' }],
         });
         renderBar();
@@ -220,6 +222,7 @@ describe('SearchBar books', () => {
         expect(await screen.findByText('Salt Road', undefined, SETTLE)).toBeInTheDocument();
         expect(screen.getByText('Book • Ada Salt')).toBeInTheDocument();
         expect(screen.getByText('Audiobook • Ada Salt')).toBeInTheDocument();
+        expect(screen.getByText('Comic series')).toBeInTheDocument();
         expect(screen.getByText('Author, Narrator')).toBeInTheDocument();
         expect(screen.getByText('View more results')).toBeInTheDocument();
     });

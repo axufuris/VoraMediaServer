@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bookPersonPath, bookSearchLines } from './bookSearchLabels';
+import { bookPersonPath, bookSearchLines, comicSearchLines } from './bookSearchLabels';
 
 const book = { authors: 'Ada Salt', seriesName: 'Tideline', seriesPosition: 2, lengthSeconds: 7200 };
 
@@ -9,6 +9,13 @@ describe('book search labels', () => {
         expect(bookSearchLines({ ...book, format: 'EBook', seriesPosition: null })).toEqual(['Ada Salt', 'Tideline']);
         expect(bookSearchLines({ ...book, format: 'Audiobook' })).toEqual(['Ada Salt', '2 hr']);
         expect(bookSearchLines({ format: 'EBook', lengthSeconds: 0 })).toEqual([]);
+    });
+
+    it('shows the size of a comic series and the story of an issue', () => {
+        expect(comicSearchLines({ kind: 'Series', year: 2016, issues: 42 })).toEqual(['2016 · 42 issues']);
+        expect(comicSearchLines({ kind: 'Series', issues: 0 })).toEqual([]);
+        expect(comicSearchLines({ kind: 'Issue', storyTitle: 'High Tide', year: 2016, issues: 0 })).toEqual(['High Tide']);
+        expect(comicSearchLines({ kind: 'Issue', year: 2016, issues: 0 })).toEqual(['2016']);
     });
 
     it('opens a person in the library that holds their books', () => {
