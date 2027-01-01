@@ -1,4 +1,6 @@
 import { apiClient } from '../client';
+import type { BookListItem } from '../Books/bookService';
+import type { ComicIssueItem } from '../Comics/comicService';
 import type { PlaylistMediaType, SmartPlaylistSummaryVM } from '../Music/smartPlaylistService';
 import type { PopularitySource } from '../Music/musicService';
 
@@ -48,6 +50,9 @@ export interface PlaylistItemVM {
     durationSeconds?: number;
     globalListeners?: number | null;
     popularitySource?: PopularitySource | null;
+
+    book?: BookListItem | null;
+    comicIssue?: ComicIssueItem | null;
 }
 
 export interface PlaylistDetailsVM extends PlaylistSummaryVM {
@@ -77,7 +82,10 @@ export const playlistService = {
     // The player's queue kept as a music playlist, songs in queue order. Ids
     // the server doesn't know are dropped rather than failing the save.
     createPlaylistFromQueue: async (name: string, mediaIds: string[], serverId?: string): Promise<{ id: string }> => {
-        const response = await apiClient.post<{ id: string }>('/playlists', { name, mediaType: 'Music', mediaItemIds: mediaIds }, { serverId });
+        return await playlistService.createPlaylistWithItems(name, 'Music', mediaIds, serverId);
+    },
+    createPlaylistWithItems: async (name: string, mediaType: PlaylistMediaType, mediaIds: string[], serverId?: string): Promise<{ id: string }> => {
+        const response = await apiClient.post<{ id: string }>('/playlists', { name, mediaType, mediaItemIds: mediaIds }, { serverId });
         return response.data;
     },
     addToPlaylist: async (playlistId: string, mediaId: string, serverId?: string) => {

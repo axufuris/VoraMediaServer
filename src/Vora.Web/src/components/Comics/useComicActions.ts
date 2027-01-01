@@ -3,8 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { comicService, type ComicIssueItem, type ComicSeriesItem } from '../../api/Comics/comicService';
 import { useDialog } from '../../dialogs';
 import { useFavorites } from '../../hooks/useFavorites';
+import { PLAYLIST_PARAM } from '../../hooks/useNextInPlaylist';
 import { issueStarted, readLabel } from '../../utils/comicLabels';
 import { menuAction, menuSeparator, type MenuEntry } from '../Client/Primitives/menuEntries';
+import { useAddToPlaylist } from '../Collections/addToPlaylist';
 
 type MarkedSeries = Pick<ComicSeriesItem, 'id' | 'issues' | 'unread'>;
 type MarkedIssue = Pick<ComicIssueItem, 'id' | 'seriesId' | 'readingOrder' | 'progress' | 'isFinished'>;
@@ -27,10 +29,11 @@ export interface ComicActions {
 
 const ofVersion = (versionId?: string) => versionId ? `?${new URLSearchParams({ version: versionId })}` : '';
 
-export function useComicActions(serverId?: string, onChanged?: () => void): ComicActions {
+export function useComicActions(serverId?: string, onChanged?: () => void, playlistId?: string): ComicActions {
     const navigate = useNavigate();
     const dialog = useDialog();
     const { menuFor: favoriteEntries } = useFavorites(serverId);
+    const addToPlaylist = useAddToPlaylist();
 
     return useMemo<ComicActions>(() => {
         const root = serverId ? `/server/${serverId}` : '';
@@ -50,7 +53,10 @@ export function useComicActions(serverId?: string, onChanged?: () => void): Comi
         }, 'Could not save that');
 
         const actions: ComicActions = {
-            read: (issueId, versionId) => { void navigate(`${root}/read-comic/${issueId}${ofVersion(versionId)}`); },
+            read: (issueId, versionId) => {
+                const query = new URLSearchParams({ ...(versionId && { version: versionId }), ...(playlistId && { [PLAYLIST_PARAM]: playlistId }) }).toString();
+                void navigate(`${root}/read-comic/${issueId}${query && `?${query}`}`);
+            },
             readSeries: async seriesId => {
                 await attempt(async () => {
                     const { upNext } = await comicService.getSeries(seriesId, serverId);
@@ -84,6 +90,7 @@ export function useComicActions(serverId?: string, onChanged?: () => void): Comi
                     : menuAction('finished', 'Mark as read', () => { void actions.markIssue(issue.id, true); }),
                 ...(issue.readingOrder > 0 ? [menuAction('through', 'Mark this and earlier as read', () => { void actions.markSeries(issue.seriesId, true, issue.id); })] : []),
                 ...(issueStarted(issue) || issue.isFinished ? [menuAction('start-over', 'Start over', () => { void actions.startOver(issue.id); })] : []),
+                ...(addToPlaylist ? [menuAction('playlist', 'Add to playlist…', () => addToPlaylist({ id: issue.id, kind: 'comics', serverId }))] : []),
             ],
             issueMenu: issue => [
                 menuAction('read', readLabel(issue), () => actions.read(issue.id)),
@@ -94,5 +101,5 @@ export function useComicActions(serverId?: string, onChanged?: () => void): Comi
             ],
         };
         return actions;
-    }, [dialog, favoriteEntries, navigate, onChanged, serverId]);
+    }, [addToPlaylist, dialog, favoriteEntries, navigate, onChanged, playlistId, serverId]);
 }

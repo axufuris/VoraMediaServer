@@ -6,7 +6,9 @@ import { useDialog } from '../../dialogs';
 import { useFavorites } from '../../hooks/useFavorites';
 import { bookPlayable, type PlayableBook } from '../../utils/playables';
 import { hasStarted, isEbook, startLabel } from '../../utils/bookProgress';
+import { PLAYLIST_PARAM } from '../../hooks/useNextInPlaylist';
 import { menuAction, menuSeparator, type MenuEntry } from '../Client/Primitives/menuEntries';
+import { bookPlaylistKind, useAddToPlaylist } from '../Collections/addToPlaylist';
 
 export interface ActionableBook extends PlayableBook {
     positionSeconds: number;
@@ -33,10 +35,18 @@ export interface BookActions {
     menuFor: (book: ActionableBook, options?: { onBookPage?: boolean }) => MenuEntry[];
 }
 
-export function useBookActions(serverId?: string, onChanged?: () => void): BookActions {
+export interface BookListContext {
+    playlistId: string;
+    onListen: (bookId: string) => void;
+}
+
+export function useBookActions(serverId?: string, onChanged?: () => void, list?: BookListContext): BookActions {
     const navigate = useNavigate();
     const dialog = useDialog();
     const { menuFor: favoriteEntries } = useFavorites(serverId);
+    const addToPlaylist = useAddToPlaylist();
+    const playlistId = list?.playlistId;
+    const onListen = list?.onListen;
     const { currentMedia, isPlaying, playMedia, seek, setMinimized, togglePlayPause } = usePlayer();
 
     const listen = useCallback((book: PlayableBook, atSeconds?: number) => {
@@ -46,17 +56,21 @@ export function useBookActions(serverId?: string, onChanged?: () => void): BookA
             setMinimized(false);
             return;
         }
-        playMedia(bookPlayable(book, serverId, atSeconds));
-    }, [currentMedia, isPlaying, playMedia, seek, serverId, setMinimized, togglePlayPause]);
+        if (onListen && atSeconds === undefined) onListen(book.id);
+        else playMedia(bookPlayable(book, serverId, atSeconds));
+    }, [currentMedia, isPlaying, onListen, playMedia, seek, serverId, setMinimized, togglePlayPause]);
 
     const open = useCallback((bookId: string) => {
         navigate(serverId ? `/server/${serverId}/book/${bookId}` : `/book/${bookId}`);
     }, [navigate, serverId]);
 
     const start = useCallback((book: StartableBook, atSeconds?: number) => {
-        if (isEbook(book)) navigate(serverId ? `/server/${serverId}/read/${book.id}` : `/read/${book.id}`);
+        if (isEbook(book)) {
+            const query = playlistId ? `?${new URLSearchParams({ [PLAYLIST_PARAM]: playlistId })}` : '';
+            navigate(`${serverId ? `/server/${serverId}` : ''}/read/${book.id}${query}`);
+        }
         else listen(book, atSeconds);
-    }, [listen, navigate, serverId]);
+    }, [listen, navigate, playlistId, serverId]);
 
     const attempt = useCallback(async (change: () => Promise<ReadingState | void>) => {
         try {
@@ -104,10 +118,11 @@ export function useBookActions(serverId?: string, onChanged?: () => void): BookA
                         : menuAction('read', 'Mark as read', () => { void actions.markFinished(book.id); }),
                     ...(seriesId && (book.seriesPosition ?? 0) > 1 ? [menuAction('through', 'Mark this and earlier as read', () => markSeries(seriesId, true, { throughBookId: book.id }))] : []),
                     ...(started && !book.isProtected ? [menuAction('start-over', 'Start over', () => { void actions.startOver(book); })] : []),
+                    ...(addToPlaylist ? [menuAction('playlist', 'Add to playlist…', () => addToPlaylist({ id: book.id, kind: bookPlaylistKind(book.format), serverId }))] : []),
                     ...(options?.onBookPage ? [] : favoriteEntries('titles', book.id)),
                 ];
             },
         };
         return actions;
-    }, [attempt, favoriteEntries, listen, open, serverId, start]);
+    }, [addToPlaylist, attempt, favoriteEntries, listen, open, serverId, start]);
 }

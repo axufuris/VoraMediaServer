@@ -4,7 +4,7 @@ import { dictionaryService } from '../../../api/Books/dictionaryService';
 import { bookService, type BookDetails, type ReadingState } from '../../../api/Books/bookService';
 import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
-import BookReader from '../../../components/Reader/BookReader';
+import BookReader, { type NextBook } from '../../../components/Reader/BookReader';
 import { useOwnNarration } from '../../../components/Reader/useOwnNarration';
 import { useReaderNotes } from '../../../components/Reader/useReaderNotes';
 import { useReadingPlace } from '../../../components/Reader/useReadingPlace';
@@ -14,10 +14,15 @@ import { useReadingAlong } from '../../../components/Reader/readingAlong';
 import { useReadAlong, type Narration } from '../../../components/Reader/useReadAlong';
 import { useDialog } from '../../../dialogs';
 import { useFeatureFlags } from '../../../hooks/useFeatureFlags';
+import { PLAYLIST_PARAM, useNextInPlaylist } from '../../../hooks/useNextInPlaylist';
 import { errorDetail } from '../../../utils/apiError';
 
 const RENEWALS_IN_A_ROW = 2;
 const FAILED = "The server couldn't open this book";
+
+interface ReturnState {
+    cameFromVora?: boolean;
+}
 
 interface OpenBook {
     book: BookDetails;
@@ -47,11 +52,12 @@ export default function ReadBookPage() {
 function ReadBook({ bookId, serverId }: { bookId: string; serverId?: string }) {
     const navigate = useNavigate();
     const location = useLocation();
-    const cameFromVora = location.key !== 'default';
+    const cameFromVora = (location.state as ReturnState | null)?.cameFromVora ?? location.key !== 'default';
     const audiobookId = (location.state as { readAlong?: string } | null)?.readAlong;
     const dialog = useDialog();
     const { currentMedia, isPlaying } = usePlayer();
     const listeningTo = useRef(isPlaying && currentMedia?.playbackContextType === 'Audiobook' ? currentMedia.id : undefined);
+    const { playlistId, next } = useNextInPlaylist(bookId, serverId);
     const [open, setOpen] = useState<OpenBook | null>(null);
     const [failure, setFailure] = useState<string | null>(null);
 
@@ -80,9 +86,15 @@ function ReadBook({ bookId, serverId }: { bookId: string; serverId?: string }) {
         else toBook();
     }, [cameFromVora, navigate, toBook]);
 
+    const readNext = (nextId: string) => {
+        const state: ReturnState = { cameFromVora };
+        const query = playlistId ? `?${new URLSearchParams({ [PLAYLIST_PARAM]: playlistId })}` : '';
+        void navigate(`${serverId ? `/server/${serverId}` : ''}/read/${nextId}${query}`, { replace: true, state });
+    };
+
     if (failure) return <EmptyState title="This book can't be opened" description={failure} action={<Button type="button" onClick={toBook}>Go to book</Button>} />;
     if (!open) return <p role="status" className="p-12 text-center text-sm text-[var(--vora-text-muted)]">Opening the book…</p>;
-    return <OpenReader open={open} serverId={serverId} onClose={close} onFailed={setFailure} />;
+    return <OpenReader open={open} serverId={serverId} onClose={close} onFailed={setFailure} next={next ? { title: next.title, onRead: () => readNext(next.id) } : undefined} />;
 }
 
 interface OpenReaderProps {
@@ -90,9 +102,10 @@ interface OpenReaderProps {
     serverId?: string;
     onClose: () => void;
     onFailed: (message: string) => void;
+    next?: NextBook;
 }
 
-function OpenReader({ open, serverId, onClose, onFailed }: OpenReaderProps) {
+function OpenReader({ open, serverId, onClose, onFailed, next }: OpenReaderProps) {
     const { book } = open;
     const dialog = useDialog();
     const [baseUrl, setBaseUrl] = useState(open.baseUrl);
@@ -150,6 +163,7 @@ function OpenReader({ open, serverId, onClose, onFailed }: OpenReaderProps) {
             startReadingAlong={open.startReadingAlong}
             abovePlayer={currentMedia !== null && isMinimized && currentMedia.id !== readingAlong}
             onLookUp={dictionary ? lookUp : undefined}
+            next={next}
         />
     );
 }

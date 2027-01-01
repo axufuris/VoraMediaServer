@@ -71,7 +71,7 @@ public class MusicPlaylistQueueTests
     public async Task A_queue_saved_as_a_playlist_keeps_its_order_and_drops_unknown_songs()
     {
         await using var db = NewContext();
-        var manager = new PlaylistManager(new PlaylistRepository(db), new NoImages());
+        var manager = new PlaylistManager(new PlaylistRepository(db), new NoImages(), NSubstitute.Substitute.For<IReadingTitles>());
 
         var id = await manager.CreatePlaylistWithItemsAsync(_me, "Saturday queue", null, PlaylistMediaType.Music, new[] { _songB.Id, Guid.NewGuid(), _songA.Id });
 

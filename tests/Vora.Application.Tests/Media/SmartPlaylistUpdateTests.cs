@@ -14,7 +14,7 @@ public class SmartPlaylistUpdateTests
 
     public SmartPlaylistUpdateTests()
     {
-        _manager = new SmartPlaylistManager(_repo, Substitute.For<ISmartPlaylistEvaluator>(), Substitute.For<IMusicRepository>());
+        _manager = new SmartPlaylistManager(_repo, Substitute.For<ISmartPlaylistEvaluator>(), Substitute.For<IMusicRepository>(), Substitute.For<Vora.Application.Playlists.IReadingTitles>());
         _existing = new SmartPlaylist
         {
             Id = Guid.NewGuid(),
@@ -35,7 +35,7 @@ public class SmartPlaylistUpdateTests
             Description = description,
             MediaType = PlaylistMediaType.Music,
             Definition = new SmartPlaylistDefinition()
-        });
+        }, PlaylistAccessFilter.Unrestricted);
 
     [Fact]
     public async Task Editing_the_rules_keeps_artwork_the_editor_never_sent()

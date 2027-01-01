@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
 using Vora.Application.Collections;
+using Vora.Domain.Entities.Playlists;
 using Vora.Application.Collections.Requests;
 using Vora.Application.Collections.ViewModels;
 using Vora.Domain.Enums;
@@ -108,8 +109,11 @@ public static class CollectionEndpoints
         return collection != null ? Results.Ok(collection) : Results.NotFound();
     }
 
+    private static IResult NoReadingRules() => Results.BadRequest(new { Error = "A collection can't be filled with books or comics by rules." });
+
     private static async Task<IResult> CreateCollectionAsync([FromBody] CreateCollectionRequest request, ICollectionManager manager)
     {
+        if (request.SmartMediaType?.IsReading() == true) return NoReadingRules();
         var id = await manager.CreateCollectionAsync(request);
         return Results.Created($"/api/collections/{id}", new { Id = id });
     }
@@ -128,6 +132,7 @@ public static class CollectionEndpoints
 
     private static async Task<IResult> UpdateCollectionAsync(Guid id, [FromBody] UpdateCollectionRequest request, ICollectionManager manager)
     {
+        if (request.SmartMediaType?.IsReading() == true) return NoReadingRules();
         await manager.UpdateCollectionAsync(id, request);
         return Results.NoContent();
     }

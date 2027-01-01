@@ -52,7 +52,7 @@ public class PlaylistCoverTests
         return playlist.Id;
     }
 
-    private PlaylistManager Manager(VoraDbContext db) => new(new PlaylistRepository(db), _store);
+    private PlaylistManager Manager(VoraDbContext db) => new(new PlaylistRepository(db), _store, NSubstitute.Substitute.For<IReadingTitles>());
 
     [Fact]
     public async Task The_owner_sets_a_cover_and_every_list_shows_it()

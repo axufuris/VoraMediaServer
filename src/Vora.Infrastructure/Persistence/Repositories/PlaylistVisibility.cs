@@ -1,5 +1,10 @@
 using Vora.Application.Media.SmartPlaylists;
+using Vora.Application.Media;
+using Vora.Domain.Entities.Books;
+using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Media;
+using Vora.Domain.Entities.Playlists;
+using Vora.Domain.Enums;
 using Vora.Infrastructure.Persistence.Extensions;
 
 namespace Vora.Infrastructure.Persistence.Repositories;
@@ -32,6 +37,19 @@ internal static class PlaylistVisibility
             .ApplyMusicAccess(access.Music)
             .Select(t => t.Id);
 
-        return video.Concat(tracks);
+        var visible = video.Concat(tracks);
+        return access.ReadingTypes.Count == 0 ? visible : visible.Concat(ReadingVisibleTo(context, access).Select(m => m.Id));
+    }
+
+    public static IQueryable<MediaItem> ReadingVisibleTo(VoraDbContext context, PlaylistAccessFilter access)
+    {
+        var books = access.ReadingTypes.Contains(PlaylistMediaType.Books);
+        var audiobooks = access.ReadingTypes.Contains(PlaylistMediaType.Audiobooks);
+        var comics = access.ReadingTypes.Contains(PlaylistMediaType.Comics);
+        return context.MediaItems
+            .Where(MediaAccessRules.Openable(access.Reading))
+            .Where(m => (books && m is Book && ((Book)m).Format == BookFormat.EBook)
+                || (audiobooks && m is Book && ((Book)m).Format == BookFormat.Audiobook)
+                || (comics && m is ComicIssue));
     }
 }

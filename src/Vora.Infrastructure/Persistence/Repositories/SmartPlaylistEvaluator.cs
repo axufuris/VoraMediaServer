@@ -8,7 +8,7 @@ using Vora.Infrastructure.Persistence.Extensions;
 
 namespace Vora.Infrastructure.Persistence.Repositories;
 
-public sealed class SmartPlaylistEvaluator : ISmartPlaylistEvaluator
+public sealed partial class SmartPlaylistEvaluator : ISmartPlaylistEvaluator
 {
     private readonly VoraDbContext _context;
 
@@ -77,6 +77,7 @@ public sealed class SmartPlaylistEvaluator : ISmartPlaylistEvaluator
             PlaylistMediaType.Music => BuildMusicRowQuery(definition, profileId, access).CountAsync(),
             PlaylistMediaType.Movies => BuildMovieRowQuery(definition, profileId, access).CountAsync(),
             PlaylistMediaType.Shows => BuildEpisodeRowQuery(definition, profileId, access).CountAsync(),
+            _ when mediaType.IsReading() => BuildReadingRowQuery(definition, mediaType, profileId, access).CountAsync(),
             _ => Task.FromResult(0)
         };
 
@@ -101,6 +102,14 @@ public sealed class SmartPlaylistEvaluator : ISmartPlaylistEvaluator
             {
                 var q = BuildEpisodeRowQuery(definition, profileId, access);
                 var ordered = ApplyVideoSort(q, definition.SortBy, definition.SortDirection);
+                return ordered.Take(limit).Select(r => r.ItemId);
+            }
+            case PlaylistMediaType.Books:
+            case PlaylistMediaType.Audiobooks:
+            case PlaylistMediaType.Comics:
+            {
+                var q = BuildReadingRowQuery(definition, mediaType, profileId, access);
+                var ordered = ApplyReadingSort(q, definition.SortBy, definition.SortDirection);
                 return ordered.Take(limit).Select(r => r.ItemId);
             }
             default:
