@@ -3,9 +3,12 @@ import { contentsOf, currentEntry, pagesLeftInChapter, placeAtProgress, spokenAt
 import type { ReaderEngine, ReaderEngineFactory } from './ReaderEngine';
 import type { Arrival, NarratedChapter, ReaderLook, ReaderMark, ReaderSelection, ReaderTap, ReadingBook, ReadingLocator, SpokenPart } from './readingTypes';
 import { withoutFragment } from './readingTypes';
+import { TOO_LONG, within } from './within';
 
 export const READER_FORMAT = 1;
 const SAVE_EVERY_MS = 5000;
+const FIRST_TRY_MS = 10000;
+const LAST_TRY_MS = 30000;
 const READ_ALONG = 'read-along';
 const EDGE = 0.25;
 
@@ -74,11 +77,13 @@ async function readNarration(address: string): Promise<SpokenPart[]> {
 
 export async function loadReadingBook(baseUrl: string): Promise<ReadingBook> {
     const base = new URL(baseUrl, window.location.href).href;
-    const [manifest, positions, spoken] = await Promise.all([
+    const loaded = await within(Promise.all([
         read<ReadingBook['manifest']>(`${base}manifest.json`),
         read<{ positions: ReadingLocator[] }>(`${base}positions.json`),
         readNarration(`${base}narration.json`),
-    ]);
+    ]), LAST_TRY_MS);
+    if (loaded === TOO_LONG) throw new Error('The book took too long to load');
+    const [manifest, positions, spoken] = loaded;
     return { base, manifest, positions: positions.positions, spoken };
 }
 
@@ -86,7 +91,8 @@ export class ReaderCore {
     readonly contents: ContentsEntry[];
     private readonly book: ReadingBook;
     private readonly events: ReaderCoreEvents;
-    private readonly engine: ReaderEngine;
+    private readonly startEngine: () => ReaderEngine;
+    private engine: ReaderEngine;
     private readonly startPlace: ReadingLocator | undefined;
     private look: ReaderLook;
     private unsaved: { place: ReadingLocator; progress: number } | undefined;
@@ -97,6 +103,7 @@ export class ReaderCore {
     private speaking = -1;
     private following = true;
     private turningToSpoken = false;
+    private opening = false;
     private closed = false;
 
     constructor({ container, book, look, place, events, createEngine }: ReaderCoreOptions) {
@@ -105,15 +112,16 @@ export class ReaderCore {
         this.events = events;
         this.startPlace = place;
         this.contents = contentsOf(book);
-        this.engine = createEngine(container, book, look, {
+        this.startEngine = () => createEngine(container, book, this.look, {
             moved: (locator, atEnd) => this.moved(locator, atEnd),
             tapped: tap => this.tapped(tap),
             selected: selection => events.selected?.(selection),
             linkOpened: address => events.linkOpened?.(address),
-            chapterFailed: failed => events.chapterFailed?.(failed),
+            chapterFailed: failed => { if (!this.opening) events.chapterFailed?.(failed); },
             keyPressed: event => events.keyPressed?.(event),
             pointerMoved: () => events.pointerMoved?.(),
         });
+        this.engine = this.startEngine();
     }
 
     get rightToLeft(): boolean {
@@ -121,7 +129,9 @@ export class ReaderCore {
     }
 
     async open(): Promise<ReaderOpened> {
-        const arrival = await this.engine.open(this.startPlace);
+        this.opening = true;
+        const arrival = await this.arriveInTime();
+        this.opening = false;
         return {
             title: this.book.manifest.metadata.title,
             contents: this.contents,
@@ -253,6 +263,20 @@ export class ReaderCore {
         await this.engine.close();
     }
 
+    private async arriveInTime(): Promise<Arrival> {
+        let arrival = await within(this.engine.open(this.startPlace), FIRST_TRY_MS);
+        if (arrival === TOO_LONG && !this.closed) {
+            console.warn('The book took too long to open, so it is being opened again');
+            await this.engine.close();
+            if (!this.closed) {
+                this.engine = this.startEngine();
+                arrival = await within(this.engine.open(this.startPlace), LAST_TRY_MS);
+            }
+        }
+        if (arrival === TOO_LONG) throw new Error('The book took too long to open');
+        return arrival;
+    }
+
     private async turn(direction: 'next' | 'previous'): Promise<boolean> {
         this.leaveSpoken();
         return this.engine[direction]();
@@ -307,7 +331,7 @@ export class ReaderCore {
     }
 
     private moved(place: ReadingLocator, atEnd: boolean): void {
-        if (this.closed) return;
+        if (this.closed || this.opening) return;
         const chapter = this.chapterOf(place);
         const progress = atEnd ? 1 : place.locations.totalProgression ?? 0;
         const entry = currentEntry(this.contents, chapter);

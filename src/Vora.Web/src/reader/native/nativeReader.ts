@@ -117,7 +117,11 @@ async function open({ baseUrl, look: wanted, place }: NativeOpen): Promise<void>
         },
     });
     core = reader;
-    tell({ type: 'opened', ...await reader.open() });
+    try {
+        tell({ type: 'opened', ...await reader.open() });
+    } catch (error) {
+        if (turn === opening) throw error;
+    }
 }
 
 async function search(reader: ReaderCore, words: string): Promise<void> {
