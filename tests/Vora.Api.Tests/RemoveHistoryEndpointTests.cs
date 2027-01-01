@@ -17,6 +17,7 @@ public class RemoveHistoryEndpointTests : IClassFixture<VoraApiTestFactory>
     private readonly VoraApiTestFactory _factory;
     private readonly IStreamManager _streams = Substitute.For<IStreamManager>();
     private readonly IMusicManager _music = Substitute.For<IMusicManager>();
+    private readonly IUserManager _users = Substitute.For<IUserManager>();
     private readonly Guid _account = Guid.NewGuid();
     private readonly Guid _profile = Guid.NewGuid();
     private readonly Guid _entry = Guid.NewGuid();
@@ -27,11 +28,15 @@ public class RemoveHistoryEndpointTests : IClassFixture<VoraApiTestFactory>
         _streams.RemoveHistoryAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<HistoryOwner?>())
             .Returns(new RemovedHistoryVM { Removed = 1 });
         _music.RemovePlaysAsync(Arg.Any<IReadOnlyCollection<Guid>>()).Returns(1);
+        _users.GetUserPlayHistoryAsync(default, default, default, default, default!, default!).ReturnsForAnyArgs((new List<UserProfileHistoryDto>(), 0));
     }
+
+    // The same stand-ins for every test: the shared server registers only those of the test that starts it.
+    private HttpClient CreateClient() => _factory.SharedServer(stubs => stubs.Replace(_streams).Replace(_music).Replace(_users)).CreateClient();
 
     private async Task<HttpResponseMessage> PostAsync(string path, bool isAdmin, params Guid[] ids)
     {
-        var client = _factory.SharedServer(stubs => stubs.Replace(_streams).Replace(_music)).CreateClient();
+        var client = CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
             "Bearer", JwtTestHelpers.IssueProfileToken(_account, _profile, isAdmin: isAdmin));
         return await client.PostAsJsonAsync(path, new { ids }, TestContext.Current.CancellationToken);
@@ -83,9 +88,7 @@ public class RemoveHistoryEndpointTests : IClassFixture<VoraApiTestFactory>
     [MemberData(nameof(Limits))]
     public async Task A_childs_profile_cannot_remove_plays_and_is_told_so(string limit, bool allowed)
     {
-        var users = Substitute.For<IUserManager>();
-        users.GetUserPlayHistoryAsync(default, default, default, default, default!, default!).ReturnsForAnyArgs((new List<UserProfileHistoryDto>(), 0));
-        var client = _factory.SharedServer(stubs => stubs.Replace(_streams).Replace(users)).CreateClient();
+        var client = CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", JwtTestHelpers.IssueProfileToken(
             _account,
             _profile,
