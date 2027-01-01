@@ -202,6 +202,9 @@ public class ServerSetting
     public bool EnablePodcasts { get; set; } = true;
     public bool EnableReaderApps { get; set; }
 
+    public bool EnableReadAlong { get; set; }
+    public string? ReadAlongModel { get; set; }
+
     public string? DvrStoragePath { get; set; }
     public long DvrMaxStorageGb { get; set; }
     public int DvrStorageWarningPercent { get; set; } = 90;

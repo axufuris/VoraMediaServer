@@ -18,6 +18,7 @@ public class WatchlistRequest
     public string Type { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string? Author { get; set; }
+    public int? Year { get; set; }
     public string? PosterUrl { get; set; }
     public DateOnly? ExpectedReleaseDate { get; set; }
     public DateOnly? ReleaseDate { get; set; }
@@ -59,8 +60,8 @@ public class WatchlistManager(
     {
         viewer ??= MediaViewer.Everyone;
         var saved = await repository.GetWatchlistAsync(profileId);
-        var books = await reading.DescribeAsync(saved.Where(i => RequestTypes.IsBook(i.Type)).ToList(), viewer);
-        var titles = await DescribeAsync(saved.Where(i => !RequestTypes.IsBook(i.Type)).ToList(), viewer);
+        var books = await reading.DescribeAsync(saved.Where(i => RequestTypes.IsReading(i.Type)).ToList(), viewer);
+        var titles = await DescribeAsync(saved.Where(i => !RequestTypes.IsReading(i.Type)).ToList(), viewer);
         return books.Count == 0 ? titles : titles.Concat(books).OrderByDescending(i => i.AddedAt).ToList();
     }
 
@@ -204,8 +205,8 @@ public class WatchlistManager(
 
     public async Task<bool> ToggleAsync(Guid profileId, WatchlistRequest request)
     {
-        if (request.MediaItemId is Guid bookId && await reading.GetBookAsync(bookId) is { } book) return await reading.ToggleAsync(profileId, book);
-        if (request.MediaItemId is null && RequestTypes.IsBook(request.Type)) return await reading.ToggleAsync(profileId, request);
+        if (request.MediaItemId is Guid itemId && await reading.GetTitleAsync(itemId) is { } title) return await reading.ToggleAsync(profileId, title);
+        if (request.MediaItemId is null && RequestTypes.IsReading(request.Type)) return await reading.ToggleAsync(profileId, request);
 
         bool added;
         try
@@ -300,7 +301,7 @@ public class WatchlistManager(
 
     public async Task<bool> IsInWatchlistAsync(Guid profileId, string? externalId, string? providerId, Guid? mediaItemId)
     {
-        if (mediaItemId is Guid bookId && await reading.GetBookAsync(bookId) is { } book) return await reading.HoldsAsync(profileId, book);
+        if (mediaItemId is Guid itemId && await reading.GetTitleAsync(itemId) is { } reads) return await reading.HoldsAsync(profileId, reads);
 
         var title = await ResolveToShowOrMovieAsync(new WatchlistRequest
         {

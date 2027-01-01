@@ -1,4 +1,5 @@
 import { apiClient, sendWhileLeaving } from '../client';
+import type { CatalogCredit } from '../Books/bookService';
 import { serverAddress } from '../../utils/serverAddress';
 
 export type ComicStatus = 'NotStarted' | 'InProgress' | 'Finished';
@@ -103,6 +104,7 @@ export interface ComicSeriesDetails extends ComicSeriesItem {
     people: ComicPerson[];
     topics: ComicTopic[];
     upNext?: ComicUpNext | null;
+    credits?: CatalogCredit[];
 }
 
 export interface ComicVersion {
@@ -134,6 +136,26 @@ export interface ComicIssueDetails extends ComicIssueItem {
     previous?: ComicIssueItem | null;
     next?: ComicIssueItem | null;
     state: ComicReadingState;
+    credits?: CatalogCredit[];
+}
+
+export interface ComicMatch {
+    providerId: string;
+    providerName: string;
+    externalId: string;
+    name: string;
+    startYear?: number | null;
+    publisher?: string | null;
+    seriesType?: string | null;
+    issues?: number | null;
+    coverUrl?: string | null;
+}
+
+export interface ComicMatches {
+    name: string;
+    year?: number | null;
+    matches: ComicMatch[];
+    unavailable: string[];
 }
 
 export interface ComicPage {
@@ -146,6 +168,7 @@ export interface ComicPage {
     largeUrl: string;
     isCredits: boolean;
     panelsUrl?: string | null;
+    textUrl?: string | null;
 }
 
 export interface ComicPanel {
@@ -153,6 +176,12 @@ export interface ComicPanel {
     top: number;
     width: number;
     height: number;
+}
+
+export interface ComicTextRegion extends ComicPanel {
+    kind: 'Speech' | 'Caption' | 'Sound';
+    text: string;
+    panel?: number | null;
 }
 
 export interface ComicPages {
@@ -202,6 +231,7 @@ export interface ComicSeriesQuery {
     publisher?: string;
     search?: string;
     status?: ComicStatus;
+    favorite?: boolean;
     sort?: ComicSeriesSort;
     descending?: boolean;
     skip?: number;
@@ -209,6 +239,8 @@ export interface ComicSeriesQuery {
 }
 
 export interface ComicIssueQuery {
+    libraryId?: string;
+    favorite?: boolean;
     seriesId?: string;
     runId?: string;
     personId?: string;
@@ -252,8 +284,8 @@ export const comicService = {
     getIssue: async (issueId: string, serverId?: string): Promise<ComicIssueDetails> =>
         (await apiClient.get<ComicIssueDetails>(`/comics/issues/${issueId}`, { serverId })).data,
 
-    getPeople: async (libraryId: string, serverId?: string): Promise<ComicPerson[]> =>
-        (await apiClient.get<ComicPerson[]>('/comics/people', { params: { libraryId }, serverId })).data,
+    getPeople: async (libraryId: string, serverId?: string, favorite?: boolean): Promise<ComicPerson[]> =>
+        (await apiClient.get<ComicPerson[]>('/comics/people', { params: { libraryId, favorite }, serverId })).data,
 
     getTopics: async (libraryId: string, kind: ComicTopicKind, serverId?: string): Promise<ComicTopic[]> =>
         (await apiClient.get<ComicTopic[]>('/comics/topics', { params: { libraryId, kind }, serverId })).data,
@@ -294,8 +326,31 @@ export const comicService = {
         await apiClient.post(`/comics/series/${seriesId}/finished`, { finished, throughIssueId }, { serverId });
     },
 
+    findMatches: async (runId: string, name: string, year: string, serverId?: string): Promise<ComicMatches> =>
+        (await apiClient.get<ComicMatches>(`/comics/runs/${runId}/matches`, { params: { name: name || undefined, year: year || undefined }, serverId })).data,
+
+    chooseMatch: async (runId: string, match: ComicMatch, serverId?: string): Promise<void> => {
+        await apiClient.post(`/comics/runs/${runId}/match`, { providerId: match.providerId, externalId: match.externalId }, { serverId });
+    },
+
+    refreshDetails: async (seriesId: string, serverId?: string): Promise<void> => {
+        await apiClient.post(`/comics/series/${seriesId}/refresh-details`, undefined, { serverId });
+    },
+
     getPanels: async (panelsUrl: string, rightToLeft: boolean, serverId?: string): Promise<ComicPanel[]> =>
         (await apiClient.get<{ panels: ComicPanel[] }>(panelsUrl.replace(/^\/api|\?.*$/g, ''), { params: { rightToLeft }, serverId })).data.panels,
+
+    getText: async (textUrl: string, rightToLeft: boolean, serverId?: string): Promise<ComicTextRegion[]> =>
+        (await apiClient.get<{ regions: ComicTextRegion[] }>(textUrl.replace(/^\/api|\?.*$/g, ''), { params: { rightToLeft }, serverId })).data.regions,
+
+    savePanels: async (issueId: string, versionId: string, index: number, panels: ComicPanel[] | null, serverId?: string): Promise<void> => {
+        await apiClient.put(`/comics/issues/${issueId}/versions/${versionId}/pages/${index}/panels`, { panels }, { serverId });
+    },
+
+    saveCredits: async (issueId: string, versionId: string, index: number, isCredits: boolean, serverId?: string): Promise<void> => {
+        await apiClient.put(`/comics/issues/${issueId}/versions/${versionId}/pages/${index}/credits`, { isCredits }, { serverId });
+    },
+
     getHistory: async (skip: number, take: number, serverId?: string): Promise<ComicHistoryPage> =>
         (await apiClient.get<ComicHistoryPage>('/comics/history', { params: { skip, take }, serverId })).data,
 };

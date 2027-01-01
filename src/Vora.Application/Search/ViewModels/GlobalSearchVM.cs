@@ -1,4 +1,6 @@
-﻿namespace Vora.Application.Search.ViewModels;
+﻿using Vora.Application.Books.ViewModels;
+
+namespace Vora.Application.Search.ViewModels;
 
 public class GlobalSearchVM
 {
@@ -8,5 +10,9 @@ public class GlobalSearchVM
     public IEnumerable<ActorSearchResultVM> Actors { get; set; } = new List<ActorSearchResultVM>();
     public IEnumerable<CollectionSearchResultVM> Collections { get; set; } = new List<CollectionSearchResultVM>();
     public IEnumerable<MusicSearchResultVM> Music { get; set; } = new List<MusicSearchResultVM>();
+    public IEnumerable<BookListItemVM> Books { get; set; } = new List<BookListItemVM>();
+    public IEnumerable<BookListItemVM> Audiobooks { get; set; } = new List<BookListItemVM>();
+    public IEnumerable<ComicSearchResultVM> Comics { get; set; } = new List<ComicSearchResultVM>();
+    public IEnumerable<BookPersonSearchResultVM> BookPeople { get; set; } = new List<BookPersonSearchResultVM>();
     public IEnumerable<LiveTvSearchResultVM> LiveTv { get; set; } = new List<LiveTvSearchResultVM>();
 }

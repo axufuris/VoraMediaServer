@@ -37,6 +37,10 @@ Apps that can open ebooks send `X-Vora-Capabilities: ebooks`. Without it the lib
 - `content/` holds the pages for a web view, `document/` and `picture/` the same book for the TVs ([`reading-documents.md`](reading-documents.md)).
 - Kindle files are turned into EPUB the first time and kept in `StoragePaths:ConvertedBooks`. The folder can be emptied at any time. **Remove Unused Files** deletes the copies of books that have left the library ([`unused-files.md`](unused-files.md)).
 
+## Read-along
+
+An e-book and an audiobook of the same book can be read together: [`read-along.md`](read-along.md).
+
 ## The place
 
 `POST /api/books/{id}/progress` takes `{locator, progress, secondsAgo}`. `EbookRules` holds the numbers.
@@ -55,6 +59,8 @@ A book brought in as being read by an [import](reading-import.md) has a start da
 ## Bookmarks, highlights and notes
 
 `AnnotationManager`, under `/api/books/{id}/annotations`. A highlight needs its text (4,000 characters at most) and is yellow unless a colour is picked: yellow, green, blue, pink or purple. Colours are names, and each app draws them from its theme. A profile only ever reaches its own.
+
+`GET /api/books/{id}/annotations/markdown` answers them as one Markdown file, in the order of the book and under its chapters (`AnnotationMarkdown`). The chapter is the locator's `title`, so an app that saves one without it puts it under "Other pages".
 
 ## In the web app
 

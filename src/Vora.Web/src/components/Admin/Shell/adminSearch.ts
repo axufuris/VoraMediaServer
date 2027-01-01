@@ -81,6 +81,7 @@ const SETTINGS: AdminSearchEntry[] = [
     setting('Preview pictures on the seek bar', 'scanning', 'thumbnails', ['thumbnails', 'scrub', 'trickplay']),
     setting('Get subtitles ready', 'scanning', 'thumbnails', ['extract subtitles', 'pre-extract']),
     { label: 'Delete titles that stay missing', path: '/admin/media-trash', icon: 'trash', place: 'Media Trash', keywords: ['retention', 'auto delete', 'purge', 'keep missing media'] },
+    { label: 'Speech model', path: '/admin/read-along', icon: 'mic', place: 'Read-Along', keywords: ['whisper', 'download', 'audiobook'] },
     { label: 'Merge duplicate TV shows', path: '/admin/dedupe', icon: 'copy', place: 'Duplicates', keywords: ['two entries'] },
     { label: 'Pause and rewind live TV', path: '/admin/live-tv', icon: 'tv', place: 'Live TV & DVR · Live TV', keywords: ['timeshift'] },
     { label: 'Check for channels that do not work', path: '/admin/live-tv', icon: 'tv', place: 'Live TV & DVR · Live TV', keywords: ['health check', 'dead channels'] },

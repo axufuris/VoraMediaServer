@@ -22,7 +22,7 @@ export interface ReadingLink {
     href: string;
     type?: string;
     title?: string;
-    properties?: { page?: 'left' | 'right' | 'center' };
+    properties?: { page?: 'left' | 'right' | 'center'; progression?: number };
     children?: ReadingLink[];
 }
 
@@ -33,6 +33,7 @@ export interface ReadingManifest {
         layout?: 'fixed' | 'reflowable';
         readingProgression?: 'ltr' | 'rtl';
     };
+    links?: { href: string; rel?: string }[];
     readingOrder: ReadingLink[];
     toc?: ReadingLink[];
 }
@@ -49,6 +50,7 @@ export interface ReadingBook {
     manifest: ReadingManifest;
     positions: ReadingLocator[];
     spoken: SpokenPart[];
+    ownNarration?: { audio: string; parts: Promise<SpokenPart[]> };
 }
 
 export interface NarratedChapter {
@@ -90,6 +92,12 @@ export interface ReaderTap {
     x: number;
     y: number;
     elementIds: string[];
+}
+
+export interface ReaderSelection {
+    text: string;
+    locator: ReadingLocator;
+    box: { left: number; top: number; width: number; height: number };
 }
 
 export type Arrival = 'exact' | 'near' | 'missing';

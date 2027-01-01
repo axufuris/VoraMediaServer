@@ -28,6 +28,7 @@ public class AccessTemplateVM
     public bool CanUseDiscover { get; set; }
     public bool CanUseReleaseCalendar { get; set; }
     public bool CanSearchSubtitles { get; set; }
+    public bool CanUseReadAlong { get; set; }
     public bool CanDownloadBookFiles { get; set; }
 
     public static Expression<Func<AccessTemplate, AccessTemplateVM>> ProjectionWith(IQueryable<User> users) =>
@@ -54,6 +55,7 @@ public class AccessTemplateVM
             CanUseDiscover = t.CanUseDiscover,
             CanUseReleaseCalendar = t.CanUseReleaseCalendar,
             CanSearchSubtitles = t.CanSearchSubtitles,
+            CanUseReadAlong = t.CanUseReadAlong,
             CanDownloadBookFiles = t.CanDownloadBookFiles
         };
 }
@@ -78,6 +80,7 @@ public class SaveAccessTemplateRequest
     public bool CanUseDiscover { get; set; } = true;
     public bool CanUseReleaseCalendar { get; set; } = true;
     public bool CanSearchSubtitles { get; set; } = true;
+    public bool CanUseReadAlong { get; set; } = true;
     public bool CanDownloadBookFiles { get; set; }
 }
 

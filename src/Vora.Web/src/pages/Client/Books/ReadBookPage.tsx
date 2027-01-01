@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { dictionaryService } from '../../../api/Books/dictionaryService';
 import { bookService, type BookDetails, type ReadingState } from '../../../api/Books/bookService';
 import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import BookReader from '../../../components/Reader/BookReader';
+import { useOwnNarration } from '../../../components/Reader/useOwnNarration';
+import { useReaderNotes } from '../../../components/Reader/useReaderNotes';
 import { useReadingPlace } from '../../../components/Reader/useReadingPlace';
+import { usePlayer } from '../../../contexts/usePlayer';
+import { narrationOf, placeElsewhere, placeQuestion } from '../../../components/Books/placeElsewhere';
+import { useReadingAlong } from '../../../components/Reader/readingAlong';
+import { useReadAlong, type Narration } from '../../../components/Reader/useReadAlong';
 import { useDialog } from '../../../dialogs';
+import { useFeatureFlags } from '../../../hooks/useFeatureFlags';
 import { errorDetail } from '../../../utils/apiError';
 
 const RENEWALS_IN_A_ROW = 2;
@@ -14,6 +22,21 @@ const FAILED = "The server couldn't open this book";
 interface OpenBook {
     book: BookDetails;
     baseUrl: string;
+    narration?: Narration;
+    startLocator: string | null;
+    startReadingAlong: boolean;
+}
+
+async function openAddress(book: BookDetails, serverId: string | undefined, audiobookId: string | undefined): Promise<Pick<OpenBook, 'baseUrl' | 'narration'>> {
+    const narration = await narrationOf(book, audiobookId, serverId);
+    if (narration) {
+        try {
+            return { narration, baseUrl: (await bookService.getEbookAddress(book.id, serverId, narration.audiobook.id)).baseUrl };
+        } catch (error) {
+            console.warn('Read-along is not available for this book', error);
+        }
+    }
+    return { baseUrl: (await bookService.getEbookAddress(book.id, serverId)).baseUrl };
 }
 
 export default function ReadBookPage() {
@@ -23,17 +46,31 @@ export default function ReadBookPage() {
 
 function ReadBook({ bookId, serverId }: { bookId: string; serverId?: string }) {
     const navigate = useNavigate();
-    const cameFromVora = useLocation().key !== 'default';
+    const location = useLocation();
+    const cameFromVora = location.key !== 'default';
+    const audiobookId = (location.state as { readAlong?: string } | null)?.readAlong;
+    const dialog = useDialog();
+    const { currentMedia, isPlaying } = usePlayer();
+    const listeningTo = useRef(isPlaying && currentMedia?.playbackContextType === 'Audiobook' ? currentMedia.id : undefined);
     const [open, setOpen] = useState<OpenBook | null>(null);
     const [failure, setFailure] = useState<string | null>(null);
 
     useEffect(() => {
         let current = true;
-        Promise.all([bookService.getBook(bookId, serverId), bookService.getEbookAddress(bookId, serverId)])
-            .then(([book, address]) => { if (current) setOpen({ book, baseUrl: address.baseUrl }); })
-            .catch(error => { if (current) setFailure(errorDetail(error, FAILED)); });
+        const load = async () => {
+            const book = await bookService.getBook(bookId, serverId);
+            const address = await openAddress(book, serverId, audiobookId ?? listeningTo.current);
+            const already = address.narration !== undefined && address.narration.audiobook.id === listeningTo.current;
+            const elsewhere = already ? null : await placeElsewhere(book, serverId);
+            if (!current) return;
+            const moves = elsewhere !== null && await dialog.confirm(placeQuestion(book, elsewhere));
+            if (!current) return;
+            const saved = book.isFinished ? null : book.state.locator ?? null;
+            setOpen({ book, ...address, startLocator: moves ? elsewhere.locator ?? null : saved, startReadingAlong: audiobookId !== undefined });
+        };
+        load().catch(error => { if (current) setFailure(errorDetail(error, FAILED)); });
         return () => { current = false; };
-    }, [bookId, serverId]);
+    }, [audiobookId, bookId, dialog, serverId]);
 
     const toBook = useCallback(() => {
         void navigate(serverId ? `/server/${serverId}/book/${bookId}` : `/book/${bookId}`, { replace: true });
@@ -59,8 +96,16 @@ function OpenReader({ open, serverId, onClose, onFailed }: OpenReaderProps) {
     const { book } = open;
     const dialog = useDialog();
     const [baseUrl, setBaseUrl] = useState(open.baseUrl);
-    const [start, setStart] = useState({ locator: book.isFinished ? null : book.state.locator ?? null, opening: 0 });
+    const [start, setStart] = useState({ locator: open.startLocator, opening: 0 });
+    const [ownNarration, setOwnNarration] = useState<string | null>(null);
+    const ownSound = useOwnNarration(ownNarration, () => void dialog.alert("This book's recording can't be played."));
+    const readAlong = useReadAlong(open.narration, serverId) ?? ownSound;
+    const { currentMedia, isMinimized } = usePlayer();
+    const readingAlong = useReadingAlong();
     const renewals = useRef(0);
+    const notes = useReaderNotes(book.id, book.title, serverId);
+    const { dictionary } = useFeatureFlags();
+    const lookUp = useCallback((word: string, language?: string) => dictionaryService.lookUp(word, language, serverId), [serverId]);
 
     const askToMove = useCallback(async (state: ReadingState) => {
         const goes = await dialog.confirm({
@@ -84,7 +129,7 @@ function OpenReader({ open, serverId, onClose, onFailed }: OpenReaderProps) {
             return;
         }
         renewals.current += 1;
-        bookService.getEbookAddress(book.id, serverId)
+        bookService.getEbookAddress(book.id, serverId, open.narration?.audiobook.id)
             .then(address => setBaseUrl(address.baseUrl))
             .catch(error => onFailed(errorDetail(error, FAILED)));
     };
@@ -99,6 +144,12 @@ function OpenReader({ open, serverId, onClose, onFailed }: OpenReaderProps) {
             onClose={onClose}
             onRetry={renewAddress}
             canSearch
+            notes={notes}
+            readAlong={readAlong}
+            onNarration={setOwnNarration}
+            startReadingAlong={open.startReadingAlong}
+            abovePlayer={currentMedia !== null && isMinimized && currentMedia.id !== readingAlong}
+            onLookUp={dictionary ? lookUp : undefined}
         />
     );
 }

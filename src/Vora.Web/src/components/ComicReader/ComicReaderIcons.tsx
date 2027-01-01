@@ -15,4 +15,5 @@ export const LeftIcon = () => <Icon><path d="M15 18l-6-6 6-6" /></Icon>;
 export const RightIcon = () => <Icon><path d="M9 18l6-6-6-6" /></Icon>;
 export const ZoomInIcon = () => <Icon><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.5-4.5M8 11h6M11 8v6" /></Icon>;
 export const ZoomOutIcon = () => <Icon><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.5-4.5M8 11h6" /></Icon>;
+export const ReadAloudIcon = () => <Icon><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19.5 5.5a9 9 0 0 1 0 13" /></Icon>;
 export const GuidedIcon = () => <Icon><path d="M4 3h16v18H4zM4 11h16M13 11v10" /></Icon>;

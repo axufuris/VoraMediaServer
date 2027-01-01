@@ -143,7 +143,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
     });
 
     private async Task<bool> ToggleAsync(Guid bookId) => await ListAsync(async list =>
-        await list.ToggleAsync(_profileId, await list.GetBookAsync(bookId, Token) ?? throw new InvalidOperationException("No such book."), Token));
+        await list.ToggleAsync(_profileId, await list.GetTitleAsync(bookId, Token) ?? throw new InvalidOperationException("No such book."), Token));
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task A_reading_app_and_Vora_keep_one_place()
@@ -299,7 +299,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         await ScanAsync();
         var salt = (await BooksAsync()).Single();
         (await WantedAsync()).Should().ContainSingle(row => row.MediaItemId == salt.Id).Which.Title.Should().Be("Salt");
-        (await ListAsync(async list => await list.HoldsAsync(_profileId, await list.GetBookAsync(salt.Id, Token) ?? throw new InvalidOperationException("No such book."), Token))).Should().BeTrue();
+        (await ListAsync(async list => await list.HoldsAsync(_profileId, await list.GetTitleAsync(salt.Id, Token) ?? throw new InvalidOperationException("No such book."), Token))).Should().BeTrue();
 
         await SaveAsync(salt.Id, 0.2);
         (await WantedAsync()).Should().ContainSingle().Which.Title.Should().Be("Stone");
@@ -402,10 +402,10 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         var opener = new EbookOpener(new BookRepository(db, new Vora.Application.Books.Details.CatalogCredits([], [])), new EbookShelf(), Options.Create(new StoragePathsOptions { ConvertedBooks = Path.Combine(_root, "converted") }), NullLogger<EbookOpener>.Instance);
         var book = await opener.OpenAsync(id, (await opener.FindReadableFileAsync(id, Token)).FileId ?? Guid.Empty, Token) ?? throw new InvalidOperationException("The book did not open.");
 
-        var document = await opener.ReadDocumentAsync(book, "one.xhtml", Token);
+        var document = await opener.ReadDocumentAsync(book, "one.xhtml", cancellationToken: Token);
         document?.ContentType.Should().Be(Application.Books.Reading.Documents.ReadingDocument.MediaType);
         Encoding.UTF8.GetString(document?.Content ?? []).Should().Contain("Words");
-        (await opener.ReadDocumentAsync(book, "two.xhtml", Token)).Should().BeNull();
+        (await opener.ReadDocumentAsync(book, "two.xhtml", cancellationToken: Token)).Should().BeNull();
         (await opener.ReadTvPictureAsync(book, "one.xhtml", null, Token)).Should().BeNull();
     }
 

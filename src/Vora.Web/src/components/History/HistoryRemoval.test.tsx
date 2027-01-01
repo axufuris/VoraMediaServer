@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import HistoryRow from './HistoryRow';
 import { useHistoryRemoval } from './useHistoryRemoval';
-import type { HistoryEntry } from './historyRemoval';
+import { confirmationText, type HistoryEntry } from './historyRemoval';
 import type { RemovedHistoryVM } from '../../api/Media/historyService';
 
 const dialog = vi.hoisted(() => ({ confirm: vi.fn(), alert: vi.fn() }));
@@ -78,5 +78,10 @@ describe('removing a row from the history', () => {
 
         await waitFor(() => expect(dialog.alert).toHaveBeenCalledWith(expect.objectContaining({ title: 'Could not remove it' })));
         expect(onChanged).not.toHaveBeenCalled();
+    });
+
+    it('calls a reading of a comic an entry, not a play', () => {
+        expect(confirmationText({ title: 'Tin Harbor #1', ids: ['1'] }, 'comics')).toContain('This entry is deleted');
+        expect(confirmationText({ title: 'Tin Harbor #1', ids: ['1', '2'] }, 'comics')).toContain('These 2 entries are deleted');
     });
 });

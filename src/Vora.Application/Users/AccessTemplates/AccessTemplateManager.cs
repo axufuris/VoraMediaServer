@@ -153,6 +153,7 @@ public sealed class AccessTemplateManager(
         t.CanUseDiscover,
         t.CanUseReleaseCalendar,
         t.CanSearchSubtitles,
+        t.CanUseReadAlong,
         t.CanDownloadBookFiles);
 
     private static void Grant(AccessTemplate template, User user)
@@ -202,6 +203,7 @@ public sealed class AccessTemplateManager(
         template.CanUseDiscover = request.CanUseDiscover;
         template.CanUseReleaseCalendar = request.CanUseReleaseCalendar;
         template.CanSearchSubtitles = request.CanSearchSubtitles;
+        template.CanUseReadAlong = request.CanUseReadAlong;
         template.CanDownloadBookFiles = request.CanDownloadBookFiles;
     }
 }

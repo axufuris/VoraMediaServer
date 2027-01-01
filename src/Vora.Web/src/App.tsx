@@ -31,6 +31,7 @@ const BookHistoryPage = lazyPage(() => import('./pages/Client/Books/BookHistoryP
 const ComicSeriesPage = lazyPage(() => import('./pages/Client/Comics/ComicSeriesPage'));
 const ComicIssuePage = lazyPage(() => import('./pages/Client/Comics/ComicIssuePage'));
 const ReadComicPage = lazyPage(() => import('./pages/Client/Comics/ReadComicPage'));
+const EditPanelsPage = lazyPage(() => import('./pages/Client/Comics/EditPanelsPage'));
 const ReadBookPage = lazyPage(() => import('./pages/Client/Books/ReadBookPage'));
 const LibraryDashboard = lazyPage(() => import('./pages/Client/LibraryDashboard'));
 const ManageLibrary = lazyPage(() => import('./pages/Admin/Libraries/ManageLibrary'));
@@ -69,6 +70,7 @@ const AdminRequestServersPage = lazyPage(() => import('./pages/Admin/RequestServ
 const AdminScanningPage = lazyPage(() => import('./pages/Admin/ScanningPage'));
 const AdminRequestApprovalPage = lazyPage(() => import('./pages/Admin/RequestApprovalPage'));
 const AdminAiStatsPage = lazyPage(() => import('./pages/Admin/AiStatsPage'));
+const AdminReadAlongPage = lazyPage(() => import('./pages/Admin/Features/ReadAlongPage'));
 const AdminAiSettingsPage = lazyPage(() => import('./pages/Admin/AiSettingsPage'));
 const AdminDedupePage = lazyPage(() => import('./pages/Admin/DedupePage'));
 const AdminMediaTrashPage = lazyPage(() => import('./pages/Admin/MediaTrashPage'));
@@ -188,6 +190,7 @@ const ADMIN_PAGES = (
         <Route path="appearance" element={<AdminAppearancePage />} />
         <Route path="appearance/:themeId" element={<AdminThemeEditorPage />} />
         <Route path="settings/:tab?" element={<AdminSettingsPage />} />
+        <Route path="read-along" element={<AdminReadAlongPage />} />
         <Route path="ai/:tab?" element={<TabbedAdminPage page="ai" panels={{ settings: <AdminAiSettingsPage />, usage: <AdminAiStatsPage /> }} />} />
         <Route path="plugins" element={<AdminPluginsPage />} />
         <Route path="external-connections/request-servers" element={<AdminRedirect to="/admin/requests/servers" />} />
@@ -259,6 +262,7 @@ export default function App() {
                         <Route path="comic-series/:id" element={<ComicSeriesPage />} />
                         <Route path="comic/:id" element={<ComicIssuePage />} />
                         <Route path="read-comic/:id" element={<ReadComicPage />} />
+                        <Route path="edit-panels/:id" element={<RequireAdmin><EditPanelsPage /></RequireAdmin>} />
                         <Route path="comic-history" element={<BookHistoryPage key="Comic" format="Comic" />} />
                         <Route path="collection/:id" element={<ClientCollectionDetailsPage />} />
                         <Route path="/actor/:id" element={<ClientActorDetailsPage />} />
@@ -288,6 +292,7 @@ export default function App() {
                             <Route path="comic-series/:id" element={<ComicSeriesPage />} />
                             <Route path="comic/:id" element={<ComicIssuePage />} />
                             <Route path="read-comic/:id" element={<ReadComicPage />} />
+                            <Route path="edit-panels/:id" element={<RequireAdmin><EditPanelsPage /></RequireAdmin>} />
                             <Route path="comic-history" element={<BookHistoryPage key="Comic" format="Comic" />} />
                             <Route path="collection/:id" element={<ClientCollectionDetailsPage />} />
                             <Route path="actor/:id" element={<ClientActorDetailsPage />} />

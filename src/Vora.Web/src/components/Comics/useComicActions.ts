@@ -2,27 +2,35 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { comicService, type ComicIssueItem, type ComicSeriesItem } from '../../api/Comics/comicService';
 import { useDialog } from '../../dialogs';
+import { useFavorites } from '../../hooks/useFavorites';
 import { issueStarted, readLabel } from '../../utils/comicLabels';
 import { menuAction, menuSeparator, type MenuEntry } from '../Client/Primitives/menuEntries';
+
+type MarkedSeries = Pick<ComicSeriesItem, 'id' | 'issues' | 'unread'>;
+type MarkedIssue = Pick<ComicIssueItem, 'id' | 'seriesId' | 'readingOrder' | 'progress' | 'isFinished'>;
 
 export interface ComicActions {
     read: (issueId: string, versionId?: string) => void;
     readSeries: (seriesId: string) => Promise<void>;
     openIssue: (issueId: string) => void;
+    editPanels: (issueId: string, versionId?: string) => void;
     openSeries: (seriesId: string) => void;
     markIssue: (issueId: string, finished: boolean) => Promise<boolean>;
     markSeries: (seriesId: string, finished: boolean, throughIssueId?: string) => Promise<boolean>;
     startOver: (issueId: string) => Promise<void>;
     hide: (issueId: string) => Promise<boolean>;
-    seriesMarks: (series: ComicSeriesItem) => MenuEntry[];
-    seriesMenu: (series: ComicSeriesItem) => MenuEntry[];
-    issueMarks: (issue: ComicIssueItem) => MenuEntry[];
-    issueMenu: (issue: ComicIssueItem) => MenuEntry[];
+    seriesMarks: (series: MarkedSeries) => MenuEntry[];
+    seriesMenu: (series: MarkedSeries) => MenuEntry[];
+    issueMarks: (issue: MarkedIssue) => MenuEntry[];
+    issueMenu: (issue: MarkedIssue) => MenuEntry[];
 }
+
+const ofVersion = (versionId?: string) => versionId ? `?${new URLSearchParams({ version: versionId })}` : '';
 
 export function useComicActions(serverId?: string, onChanged?: () => void): ComicActions {
     const navigate = useNavigate();
     const dialog = useDialog();
+    const { menuFor: favoriteEntries } = useFavorites(serverId);
 
     return useMemo<ComicActions>(() => {
         const root = serverId ? `/server/${serverId}` : '';
@@ -42,7 +50,7 @@ export function useComicActions(serverId?: string, onChanged?: () => void): Comi
         }, 'Could not save that');
 
         const actions: ComicActions = {
-            read: (issueId, versionId) => { void navigate(`${root}/read-comic/${issueId}${versionId ? `?${new URLSearchParams({ version: versionId })}` : ''}`); },
+            read: (issueId, versionId) => { void navigate(`${root}/read-comic/${issueId}${ofVersion(versionId)}`); },
             readSeries: async seriesId => {
                 await attempt(async () => {
                     const { upNext } = await comicService.getSeries(seriesId, serverId);
@@ -50,6 +58,7 @@ export function useComicActions(serverId?: string, onChanged?: () => void): Comi
                     else actions.openSeries(seriesId);
                 }, 'Could not open the series');
             },
+            editPanels: (issueId, versionId) => { void navigate(`${root}/edit-panels/${issueId}${ofVersion(versionId)}`); },
             openIssue: issueId => { void navigate(`${root}/comic/${issueId}`); },
             openSeries: seriesId => { void navigate(`${root}/comic-series/${seriesId}`); },
             markIssue: (issueId, finished) => change(() => (finished ? comicService.markFinished : comicService.markUnfinished)(issueId, serverId)),
@@ -67,6 +76,7 @@ export function useComicActions(serverId?: string, onChanged?: () => void): Comi
                 menuAction('open', 'Go to series', () => actions.openSeries(series.id)),
                 menuSeparator('marks'),
                 ...actions.seriesMarks(series),
+                ...favoriteEntries('titles', series.id),
             ],
             issueMarks: issue => [
                 issue.isFinished
@@ -80,8 +90,9 @@ export function useComicActions(serverId?: string, onChanged?: () => void): Comi
                 menuAction('open', 'Go to issue', () => actions.openIssue(issue.id)),
                 menuSeparator('marks'),
                 ...actions.issueMarks(issue),
+                ...favoriteEntries('titles', issue.id),
             ],
         };
         return actions;
-    }, [dialog, navigate, onChanged, serverId]);
+    }, [dialog, favoriteEntries, navigate, onChanged, serverId]);
 }

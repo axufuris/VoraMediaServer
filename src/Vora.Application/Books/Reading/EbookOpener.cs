@@ -11,8 +11,8 @@ public sealed record EbookOpening(Guid? FileId, string? WhyNot);
 public interface IEbookOpener
 {
     Task<EbookOpening> FindReadableFileAsync(Guid bookId, CancellationToken cancellationToken = default);
-    Task<EbookContent?> ReadAsync(Ebook book, string pathInBook, CancellationToken cancellationToken = default);
-    Task<EbookContent?> ReadDocumentAsync(Ebook book, string pathInBook, CancellationToken cancellationToken = default);
+    Task<EbookContent?> ReadAsync(Ebook book, string pathInBook, bool withSentences = false, CancellationToken cancellationToken = default);
+    Task<EbookContent?> ReadDocumentAsync(Ebook book, string pathInBook, bool withSentences = false, CancellationToken cancellationToken = default);
     Task<EbookContent?> ReadTvPictureAsync(Ebook book, string pathInBook, int? side, CancellationToken cancellationToken = default);
     Task<Ebook?> OpenAsync(Guid bookId, Guid fileId, CancellationToken cancellationToken = default);
 }
@@ -62,11 +62,11 @@ public sealed class EbookOpener(
         }
     }
 
-    public Task<EbookContent?> ReadAsync(Ebook book, string pathInBook, CancellationToken cancellationToken = default) =>
-        ReadAsync(pathInBook, () => book.Read(pathInBook, cancellationToken), cancellationToken);
+    public Task<EbookContent?> ReadAsync(Ebook book, string pathInBook, bool withSentences = false, CancellationToken cancellationToken = default) =>
+        ReadAsync(pathInBook, () => withSentences ? book.ReadWithSentences(pathInBook, cancellationToken) : book.Read(pathInBook, cancellationToken), cancellationToken);
 
-    public Task<EbookContent?> ReadDocumentAsync(Ebook book, string pathInBook, CancellationToken cancellationToken = default) =>
-        ReadAsync(pathInBook, () => book.ReadDocument(pathInBook, cancellationToken) is { } document ? new EbookContent(document.ToJson(), ReadingDocument.MediaType) : null, cancellationToken);
+    public Task<EbookContent?> ReadDocumentAsync(Ebook book, string pathInBook, bool withSentences = false, CancellationToken cancellationToken = default) =>
+        ReadAsync(pathInBook, () => (withSentences ? book.ReadDocumentWithSentences(pathInBook, cancellationToken) : book.ReadDocument(pathInBook, cancellationToken)) is { } document ? new EbookContent(document.ToJson(), ReadingDocument.MediaType) : null, cancellationToken);
 
     public Task<EbookContent?> ReadTvPictureAsync(Ebook book, string pathInBook, int? side, CancellationToken cancellationToken = default) =>
         ReadAsync(pathInBook, () => book.ReadPicture(pathInBook) is { } picture ? TvPicture.Fit(picture, side) : null, cancellationToken);

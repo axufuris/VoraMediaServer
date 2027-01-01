@@ -31,7 +31,7 @@ import { SelectField, TextField } from '../../components/Client/Primitives/Field
 function newProfileDraft(): UserProfileVM {
     return {
         id: 'NEW', name: '', isAdmin: false, hasPin: false,
-        allowedMovieRatings: [], allowedTvRatings: [], allowedMusicRatings: [], allowedBookRatings: [],
+        allowedMovieRatings: [], allowedTvRatings: [], allowedMusicRatings: [], allowedBookRatings: [], allowedComicRatings: [],
         blockUnratedContent: false, hasAllLibraryAccess: true, allowedLibraryIds: [],
         hasAllIptvAccess: true, allowedIptvPlaylistIds: [], accessSchedules: [],
         canRecordLiveTv: false,
@@ -312,6 +312,32 @@ interface ProfileEditorProps {
 
 type ProfileEditTab = 'basics' | 'parental' | 'access' | 'permissions' | 'schedule' | 'connections';
 
+interface RatingChoicesProps {
+    title: string;
+    columns: string;
+    ratings: readonly string[];
+    selected: string[];
+    onChange: (selected: string[]) => void;
+}
+
+function RatingChoices({ title, columns, ratings, selected, onChange }: RatingChoicesProps) {
+    // A saved rating this page doesn't offer still limits the profile, so it is shown too.
+    const [unlisted] = useState(() => selected.filter(rating => !ratings.includes(rating)));
+    return (
+        <fieldset className="min-w-0">
+            <legend className="mb-2 text-xs font-bold uppercase tracking-widest text-[var(--vora-text-disabled)]">{title}</legend>
+            <div className={`${columns} gap-2 bg-[var(--vora-bg-canvas)] p-3 rounded-md border border-[var(--vora-border-subtle)]`}>
+                {[...ratings, ...unlisted].map(rating => (
+                    <label key={rating} className={`flex items-center justify-center p-2 rounded border cursor-pointer select-none transition-colors ${selected.includes(rating) ? 'bg-[var(--vora-accent-soft)] border-[var(--vora-accent-500)] text-[var(--vora-accent-text)] font-bold' : 'bg-[var(--vora-bg-sunken)] border-[var(--vora-border-subtle)] text-[var(--vora-text-muted)] hover:bg-[var(--vora-bg-surface)] hover:text-[var(--vora-text-primary)]'}`}>
+                        <input type="checkbox" className="hidden" checked={selected.includes(rating)} onChange={e => onChange(e.target.checked ? [...selected, rating] : selected.filter(r => r !== rating))} />
+                        {rating}
+                    </label>
+                ))}
+            </div>
+        </fieldset>
+    );
+}
+
 function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onClose, onRefresh, isProfileAdmin }: ProfileEditorProps) {
     const dialog = useDialog();
     const [activeTab, setActiveTab] = useState<ProfileEditTab>('basics');
@@ -323,11 +349,13 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
         && (profile.allowedTvRatings?.length ?? 0) === 0
         && (profile.allowedMusicRatings?.length ?? 0) === 0
         && (profile.allowedBookRatings?.length ?? 0) === 0
+        && (profile.allowedComicRatings?.length ?? 0) === 0
     );
     const [editAllowedMovieRatings, setEditAllowedMovieRatings] = useState([...(profile.allowedMovieRatings || [])]);
     const [editAllowedTvRatings, setEditAllowedTvRatings] = useState([...(profile.allowedTvRatings || [])]);
     const [editAllowedMusicRatings, setEditAllowedMusicRatings] = useState([...(profile.allowedMusicRatings || [])]);
     const [editAllowedBookRatings, setEditAllowedBookRatings] = useState([...(profile.allowedBookRatings || [])]);
+    const [editAllowedComicRatings, setEditAllowedComicRatings] = useState([...(profile.allowedComicRatings || [])]);
     const [editBlockUnrated, setEditBlockUnrated] = useState(profile.blockUnratedContent);
     const [editHasAllLibs, setEditHasAllLibs] = useState(profile.hasAllLibraryAccess);
     const [editAllowedLibs, setEditAllowedLibs] = useState([...(profile.allowedLibraryIds || [])]);
@@ -366,11 +394,12 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
             const finalTvRatings = editAllowAllRatings ? [] : editAllowedTvRatings;
             const finalMusicRatings = editAllowAllRatings ? [] : editAllowedMusicRatings;
             const finalBookRatings = editAllowAllRatings ? [] : editAllowedBookRatings;
+            const finalComicRatings = editAllowAllRatings ? [] : editAllowedComicRatings;
 
             if (profile.id === 'NEW') {
-                await profileService.createProfile(user.id, editName, editImageUrl, finalPin || undefined, finalMovieRatings, finalTvRatings, finalMusicRatings, editHasAllLibs, editBlockUnrated, editAllowedLibs, editHasAllIptv, editAllowedIptv, editSchedules, editCanRecordLiveTv, editCanAddCustomPodcastFeeds, serverId, null, finalBookRatings);
+                await profileService.createProfile(user.id, editName, editImageUrl, finalPin || undefined, finalMovieRatings, finalTvRatings, finalMusicRatings, editHasAllLibs, editBlockUnrated, editAllowedLibs, editHasAllIptv, editAllowedIptv, editSchedules, editCanRecordLiveTv, editCanAddCustomPodcastFeeds, serverId, null, finalBookRatings, finalComicRatings);
             } else {
-                await profileService.updateProfile(profile.id, editName, editImageUrl, finalPin, finalMovieRatings, finalTvRatings, finalMusicRatings, editHasAllLibs, editBlockUnrated, editAllowedLibs, editHasAllIptv, editAllowedIptv, editSchedules, editCanRecordLiveTv, editCanAddCustomPodcastFeeds, serverId, null, finalBookRatings);
+                await profileService.updateProfile(profile.id, editName, editImageUrl, finalPin, finalMovieRatings, finalTvRatings, finalMusicRatings, editHasAllLibs, editBlockUnrated, editAllowedLibs, editHasAllIptv, editAllowedIptv, editSchedules, editCanRecordLiveTv, editCanAddCustomPodcastFeeds, serverId, null, finalBookRatings, finalComicRatings);
             }
             onClose();
             onRefresh();
@@ -497,6 +526,7 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
                                             setEditAllowedTvRatings([]);
                                             setEditAllowedMusicRatings([]);
                                             setEditAllowedBookRatings([]);
+                                            setEditAllowedComicRatings([]);
                                         }
                                     }} className="accent-[var(--vora-accent-500)] w-4 h-4" />
                                     <span className="text-sm font-bold text-[var(--vora-accent-text)]">Allow All</span>
@@ -506,55 +536,13 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
                             {!editAllowAllRatings && (
                                 <div className="space-y-4">
                                     <p className="text-xs text-[var(--vora-text-disabled)]">
-                                        Movies, TV, music and books are limited separately. Leave a section with nothing selected to allow everything in it.
+                                        Movies, TV, music, books and comics are limited separately. Leave a section with nothing selected to allow everything in it.
                                     </p>
-                                    <div>
-                                        <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-disabled)] mb-2">Movies</label>
-                                        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 bg-[var(--vora-bg-canvas)] p-3 rounded-md border border-[var(--vora-border-subtle)]">
-                                            {MOVIE_RATINGS.map(rating => (
-                                                <label key={rating} className={`flex items-center justify-center p-2 rounded border cursor-pointer select-none transition-colors ${editAllowedMovieRatings.includes(rating) ? 'bg-[var(--vora-accent-soft)] border-[var(--vora-accent-500)] text-[var(--vora-accent-text)] font-bold' : 'bg-[var(--vora-bg-sunken)] border-[var(--vora-border-subtle)] text-[var(--vora-text-muted)] hover:bg-[var(--vora-bg-surface)] hover:text-[var(--vora-text-primary)]'}`}>
-                                                    <input type="checkbox" className="hidden" checked={editAllowedMovieRatings.includes(rating)} onChange={(e) => setEditAllowedMovieRatings(prev => e.target.checked ? [...prev, rating] : prev.filter(r => r !== rating))} />
-                                                    {rating}
-                                                </label>
-                                            ))}
-                                        </div>
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-disabled)] mb-2">TV Shows</label>
-                                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 bg-[var(--vora-bg-canvas)] p-3 rounded-md border border-[var(--vora-border-subtle)]">
-                                            {TV_RATINGS.map(rating => (
-                                                <label key={rating} className={`flex items-center justify-center p-2 rounded border cursor-pointer select-none transition-colors ${editAllowedTvRatings.includes(rating) ? 'bg-[var(--vora-accent-soft)] border-[var(--vora-accent-500)] text-[var(--vora-accent-text)] font-bold' : 'bg-[var(--vora-bg-sunken)] border-[var(--vora-border-subtle)] text-[var(--vora-text-muted)] hover:bg-[var(--vora-bg-surface)] hover:text-[var(--vora-text-primary)]'}`}>
-                                                    <input type="checkbox" className="hidden" checked={editAllowedTvRatings.includes(rating)} onChange={(e) => setEditAllowedTvRatings(prev => e.target.checked ? [...prev, rating] : prev.filter(r => r !== rating))} />
-                                                    {rating}
-                                                </label>
-                                            ))}
-                                        </div>
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-disabled)] mb-2">Music</label>
-                                        <div className="grid grid-cols-2 gap-2 bg-[var(--vora-bg-canvas)] p-3 rounded-md border border-[var(--vora-border-subtle)]">
-                                            {['Clean', 'Explicit'].map(rating => (
-                                                <label key={rating} className={`flex items-center justify-center p-2 rounded border cursor-pointer select-none transition-colors ${editAllowedMusicRatings.includes(rating) ? 'bg-[var(--vora-accent-soft)] border-[var(--vora-accent-500)] text-[var(--vora-accent-text)] font-bold' : 'bg-[var(--vora-bg-sunken)] border-[var(--vora-border-subtle)] text-[var(--vora-text-muted)] hover:bg-[var(--vora-bg-surface)] hover:text-[var(--vora-text-primary)]'}`}>
-                                                    <input type="checkbox" className="hidden" checked={editAllowedMusicRatings.includes(rating)} onChange={(e) => setEditAllowedMusicRatings(prev => e.target.checked ? [...prev, rating] : prev.filter(r => r !== rating))} />
-                                                    {rating}
-                                                </label>
-                                            ))}
-                                        </div>
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-disabled)] mb-2">Books</label>
-                                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-[var(--vora-bg-canvas)] p-3 rounded-md border border-[var(--vora-border-subtle)]">
-                                            {AGE_RATINGS.map(rating => (
-                                                <label key={rating} className={`flex items-center justify-center p-2 rounded border cursor-pointer select-none transition-colors ${editAllowedBookRatings.includes(rating) ? 'bg-[var(--vora-accent-soft)] border-[var(--vora-accent-500)] text-[var(--vora-accent-text)] font-bold' : 'bg-[var(--vora-bg-sunken)] border-[var(--vora-border-subtle)] text-[var(--vora-text-muted)] hover:bg-[var(--vora-bg-surface)] hover:text-[var(--vora-text-primary)]'}`}>
-                                                    <input type="checkbox" className="hidden" checked={editAllowedBookRatings.includes(rating)} onChange={(e) => setEditAllowedBookRatings(prev => e.target.checked ? [...prev, rating] : prev.filter(r => r !== rating))} />
-                                                    {rating}
-                                                </label>
-                                            ))}
-                                        </div>
-                                    </div>
+                                    <RatingChoices title="Movies" columns="grid grid-cols-3 sm:grid-cols-5" ratings={MOVIE_RATINGS} selected={editAllowedMovieRatings} onChange={setEditAllowedMovieRatings} />
+                                    <RatingChoices title="TV Shows" columns="grid grid-cols-3 sm:grid-cols-6" ratings={TV_RATINGS} selected={editAllowedTvRatings} onChange={setEditAllowedTvRatings} />
+                                    <RatingChoices title="Music" columns="grid grid-cols-2" ratings={['Clean', 'Explicit']} selected={editAllowedMusicRatings} onChange={setEditAllowedMusicRatings} />
+                                    <RatingChoices title="Books" columns="grid grid-cols-2 sm:grid-cols-3" ratings={AGE_RATINGS} selected={editAllowedBookRatings} onChange={setEditAllowedBookRatings} />
+                                    <RatingChoices title="Comics" columns="grid grid-cols-2 sm:grid-cols-3" ratings={AGE_RATINGS} selected={editAllowedComicRatings} onChange={setEditAllowedComicRatings} />
                                 </div>
                             )}
 

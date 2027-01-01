@@ -6,6 +6,8 @@ using Vora.Application.Books.ViewModels;
 using Vora.Application.Comics;
 using Vora.Application.Comics.ViewModels;
 using Vora.Application.Media;
+using Vora.Application.Search;
+using Vora.Application.Search.ViewModels;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Enums;
@@ -29,12 +31,12 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         var shelf = Series(access);
         if (query.LibraryId is { } libraryId) shelf = shelf.Where(s => s.LibraryId == libraryId);
         if (query.Publisher is { } publisher) shelf = shelf.Where(s => s.Publisher == publisher);
+        if (query.FavoritesOnly) shelf = shelf.Where(s => context.ProfileFavorites.Any(f => f.ProfileId == profileId && f.MediaItemId == s.Id));
         if (query.PersonId is { } personId) shelf = shelf.Where(s => issues.Any(i => i.ComicSeriesId == s.Id && i.Cast.Any(c => c.ActorId == personId)));
         if (query.TopicId is { } topicId) shelf = shelf.Where(s => issues.Any(i => i.ComicSeriesId == s.Id && i.Topics.Any(t => t.ComicTopicId == topicId)));
 
-        foreach (var word in (query.Search ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var pattern in LikePattern.Words(query.Search))
         {
-            var pattern = $"%{word.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
             shelf = shelf.Where(s => EF.Functions.ILike(s.Title, pattern)
                 || (s.Publisher != null && EF.Functions.ILike(s.Publisher, pattern))
                 || issues.Any(i => i.ComicSeriesId == s.Id && ((i.StoryTitle != null && EF.Functions.ILike(i.StoryTitle, pattern)) || (i.Writers != null && EF.Functions.ILike(i.Writers, pattern)))));
@@ -61,6 +63,74 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
                 .Select(SeriesItem(profileId, issues))
                 .ToListAsync(cancellationToken)
         };
+    }
+
+    public async Task<List<ComicSearchResultVM>> SearchAsync(string text, Guid? profileId, MediaAccessFilter access, int limit, CancellationToken cancellationToken = default)
+    {
+        var issues = Issues(access);
+        var found = new List<ComicSearchResultVM>();
+        if (ComicSearchTerms.From(text) is { } terms)
+        {
+            var volume = int.TryParse(terms.Number, out var number) ? number : (int?)null;
+            var numbered = issues;
+            foreach (var pattern in LikePattern.Words(terms.Series)) numbered = numbered.Where(i => EF.Functions.ILike(i.ComicSeries.Title, pattern));
+            numbered = terms.IsVolume
+                ? numbered.Where(i => i.VolumeNumber == volume)
+                : numbered.Where(i => i.Number == terms.Number || (i.Number == null && i.VolumeNumber == volume));
+            found.AddRange(await IssueResultsAsync(numbered, limit));
+        }
+
+        var series = Series(access);
+        foreach (var pattern in LikePattern.Words(text)) series = series.Where(s => EF.Functions.ILike(s.Title, pattern));
+        var start = LikePattern.StartingWith(text.Trim());
+        found.AddRange(await series
+            .OrderBy(s => EF.Functions.ILike(s.Title, start) ? 0 : 1)
+            .ThenBy(s => s.SortTitle ?? s.Title)
+            .ThenBy(s => s.Id)
+            .Take(limit)
+            .Select(s => new ComicSearchResultVM
+            {
+                Id = s.Id,
+                Kind = ComicSearchResultKind.Series,
+                SeriesId = s.Id,
+                Title = s.Title,
+                CoverUrl = s.PosterUrl,
+                Year = s.StartYear,
+                Publisher = s.Publisher,
+                Issues = issues.Count(i => i.ComicSeriesId == s.Id && !i.IsCollected),
+                Unread = issues.Count(i => i.ComicSeriesId == s.Id && !i.IsCollected && !context.UserReadingStates.Any(r => r.ProfileId == profileId && r.MediaItemId == i.Id && r.IsFinished))
+            })
+            .ToListAsync(cancellationToken));
+
+        if (found.Count < limit)
+        {
+            var stories = issues.Where(i => i.StoryTitle != null);
+            foreach (var pattern in LikePattern.Words(text)) stories = stories.Where(i => i.StoryTitle != null && EF.Functions.ILike(i.StoryTitle, pattern));
+            found.AddRange(await IssueResultsAsync(stories, limit));
+        }
+        return found.DistinctBy(r => r.Id).Take(limit).ToList();
+
+        Task<List<ComicSearchResultVM>> IssueResultsAsync(IQueryable<ComicIssue> wanted, int most) =>
+            wanted
+                .OrderBy(i => i.ComicSeries.SortTitle ?? i.ComicSeries.Title)
+                .ThenBy(i => i.IsCollected)
+                .ThenBy(i => i.ReadingOrder)
+                .ThenBy(i => i.Id)
+                .Take(most)
+                .Select(i => new ComicSearchResultVM
+                {
+                    Id = i.Id,
+                    Kind = ComicSearchResultKind.Issue,
+                    SeriesId = i.ComicSeriesId,
+                    Title = i.Title,
+                    StoryTitle = i.StoryTitle,
+                    CoverUrl = i.PosterUrl,
+                    Year = i.ReleaseDate == null ? null : i.ReleaseDate.Value.Year,
+                    Publisher = i.Publisher,
+                    Progress = context.UserReadingStates.Where(s => s.ProfileId == profileId && s.MediaItemId == i.Id).Select(s => s.Progress).FirstOrDefault(),
+                    IsFinished = context.UserReadingStates.Any(s => s.ProfileId == profileId && s.MediaItemId == i.Id && s.IsFinished)
+                })
+                .ToListAsync(cancellationToken);
     }
 
     public async Task<ComicSeriesDetailsVM?> GetSeriesAsync(Guid seriesId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
@@ -105,6 +175,8 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         var issues = Issues(access);
         if (query.SeriesId is { } seriesId) issues = issues.Where(i => i.ComicSeriesId == seriesId);
         if (query.RunId is { } runId) issues = issues.Where(i => i.ComicRunId == runId);
+        if (query.LibraryId is { } libraryId) issues = issues.Where(i => i.LibraryId == libraryId);
+        if (query.FavoritesOnly) issues = issues.Where(i => context.ProfileFavorites.Any(f => f.ProfileId == profileId && f.MediaItemId == i.Id));
         if (query.PersonId is { } personId) issues = issues.Where(i => i.Cast.Any(c => c.ActorId == personId));
         if (query.TopicId is { } topicId) issues = issues.Where(i => i.Topics.Any(t => t.ComicTopicId == topicId));
         if (query.Collected is { } collected) issues = issues.Where(i => i.IsCollected == collected);
@@ -203,10 +275,16 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-    public async Task<List<ComicPersonVM>> ListPeopleAsync(Guid? libraryId, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
-        (await GetPeopleAsync(InLibrary(Issues(access), libraryId), cancellationToken))
-            .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
+    public async Task<List<ComicPersonVM>> ListPeopleAsync(Guid? libraryId, MediaAccessFilter access, Guid? favoritesOf = null, CancellationToken cancellationToken = default)
+    {
+        var people = await GetPeopleAsync(InLibrary(Issues(access), libraryId), cancellationToken);
+        if (favoritesOf != null)
+        {
+            var favorites = await context.ProfileFavorites.Where(f => f.ProfileId == favoritesOf && f.ActorId != null).Select(f => f.ActorId).ToHashSetAsync(cancellationToken);
+            people = people.Where(p => favorites.Contains(p.Id)).ToList();
+        }
+        return people.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
 
     public async Task<List<ComicPublisherVM>> ListPublishersAsync(Guid? libraryId, MediaAccessFilter access, CancellationToken cancellationToken = default)
     {

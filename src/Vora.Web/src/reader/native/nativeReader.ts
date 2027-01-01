@@ -2,7 +2,7 @@ import './oldBrowsers';
 import { READER_FORMAT, loadReadingBook, ReaderCore, type ReaderMatch, type ReaderOpened, type ReaderPosition } from '../ReaderCore';
 import { createReadiumEngine } from '../ReadiumEngine';
 import { DEFAULT_THEME, READER_THEMES, type ReaderThemeId } from '../readerThemes';
-import type { Arrival, ReaderColors, ReaderLook, ReaderMark, ReadingLocator, SpokenPart } from '../readingTypes';
+import type { Arrival, ReaderColors, ReaderLook, ReaderMark, ReaderSelection, ReadingLocator, SpokenPart } from '../readingTypes';
 
 export interface NativeLook extends Partial<Omit<ReaderLook, 'colors'>> {
     theme?: ReaderThemeId;
@@ -23,9 +23,12 @@ export type NativeMessage =
     | { type: 'matches'; search: number; matches: ReaderMatch[]; done: boolean }
     | { type: 'arrived'; arrival: Arrival }
     | { type: 'menuTapped' }
+    | ({ type: 'selected' } & ReaderSelection)
+    | { type: 'selectionCleared' }
     | ({ type: 'spokenChosen' } & SpokenPart)
     | { type: 'chapterFailed'; place: ReadingLocator }
     | { type: 'followChanged'; following: boolean }
+    | { type: 'narrationReady'; audio: string }
     | { type: 'linkOpened'; address: string }
     | { type: 'marksMissing'; ids: string[] }
     | { type: 'bookEnd'; side: 'start' | 'end' }
@@ -43,7 +46,9 @@ interface VoraReaderCommands {
     search(words: string): void;
     setLook(look: NativeLook): void;
     setMarks(marks: ReaderMark[]): void;
+    clearSelection(): void;
     speakAt(seconds: number): void;
+    speakHere(savedSeconds?: number): void;
     stopSpeaking(): void;
     setFollowing(following: boolean): void;
     moveSentence(step: 1 | -1): void;
@@ -106,14 +111,20 @@ async function open({ baseUrl, look: wanted, place }: NativeOpen): Promise<void>
             moved: position => tell({ type: 'moved', ...position }),
             savePlace: (saved, progress) => tell({ type: 'savePlace', place: saved, progress }),
             menuTapped: () => tell({ type: 'menuTapped' }),
+            selected: selection => tell(selection ? { type: 'selected', ...selection } : { type: 'selectionCleared' }),
             spokenChosen: part => tell({ type: 'spokenChosen', ...part }),
             chapterFailed: failed => tell({ type: 'chapterFailed', place: failed }),
             followChanged: following => tell({ type: 'followChanged', following }),
+            narrationReady: audio => tell({ type: 'narrationReady', audio }),
             linkOpened: address => tell({ type: 'linkOpened', address }),
         },
     });
     core = reader;
-    tell({ type: 'opened', ...await reader.open() });
+    try {
+        tell({ type: 'opened', ...await reader.open() });
+    } catch (error) {
+        if (turn === opening) throw error;
+    }
 }
 
 async function search(reader: ReaderCore, words: string): Promise<void> {
@@ -144,7 +155,12 @@ window.VoraReader = {
         withCore(reader => reader.setLook(next));
     },
     setMarks: marks => withCore(async reader => tell({ type: 'marksMissing', ids: await reader.setMarks(marks) })),
+    clearSelection: () => withCore(reader => reader.clearSelection()),
     speakAt: seconds => withCore(reader => reader.speakAt(seconds)),
+    speakHere: savedSeconds => withCore(async reader => {
+        const part = await reader.speakHere(savedSeconds);
+        if (part) tell({ type: 'spokenChosen', ...part });
+    }),
     stopSpeaking: () => withCore(reader => reader.stopSpeaking()),
     setFollowing: following => withCore(reader => reader.setFollowing(following)),
     moveSentence: step => withCore(reader => reader.moveSentence(step)),

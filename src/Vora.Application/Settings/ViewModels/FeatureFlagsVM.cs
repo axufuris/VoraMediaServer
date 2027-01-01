@@ -32,6 +32,7 @@ public class FeatureFlagsVM
     // Not in UpdateFeatureFlagsRequest — it follows the plugin, so an admin sets
     // it by entering an API key rather than by flipping a switch.
     public bool SubtitleSearch { get; set; }
+    public bool Dictionary { get; set; }
 
     // Read-only and derived: the admin's AI playlists toggle, For You, and an
     // OpenAI key. Requests additionally needs its own toggle. A profile can

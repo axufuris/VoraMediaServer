@@ -15,6 +15,7 @@ using Vora.Application.Books.Details;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Comics;
 using Vora.Application.Comics.Details;
+using Vora.Application.Comics.Panels;
 using Vora.Application.Comics.Pdf;
 using Vora.Application.Comics.Scanning;
 using Vora.Application.Comics.ViewModels;
@@ -25,12 +26,16 @@ using Vora.Application.Requests;
 using Vora.Application.ReaderApps;
 using Vora.Application.ReaderApps.Opds;
 using Vora.Application.Settings;
+using Vora.Application.Watchlist;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Users;
 using Vora.Domain.Enums;
+using Vora.Infrastructure.Backups;
+using Vora.Infrastructure.Backups.Sections;
 using Vora.Infrastructure.Persistence;
 using Vora.Infrastructure.Persistence.Repositories;
+using Vora.Infrastructure.Tests.Backups;
 using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
 using CatalogIssueQuery = Vora.Plugins.Dtos.ComicIssueQuery;
@@ -125,7 +130,94 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
     {
         await using var db = database.NewContext();
         var comics = new ComicRepository(db, new CatalogCredits([], []));
-        return await act(comics, new ComicReadingManager(comics, new ReadingStateRepository(db), _notifier));
+        return await act(comics, new ComicReadingManager(comics, new ReadingStateRepository(db), Watchlist(db), _notifier));
+    }
+
+    private ReadingWatchlist Watchlist(VoraDbContext db)
+    {
+        var requests = Substitute.For<IRequestRepository>();
+        requests.GetRequestsAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<string>()).Returns([]);
+        return new ReadingWatchlist(
+            new ReadingWatchlistRepository(db), new ReadingImportRepository(db), new MediaRepository(NullLogger<MediaRepository>.Instance, db),
+            requests, _notifier, NullLogger<ReadingWatchlist>.Instance);
+    }
+
+    private async Task<T> WatchlistAsync<T>(Func<ReadingWatchlist, Task<T>> act)
+    {
+        await using var db = database.NewContext();
+        return await act(Watchlist(db));
+    }
+
+    private async Task<List<Application.Watchlist.ViewModels.WatchlistItemVM>> WantedAsync(MediaAccessFilter? access = null)
+    {
+        await using var db = database.NewContext();
+        var entries = await new ReadingWatchlistRepository(db).GetEntriesAsync(_profileId, Token);
+        return await Watchlist(db).DescribeAsync(entries, MediaViewer.Everyone with { Access = access ?? new MediaAccessFilter { HasAllLibraryAccess = false, AllowedLibraryIds = [_libraryId] } }, Token);
+    }
+
+    private Task<bool> WantAsync(WatchlistRequest title) => WatchlistAsync(list => list.ToggleAsync(_profileId, title, Token));
+
+    private Task<bool> WantAsync(Guid id) => WatchlistAsync(async list =>
+        await list.ToggleAsync(_profileId, await list.GetTitleAsync(id, Token) ?? throw new InvalidOperationException("No such series."), Token));
+
+    private static WatchlistRequest Run(string title, int? year, string id = "1", string provider = "kapowarr_requester") =>
+        new() { Type = "Comic", ExternalId = id, ProviderId = provider, Title = title, Year = year };
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_wanted_series_is_on_the_list_until_an_issue_of_it_is_started_or_read()
+    {
+        await SeedAsync();
+        AddIssue(1);
+        AddIssue(2);
+        await ScanAsync();
+        var issues = await IssuesAsync();
+        var series = issues[0].ComicSeriesId;
+
+        (await WantAsync(issues[1].Id)).Should().BeTrue("an issue stands for its series");
+        (await WantedAsync()).Should().ContainSingle().Which.Should().BeEquivalentTo(new { MediaItemId = (Guid?)series, Type = "Comic", Title = "Harbor Watch" });
+        (await WantedAsync(new MediaAccessFilter { HasAllLibraryAccess = false })).Should().BeEmpty();
+        (await WantAsync(series)).Should().BeFalse();
+
+        await WantAsync(series);
+        await ReadAsync(issues[0].Id, 1);
+        (await WantedAsync()).Should().BeEmpty();
+
+        await WantAsync(series);
+        await ReadAsync(issues[0].Id, 2);
+        (await WantedAsync()).Should().ContainSingle("going on with an issue leaves the list alone");
+
+        await UseAsync((_, reading) => reading.SetSeriesFinishedAsync(_profileId, series, true, null, _everything, Token));
+        (await WantedAsync()).Should().BeEmpty();
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_wanted_run_lights_up_only_when_that_run_arrives()
+    {
+        await SeedAsync();
+        await WantAsync(Run("The Harbor Watch", 2020, "20"));
+        await WantAsync(Run("Paper Lanterns", null, "77", "anilist_discovery"));
+        AddIssue(1);
+        await ScanAsync();
+        (await WantedAsync()).Should().HaveCount(2).And.OnlyContain(row => row.MediaItemId == null);
+
+        AddIssue(1, volume: 2, year: 2020);
+        Add("Paper Lanterns/Paper Lanterns v01.cbz");
+        await ScanAsync();
+        var series = (await IssuesAsync()).Select(issue => issue.ComicSeriesId).Distinct().ToList();
+
+        (await WantedAsync()).Select(row => row.MediaItemId).Should().BeEquivalentTo(series.Cast<Guid?>());
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Asking_for_a_wanted_series_keeps_one_entry_and_another_run_gets_its_own()
+    {
+        await SeedAsync();
+        await WantAsync(Run("Harbor Watch", null, "77", "anilist_discovery"));
+        await WatchlistAsync(async list => { await list.AddAsync(_profileId, Run("Harbor Watch", 2016, "16"), Token); return true; });
+        await WatchlistAsync(async list => { await list.AddAsync(_profileId, Run("Harbor Watch", 2020, "20"), Token); return true; });
+        await WatchlistAsync(async list => { await list.AddAsync(_profileId, Run("Harbor Watch", 2020, "20"), Token); return true; });
+
+        (await WantedAsync()).Select(row => (row.ExternalId, row.ReleaseDate?.Year)).Should().BeEquivalentTo([("16", (int?)2016), ("20", (int?)2020)]);
     }
 
     private Task<ComicReadingStateVM?> ReadAsync(Guid issue, int page) =>
@@ -247,8 +339,56 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         var arcs = await UseAsync((comics, _) => comics.ListTopicsAsync(ComicTopicKind.StoryArc, _libraryId, _everything, Token));
         var arc = arcs.Should().ContainSingle().Subject;
         (await UseAsync((comics, _) => comics.ListIssuesAsync(new ComicIssueQuery { TopicId = arc.Id }, _profileId, _everything, Token))).Total.Should().Be(1);
-        (await UseAsync((comics, _) => comics.ListPeopleAsync(_libraryId, _everything, Token))).Should().HaveCount(2);
+        (await UseAsync((comics, _) => comics.ListPeopleAsync(_libraryId, _everything, cancellationToken: Token))).Should().HaveCount(2);
         (await UseAsync((comics, _) => comics.ListPublishersAsync(_libraryId, _everything, Token))).Should().ContainSingle().Which.Series.Should().Be(1);
+    }
+
+    private async Task<T> EditAsync<T>(Func<VoraDbContext, Task<T>> act)
+    {
+        await using var db = database.NewContext();
+        return await act(db);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Panels_set_by_hand_stay_through_a_scan_and_come_back_from_a_backup()
+    {
+        await SeedAsync();
+        AddIssue(1);
+        await ScanAsync();
+        var issue = (await IssuesAsync()).Single().Id;
+        var page = new ComicPage(1, "001.png", 40, 60, false);
+        Task<List<ComicPageEdit>> KeptAsync() => EditAsync(db => new ComicPageEditRepository(db).ListAsync(issue, Token));
+        Task<bool> SaveAsync(List<ComicPanel>? panels, bool? credits) => EditAsync(async db =>
+        {
+            var edits = new ComicPageEditRepository(db);
+            await edits.SavePanelsAsync(issue, page, panels, Token);
+            await edits.SaveCreditsAsync(issue, page, credits, Token);
+            return true;
+        });
+
+        await SaveAsync([new ComicPanel(0, 0, 1, 1)], null);
+        await SaveAsync([new ComicPanel(0.5, 0, 0.5, 1), new ComicPanel(0, 0, 0.5, 1)], true);
+        await ScanAsync();
+
+        var kept = (await KeptAsync()).Should().ContainSingle().Subject;
+        kept.Panels.Should().Equal(new ComicPanel(0.5, 0, 0.5, 1), new ComicPanel(0, 0, 0.5, 1));
+        kept.IsCredits.Should().BeTrue();
+
+        var archive = new MemoryBackupArchive();
+        await EditAsync(async db =>
+        {
+            await new ComicPageEditsBackupSection(db, new BackupReferenceMapper(db)).WriteAsync(archive, Token);
+            return true;
+        });
+        await SaveAsync(null, null);
+        (await KeptAsync()).Should().BeEmpty();
+
+        var restored = await EditAsync(db => new ComicPageEditsBackupSection(db, new BackupReferenceMapper(db)).ReadAsync(archive, Token));
+        restored.RowsImported.Should().BeGreaterThan(0);
+        (await KeptAsync()).Should().ContainSingle().Which.Panels.Should().HaveCount(2);
+
+        await SaveAsync([], null);
+        (await KeptAsync()).Should().ContainSingle().Which.Panels.Should().BeEmpty();
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]

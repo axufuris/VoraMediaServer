@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Artwork;
+using Vora.Application.Books.ReadAlong;
 using Vora.Application.Books.Reading;
 using Vora.Application.Posters;
 
@@ -127,11 +128,16 @@ public sealed partial class UnusedFileManager : IUnusedFileManager
         Add(groups, UnusedFileKind.ConvertedBooks, folders.ConvertedBooks, () =>
             UnusedConvertedBooks(folders.ConvertedBooks, ebookPaths, recentCutoff));
 
+        var readAlongFingerprints = await _references.GetReadAlongFingerprintsAsync(cancellationToken);
+        Add(groups, UnusedFileKind.ReadAlong, folders.ReadAlong, () =>
+            UnusedReadAlong(folders.ReadAlong, readAlongFingerprints, recentCutoff));
+
         Add(groups, UnusedFileKind.UnfinishedFiles, string.Empty, () =>
             Files(folders.ImageCache, "*.tmp", SearchOption.AllDirectories, unfinishedCutoff)
                 .Concat(Files(folders.Backups, "*.tmp", SearchOption.TopDirectoryOnly, unfinishedCutoff))
                 .Concat(Files(folders.AudioFingerprints, "fp_*.wav", SearchOption.TopDirectoryOnly, unfinishedCutoff))
                 .Concat(Files(folders.ConvertedBooks, "*.tmp", SearchOption.TopDirectoryOnly, unfinishedCutoff))
+                .Concat(Files(folders.ReadAlong, "*.tmp", SearchOption.TopDirectoryOnly, unfinishedCutoff))
                 .Concat(Files(subtitleCacheRoot, "*.tmp", SearchOption.TopDirectoryOnly, unfinishedCutoff)));
 
         var recordingPaths = await _references.GetRecordingFilePathsAsync(cancellationToken);
@@ -283,6 +289,20 @@ public sealed partial class UnusedFileManager : IUnusedFileManager
         foreach (var path in Directory.EnumerateFiles(root, "*.epub", SearchOption.TopDirectoryOnly))
         {
             if (ConvertedBookFiles.BookIn(Path.GetFileName(path)) is not { } book || known.Contains(book)) continue;
+
+            var info = new FileInfo(path);
+            if (info.LastWriteTimeUtc > recentCutoff) continue;
+            yield return new UnusedEntry(path, IsFolder: false, 1, info.Length);
+        }
+    }
+
+    private static IEnumerable<UnusedEntry> UnusedReadAlong(string root, HashSet<string> fingerprints, DateTime recentCutoff)
+    {
+        if (!Directory.Exists(root)) yield break;
+
+        foreach (var path in Directory.EnumerateFiles(root, "*.json.gz", SearchOption.TopDirectoryOnly))
+        {
+            if (ReadAlongStore.FingerprintsIn(Path.GetFileName(path)) is not { Count: > 0 } made || made.All(fingerprints.Contains)) continue;
 
             var info = new FileInfo(path);
             if (info.LastWriteTimeUtc > recentCutoff) continue;

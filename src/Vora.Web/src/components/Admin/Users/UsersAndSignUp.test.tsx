@@ -52,6 +52,7 @@ const template = (id: string, name: string, isDefault = false): AccessTemplateVM
     canUseDiscover: true,
     canUseReleaseCalendar: true,
     canSearchSubtitles: true,
+    canUseReadAlong: true,
     canDownloadBookFiles: false,
 });
 

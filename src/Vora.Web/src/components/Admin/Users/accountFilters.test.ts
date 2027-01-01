@@ -25,6 +25,7 @@ const user = (id: string, overrides: Partial<UserVM> = {}): UserVM => ({
     canUseDiscover: true,
     canUseReleaseCalendar: true,
     canSearchSubtitles: true,
+    canUseReadAlong: true,
     canDownloadBookFiles: false,
     hasPassword: true,
     signInProviders: [],

@@ -86,7 +86,7 @@ public sealed class OpdsCatalog(IBookRepository books, IComicRepository comics, 
 
     public async Task<OpdsFeed> AuthorsAsync(OpdsReader reader, int page, CancellationToken cancellationToken = default)
     {
-        var people = reader.CanDownload ? await books.ListPeopleAsync(null, BookPersonRole.Author, BookFormat.EBook, reader.Access, cancellationToken) : [];
+        var people = reader.CanDownload ? await books.ListPeopleAsync(null, BookPersonRole.Author, BookFormat.EBook, reader.Access, cancellationToken: cancellationToken) : [];
         return DoorPage("authors", "E-books by author", "authors", page, people, person => new OpdsDoor(person.Name, $"authors/{person.Id}", Count: person.Books));
     }
 
@@ -97,7 +97,7 @@ public sealed class OpdsCatalog(IBookRepository books, IComicRepository comics, 
 
     public async Task<OpdsFeed> SeriesAsync(OpdsReader reader, int page, CancellationToken cancellationToken = default)
     {
-        var series = reader.CanDownload ? await books.ListSeriesAsync(null, BookFormat.EBook, reader.Access, cancellationToken) : [];
+        var series = reader.CanDownload ? await books.ListSeriesAsync(null, BookFormat.EBook, reader.Access, cancellationToken: cancellationToken) : [];
         return DoorPage("series", "E-books by series", "series", page, series, one => new OpdsDoor(one.Name, $"series/{one.Id}", one.Authors, one.Books, one.CoverUrl));
     }
 

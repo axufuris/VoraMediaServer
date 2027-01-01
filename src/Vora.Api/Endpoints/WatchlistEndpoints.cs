@@ -16,6 +16,7 @@ public class ToggleWatchlistRequest
     public string Type { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string? Author { get; set; }
+    public int? Year { get; set; }
     public string? PosterUrl { get; set; }
     public DateOnly? ExpectedReleaseDate { get; set; }
     public DateOnly? ReleaseDate { get; set; }
@@ -87,20 +88,23 @@ public static class WatchlistEndpoints
             Type = request.Type,
             Title = request.Title,
             Author = request.Author,
+            Year = request.Year,
             PosterUrl = request.PosterUrl,
             ExpectedReleaseDate = request.ExpectedReleaseDate,
             ReleaseDate = request.ReleaseDate,
         });
 
-        if (RequestTypes.IsBook(request.Type))
+        if (RequestTypes.IsReading(request.Type))
         {
-            var asked = added && request is { MediaItemId: null, ExternalId: { } externalId, ProviderId: not (WantedBook.ByIsbn or WantedBook.ByTitle) }
+            var asked = added && request is { MediaItemId: null, ExternalId: { } externalId, ProviderId: { Length: > 0 } providerId }
                 ? await readingRequests.RequestAsync(profileId.Value, new CreateReadingRequestDto
                 {
                     Type = request.Type,
                     ExternalId = externalId,
+                    ProviderId = providerId,
                     Title = request.Title,
                     Author = request.Author,
+                    Year = request.Year,
                     CoverUrl = request.PosterUrl
                 }, cancellationToken)
                 : null;

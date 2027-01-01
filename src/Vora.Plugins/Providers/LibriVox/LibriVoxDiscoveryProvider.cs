@@ -82,9 +82,9 @@ public sealed partial class LibriVoxDiscoveryProvider : IDiscoveryProvider
     public async Task<DiscoveryItemDetailsDto?> GetItemDetailsAsync(string externalId, string type, CancellationToken cancellationToken = default)
     {
         if (!Sections.Contains(type) || !RecordingId().IsMatch(externalId)) return null;
-        return await _shelf.GetAsync($"book:{externalId}", async () =>
+        return await _shelf.GetAsync($"book:{externalId}", async loading =>
         {
-            var answer = await _client.GetAsync(new CatalogRequest($"{BaseUrl}metadata/{externalId}", "archive"), cancellationToken);
+            var answer = await _client.GetAsync(new CatalogRequest($"{BaseUrl}metadata/{externalId}", "archive"), loading);
             return answer.Map(json => ReadRecording(externalId, json.Root));
         }, cancellationToken);
     }
@@ -114,9 +114,9 @@ public sealed partial class LibriVoxDiscoveryProvider : IDiscoveryProvider
     {
         var query = $"collection:librivoxaudio AND mediatype:audio AND NOT identifier:*poem* AND {filter}";
         var address = $"{BaseUrl}advancedsearch.php?q={Uri.EscapeDataString(query)}&fl[]={ListFields}&sort[]={Uri.EscapeDataString(sort)}&rows={limit}&page={page}&output=json";
-        return await _shelf.GetAsync<IReadOnlyList<DiscoveryItemDto>>(key, async () =>
+        return await _shelf.GetAsync<IReadOnlyList<DiscoveryItemDto>>(key, async loading =>
         {
-            var answer = await _client.GetAsync(new CatalogRequest(address, "archive"), cancellationToken);
+            var answer = await _client.GetAsync(new CatalogRequest(address, "archive"), loading);
             return answer.Map(json => (json.Root.Child("response") is { } response ? response.Items("docs") : [])
                 .Select(Item)
                 .OfType<DiscoveryItemDto>()

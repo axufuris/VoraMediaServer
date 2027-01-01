@@ -115,6 +115,7 @@ export function featureLabels(grant: AccessGrant, hasLiveTv: boolean): string[] 
     if (!grant.canUseDiscover) labels.push('No Discover');
     if (!grant.canUseReleaseCalendar) labels.push('No calendar');
     if (!grant.canSearchSubtitles) labels.push('No subtitle downloads');
+    if (!grant.canUseReadAlong) labels.push('No read-along');
     return labels;
 }
 

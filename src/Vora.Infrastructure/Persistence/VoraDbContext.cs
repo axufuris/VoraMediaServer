@@ -53,7 +53,9 @@ public class VoraDbContext : DbContext
     public DbSet<ComicIssue> ComicIssues { get; set; }
     public DbSet<ComicTopic> ComicTopics { get; set; }
     public DbSet<ComicIssueTopic> ComicIssueTopics { get; set; }
+    public DbSet<ComicPageEdit> ComicPageEdits { get; set; }
     public DbSet<BookWork> BookWorks { get; set; }
+    public DbSet<ReadAlongAsset> ReadAlongAssets { get; set; }
     public DbSet<CatalogLink> CatalogLinks { get; set; }
     public DbSet<UnreadableLibraryFile> UnreadableLibraryFiles { get; set; }
     public DbSet<MediaItemChapter> MediaChapters { get; set; }
@@ -97,6 +99,7 @@ public class VoraDbContext : DbContext
     public DbSet<UserMediaState> UserMediaStates { get; set; }
     public DbSet<UserMediaRating> UserMediaRatings { get; set; }
     public DbSet<UserReadingState> UserReadingStates { get; set; }
+    public DbSet<ProfileFavorite> ProfileFavorites { get; set; }
     public DbSet<ReadingHistoryEntry> ReadingHistory { get; set; }
     public DbSet<UserAnnotation> UserAnnotations { get; set; }
     public DbSet<PreservedUserMediaData> PreservedUserMediaData { get; set; }
@@ -1018,6 +1021,26 @@ public class VoraDbContext : DbContext
             entity.HasIndex(e => e.MatchKey).IsUnique();
         });
 
+        modelBuilder.Entity<ReadAlongAsset>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(16);
+            entity.Property(e => e.Model).HasMaxLength(32);
+            entity.Property(e => e.BookFingerprint).HasMaxLength(64);
+            entity.Property(e => e.AudioFingerprint).HasMaxLength(64);
+            entity.Property(e => e.LastError).HasMaxLength(500);
+            entity.HasIndex(e => new { e.EbookId, e.AudiobookId }).IsUnique();
+
+            entity.HasOne(e => e.Ebook)
+                  .WithMany()
+                  .HasForeignKey(e => e.EbookId)
+                  .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Audiobook)
+                  .WithMany()
+                  .HasForeignKey(e => e.AudiobookId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<MediaItemChapter>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -1113,6 +1136,28 @@ public class VoraDbContext : DbContext
                   .HasForeignKey(e => e.ComicTopicId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
+
+        modelBuilder.Entity<ComicPageEdit>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.PageName).IsRequired().HasMaxLength(1000);
+            entity.Property(e => e.Panels)
+                  .HasColumnType("jsonb")
+                  .HasConversion(
+                      new ValueConverter<List<ComicPanel>?, string>(
+                          v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                          v => JsonSerializer.Deserialize<List<ComicPanel>>(v, (JsonSerializerOptions?)null)),
+                      new ValueComparer<List<ComicPanel>?>(
+                          (a, b) => a == null ? b == null : b != null && a.SequenceEqual(b),
+                          panels => panels == null ? 0 : panels.Aggregate(1, (hash, panel) => HashCode.Combine(hash, panel.GetHashCode())),
+                          panels => panels == null ? null : panels.ToList()));
+            entity.HasIndex(e => new { e.ComicIssueId, e.PageName, e.PageWidth, e.PageHeight }).IsUnique();
+
+            entity.HasOne(e => e.ComicIssue)
+                  .WithMany()
+                  .HasForeignKey(e => e.ComicIssueId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
     }
 
     private static void ConfigureReading(ModelBuilder modelBuilder)
@@ -1134,6 +1179,20 @@ public class VoraDbContext : DbContext
                   .WithMany()
                   .HasForeignKey(e => e.MediaItemId)
                   .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ProfileFavorite>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.ToTable(t => t.HasCheckConstraint("CK_ProfileFavorites_OneTarget", "num_nonnulls(\"MediaItemId\", \"BookSeriesId\", \"ActorId\") = 1"));
+            entity.HasIndex(e => new { e.ProfileId, e.MediaItemId }).IsUnique();
+            entity.HasIndex(e => new { e.ProfileId, e.BookSeriesId }).IsUnique();
+            entity.HasIndex(e => new { e.ProfileId, e.ActorId }).IsUnique();
+
+            entity.HasOne(e => e.Profile).WithMany().HasForeignKey(e => e.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.MediaItem).WithMany().HasForeignKey(e => e.MediaItemId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.BookSeries).WithMany().HasForeignKey(e => e.BookSeriesId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Actor).WithMany().HasForeignKey(e => e.ActorId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ReadingHistoryEntry>(entity =>

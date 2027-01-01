@@ -4,8 +4,9 @@ import { comicService, type ComicIssueDetails, type ComicPages, type ComicReadin
 import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import ComicReader from '../../../components/ComicReader/ComicReader';
-import type { ComicReaderPage } from '../../../components/ComicReader/comicPages';
 import { isGuided, rememberGuided } from '../../../components/Comics/guidedSeries';
+import { toReaderPages } from '../../../components/Comics/readerPages';
+import { isStripComic, rememberStripView, stripView } from '../../../components/Comics/stripViews';
 import { useComicPlace } from '../../../components/Comics/useComicPlace';
 import { useDialog } from '../../../dialogs';
 import { errorDetail } from '../../../utils/apiError';
@@ -96,16 +97,7 @@ function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenRea
     const [start, setStart] = useState({ page: opened.startPage, opening: 0 });
     const renewal = useRef<{ busy: boolean; at: number; failed: Set<number> }>({ busy: false, at: 0, failed: new Set() });
 
-    const readerPages = useMemo<ComicReaderPage[]>(() => pages.map(page => ({
-        index: page.index,
-        address: page.largeUrl,
-        thumbnailAddress: page.smallUrl,
-        width: page.width,
-        height: page.height,
-        isDoublePage: page.isDoublePage,
-        isCredits: page.isCredits,
-        panelsAddress: page.panelsUrl ?? undefined,
-    })), [pages]);
+    const readerPages = useMemo(() => toReaderPages(pages), [pages]);
 
     const askToMove = useCallback(async (state: ComicReadingState) => {
         const goes = await dialog.confirm({
@@ -136,7 +128,9 @@ function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenRea
     };
 
     const findPanels = useCallback((address: string, rightToLeft: boolean) => comicService.getPanels(address, rightToLeft, serverId), [serverId]);
+    const findText = useCallback((address: string, rightToLeft: boolean) => comicService.getText(address, rightToLeft, serverId), [serverId]);
 
+    const isStrip = isStripComic(readerPages);
     const { next } = issue;
     return (
         <ComicReader
@@ -149,8 +143,11 @@ function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenRea
             onClose={onClose}
             onPageFailed={renewAddresses}
             findPanels={findPanels}
+            findText={findText}
             startsGuided={isGuided(issue.seriesId)}
             onGuidedChange={guided => rememberGuided(issue.seriesId, guided)}
+            ownView={isStrip ? stripView(issue.seriesId) : undefined}
+            onOwnView={view => rememberStripView(issue.seriesId, view)}
             next={next ? { title: next.title, detail: next.storyTitle, coverUrl: next.coverUrl, onRead: () => onNext(next.id) } : undefined}
         />
     );

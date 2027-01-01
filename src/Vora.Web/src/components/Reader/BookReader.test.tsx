@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReaderEngine, ReaderEngineEvents, ReaderEngineFactory } from '../../reader/ReaderEngine';
 import type { ReaderLook, ReadingLocator } from '../../reader/readingTypes';
-import BookReader from './BookReader';
+import BookReader, { type ReadAlongPlayer } from './BookReader';
+import type { ReaderNotes } from './useReaderNotes';
 
 const at = (position: number): ReadingLocator =>
     ({ href: 'one', type: 'application/xhtml+xml', locations: { progression: position / 10, totalProgression: position / 10, position } });
@@ -10,6 +11,7 @@ const state = vi.hoisted(() => ({
     events: undefined as ReaderEngineEvents | undefined,
     engine: undefined as ReaderEngine | undefined,
     openedAt: [] as (ReadingLocator | undefined)[],
+    dialog: { prompt: vi.fn(async (): Promise<string | null> => 'A good start'), alert: vi.fn(), confirm: vi.fn() },
 }));
 
 vi.mock('../../reader/ReadiumEngine', () => ({
@@ -22,7 +24,7 @@ vi.mock('../../reader/ReadiumEngine', () => ({
             },
             next: vi.fn(async () => true), previous: vi.fn(async () => true), goTo: vi.fn(async () => 'exact' as const),
             setLook: vi.fn(async () => undefined), setMarks: vi.fn(async () => []), place: () => at(1),
-            chapter: async () => undefined, shows: () => true, close: vi.fn(async () => undefined),
+            chapter: async () => undefined, shows: () => true, clearSelection: vi.fn(), close: vi.fn(async () => undefined),
         };
         return state.engine;
     }) satisfies ReaderEngineFactory,
@@ -33,6 +35,8 @@ const answers: Record<string, object> = {
     'positions.json': { positions: [at(1), at(2)] },
     'narration.json': [{ href: 'one', items: [{ fragment: 's1', begin: 0, end: 4 }] }],
 };
+
+vi.mock('../../dialogs', () => ({ useDialog: () => state.dialog }));
 
 const props = { title: 'Moby-Dick', baseUrl: '/api/books/read/t/', startLocator: null, onProgress: vi.fn(), onClose: vi.fn() };
 
@@ -136,7 +140,7 @@ describe('BookReader', () => {
     });
 
     it('offers read-along only for a narrated book, and Follow once the reader looks away', async () => {
-        const readAlong = { seconds: 1, playing: true, onToggle: vi.fn(), onSeek: vi.fn() };
+        const readAlong = { seconds: 1, playing: true, started: true, onToggle: vi.fn(), onSeek: vi.fn() };
         await openBook({ readAlong });
         expect(screen.queryByRole('button', { name: 'Follow' })).toBeNull();
         fireEvent.keyDown(window, { key: 'ArrowRight' });
@@ -144,5 +148,153 @@ describe('BookReader', () => {
         await waitFor(() => expect(screen.queryByRole('button', { name: 'Follow' })).toBeNull());
         fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
         expect(readAlong.onToggle).toHaveBeenCalled();
+    });
+});
+
+describe('BookReader read-along', () => {
+    const along = (change: Partial<ReadAlongPlayer> = {}): ReadAlongPlayer => ({ seconds: 0, playing: false, started: false, onToggle: vi.fn(), onSeek: vi.fn(), ...change });
+
+    beforeEach(() => {
+        localStorage.clear();
+        localStorage.setItem('reader_settings', '{"tipsSeen":true}');
+        vi.stubGlobal('fetch', vi.fn(async (address: string) => Response.json(address.endsWith('narration.json')
+            ? [{ href: 'one', items: [{ fragment: 's1', begin: 3, end: 4 }, { fragment: 's2', begin: 4, end: 9 }] }]
+            : answers[address.split('/').pop() ?? ''])));
+    });
+    afterEach(() => void vi.unstubAllGlobals());
+
+    it('opens without waiting for a recording that is part of the book', async () => {
+        let arrive = (times: Response): void => void times;
+        const times = new Promise<Response>(resolve => { arrive = resolve; });
+        const links = [{ href: 'narration.json', rel: 'narration' }, { href: 'narration/index.m3u8', rel: 'narration-audio' }];
+        vi.stubGlobal('fetch', vi.fn((address: string) => address.endsWith('narration.json')
+            ? times
+            : Promise.resolve(Response.json(address.endsWith('manifest.json') ? { ...answers['manifest.json'], links } : answers['positions.json']))));
+        const onNarration = vi.fn();
+        await openBook({ readAlong: along(), onNarration });
+        expect(screen.queryByRole('button', { name: 'Read along' })).not.toBeInTheDocument();
+
+        await act(async () => arrive(Response.json([{ href: 'one', items: [{ fragment: 's1', begin: 0, end: 4 }] }])));
+
+        expect(await screen.findByRole('button', { name: 'Read along' })).toBeInTheDocument();
+        expect(onNarration).toHaveBeenCalledWith(expect.stringMatching(/\/api\/books\/read\/t\/narration\/index\.m3u8$/));
+    });
+
+    it('starts at the first sentence on the page, or where the audiobook stopped when that is on it', async () => {
+        const first = along();
+        const { unmount } = await openBook({ readAlong: first });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Read along' })); });
+        expect(first.onToggle).toHaveBeenCalledWith(3);
+        unmount();
+        const second = along({ savedSeconds: 6 });
+        await openBook({ readAlong: second });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Read along' })); });
+        expect(second.onToggle).toHaveBeenCalledWith(4);
+    });
+
+    it('goes on with a paused audiobook, and starts by itself when asked to', async () => {
+        const paused = along({ started: true });
+        const { unmount } = await openBook({ readAlong: paused });
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Read along' })); });
+        expect(paused.onToggle).toHaveBeenCalledWith();
+        unmount();
+        const asked = along();
+        await openBook({ readAlong: asked, startReadingAlong: true });
+        await waitFor(() => expect(asked.onToggle).toHaveBeenCalledExactlyOnceWith(3));
+    });
+});
+
+describe('BookReader notes', () => {
+    const passage = { href: 'one', type: '', locations: { progression: 0.1, totalProgression: 0.1 }, text: { highlight: 'Call me Ishmael' } };
+    const titled = (place: object) => JSON.stringify({ ...place, title: 'Loomings' });
+    const selection = { text: 'Call me Ishmael', locator: passage, box: { left: 10, top: 10, width: 80, height: 20 } };
+    const saved = { id: 'n1', kind: 'Highlight' as const, locator: JSON.stringify(passage), quotedText: 'Call me Ishmael', note: null, color: 'Green' as const, createdAt: '' };
+    const notesWith = (items: ReaderNotes['items'] = []): ReaderNotes => ({ items, add: vi.fn(async () => true), update: vi.fn(async () => undefined), remove: vi.fn(async () => undefined), saveAsFile: vi.fn(async () => true) });
+
+    beforeEach(() => {
+        localStorage.clear();
+        localStorage.setItem('reader_settings', '{"tipsSeen":true}');
+        vi.clearAllMocks();
+        vi.stubGlobal('fetch', vi.fn(async (address: string) => Response.json(answers[address.split('/').pop() ?? ''])));
+    });
+    afterEach(() => void vi.unstubAllGlobals());
+
+    it('highlights the selected text and lets go of it', async () => {
+        const notes = notesWith();
+        await openBook({ notes });
+        act(() => state.events!.selected(selection));
+        fireEvent.click(screen.getByRole('button', { name: 'Highlight in blue' }));
+        expect(notes.add).toHaveBeenCalledWith({ kind: 'Highlight', locator: titled(passage), quotedText: 'Call me Ishmael', color: 'Blue' });
+        await waitFor(() => expect(state.engine!.clearSelection).toHaveBeenCalled());
+    });
+
+    it('looks a selected word up in the book\'s dictionary, and offers nothing for a long passage', async () => {
+        const onLookUp = vi.fn(async () => ({ word: 'whale', creditText: 'From here', creditUrl: 'https://example.com', meanings: [{ word: 'whale', definitions: [{ text: 'A large cetacean.' }] }] }));
+        await openBook({ notes: notesWith(), onLookUp });
+        act(() => state.events!.selected({ ...selection, text: 'Call me Ishmael, whoever you are' }));
+        expect(screen.queryByRole('button', { name: 'Look up' })).not.toBeInTheDocument();
+        act(() => state.events!.selected({ ...selection, text: 'whale ' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Look up' }));
+        expect(await screen.findByText('A large cetacean.')).toBeInTheDocument();
+        expect(onLookUp).toHaveBeenCalledWith('whale', undefined);
+    });
+
+    it('adds a note to the selected text, and one about the page without any text', async () => {
+        const notes = notesWith();
+        await openBook({ notes });
+        act(() => state.events!.selected(selection));
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Note' })); });
+        expect(notes.add).toHaveBeenCalledWith({ kind: 'Note', locator: titled(passage), quotedText: 'Call me Ishmael', note: 'A good start', color: 'Yellow' });
+        fireEvent.click(screen.getByRole('button', { name: 'Notes and bookmarks' }));
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Add a note to this page' })); });
+        expect(notes.add).toHaveBeenLastCalledWith({ kind: 'Note', locator: titled(at(1)), quotedText: null, note: 'A good start', color: null });
+    });
+
+    it('keeps the selection when saving fails', async () => {
+        const notes = { ...notesWith(), add: vi.fn(async () => false) };
+        await openBook({ notes });
+        act(() => state.events!.selected(selection));
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Highlight in blue' })); });
+        expect(state.engine!.clearSelection).not.toHaveBeenCalled();
+    });
+
+    it('Escape lets go of the text before it closes the book', async () => {
+        const onClose = vi.fn();
+        await openBook({ notes: notesWith(), onClose });
+        act(() => state.events!.selected(selection));
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(state.engine!.clearSelection).toHaveBeenCalled();
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('draws saved passages, but not bookmarks or notes about a page', async () => {
+        const page = JSON.stringify(at(1));
+        await openBook({ notes: notesWith([saved, { ...saved, id: 'b', kind: 'Bookmark', quotedText: null, locator: page }, { ...saved, id: 'p', kind: 'Note', quotedText: null, locator: page }]) });
+        await waitFor(() => expect(state.engine!.setMarks).toHaveBeenLastCalledWith('marks', [expect.objectContaining({ id: 'n1', kind: 'highlight' })]));
+    });
+
+    it('bookmarks the page with B, and takes the bookmark away again', async () => {
+        const notes = notesWith();
+        const { rerender } = await openBook({ notes });
+        await act(async () => { fireEvent.keyDown(window, { key: 'b' }); });
+        expect(notes.add).toHaveBeenCalledWith({ kind: 'Bookmark', locator: titled(at(1)) });
+        const bookmark = { ...saved, id: 'b', kind: 'Bookmark' as const, quotedText: null, locator: JSON.stringify(at(1)) };
+        const marked = notesWith([bookmark]);
+        rerender(<BookReader {...props} notes={marked} />);
+        await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Remove the bookmark from this page' })); });
+        expect(marked.remove).toHaveBeenCalledWith(bookmark);
+    });
+
+    it('lists the notes, recolours one and goes to its passage', async () => {
+        const notes = notesWith([saved]);
+        render(<BookReader {...props} notes={notes} />);
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Contents' })).toBeEnabled());
+        fireEvent.click(screen.getByRole('button', { name: 'Notes and bookmarks' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Change to pink' }));
+        expect(notes.update).toHaveBeenCalledWith(saved, { color: 'Pink' });
+        fireEvent.click(screen.getByRole('button', { name: 'Save as file' }));
+        expect(notes.saveAsFile).toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: /Loomings/ }));
+        expect(state.engine!.goTo).toHaveBeenCalledWith(passage);
     });
 });

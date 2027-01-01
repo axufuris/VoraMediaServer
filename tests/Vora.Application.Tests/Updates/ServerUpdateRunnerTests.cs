@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Application.Analysis;
 using Vora.Application.Backups;
 using Vora.Application.Backups.ViewModels;
+using Vora.Application.Books;
 using Vora.Application.Iptv;
 using Vora.Application.Maintenance;
 using Vora.Application.Settings;
@@ -28,6 +29,7 @@ public sealed class ServerUpdateRunnerTests : IDisposable
     private readonly IIptvRepository _iptv = Substitute.For<IIptvRepository>();
     private readonly ITaskQueueManager _tasks = Substitute.For<ITaskQueueManager>();
     private readonly ITimeshiftCoordinator _live = Substitute.For<ITimeshiftCoordinator>();
+    private readonly IReadingStateRepository _reading = Substitute.For<IReadingStateRepository>();
     private readonly ISystemSettingsRepository _settings = Substitute.For<ISystemSettingsRepository>();
     private readonly ServerSetting _saved = new();
     private readonly ServerUpdateRunner _runner;
@@ -64,7 +66,7 @@ public sealed class ServerUpdateRunnerTests : IDisposable
 
     private ServerUpdateManager Manager() =>
         new(_kit.Install, new RunningServerVersion(UpdateTestKit.Running), _kit.State, _kit.Checker, _runner, _host,
-            new ServerActivity(_streams, _iptv, _tasks, _live, _kit.Clock), _settings, _notifier);
+            new ServerActivity(_streams, _iptv, _tasks, _live, _reading, _kit.Clock), _settings, _notifier);
 
     [Fact]
     public async Task An_update_copies_the_database_backs_up_downloads_then_hands_a_signed_request_to_the_update_service()

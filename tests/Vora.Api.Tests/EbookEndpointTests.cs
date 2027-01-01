@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using NSubstitute;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Books;
+using Vora.Application.Books.ReadAlong;
 using Vora.Application.Books.Reading;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Books.ViewModels;
@@ -17,20 +18,24 @@ public class EbookEndpointTests : IClassFixture<VoraApiTestFactory>
     private readonly VoraApiTestFactory _factory;
     private readonly IBookRepository _books = Substitute.For<IBookRepository>();
     private readonly IEbookOpener _opener = Substitute.For<IEbookOpener>();
+    private readonly IEbookNarrationSound _narration = Substitute.For<IEbookNarrationSound>();
     private readonly IAnnotationManager _annotations = Substitute.For<IAnnotationManager>();
     private readonly IBookScanRepository _scans = Substitute.For<IBookScanRepository>();
+    private readonly IReadAlongManager _readAlong = Substitute.For<IReadAlongManager>();
     private readonly Guid _book = Guid.NewGuid();
+    private readonly Guid _audiobook = Guid.NewGuid();
 
     public EbookEndpointTests(VoraApiTestFactory factory)
     {
         _factory = factory;
         _books.GetFactsAsync(_book, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(new BookFacts(_book, null, 0, null, BookFormat.EBook));
+        _books.GetFactsAsync(_audiobook, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(new BookFacts(_audiobook, null, 60, null, BookFormat.Audiobook));
         _scans.GetUnreadableFilesAsync(default, default).ReturnsForAnyArgs([]);
     }
 
     private HttpClient CreateClient(bool? isAdmin = false)
     {
-        var client = _factory.SharedServer(stubs => stubs.Replace(_books).Replace(_opener).Replace(_annotations).Replace(_scans)).CreateClient();
+        var client = _factory.SharedServer(stubs => stubs.Replace(_books).Replace(_opener).Replace(_narration).Replace(_annotations).Replace(_scans).Replace(_readAlong)).CreateClient();
         if (isAdmin is { } admin) client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", JwtTestHelpers.IssueProfileToken(Guid.NewGuid(), Guid.NewGuid(), isAdmin: admin));
         return client;
     }
@@ -68,6 +73,33 @@ public class EbookEndpointTests : IClassFixture<VoraApiTestFactory>
         await _opener.DidNotReceiveWithAnyArgs().OpenAsync(default, default, Arg.Any<CancellationToken>());
     }
 
+    [Fact]
+    public async Task Serves_the_narration_a_book_brings_along()
+    {
+        var file = Guid.NewGuid();
+        var path = Path.Combine(Path.GetTempPath(), $"vora-narrated-{Guid.NewGuid():N}.epub");
+        await File.WriteAllBytesAsync(path, NarratedEpub.Build(), Token);
+        try
+        {
+            _opener.FindReadableFileAsync(_book, Arg.Any<CancellationToken>()).Returns(new EbookOpening(file, null));
+            _opener.OpenAsync(_book, file, Arg.Any<CancellationToken>()).Returns(Ebook.Open(path));
+            _narration.GetAsync(null!, null!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(new EbookSound([new BookFile("0.mp3", 30, "mp3")], new Dictionary<string, double> { ["a.mp3"] = 30 }));
+            var address = await CreateClient().GetFromJsonAsync<EbookAddressVM>($"/api/books/{_book}/read-url", Token);
+            var client = CreateClient(isAdmin: null);
+
+            (await client.GetStringAsync(address!.BaseUrl + "manifest.json", Token)).Should().Contain("narration.json").And.Contain("narration/index.m3u8");
+            (await client.GetStringAsync(address.BaseUrl + "narration.json", Token)).Should().Contain("\"fragment\":\"s1\"").And.Contain("\"begin\":1");
+            (await client.GetStringAsync(address.BaseUrl + "narration/index.m3u8", Token)).Should().Contain("2.ts").And.NotContain("3.ts");
+            (await client.GetStringAsync(address.BaseUrl + "narration/2/index.m3u8", Token)).Should().Contain("1.ts").And.NotContain("2.ts");
+            using var past = await client.GetAsync(address.BaseUrl + "narration/3.ts", Token);
+            past.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [Theory]
     [InlineData("{\"kind\":\"Highlight\",\"locator\":\"{}\"}")]
     [InlineData("{\"kind\":\"Bookmark\"}")]
@@ -81,6 +113,38 @@ public class EbookEndpointTests : IClassFixture<VoraApiTestFactory>
     }
 
     [Fact]
+    public async Task Read_along_is_refused_until_it_is_ready_and_hidden_from_accounts_without_it()
+    {
+        _opener.FindReadableFileAsync(_book, Arg.Any<CancellationToken>()).Returns(new EbookOpening(Guid.NewGuid(), null));
+        _readAlong.FindMapAsync(default, default, default, Arg.Any<CancellationToken>()).ReturnsForAnyArgs((ReadAlongMap?)null);
+
+        using var early = await CreateClient().GetAsync($"/api/books/{_book}/read-url?audiobookId={_audiobook}", Token);
+        using var wrong = await CreateClient().GetAsync($"/api/books/{_book}/read-url?audiobookId={_book}", Token);
+        var denied = CreateClient(isAdmin: null);
+        denied.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", JwtTestHelpers.IssueProfileToken(Guid.NewGuid(), Guid.NewGuid(), extraClaims: [new("canUseReadAlong", "False")]));
+        using var hidden = await denied.GetAsync($"/api/books/{_book}/read-url?audiobookId={_audiobook}", Token);
+
+        early.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        wrong.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Only_an_admin_manages_read_along_and_links_books()
+    {
+        var viewer = CreateClient();
+        using var overview = await viewer.GetAsync("/api/read-along", Token);
+        using var make = await viewer.PostAsync($"/api/books/{_book}/read-along/{_audiobook}", null, Token);
+        using var link = await viewer.PostAsJsonAsync($"/api/books/{_book}/link", new { otherBookId = _audiobook }, Token);
+        _readAlong.RequestAsync(_book, _audiobook, Arg.Any<CancellationToken>()).Returns(ReadAlongRequestOutcome.TurnedOffForLibrary);
+        using var off = await CreateClient(isAdmin: true).PostAsync($"/api/books/{_book}/read-along/{_audiobook}", null, Token);
+
+        new[] { overview, make, link }.Should().OnlyContain(response => response.StatusCode == HttpStatusCode.Forbidden);
+        off.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await off.Content.ReadAsStringAsync(Token)).Should().Contain("Read-along is off for this library.");
+    }
+
+    [Fact]
     public async Task Only_an_admin_sees_the_files_that_could_not_be_read()
     {
         using var viewer = await CreateClient().GetAsync($"/api/books/unreadable-files?libraryId={Guid.NewGuid()}", Token);
@@ -88,5 +152,18 @@ public class EbookEndpointTests : IClassFixture<VoraApiTestFactory>
 
         viewer.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         admin.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Notes_are_answered_as_a_markdown_file()
+    {
+        _annotations.ExportAsync(Arg.Any<Guid>(), _book, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(new NotesFile("Café - notes.md", "# Café"));
+
+        using var response = await CreateClient().GetAsync($"/api/books/{_book}/annotations/markdown", Token);
+
+        response.Content.Headers.ContentType!.ToString().Should().Be("text/markdown; charset=utf-8");
+        response.Content.Headers.ContentDisposition!.FileNameStar.Should().Be("Café - notes.md");
+        (await response.Content.ReadAsStringAsync(Token)).Should().Be("# Café");
+        (await CreateClient().GetAsync($"/api/books/{Guid.NewGuid()}/annotations/markdown", Token)).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 }

@@ -100,6 +100,15 @@ export default function AccessFields({ value, onChange, libraries, iptvPlaylists
                                 disabled={isAdmin}
                             />
                         </div>
+                        <div className="mt-4">
+                            <CheckboxRow
+                                checked={isAdmin || value.canUseReadAlong}
+                                onChange={v => set({ canUseReadAlong: v })}
+                                label="Allow read-along"
+                                hint="Follow the words of an e-book while its audiobook plays. When off, every app hides Read-along for this account."
+                                disabled={isAdmin}
+                            />
+                        </div>
                     </>
                 )}
 
