@@ -37,7 +37,7 @@ reader reports `chapterFailed` with the place. Ask for a new address and open th
   book and looking at its first page save nothing.
 - **Progress** is where the page starts, and 1 on the last page of the book.
 - **Read-along**: the app plays the sound and calls `speakAt(seconds)`. The core lights the sentence and turns the page.
-  Turning a page by hand stops following until `setFollowing(true)`. Tapping a sentence reports `spokenChosen`.
+  Turning a page by hand, with a button, a swipe or a scroll, stops following until `setFollowing(true)`. Tapping a sentence reports `spokenChosen`.
   `speakHere(savedSeconds)` says where to start: the audiobook's own place when that is on the page, or else the first
   sentence on it.
 - **Nothing in a book runs**: chapters are cleaned again on arrival (`cleanChapter.ts`), and links to

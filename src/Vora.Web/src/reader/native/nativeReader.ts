@@ -47,6 +47,7 @@ interface VoraReaderCommands {
     setMarks(marks: ReaderMark[]): void;
     clearSelection(): void;
     speakAt(seconds: number): void;
+    speakHere(savedSeconds?: number): void;
     stopSpeaking(): void;
     setFollowing(following: boolean): void;
     moveSentence(step: 1 | -1): void;
@@ -154,6 +155,10 @@ window.VoraReader = {
     setMarks: marks => withCore(async reader => tell({ type: 'marksMissing', ids: await reader.setMarks(marks) })),
     clearSelection: () => withCore(reader => reader.clearSelection()),
     speakAt: seconds => withCore(reader => reader.speakAt(seconds)),
+    speakHere: savedSeconds => withCore(async reader => {
+        const part = await reader.speakHere(savedSeconds);
+        if (part) tell({ type: 'spokenChosen', ...part });
+    }),
     stopSpeaking: () => withCore(reader => reader.stopSpeaking()),
     setFollowing: following => withCore(reader => reader.setFollowing(following)),
     moveSentence: step => withCore(reader => reader.moveSentence(step)),

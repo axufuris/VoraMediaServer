@@ -218,6 +218,27 @@ describe('read-along', () => {
         expect(engine.goTo).toHaveBeenLastCalledWith(expect.objectContaining({ href: 'two' }));
     });
 
+    it('stops following when a finger drags the page, and not before the audiobook has started', async () => {
+        const followChanged = vi.fn();
+        const { core, engine, tell } = setUp({ followChanged });
+        tell().dragged();
+        expect(followChanged).not.toHaveBeenCalled();
+        await core.speakAt(1);
+        tell().dragged();
+        expect(followChanged).toHaveBeenCalledExactlyOnceWith(false);
+        engine.goTo.mockClear();
+        await core.speakAt(6);
+        expect(engine.goTo).not.toHaveBeenCalled();
+    });
+
+    it('starts at the saved sentence when it is on the page, or else at the first one there', async () => {
+        const { core, shown } = setUp();
+        shown.add('s1').add('s2');
+        expect(await core.speakHere(3)).toMatchObject({ fragment: 's2' });
+        expect(await core.speakHere(6)).toMatchObject({ fragment: 's1' });
+        expect(await core.speakHere()).toMatchObject({ fragment: 's1' });
+    });
+
     it('stays where the reader looks until Follow is pressed', async () => {
         const followChanged = vi.fn();
         const { core, engine } = setUp({ followChanged });
