@@ -21,6 +21,7 @@ Looking a word up while reading. Apple TV and Roku have no dictionary of their o
 The English Wiktionary explains words of many languages, in English. `WiktionaryDictionaryProvider` asks for the word as written, then in lower case, then without `'s`, and stops at the first with an entry in the book's language. When there is none, the other languages' entries are the answer.
 
 - **"ran" alone says "simple past of run"**, so the meanings of "run" as the same part of speech follow it. Each meaning has its own `word`.
+- **Wikimedia allows a client without contact details 10 requests a minute**, and 200 with them in the `User-Agent` ([limits](https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits)). Cached words cost nothing. While Wiktionary says to wait, a look-up answers 503 straight away instead of holding the reader. A form whose root couldn't be fetched is answered without it and not kept.
 - An empty definition is a heading for the ones under it, and a heading with text repeats them on the next lines. Only its first line is used.
 
 ## Adding another
