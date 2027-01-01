@@ -10,7 +10,7 @@ public sealed record SpokenTextVM(string Url, double Seconds, IReadOnlyList<Spok
 
 public sealed record VoiceVM(string Id, string Name, string Language);
 
-public sealed record VoicesVM(bool AreReady, string DefaultVoice, IReadOnlyList<VoiceVM> Voices);
+public sealed record VoicesVM(bool AreReady, string DefaultVoice, IReadOnlyList<VoiceVM> Voices, VoiceChoices InUse);
 
 public enum SpeechProblem
 {
@@ -26,7 +26,7 @@ public sealed record SpeechAnswer(SpokenTextVM? Spoken, SpeechProblem? Problem);
 
 public interface IVoiceManager
 {
-    VoicesVM List(bool isAllowed);
+    VoicesVM List(bool isAllowed, VoiceChoices inUse);
     Task<SpeechAnswer> SpeakAsync(string? text, string? voiceId, double speed, CancellationToken cancellationToken = default);
     string? FindClip(string token);
 }
@@ -44,7 +44,7 @@ public sealed class VoiceManager(IVoiceFiles files, ISpeechEngine engine, IProno
     private readonly SemaphoreSlim _turn = new(1, 1);
     private int _waiting;
 
-    public VoicesVM List(bool isAllowed) => new(isAllowed && files.AreReady, VoiceCatalog.DefaultId, VoiceCatalog.All.Select(voice => new VoiceVM(voice.Id, voice.Name, voice.Language)).ToList());
+    public VoicesVM List(bool isAllowed, VoiceChoices inUse) => new(isAllowed && files.AreReady, VoiceCatalog.DefaultId, VoiceCatalog.All.Select(voice => new VoiceVM(voice.Id, voice.Name, voice.Language)).ToList(), inUse);
 
     public async Task<SpeechAnswer> SpeakAsync(string? text, string? voiceId, double speed, CancellationToken cancellationToken = default)
     {

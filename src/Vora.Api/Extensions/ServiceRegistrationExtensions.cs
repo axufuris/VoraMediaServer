@@ -826,6 +826,7 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<StreamFactsCache>();
         services.AddScoped<IPlaybackChoiceManager, PlaybackChoiceManager>();
         services.AddScoped<ITrackPreferenceManager, TrackPreferenceManager>();
+        services.AddScoped<Vora.Application.Voices.IVoiceChoiceManager, Vora.Application.Voices.VoiceChoiceManager>();
         services.AddScoped<ISyncAndStateManager, SyncAndStateManager>();
         services.AddScoped<ISystemSettingsManager, SystemSettingsManager>();
         services.AddScoped<IClientDefaultsManager, ClientDefaultsManager>();
