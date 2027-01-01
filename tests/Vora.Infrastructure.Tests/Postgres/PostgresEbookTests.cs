@@ -252,7 +252,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         var states = new ReadingStateRepository(db);
         var comics = new ComicRepository(db, new Vora.Application.Books.Details.CatalogCredits([], []));
         return act(new KoreaderSyncManager(
-            repository, FilesOf(repository), new ReadingManager(books, states, Watchlist(db), _notifier), new Application.Comics.ComicReadingManager(comics, states, _notifier),
+            repository, FilesOf(repository), new ReadingManager(books, states, Watchlist(db), _notifier), new Application.Comics.ComicReadingManager(comics, states, Watchlist(db), _notifier),
             new EbookShelf(), Options.Create(new StoragePathsOptions { ConvertedBooks = Path.Combine(_root, "converted") }), TimeProvider.System, NullLogger<KoreaderSyncManager>.Instance));
     });
 
