@@ -14,6 +14,18 @@ describe('findQuote', () => {
         expect(range?.startOffset).toBe(20);
     });
 
+    it('pays no attention to spaces and line breaks', () => {
+        const page = chapter('<p>Down  the\n      rabbit\u00ADhole\n<b>she</b> went.</p>\n<p>Then\nshe fell.</p>');
+        expect(findQuote(page, { highlight: 'the rabbithole she went. Then she' })?.toString()).toBe('the\n      rabbit\u00ADhole\nshe went.\nThen\nshe');
+        expect(findQuote(page, { highlight: ' \n ' })).toBeUndefined();
+    });
+
+    it('compares the surroundings without their spaces too', () => {
+        const page = chapter('<p>one\n said Alice.\n two\n  said Alice. three</p>');
+        const range = findQuote(page, { before: 'Alice. two ', highlight: 'said Alice', after: '. three' });
+        expect(range?.startOffset).toBe(24);
+    });
+
     it('does not settle for similar words', () => {
         expect(findQuote(chapter('<p>Who cared for you?</p>'), { highlight: 'Who cares for you' })).toBeUndefined();
         expect(findQuote(chapter('<p>text</p>'), undefined)).toBeUndefined();

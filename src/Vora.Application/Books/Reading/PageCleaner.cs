@@ -38,7 +38,10 @@ internal sealed class PageCleaner
         _path = path;
     }
 
-    public static byte[] CleanPage(byte[] content, string path, EbookAddresses addresses, CancellationToken cancellationToken)
+    public static byte[] CleanPage(byte[] content, string path, EbookAddresses addresses, CancellationToken cancellationToken) =>
+        Write(new XDocument(new XDocumentType("html", null, null, null), ReadPage(content, path, addresses, cancellationToken)));
+
+    public static XElement ReadPage(byte[] content, string path, EbookAddresses addresses, CancellationToken cancellationToken)
     {
         var html = Parse(content, path, cancellationToken);
         var cleaner = new PageCleaner(addresses, path);
@@ -65,7 +68,7 @@ internal sealed class PageCleaner
         var root = new XElement(Xhtml.Name("html"), new XAttribute(XNamespace.Xmlns + "epub", Xhtml.Ops), head, cleanBody);
         cleaner.CopyAttributes(html, root);
         foreach (var element in root.Descendants().Where(element => element.IsEmpty && IsHtml(element) && !Void.Contains(element.Name.LocalName))) element.Add(new XText(""));
-        return Write(new XDocument(new XDocumentType("html", null, null, null), root));
+        return root;
     }
 
     public static byte[] CleanDrawing(byte[] content, string path, EbookAddresses addresses)
