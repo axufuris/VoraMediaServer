@@ -144,8 +144,10 @@ describe('ReadBookPage', () => {
     it('offers the place another device got to when the page comes back', async () => {
         mocks.confirm.mockResolvedValue(true);
         mocks.getState.mockResolvedValue(state(place('c7'), 0.7, 30));
+        const listening = vi.spyOn(document, 'addEventListener');
         show();
         await screen.findByText(/Reading from/);
+        await waitFor(() => expect(listening).toHaveBeenCalledWith('visibilitychange', expect.any(Function)));
 
         act(() => setHidden(true));
         await act(async () => setHidden(false));
