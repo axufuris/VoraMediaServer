@@ -39,9 +39,11 @@ internal sealed class PageCleaner
     }
 
     public static byte[] CleanPage(byte[] content, string path, EbookAddresses addresses, CancellationToken cancellationToken) =>
-        Write(CleanPageTree(content, path, addresses, cancellationToken));
+        WritePage(ReadPage(content, path, addresses, cancellationToken));
 
-    public static XDocument CleanPageTree(byte[] content, string path, EbookAddresses addresses, CancellationToken cancellationToken)
+    public static byte[] WritePage(XElement page) => Write(new XDocument(new XDocumentType("html", null, null, null), page));
+
+    public static XElement ReadPage(byte[] content, string path, EbookAddresses addresses, CancellationToken cancellationToken)
     {
         var html = Parse(content, path, cancellationToken);
         var cleaner = new PageCleaner(addresses, path);
@@ -68,7 +70,7 @@ internal sealed class PageCleaner
         var root = new XElement(Xhtml.Name("html"), new XAttribute(XNamespace.Xmlns + "epub", Xhtml.Ops), head, cleanBody);
         cleaner.CopyAttributes(html, root);
         foreach (var element in root.Descendants().Where(element => element.IsEmpty && IsHtml(element) && !Void.Contains(element.Name.LocalName))) element.Add(new XText(""));
-        return new XDocument(new XDocumentType("html", null, null, null), root);
+        return root;
     }
 
     public static byte[] CleanDrawing(byte[] content, string path, EbookAddresses addresses)
@@ -209,7 +211,7 @@ internal sealed class PageCleaner
 
     private static bool IsHtml(XElement element) => element.Name.Namespace == Xhtml.Html;
 
-    public static byte[] Write(XDocument document)
+    private static byte[] Write(XDocument document)
     {
         using var content = new MemoryStream();
         var settings = new XmlWriterSettings { Encoding = new UTF8Encoding(false), NewLineHandling = NewLineHandling.None };

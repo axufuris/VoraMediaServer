@@ -2,7 +2,7 @@ import type { PlayableMedia } from '../contexts/usePlayer';
 import { thumbUrl } from './thumbnails';
 import { songCreditsOf } from './trackSubtitle';
 
-export const MEDIA_SESSION_CONTEXTS: readonly string[] = ['Music', 'Podcast', 'LiveRadio'];
+export const MEDIA_SESSION_CONTEXTS: readonly string[] = ['Music', 'Podcast', 'LiveRadio', 'Audiobook'];
 
 export const MEDIA_SESSION_ARTWORK_WIDTH = 500;
 

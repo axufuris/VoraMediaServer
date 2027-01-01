@@ -71,6 +71,7 @@ export interface CreateLibraryRequest {
     findMarkersOnPlayback: boolean;
     localMetadataMode: number;
     preferLocalArtwork: boolean;
+    defaultAgeRating?: string | null;
 }
 
 export type UpdateLibraryRequest = Omit<MediaLibrary, 'id' | 'type' | 'isBeingWatched'>;

@@ -1,4 +1,4 @@
-using Vora.Application.Books.ReadAlong;
+using Vora.Application.Books.Reading.Documents;
 
 namespace Vora.Application.Tests.Books.ReadAlong;
 

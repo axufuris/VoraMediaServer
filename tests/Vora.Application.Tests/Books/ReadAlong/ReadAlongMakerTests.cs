@@ -100,6 +100,19 @@ public sealed partial class ReadAlongMakerTests : IDisposable
     }
 
     [Fact]
+    public async Task Names_sentences_the_document_for_the_tvs_can_find()
+    {
+        var map = await Make();
+        var book = Ebook.Open(_bookPath);
+        var document = book.ReadDocumentWithSentences("OPS/text/one.xhtml", TestContext.Current.CancellationToken)!;
+
+        var sentences = document.Blocks.SelectMany(block => block.Sentences ?? []).ToDictionary(sentence => sentence.Id, sentence => string.Concat(sentence.Runs.Select(run => run.Text)).Trim());
+        var anchors = document.Anchors!.ToDictionary(anchor => anchor.Id);
+        map.Pages[0].Items.Select(item => sentences[anchors[item.Fragment].Sentence!.Value]).Should().Equal(_sentences);
+        book.ReadDocument("OPS/text/one.xhtml", TestContext.Current.CancellationToken)!.Blocks.Should().BeEquivalentTo(document.Blocks);
+    }
+
+    [Fact]
     public async Task Goes_on_after_a_stop_and_does_not_listen_twice()
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);

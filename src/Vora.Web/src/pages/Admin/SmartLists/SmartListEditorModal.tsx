@@ -52,7 +52,7 @@ export default function SmartListEditorModal({ isOpen, isEditing, initial, colle
     const sourceInfo = SOURCE_OPTIONS.find(o => o.value === form.source);
     const libraryChoices = form.source === 'RecentlyAddedMusic'
         ? libraries.filter(l => l.type === 'Music')
-        : libraries.filter(l => l.type !== 'Music' && l.type !== 'LiveTv');
+        : libraries.filter(l => l.type !== 'Music' && l.type !== 'LiveTv' && l.type !== 'Audiobook');
     const selectedLibraryIds = form.libraryIds.filter(id => libraryChoices.some(l => l.id === id));
 
     const toggleMediaType = (type: string) =>

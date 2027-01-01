@@ -5,7 +5,7 @@ export const SLEEP_TIMER_MINUTES = [5, 15, 30, 45, 60, 90] as const;
 export const SLEEP_FADE_MS = 10_000;
 export const SLEEP_FADE_STEPS = 40;
 
-const SLEEP_CONTEXTS = new Set(['Music', 'Podcast', 'LiveRadio']);
+const SLEEP_CONTEXTS = new Set(['Music', 'Podcast', 'LiveRadio', 'Audiobook']);
 
 export const takesSleepTimer = (playbackContextType: string | undefined): boolean =>
     playbackContextType !== undefined && SLEEP_CONTEXTS.has(playbackContextType);

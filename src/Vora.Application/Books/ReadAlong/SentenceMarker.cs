@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Globalization;
 using System.Xml.Linq;
 using Vora.Application.Books.Files.Epub;
+using Vora.Application.Books.Reading.Documents;
 
 namespace Vora.Application.Books.ReadAlong;
 
@@ -113,13 +114,13 @@ internal static class SentenceMarker
         {
             if (node is XText text) return new Piece(node, start, text.Value, []);
             if (node is not XElement element) return new Piece(node, start, "", []);
-            if (element.Name.Namespace != Xhtml.Html || IsUnread(element)) return new Piece(node, start, SentenceSplitter.Placeholder.ToString(), []);
+            if (element.Name.Namespace != Xhtml.Html || IsUnread(element)) return new Piece(node, start, FlowText.Picture.ToString(), []);
             switch (element.Name.LocalName)
             {
                 case "br":
                     return new Piece(node, start, "\n", []);
                 case "img":
-                    return new Piece(node, start, SentenceSplitter.Placeholder.ToString(), []);
+                    return new Piece(node, start, FlowText.Picture.ToString(), []);
                 case "ruby":
                     return new Piece(node, start, string.Concat(element.DescendantNodes().OfType<XText>().Where(part => !part.Ancestors().TakeWhile(above => above != element).Any(IsUnread)).Select(part => part.Value)), []);
             }

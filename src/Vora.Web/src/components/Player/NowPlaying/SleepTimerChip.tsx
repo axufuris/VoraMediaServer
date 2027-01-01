@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useSleepTimer, type SleepTimer } from '../../../contexts/useSleepTimer';
-import { END_OF_TRACK_LABEL } from './sleepTimerLabels';
+import { endOfUnitLabel, type SleepTimerUnit } from './sleepTimerLabels';
 import Chip from '../../Client/Primitives/Chip';
 
 const formatTimeLeft = (ms: number): string => {
@@ -41,19 +41,20 @@ interface SleepTimerChipProps {
     onRemovedWithFocus?: () => void;
     panelId?: string;
     panelOpen?: boolean;
+    unit?: SleepTimerUnit;
 }
 
-export function SleepTimerChip({ onOpen, onRemovedWithFocus, panelId, panelOpen }: SleepTimerChipProps) {
+export function SleepTimerChip({ onOpen, onRemovedWithFocus, panelId, panelOpen, unit }: SleepTimerChipProps) {
     const { sleepTimer } = useSleepTimer();
     if (!sleepTimer) return null;
-    return <SleepTimerChipButton timer={sleepTimer} onOpen={onOpen} onRemovedWithFocus={onRemovedWithFocus} panelId={panelId} panelOpen={panelOpen} />;
+    return <SleepTimerChipButton timer={sleepTimer} onOpen={onOpen} onRemovedWithFocus={onRemovedWithFocus} panelId={panelId} panelOpen={panelOpen} unit={unit} />;
 }
 
 interface SleepTimerChipButtonProps extends SleepTimerChipProps {
     timer: SleepTimer;
 }
 
-function SleepTimerChipButton({ timer, onOpen, onRemovedWithFocus, panelId, panelOpen = false }: SleepTimerChipButtonProps) {
+function SleepTimerChipButton({ timer, onOpen, onRemovedWithFocus, panelId, panelOpen = false, unit }: SleepTimerChipButtonProps) {
     const buttonRef = useRef<HTMLButtonElement>(null);
 
     useLayoutEffect(() => {
@@ -77,17 +78,17 @@ function SleepTimerChipButton({ timer, onOpen, onRemovedWithFocus, panelId, pane
             className="h-7 max-w-full shrink-0 overflow-hidden normal-case max-md:px-2"
         >
             {moonIcon(12)}
-            <SleepTimerText timer={timer} />
+            <SleepTimerText timer={timer} unit={unit} />
         </Chip>
     );
 }
 
-function SleepTimerText({ timer }: { timer: SleepTimer }) {
-    if (timer.kind === 'endOfTrack') return <><span className="sr-only">Sleep timer</span> <span>{END_OF_TRACK_LABEL}</span></>;
+function SleepTimerText({ timer, unit }: { timer: SleepTimer; unit?: SleepTimerUnit }) {
+    if (timer.kind === 'endOfTrack') return <><span className="sr-only">Sleep timer</span> <span>{endOfUnitLabel(unit)}</span></>;
     return <span>Sleep in <SleepTimeLeft endsAt={timer.endsAt} /></span>;
 }
 
-export function SleepTimerBadge() {
+export function SleepTimerBadge({ unit }: { unit?: SleepTimerUnit }) {
     const { sleepTimer } = useSleepTimer();
     if (!sleepTimer) return null;
     return (
@@ -98,7 +99,7 @@ export function SleepTimerBadge() {
         >
             {moonIcon(10)}
             <span className="sr-only">Sleep timer </span>
-            {sleepTimer.kind === 'endOfTrack' ? END_OF_TRACK_LABEL : <SleepTimeLeft endsAt={sleepTimer.endsAt} />}
+            {sleepTimer.kind === 'endOfTrack' ? endOfUnitLabel(unit) : <SleepTimeLeft endsAt={sleepTimer.endsAt} />}
         </span>
     );
 }

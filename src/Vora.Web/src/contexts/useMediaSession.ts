@@ -107,6 +107,7 @@ export function useMediaSession(controls: MediaSessionControls) {
             setHandler(session, 'seekforward', null);
         }
 
+        if (contextType === 'Audiobook') return;
         setHandler(session, 'previoustrack', isMusic ? () => latest.current.previousTrack() : null);
         setHandler(session, 'nexttrack', isMusic && canGoNext ? () => latest.current.nextTrack() : null);
     }, [contextType, seekable, isMusic, canGoNext]);

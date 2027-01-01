@@ -30,18 +30,18 @@ One book at a time is enough: whisper.cpp uses half the processor, eight threads
 ## Showing it
 
 - `narration.json` is `map.Pages`. It has the same shape as a book's own narration, and its times are on the audiobook's own timeline.
-- **The pages must come from `Ebook.ReadWithSentences`** instead of `Read` while read-along is on. It is the same cleaned page with every sentence in a `<span id="vora-s12">`, which is what the times point to. Serve it with a different address or cache tag from the plain page.
+- **The pages must come from `Ebook.ReadWithSentences`** instead of `Read` while read-along is on. It is the same cleaned page with every sentence in a `<span id="vora-s12">`, which is what the times point to. For the TVs, `Ebook.ReadDocumentWithSentences` gives the [reading document](reading-documents.md) whose `anchors` include the same ids. Serve it with a different address or cache tag from the plain page.
 - `TimeOf(href, fragment)` and `SentenceAt(seconds)` go between a place in the text and one in the audio, so someone can read on where they stopped listening.
 - `TextCovered` is the share of the book's words that were heard. Under 80 % (`MayBeAnotherEdition`) the audiobook is probably abridged or a different edition, and the person should be told.
 
 ## How the times are found
 
-1. **Sentences** (`SentenceMarker`, `SentenceSplitter`): each page is split into sentences, numbered from the top. Note marks, hidden text and contents lists aren't read aloud, so they get none. A sentence longer than 220 characters is split at a pause.
+1. **Sentences** (`SentenceMarker`, and the `SentenceSplitter` reading documents use): each page is split into sentences, numbered from the top. Note marks, hidden text and contents lists aren't read aloud, so they get none. A sentence longer than 220 characters is split at a pause.
 2. **Words** (`WhisperSpeechReader`): ffmpeg makes a 16 kHz mono file of each part, and whisper.cpp writes down the words with their times. Parts overlap by ten seconds so no word is cut in two.
 3. **Matching** (`WordMatcher`): both sides are reduced to plain words (`SpokenText`: case, accents, apostrophes, short forms and small numbers). Phrases that occur once on both sides tie the two together, in order, and the words between them are then matched one by one, with room for misheard ones.
 4. **Times** (`SentenceTimer`): a sentence gets its first and last matched word. One that was misheard as a whole gets its share of the gap between its neighbours. Text that isn't in the audio, and audio that isn't in the text, such as a publisher's introduction, is left out.
 
-**The numbering must stay the same for the same file.** Raise `SentenceMarker.Version` when a change moves it.
+**The numbering must stay the same for the same file.** Raise `SentenceMarker.Version` when a change to it or to `SentenceSplitter` moves it.
 
 ## Beside the book
 
@@ -52,9 +52,9 @@ One book at a time is enough: whisper.cpp uses half the processor, eight threads
 - The program is pinned by version and SHA-256 in `src/Vora.Api/Dockerfile` (amd64 and arm64) and `installer/windows/dependencies.json`. It runs on the processor only. **Raise both together.**
 - Models aren't shipped. `SpeechModelStore` downloads the chosen one the first time it is needed, goes on after a broken download and checks the SHA-256. All are multilingual.
 
-| Id | Download | Speed on 8 threads |
+| Id | Download | Speed |
 | --- | --- | --- |
-| `base` (default) | 60 MB | about 20 times as fast as the audio |
+| `base` (default) | 60 MB | about 10 times as fast as the audio on 4 threads, 20 times on 8 |
 | `small` | 190 MB | about 6 times |
 | `large-v3-turbo` | 574 MB | TURBO |
 

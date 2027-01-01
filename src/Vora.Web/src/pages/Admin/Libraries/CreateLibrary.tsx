@@ -11,6 +11,7 @@ import { renderNavIcon } from '../../../layouts/parts/navIcons';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import FolderPathInput from '../../../components/Admin/FolderBrowser/FolderPathInput';
 import MinimumCollectionSizeField from '../../../components/Admin/Libraries/MinimumCollectionSizeField';
+import DefaultAgeRatingField from '../../../components/Admin/Libraries/DefaultAgeRatingField';
 import LocalFilesFields from '../../../components/Admin/Libraries/LocalFilesFields';
 import SkipMarkerFields from '../../../components/Admin/Libraries/SkipMarkerFields';
 import { looksOnline } from '../../../components/Admin/Libraries/markerSources';
@@ -28,6 +29,7 @@ const MEDIA_TYPE_OPTIONS: IconSelectOption<number>[] = [
     { value: 2, label: 'TV Shows', icon: renderNavIcon('TvShow', 'w-5 h-5') },
     { value: 3, label: 'Music', icon: renderNavIcon('Music', 'w-5 h-5') },
     { value: 4, label: 'Home Video', icon: renderNavIcon('HomeVideo', 'w-5 h-5') },
+    { value: 7, label: 'Audiobooks', icon: renderNavIcon('Audiobook', 'w-5 h-5') },
 ];
 
 function SectionHeading({ info, infoLabel = '', children }: { info?: string, infoLabel?: string, children: React.ReactNode }) {
@@ -133,12 +135,13 @@ export default function CreateLibrary() {
             updates.thirdPartyRating1ProviderId = 'omdb_imdb';
             updates.thirdPartyRating2ProviderId = 'mdblist_rotten_tomatoes';
             updates.artworkProviderId = 'tvdb_artwork';
-        } else if (newType === 3 || newType === 4) {
+        } else if (newType === 3 || newType === 4 || newType === 7) {
             updates.metadataProviderId = 'local_metadata';
             updates.thirdPartyRating1ProviderId = '';
             updates.thirdPartyRating2ProviderId = '';
             updates.artworkProviderId = '';
         }
+        if (newType !== 7) updates.defaultAgeRating = null;
 
         setLibrary(prev => ({ ...prev, ...updates }));
     };
@@ -188,6 +191,7 @@ export default function CreateLibrary() {
     const availableArtworkProviders = artworkProviders;
 
     const isTvShow = library.type === 2;
+    const isAudiobook = library.type === 7;
     const showVideoOptions = library.type === 1 || library.type === 2;
     const showVideoPreviewThumbnails = library.type === 1 || library.type === 2 || library.type === 4;
     const backUrl = serverId ? `/admin/server/${serverId}/libraries` : '/admin/libraries';
@@ -238,15 +242,17 @@ export default function CreateLibrary() {
                             </div>
                         </div>
 
-                        <div>
-                            <FieldLabel info={LIBRARY_INFO.metadataProvider}>Metadata Provider</FieldLabel>
-                            <SelectField
-                                value={library.metadataProviderId}
-                                onChange={e => handleChange('metadataProviderId', e.target.value)}
-                            >
-                                {availableMetadataProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                            </SelectField>
-                        </div>
+                        {!isAudiobook && (
+                            <div>
+                                <FieldLabel info={LIBRARY_INFO.metadataProvider}>Metadata Provider</FieldLabel>
+                                <SelectField
+                                    value={library.metadataProviderId}
+                                    onChange={e => handleChange('metadataProviderId', e.target.value)}
+                                >
+                                    {availableMetadataProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                                </SelectField>
+                            </div>
+                        )}
 
                         {showVideoOptions && (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -273,15 +279,19 @@ export default function CreateLibrary() {
                             </div>
                         )}
 
-                        <div>
-                            <FieldLabel info={LIBRARY_INFO.artworkProvider}>Artwork Provider</FieldLabel>
-                            <SelectField
-                                value={library.artworkProviderId || ''}
-                                onChange={e => handleChange('artworkProviderId', e.target.value)}
-                            >
-                                {availableArtworkProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                            </SelectField>
-                        </div>
+                        {!isAudiobook && (
+                            <div>
+                                <FieldLabel info={LIBRARY_INFO.artworkProvider}>Artwork Provider</FieldLabel>
+                                <SelectField
+                                    value={library.artworkProviderId || ''}
+                                    onChange={e => handleChange('artworkProviderId', e.target.value)}
+                                >
+                                    {availableArtworkProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                                </SelectField>
+                            </div>
+                        )}
+
+                        {isAudiobook && <DefaultAgeRatingField value={library.defaultAgeRating} onChange={rating => handleChange('defaultAgeRating', rating)} />}
 
                         {showVideoOptions && (
                             <LocalFilesFields

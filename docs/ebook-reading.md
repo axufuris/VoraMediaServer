@@ -11,6 +11,7 @@
 | `Manifest` | `manifest.json`, served as `EbookManifest.MediaType`. Links are `content/<path in the book>`, URL-encoded. |
 | `Positions` | `positions.json`, served as `EbookPositions.MediaType`. One position for every 1,024 bytes of a page, or one for each page of a fixed-layout book. |
 | `Read(pathInBook)` | One page, picture, style, font, sound or video with its content type. Takes the decoded path after `content/`. `null` means answer 404. |
+| `ReadDocument(pathInBook)` | One page as JSON for the TVs, which can't show HTML. See [`reading-documents.md`](reading-documents.md). |
 | `NarrationAudio` | The book's own narration files, in the order the timeline plays them. Empty when it has none. |
 | `OpenNarrationAudio(path)` | One of those files, to build the stream from. |
 | `Narration(lengths)` | `narration.json`. Give it the measured length in seconds of every file in `NarrationAudio`. `null` means the book has none. |

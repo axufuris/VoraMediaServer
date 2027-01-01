@@ -26,7 +26,7 @@ const RAW_BUTTONS_ALLOWED: Record<string, number> = {
     'components/Media/FixMatchModal.tsx': 1,
     'components/Media/MusicMetadataEditModal.tsx': 1,
     'components/Player/Controls/PlayerButtons.tsx': 2,
-    'components/Player/LiveRadioPlayer.tsx': 1,
+    'components/Player/Controls/PlayerBarArtwork.tsx': 1,
     'components/Player/LiveTvPlayer.tsx': 2,
     'components/Player/NowPlaying/NowPlayingControls.tsx': 2,
     'components/Player/NowPlayingFullscreen.tsx': 1,

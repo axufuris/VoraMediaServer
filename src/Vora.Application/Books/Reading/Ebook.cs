@@ -3,6 +3,7 @@ using System.Xml.Linq;
 using Vora.Application.Books.Files;
 using Vora.Application.Books.Files.Epub;
 using Vora.Application.Books.ReadAlong;
+using Vora.Application.Books.Reading.Documents;
 
 namespace Vora.Application.Books.Reading;
 
@@ -78,26 +79,52 @@ public sealed class Ebook
         }
     }
 
-    public EbookContent? ReadWithSentences(string pathInBook, CancellationToken cancellationToken = default) =>
-        MarkedPage(pathInBook, cancellationToken) is { } page
-            ? new EbookContent(PageCleaner.Write(page.Document), EbookKinds.PageType)
-            : Read(pathInBook, cancellationToken);
+    public EbookContent? ReadWithSentences(string pathInBook, CancellationToken cancellationToken = default)
+    {
+        if (!IsPage(pathInBook)) return Read(pathInBook, cancellationToken);
+        using var archive = BookArchive.Open(_path);
+        return new EbookContent(PageCleaner.WritePage(MarkedPage(archive, pathInBook, cancellationToken).Page), EbookKinds.PageType);
+    }
+
+    public ReadingDocument? ReadDocument(string pathInBook, CancellationToken cancellationToken = default) => ReadDocument(pathInBook, false, cancellationToken);
+
+    public ReadingDocument? ReadDocumentWithSentences(string pathInBook, CancellationToken cancellationToken = default) => ReadDocument(pathInBook, true, cancellationToken);
 
     internal IReadOnlyList<BookPageSentences> Sentences(CancellationToken cancellationToken = default)
     {
         var pages = new List<BookPageSentences>();
-        foreach (var path in _order)
+        using var archive = BookArchive.Open(_path);
+        foreach (var path in _order.Where(IsPage))
         {
-            if (MarkedPage(path, cancellationToken) is { Sentences.Count: > 0 } page) pages.Add(new BookPageSentences(EbookAddresses.Href(path), page.Sentences));
+            var (_, sentences) = MarkedPage(archive, path, cancellationToken);
+            if (sentences.Count > 0) pages.Add(new BookPageSentences(EbookAddresses.Href(path), sentences));
         }
         return pages;
     }
 
-    private (XDocument Document, IReadOnlyList<PageSentence> Sentences)? MarkedPage(string path, CancellationToken cancellationToken)
+    private ReadingDocument? ReadDocument(string pathInBook, bool withSentences, CancellationToken cancellationToken)
     {
-        if (!_resources.TryGetValue(path, out var resource) || EbookKinds.Of(resource.MediaType) != EbookKind.Page) return null;
-        var page = PageCleaner.CleanPageTree(ReadBytes(path, EbookKind.Page), path, _addresses, cancellationToken);
-        return page.Root is { } root ? (page, SentenceMarker.Mark(root, cancellationToken)) : null;
+        if (!_resources.TryGetValue(pathInBook, out var resource)) return null;
+        var kind = EbookKinds.Of(resource.MediaType);
+        if (kind is not (EbookKind.Page or EbookKind.Drawing)) return null;
+
+        using var archive = BookArchive.Open(_path);
+        var page = kind == EbookKind.Drawing
+            ? new XElement(Xhtml.Name("html"), new XElement(Xhtml.Name("body"), new XElement(Xhtml.Name("img"), new XAttribute("src", Uri.EscapeDataString(Path.GetFileName(resource.Path))))))
+            : withSentences ? MarkedPage(archive, resource.Path, cancellationToken).Page : CleanPage(archive, resource.Path, cancellationToken);
+        var pictures = new ReadingPictures(archive, _resources);
+        return ReadingDocumentBuilder.Build(page, resource.Path, StylesOf(page, resource.Path, archive), pictures.Find, cancellationToken);
+    }
+
+    private bool IsPage(string pathInBook) => _resources.TryGetValue(pathInBook, out var resource) && EbookKinds.Of(resource.MediaType) == EbookKind.Page;
+
+    private XElement CleanPage(BookArchive archive, string path, CancellationToken cancellationToken) =>
+        PageCleaner.ReadPage(archive.ReadBytes(path, EbookLimits.LongestResource), path, _addresses, cancellationToken);
+
+    private (XElement Page, IReadOnlyList<PageSentence> Sentences) MarkedPage(BookArchive archive, string path, CancellationToken cancellationToken)
+    {
+        var page = CleanPage(archive, path, cancellationToken);
+        return (page, SentenceMarker.Mark(page, cancellationToken));
     }
 
     public Stream OpenNarrationAudio(string pathInBook)
@@ -140,6 +167,24 @@ public sealed class Ebook
                 EbookAddresses.Href(part.Key.Audio),
                 part.Select(item => new EbookNarrationItem(item.Clip.Fragment, Math.Round(item.Begin, 3), Math.Round(item.End, 3))).ToList()))
             .ToList();
+    }
+
+    private PageStyles StylesOf(XElement page, string path, BookArchive archive)
+    {
+        var styles = new PageStyles();
+        foreach (var element in page.Elements(Xhtml.Name("head")).Elements())
+        {
+            if (element.Name.LocalName == "style") styles.Add(element.Value);
+            if (element.Name.LocalName != "link" || EpubPath.Resolve(EpubPath.Folder(path), element.Attr("href")) is not { } file) continue;
+            try
+            {
+                styles.Add(BookXml.Decode(archive.ReadBytes(file, EbookLimits.LongestStyle)));
+            }
+            catch (BookFileException)
+            {
+            }
+        }
+        return styles;
     }
 
     private byte[] ReadBytes(string path, EbookKind kind)

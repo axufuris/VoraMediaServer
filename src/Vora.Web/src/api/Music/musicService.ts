@@ -806,7 +806,7 @@ export const musicService = {
         try {
             const params = { ...(limit ? { limit } : {}), ...(podcasts ? {} : { podcasts: false }) };
             const response = await apiClient.get<SmartListEntry[]>(`/music/continue-listening`, { params, serverId });
-            return podcasts ? response.data : response.data.filter(entry => entry.kind !== 'PodcastEpisode');
+            return podcasts ? response.data : response.data.filter(entry => entry.kind !== 'PodcastEpisode' && entry.kind !== 'Audiobook');
         } catch (err: unknown) {
             if (!hasNoResumeEndpoint(err)) throw err;
             serversWithoutResume.add(resumeKey(serverId));

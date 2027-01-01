@@ -1,0 +1,172 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BookDetails } from '../../../api/Books/bookService';
+import type { PlayableMedia } from '../../../contexts/usePlayer';
+import { audiobookSettingsStore } from '../../../utils/audiobookSettings';
+import { BOOK_ERROR, useAudiobookPlayback } from './useAudiobookPlayback';
+
+const mocks = vi.hoisted(() => ({
+    getBook: vi.fn(),
+    getStream: vi.fn(),
+    saveProgress: vi.fn(),
+    saveProgressWhileLeaving: vi.fn(),
+    playIfWanted: vi.fn(),
+    cancelSleepTimer: vi.fn(),
+    time: { currentTime: 0 },
+    sleepTimer: { current: null as { kind: string } | null },
+    videoRef: { current: null as HTMLVideoElement | null },
+    hold: { release: vi.fn(), giveUp: vi.fn() },
+}));
+
+vi.mock('../../../api/Books/bookService', () => ({
+    bookService: { getBook: mocks.getBook, getStream: mocks.getStream, saveProgress: mocks.saveProgress, saveProgressWhileLeaving: mocks.saveProgressWhileLeaving },
+}));
+vi.mock('./useVoiceProcessing', () => ({ useVoiceProcessing: () => undefined }));
+vi.mock('../../../contexts/useSleepTimer', () => ({ useSleepTimer: () => ({ sleepTimer: mocks.sleepTimer.current, cancelSleepTimer: mocks.cancelSleepTimer }) }));
+vi.mock('../../../contexts/usePlayer', () => {
+    const seek = (seconds: number) => { if (mocks.videoRef.current) mocks.videoRef.current.currentTime = seconds; };
+    const holdPlayWish = () => mocks.hold;
+    return {
+        usePlayer: () => ({ videoRef: mocks.videoRef, isPlaying: true, seek, playIfWanted: mocks.playIfWanted, holdPlayWish }),
+        usePlayerTime: () => mocks.time,
+    };
+});
+
+const details = (state: Partial<BookDetails['state']> = {}): BookDetails => ({
+    id: 'book', libraryId: 'lib', format: 'Audiobook', title: 'Night Train', lengthSeconds: 1200, editions: 1, positionSeconds: 0, progress: 0,
+    isFinished: false, addedAt: '2026-12-01T00:00:00Z', isAbridged: false, people: [], otherEditions: [],
+    chapters: [
+        { index: 0, title: 'One', startSeconds: 0, endSeconds: 300 },
+        { index: 1, title: 'Two', startSeconds: 300, endSeconds: 1200 },
+    ],
+    state: { bookId: 'book', positionSeconds: 0, progress: 0, isFinished: false, timesFinished: 0, ...state },
+});
+
+const media: PlayableMedia = { id: 'book', title: 'Night Train', streamUrl: '', playbackContextType: 'Audiobook' };
+
+let video: HTMLVideoElement;
+const fire = (name: string) => act(() => { video.dispatchEvent(new Event(name)); });
+
+const open = async (played: PlayableMedia = media) => {
+    const view = renderHook(() => useAudiobookPlayback(played));
+    await waitFor(() => expect(video.src).toContain('/stream'));
+    fire('loadedmetadata');
+    fire('playing');
+    return view;
+};
+const at = (view: { rerender: () => void }, seconds: number) => {
+    video.currentTime = seconds;
+    fire('timeupdate');
+    mocks.time = { currentTime: seconds };
+    view.rerender();
+};
+
+beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    audiobookSettingsStore.reload();
+    video = document.createElement('video');
+    Object.defineProperty(video, 'duration', { value: 1200, configurable: true });
+    Object.defineProperty(video, 'readyState', { value: 4, configurable: true });
+    video.load = vi.fn();
+    video.pause = vi.fn();
+    mocks.videoRef.current = video;
+    mocks.time = { currentTime: 0 };
+    mocks.sleepTimer.current = null;
+    mocks.getBook.mockResolvedValue(details());
+    mocks.getStream.mockResolvedValue({ url: 'http://server/stream', kind: 'File', contentType: 'audio/mp4', lengthSeconds: 1200, speed: 1, expiresAt: '' });
+    mocks.saveProgress.mockResolvedValue({});
+});
+
+describe('useAudiobookPlayback', () => {
+    it('goes on from the saved place at the saved speed, a little earlier after a long break', async () => {
+        mocks.getBook.mockResolvedValue(details({ positionSeconds: 600, playbackSpeed: 1.5, lastListenedAt: '2020-01-01T00:00:00Z' }));
+
+        await open();
+
+        expect(video.currentTime).toBe(570);
+        expect(video.playbackRate).toBe(1.5);
+        expect(mocks.playIfWanted).toHaveBeenCalledWith(video);
+    });
+
+    it('starts a finished book from the beginning', async () => {
+        mocks.getBook.mockResolvedValue(details({ positionSeconds: 1190, isFinished: true }));
+
+        await open();
+
+        expect(video.currentTime).toBe(0);
+    });
+
+    it('starts where it was told to, whatever was saved', async () => {
+        mocks.getBook.mockResolvedValue(details({ positionSeconds: 600 }));
+
+        await open({ ...media, startPosition: 300 });
+
+        expect(video.currentTime).toBe(300);
+    });
+
+    it('saves the place when paused', async () => {
+        const view = await open();
+        at(view, 120);
+
+        fire('pause');
+
+        expect(mocks.saveProgress).toHaveBeenCalledWith('book', 120, 1, undefined);
+    });
+
+    it('saves nothing for a book that never began to play', async () => {
+        const view = renderHook(() => useAudiobookPlayback(media));
+        await waitFor(() => expect(video.src).toContain('/stream'));
+
+        view.unmount();
+
+        expect(mocks.saveProgress).not.toHaveBeenCalled();
+    });
+
+    it('goes to the next chapter, and back to the start of this one before the one before it', async () => {
+        const view = await open();
+
+        act(() => view.result.current.nextChapter());
+        expect(video.currentTime).toBe(300);
+        at(view, 340);
+        act(() => view.result.current.previousChapter());
+        expect(video.currentTime).toBe(300);
+        at(view, 301);
+        act(() => view.result.current.previousChapter());
+        expect(video.currentTime).toBe(0);
+    });
+
+    it('stops at the end of the chapter when the sleep timer waits for it', async () => {
+        mocks.sleepTimer.current = { kind: 'endOfTrack' };
+        const view = await open();
+        at(view, 299);
+
+        at(view, 300.2);
+
+        expect(video.pause).toHaveBeenCalled();
+        expect(mocks.cancelSleepTimer).toHaveBeenCalled();
+    });
+
+    it('keeps playing when the listener jumps to another chapter with that timer on', async () => {
+        mocks.sleepTimer.current = { kind: 'endOfTrack' };
+        const view = await open();
+        at(view, 100);
+
+        act(() => view.result.current.nextChapter());
+        at(view, 300);
+
+        expect(video.pause).not.toHaveBeenCalled();
+    });
+
+    it('asks for a new stream once when one breaks, then says the book cannot be played', async () => {
+        const view = await open();
+
+        fire('error');
+        await waitFor(() => expect(mocks.getStream).toHaveBeenCalledTimes(2));
+        expect(view.result.current.error).toBeNull();
+        fire('error');
+
+        await waitFor(() => expect(view.result.current.error).toBe(BOOK_ERROR));
+        expect(mocks.hold.giveUp).toHaveBeenCalled();
+    });
+});

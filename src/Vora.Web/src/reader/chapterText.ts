@@ -48,15 +48,33 @@ function sharedStart(a: string, b: string): number {
     return count;
 }
 
+const UNSEEN = /[\s\u00AD\u200B-\u200D\u2060\uFEFF]+/g;
+const SEEN = /[^\s\u00AD\u200B-\u200D\u2060\uFEFF]+/g;
+
+const lettersOf = (text: string): string => text.replace(UNSEEN, '');
+
+function lettersWithPlaces(text: string): { letters: string; places: Uint32Array } {
+    const places = new Uint32Array(text.length);
+    let count = 0;
+    const letters = text.replace(SEEN, (word, at: number) => {
+        for (let next = 0; next < word.length; next++) places[count++] = at + next;
+        return word;
+    }).replace(UNSEEN, '');
+    return { letters, places };
+}
+
 export function findQuote(chapter: Document, quote: ReadingQuote | undefined): Range | undefined {
-    const wanted = quote?.highlight;
+    const wanted = lettersOf(quote?.highlight ?? '');
     if (!wanted) return undefined;
+    const before = lettersOf(quote?.before ?? '');
+    const after = lettersOf(quote?.after ?? '');
     const { text, pieces } = textOf(chapter);
+    const { letters, places } = lettersWithPlaces(text);
     let best = -1;
     let bestScore = -1;
-    for (let at = text.indexOf(wanted); at >= 0; at = text.indexOf(wanted, at + 1)) {
-        const score = sharedEnd(text.slice(Math.max(0, at - 200), at), quote.before ?? '')
-            + sharedStart(text.slice(at + wanted.length, at + wanted.length + 200), quote.after ?? '');
+    for (let at = letters.indexOf(wanted); at >= 0; at = letters.indexOf(wanted, at + 1)) {
+        const score = sharedEnd(letters.slice(Math.max(0, at - 200), at), before)
+            + sharedStart(letters.slice(at + wanted.length, at + wanted.length + 200), after);
         if (score > bestScore) {
             best = at;
             bestScore = score;
@@ -64,8 +82,8 @@ export function findQuote(chapter: Document, quote: ReadingQuote | undefined): R
     }
     if (best < 0) return undefined;
     const range = chapter.createRange();
-    const from = pointAt(pieces, best);
-    const to = pointAt(pieces, best + wanted.length - 1);
+    const from = pointAt(pieces, places[best]);
+    const to = pointAt(pieces, places[best + wanted.length - 1]);
     range.setStart(from.node, from.offset);
     range.setEnd(to.node, to.offset + 1);
     return range;

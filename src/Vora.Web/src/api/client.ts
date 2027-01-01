@@ -70,6 +70,10 @@ function clientIdentity(): ClientIdentity {
     };
 }
 
+// The kinds of library this build can open. The server leaves every kind a
+// client doesn't name out of its answers.
+const SUPPORTED_MEDIA = 'audiobooks';
+
 function deviceHeaders(): Record<string, string> {
     const deviceId = localStorage.getItem(StorageKeys.deviceId);
     if (!deviceId) return {};
@@ -80,6 +84,7 @@ function deviceHeaders(): Record<string, string> {
         'X-Vora-Device': identity.device,
         'X-Vora-Device-Type': identity.deviceType,
         'X-Vora-OS': identity.os,
+        'X-Vora-Capabilities': SUPPORTED_MEDIA,
     };
 }
 
