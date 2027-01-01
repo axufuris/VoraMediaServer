@@ -20,10 +20,12 @@ import { downloadsBridge, isOffline, readSaved, writeSaved } from './offlineMode
 import { forgetLeftPlaces } from './leftPlaces';
 import { hasProgressToSend, sendProgressList } from './progressList';
 import { rememberProfiles, removeOtherAccounts } from './savedProfiles';
+import { nextEpisodes, type KeptShow } from './nextEpisodes';
 import { describeRecording, readVideoTexts, savesSubtitle, watchedStates } from './videoDownload';
 
 const QUEUE_TEXT = 'queue.json';
 const SETTINGS_TEXT = 'settings.json';
+const KEPT_SHOWS_TEXT = 'kept-shows.json';
 const DEVICE_TEXT = 'device.json';
 const CHECK_AT_ONCE = 1000;
 const PREPARE_AT_ONCE = 50;
@@ -47,6 +49,7 @@ export interface DownloadTarget {
     lengthSeconds?: number;
     feedId?: string;
     quality?: DownloadQuality;
+    keptFor?: string;
     commercials?: CommercialBreak[];
     positionSeconds?: number;
     isPlayed?: boolean;
@@ -71,6 +74,7 @@ export interface DownloadsState {
     isLoaded: boolean;
     titles: DownloadedTitle[];
     queue: QueuedTitle[];
+    keptShows: KeptShow[];
     space: DownloadSpace | null;
     isAllowed: boolean;
     isLocked: boolean;
@@ -78,7 +82,7 @@ export interface DownloadsState {
     removesWhenFinished: boolean;
 }
 
-const nothing: DownloadsState = { profileId: null, isLoaded: false, titles: [], queue: [], space: null, isAllowed: false, isLocked: false, notice: null, removesWhenFinished: false };
+const nothing: DownloadsState = { profileId: null, isLoaded: false, titles: [], queue: [], keptShows: [], space: null, isAllowed: false, isLocked: false, notice: null, removesWhenFinished: false };
 
 let state = nothing;
 let access: DownloadAccess | null = null;
@@ -183,9 +187,10 @@ async function load(profileId: string): Promise<void> {
         () => window.removeEventListener('podcast:episode-state-changed', onEpisodeChanged),
         onSavedComic(saved => { void rememberState(saved.issueId, saved); }),
     ];
-    const [downloads, queue, settings, space, known] = await Promise.all([
+    const [downloads, queue, keptShows, settings, space, known] = await Promise.all([
         bridge.list(profileId),
         readSaved<QueuedTitle[]>(profileId, null, QUEUE_TEXT),
+        readSaved<KeptShow[]>(profileId, null, KEPT_SHOWS_TEXT),
         readSaved<SavedSettings>(profileId, null, SETTINGS_TEXT),
         bridge.space(profileId),
         readAccess(profileId),
@@ -199,6 +204,7 @@ async function load(profileId: string): Promise<void> {
     update({
         titles: titles.filter(title => title !== null),
         queue: queue ?? [],
+        keptShows: keptShows ?? [],
         space,
         removesWhenFinished: settings?.removesWhenFinished ?? false,
         isLoaded: true,
@@ -248,7 +254,64 @@ async function refreshEpisodes(): Promise<void> {
 export async function refreshWatched(): Promise<void> {
     if (!state.profileId || isOffline() || await hasProgressToSend(state.profileId)) return;
     const videos = state.titles.filter(({ info }) => isWatched(info.type));
-    for (const [id, next] of await watchedStates(videos, server)) await rememberState(id, next);
+    let hasFinished = false;
+    for (const [id, next] of await watchedStates(videos, server)) {
+        const isNew = next.isFinished && findDownload(id)?.state?.isFinished === false;
+        hasFinished ||= isNew;
+        await rememberState(id, isNew && isEpisodeState(next) ? { ...next, lastListenedAt: new Date().toISOString() } : next);
+    }
+    if (hasFinished) await keepNextEpisodes();
+}
+
+const saveKeptShows = async (keptShows: KeptShow[]): Promise<void> => {
+    update({ keptShows });
+    if (state.profileId) await writeSaved(state.profileId, null, KEPT_SHOWS_TEXT, keptShows);
+};
+
+export const keepShow = (show: DownloadGroupName, quality: DownloadQuality): Promise<void> =>
+    saveKeptShows([...state.keptShows.filter(({ id }) => id !== show.id), { ...show, quality, leftOut: [] }]);
+
+export const stopKeepingShow = (showId: string): Promise<void> => saveKeptShows(state.keptShows.filter(({ id }) => id !== showId));
+
+const hasId = (ids: string[], id: string): boolean => ids.some(each => each.toLowerCase() === id.toLowerCase());
+
+export async function removeByHand(ids: string[]): Promise<void> {
+    const keptFor = [...state.titles.map(({ info }) => info), ...state.queue].filter(({ id, keptFor }) => keptFor && hasId(ids, id));
+    if (keptFor.length > 0) {
+        await saveKeptShows(state.keptShows.map(show => ({ ...show, leftOut: [...show.leftOut, ...keptFor.filter(each => each.keptFor === show.id).map(({ id }) => id)] })));
+    }
+    for (const id of ids) await removeDownload(id);
+}
+
+async function keepNextOf({ id: showId, quality, leftOut }: KeptShow): Promise<void> {
+    const { profileId } = state;
+    const next = await nextEpisodes(showId, leftOut, server);
+    const wanted = next.filter(({ id }) => !findDownload(id) && !isQueued(id)).map(target => ({ ...target, quality }));
+    if (wanted.length > 0) {
+        const prepared = await prepareDownloads(wanted);
+        if (state.profileId !== profileId || !state.keptShows.some(({ id }) => id === showId)) return;
+        await startDownloads(prepared);
+    }
+    const watched = state.titles.filter(({ info, state: watching }) =>
+        info.keptFor === showId && watching?.isFinished && !next.some(({ id }) => id === info.id) && Date.now() - lastUsed(watching) > LEAVE_OPEN_TITLE_MS);
+    for (const { info } of watched) await removeDownload(info.id);
+}
+
+let keeping: Promise<void> = Promise.resolve();
+
+export function keepNextEpisodes(): Promise<void> {
+    keeping = keeping.then(async () => {
+        if (isOffline() || !state.isAllowed || state.isLocked) return;
+        for (const show of state.keptShows) {
+            try {
+                await keepNextOf(show);
+            } catch (failure) {
+                if (getResponseStatus(failure) === 404) await stopKeepingShow(show.id);
+                else console.warn('Failed to keep the next episodes of a show', failure);
+            }
+        }
+    });
+    return keeping;
 }
 
 export async function refreshState(id: string): Promise<void> {
@@ -406,6 +469,7 @@ async function saveTitle(target: DownloadTarget, prepared: PreparedDownload, wit
         version: prepared.version,
         serverState: 'Ok',
         quality: target.quality,
+        keptFor: target.keptFor,
         coverName: named.find(each => each.file.role === 'Cover')?.name ?? null,
         backdropName: named.find(each => each.file.role === 'Backdrop')?.name ?? null,
         packageName: named.find(each => each.file.role === 'Package')?.name ?? null,
@@ -420,8 +484,8 @@ async function saveTitle(target: DownloadTarget, prepared: PreparedDownload, wit
     update({ titles: withTitle(state.titles, { download: latest, info, state: reading }) });
 }
 
-const targetOf = ({ id, type, title, line, coverUrl, group, place, lengthSeconds, feedId, quality, commercials }: DownloadInfo): DownloadTarget =>
-    ({ id, type, title, line, coverUrl, group, place, lengthSeconds, feedId, quality, commercials });
+const targetOf = ({ id, type, title, line, coverUrl, group, place, lengthSeconds, feedId, quality, keptFor, commercials }: DownloadInfo): DownloadTarget =>
+    ({ id, type, title, line, coverUrl, group, place, lengthSeconds, feedId, quality, keptFor, commercials });
 
 async function renew(info: DownloadInfo, asked = false): Promise<void> {
     const last = renewed.get(info.id) ?? 0;
@@ -467,6 +531,7 @@ export async function removeDownload(id: string): Promise<void> {
 }
 
 export async function removeEveryDownload(): Promise<void> {
+    await saveKeptShows([]);
     await saveQueue([]);
     for (const { info } of [...state.titles]) await removeDownload(info.id);
 }
@@ -526,7 +591,7 @@ async function applyCheck(profileId: string, answer: DownloadCheck, deviceKey: s
     if (answer.removeAll) {
         const had = state.titles.length > 0 || state.queue.length > 0;
         await bridge.removeAll();
-        update({ titles: [], queue: [], ...(had ? { notice: 'An admin removed the downloads on this device.' } : {}) });
+        update({ titles: [], queue: [], keptShows: [], ...(had ? { notice: 'An admin removed the downloads on this device.' } : {}) });
     } else if (!answer.allowed) {
         const count = state.titles.length;
         await removeEveryDownload();
@@ -573,6 +638,7 @@ async function sync(): Promise<void> {
     await refreshWatched().catch(failure => console.warn('Failed to refresh what was watched', failure));
     await refreshEpisodes().catch(failure => console.warn('Failed to refresh the places in podcasts', failure));
     await removeFinished();
+    await keepNextEpisodes();
     for (const { info, download } of state.titles) {
         if (download.hold === 'address') await renew(info).catch(failure => console.warn('Failed to go on with a download', failure));
     }

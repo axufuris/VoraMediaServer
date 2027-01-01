@@ -1,6 +1,8 @@
 import { useCallback, useMemo } from 'react';
 import { useDialog } from '../../dialogs';
-import { removeDownload, type DownloadTarget } from '../../offline/downloadManager';
+import type { DownloadGroupName } from '../../offline/downloadInfo';
+import { removeByHand, stopKeepingShow, type DownloadTarget } from '../../offline/downloadManager';
+import { nextEpisodes } from '../../offline/nextEpisodes';
 import { isDownloadServer, isOffline } from '../../offline/offlineMode';
 import { menuAction, type MenuEntry } from '../Client/Primitives/menuEntries';
 import { downloadSize } from './downloadLabels';
@@ -11,12 +13,13 @@ export interface DownloadActions {
     remove: (ids: string[], title: string) => Promise<boolean>;
     menuFor: (target: DownloadTarget, from?: string) => MenuEntry[];
     groupMenuFor: (request: DownloadRequest | null) => MenuEntry[];
+    keepMenuFor: (show: DownloadGroupName | null) => MenuEntry[];
 }
 
 export function useDownloadActions(serverId?: string): DownloadActions {
     const dialog = useDialog();
     const start = useStartDownload();
-    const { profileId, titles, queue, isAllowed, isLocked } = useDownloads();
+    const { profileId, titles, queue, keptShows, isAllowed, isLocked } = useDownloads();
     const isHere = profileId !== null && isDownloadServer(serverId);
 
     const remove = useCallback(async (ids: string[], title: string) => {
@@ -29,7 +32,7 @@ export function useDownloadActions(serverId?: string): DownloadActions {
             confirmText: 'Remove',
             tone: 'danger',
         });
-        if (confirmed) for (const id of ids) await removeDownload(id);
+        if (confirmed) await removeByHand(ids);
         return confirmed;
     }, [dialog, titles]);
 
@@ -56,6 +59,12 @@ export function useDownloadActions(serverId?: string): DownloadActions {
                     ...(here.length > 0 ? [menuAction('remove-download', here.length === 1 ? 'Remove download' : 'Remove downloads', () => { void remove(here, title); })] : []),
                 ];
             },
+            keepMenuFor: show => {
+                if (!isHere || !show) return [];
+                const { id, title } = show;
+                if (keptShows.some(kept => kept.id === id)) return [menuAction('stop-keeping', 'Stop keeping the next episodes', () => { void stopKeepingShow(id); })];
+                return canStart ? [menuAction('keep-next', 'Keep the next 3 episodes', () => start({ id: `next-${id}`, title, keeps: show, load: () => nextEpisodes(id, [], serverId) }))] : [];
+            },
         };
-    }, [isAllowed, isHere, isLocked, profileId, queue, remove, start, titles]);
+    }, [isAllowed, isHere, isLocked, keptShows, profileId, queue, remove, serverId, start, titles]);
 }

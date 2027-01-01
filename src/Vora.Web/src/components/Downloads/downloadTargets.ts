@@ -4,11 +4,12 @@ import type { PlaylistDetailsVM, PlaylistItemVM } from '../../api/Collections/pl
 import { comicService, type ComicIssueItem } from '../../api/Comics/comicService';
 import type { AlbumVM, TrackVM } from '../../api/Music/musicService';
 import type { IptvRecordingSessionVM } from '../../api/Iptv/dvrService';
-import { mediaService, type Episode, type MediaItem } from '../../api/Media/mediaService';
+import type { MediaItem } from '../../api/Media/mediaService';
 import type { PodcastEpisodeVM } from '../../api/Podcasts/podcastService';
 import type { CommercialBreak, DownloadGroupName } from '../../offline/downloadInfo';
 import type { DownloadTarget } from '../../offline/downloadManager';
-import { episodeName, episodePlace, videoType } from '../../offline/videoDownload';
+import { everyEpisode, showEpisodeTarget, showOf } from '../../offline/nextEpisodes';
+import { episodeName, videoType } from '../../offline/videoDownload';
 import { albumCover } from '../../utils/albumCover';
 import { formatAiredAt } from '../../utils/dvrDisplay';
 import { secureImageUrl } from '../../utils/secureImageUrl';
@@ -94,21 +95,6 @@ export function playlistDownload(playlist: PlaylistDetailsVM): DownloadRequest |
     return different.length > 0 ? { ...group, ids: different.map(({ id }) => id), load: () => Promise.resolve(different) } : null;
 }
 
-type ShownEpisode = Pick<Episode, 'id' | 'title' | 'seasonNumber' | 'episodeNumber' | 'endEpisodeNumber' | 'posterUrl'>;
-
-const showEpisodeTarget = (episode: ShownEpisode, show: DownloadGroupName, seasonNumber?: number): DownloadTarget => {
-    const season = episode.seasonNumber ?? seasonNumber;
-    return {
-        id: episode.id,
-        type: 'Episode',
-        title: episodeName({ ...episode, seasonNumber: season }),
-        line: show.title,
-        coverUrl: episode.posterUrl ?? null,
-        group: show,
-        place: episodePlace(season ?? 0, episode.episodeNumber),
-    };
-};
-
 export function videoTarget(media: MediaItem): DownloadTarget | null {
     const type = videoType(media);
     if (!type || (media.mediaParts?.length ?? 0) === 0) return null;
@@ -116,17 +102,10 @@ export function videoTarget(media: MediaItem): DownloadTarget | null {
     return showEpisodeTarget({ ...media, episodeNumber: media.episodeNumber ?? 0 }, { id: media.tvShowId ?? media.id, title: media.tvShowTitle ?? '' });
 }
 
-async function everyEpisode(show: MediaItem, serverId?: string): Promise<DownloadTarget[]> {
-    const name = { id: show.id, title: show.title };
-    if (show.episodes?.length) return show.episodes.map(episode => showEpisodeTarget(episode, name));
-    const seasons = await Promise.all((show.seasons ?? []).map(season => mediaService.getMediaItem(season.id, serverId)));
-    return seasons.flatMap(season => (season.episodes ?? []).map(episode => showEpisodeTarget(episode, name, season.seasonNumber)));
-}
-
 export function showDownload(media: MediaItem, serverId?: string): DownloadRequest | null {
     if (media.type === 'TvShow') return { id: media.id, title: media.title, load: () => everyEpisode(media, serverId) };
     if (media.type !== 'Season' || !media.episodes?.length) return null;
-    const show = { id: media.tvShowId ?? media.id, title: media.tvShowTitle ?? media.title };
+    const show = showOf(media) ?? { id: media.id, title: media.title };
     const targets = media.episodes.map(episode => showEpisodeTarget(episode, show, media.seasonNumber));
     return {
         id: media.id,

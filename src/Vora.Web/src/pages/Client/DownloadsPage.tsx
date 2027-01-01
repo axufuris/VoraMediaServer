@@ -45,8 +45,8 @@ export default function DownloadsPage() {
     const dialog = useDialog();
     const { playMedia, playQueue } = usePlayer();
     const downloads = useDownloads();
-    const { titles, queue, space, isLocked, isLoaded, notice } = downloads;
-    const { remove } = useDownloadActions(serverId);
+    const { titles, queue, keptShows, space, isLocked, isLoaded, notice } = downloads;
+    const { remove, keepMenuFor } = useDownloadActions(serverId);
     const { openMenu, menu } = useOpenedMenu();
     const { isBack, isAsking } = useServerReturn();
     const [settingUp, setSettingUp] = useState(false);
@@ -103,6 +103,8 @@ export default function DownloadsPage() {
     const coverOf = ({ info, download }: DownloadedTitle) =>
         !offline ? info.coverUrl : info.coverName && download.state === 'saved' ? savedFileAddress(download.profileId, download.key, info.coverName) : null;
 
+    const stopKeeping = ({ keptFor }: { keptFor?: string }): MenuEntry[] => keepMenuFor(keptShows.find(({ id }) => id === keptFor) ?? null);
+
     const menuOf = (title: DownloadedTitle): MenuEntry[] => {
         const { info, download } = title;
         const stopped = download.state === 'failed' || download.hold === 'address';
@@ -112,6 +114,7 @@ export default function DownloadsPage() {
             ...(download.state === 'paused' && !stopped && !offline ? [menuAction('resume', 'Resume download', () => ignoreFailure(keepDownloading(info.id), 'Failed to resume a download'))] : []),
             ...(stopped && !offline ? [menuAction('again', 'Try again', () => ignoreFailure(keepDownloading(info.id), 'Failed to try a download again'))] : []),
             ...(download.state === 'saved' && info.serverState === 'Newer' && !offline ? [menuAction('newer', 'Get the newer file', () => ignoreFailure(getNewerFile(info.id), 'Failed to get the newer file'))] : []),
+            ...stopKeeping(info),
             menuAction('remove', 'Remove download', () => { void remove([info.id], info.title); }),
         ];
     };
@@ -168,6 +171,7 @@ export default function DownloadsPage() {
                                     cover={queued.coverUrl ?? null}
                                     entries={[
                                         ...(queued.problem !== null && !offline ? [menuAction('again', 'Try again', () => ignoreFailure(keepDownloading(queued.id), 'Failed to try a download again'))] : []),
+                                        ...stopKeeping(queued),
                                         menuAction('remove', 'Remove download', () => { void remove([queued.id], queued.title); }),
                                     ]}
                                     onSelect={() => { if (!offline && hasPage(queued.type)) openPage(queued.type, queued.id); }}
@@ -197,7 +201,7 @@ export default function DownloadsPage() {
                                             dimmed={isLocked}
                                             expanded={isOpen}
                                             trailing={<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" className={`shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}><path d="M6 9l6 6 6-6" /></svg>}
-                                            entries={[menuAction('remove', 'Remove downloads', () => { void remove(group.titles.map(({ info }) => info.id), group.title ?? ''); })]}
+                                            entries={[...stopKeeping(group.titles.find(({ info }) => info.keptFor)?.info ?? {}), menuAction('remove', 'Remove downloads', () => { void remove(group.titles.map(({ info }) => info.id), group.title ?? ''); })]}
                                             onSelect={() => setOpenGroups(open => (isOpen ? open.filter(id => id !== group.id) : [...open, group.id]))}
                                             openMenu={openMenu}
                                         />

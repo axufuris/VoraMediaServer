@@ -33,6 +33,7 @@ export interface DownloadInfo {
     feedId?: string;
     seasonId?: string;
     quality?: DownloadQuality;
+    keptFor?: string;
     commercials?: CommercialBreak[];
     coverUrl: string | null;
     coverName: string | null;

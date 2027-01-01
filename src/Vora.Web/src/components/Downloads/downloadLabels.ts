@@ -46,6 +46,10 @@ export function sizeLine(chosen: PreparedTarget[], space: DownloadSpace | null):
     return [...count, count.length > 0 ? size : size[0].toUpperCase() + size.slice(1), ...(space ? [`${downloadSize(space.freeBytes)} free`] : [])].join(' · ');
 }
 
+export function freeLine(chosen: PreparedTarget[], space: DownloadSpace | null): string {
+    return [...(chosen.length > 1 ? [countLine(chosen.map(({ target }) => target.type))] : []), ...(space ? [`${downloadSize(space.freeBytes)} free`] : [])].join(' · ');
+}
+
 export const leftOutLine = (count: number): string => (count === 1 ? "1 of them can't be downloaded." : `${count} of them can't be downloaded.`);
 
 export type StatusTone = 'muted' | 'danger' | 'warning' | 'accent';
@@ -91,10 +95,12 @@ export function statusOf({ download, info, state }: DownloadedTitle, isLocked: b
     return { text: readingLine(info.type, state, info.lengthSeconds), tone: 'muted' };
 }
 
-export const queuedStatus = ({ progress, problem }: QueuedTitle): DownloadStatus =>
-    problem !== null
-        ? { text: problem || STOPPED_LINE, tone: 'danger' }
-        : { text: `Preparing on your server…${progress ? ` ${Math.round(progress * 100)}%` : ''}`, tone: 'muted' };
+export function queuedStatus({ type, progress, problem }: QueuedTitle): DownloadStatus {
+    if (problem !== null) return { text: problem || STOPPED_LINE, tone: 'danger' };
+    if (progress === null) return { text: isVideo(type) ? 'Waiting for the server' : 'Preparing on your server…', tone: 'muted' };
+    const percent = Math.round(progress * 100);
+    return { text: `Preparing on your server… ${percent}%`, tone: 'muted', percent };
+}
 
 export const isUnfinished = ({ download }: DownloadedTitle): boolean => download.state !== 'saved';
 

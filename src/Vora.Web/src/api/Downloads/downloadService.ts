@@ -63,6 +63,7 @@ export interface DownloadCheck {
     removeAll: boolean;
     deviceKey: string | null;
     validForSeconds: number | null;
+    bestQuality?: DownloadQuality;
     items: CheckedDownload[];
 }
 

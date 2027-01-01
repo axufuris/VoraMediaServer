@@ -14,6 +14,7 @@ import AddToCollectionModal from '../../Collections/AddToCollectionModal';
 import AddToPlaylistModal from '../../Collections/AddToPlaylistModal';
 import { menuAction, menuSeparator, menuSubmenu, tidyMenu, type MenuEntry } from '../../Client/Primitives/menuEntries';
 import { showDownload, videoTarget } from '../../Downloads/downloadTargets';
+import { showOf } from '../../../offline/nextEpisodes';
 import { useDownloadActions } from '../../Downloads/useDownloadActions';
 import { toggleWatched, toggleWatchlist } from './watchActions';
 
@@ -278,7 +279,7 @@ export function useMediaItemActions(media: MediaItem | null, options: MediaItemA
         entries.push(menuSeparator('before-info'));
     }
     const video = videoTarget(media);
-    entries.push(...(video ? downloads.menuFor(video) : downloads.groupMenuFor(showDownload(media, serverId))));
+    entries.push(...(video ? downloads.menuFor(video) : [...downloads.groupMenuFor(showDownload(media, serverId)), ...downloads.keepMenuFor(showOf(media))]));
     if (hasFileInfo) entries.push(menuAction('info', 'Media info', () => setOpenDialog('info')));
 
     entries.push(menuSeparator('before-organise'));
