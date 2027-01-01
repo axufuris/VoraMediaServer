@@ -10,4 +10,5 @@ public class DiscoveryItemDto
     public DateOnly? ReleaseDate { get; set; }
     public string? PosterUrl { get; set; }
     public string? ContentRating { get; set; }
+    public List<DiscoveryCreatorDto> Authors { get; set; } = new();
 }

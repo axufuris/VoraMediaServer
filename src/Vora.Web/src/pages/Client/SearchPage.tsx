@@ -14,6 +14,7 @@ import BookSearchResult from '../../components/Books/BookSearchResult';
 import ComicSearchResult from '../../components/Comics/ComicSearchResult';
 import { bookPersonPath } from '../../utils/bookSearchLabels';
 import LiveTvSearchList from '../../components/Search/LiveTvSearchList';
+import ReadingSearchRows from '../../components/Discovery/ReadingSearchRows';
 import { useLiveTvSearchActions } from '../../components/Search/useLiveTvSearchActions';
 
 const NO_LIVE_TV: AggregatedGlobalSearchResponse['liveTv'] = [];
@@ -27,6 +28,7 @@ export default function SearchPage() {
 
     const [results, setResults] = useState<AggregatedGlobalSearchResponse | null>(null);
     const [discoveryResults, setDiscoveryResults] = useState<DiscoveryItem[]>([]);
+    const [foundReading, setFoundReading] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const liveTv = useLiveTvSearchActions(results?.liveTv ?? NO_LIVE_TV);
 
@@ -130,7 +132,7 @@ export default function SearchPage() {
         searchService.searchAllServers(query).then(setResults).catch(error => console.error('Could not search again', error));
     };
 
-    const hasResults = results.books.length > 0 || results.audiobooks.length > 0 || results.comics.length > 0 || results.bookPeople.length > 0 || results.movies.length > 0 || results.tvShows.length > 0 || results.actors.length > 0 || results.collections.length > 0 || (results.music?.length ?? 0) > 0 || results.liveTv.length > 0 || discoveryResults.length > 0;
+    const hasResults = results.books.length > 0 || results.audiobooks.length > 0 || results.comics.length > 0 || results.bookPeople.length > 0 || results.movies.length > 0 || results.tvShows.length > 0 || results.actors.length > 0 || results.collections.length > 0 || (results.music?.length ?? 0) > 0 || results.liveTv.length > 0 || discoveryResults.length > 0 || foundReading;
 
     return (
         <div className="min-h-full pb-16">
@@ -304,6 +306,8 @@ export default function SearchPage() {
                             })}
                     </MediaGrid>
                 )}
+
+                {discover && query.length >= 3 && <ReadingSearchRows query={query} serverId={serverId} onFound={setFoundReading} />}
                 </div>
             </div>
             {liveTv.modal}

@@ -35,6 +35,12 @@ public static class MetadataLanguageCodes
         ["mac"] = "mkd", ["may"] = "msa", ["wel"] = "cym", ["tib"] = "bod", ["mao"] = "mri",
     };
 
+    public static string ToBibliographic(string iso6392) =>
+        BibliographicToTerminological.FirstOrDefault(pair => pair.Value.Equals(iso6392, StringComparison.OrdinalIgnoreCase)).Key ?? iso6392.ToLowerInvariant();
+
+    public static string? EnglishName(string iso6392) =>
+        EnglishNameToIso6392.FirstOrDefault(pair => pair.Value.Equals(iso6392, StringComparison.OrdinalIgnoreCase)).Key;
+
     // Some stream tags reach Vora as display names rather than codes — the
     // ffprobe reader rewrites "eng" as "English" before anything stores it — so
     // a name has to normalize as readily as a code does.

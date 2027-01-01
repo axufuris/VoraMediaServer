@@ -4,6 +4,7 @@ import { setupGuideService, type SetupGuideVM } from '../../../api/System/setupG
 import { systemSettingsAdminService, type HardwareCapabilities, type ServerSettings } from '../../../api/System/systemSettingsAdminService';
 import { featureFlagsService, type FeatureFlagsVM } from '../../../api/System/featureFlagsService';
 import { pluginAdminService, type PluginVM } from '../../../api/System/pluginAdminService';
+import { sectionOf } from '../../../utils/readingType';
 import { discoveryService, type DiscoveryRowConfig } from '../../../api/Discovery/discoveryService';
 import { emailAdminService } from '../../../api/System/emailAdminService';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
@@ -35,7 +36,8 @@ const STEP_COMPONENTS: Record<SetupStepId, ComponentType<SetupStepProps>> = {
     lastfm: LastFmStep, lyrics: LyricsStep, ai: AiStep, backups: BackupsStep, done: DoneStep,
 };
 
-const byOrder = (rows: DiscoveryRowConfig[]) => [...rows].sort((a, b) => a.orderIndex - b.orderIndex);
+// The guide sets up films and shows. Books and comics have their own rows, which its save leaves alone.
+const byOrder = (rows: DiscoveryRowConfig[]) => rows.filter(row => sectionOf(row) === 'Screen').sort((a, b) => a.orderIndex - b.orderIndex);
 
 const contentOf = (guide: SetupGuideVM): SetupContent => ({
     moviesAndShows: guide.moviesAndShows, music: guide.music, liveTv: guide.liveTv, internetRadio: guide.internetRadio, podcasts: guide.podcasts, homeVideos: guide.homeVideos,
@@ -92,7 +94,7 @@ export default function SetupGuidePage() {
             emailAdminService.getSettings(serverId).then(email => email.emailEnabled).catch(() => false),
         ]).then(async ([loadedGuide, loadedSettings, loadedFeatures, loadedPlugins, rows, emailOn]) => {
             if (cancelled) return;
-            const steps = buildSetupSteps(contentOf(loadedGuide), { discover: rows.length > 0, email: emailOn || loadedSettings.registrationMode === EMAIL_INVITATION_MODE });
+            const steps = buildSetupSteps(contentOf(loadedGuide), { discover: byOrder(rows).length > 0, email: emailOn || loadedSettings.registrationMode === EMAIL_INVITATION_MODE });
             const finished = loadedGuide.status === 'Completed' || loadedGuide.status === 'Skipped';
             const resumeAt = loadedGuide.status === 'InProgress' && isSetupStepId(loadedGuide.step) ? nearestStep(steps, loadedGuide.step) : 'welcome';
             setSettings(loadedSettings);

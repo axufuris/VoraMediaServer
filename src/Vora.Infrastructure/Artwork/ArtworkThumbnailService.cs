@@ -58,6 +58,9 @@ public class ArtworkThumbnailService : IArtworkThumbnailService
         "www.theaudiodb.com",
         "r2.theaudiodb.com",
         "coverartarchive.org",
+        "covers.openlibrary.org",
+        "archive.org",
+        "s4.anilist.co",
     };
 
     private static int _writeCount;

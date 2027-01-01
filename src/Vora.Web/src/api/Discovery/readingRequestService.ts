@@ -29,6 +29,11 @@ export interface RequestableTitles {
     message?: string | null;
 }
 
+export interface RequestableMatch {
+    title?: RequestableTitle | null;
+    message?: string | null;
+}
+
 export interface ReadingRequestOutcome {
     requestStatus: DiscoveryRequestStatus;
     autoApproved: boolean;
@@ -49,6 +54,12 @@ export const readingRequestService = {
 
     search: async (type: ReadingType, query: string, serverId?: string): Promise<RequestableTitles> => {
         const response = await apiClient.get<RequestableTitles>('/requests/reading/search', { params: { type, q: query }, serverId });
+        return response.data;
+    },
+
+    // The same title on the request server, for one found in Discover.
+    match: async (type: ReadingType, title: string, author: string | undefined, serverId?: string): Promise<RequestableMatch> => {
+        const response = await apiClient.get<RequestableMatch>('/requests/reading/match', { params: { type, title, author }, serverId });
         return response.data;
     },
 
