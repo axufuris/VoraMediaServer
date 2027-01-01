@@ -51,6 +51,13 @@ public static class ComicEndpoints
         MapState(group.MapPost("/issues/{issueId:guid}/start-over", StartOverAsync), "StartComicOver");
         MapState(group.MapPost("/issues/{issueId:guid}/hide", HideAsync), "HideComicFromContinueReading");
 
+        routes.MapGet("/api/comics/pages/{token}/{index:int}/panels", GetPanelsAsync)
+            .WithTags("Comics")
+            .WithName("GetComicPagePanels")
+            .AllowAnonymous()
+            .Produces<ComicPanelsVM>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
+
         routes.MapGet("/api/comics/pages/{token}/{index:int}", ReadPageAsync)
             .WithTags("Comics")
             .WithName("ReadComicPage")
@@ -124,6 +131,9 @@ public static class ComicEndpoints
         http.Response.Headers.XContentTypeOptions = "nosniff";
         return Results.Stream(page.Content, page.MediaType);
     }
+
+    private static async Task<IResult> GetPanelsAsync(string token, int index, [FromQuery] bool? rightToLeft, IComicPageManager pages, CancellationToken ct) =>
+        OrNotFound(await pages.GetPanelsAsync(token, index, rightToLeft ?? false, ct));
 
     private static async Task<IResult> ListTopicsAsync([FromQuery] ComicTopicKind? kind, [FromQuery] Guid? libraryId, ClaimsPrincipal user, IComicRepository comics, CancellationToken ct) =>
         Results.Ok(await comics.ListTopicsAsync(kind ?? ComicTopicKind.StoryArc, libraryId, user.GetMediaAccessFilter(), ct));

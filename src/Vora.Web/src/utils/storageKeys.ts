@@ -10,6 +10,7 @@ export const StorageKeys = {
     iptvPrefs: (profileId: string, deviceId: string) => `iptv_prefs_${profileId}_${deviceId}`,
     playbackPrefs: (profileId: string, deviceId: string) => `playback_prefs_${profileId}_${deviceId}`,
     calendarViewMode: 'calendar_view_mode_v2',
+    calendarFilter: 'calendar_filter',
     sidebarCollapsed: 'sidebar_collapsed',
     sidebarPinned: 'sidebar_pinned',
     trailerMuted: 'trailer_muted',

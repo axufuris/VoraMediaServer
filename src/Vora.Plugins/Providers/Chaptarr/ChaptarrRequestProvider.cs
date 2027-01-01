@@ -102,7 +102,7 @@ public sealed class ChaptarrRequestProvider(IHttpClientFactory clients, ILogger<
         foreach (var book in answer.Value.Body.List())
         {
             if (ChaptarrBookIds.Of(book) is not { } id || FormatOf(book) is not { } format || book.Text("title") is not { } title || book.Date("releaseDate") is not { } date || date < from || date > to) continue;
-            releases.Add(new UpcomingRelease { Id = $"{id}_{Scope(format)}", TitleId = id, Title = title, SubTitle = Author(book), Date = date, Format = format, CoverUrl = Cover(book), IsOnServer = HasFiles(book) });
+            releases.Add(new UpcomingRelease { Id = $"{id}_{Scope(format)}", TitleId = id, Title = title, SubTitle = Author(book), Date = date, Format = format, CoverUrl = Cover(book), SeriesNames = SeriesOf(book).Select(series => series.Name).ToList(), IsOnServer = HasFiles(book) });
         }
         return RequestAnswer<IReadOnlyList<UpcomingRelease>>.Of(releases);
     }

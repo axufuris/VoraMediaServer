@@ -25,7 +25,9 @@ public static class CalendarEndpoints
         [FromQuery] DateTime endDate,
         HttpRequest request,
         ClaimsPrincipal user,
-        ICalendarManager calendarManager)
+        ICalendarManager calendarManager,
+        ICalendarFollows follows,
+        CancellationToken cancellationToken)
     {
         var events = await calendarManager.GetCalendarEventsAsync(
             startDate.AsUtc(),
@@ -35,8 +37,11 @@ public static class CalendarEndpoints
             user.GetAllowedMovieRatings(),
             user.GetAllowedTvRatings(),
             user.BlockUnratedContent(),
+            cancellationToken,
             showReading: request.ClientShows(ClientCapabilities.ReadingCalendar) && !user.GetMediaAccessFilter().LimitsAnyTitle());
 
-        return Results.Ok(events);
+        return Results.Ok(user.GetProfileId() is { } profileId
+            ? await follows.MarkAsync(profileId, events.ToList(), user.GetMediaAccessFilter(), cancellationToken)
+            : events);
     }
 }

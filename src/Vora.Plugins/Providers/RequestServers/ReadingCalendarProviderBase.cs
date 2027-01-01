@@ -53,6 +53,7 @@ public abstract class ReadingCalendarProviderBase : ICalendarProvider
     {
         Id = $"{Id}_{release.Id}",
         ExternalId = release.TitleId,
+        ExternalProviderId = _requests.Id,
         Title = release.Title,
         SubTitle = release.SubTitle,
         MediaType = release.Format?.ToString() ?? _requests.SupportedMediaTypes[0],
@@ -64,6 +65,7 @@ public abstract class ReadingCalendarProviderBase : ICalendarProvider
             _ => "Issue",
         },
         PosterUrl = release.CoverUrl,
+        SeriesNames = release.SeriesNames,
         IsInLibrary = release.IsOnServer,
     };
 }

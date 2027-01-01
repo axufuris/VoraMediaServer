@@ -113,5 +113,6 @@ public sealed record UpcomingRelease
     public required DateOnly Date { get; init; }
     public BookFormat? Format { get; init; }
     public string? CoverUrl { get; init; }
+    public IReadOnlyList<string> SeriesNames { get; init; } = [];
     public bool IsOnServer { get; init; }
 }
