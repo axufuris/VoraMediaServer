@@ -4,6 +4,7 @@ import PageHeader from '../../components/Admin/Primitives/PageHeader';
 import FeatureTabs from '../../components/Admin/Features/FeatureTabs';
 import { useActionToast } from '../../components/Admin/Primitives/ActionToast';
 import { resolveAdminPath } from '../../components/Admin/Shell/adminNavData';
+import VoiceChoicesCard from '../../components/Voices/VoiceChoicesCard';
 import ClientSettingsEditor from '../../components/Common/ClientSettings/ClientSettingsEditor';
 import ProfileDevicesPanel from '../../components/Admin/Users/ProfileDevicesPanel';
 import { profileService, type ClientSettingsVM, type SaveClientSettingsRequest } from '../../api/Users/profileService';
@@ -75,14 +76,17 @@ export default function ProfileClientSettingsPage() {
                     <>
                         <FeatureTabs tabs={TABS} activeKey={tab} onChange={chooseTab} />
                         {tab === 'profile' ? (
-                            <section className="vora-card max-w-3xl p-6">
-                                <p className="m-0 mb-6 text-sm text-[var(--vora-text-muted)]">Playback behaviour, audio and subtitles, and library sort. They apply on every device the profile uses.</p>
-                                <ClientSettingsEditor
-                                    settings={loaded.settings}
-                                    onSave={save}
-                                    onSaved={() => showToast(`Saved the client settings for ${loaded.profileName}.`)}
-                                />
-                            </section>
+                            <div className="max-w-3xl space-y-6">
+                                <section className="vora-card p-6">
+                                    <p className="m-0 mb-6 text-sm text-[var(--vora-text-muted)]">Playback behaviour, audio and subtitles, and library sort. They apply on every device the profile uses.</p>
+                                    <ClientSettingsEditor
+                                        settings={loaded.settings}
+                                        onSave={save}
+                                        onSaved={() => showToast(`Saved the client settings for ${loaded.profileName}.`)}
+                                    />
+                                </section>
+                                <VoiceChoicesCard owner={`profiles/${profileId}`} serverId={serverId} description="What this profile hears when a comic is read aloud, on every device it reads on." />
+                            </div>
                         ) : (
                             <section className="flex flex-col gap-5">
                                 <p className="m-0 text-sm text-[var(--vora-text-muted)]">

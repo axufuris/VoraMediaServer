@@ -34,6 +34,9 @@ public class UserProfile
     public string? ListenBrainzUsername { get; set; }
 
     public string? ShowtimesLocation { get; set; }
+    public string? EbookVoice { get; set; }
+    public string? ComicVoice { get; set; }
+    public string? ComicNarratorVoice { get; set; }
 
     // A profile's own opt-out from AI playlists. When off, nothing about its
     // listening is sent to OpenAI, it gets no AI playlists or requests, and no
@@ -50,6 +53,9 @@ public class UserProfile
     public UpNextOrder UpNextOrder { get; set; } = UpNextOrder.WhereILeftOff;
     public EpisodeLayout EpisodeLayout { get; set; } = EpisodeLayout.Row;
     public int MinimumCreditsSceneSeconds { get; set; } = 15;
+    public bool SpoilerGuard { get; set; }
+    public bool LinkedEditionsShareMarks { get; set; } = true;
+    public bool AutoPlayNextBook { get; set; }
 
     public string? PreferredAudioLanguage { get; set; }
     public string? PreferredSubtitleLanguage { get; set; }

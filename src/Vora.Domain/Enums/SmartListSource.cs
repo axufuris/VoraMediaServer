@@ -13,5 +13,6 @@ public enum SmartListSource
     Reading = 8,
     NextInSeries = 9,
     FavoriteReading = 10,
-    NewFromFavorites = 11
+    NewFromFavorites = 11,
+    ReadingForYou = 12
 }

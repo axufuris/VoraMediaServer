@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { readAlongService, type ReadAlongOverview, type ReadAlongProblem, type SpeechModel } from '../../../api/Books/readAlongService';
+import ModelPackCards from '../../../components/Admin/Features/ModelPackCards';
 import HealthBadge from '../../../components/Admin/Primitives/HealthBadge';
+import VoiceChoicesCard from '../../../components/Voices/VoiceChoicesCard';
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import StatCard from '../../../components/Admin/Primitives/StatCard';
 import { coverageWarning } from '../../../components/Books/readAlongText';
@@ -28,6 +30,7 @@ export default function ReadAlongPage() {
     const [overview, setOverview] = useState<ReadAlongOverview | null>(null);
     const [failure, setFailure] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
+    const [readyPacks, setReadyPacks] = useState('');
 
     const load = useCallback(async () => {
         try {
@@ -71,7 +74,7 @@ export default function ReadAlongPage() {
 
     return (
         <div data-vora-page="">
-            <PageHeader title="Read-Along" description="Follow the words in an e-book while its audiobook plays, and switch between reading and listening without losing your place." />
+            <PageHeader title="Read-Along" description="Follow the words in an e-book while its audiobook plays, and switch between reading and listening without losing your place. Comics can be read aloud too." />
             <div className="space-y-6 px-8 pb-10 pt-6 max-md:px-4">
                 {failure && <p role="alert" className="text-sm text-[var(--vora-danger-text)]">{failure}</p>}
                 {overview && (
@@ -81,7 +84,7 @@ export default function ReadAlongPage() {
                                 <div className="min-w-0 flex-1">
                                     <h2 className="mb-0.5 text-base font-semibold text-[var(--vora-text-primary)]">Make read-along for books in both formats</h2>
                                     <p className="text-sm text-[var(--vora-text-secondary)]">
-                                        The server listens to each audiobook that has an e-book and works out when every sentence is spoken. It happens once per book, on this server, in the background, and waits while someone is watching. It keeps the processor busy, and a long audiobook can take hours. Nothing is sent anywhere.
+                                        Vora listens to each audiobook that has an e-book and works out when every sentence is spoken. It happens once per book, on this server or on one of your workers, in the background, and waits while someone is watching. It keeps the processor busy, and a long audiobook can take hours. Nothing leaves your own machines.
                                     </p>
                                     {!overview.canListen && (
                                         <p role="status" className="mt-2 text-sm text-[var(--vora-warning-text)]">This server can&apos;t listen to audiobooks, because whisper.cpp isn&apos;t installed. It comes with the Docker image.</p>
@@ -129,6 +132,10 @@ export default function ReadAlongPage() {
                                 </ul>
                             </details>
                         </section>
+
+                        <ModelPackCards serverId={serverId} onReady={setReadyPacks} />
+
+                        <VoiceChoicesCard key={readyPacks} owner="defaults" serverId={serverId} description="What everyone hears who hasn't picked a voice of their own. A change here reaches them straight away." />
 
                         {overview.problems.length > 0 && (
                             <section className="vora-card p-5">

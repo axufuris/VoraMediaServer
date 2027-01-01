@@ -44,6 +44,7 @@ using Vora.Application.Podcasts;
 using Vora.Application.Posters;
 using Vora.Application.Providers;
 using Vora.Application.Recommendations;
+using Vora.Application.Recommendations.Reading;
 using Vora.Application.Requests;
 using Vora.Application.Requests.Approval;
 using Vora.Application.Search;
@@ -85,6 +86,7 @@ public static class ServiceRegistrationExtensions
     private const string CorsPolicyName = "AllowReactApp";
     private const string AdminPolicyName = "AdminOnly";
     private const long ComicPagesMaxBytes = 4L * 1024 * 1024 * 1024;
+    private const long SpokenClipsMaxBytes = 1024L * 1024 * 1024;
 
     public static WebApplicationBuilder AddVoraServices(this WebApplicationBuilder builder)
     {
@@ -548,9 +550,12 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Media.HomeVideos.IHomeVideoVersionRepository, HomeVideoVersionRepository>();
         services.AddScoped<IMediaRepository, MediaRepository>();
         services.AddScoped<Vora.Application.Books.Scanning.IBookScanRepository, BookScanRepository>();
+        services.AddScoped<Vora.Application.Books.Scanning.IFileGenreRepository, FileGenreRepository>();
         services.AddScoped<Vora.Application.Books.Details.IBookDetailsRepository, BookDetailsRepository>();
         services.AddScoped<Vora.Application.Comics.Details.IComicDetailsRepository, ComicDetailsRepository>();
         services.AddScoped<Vora.Application.Books.IBookRepository, BookRepository>();
+        services.AddScoped<Vora.Application.Books.ISpoilerGuard, SpoilerGuard>();
+        services.AddScoped<Vora.Application.Books.UpNext.IBookUpNextRepository, BookUpNextRepository>();
         services.AddScoped<Vora.Application.Comics.Scanning.IComicScanRepository, ComicScanRepository>();
         services.AddScoped<Vora.Application.Comics.IComicRepository, ComicRepository>();
         services.AddScoped<IRequestedBookRepository, RequestedBookRepository>();
@@ -582,6 +587,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IPodcastRepository, PodcastRepository>();
         services.AddScoped<IProviderConnectionRepository, ProviderConnectionRepository>();
         services.AddScoped<IRecommendationRepository, RecommendationRepository>();
+        services.AddScoped<IReadingTasteRepository, ReadingTasteRepository>();
         services.AddScoped<IRecommendationSnapshotRepository, RecommendationSnapshotRepository>();
         services.AddScoped<IReferenceRepository, ReferenceRepository>();
         services.AddScoped<IRequestRepository, RequestRepository>();
@@ -664,6 +670,11 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Books.Details.ICatalogRetries, Vora.Application.Books.Details.CatalogRetries>();
         services.AddScoped<Vora.Application.Books.Details.ICatalogCredits, Vora.Application.Books.Details.CatalogCredits>();
         services.AddScoped<Vora.Application.Books.Details.IBookDetailsManager, Vora.Application.Books.Details.BookDetailsManager>();
+        services.AddScoped<Vora.Application.ReaderApps.IReaderAppRepository, Vora.Infrastructure.Persistence.Repositories.ReaderAppRepository>();
+        services.AddScoped<Vora.Application.ReaderApps.IReaderAppKeyManager, Vora.Application.ReaderApps.ReaderAppKeyManager>();
+        services.AddScoped<Vora.Application.ReaderApps.IReaderAppFiles, Vora.Application.ReaderApps.ReaderAppFiles>();
+        services.AddScoped<Vora.Application.ReaderApps.IKoreaderSyncManager, Vora.Application.ReaderApps.KoreaderSyncManager>();
+        services.AddScoped<Vora.Application.ReaderApps.Opds.IOpdsCatalog, Vora.Application.ReaderApps.Opds.OpdsCatalog>();
         services.AddScoped<Vora.Application.Books.IAnnotationManager, Vora.Application.Books.AnnotationManager>();
         services.AddScoped<Vora.Application.Books.Reading.IEbookOpener, Vora.Application.Books.Reading.EbookOpener>();
         services.AddScoped<Vora.Application.Books.IReadingManager, Vora.Application.Books.ReadingManager>();
@@ -674,7 +685,7 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Books.IAudiobookSegments, Vora.Infrastructure.Books.FFmpegAudiobookSegments>();
         services.AddSingleton<Vora.Application.Books.Reading.IEbookShelf, Vora.Application.Books.Reading.EbookShelf>();
         services.AddSingleton<Vora.Application.Books.ReadAlong.ISpeechReader, Vora.Infrastructure.Books.WhisperSpeechReader>();
-        services.AddSingleton<Vora.Application.Books.ReadAlong.ISpeechModelStore, Vora.Application.Books.ReadAlong.SpeechModelStore>();
+        services.AddSingleton<Vora.Application.ModelFiles.IModelFileStore, Vora.Application.ModelFiles.ModelFileStore>();
         services.AddSingleton<Vora.Application.Books.ReadAlong.IReadAlongStore, Vora.Application.Books.ReadAlong.ReadAlongStore>();
         services.AddSingleton<Vora.Application.Books.ReadAlong.IReadAlongMaker, Vora.Application.Books.ReadAlong.ReadAlongMaker>();
         services.AddSingleton<Vora.Application.Books.ReadAlong.IReadAlongMeter, Vora.Application.Books.ReadAlong.ReadAlongMeter>();
@@ -684,7 +695,14 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Books.Recaps.IRecapWriter, Vora.Application.Books.Recaps.RecapWriter>();
         services.AddScoped<Vora.Application.Books.Recaps.IRecapManager, Vora.Application.Books.Recaps.RecapManager>();
         services.AddScoped<Vora.Application.Books.IEditionManager, Vora.Application.Books.EditionManager>();
-        services.AddHttpClient(Vora.Application.Books.ReadAlong.SpeechModelStore.ClientName);
+        services.AddHttpClient(Vora.Application.ModelFiles.ModelFileStore.ClientName);
+        services.AddSingleton(provider => new Vora.Application.ModelFiles.ModelPacks(
+            [Vora.Application.Comics.Text.ComicTextModelFolder.Pack, Vora.Application.Voices.VoiceCatalog.Pack],
+            StorageRoots.Models(provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<StoragePathsOptions>>().Value),
+            provider.GetRequiredService<Vora.Application.ModelFiles.IModelFileStore>(),
+            provider.GetRequiredService<ILogger<Vora.Application.ModelFiles.ModelPacks>>()));
+        services.AddSingleton<Vora.Application.ModelFiles.IModelPacks>(provider => provider.GetRequiredService<Vora.Application.ModelFiles.ModelPacks>());
+        services.AddHostedService(provider => provider.GetRequiredService<Vora.Application.ModelFiles.ModelPacks>());
         services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookTagReader, Vora.Application.Books.Scanning.AudiobookTagReader>();
         services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookProbe, Vora.Infrastructure.Books.FFprobeAudiobookProbe>();
         services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookReader, Vora.Application.Books.Scanning.AudiobookReader>();
@@ -699,18 +717,30 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Comics.Panels.IComicPanelFinder, Vora.Application.Comics.Panels.GutterPanelFinder>();
         services.AddSingleton<Vora.Application.Comics.Panels.IComicPanels, Vora.Application.Comics.Panels.ComicPanels>();
         services.AddSingleton<Vora.Application.Comics.Text.IComicLetterReader, Vora.Infrastructure.Comics.OnnxComicLetterReader>();
-        services.AddSingleton<Vora.Application.Comics.Text.IComicTextModels>(provider => new Vora.Application.Comics.Text.ComicTextModelFolder(Path.Combine(
-            StorageRoots.DataFolder(provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<StoragePathsOptions>>().Value), "models", Vora.Application.Comics.Text.ComicTextModelFolder.FolderName)));
+        services.AddSingleton<Vora.Application.Comics.Text.IComicTextModels, Vora.Application.Comics.Text.ComicTextModelFolder>();
         services.AddSingleton<Vora.Application.Comics.Text.IComicTexts, Vora.Application.Comics.Text.ComicTexts>();
+        services.AddSingleton<Vora.Application.Voices.IVoiceFiles, Vora.Application.Voices.VoiceFolder>();
+        services.AddSingleton(provider => new Vora.Application.Voices.VoiceClipCache(
+            Path.Combine(StorageRoots.DataFolder(provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<StoragePathsOptions>>().Value), "bookcache", "voices"),
+            SpokenClipsMaxBytes,
+            provider.GetRequiredService<ILogger<Vora.Application.Voices.VoiceClipCache>>()));
+        services.AddSingleton<Vora.Application.Voices.IWordSounder>(provider => new Vora.Infrastructure.Voices.EspeakWordSounder(provider.GetRequiredService<ILogger<Vora.Infrastructure.Voices.EspeakWordSounder>>(), Vora.Transcoding.ToolPaths.Espeak));
+        services.AddSingleton<Vora.Application.Voices.IPronouncer, Vora.Application.Voices.Pronouncer>();
+        services.AddSingleton<Vora.Application.Voices.ISpeechEngine, Vora.Infrastructure.Voices.KokoroSpeechEngine>();
+        services.AddSingleton<Vora.Application.Voices.IVoiceEncoder, Vora.Infrastructure.Voices.FFmpegVoiceEncoder>();
+        services.AddSingleton<Vora.Application.Voices.IVoiceManager, Vora.Application.Voices.VoiceManager>();
         services.AddSingleton<Vora.Application.Comics.Scanning.IComicFileReader, Vora.Application.Comics.Scanning.ComicFileReader>();
         services.AddScoped<Vora.Application.Comics.Scanning.IComicScanManager, Vora.Application.Comics.Scanning.ComicScanManager>();
         services.AddScoped<Vora.Application.Comics.Details.IComicDetailsManager, Vora.Application.Comics.Details.ComicDetailsManager>();
         services.AddScoped<Vora.Application.Comics.IComicReadingManager, Vora.Application.Comics.ComicReadingManager>();
         services.AddScoped<Vora.Application.Comics.IComicPageManager, Vora.Application.Comics.ComicPageManager>();
         services.AddSingleton<Vora.Application.Dictionary.DictionaryCache>();
+        services.AddSingleton<Vora.Application.Books.UpNext.BookSeriesCache>();
+        services.AddScoped<Vora.Application.Books.UpNext.IBookUpNextManager, Vora.Application.Books.UpNext.BookUpNextManager>();
         services.AddScoped<Vora.Application.Dictionary.IDictionaryManager, Vora.Application.Dictionary.DictionaryManager>();
         services.AddScoped<Vora.Application.Comics.Panels.IComicPageEditor, Vora.Application.Comics.Panels.ComicPageEditor>();
         services.AddSingleton<Vora.Application.Books.Scanning.IEbookReader, Vora.Application.Books.Scanning.EbookReader>();
+        services.AddScoped<Vora.Application.Books.Scanning.IFileGenreFiller, Vora.Application.Books.Scanning.FileGenreFiller>();
         services.AddScoped<Vora.Application.Books.Scanning.IEbookScanManager, Vora.Application.Books.Scanning.EbookScanManager>();
         services.AddSingleton<Vora.Application.Books.Reading.IEbookNarrationSound, Vora.Application.Books.Reading.EbookNarrationSound>();
         services.AddScoped<Vora.Application.Books.Scanning.IAudiobookScanManager, Vora.Application.Books.Scanning.AudiobookScanManager>();
@@ -752,6 +782,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IMetadataManager, MetadataManager>();
         services.AddScoped<IMediaMatchManager, MediaMatchManager>();
         services.AddScoped<IPlaylistManager, PlaylistManager>();
+        services.AddScoped<IReadingTitles, ReadingTitles>();
         services.AddSingleton<IPlaylistImageStore, PlaylistImageStore>();
         services.AddScoped<ISmartPlaylistManager, SmartPlaylistManager>();
         services.AddScoped<IPodcastManager, PodcastManager>();
@@ -764,6 +795,8 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IPosterOverlayManager, PosterOverlayManager>();
         services.AddScoped<IProviderConnectionManager, ProviderConnectionManager>();
         services.AddScoped<IRecommendationManager, RecommendationManager>();
+        services.AddScoped<IReadingAiRows, ReadingAiRows>();
+        services.AddScoped<IReadingRecommendationManager, ReadingRecommendationManager>();
         services.AddSingleton<IForYouRebuildQueue, ForYouRebuildQueue>();
         services.AddScoped<IRemoteAccessManager, RemoteAccessManager>();
         services.AddSingleton<ReachabilityProbe>();
@@ -813,6 +846,7 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<StreamFactsCache>();
         services.AddScoped<IPlaybackChoiceManager, PlaybackChoiceManager>();
         services.AddScoped<ITrackPreferenceManager, TrackPreferenceManager>();
+        services.AddScoped<Vora.Application.Voices.IVoiceChoiceManager, Vora.Application.Voices.VoiceChoiceManager>();
         services.AddScoped<ISyncAndStateManager, SyncAndStateManager>();
         services.AddScoped<ISystemSettingsManager, SystemSettingsManager>();
         services.AddScoped<IClientDefaultsManager, ClientDefaultsManager>();
@@ -1069,6 +1103,7 @@ public static class ServiceRegistrationExtensions
             Vora.Plugins.Providers.Metron.MetronComicProvider.HttpClientName,
             Vora.Plugins.Providers.ComicVine.ComicVineComicProvider.HttpClientName,
             Vora.Plugins.Providers.Wiktionary.WiktionaryDictionaryProvider.HttpClientName,
+            Vora.Plugins.Providers.Wikidata.WikidataSeriesProvider.HttpClientName,
             Vora.Plugins.Providers.LibriVox.LibriVoxDiscoveryProvider.HttpClientName,
             Vora.Plugins.Providers.AniList.AniListDiscoveryProvider.HttpClientName,
         })
@@ -1278,12 +1313,17 @@ public static class ServiceRegistrationExtensions
             });
 
         services.AddSingleton<Vora.Api.Authentication.ApiKeyAttempts>();
+        services.AddSingleton<Vora.Api.Authentication.ReaderAppAttempts>();
         services.AddAuthentication()
-            .AddScheme<AuthenticationSchemeOptions, Vora.Api.Authentication.ApiKeyAuthenticationHandler>(Vora.Api.Authentication.ApiKeyAuthenticationHandler.SchemeName, null);
+            .AddScheme<AuthenticationSchemeOptions, Vora.Api.Authentication.ApiKeyAuthenticationHandler>(Vora.Api.Authentication.ApiKeyAuthenticationHandler.SchemeName, null)
+            .AddScheme<AuthenticationSchemeOptions, Vora.Api.Authentication.ReaderAppAuthenticationHandler>(Vora.Api.Authentication.ReaderAppAuthenticationHandler.SchemeName, null);
 
         services.AddAuthorization(options =>
         {
             options.AddPolicy(AdminPolicyName, policy => policy.RequireClaim("isAdmin", "True"));
+            options.AddPolicy(Vora.Api.Authentication.ReaderAppAuthenticationHandler.PolicyName, policy => policy
+                .AddAuthenticationSchemes(Vora.Api.Authentication.ReaderAppAuthenticationHandler.SchemeName)
+                .RequireAuthenticatedUser());
             options.AddPolicy(Vora.Api.Endpoints.PublicApiPolicies.AnyKey, policy => policy
                 .AddAuthenticationSchemes(Vora.Api.Authentication.ApiKeyAuthenticationHandler.SchemeName)
                 .RequireAuthenticatedUser()

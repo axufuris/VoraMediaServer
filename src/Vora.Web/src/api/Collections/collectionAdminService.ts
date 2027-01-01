@@ -65,6 +65,9 @@ export const collectionAdminService = {
         await apiClient.put(`/collections/${id}/hidden`, { hidden }, { serverId });
     },
 
+    getCollectionsHolding: async (mediaId: string, serverId?: string): Promise<string[]> =>
+        (await apiClient.get<string[]>(`/collections/holding/${mediaId}`, { serverId })).data,
+
     addToCollection: async (collectionId: string, mediaId: string, serverId?: string): Promise<void> => {
         await apiClient.post(`/collections/${collectionId}/items/${mediaId}`, null, { serverId });
     },

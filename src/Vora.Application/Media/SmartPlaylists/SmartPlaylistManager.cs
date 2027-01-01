@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Vora.Application.Media.ViewModels;
+using Vora.Application.Playlists;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Entities.Playlists;
 
@@ -18,17 +19,19 @@ public sealed class SmartPlaylistManager : ISmartPlaylistManager
     private readonly ISmartPlaylistRepository _repo;
     private readonly ISmartPlaylistEvaluator _evaluator;
     private readonly IMusicRepository _musicRepo;
+    private readonly IReadingTitles _reading;
 
-    public SmartPlaylistManager(ISmartPlaylistRepository repo, ISmartPlaylistEvaluator evaluator, IMusicRepository musicRepo)
+    public SmartPlaylistManager(ISmartPlaylistRepository repo, ISmartPlaylistEvaluator evaluator, IMusicRepository musicRepo, IReadingTitles reading)
     {
         _repo = repo;
         _evaluator = evaluator;
         _musicRepo = musicRepo;
+        _reading = reading;
     }
 
     public async Task<List<SmartPlaylistSummaryVM>> ListAsync(Guid profileId, PlaylistAccessFilter access)
     {
-        var rows = await _repo.GetForProfileAsync(profileId);
+        var rows = (await _repo.GetForProfileAsync(profileId)).Where(r => access.Shows(r.MediaType)).ToList();
         var summaries = new List<SmartPlaylistSummaryVM>(rows.Count);
         foreach (var r in rows)
         {
@@ -59,7 +62,7 @@ public sealed class SmartPlaylistManager : ISmartPlaylistManager
     public async Task<SmartPlaylistDetailVM?> GetAsync(Guid id, Guid profileId, PlaylistAccessFilter access)
     {
         var row = await _repo.GetVisibleAsync(id, profileId);
-        if (row == null) return null;
+        if (row == null || !access.Shows(row.MediaType)) return null;
         var def = ParseDefinition(row);
         return new SmartPlaylistDetailVM
         {
@@ -105,10 +108,10 @@ public sealed class SmartPlaylistManager : ISmartPlaylistManager
         };
     }
 
-    public async Task<SmartPlaylistSummaryVM?> UpdateAsync(Guid id, Guid profileId, SmartPlaylistSaveRequest request)
+    public async Task<SmartPlaylistSummaryVM?> UpdateAsync(Guid id, Guid profileId, SmartPlaylistSaveRequest request, PlaylistAccessFilter access)
     {
         var existing = await _repo.GetByIdAsync(id, profileId);
-        if (existing == null) return null;
+        if (existing == null || !access.Shows(existing.MediaType)) return null;
         existing.Name = request.Name?.Trim() ?? existing.Name;
         existing.Description = request.Description ?? existing.Description;
         existing.ArtworkUrl = request.ArtworkUrl ?? existing.ArtworkUrl;
@@ -140,7 +143,7 @@ public sealed class SmartPlaylistManager : ISmartPlaylistManager
     // controls are there to keep from a child.
     public async Task<List<SmartPlaylistSummaryVM>> GetSharedByOthersAsync(Guid viewerProfileId, PlaylistAccessFilter access)
     {
-        var rows = await _repo.GetSharedByOthersAsync(viewerProfileId);
+        var rows = (await _repo.GetSharedByOthersAsync(viewerProfileId)).Where(r => access.Shows(r.MediaType)).ToList();
         var shared = new List<SmartPlaylistSummaryVM>(rows.Count);
 
         foreach (var r in rows)
@@ -177,10 +180,10 @@ public sealed class SmartPlaylistManager : ISmartPlaylistManager
     // and parental controls — a copy of "Most Played" becomes the viewer's most
     // played. It starts unshared, so saving someone's playlist does not add a
     // duplicate to everyone's Shared tab.
-    public async Task<Guid?> CopyAsync(Guid sourceId, Guid viewerProfileId)
+    public async Task<Guid?> CopyAsync(Guid sourceId, Guid viewerProfileId, PlaylistAccessFilter access)
     {
         var source = await _repo.GetVisibleAsync(sourceId, viewerProfileId);
-        if (source == null) return null;
+        if (source == null || !access.Shows(source.MediaType)) return null;
 
         var copy = new SmartPlaylist
         {
@@ -213,7 +216,7 @@ public sealed class SmartPlaylistManager : ISmartPlaylistManager
     public async Task<SmartPlaylistItemsVM> GetItemsAsync(Guid id, Guid profileId, PlaylistAccessFilter access)
     {
         var row = await _repo.GetVisibleAsync(id, profileId);
-        if (row == null) return new SmartPlaylistItemsVM { MediaType = PlaylistMediaType.Music };
+        if (row == null || !access.Shows(row.MediaType)) return new SmartPlaylistItemsVM { MediaType = PlaylistMediaType.Music };
         var def = ParseDefinition(row);
         var items = await _evaluator.EvaluateAsync(def, row.MediaType, row.ProfileId, access);
 
@@ -275,9 +278,24 @@ public sealed class SmartPlaylistManager : ISmartPlaylistManager
                 }).ToList();
                 break;
             }
+            case PlaylistMediaType.Books:
+            case PlaylistMediaType.Audiobooks:
+            {
+                var books = (await LoadReadingAsync()).Books;
+                vm.Books = items.Where(i => books.ContainsKey(i.Id)).Select(i => books[i.Id]).ToList();
+                break;
+            }
+            case PlaylistMediaType.Comics:
+            {
+                var issues = (await LoadReadingAsync()).ComicIssues;
+                vm.ComicIssues = items.Where(i => issues.ContainsKey(i.Id)).Select(i => issues[i.Id]).ToList();
+                break;
+            }
         }
 
         return vm;
+
+        Task<LoadedReadingTitles> LoadReadingAsync() => _reading.LoadAsync(items.Select(i => i.Id).ToList(), row.MediaType, profileId, access.Reading);
     }
 
     private static SmartPlaylistDefinition ParseDefinition(SmartPlaylist row)

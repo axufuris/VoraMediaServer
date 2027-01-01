@@ -79,6 +79,9 @@ public static class MediaCapabilities
     public static readonly Expression<Func<MediaItem, bool>> IsListedInItsLibrary =
         m => m is Movie || m is TvShow || m is Track || m is Book || m is ComicSeries;
 
+    public static readonly Expression<Func<MediaItem, bool>> IsRecommendedByMeaning =
+        m => m is Movie || m is TvShow || m is Book || m is ComicSeries;
+
     // Asks a capability of a MediaItem reached through a navigation property, by
     // rebinding the parameter rather than invoking the expression — EF cannot
     // translate an Invoke, so `e => IsBrowsableTitle.Compile()(e.MediaItem)`

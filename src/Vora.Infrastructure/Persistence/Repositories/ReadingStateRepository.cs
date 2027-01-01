@@ -19,6 +19,9 @@ public class ReadingStateRepository(VoraDbContext context) : IReadingStateReposi
             .Where(s => s.ProfileId == profileId && context.Books.Any(b => b.Id == s.MediaItemId && b.WorkId == book.WorkId))
             .ToListAsync(cancellationToken);
 
+    public Task<bool> SharesMarksAsync(Guid profileId, CancellationToken cancellationToken = default) =>
+        context.UserProfiles.AnyAsync(p => p.Id == profileId && p.LinkedEditionsShareMarks, cancellationToken);
+
     public Task<List<Guid>> GetOtherEditionIdsAsync(BookFacts book, CancellationToken cancellationToken = default) =>
         context.Books.Where(b => b.WorkId == book.WorkId && b.Id != book.Id).Select(b => b.Id).ToListAsync(cancellationToken);
 

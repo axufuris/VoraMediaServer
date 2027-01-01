@@ -51,7 +51,7 @@ public class SearchManager(ISearchRepository repository, IMusicManager musicMana
         cancellationToken.ThrowIfCancellationRequested();
         var actors = await repository.SearchActorsAsync(query, limitPerCategory);
         cancellationToken.ThrowIfCancellationRequested();
-        var collections = await repository.SearchCollectionsAsync(query, limitPerCategory, new MediaAccessFilter
+        var collections = await repository.SearchCollectionsAsync(query, limitPerCategory, readingViewer?.Collections ?? new MediaAccessFilter
         {
             HasAllLibraryAccess = hasAllAccess,
             AllowedLibraryIds = allowedLibs,

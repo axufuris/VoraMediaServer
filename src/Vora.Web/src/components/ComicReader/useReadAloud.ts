@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLatestCallback } from '../../hooks/useLatestCallback';
-import { speak, stopSpeaking, type Utterance } from './deviceVoice';
+import type { Utterance } from '../Voices/deviceVoice';
+import type { Speaker } from '../Voices/useSpeaker';
 import { spokenText, type ComicTextRegion } from './spokenText';
 
 export interface PlacedText extends ComicTextRegion {
@@ -15,23 +16,25 @@ interface Scene {
 
 interface ReadAloudOptions {
     on: boolean;
+    speaker: Speaker;
     scene: Scene;
     voiceFor: (text: PlacedText) => Omit<Utterance, 'text'>;
     onDone: () => void;
     onStuck: () => void;
+    upcoming?: PlacedText[];
 }
 
 const LONGEST_WAIT_MS = 60_000;
 const BREATH_MS = 250;
 const AFTER_LAST_MS = 600;
 
-export function useReadAloud({ on, scene, voiceFor, onDone, onStuck }: ReadAloudOptions): PlacedText | null {
+export function useReadAloud({ on, speaker, scene, voiceFor, onDone, onStuck, upcoming }: ReadAloudOptions): PlacedText | null {
     const [speaking, setSpeaking] = useState<{ key: string; text: PlacedText } | null>(null);
     const place = useRef<{ key: string; at: number }>({ key: '', at: 0 });
     const { key, texts } = scene;
     const isKnown = texts !== undefined;
-    const latest = useRef({ scene, voiceFor });
-    useLayoutEffect(() => { latest.current = { scene, voiceFor }; });
+    const latest = useRef({ scene, voiceFor, upcoming });
+    useLayoutEffect(() => { latest.current = { scene, voiceFor, upcoming }; });
     const done = useLatestCallback(onDone);
     const stuck = useLatestCallback(onStuck);
 
@@ -40,6 +43,10 @@ export function useReadAloud({ on, scene, voiceFor, onDone, onStuck }: ReadAloud
         let live = true;
         let timer = 0;
         const wait = (ms: number) => new Promise<void>(resolve => { timer = window.setTimeout(resolve, ms); });
+        const prepareNext = (texts: PlacedText[]) => {
+            const text = [...texts, ...(latest.current.upcoming ?? [])].find(each => spokenText(each.text));
+            if (text) speaker.prepare({ ...latest.current.voiceFor(text), text: spokenText(text.text) });
+        };
         const read = async () => {
             const { texts: toRead = [], quietMs } = latest.current.scene;
             if (place.current.key !== key) place.current = { key, at: 0 };
@@ -48,7 +55,9 @@ export function useReadAloud({ on, scene, voiceFor, onDone, onStuck }: ReadAloud
                 if (!words) continue;
                 place.current = { key, at };
                 setSpeaking({ key, text: toRead[at] });
-                await speak({ ...latest.current.voiceFor(toRead[at]), text: words });
+                const speech = speaker.speak({ ...latest.current.voiceFor(toRead[at]), text: words });
+                prepareNext(toRead.slice(at + 1));
+                await speech;
                 if (!live) return;
                 await wait(at + 1 < toRead.length ? BREATH_MS : AFTER_LAST_MS);
                 if (!live) return;
@@ -69,9 +78,9 @@ export function useReadAloud({ on, scene, voiceFor, onDone, onStuck }: ReadAloud
         return () => {
             live = false;
             window.clearTimeout(timer);
-            stopSpeaking();
+            speaker.stop();
         };
-    }, [on, key, isKnown, done, stuck]);
+    }, [on, key, isKnown, speaker, done, stuck]);
 
     return on && speaking?.key === key ? speaking.text : null;
 }

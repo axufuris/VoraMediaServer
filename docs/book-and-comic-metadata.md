@@ -1,6 +1,6 @@
 # Book and comic metadata
 
-Where the details of audiobooks, ebooks and comics come from: four built-in plugins behind two interfaces. Nothing outside `Vora.Plugins` talks to these services.
+Where the details of audiobooks, ebooks and comics come from: four built-in plugins behind two interfaces. Nothing outside `Vora.Plugins` talks to these services. Which series follows another comes from Wikidata, `docs/reading-up-next.md`.
 
 ## The plugins
 
@@ -41,6 +41,7 @@ Every call answers a `CatalogAnswer<T>`:
 
 - **What is known** is one `CatalogLink` per book, comic run, comic issue or author and source: the source's id, or none for "no match" (asked again after 30 days), when it was asked, and `Supplied`, the details that came from it.
 - **The file wins.** A source fills only what is empty, and may later change only what it supplied. A locked field is never touched. A scan that finds a detail in the file takes it back from the source. A file that turns out to be another title loses everything that was supplied.
+- **Genres are the exception.** A source's genres replace the file's, and a later scan leaves them alone. The file's are used when no source has any: EPUB, Kindle and Calibre subjects and the audiobook genre tag (`Book.GenreNames`), and ComicInfo's `Genre` (`ComicIssue.Keywords`). `FileGenres` splits them ("FICTION / Sea Stories / General"), drops subject codes and words that only name the format, and keeps 12. `null` means the file was never asked and an empty list that it has none, so a library scan reads just the genres of titles scanned before this existed (`FileGenreFiller`), without reading the rest of the file or asking a source again.
 - **Doubled records.** Open Library often holds a book several times. "X; or, Y" counts as X, and of records that fit equally well the one with the most ratings wins, before the nearest year. A rating from fewer than 5 people is not shown.
 - **Books** take details from every source, the audiobook one first. Chapters are taken only when the lengths agree to 5 seconds.
 - **Comics** use one source per run: the second is asked only when the first has no match. Issues are matched by number in that run, and only issues that lack details are asked about, one request each. Annuals, specials, ranges and collected editions of a run of issues are left to their files.

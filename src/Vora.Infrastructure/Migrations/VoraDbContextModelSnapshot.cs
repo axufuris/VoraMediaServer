@@ -3426,6 +3426,119 @@ namespace Vora.Infrastructure.Migrations
                     b.ToTable("OverlayTemplates");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.ReaderApps.ReaderAppFile", b =>
+                {
+                    b.Property<Guid>("MediaPartId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("NameFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("MediaPartId");
+
+                    b.HasIndex("Fingerprint");
+
+                    b.HasIndex("NameFingerprint");
+
+                    b.ToTable("ReaderAppFiles");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.ReaderApps.ReaderAppKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("KeyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastUsedFrom")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Prefix")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KeyHash")
+                        .IsUnique();
+
+                    b.HasIndex("ProfileId");
+
+                    b.ToTable("ReaderAppKeys");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.ReaderApps.ReaderAppPlace", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Device")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("DeviceId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Document")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<double>("Percentage")
+                        .HasColumnType("double precision");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Progress")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId", "Document")
+                        .IsUnique();
+
+                    b.ToTable("ReaderAppPlaces");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Requests.MediaRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3680,6 +3793,18 @@ namespace Vora.Infrastructure.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("DefaultComicNarratorVoice")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("DefaultComicVoice")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("DefaultEbookVoice")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<TimeSpan>("DetectionScheduleTime")
                         .HasColumnType("interval");
 
@@ -3804,6 +3929,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("EnableReadAlong")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("EnableReaderApps")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("EnableReleaseCalendar")
                         .HasColumnType("boolean");
 
@@ -3895,6 +4023,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("NewProfileAutoPlayNext")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("NewProfileAutoPlayNextBook")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("NewProfileAutoSkipCredits")
                         .HasColumnType("boolean");
 
@@ -3910,10 +4041,16 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("NewProfileLibrarySortDescending")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("NewProfileLinkedEditionsShareMarks")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("NewProfileMinimumCreditsSceneSeconds")
                         .HasColumnType("integer");
 
                     b.Property<bool>("NewProfilePreferHearingImpairedSubtitles")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("NewProfileSpoilerGuard")
                         .HasColumnType("boolean");
 
                     b.Property<string>("NewProfileSubtitleLanguage")
@@ -4455,6 +4592,48 @@ namespace Vora.Infrastructure.Migrations
                             SortBy = 7,
                             Source = 8,
                             Title = "Popular Books"
+                        },
+                        new
+                        {
+                            Id = new Guid("09a78a2c-6038-4f29-808f-1d36b91b0c89"),
+                            DefaultKey = "for-you-in-books",
+                            DisplayOrder = 18,
+                            FilterRulesJson = "{\"mediaTypes\":[\"Book\"]}",
+                            LibraryIds = new List<Guid>(),
+                            MaxItems = 20,
+                            ShowOnHomepage = true,
+                            ShowToFriends = true,
+                            SortBy = 0,
+                            Source = 12,
+                            Title = "For You in Books"
+                        },
+                        new
+                        {
+                            Id = new Guid("2427a654-a87d-4e8c-9b7a-448dbece73a2"),
+                            DefaultKey = "for-you-in-audiobooks",
+                            DisplayOrder = 19,
+                            FilterRulesJson = "{\"mediaTypes\":[\"Audiobook\"]}",
+                            LibraryIds = new List<Guid>(),
+                            MaxItems = 20,
+                            ShowOnHomepage = true,
+                            ShowToFriends = true,
+                            SortBy = 0,
+                            Source = 12,
+                            Title = "For You in Audiobooks"
+                        },
+                        new
+                        {
+                            Id = new Guid("76778eef-6e15-4af8-8054-ea06eb7d9610"),
+                            DefaultKey = "for-you-in-comics",
+                            DisplayOrder = 20,
+                            FilterRulesJson = "{\"mediaTypes\":[\"ComicSeries\"]}",
+                            LibraryIds = new List<Guid>(),
+                            MaxItems = 20,
+                            ShowOnHomepage = true,
+                            ShowToFriends = true,
+                            SortBy = 0,
+                            Source = 12,
+                            Title = "For You in Comics"
                         });
                 });
 
@@ -4726,6 +4905,9 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<bool>("CanAddCustomPodcastFeeds")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanDownloadBookFiles")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanRecordLiveTv")
@@ -5560,6 +5742,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("CanAddCustomPodcastFeeds")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("CanDownloadBookFiles")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("CanRecordLiveTv")
                         .HasColumnType("boolean");
 
@@ -5903,6 +6088,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("AutoPlayNext")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("AutoPlayNextBook")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("AutoSkipCredits")
                         .HasColumnType("boolean");
 
@@ -5922,6 +6110,18 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<string>("ClientTemplateId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ComicNarratorVoice")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ComicVoice")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("EbookVoice")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
@@ -5949,6 +6149,9 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.Property<bool>("LibrarySortDescending")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("LinkedEditionsShareMarks")
                         .HasColumnType("boolean");
 
                     b.Property<string>("ListenBrainzToken")
@@ -6003,6 +6206,9 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<string>("ShowtimesLocation")
                         .HasColumnType("text");
+
+                    b.Property<bool>("SpoilerGuard")
+                        .HasColumnType("boolean");
 
                     b.Property<int?>("SubtitleMode")
                         .HasColumnType("integer");
@@ -7269,6 +7475,39 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("Profile");
 
                     b.Navigation("Show");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.ReaderApps.ReaderAppFile", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Media.MediaPart", "MediaPart")
+                        .WithOne()
+                        .HasForeignKey("Vora.Domain.Entities.ReaderApps.ReaderAppFile", "MediaPartId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MediaPart");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.ReaderApps.ReaderAppKey", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Users.UserProfile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Profile");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.ReaderApps.ReaderAppPlace", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Users.UserProfile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Profile");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Requests.MediaRequest", b =>

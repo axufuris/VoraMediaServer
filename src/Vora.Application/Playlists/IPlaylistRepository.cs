@@ -16,7 +16,8 @@ public interface IPlaylistRepository
     Task<bool> SetSharedAsync(Guid id, Guid ownerProfileId, bool isShared);
     Task<Guid?> CopyPlaylistAsync(Guid sourceId, Guid viewerProfileId, PlaylistAccessFilter access);
     Task<Guid> CreatePlaylistAsync(Playlist playlist);
-    Task<HashSet<Guid>> GetExistingMediaIdsAsync(IReadOnlyCollection<Guid> mediaIds);
+    Task<Dictionary<Guid, PlaylistMediaType?>> GetReadingTypesAsync(IReadOnlyCollection<Guid> mediaIds);
+    Task<PlaylistMediaType?> GetOwnedTypeAsync(Guid playlistId, Guid profileId);
     Task<bool> IsVisibleAsync(Guid mediaItemId, PlaylistAccessFilter access);
 
     Task<bool> IsPlaylistOwnerAsync(Guid playlistId, Guid profileId);

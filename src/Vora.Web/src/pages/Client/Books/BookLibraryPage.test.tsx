@@ -16,17 +16,23 @@ const mocks = vi.hoisted(() => ({
     getFavorites: vi.fn(),
     addFavorite: vi.fn(),
     removeFavorite: vi.fn(),
+    getLibraryReading: vi.fn(),
+    getLibraryCollections: vi.fn(),
+    forYou: true,
 }));
 
 vi.mock('../../../api/Media/libraryService', () => ({
     libraryService: { getLibraryById: mocks.getLibraryById, getLibraryMedia: mocks.getLibraryMedia },
 }));
+vi.mock('../../../api/Collections/collectionService', () => ({ collectionService: { getLibraryCollections: mocks.getLibraryCollections } }));
 vi.mock('../../../api/Books/bookService', () => ({
     bookService: { getBooks: mocks.getBooks, getAllBooks: mocks.getAllBooks, getSeries: mocks.getSeries, getPeople: mocks.getPeople, markSeries: mocks.markSeries },
 }));
 vi.mock('../../../api/Favorites/favoriteService', () => ({
     favoriteService: { getFavorites: mocks.getFavorites, addFavorite: mocks.addFavorite, removeFavorite: mocks.removeFavorite },
 }));
+vi.mock('../../../api/Discovery/recommendationService', () => ({ recommendationService: { getLibraryReading: mocks.getLibraryReading } }));
+vi.mock('../../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ forYou: mocks.forYou }) }));
 vi.mock('../../../hooks/useSignalREvent', () => ({ useSignalREvent: () => undefined }));
 vi.mock('../../../contexts/usePlayer', () => ({
     usePlayer: () => ({ currentMedia: null, isPlaying: false, playMedia: mocks.playMedia, seek: vi.fn(), setMinimized: vi.fn(), togglePlayPause: vi.fn() }),
@@ -44,6 +50,7 @@ const renderPage = (search = '') => render(
         <MemoryRouter initialEntries={[`/library/lib-1${search}`]}>
             <Routes>
                 <Route path="/library/:id" element={<LibraryPage />} />
+                <Route path="/collection/:id" element={<p>Collection page</p>} />
                 <Route path="/book/:id" element={<p>Book page</p>} />
                 <Route path="/listening-history" element={<p>History page</p>} />
             </Routes>
@@ -54,6 +61,7 @@ const renderPage = (search = '') => render(
 beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    mocks.forYou = true;
     const books = [book('a', 'Night Train'), book('b', 'Long Walk', { positionSeconds: 300, progress: 0.25 })];
     mocks.getLibraryById.mockResolvedValue({ id: 'lib-1', name: 'Spoken', type: 'Audiobook', folderPaths: [] });
     mocks.getBooks.mockResolvedValue({ total: 2, items: books });
@@ -88,6 +96,40 @@ describe('BookLibraryPage', () => {
         await waitFor(() => expect(mocks.markSeries).toHaveBeenCalledWith('s-1', true, { format: 'Audiobook' }, undefined));
         fireEvent.click(screen.getByRole('button', { name: 'Show all books' }));
         await waitFor(() => expect(lastQuery()?.seriesId).toBeUndefined());
+    });
+
+    it('shows the rows picked for the profile on its For You tab', async () => {
+        mocks.getLibraryReading.mockResolvedValue([
+            { title: 'Because you listened to Night Train', type: 'Audiobook', weight: 2, isAi: false, entries: [{ kind: 'Book', id: 'b', title: 'Long Walk', book: book('b', 'Long Walk') }] },
+            { title: 'Salt and Fog', type: 'Audiobook', weight: 1, isAi: true, entries: [{ kind: 'Book', id: 'c', title: 'Harbor', book: book('c', 'Harbor') }] },
+        ]);
+        renderPage('?tab=for-you');
+
+        expect(await screen.findByText('Harbor')).toBeInTheDocument();
+        expect(screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).toEqual(expect.arrayContaining([expect.stringContaining('Salt and Fog'), 'Because you listened to Night Train']));
+        expect(mocks.getLibraryReading).toHaveBeenCalledWith('lib-1', undefined);
+    });
+
+    it('says how to get suggestions when there are none, and has no tab where For You is off', async () => {
+        mocks.getLibraryReading.mockResolvedValue([]);
+        const page = renderPage('?tab=for-you');
+        expect(await screen.findByText('Nothing to suggest yet')).toBeInTheDocument();
+        page.unmount();
+
+        mocks.forYou = false;
+        renderPage();
+        await screen.findByText('Night Train');
+        expect(screen.queryByRole('tab', { name: 'For You' })).toBeNull();
+    });
+
+    it('lists the collections that hold its books', async () => {
+        mocks.getLibraryCollections.mockResolvedValue([{ id: 'c-1', title: 'Trains', itemCount: 3, systemGenerated: false }]);
+        renderPage('?tab=collections');
+
+        fireEvent.click(await screen.findByText('Trains'));
+
+        expect(await screen.findByText('Collection page')).toBeInTheDocument();
+        expect(mocks.getLibraryCollections).toHaveBeenCalledWith('lib-1', undefined, false);
     });
 
     it('asks for narrators on their own tab', async () => {

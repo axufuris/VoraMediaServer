@@ -201,9 +201,14 @@ public class ServerSetting
     public bool EnableDvr { get; set; } = true;
     public bool EnableInternetRadio { get; set; } = true;
     public bool EnablePodcasts { get; set; } = true;
+    public bool EnableReaderApps { get; set; }
 
     public bool EnableReadAlong { get; set; }
     public string? ReadAlongModel { get; set; }
+
+    public string? DefaultEbookVoice { get; set; }
+    public string? DefaultComicVoice { get; set; }
+    public string? DefaultComicNarratorVoice { get; set; }
 
     public string? DvrStoragePath { get; set; }
     public long DvrMaxStorageGb { get; set; }
@@ -229,6 +234,9 @@ public class ServerSetting
     public UpNextOrder NewProfileUpNextOrder { get; set; } = UpNextOrder.WhereILeftOff;
     public EpisodeLayout NewProfileEpisodeLayout { get; set; } = EpisodeLayout.Row;
     public int NewProfileMinimumCreditsSceneSeconds { get; set; } = 15;
+    public bool NewProfileSpoilerGuard { get; set; }
+    public bool NewProfileLinkedEditionsShareMarks { get; set; } = true;
+    public bool NewProfileAutoPlayNextBook { get; set; }
     public string? NewProfileAudioLanguage { get; set; }
     public string? NewProfileSubtitleLanguage { get; set; }
     public SubtitleMode? NewProfileSubtitleMode { get; set; }

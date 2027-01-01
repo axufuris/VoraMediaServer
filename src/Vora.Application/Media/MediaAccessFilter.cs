@@ -1,3 +1,5 @@
+using Vora.Domain.Enums;
+
 namespace Vora.Application.Media;
 
 public sealed class MediaAccessFilter
@@ -12,6 +14,7 @@ public sealed class MediaAccessFilter
     public List<string> AllowedBookRatings { get; init; } = new();
     public List<string> AllowedComicRatings { get; init; } = new();
     public bool BlockUnratedContent { get; init; }
+    public IReadOnlyCollection<LibraryType> CollectedReading { get; init; } = [];
 
     public bool AllowsLibrary(Guid? libraryId) =>
         HasAllLibraryAccess || libraryId is Guid id && AllowedLibraryIds.Contains(id);

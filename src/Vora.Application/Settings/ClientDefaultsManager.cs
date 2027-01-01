@@ -27,11 +27,18 @@ public sealed class ClientDefaultsManager(ISystemSettingsRepository settingsRepo
         var playback = request.Playback is null ? null : PlaybackOf(settings).Updated(request.Playback);
         var tracks = request.Tracks is null ? null : TrackPreferences.From(request.Tracks);
         var sort = request.LibrarySort is null ? null : LibrarySortChoice.From(request.LibrarySort);
+        var reading = request.Reading is null ? null : ReadingOf(settings).Updated(request.Reading);
         var device = request.Device is null ? null : DeviceSettings.From(request.Device);
 
         if (playback is not null) Store(settings, playback);
         if (tracks is not null) Store(settings, tracks);
         if (sort is not null) Store(settings, sort);
+        if (reading is not null)
+        {
+            settings.NewProfileSpoilerGuard = reading.SpoilerGuard;
+            settings.NewProfileLinkedEditionsShareMarks = reading.LinkedEditionsShareMarks;
+            settings.NewProfileAutoPlayNextBook = reading.AutoPlayNextBook;
+        }
         if (device is not null) Store(settings, device);
 
         await settingsRepository.SaveChangesAsync();
@@ -48,6 +55,7 @@ public sealed class ClientDefaultsManager(ISystemSettingsRepository settingsRepo
         profile.Apply(PlaybackOf(settings));
         profile.Apply(TracksOf(settings));
         profile.Apply(LibrarySortOf(settings));
+        profile.Apply(ReadingOf(settings));
     }
 
     private static ClientDefaultsVM ViewOf(ServerSetting settings) => new()
@@ -55,6 +63,7 @@ public sealed class ClientDefaultsManager(ISystemSettingsRepository settingsRepo
         Playback = PlaybackOf(settings).ToViewModel(),
         Tracks = TracksOf(settings).ToViewModel(settings),
         LibrarySort = LibrarySortOf(settings).ToViewModel(),
+        Reading = ReadingOf(settings).ToViewModel(),
         Device = DeviceOf(settings).ToViewModel()
     };
 
@@ -119,6 +128,9 @@ public sealed class ClientDefaultsManager(ISystemSettingsRepository settingsRepo
         settings.NewProfileSubtitleMode = tracks.SubtitleMode;
         settings.NewProfilePreferHearingImpairedSubtitles = tracks.PreferHearingImpaired;
     }
+
+    private static ReadingPreferences ReadingOf(ServerSetting settings) =>
+        new(settings.NewProfileSpoilerGuard, settings.NewProfileLinkedEditionsShareMarks, settings.NewProfileAutoPlayNextBook);
 
     private static LibrarySortChoice LibrarySortOf(ServerSetting settings) => new(
         settings.NewProfileLibrarySort,

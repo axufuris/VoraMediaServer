@@ -86,22 +86,22 @@ public static class PlaylistEndpoints
 
     private static Guid RequireProfileId(ClaimsPrincipal user) => user.GetProfileId() ?? Guid.Empty;
 
-    private static async Task<IResult> GetPlaylistsAsync(ClaimsPrincipal user, IPlaylistManager manager) =>
-        Results.Ok(await manager.GetPlaylistsAsync(RequireProfileId(user), user.GetPlaylistAccessFilter()));
+    private static async Task<IResult> GetPlaylistsAsync(ClaimsPrincipal user, HttpRequest http, IPlaylistManager manager) =>
+        Results.Ok(await manager.GetPlaylistsAsync(RequireProfileId(user), http.GetPlaylistAccess()));
 
     // 404 covers deleted, unshared and never-existed alike. A viewer who had a
     // shared playlist open when its owner removed it is told it is no longer
     // available; nothing is kept around to spare them that.
-    private static async Task<IResult> GetPlaylistAsync(Guid id, ClaimsPrincipal user, IPlaylistManager manager)
+    private static async Task<IResult> GetPlaylistAsync(Guid id, ClaimsPrincipal user, HttpRequest http, IPlaylistManager manager)
     {
-        var playlist = await manager.GetPlaylistDetailsAsync(id, RequireProfileId(user), user.GetPlaylistAccessFilter());
+        var playlist = await manager.GetPlaylistDetailsAsync(id, RequireProfileId(user), http.GetPlaylistAccess());
         return playlist != null ? Results.Ok(playlist) : Results.NotFound();
     }
 
-    private static async Task<IResult> GetSharedAsync(ClaimsPrincipal user, IPlaylistManager manual, ISmartPlaylistManager smart)
+    private static async Task<IResult> GetSharedAsync(ClaimsPrincipal user, HttpRequest http, IPlaylistManager manual, ISmartPlaylistManager smart)
     {
         var viewer = RequireProfileId(user);
-        var access = user.GetPlaylistAccessFilter();
+        var access = http.GetPlaylistAccess();
         return Results.Ok(new SharedPlaylistsVM
         {
             Manual = await manual.GetSharedByOthersAsync(viewer, access),
@@ -112,9 +112,9 @@ public static class PlaylistEndpoints
     private static async Task<IResult> SetSharingAsync(Guid id, [FromBody] SetPlaylistSharingRequest req, ClaimsPrincipal user, IPlaylistManager manager) =>
         await manager.SetSharedAsync(id, RequireProfileId(user), req.IsShared) ? Results.NoContent() : Results.NotFound();
 
-    private static async Task<IResult> CopyAsync(Guid id, ClaimsPrincipal user, IPlaylistManager manager)
+    private static async Task<IResult> CopyAsync(Guid id, ClaimsPrincipal user, HttpRequest http, IPlaylistManager manager)
     {
-        var copyId = await manager.CopyPlaylistAsync(id, RequireProfileId(user), user.GetPlaylistAccessFilter());
+        var copyId = await manager.CopyPlaylistAsync(id, RequireProfileId(user), http.GetPlaylistAccess());
         return copyId.HasValue ? Results.Ok(new CreatePlaylistResponse { Id = copyId.Value }) : Results.NotFound();
     }
 
@@ -133,15 +133,15 @@ public static class PlaylistEndpoints
         return Results.Ok(new CreatePlaylistResponse { Id = id });
     }
 
-    private static async Task<IResult> AddItemAsync(Guid id, Guid mediaId, ClaimsPrincipal user, IPlaylistManager manager)
+    private static async Task<IResult> AddItemAsync(Guid id, Guid mediaId, ClaimsPrincipal user, HttpRequest http, IPlaylistManager manager)
     {
-        var found = await manager.AddToPlaylistAsync(id, RequireProfileId(user), mediaId, user.GetPlaylistAccessFilter());
+        var found = await manager.AddToPlaylistAsync(id, RequireProfileId(user), mediaId, http.GetPlaylistAccess());
         return found ? Results.NoContent() : Results.NotFound();
     }
 
-    private static async Task<IResult> MarkAllUnplayedAsync(Guid id, ClaimsPrincipal user, IPlaylistManager manager)
+    private static async Task<IResult> MarkAllUnplayedAsync(Guid id, ClaimsPrincipal user, HttpRequest http, IPlaylistManager manager)
     {
-        var found = await manager.MarkAllUnplayedAsync(id, RequireProfileId(user), user.GetPlaylistAccessFilter());
+        var found = await manager.MarkAllUnplayedAsync(id, RequireProfileId(user), http.GetPlaylistAccess());
         return found ? Results.NoContent() : Results.NotFound();
     }
 

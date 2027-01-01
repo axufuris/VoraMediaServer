@@ -46,19 +46,15 @@ public class ReadingShelfRepository(VoraDbContext context) : IReadingShelfReposi
             .Take(RecentlyReadBooks)
             .ToListAsync(cancellationToken);
 
-        var finishedWorks = states.Where(s => s.IsFinished).Join(context.Books.Where(b => b.WorkId != null), s => s.MediaItemId, b => b.Id, (s, b) => b.WorkId);
         var limit = Math.Clamp(query.Limit, 1, ReadingShelfQuery.LargestRow);
         var picks = new List<ReadingShelfPick>();
         foreach (var last in recent.DistinctBy(r => r.SeriesId).Where(r => r.IsFinished))
         {
             if (picks.Count == limit) break;
             var next = await books
-                .Where(b => b.SeriesId == last.SeriesId && b.SeriesPosition > last.SeriesPosition)
-                .Where(b => !states.Any(s => s.MediaItemId == b.Id && s.IsFinished) && (b.WorkId == null || !finishedWorks.Contains(b.WorkId)))
-                .OrderBy(b => b.SeriesPosition)
-                .ThenBy(b => b.Format == last.Format ? 0 : 1)
-                .ThenBy(b => b.AddedAt)
-                .ThenBy(b => b.Id)
+                .Unfinished(context, profileId)
+                .After(last.SeriesId, last.SeriesPosition)
+                .InSeriesOrder(last.Format)
                 .Select(b => new { b.Id, b.Format })
                 .FirstOrDefaultAsync(cancellationToken);
             if (next != null) picks.Add(new ReadingShelfPick(next.Id, next.Format == BookFormat.Audiobook ? ReadingShelfKind.Audiobook : ReadingShelfKind.Book));

@@ -4,6 +4,7 @@ import { useFocusReturn, useFocusTrap } from '../../hooks/useModalFocus';
 import Button from '../Client/Primitives/Button';
 import CloseButton from '../Client/Primitives/CloseButton';
 import IconButton from '../Client/Primitives/IconButton';
+import type { VoraVoices } from '../Voices/useVoraVoices';
 import { Choices, Setting, Toggle, type Choice } from './ReaderOptions';
 import ReadAloudSettings from './ReadAloudSettings';
 import { ZoomInIcon, ZoomOutIcon } from './ComicReaderIcons';
@@ -18,6 +19,7 @@ interface ComicReaderPanelProps {
     guided?: boolean;
     onGuided: (guided: boolean) => void;
     canReadAloud: boolean;
+    voraVoices?: VoraVoices;
     zoom: number;
     onZoomStep: (direction: 1 | -1) => void;
     onZoomReset: () => void;
@@ -29,7 +31,7 @@ const FITS: Choice<PageFit>[] = [
     { value: 'page', label: 'Whole page' }, { value: 'width', label: 'Width' }, { value: 'height', label: 'Height' }, { value: 'original', label: 'Original size' },
 ];
 
-export default function ComicReaderPanel({ settings, onChange, rightToLeft, onRightToLeft, guided, onGuided, canReadAloud, zoom, onZoomStep, onZoomReset, onClose }: ComicReaderPanelProps) {
+export default function ComicReaderPanel({ settings, onChange, rightToLeft, onRightToLeft, guided, onGuided, canReadAloud, voraVoices, zoom, onZoomStep, onZoomReset, onClose }: ComicReaderPanelProps) {
     const cardRef = useRef<HTMLElement>(null);
     useModalEscape(cardRef, true, onClose);
     useFocusTrap(cardRef, true);
@@ -64,7 +66,7 @@ export default function ComicReaderPanel({ settings, onChange, rightToLeft, onRi
                         <Button type="button" variant="ghost" size="sm" disabled={zoom === 1} onClick={onZoomReset}>Reset</Button>
                     </Setting>}
                     {!scrolls && <Toggle label="Read right to left" checked={rightToLeft} onChange={onRightToLeft} />}
-                    {canReadAloud && <ReadAloudSettings settings={settings} onChange={onChange} />}
+                    {canReadAloud && <ReadAloudSettings voraVoices={voraVoices} settings={settings} onChange={onChange} />}
                 </div>
             </section>
         </div>

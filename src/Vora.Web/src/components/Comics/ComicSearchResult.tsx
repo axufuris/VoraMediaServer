@@ -4,6 +4,7 @@ import { comicSearchLines } from '../../utils/bookSearchLabels';
 import MediaCard from '../Client/Primitives/MediaCard';
 import { useComicActions } from './useComicActions';
 import { useOpenedMenu } from './useOpenedMenu';
+import { hiddenCoverIcon } from '../Books/spoilers';
 
 interface ComicSearchResultProps {
     comic: TaggedComicSearchResult;
@@ -22,6 +23,7 @@ export default function ComicSearchResult({ comic, showServer, onChanged }: Comi
                 title={comic.title}
                 captionLines={[...comicSearchLines(comic), ...(showServer ? [comic.serverName] : [])]}
                 imageUrl={comic.coverUrl}
+                placeholderIcon={comic.hidesSpoilers ? hiddenCoverIcon : undefined}
                 size="sm"
                 fill
                 unplayedCount={isSeries ? comic.unread : undefined}

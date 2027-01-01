@@ -21,6 +21,7 @@ using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Requests;
 using Vora.Domain.Entities.Settings;
+using Vora.Domain.Entities.ReaderApps;
 using Vora.Domain.Entities.SmartLists;
 using Vora.Domain.Entities.Webhooks;
 using Vora.Domain.Entities.Tasks;
@@ -165,6 +166,10 @@ public class VoraDbContext : DbContext
     public DbSet<OutgoingWebhook> OutgoingWebhooks { get; set; }
     public DbSet<ApiKey> ApiKeys { get; set; }
 
+    public DbSet<ReaderAppKey> ReaderAppKeys { get; set; }
+    public DbSet<ReaderAppFile> ReaderAppFiles { get; set; }
+    public DbSet<ReaderAppPlace> ReaderAppPlaces { get; set; }
+
     public DbSet<AiUsageLog> AiUsageLogs { get; set; }
     public DbSet<MediaItemEmbedding> MediaItemEmbeddings { get; set; }
 
@@ -247,6 +252,7 @@ public class VoraDbContext : DbContext
 
         ConfigureNotifications(modelBuilder);
 
+        ConfigureReaderApps(modelBuilder);
         ConfigureAiUsage(modelBuilder);
         if (!isInMemoryProvider)
         {
@@ -1950,6 +1956,9 @@ public class VoraDbContext : DbContext
         {
             entity.Property(e => e.ClientTemplateId).HasMaxLength(64);
             entity.Property(e => e.ScheduleOverrideTemplateId).HasMaxLength(64);
+            entity.Property(e => e.EbookVoice).HasMaxLength(64);
+            entity.Property(e => e.ComicVoice).HasMaxLength(64);
+            entity.Property(e => e.ComicNarratorVoice).HasMaxLength(64);
         });
 
         modelBuilder.Entity<ServerSetting>(entity =>
@@ -1957,6 +1966,9 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.DefaultClientTemplateId).HasMaxLength(64);
             entity.Property(e => e.NewProfileAudioLanguage).HasMaxLength(16);
             entity.Property(e => e.NewProfileSubtitleLanguage).HasMaxLength(16);
+            entity.Property(e => e.DefaultEbookVoice).HasMaxLength(64);
+            entity.Property(e => e.DefaultComicVoice).HasMaxLength(64);
+            entity.Property(e => e.DefaultComicNarratorVoice).HasMaxLength(64);
         });
 
         modelBuilder.Entity<ClientTemplateSchedule>(entity =>
@@ -2020,6 +2032,51 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.LastUsedFrom).HasMaxLength(45);
             entity.HasIndex(e => e.KeyHash).IsUnique();
             entity.HasIndex(e => e.ProfileId);
+            entity.HasOne(e => e.Profile)
+                  .WithMany()
+                  .HasForeignKey(e => e.ProfileId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigureReaderApps(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<ReaderAppKey>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(64);
+            entity.Property(e => e.Prefix).IsRequired().HasMaxLength(8);
+            entity.Property(e => e.KeyHash).IsRequired().HasMaxLength(64);
+            entity.Property(e => e.LastUsedFrom).HasMaxLength(45);
+            entity.HasIndex(e => e.KeyHash).IsUnique();
+            entity.HasIndex(e => e.ProfileId);
+            entity.HasOne(e => e.Profile)
+                  .WithMany()
+                  .HasForeignKey(e => e.ProfileId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ReaderAppFile>(entity =>
+        {
+            entity.HasKey(e => e.MediaPartId);
+            entity.Property(e => e.Fingerprint).IsRequired().HasMaxLength(32);
+            entity.Property(e => e.NameFingerprint).IsRequired().HasMaxLength(32);
+            entity.HasIndex(e => e.Fingerprint);
+            entity.HasIndex(e => e.NameFingerprint);
+            entity.HasOne(e => e.MediaPart)
+                  .WithOne()
+                  .HasForeignKey<ReaderAppFile>(e => e.MediaPartId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ReaderAppPlace>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Document).IsRequired().HasMaxLength(32);
+            entity.Property(e => e.Progress).IsRequired().HasMaxLength(2000);
+            entity.Property(e => e.Device).IsRequired().HasMaxLength(128);
+            entity.Property(e => e.DeviceId).HasMaxLength(64);
+            entity.HasIndex(e => new { e.ProfileId, e.Document }).IsUnique();
             entity.HasOne(e => e.Profile)
                   .WithMany()
                   .HasForeignKey(e => e.ProfileId)

@@ -72,6 +72,44 @@ public sealed class PostgresBookDetailsTests(PostgresDatabase database) : IClass
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Online_genres_replace_the_files_and_a_later_scan_keeps_them_unless_an_admin_locked_the_field()
+    {
+        var id = await AddBookAsync(b => b.MediaParts.Add(new MediaPart { FilePath = $"/books/{_tag}/a.m4b", PartNumber = 1 }));
+        var locked = await AddBookAsync(b =>
+        {
+            b.GenreNames = ["Typed"];
+            b.LockField(nameof(Book.GenreNames));
+            b.MediaParts.Add(new MediaPart { FilePath = $"/books/{_tag}/b.m4b", PartNumber = 1 });
+        });
+        async Task ScanAsync(string file)
+        {
+            await using var db = database.NewContext();
+            await new BookScanRepository(db, new MediaRepository(NullLogger<MediaRepository>.Instance, db), new ReferenceWriteGate()).SaveAsync(new AudiobookScanRecord
+            {
+                LibraryId = _libraryId,
+                FolderPath = $"/books/{_tag}",
+                Identity = new BookIdentity("First Light", null, [], [], null, null, null, null, null, false),
+                Genres = ["Sea Stories"],
+                Files = [new AudiobookFile($"/books/{_tag}/{file}", 10, new AudiobookFileFacts(3600, "aac", 2, 64000, []), AudiobookTags.None)],
+                Chapters = []
+            }, Token);
+        }
+
+        await ScanAsync("a.m4b");
+        Assert.Equal(["Sea Stories"], (await ReadAsync(id)).GenreNames);
+        await SaveAsync(id, "one", Match());
+        Assert.Equal(["Fantasy"], (await ReadAsync(id)).GenreNames);
+        await SaveAsync(id, "two", Match("OL1W") with { Genres = ["Second"] });
+        Assert.Equal(["Fantasy"], (await ReadAsync(id)).GenreNames);
+        await ScanAsync("a.m4b");
+        Assert.Equal(["Fantasy"], (await ReadAsync(id)).GenreNames);
+
+        await ScanAsync("b.m4b");
+        await SaveAsync(locked, "one", Match());
+        Assert.Equal(["Typed"], (await ReadAsync(locked)).GenreNames);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task A_rating_from_a_handful_of_people_is_left_out()
     {
         var few = await AddBookAsync();
@@ -184,6 +222,43 @@ public sealed class PostgresBookDetailsTests(PostgresDatabase database) : IClass
         await using var after = database.NewContext();
         Assert.Equal(["One", "Two"], await after.MediaChapters.Where(c => c.MediaItemId == id).OrderBy(c => c.Position).Select(c => c.Title).ToListAsync(Token));
         Assert.False(await after.CatalogLinks.AnyAsync(l => l.MediaItemId == id && l.ProviderId == "two", Token));
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_book_that_cannot_be_saved_leaves_nothing_behind()
+    {
+        await AddBookAsync();
+        EbookScanRecord Scanned(string container) => new()
+        {
+            LibraryId = _libraryId,
+            FolderPath = $"/books/{_tag}",
+            Identity = new BookIdentity($"Half Saved {_tag}", null, [$"Nell {_tag}"], [], $"Halves {_tag}", 1, null, null, null, false),
+            FilePath = $"/books/{_tag}/half.epub",
+            SizeBytes = 10,
+            Container = container
+        };
+        async Task<int[]> StoredAsync()
+        {
+            await using var read = database.NewContext();
+            return
+            [
+                await read.BookWorks.CountAsync(w => w.Title == $"Half Saved {_tag}", Token),
+                await read.BookSeries.CountAsync(s => s.Name == $"Halves {_tag}", Token),
+                await read.Actors.CountAsync(a => a.Name == $"Nell {_tag}", Token),
+                await read.Books.CountAsync(b => b.Title == $"Half Saved {_tag}", Token)
+            ];
+        }
+
+        await using var db = database.NewContext();
+        var scans = new BookScanRepository(db, new MediaRepository(NullLogger<MediaRepository>.Instance, db), new ReferenceWriteGate());
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => scans.SaveAsync(Scanned(new string('x', 40)), Token));
+        var afterFailure = await StoredAsync();
+        Assert.Equal([0, 0, 0, 0], afterFailure);
+
+        await scans.SaveAsync(Scanned("epub"), Token);
+        var afterSuccess = await StoredAsync();
+        Assert.Equal([1, 1, 1, 1], afterSuccess);
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]

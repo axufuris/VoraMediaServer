@@ -1,3 +1,5 @@
+using Vora.Application.Books;
+using Vora.Application.Comics;
 using Vora.Application.Media;
 using System.Linq.Expressions;
 using Vora.Application.Analysis;
@@ -16,7 +18,7 @@ public class CollectionManagerSortTests
     public async Task Chronological_sort_puts_unordered_items_last_by_release_date()
     {
         var repo = Substitute.For<ICollectionRepository>();
-        var manager = new CollectionManager(repo, Substitute.For<ITaskQueueManager>(), Substitute.For<IClientNotifier>(), Substitute.For<IServerCalendar>());
+        var manager = new CollectionManager(repo, Substitute.For<ITaskQueueManager>(), Substitute.For<IClientNotifier>(), Substitute.For<IServerCalendar>(), Substitute.For<IBookRepository>(), Substitute.For<IComicRepository>());
 
         var collectionId = Guid.NewGuid();
         var ordered1 = new CollectionDetailsLibraryItemVM { Id = Guid.NewGuid(), Title = "First", ReleaseDate = new DateOnly(2011, 1, 1) };
@@ -53,7 +55,7 @@ public class CollectionManagerSortTests
     public async Task Collection_lists_follow_the_sort_title_and_fall_back_to_the_title()
     {
         var repo = Substitute.For<ICollectionRepository>();
-        var manager = new CollectionManager(repo, Substitute.For<ITaskQueueManager>(), Substitute.For<IClientNotifier>(), Substitute.For<IServerCalendar>());
+        var manager = new CollectionManager(repo, Substitute.For<ITaskQueueManager>(), Substitute.For<IClientNotifier>(), Substitute.For<IServerCalendar>(), Substitute.For<IBookRepository>(), Substitute.For<IComicRepository>());
         var libraryId = Guid.NewGuid();
 
         repo.GetAllProjectedAsync(

@@ -15,6 +15,10 @@ No splitting behaviour is set globally. A query that loads two or more collectio
 - Combine `Take`/`Skip` with a split query only after an `OrderBy` on a unique key. Each split query reruns the filter, and without a stable order each one can pick different rows.
 - `PostgresDatabase.NewContext()` turns the warning into an exception, so a database test that runs an unsplit query fails. `PostgresQuerySplittingTests` covers the queries that needed it: the user lists, playlist summaries, titles waiting for an embedding, and the duplicate-show merge.
 
+## Comparing two columns that can be empty
+
+`o.WorkId == b.WorkId` in C# is true when both are null, so EF also asks for `o."WorkId" IS NULL AND b."WorkId" IS NULL`. Every film, episode and comic has no work, and PostgreSQL read all of them for every book in a list: 200 books took 605 ms on a small server and more with each film added. Write `o.WorkId != null && o.WorkId == b.WorkId`, which leaves the index on `WorkId` alone to answer it, even where the outer row was already checked for null.
+
 ## Row limits need an order
 
 A `Take` or `Skip` in a query runs after an `OrderBy`. Without one Postgres returns whichever rows it reaches first, and EF logs `RowLimitingOperationWithoutOrderByWarning` on every run. QA logged it on 2026-12-03: Home's Popular row ran one such query on every load, and five more were found in the music recommendations, the genre page and More from this Director. Pick the order the feature means; never order by `Id` alone as a silencer:
@@ -227,6 +231,8 @@ These are easy to overflow accidentally — note the limit when sending data fro
 | `MediaRequest.DetailsJson` | nullable text: what a book or comic request asked for beyond its type (`ReadingRequestDetails`: author, both formats). Migration `AddRequestDetails` |
 | `UserWatchlistItem.Author` | nullable, at most 500: a book's author. The same migration, `AddBooksToWatchlist`, makes the unique index cover profile, type, external id and provider, only where the external id isn't empty (`docs/reading-watchlist.md`) |
 | `ReadAlongAsset` | one row per linked e-book and audiobook (`docs/read-along.md`): status, share of the words heard, and the fingerprints of both files. The timings are a file, not in the database. Goes with either book (cascade). Migration `AddReadAlong`, with `CanUseReadAlong` on `User` and `AccessTemplate` and `EnableReadAlong` on `MediaLibrary` (default true), and `EnableReadAlong` on `ServerSetting` (default false) |
+| `ReaderAppKey`, `ReaderAppFile`, `ReaderAppPlace` | reading apps (`docs/reader-apps.md`): a profile's keys (hash only), a file's fingerprints as KOReader computes them (keyed by `MediaPart`), and the last place each app sent per profile and document. Migration `AddReaderApps`, with `EnableReaderApps` and `CanDownloadBookFiles` (both default false) |
+| `UserProfile.SpoilerGuard` / `LinkedEditionsShareMarks` / `AutoPlayNextBook` | the reading settings (`docs/reading-up-next.md`), with the same three as `ServerSetting.NewProfile…`. Migration `AddReadingSettings`; linked editions sharing their mark defaults to true in the database too, so existing profiles keep what they had |
 | `RequestServer.ProvidesReleaseCalendar` | when true, the Radarr/Sonarr calendar plugins read this server's URL+API key via `IRequestServerLookup` (see `docs/plugins.md`). Allows a single Arr instance to power both requests and the release calendar | (bool) |
 | `EmailTemplate.Key` | string-converted `EmailTemplateKey` enum, primary key | 64 |
 | `EmailTemplate.SubjectOverride` | admin-edited subject override | 256 |

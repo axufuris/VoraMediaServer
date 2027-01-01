@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Books.Reading;
+using Vora.Application.ModelFiles;
 
 namespace Vora.Application.Books.ReadAlong;
 
@@ -23,7 +24,7 @@ public interface IReadAlongMaker
     Task<ReadAlongMap> MakeAsync(ReadAlongRequest request, IProgress<ReadAlongProgress>? progress = null, CancellationToken cancellationToken = default);
 }
 
-public sealed class ReadAlongMaker(IEbookShelf shelf, ISpeechReader speech, ISpeechModelStore models, IReadAlongStore store, ILogger<ReadAlongMaker> logger) : IReadAlongMaker
+public sealed class ReadAlongMaker(IEbookShelf shelf, ISpeechReader speech, IModelFileStore models, IReadAlongStore store, ILogger<ReadAlongMaker> logger) : IReadAlongMaker
 {
     public const double PartSeconds = 600;
     public const double OverlapSeconds = 10;

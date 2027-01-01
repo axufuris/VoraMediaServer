@@ -14,8 +14,8 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20270101121614_AddBookRecaps")]
-    partial class AddBookRecaps
+    [Migration("20270101095028_AddReadingForYouRows")]
+    partial class AddReadingForYouRows
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -3768,9 +3768,6 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("EnableAiPlaylistRequests")
                         .HasColumnType("boolean");
 
-                    b.Property<bool>("EnableBookRecaps")
-                        .HasColumnType("boolean");
-
                     b.Property<bool>("EnableDailyMixes")
                         .HasColumnType("boolean");
 
@@ -4458,6 +4455,48 @@ namespace Vora.Infrastructure.Migrations
                             SortBy = 7,
                             Source = 8,
                             Title = "Popular Books"
+                        },
+                        new
+                        {
+                            Id = new Guid("09a78a2c-6038-4f29-808f-1d36b91b0c89"),
+                            DefaultKey = "for-you-in-books",
+                            DisplayOrder = 18,
+                            FilterRulesJson = "{\"mediaTypes\":[\"Book\"]}",
+                            LibraryIds = new List<Guid>(),
+                            MaxItems = 20,
+                            ShowOnHomepage = true,
+                            ShowToFriends = true,
+                            SortBy = 0,
+                            Source = 12,
+                            Title = "For You in Books"
+                        },
+                        new
+                        {
+                            Id = new Guid("2427a654-a87d-4e8c-9b7a-448dbece73a2"),
+                            DefaultKey = "for-you-in-audiobooks",
+                            DisplayOrder = 19,
+                            FilterRulesJson = "{\"mediaTypes\":[\"Audiobook\"]}",
+                            LibraryIds = new List<Guid>(),
+                            MaxItems = 20,
+                            ShowOnHomepage = true,
+                            ShowToFriends = true,
+                            SortBy = 0,
+                            Source = 12,
+                            Title = "For You in Audiobooks"
+                        },
+                        new
+                        {
+                            Id = new Guid("76778eef-6e15-4af8-8054-ea06eb7d9610"),
+                            DefaultKey = "for-you-in-comics",
+                            DisplayOrder = 20,
+                            FilterRulesJson = "{\"mediaTypes\":[\"ComicSeries\"]}",
+                            LibraryIds = new List<Guid>(),
+                            MaxItems = 20,
+                            ShowOnHomepage = true,
+                            ShowToFriends = true,
+                            SortBy = 0,
+                            Source = 12,
+                            Title = "For You in Comics"
                         });
                 });
 
@@ -5913,9 +5952,6 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("BlockUnratedContent")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("BookRecapsEnabled")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanAddCustomPodcastFeeds")

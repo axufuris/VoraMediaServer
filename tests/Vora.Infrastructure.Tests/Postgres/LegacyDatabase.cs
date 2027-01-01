@@ -54,12 +54,22 @@ public sealed class LegacyDatabase : IAsyncDisposable
             .UseNpgsql(_connectionString, npgsql => npgsql.UseVector())
             .Options);
 
+    private const string ReadingVoiceProfileColumns = """
+        ALTER TABLE "UserProfiles" ADD COLUMN "EbookVoice" character varying(64), ADD COLUMN "ComicVoice" character varying(64), ADD COLUMN "ComicNarratorVoice" character varying(64);
+
+        """;
+
+    private const string ColumnsSinceReadingVoices = """
+        ALTER TABLE "UserProfiles" DROP COLUMN "EbookVoice", DROP COLUMN "ComicVoice", DROP COLUMN "ComicNarratorVoice";
+
+        """;
+
     private const string BookRatingProfileColumns = """
-        ALTER TABLE "UserProfiles" ADD COLUMN "AllowedBookRatings" text NOT NULL DEFAULT '', ADD COLUMN "AllowedComicRatings" text NOT NULL DEFAULT '', ADD COLUMN "BookRecapsEnabled" boolean NOT NULL DEFAULT FALSE;
+        ALTER TABLE "UserProfiles" ADD COLUMN "AllowedBookRatings" text NOT NULL DEFAULT '', ADD COLUMN "AllowedComicRatings" text NOT NULL DEFAULT '', ADD COLUMN "SpoilerGuard" boolean NOT NULL DEFAULT FALSE, ADD COLUMN "LinkedEditionsShareMarks" boolean NOT NULL DEFAULT TRUE, ADD COLUMN "AutoPlayNextBook" boolean NOT NULL DEFAULT FALSE, ADD COLUMN "BookRecapsEnabled" boolean NOT NULL DEFAULT FALSE;
         """;
 
     private const string ColumnsSinceAudiobooks = """
-        ALTER TABLE "UserProfiles" DROP COLUMN "AllowedBookRatings", DROP COLUMN "AllowedComicRatings", DROP COLUMN "BookRecapsEnabled";
+        ALTER TABLE "UserProfiles" DROP COLUMN "AllowedBookRatings", DROP COLUMN "AllowedComicRatings", DROP COLUMN "SpoilerGuard", DROP COLUMN "LinkedEditionsShareMarks", DROP COLUMN "AutoPlayNextBook", DROP COLUMN "BookRecapsEnabled";
         """;
 
     public async Task BuildQaStateAsync(bool withSetupGuide, CancellationToken cancellationToken)
@@ -270,10 +280,12 @@ public sealed class LegacyDatabase : IAsyncDisposable
 
     private const string ColumnsOfLaterMigrations = """
         ALTER TABLE "Users" DROP COLUMN IF EXISTS "CanUseReadAlong";
+        ALTER TABLE "Users" DROP COLUMN IF EXISTS "CanDownloadBookFiles";
         """;
 
     public const string SignInColumns = """
         ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "CanUseReadAlong" boolean NOT NULL DEFAULT TRUE;
+        ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "CanDownloadBookFiles" boolean NOT NULL DEFAULT FALSE;
         ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "HasPassword" boolean NOT NULL DEFAULT TRUE;
         ALTER TABLE "ServerSettings" ADD COLUMN IF NOT EXISTS "PasswordSignInEnabled" boolean NOT NULL DEFAULT TRUE;
         ALTER TABLE "ServerSettings" ADD COLUMN IF NOT EXISTS "PublicBaseUrl" character varying(256);
@@ -477,9 +489,9 @@ public sealed class LegacyDatabase : IAsyncDisposable
     public async Task SeedAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)
     {
         await using var db = NewContext();
-        await db.Database.ExecuteSqlRawAsync(RememberedChoicesProfileColumns + LibrarySortProfileColumns + KeepHdrSettingColumns + AutoPlayProfileColumns + UpNextProfileColumns + ImageSubtitleDeviceColumns + LiveVideoChannelColumns + ThemeCollectionColumns + PlaySourceColumns + IptvProviderColumns + CollectionHiddenColumns + SignInColumns + DolbyVisionProfileColumns + ChannelNumberColumns + SmartListLibraryColumns + MusicSourceColumns + ConfirmExitColumns + AutoPlayTrailersColumns + BookRatingProfileColumns, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(RememberedChoicesProfileColumns + LibrarySortProfileColumns + KeepHdrSettingColumns + AutoPlayProfileColumns + UpNextProfileColumns + ImageSubtitleDeviceColumns + LiveVideoChannelColumns + ThemeCollectionColumns + PlaySourceColumns + IptvProviderColumns + CollectionHiddenColumns + SignInColumns + DolbyVisionProfileColumns + ChannelNumberColumns + SmartListLibraryColumns + MusicSourceColumns + ConfirmExitColumns + AutoPlayTrailersColumns + BookRatingProfileColumns + ReadingVoiceProfileColumns, cancellationToken);
         await seed(db);
-        await db.Database.ExecuteSqlRawAsync(ColumnsSinceRememberedChoices + ColumnsSinceVideoDimensions + ColumnsSinceDeviceNicknames + ColumnsSinceDolbyVisionProfiles + ColumnsSinceLiveTvCaptions + ColumnsSinceSmartListLibraries + ColumnsSinceMusicSources + ColumnsSinceConfirmExit + ColumnsSinceAutoPlayTrailers + ColumnsSinceSkipSteps + ColumnsSinceResumePlaces + ColumnsSinceOnlineMarkers + ColumnsSinceContinueWatchingTiles + ColumnsSinceServerId + ColumnsSinceCodecTag + ColumnsSinceAutomaticUpdates + ColumnsSinceTurnedOffAccounts + ColumnsSinceAccessTemplates + ColumnsSinceAudiobooks, cancellationToken);
+        await db.Database.ExecuteSqlRawAsync(ColumnsSinceRememberedChoices + ColumnsSinceVideoDimensions + ColumnsSinceDeviceNicknames + ColumnsSinceDolbyVisionProfiles + ColumnsSinceLiveTvCaptions + ColumnsSinceSmartListLibraries + ColumnsSinceMusicSources + ColumnsSinceConfirmExit + ColumnsSinceAutoPlayTrailers + ColumnsSinceSkipSteps + ColumnsSinceResumePlaces + ColumnsSinceOnlineMarkers + ColumnsSinceContinueWatchingTiles + ColumnsSinceServerId + ColumnsSinceCodecTag + ColumnsSinceAutomaticUpdates + ColumnsSinceTurnedOffAccounts + ColumnsSinceAccessTemplates + ColumnsSinceAudiobooks + ColumnsSinceReadingVoices, cancellationToken);
     }
 
     public async Task BuildRememberedChoicesStateAsync(Func<VoraDbContext, Task> seed, CancellationToken cancellationToken)

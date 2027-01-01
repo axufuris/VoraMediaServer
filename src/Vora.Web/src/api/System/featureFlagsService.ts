@@ -11,6 +11,7 @@ export interface FeatureFlagsVM {
     dvr: boolean;
     internetRadio: boolean;
     podcasts: boolean;
+    readerApps: boolean;
     // What the admin stored, for the admin screens only. The switch shows and
     // saves this; the derived flag above only decides whether to warn that
     // nothing will reach clients yet.
@@ -35,6 +36,7 @@ export const DEFAULT_FEATURE_FLAGS: FeatureFlagsVM = {
     dvr: true,
     internetRadio: true,
     podcasts: true,
+    readerApps: false,
     liveTvEnabled: true,
     internetRadioEnabled: true,
     discoverEnabled: true,
@@ -54,6 +56,7 @@ export interface UpdateFeatureFlagsRequest {
     dvr: boolean;
     internetRadio: boolean;
     podcasts: boolean;
+    readerApps: boolean;
 }
 
 // The server reads liveTv / internetRadio from this body straight into the
@@ -68,6 +71,7 @@ const toRequest = (flags: FeatureFlagsVM): UpdateFeatureFlagsRequest => ({
     dvr: flags.dvr,
     internetRadio: flags.internetRadioEnabled,
     podcasts: flags.podcasts,
+    readerApps: flags.readerApps,
 });
 
 // The layout, the page and the player each ask as the app opens, so callers

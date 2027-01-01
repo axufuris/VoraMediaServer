@@ -66,6 +66,17 @@ describe('BookReader', () => {
         expect(screen.queryByRole('dialog')).toBeNull();
     });
 
+    it('offers what comes next in a playlist on the last page only', async () => {
+        const onRead = vi.fn();
+        await openBook({ next: { title: 'Kim', onRead } });
+        expect(screen.queryByRole('button', { name: /Next: Kim/ })).toBeNull();
+
+        act(() => state.events!.moved(at(2), true));
+        fireEvent.click(screen.getByRole('button', { name: /Next: Kim/ }));
+
+        expect(onRead).toHaveBeenCalled();
+    });
+
     it('turns pages with the keys, but not while a panel is open', async () => {
         await openBook();
         fireEvent.keyDown(window, { key: 'ArrowRight' });
@@ -100,6 +111,20 @@ describe('BookReader', () => {
         act(() => state.events!.moved(at(3), false));
         unmount();
         expect(onProgress.mock.calls.map(call => (JSON.parse(call[0] as string) as ReadingLocator).locations.position)).toEqual([2, 3]);
+    });
+
+    it('shows what comes next once the last page is turned', async () => {
+        await openBook({ ending: <p>Up next</p> });
+        fireEvent.keyDown(window, { key: 'ArrowRight' });
+        expect(screen.queryByText('Up next')).not.toBeInTheDocument();
+
+        vi.mocked(state.engine!.next).mockResolvedValue(false);
+        fireEvent.keyDown(window, { key: 'ArrowRight' });
+        expect(await screen.findByText('Up next')).toBeInTheDocument();
+
+        fireEvent.keyDown(window, { key: 'ArrowLeft' });
+        expect(screen.queryByText('Up next')).not.toBeInTheDocument();
+        expect(state.engine!.previous).not.toHaveBeenCalled();
     });
 
     it('starts at the saved place, and at the start when it cannot be read', async () => {

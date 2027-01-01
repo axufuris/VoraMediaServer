@@ -10,7 +10,7 @@ public class ReadAlongRepository(VoraDbContext context) : IReadAlongRepository
     public Task<List<ReadAlongPair>> ListAsync(Guid? bookId = null, CancellationToken cancellationToken = default) =>
         Pairs(bookId == null
             ? context.Books
-            : context.Books.Where(b => b.Id == bookId || context.Books.Any(o => o.Id == bookId && o.WorkId == b.WorkId)), bookId)
+            : context.Books.Where(b => b.Id == bookId || context.Books.Any(o => o.Id == bookId && o.WorkId != null && o.WorkId == b.WorkId)), bookId)
             .ToListAsync(cancellationToken);
 
     public Task<ReadAlongPair?> FindAsync(Guid ebookId, Guid audiobookId, CancellationToken cancellationToken = default) =>

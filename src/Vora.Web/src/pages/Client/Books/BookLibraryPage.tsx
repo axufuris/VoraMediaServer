@@ -6,11 +6,13 @@ import BookLibraryMenu from '../../../components/Books/BookLibraryMenu';
 import BookGrid from '../../../components/Books/BookGrid';
 import { BookPeopleGrid, BookSeriesGrid, FavoriteButton } from '../../../components/Books/BookGroupGrids';
 import FavoriteBooks from '../../../components/Books/FavoriteBooks';
+import { LibraryReadingForYou } from '../../../components/Media/ReadingForYou';
 import UnreadableFiles from '../../../components/Books/UnreadableFiles';
 import BookPersonHeader from '../../../components/Books/BookPersonHeader';
 import HistoryButton from '../../../components/Books/HistoryButton';
 import BookToolbar from '../../../components/Books/BookToolbar';
 import { readBookView, sortsFor, startsDescending, type BookView } from '../../../components/Books/bookView';
+import LibraryCollections from '../../../components/Collections/LibraryCollections';
 import LibraryHero from '../../../components/Client/LibraryHero';
 import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
@@ -19,19 +21,23 @@ import Tabs from '../../../components/Client/Primitives/Tabs';
 import { useBookActions } from '../../../components/Books/useBookActions';
 import { HeroMoreButton } from '../../../components/Client/Primitives/DetailHero';
 import { useFavorites } from '../../../hooks/useFavorites';
+import { useFeatureFlags } from '../../../hooks/useFeatureFlags';
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
 import { LIBRARY_TYPE_LABELS } from '../../../utils/libraryTypes';
 import { StorageKeys } from '../../../utils/storageKeys';
 import { errorDetail } from '../../../utils/apiError';
 
-type BookTab = 'books' | 'series' | 'authors' | 'narrators' | 'favorites';
+type BookTab = 'books' | 'series' | 'authors' | 'narrators' | 'collections' | 'favorites' | 'for-you';
 const TABS: readonly { key: BookTab; label: string }[] = [
     { key: 'books', label: 'Books' },
     { key: 'series', label: 'Series' },
     { key: 'authors', label: 'Authors' },
     { key: 'narrators', label: 'Narrators' },
+    { key: 'collections', label: 'Collections' },
     { key: 'favorites', label: 'Favorites' },
+    { key: 'for-you', label: 'For You' },
 ];
+const LOADS_ITSELF: readonly BookTab[] = ['collections', 'favorites', 'for-you'];
 const LOAD_FAILED = "The server couldn't load this library";
 const SAMPLE_COVERS = 6;
 
@@ -44,7 +50,8 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
     const navigate = useNavigate();
     const format = library.type === 'EBook' ? 'EBook' : 'Audiobook';
     const { favorites } = useFavorites(serverId);
-    const tabs = TABS.filter(tab => (tab.key !== 'narrators' || format !== 'EBook') && (tab.key !== 'favorites' || favorites));
+    const flags = useFeatureFlags();
+    const tabs = TABS.filter(tab => (tab.key !== 'narrators' || format !== 'EBook') && (tab.key !== 'favorites' || favorites) && (tab.key !== 'for-you' || flags.forYou));
     const [params, setParams] = useSearchParams();
     const tabKey = `vora_library_tab_${library.id}`;
     const viewKey = `vora_library_filter_${library.id}`;
@@ -116,7 +123,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
     }, [tab, queryKey, wantedSearch, serverId, version]);
 
     useEffect(() => {
-        if (tab === 'books' || tab === 'favorites') return;
+        if (tab === 'books' || LOADS_ITSELF.includes(tab)) return;
         let current = true;
         const load = tab === 'series'
             ? bookService.getSeries(library.id, serverId).then(found => { if (current) setSeries(found); })
@@ -150,7 +157,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
 
     const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const shownPeople = people?.tab === tab ? people.people : null;
-    const loading = tab === 'favorites' ? false : tab === 'books' ? picked === null : tab === 'series' ? series === null : shownPeople === null;
+    const loading = LOADS_ITSELF.includes(tab) ? false : tab === 'books' ? picked === null : tab === 'series' ? series === null : shownPeople === null;
     const filtered = narrowed || view.status !== 'All' || wantedSearch !== '';
 
     return (
@@ -175,7 +182,13 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
                 />
             </div>
 
-            <div className="px-8 pt-6 max-md:px-4">
+            {tab === 'for-you' && (
+                <div className="space-y-10 pt-8">
+                    <LibraryReadingForYou libraryId={library.id} howToStart={`${format === 'Audiobook' ? 'Listen to' : 'Read'}, rate or favorite a few books`} serverId={serverId} version={version} onChanged={reload} />
+                </div>
+            )}
+
+            <div className={tab === 'for-you' ? 'hidden' : 'px-8 pt-6 max-md:px-4'}>
                 {isAdmin && format === 'EBook' && <UnreadableFiles libraryId={library.id} serverId={serverId} version={version} />}
                 {failure ? (
                     <EmptyState title="Couldn't load this library" description={failure} action={<Button type="button" onClick={reload}>Try again</Button>} />
@@ -211,6 +224,8 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
                     </>
                 ) : tab === 'favorites' && favorites ? (
                     <FavoriteBooks libraryId={library.id} format={format} favorites={favorites} serverId={serverId} version={version} onChanged={reload} onOpenSeries={openSeries} onOpenPerson={openPerson} />
+                ) : tab === 'collections' ? (
+                    <LibraryCollections library={library} serverId={serverId} version={version} onChanged={reload} emptyText="Collections group books with other books, or with the films and shows made from them." />
                 ) : tab === 'series' && series ? (
                     series.length === 0 ? <EmptyState title="No series yet" description="Books that belong to a series are grouped here." /> : (
                         <BookSeriesGrid series={series} format={format} serverId={serverId} onOpen={openSeries} />

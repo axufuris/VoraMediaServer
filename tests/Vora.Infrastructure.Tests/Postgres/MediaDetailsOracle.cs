@@ -13,7 +13,8 @@ namespace Vora.Infrastructure.Tests.Postgres;
 // The detail page as it loaded before MediaDetailsQuery: one projection holding
 // every list, which EF ran as 26 split queries, then the profile's watch state
 // attached with a few more. Kept verbatim so PostgresMediaDetailsTests can check
-// the one statement shows the same page.
+// the one statement shows the same page. Only the resolution follows the page: it
+// is the best file's (these tests name files 1080p and 4K), no longer any file's.
 internal static class MediaDetailsOracle
 {
     public static async Task<MediaDetailsVM?> LoadAsync(VoraDbContext db, Guid id, Guid? profileId)
@@ -87,7 +88,7 @@ internal static class MediaDetailsOracle
                 : item is Season ? ((Season)item).TvShow.LogoUrl
                 : item.LogoUrl,
             ContentRating = item is Episode ? ((Episode)item).Season.TvShow.ContentRating : item.ContentRating,
-            Resolution = item.MediaParts.FirstOrDefault() != null ? item.MediaParts.FirstOrDefault()!.Resolution : null,
+            Resolution = item.MediaParts.OrderByDescending(p => p.Resolution == "4K").Select(p => p.Resolution).FirstOrDefault(),
             LockedFields = item.LockedFields,
             LibraryId = item.LibraryId,
             LibraryArtworkProviderId = item.Library != null ? item.Library.ArtworkProviderId : null,

@@ -26,10 +26,10 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
             .ToListAsync();
 
     public Task<SavedBook> SaveAsync(AudiobookScanRecord record, CancellationToken cancellationToken = default) =>
-        SaveThroughGateAsync(() => SaveWithinGateAsync(record, cancellationToken), record.FolderPath);
+        SaveThroughGateAsync(() => SaveWithinGateAsync(record, cancellationToken), record.FolderPath, cancellationToken);
 
     public Task<SavedBook> SaveAsync(EbookScanRecord record, CancellationToken cancellationToken = default) =>
-        SaveThroughGateAsync(() => SaveWithinGateAsync(record, cancellationToken), record.FilePath);
+        SaveThroughGateAsync(() => SaveWithinGateAsync(record, cancellationToken), record.FilePath, cancellationToken);
 
     public Task<List<UnreadableBookFile>> GetUnreadableFilesAsync(Guid libraryId, CancellationToken cancellationToken = default) =>
         context.UnreadableLibraryFiles
@@ -57,7 +57,7 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
     public Task ForgetUnreadableFilesAsync(Guid libraryId, IReadOnlyCollection<string> filePaths, CancellationToken cancellationToken = default) =>
         context.UnreadableLibraryFiles.Where(f => f.LibraryId == libraryId && filePaths.Contains(f.FilePath)).ExecuteDeleteAsync(cancellationToken);
 
-    private async Task<SavedBook> SaveThroughGateAsync(Func<Task<SavedBook>> save, string path)
+    private async Task<SavedBook> SaveThroughGateAsync(Func<Task<SavedBook>> save, string path, CancellationToken cancellationToken)
     {
         SavedBook? saved = null;
         await gate.RunAsync(async () =>
@@ -65,7 +65,9 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
             context.ChangeTracker.Clear();
             try
             {
+                await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
                 saved = await save();
+                await transaction.CommitAsync(cancellationToken);
             }
             finally
             {
@@ -82,6 +84,7 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
         var book = existing ?? new Book { Title = record.Identity.Title, LibraryId = record.LibraryId, Format = BookFormat.Audiobook };
 
         await ApplyAsync(book, record, work, cancellationToken);
+        book.GenreNames ??= [];
         book.IsAbridged = record.Identity.IsAbridged;
         book.LengthSeconds = record.Files.Sum(f => f.Facts.DurationSeconds);
         await ApplyPeopleAsync(book, record.Identity, cancellationToken);
@@ -116,6 +119,7 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
             book.IsProtected = record.IsProtected;
         }
         book.MissingSince = null;
+        book.GenreNames ??= [];
 
         await StoreAsync(book, existing == null, cancellationToken);
         return new SavedBook(book.Id, existing == null);
@@ -192,7 +196,7 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
     private async Task ApplyAsync(Book book, BookScanRecord record, BookWork work, CancellationToken cancellationToken)
     {
         var identity = record.Identity;
-        await TakeBackFromCatalogsAsync(book, record, cancellationToken);
+        var hasCatalogGenres = await TakeBackFromCatalogsAsync(book, record, cancellationToken);
         if (!book.IsLocked(nameof(Book.Title)))
         {
             book.Title = BookReferences.Limit(identity.Title, LongestTitle);
@@ -203,6 +207,7 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
         if (!book.IsLocked(nameof(Book.ReleaseDate)) && identity.Year is > 0 and < 3000 and { } year && book.ReleaseDate?.Year != year) book.ReleaseDate = new DateOnly(year, 1, 1);
         if (!book.IsLocked(nameof(Book.Publisher))) book.Publisher = BookReferences.Limited(record.Publisher, 256) ?? book.Publisher;
         if (!book.IsLocked(nameof(Book.Language))) book.Language = BookReferences.Limited(record.Language, 16) ?? book.Language;
+        if (!book.IsLocked(nameof(Book.GenreNames)) && !hasCatalogGenres && record.Genres.Count > 0) book.GenreNames = record.Genres.ToList();
         if (!book.IsLocked(nameof(Book.PosterUrl)) && record.CoverUrl != null)
         {
             book.PosterUrl = record.CoverUrl;
@@ -238,7 +243,7 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
     private Task<bool> IsSuppliedAsync(Book book, string detail, CancellationToken cancellationToken) =>
         context.CatalogLinks.AnyAsync(l => l.MediaItemId == book.Id && l.Supplied.Contains(detail), cancellationToken);
 
-    private async Task TakeBackFromCatalogsAsync(Book book, BookScanRecord record, CancellationToken cancellationToken)
+    private async Task<bool> TakeBackFromCatalogsAsync(Book book, BookScanRecord record, CancellationToken cancellationToken)
     {
         var identity = record.Identity;
         string?[] own =
@@ -264,6 +269,7 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
             if (isAnotherBook || link.ExternalId == null) context.CatalogLinks.Remove(link);
             else link.Supplied = link.Supplied.Where(detail => !own.Contains(detail)).ToList();
         }
+        return !isAnotherBook && links.Exists(l => l.Supplied.Contains(BookDetail.Genres));
     }
 
     private async Task ApplyFilesAsync(Book book, AudiobookScanRecord record, CancellationToken cancellationToken)

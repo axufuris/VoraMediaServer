@@ -18,10 +18,10 @@ The unique index covers profile, type, provider and external id, and leaves out 
 
 ## Comics
 
-An entry from the library is a whole series; an issue's id is read as its series. An entry from Kapowarr is one run, by its Comic Vine id, with the year the run started kept as January 1st in `ReleaseDate` (`year` on the toggle and on a request). `WantedComic` decides:
+An entry from the library is a whole series; an issue's id is read as its series. An entry from Kapowarr or Mylar3 is one run, by its Comic Vine id, with the year the run started kept as January 1st in `ReleaseDate` (`year` on the toggle and on a request). `WantedComic` decides:
 
 - It lights up when that run has an issue on the shelf: by Comic Vine id, or by series name **and** year when either side has no Comic Vine id. An entry without a year goes by the name alone.
-- Only Kapowarr's ids are read as Comic Vine ids. Discover's comic ids are AniList's, and the same number there is another comic.
+- Only Kapowarr's and Mylar3's ids are read as Comic Vine ids. Discover's comic ids are AniList's, and the same number there is another comic.
 - Two runs of one series are two entries until they are on the shelf, where both are that series and it is shown once.
 - Starting an issue that was never started takes its series off, and so does marking an issue or the series as read.
 - On the calendar an issue is `isWatchlisted` when its series or run is on this profile's list.

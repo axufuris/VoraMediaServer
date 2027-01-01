@@ -61,6 +61,7 @@ export interface ComicSearchResult {
     unread: number;
     progress: number;
     isFinished: boolean;
+    hidesSpoilers?: boolean;
 }
 
 export interface LiveTvSearchResult {

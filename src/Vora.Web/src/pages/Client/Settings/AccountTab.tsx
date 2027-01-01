@@ -5,6 +5,7 @@ import PlaybackBehaviourFields from '../../../components/Common/ClientSettings/P
 import { useDialog } from '../../../dialogs';
 import { StorageKeys } from '../../../utils/storageKeys';
 import LibrarySortSection from './LibrarySortSection';
+import ReadingSection from './ReadingSection';
 import Button from '../../../components/Client/Primitives/Button';
 import { TextField } from '../../../components/Client/Primitives/Field';
 
@@ -17,6 +18,7 @@ export default function AccountTab({ serverId }: { serverId?: string }) {
                 <p className="m-0 text-2xl font-semibold" style={{ color: 'var(--vora-accent-text)' }}>{profileName}</p>
             </section>
             <LibrarySortSection serverId={serverId} />
+            <ReadingSection serverId={serverId} />
             <ShowtimesLocationSection serverId={serverId} />
             <PlaybackPreferencesSection serverId={serverId} />
         </div>

@@ -7,7 +7,7 @@ An Audiobook library (`LibraryType.Audiobook`) holds spoken books. It is the fir
 - `Book : MediaItem` is one edition of one title (an audiobook today). Files are ordinary `MediaPart` rows; one of a book's parts may be one of many MP3 files, and all of them together are one timeline.
 - `BookSeries` and `SeriesPosition` (a decimal, so 2.5 works). Authors and narrators are `Actor` rows with a book role, so a person who narrates a book and plays in a film is one person.
 - `UserReadingState` (place, finished, times finished, speed), `ReadingHistory` (one row per listening run) and `BookBookmark`, all per profile. `UserMediaState` is never used for books.
-- `BookNames.WorkKey` (title plus first author) ties the editions of one work together. Finishing one edition marks the others finished.
+- `BookNames.WorkKey` (title plus first author) ties the editions of one work together. Finishing one edition marks the others finished, unless the profile turned that off (`docs/reading-up-next.md`).
 
 ## What a scan adds
 
@@ -31,7 +31,7 @@ Books whose files vanish go to the Media Trash like videos. A purge keeps readin
 
 `GET /api/search` answers `books`, `audiobooks`, `comics` and `bookPeople` beside the other lists, each only for an app whose `X-Vora-Capabilities` names the type (`ReadingSearchViewer`), under the same access rules as the library.
 
-- **Books** (`BookRepository.SearchAsync`): every word in the title, series, author or narrator; titles that start with the words first. An ISBN or ASIN answers only that book.
+- **Books** (`BookRepository.SearchAsync`): every word in the title, series, author or narrator; titles that start with the words first. `BookSearchTerms` reads a number at the end (`Tideline 2.5`, `Tideline, book #2`) as the place in a series too, and puts that book first; a library's own search box does the same. An ISBN or ASIN answers only that book.
 - **Comics** (`ComicRepository.SearchAsync`): `ComicSearchTerms` reads `Saga #12` or `Saga vol. 3` and puts that issue first, then series, then issues by their story's title.
 - **People** (`SearchRepository.SearchBookPeopleAsync`): authors, narrators and comic creators with their roles (`BookCrafts`) and the library that holds most of their titles, which is the page a person opens. They are left out of `actors`.
 
@@ -40,7 +40,7 @@ Books whose files vanish go to the Media Trash like videos. A purge keeps readin
 `GET /api/books/{id}/stream-url` answers a signed address that needs no sign-in, for 24 hours.
 
 - **File**: one AAC `.m4b` / `.m4a` / `.mp4`, served with ranges.
-- **Hls**: everything else, MP3 included, and any request with `quality` or `speed`. `AudiobookStreaming.Playlist` writes the complete playlist at once from the book's length, in segments of 2.56 seconds (120 AAC frames at 48 kHz, so segments meet without a gap; short, because a Roku can only jump to the start of one). `FFmpegAudiobookSegments` starts FFmpeg at the segment asked for and lets it run on; a request far ahead starts a second run there. A run nobody asks for stops after two minutes, and folders are swept after six hours. They live in the audio cache of the transcode folder as `book_<fingerprint>`.
+- **Hls**: everything else, MP3 included, and any request with `quality` or `speed`. `AudiobookStreaming.Playlist` writes the complete playlist at once from the book's length, in segments of 2.56 seconds (120 AAC frames at 48 kHz, so segments meet without a gap; short, because a Roku can only jump to the start of one). `FFmpegAudiobookSegments` starts FFmpeg at the segment asked for and lets it run on; a request more than 6 segments past what that run has made starts a new one there, because FFmpeg makes about 8 seconds of audio a second and waiting for it would take longer. The list FFmpeg gets opens the first file a second before the place (`inpoint`), and `CutTo` drops that second by its timestamps: with `-ss` its concat reader would read everything before the place. Two people can be at different places of one stream, so every place someone waits for has a run, four at most; a further request waits its turn. A run nobody waits for is stopped when another is needed, so quick jumps don't pile up, and otherwise after two minutes without a request. Each run writes to a folder of its own inside `book_<fingerprint>` in the audio cache of the transcode folder, and those are swept after six hours.
 - `speed` (0.5 to 3.5) is for players that cannot change speed themselves. The playlist is then `length / speed` long. **Places are always saved in book time.**
 
 `ListeningRules` holds the rules: a book never started is not saved before 30 seconds; it is finished in its last 30 seconds or once its closing credits chapter begins; starting again after that opens a new history row. `ReadingManager` sends `ReadingStateChanged` to the profile's other devices.

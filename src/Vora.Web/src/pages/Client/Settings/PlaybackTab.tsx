@@ -11,6 +11,7 @@ import { playbackPrefsToSave, readAutoPlayTrailers, readContinueWatchingTiles, r
 import { continueWatchingTilesOf } from '../../../utils/continueWatchingTiles';
 import type { ContinueWatchingTiles } from '../../../api/Users/profileService';
 import { errorDetail } from '../../../utils/apiError';
+import VoiceChoicesCard from '../../../components/Voices/VoiceChoicesCard';
 import DesktopPlayerSection from './DesktopPlayerSection';
 import TrailerSection from './TrailerSection';
 import TitleLogosSection from './TitleLogosSection';
@@ -116,6 +117,8 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
     return (
         <div className="space-y-6">
             <AudioSubtitleSection serverId={serverId} />
+
+            <VoiceChoicesCard owner="mine" serverId={serverId} description="Used when a comic is read aloud, on every device you read on. A voice picked in the reader itself counts for that device only." />
 
             <DesktopPlayerSection />
 

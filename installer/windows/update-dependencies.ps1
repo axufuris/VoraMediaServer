@@ -109,6 +109,12 @@ if ($whisper) {
     Set-Dependency 'whisper' $whisper.tag_name $whisperAsset.browser_download_url @{ source = "https://github.com/ggml-org/whisper.cpp/tree/$($whisper.tag_name)" }
 }
 
+$espeak = Get-GitHub 'repos/espeak-ng/espeak-ng/releases/latest'
+$espeakAsset = $espeak.assets | Where-Object { $_.name -eq 'espeak-ng.msi' } | Select-Object -First 1
+if ($espeakAsset) {
+    Set-Dependency 'espeak' $espeak.tag_name $espeakAsset.browser_download_url @{ source = "https://github.com/espeak-ng/espeak-ng/tree/$($espeak.tag_name)" }
+}
+
 $comskip = [regex]::Matches((Get-Text 'https://www.kaashoek.com/files/'), 'comskip(\d{2})_(\d{3})\.zip') |
     ForEach-Object { [pscustomobject] @{ Version = "0.$($_.Groups[1].Value).$($_.Groups[2].Value)"; File = $_.Value } } |
     Sort-Object { Get-VersionKey $_.Version } -Descending |

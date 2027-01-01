@@ -13,6 +13,10 @@ import { audioQualityStore } from '../../../utils/audioQuality';
 import { songCredits, trackSubtitle } from '../../../utils/trackSubtitle';
 import { useDialog } from '../../../dialogs';
 import { episodeCode } from '../../../utils/seasonLabel';
+import BookGrid from '../../../components/Books/BookGrid';
+import { firstUnfinished, useListenThrough } from '../../../components/Books/useListenThrough';
+import { ComicIssueGrid } from '../../../components/Comics/ComicIssues';
+import { isReadingPlaylist, readingCount } from '../../../utils/playlistTypes';
 import SmartPlaylistEditorModal from './SmartPlaylistEditorModal';
 import { PlaylistSharingControls, PlaylistUnavailable, SavedCopyBanner, type SavedCopyState } from './PlaylistSharing';
 import MediaGrid from '../../../components/Client/Primitives/MediaGrid';
@@ -55,6 +59,7 @@ export default function SmartPlaylistDetailsPage({ host }: { host?: EmbeddedSmar
     const [editing, setEditing] = useState(false);
     const resumePoint = useMusicResumePoint('SmartPlaylist', items?.mediaType === 'Music' ? id : undefined, serverId);
     const resumeMusic = useResumeMusic(serverId);
+    const listenThrough = useListenThrough(items?.books ?? [], serverId);
     const [headerRef, headerGone] = useScrolledPast<HTMLDivElement>();
 
     const load = useCallback(async (quietly = false) => {
@@ -126,8 +131,23 @@ export default function SmartPlaylistDetailsPage({ host }: { host?: EmbeddedSmar
         }));
     };
 
+    const startReading = (list: SmartPlaylistItemsVM) => {
+        const titles = list.books ?? list.comicIssues ?? [];
+        const first = titles[firstUnfinished(titles)];
+        if (!first) return;
+        if (list.mediaType === 'Audiobooks') {
+            listenThrough(first.id);
+            return;
+        }
+        navigate(`${serverId ? `/server/${serverId}` : ''}/${list.mediaType === 'Comics' ? 'read-comic' : 'read'}/${first.id}`);
+    };
+
     const handlePlay = (startIndex = 0, startPosition?: number) => {
         if (!items) return;
+        if (isReadingPlaylist(items.mediaType)) {
+            startReading(items);
+            return;
+        }
         if (items.mediaType === 'Music' && items.tracks && items.tracks.length > 0) {
             playQueue(buildMusicQueue(items.tracks), startIndex, startPosition);
         } else if (items.mediaType === 'Movies' && items.movies && items.movies.length > 0) {
@@ -185,13 +205,15 @@ export default function SmartPlaylistDetailsPage({ host }: { host?: EmbeddedSmar
     // an edit from anyone but the owner regardless.
     const canEdit = detail.isOwner;
 
-    const itemCount = items.mediaType === 'Music'
+    const itemCount = isReadingPlaylist(items.mediaType)
+        ? (items.books ?? items.comicIssues ?? []).length
+        : items.mediaType === 'Music'
         ? items.tracks?.length ?? 0
         : items.mediaType === 'Movies'
             ? items.movies?.length ?? 0
             : items.episodes?.length ?? 0;
 
-    const itemLabel = items.mediaType === 'Shows' ? 'episodes' : items.mediaType === 'Movies' ? 'movies' : 'tracks';
+    const itemLabel = isReadingPlaylist(items.mediaType) ? items.mediaType.toLowerCase() : items.mediaType === 'Shows' ? 'episodes' : items.mediaType === 'Movies' ? 'movies' : 'tracks';
     const showShuffleBtn = items.mediaType === 'Music';
 
     const heroGradient = items.mediaType === 'Music'
@@ -200,7 +222,7 @@ export default function SmartPlaylistDetailsPage({ host }: { host?: EmbeddedSmar
             ? 'bg-[linear-gradient(135deg,color-mix(in_srgb,var(--vora-info-500)_70%,var(--vora-bg-canvas)),var(--vora-bg-sunken))]'
             : 'bg-[linear-gradient(135deg,color-mix(in_srgb,var(--vora-warning-500)_65%,var(--vora-bg-canvas)),color-mix(in_srgb,var(--vora-danger-500)_35%,var(--vora-bg-sunken)))]';
 
-    const playLabel = items.mediaType === 'Music' ? '▶ Play' : '▶ Open';
+    const playLabel = items.mediaType === 'Books' || items.mediaType === 'Comics' ? 'Read' : items.mediaType === 'Music' || items.mediaType === 'Audiobooks' ? '▶ Play' : '▶ Open';
 
     return (
         <div className={host ? 'pb-16' : 'min-h-full pb-16'}>
@@ -228,7 +250,7 @@ export default function SmartPlaylistDetailsPage({ host }: { host?: EmbeddedSmar
                         <div className="text-xs uppercase tracking-widest text-[var(--vora-text-muted)] mb-2 font-bold">Smart Playlist · {detail.mediaType}</div>
                         <h1 className="text-4xl font-bold text-[var(--vora-text-primary)] truncate" title={detail.name}>{detail.name}</h1>
                         {detail.description && <p className="text-[var(--vora-text-muted)] mt-2">{detail.description}</p>}
-                        <div className="text-sm text-[var(--vora-text-muted)] mt-3">{itemCount} {itemLabel} · auto-updates as your library changes</div>
+                        <div className="text-sm text-[var(--vora-text-muted)] mt-3">{isReadingPlaylist(items.mediaType) ? readingCount(items.mediaType, itemCount) : `${itemCount} ${itemLabel}`} · auto-updates as your library changes</div>
                         <div className="flex flex-wrap gap-3 mt-4">
                             {items.mediaType === 'Music' ? (
                                 <ListPlayButton
@@ -270,6 +292,10 @@ export default function SmartPlaylistDetailsPage({ host }: { host?: EmbeddedSmar
                             ? <>No {itemLabel} match the current rules. Try loosening them in Edit Rules.</>
                             : <>Nothing in this playlist is available to you right now.</>}
                     </div>
+                ) : isReadingPlaylist(items.mediaType) && items.books ? (
+                    <BookGrid books={items.books} serverId={serverId} onChanged={() => { void load(true); }} />
+                ) : isReadingPlaylist(items.mediaType) && items.comicIssues ? (
+                    <ComicIssueGrid issues={items.comicIssues} serverId={serverId} onChanged={() => { void load(true); }} namesSeries />
                 ) : items.mediaType === 'Music' && items.tracks ? (
                     <MusicTable
                         tracks={items.tracks}

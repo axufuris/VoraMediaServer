@@ -10,10 +10,11 @@ interface ReaderProps {
     onClose: () => void;
     onRetry: () => void;
     readAlong?: object;
+    next?: { title: string; onRead: () => void };
 }
 
 const mocks = vi.hoisted(() => ({
-    getBook: vi.fn(), getEbookAddress: vi.fn(), savePlace: vi.fn(), savePlaceWhileLeaving: vi.fn(), getState: vi.fn(), confirm: vi.fn(), placeFrom: vi.fn(),
+    getBook: vi.fn(), getEbookAddress: vi.fn(), savePlace: vi.fn(), savePlaceWhileLeaving: vi.fn(), getState: vi.fn(), getPlaylist: vi.fn(), confirm: vi.fn(), placeFrom: vi.fn(),
     reader: { current: null as unknown as ReaderProps },
 }));
 
@@ -27,6 +28,7 @@ vi.mock('../../../dialogs', () => ({ useDialog: () => dialog }));
 const player = { currentMedia: null, isPlaying: false, isMinimized: false };
 vi.mock('../../../contexts/usePlayer', () => ({ usePlayer: () => player, usePlayerTime: () => ({ currentTime: 0 }) }));
 vi.mock('../../../api/Books/readAlongService', () => ({ readAlongService: { placeFrom: mocks.placeFrom } }));
+vi.mock('../../../api/Collections/playlistService', () => ({ playlistService: { getPlaylist: mocks.getPlaylist } }));
 vi.mock('../../../components/Reader/BookReader', () => ({
     default: (props: ReaderProps) => {
         mocks.reader.current = props;
@@ -40,8 +42,8 @@ const state = (locator: string | null, progress: number, minute: number) => ({
 });
 const book = (locator: string | null, isFinished = false) => ({ id: 'b1', title: 'The Paper Lighthouse', format: 'EBook', isFinished, otherEditions: [] as object[], state: state(locator, 0.2, 1) });
 
-const show = () => render(
-    <MemoryRouter initialEntries={['/read/b1']}>
+const show = (address = '/read/b1') => render(
+    <MemoryRouter initialEntries={[address]}>
         <Routes>
             <Route path="/read/:id" element={<ReadBookPage />} />
             <Route path="/book/:id" element={<p>The book page</p>} />
@@ -98,6 +100,19 @@ describe('ReadBookPage', () => {
         });
     });
 
+    it('goes on to the next unfinished book of the playlist it was opened from', async () => {
+        const item = (id: string, title: string, isFinished = false) => ({ id: `p${id}`, mediaItemId: id, title, isPlayed: false, book: { id, title, isFinished } });
+        mocks.getPlaylist.mockResolvedValue({ items: [item('b1', 'The Paper Lighthouse'), item('b2', 'Kim', true), item('b3', 'Emma')] });
+        show('/read/b1?playlist=pl');
+        await waitFor(() => expect(mocks.reader.current?.next?.title).toBe('Emma'));
+        expect(mocks.reader.current?.ending).toBeUndefined();
+
+        act(() => mocks.reader.current.next?.onRead());
+
+        await waitFor(() => expect(mocks.getBook).toHaveBeenCalledWith('b3', undefined));
+        await waitFor(() => expect(mocks.getPlaylist).toHaveBeenCalledTimes(2));
+    });
+
     it('starts a finished book again from the first page', async () => {
         mocks.getBook.mockResolvedValue(book(place('c9'), true));
         show();
@@ -131,8 +146,10 @@ describe('ReadBookPage', () => {
     it('offers the place another device got to when the page comes back', async () => {
         mocks.confirm.mockResolvedValue(true);
         mocks.getState.mockResolvedValue(state(place('c7'), 0.7, 30));
+        const listening = vi.spyOn(document, 'addEventListener');
         show();
         await screen.findByText(/Reading from/);
+        await waitFor(() => expect(listening).toHaveBeenCalledWith('visibilitychange', expect.any(Function)));
 
         act(() => setHidden(true));
         await act(async () => setHidden(false));

@@ -50,6 +50,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         setIsPlaying(playing);
     }, []);
     const [isMinimized, setIsMinimized] = useState(false);
+    const isMinimizedRef = useRef(false);
+    useEffect(() => { isMinimizedRef.current = isMinimized; }, [isMinimized]);
     const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState(0);
     const [volume, setVolumeState] = useState(1);
@@ -588,11 +590,22 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const onPause = () => {
             if (video.isConnected) showPlaying(false);
         };
+        const playNextBook = (ended: PlayableMedia) => {
+            const at = queueIndexRef.current;
+            const next = queueRef.current[at + 1];
+            if (currentMediaRef.current !== ended || queueRef.current[at]?.id !== ended.id || next?.playbackContextType !== 'Audiobook') return;
+            const staysSmall = isMinimizedRef.current;
+            setQueueIndex(at + 1);
+            queueIndexRef.current = at + 1;
+            playMediaRef.current(next);
+            setIsMinimized(staysSmall);
+        };
         const onEnded = () => {
             showPlaying(false);
             const media = currentMediaRef.current;
             if (media?.playbackContextType !== 'Music') {
                 if (stopsAtTrackEndRef.current) cancelSleepTimer();
+                else if (media?.playbackContextType === 'Audiobook') window.setTimeout(() => playNextBook(media), 0);
                 return;
             }
 
@@ -745,7 +758,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
         let finalItems = items;
         let finalIndex = safeIndex;
-        if (isShuffled) {
+        if (isShuffled && items[safeIndex].playbackContextType !== 'Audiobook') {
             const head = items[safeIndex];
             const rest = items.filter((_, i) => i !== safeIndex);
             for (let i = rest.length - 1; i > 0; i--) {

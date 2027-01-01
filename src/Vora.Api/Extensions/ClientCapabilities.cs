@@ -11,6 +11,8 @@ public static class ClientCapabilities
     public const string ReadingCalendar = "reading-calendar";
     public const string ReadingDiscovery = "reading-discovery";
     public const string ReadingWatchlist = "reading-watchlist";
+    public const string ReadingPlaylists = "reading-playlists";
+    public const string ReadingCollections = "reading-collections";
     public const string Ebooks = "ebooks";
     public const string Comics = "comics";
 

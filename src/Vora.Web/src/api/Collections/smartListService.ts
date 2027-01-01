@@ -19,7 +19,8 @@ export type SmartListSource =
     | 'Reading'
     | 'NextInSeries'
     | 'FavoriteReading'
-    | 'NewFromFavorites';
+    | 'NewFromFavorites'
+    | 'ReadingForYou';
 
 export type SmartListSortBy =
     | 'DateAddedDesc'

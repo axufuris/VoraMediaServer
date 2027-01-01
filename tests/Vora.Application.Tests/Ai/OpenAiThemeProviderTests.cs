@@ -46,7 +46,7 @@ public class OpenAiThemeProviderTests
     }
 
     private static ThemeCandidate Title(string title, int year, string overview) =>
-        new(Guid.NewGuid(), title, year, false, overview, new List<string> { "Horror" });
+        new(Guid.NewGuid(), title, year, "movie", overview, new List<string> { "Horror" });
 
     private OpenAiThemeProvider Provider() => new(_ai, _themes, NullLogger<OpenAiThemeProvider>.Instance);
 
@@ -76,6 +76,19 @@ public class OpenAiThemeProviderTests
         _judgePrompts.Should().ContainSingle();
         _judgePrompts[0].Should().Contain("Trick 'r Treat").And.Contain("Saw").And.NotContain("Hocus Pocus");
         _themes.Verdicts.Should().BeEquivalentTo(new Dictionary<Guid, bool> { [_trickRTreat.Id] = true, [_saw.Id] = false });
+    }
+
+    [Fact]
+    public async Task Books_near_the_theme_are_checked_beside_the_films()
+    {
+        _themes.Nearest.Add(_trickRTreat.Id);
+        _themes.NearestReading.Add(_saw.Id);
+        _belonging = new[] { "Trick 'r Treat", "Saw" };
+
+        var members = await SyncAsync();
+
+        members.Should().BeEquivalentTo(new[] { _trickRTreat.Id, _saw.Id });
+        _judgePrompts.Should().ContainSingle();
     }
 
     [Fact]
@@ -183,6 +196,7 @@ public class OpenAiThemeProviderTests
         public readonly Dictionary<Guid, bool> Verdicts = new();
         public readonly List<Guid> KeywordMatches = new();
         public readonly List<Guid> Nearest = new();
+        public readonly List<Guid> NearestReading = new();
         public readonly Dictionary<Guid, ThemeCandidate> Titles = new();
         public int Forgotten;
         public List<string>? AskedKeywords;
@@ -214,6 +228,7 @@ public class OpenAiThemeProviderTests
             return Task.FromResult(KeywordMatches.ToList());
         }
 
+        public Task<List<Guid>> FindNearestReadingAsync(float[] vector, string embeddingModel, Guid? libraryId, int limit) => Task.FromResult(NearestReading.ToList());
         public Task<List<Guid>> FindNearestAsync(float[] vector, string embeddingModel, Guid? libraryId, int limit) =>
             Task.FromResult(Nearest.Take(limit).ToList());
 

@@ -10,7 +10,7 @@ public class WhisperSpeechReaderTests
     public void Turns_one_part_into_the_sound_whisper_takes()
     {
         string.Join(' ', WhisperSpeechReader.SoundArguments("files.txt", 12.5, 610, "sound.wav")).Should()
-            .Contain("-ss 12.5 -f concat -safe 0 -i files.txt -t 610").And.EndWith("-ac 1 -ar 16000 -c:a pcm_s16le sound.wav");
+            .Contain("-copyts -f concat -safe 0 -i files.txt -t 610").And.EndWith("-af atrim=start=12.5,asetpts=PTS-STARTPTS -ac 1 -ar 16000 -c:a pcm_s16le sound.wav");
     }
 
     [Theory]

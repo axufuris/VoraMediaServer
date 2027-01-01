@@ -26,7 +26,7 @@ public class SharedSmartPlaylistTests
 
     public SharedSmartPlaylistTests()
     {
-        _manager = new SmartPlaylistManager(_repo, _evaluator, _music);
+        _manager = new SmartPlaylistManager(_repo, _evaluator, _music, Substitute.For<Vora.Application.Playlists.IReadingTitles>());
         _music.GetLikedTrackIdsAsync(Arg.Any<Guid>(), Arg.Any<IEnumerable<Guid>>()).Returns(new HashSet<Guid>());
     }
 
@@ -95,7 +95,7 @@ public class SharedSmartPlaylistTests
         var row = SharedByOwner();
         _repo.GetByIdAsync(row.Id, _viewer).Returns((SmartPlaylist?)null);
 
-        var result = await _manager.UpdateAsync(row.Id, _viewer, new SmartPlaylistSaveRequest { Name = "Hijacked", MediaType = PlaylistMediaType.Music });
+        var result = await _manager.UpdateAsync(row.Id, _viewer, new SmartPlaylistSaveRequest { Name = "Hijacked", MediaType = PlaylistMediaType.Music }, PlaylistAccessFilter.Unrestricted);
 
         result.Should().BeNull();
         await _repo.DidNotReceive().UpdateAsync(Arg.Any<SmartPlaylist>());
@@ -108,7 +108,7 @@ public class SharedSmartPlaylistTests
         SmartPlaylist? saved = null;
         await _repo.AddAsync(Arg.Do<SmartPlaylist>(p => saved = p));
 
-        var copyId = await _manager.CopyAsync(row.Id, _viewer);
+        var copyId = await _manager.CopyAsync(row.Id, _viewer, PlaylistAccessFilter.Unrestricted);
 
         copyId.Should().NotBeNull();
         saved!.ProfileId.Should().Be(_viewer);
@@ -118,11 +118,24 @@ public class SharedSmartPlaylistTests
     }
 
     [Fact]
+    public async Task An_app_that_cannot_show_reading_playlists_can_neither_copy_nor_change_one()
+    {
+        var row = SharedByOwner();
+        row.MediaType = PlaylistMediaType.Books;
+        _repo.GetByIdAsync(row.Id, _viewer).Returns(row);
+
+        (await _manager.CopyAsync(row.Id, _viewer, PlaylistAccessFilter.Unrestricted)).Should().BeNull();
+        (await _manager.UpdateAsync(row.Id, _viewer, new SmartPlaylistSaveRequest { Name = "Songs", MediaType = PlaylistMediaType.Music }, PlaylistAccessFilter.Unrestricted)).Should().BeNull();
+        (await _manager.CopyAsync(row.Id, _viewer, new PlaylistAccessFilter { ReadingTypes = PlaylistMediaTypes.Reading })).Should().NotBeNull();
+        await _repo.DidNotReceive().UpdateAsync(Arg.Any<SmartPlaylist>());
+    }
+
+    [Fact]
     public async Task An_unshared_one_belonging_to_someone_else_cannot_be_copied()
     {
         _repo.GetVisibleAsync(Arg.Any<Guid>(), _viewer).Returns((SmartPlaylist?)null);
 
-        var copyId = await _manager.CopyAsync(Guid.NewGuid(), _viewer);
+        var copyId = await _manager.CopyAsync(Guid.NewGuid(), _viewer, PlaylistAccessFilter.Unrestricted);
 
         copyId.Should().BeNull();
         await _repo.DidNotReceive().AddAsync(Arg.Any<SmartPlaylist>());

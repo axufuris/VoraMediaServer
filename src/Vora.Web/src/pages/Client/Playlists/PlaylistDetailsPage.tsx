@@ -15,6 +15,8 @@ import { StorageKeys } from '../../../utils/storageKeys';
 import { isAxiosError } from 'axios';
 import { PlaylistSharingControls, PlaylistUnavailable, SavedCopyBanner, type SavedCopyState } from './PlaylistSharing';
 import MusicPlaylistView from './MusicPlaylistView';
+import ReadingPlaylistView from './ReadingPlaylistView';
+import { isReadingPlaylist } from '../../../utils/playlistTypes';
 import PlaylistCover from '../../../components/Collections/PlaylistCover';
 import { seasonEpisodeLabel, seasonName } from '../../../utils/seasonLabel';
 import { reorderListProps, reorderRowProps, useTouchReorder } from '../../../hooks/useTouchReorder';
@@ -173,7 +175,11 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
     const touch = useTouchReorder((from, to) => { void moveItem(from, to); });
 
     const handleMarkAllUnwatched = async () => {
-        if (!playlist || !await dialog.confirm("Mark all items in this playlist as unwatched?")) return;
+        if (!playlist) return;
+        const question = isReadingPlaylist(playlist.mediaType)
+            ? 'Mark everything in this playlist as unread? Your place in each title starts over.'
+            : 'Mark all items in this playlist as unwatched?';
+        if (!await dialog.confirm(question)) return;
         await playlistService.markAllUnplayed(playlist.id, serverId);
         loadPlaylist();
     };
@@ -386,8 +392,9 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
     // A playlist of songs gets the album-style layout. Mixed playlists that
     // hold only songs count too; anything with a film or episode in it keeps
     // the film layout, which is built around one selected item.
+    const readingType = isReadingPlaylist(playlist.mediaType) ? playlist.mediaType : null;
     const isMusic = playlist.mediaType === 'Music'
-        || (playlist.items.length > 0 && playlist.items.every(i => i.type === 'Track'));
+        || (readingType === null && playlist.items.length > 0 && playlist.items.every(i => i.type === 'Track'));
 
     const editModal = isEditModalOpen && (
         <Modal isOpen onClose={() => setIsEditModalOpen(false)} label="Edit Playlist" size="md" cardClassName="p-6">
@@ -395,7 +402,7 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
 
                 <div className="mb-5 flex items-center gap-4">
                     <div className="w-24 shrink-0">
-                        <PlaylistCover imageUrl={playlist.imageUrl} posterUrls={playlist.posterUrls} shape={isMusic ? 'square' : 'poster'} className="shadow-none" />
+                        <PlaylistCover imageUrl={playlist.imageUrl} posterUrls={playlist.posterUrls} shape={isMusic || readingType === 'Audiobooks' ? 'square' : 'poster'} className="shadow-none" />
                     </div>
                     <div className="min-w-0 flex-1 space-y-2">
                         <div className="text-sm font-bold text-[var(--vora-text-muted)]">Cover</div>
@@ -454,6 +461,32 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
                 </form>
         </Modal>
     );
+
+    if (readingType) {
+        return (
+            <div className={host ? 'relative pb-16' : 'relative min-h-full pb-16'}>
+                <div className={host ? 'relative z-10 w-full' : 'relative z-10 mx-auto w-full max-w-7xl flex-1 px-4 pt-8 sm:px-12'}>
+                    <SavedCopyBanner saved={host?.savedCopy} />
+                    <ReadingPlaylistView
+                        playlist={playlist}
+                        type={readingType}
+                        serverId={serverId}
+                        canEdit={canEdit}
+                        headerActions={headerActions}
+                        onChanged={() => { void loadPlaylist(); }}
+                        onStartOver={() => { void handleMarkAllUnwatched(); }}
+                        onRemove={itemId => { void handleRemoveItem(itemId); }}
+                        draggedIndex={draggedIndex}
+                        onDragStart={handleDragStart}
+                        onDragOver={handleDragOver}
+                        onDrop={(e, index) => { void handleDrop(e, index); }}
+                        touchReorder={touch}
+                    />
+                </div>
+                {editModal}
+            </div>
+        );
+    }
 
     if (isMusic) {
         return (

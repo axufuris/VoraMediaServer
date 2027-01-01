@@ -4,6 +4,9 @@ using Vora.Application.Recommendations;
 using Vora.Application.Ai;
 using Vora.Application.Ai.Dtos;
 using Vora.Application.Ai.ViewModels;
+using Vora.Application.Books.Scanning;
+using Vora.Domain.Entities.Books;
+using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Entities.Ai;
 
@@ -12,6 +15,7 @@ namespace Vora.Infrastructure.Persistence.Repositories;
 public class OpenAiRecommendationRepository(VoraDbContext context) : IOpenAiRecommendationRepository
 {
     private const double CosineDistanceThreshold = 0.80;
+    private const int ComicTopicsDescribed = 15;
 
     // Shows by their own name rather than the last episode's: "Pilot (2019)"
     // told the model nothing, and most of a profile's plays are episodes.
@@ -68,13 +72,14 @@ public class OpenAiRecommendationRepository(VoraDbContext context) : IOpenAiReco
             .ToListAsync()), CosineDistanceThreshold);
     }
 
-    public Task<List<MediaItemForEmbeddingDto>> GetMediaItemsMissingEmbeddingsAsync(int batchSize, string embeddingModel)
+    public async Task<List<MediaItemForEmbeddingDto>> GetMediaItemsMissingEmbeddingsAsync(int batchSize, string embeddingModel)
     {
         var unstampedCounts = AiConnection.IsLegacyStamp(embeddingModel);
 
-        return context.MediaItems
+        var items = await context.MediaItems
             .AsNoTracking()
-            .Where(MediaCapabilities.IsBrowsableTitle)
+            .Where(MediaCapabilities.IsRecommendedByMeaning)
+            .Where(m => !(m is ComicSeries) || m.MissingSince == null)
             .Where(m => !context.MediaItemEmbeddings.Any(e =>
                 e.MediaItemId == m.Id && (e.Model == embeddingModel || (unstampedCounts && e.Model == null))))
             .OrderBy(m => m.Id)
@@ -82,6 +87,48 @@ public class OpenAiRecommendationRepository(VoraDbContext context) : IOpenAiReco
             .AsSplitQuery()
             .Select(MediaItemForEmbeddingDto.Projection)
             .ToListAsync();
+        await DescribeReadingAsync(items);
+        return items;
+    }
+
+    private async Task DescribeReadingAsync(List<MediaItemForEmbeddingDto> items)
+    {
+        var ids = items.Select(i => i.Id).ToList();
+        var genres = await context.Books.AsNoTracking()
+            .Where(b => ids.Contains(b.Id) && b.GenreNames != null)
+            .Select(b => new { b.Id, b.GenreNames })
+            .ToDictionaryAsync(b => b.Id, b => b.GenreNames ?? []);
+        var issues = context.ComicIssues.AsNoTracking().Where(i => ids.Contains(i.ComicSeriesId) && i.MissingSince == null);
+        var topics = (await issues
+                .SelectMany(i => i.Topics.Select(t => new { i.ComicSeriesId, t.ComicTopic.Name }))
+                .GroupBy(t => t)
+                .Select(g => new { g.Key.ComicSeriesId, g.Key.Name, Count = g.Count() })
+                .ToListAsync())
+            .GroupBy(t => t.ComicSeriesId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(t => t.Count).ThenBy(t => t.Name).Take(ComicTopicsDescribed).Select(t => t.Name).ToList());
+        var comicGenres = (await issues
+                .Where(i => i.Keywords != null && i.Keywords.Count > 0)
+                .Select(i => new { i.ComicSeriesId, i.Keywords })
+                .Distinct()
+                .ToListAsync())
+            .GroupBy(i => i.ComicSeriesId)
+            .ToDictionary(g => g.Key, g => g.SelectMany(i => i.Keywords ?? []).Distinct(StringComparer.OrdinalIgnoreCase).Take(FileGenres.Most).ToList());
+        var stories = (await issues
+                .Where(i => i.Overview != null && !issues.Any(e => e.ComicSeriesId == i.ComicSeriesId && e.Overview != null && e.ReadingOrder < i.ReadingOrder))
+                .Select(i => new { i.ComicSeriesId, i.ReadingOrder, i.Overview, i.Writers })
+                .ToListAsync())
+            .GroupBy(i => i.ComicSeriesId)
+            .ToDictionary(g => g.Key, g => g.MinBy(i => i.ReadingOrder));
+
+        foreach (var item in items)
+        {
+            if (genres.TryGetValue(item.Id, out var names)) item.Genres = names;
+            if (comicGenres.TryGetValue(item.Id, out var named)) item.Genres = named;
+            if (topics.TryGetValue(item.Id, out var known)) item.Genres = [.. item.Genres, .. known];
+            if (!stories.TryGetValue(item.Id, out var first) || first == null) continue;
+            item.Overview ??= first.Overview;
+            if (item.Cast.Count == 0 && first.Writers != null) item.Cast = [first.Writers];
+        }
     }
 
     public async Task SaveEmbeddingsAsync(List<MediaItemEmbedding> embeddings)

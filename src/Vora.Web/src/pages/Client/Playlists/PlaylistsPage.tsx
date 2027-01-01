@@ -6,6 +6,9 @@ import { smartPlaylistService, type SmartPlaylistSummaryVM, type PlaylistMediaTy
 import MediaCard from '../../../components/Client/Primitives/MediaCard';
 import MediaGrid from '../../../components/Client/Primitives/MediaGrid';
 import { useDialog } from '../../../dialogs';
+import { useSidebarItems } from '../../../layouts/sidebarItems';
+import { isReadingPlaylist, offeredReadingTypes, READING_PLAYLIST_TYPES, type ReadingPlaylistType } from '../../../utils/playlistTypes';
+import { serverVault } from '../../../utils/serverVault';
 import SmartPlaylistEditorModal from './SmartPlaylistEditorModal';
 import PageHeader from '../../../components/Client/Primitives/PageHeader';
 import Tabs from '../../../components/Client/Primitives/Tabs';
@@ -16,7 +19,13 @@ import CloseButton from '../../../components/Client/Primitives/CloseButton';
 import { Modal } from '../../../components/Common/Modal';
 import { TextArea, TextField } from '../../../components/Client/Primitives/Field';
 
-type TypeFilter = 'video' | 'music';
+type TypeFilter = 'video' | 'music' | ReadingPlaylistType;
+
+const READING_CHOICES: Record<ReadingPlaylistType, { icon: string; example: string }> = {
+    Books: { icon: '📖', example: 'e.g. Summer reading' },
+    Audiobooks: { icon: '🎧', example: 'e.g. Road trip' },
+    Comics: { icon: '💥', example: 'e.g. Reading order' },
+};
 
 // Yours or everyone else's. Not persisted: like any library, it opens on your
 // own, and remembering the Shared tab would need a new localStorage key.
@@ -28,7 +37,8 @@ const TAB_STORAGE_KEY = 'playlists_active_tab';
 
 const readSavedTab = (): TypeFilter => {
     try {
-        return window.sessionStorage.getItem(TAB_STORAGE_KEY) === 'music' ? 'music' : 'video';
+        const saved = window.sessionStorage.getItem(TAB_STORAGE_KEY);
+        return saved === 'music' ? 'music' : READING_PLAYLIST_TYPES.find(type => type === saved) ?? 'video';
     } catch {
         return 'video';
     }
@@ -67,7 +77,15 @@ export default function PlaylistsPage({ embedded = false, lockedType, onOpenPlay
     const [loading, setLoading] = useState(true);
 
     const [savedTab, setActiveTab] = useState<TypeFilter>(readSavedTab);
-    const activeTab = lockedType ?? savedTab;
+    const { items: sidebarItems } = useSidebarItems();
+    const readingTypes = useMemo(() => {
+        const shownServerId = serverId ?? serverVault.getActiveServerId() ?? undefined;
+        const libraryTypes = sidebarItems.filter(item => item.type === 'library' && item.serverId === shownServerId).map(item => item.mediaType);
+        const playlistTypes = [...playlists, ...smartPlaylists, ...shared.manual, ...shared.smart].map(playlist => playlist.mediaType);
+        return offeredReadingTypes(libraryTypes, playlistTypes);
+    }, [serverId, sidebarItems, playlists, smartPlaylists, shared]);
+    const savedReadingType = READING_PLAYLIST_TYPES.find(type => type === savedTab);
+    const activeTab = lockedType ?? (savedReadingType && !readingTypes.includes(savedReadingType) ? 'video' : savedTab);
 
     const [chooserOpen, setChooserOpen] = useState(false);
     const [smartEditorType, setSmartEditorType] = useState<PlaylistMediaType | null>(null);
@@ -134,6 +152,8 @@ export default function PlaylistsPage({ embedded = false, lockedType, onOpenPlay
     const matchesTab = useCallback((mediaType: PlaylistMediaType): boolean =>
         activeTab === 'music'
             ? mediaType === 'Music'
+            : activeTab !== 'video'
+            ? mediaType === activeTab
             : mediaType === 'Movies' || mediaType === 'Shows' || mediaType === 'Mixed'
     , [activeTab]);
 
@@ -173,11 +193,12 @@ export default function PlaylistsPage({ embedded = false, lockedType, onOpenPlay
     // The media type filters both Yours and Shared. In the Music tab the type is
     // already fixed, so it doesn't show.
     const typeFilter = lockedType ? null : (
-        <div className="flex items-center gap-2" role="group" aria-label="Media type">
-            {([
-                { key: 'video', label: 'Movies & Shows' },
-                { key: 'music', label: 'Music' },
-            ] as const).map(t => (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Media type">
+            {[
+                { key: 'video' as const, label: 'Movies & Shows' },
+                { key: 'music' as const, label: 'Music' },
+                ...readingTypes.map(type => ({ key: type, label: type })),
+            ].map(t => (
                 <Chip size="sm"
                     key={t.key}
                     type="button"
@@ -245,7 +266,7 @@ export default function PlaylistsPage({ embedded = false, lockedType, onOpenPlay
                 {emptyState ? (
                     <EmptyState
                         title="No playlists yet"
-                        description="Tap New to create one — manual or smart. Music, movies, or shows."
+                        description={`Tap New to create one — manual or smart. Music, movies, ${readingTypes.length > 0 ? `shows, ${readingTypes.map(type => type.toLowerCase()).join(', ')}` : 'or shows'}.`}
                         action={(
                             <Button variant="primary" type="button" onClick={() => setChooserOpen(true)}>Create a playlist</Button>
                         )}
@@ -283,6 +304,7 @@ export default function PlaylistsPage({ embedded = false, lockedType, onOpenPlay
             {chooserOpen && (
                 <PlaylistTypeChooser
                     presetType={lockedType === 'music' ? 'Music' : undefined}
+                    readingTypes={readingTypes}
                     onCancel={() => setChooserOpen(false)}
                     onPickManual={(t) => { setChooserOpen(false); setManualCreatorType(t); setNewName(''); setNewDescription(''); }}
                     onPickSmart={(t) => { setChooserOpen(false); setSmartEditorType(t); }}
@@ -303,7 +325,7 @@ export default function PlaylistsPage({ embedded = false, lockedType, onOpenPlay
                                     value={newName}
                                     onChange={e => setNewName(e.target.value)}
                                     className="w-full"
-                                    placeholder={manualCreatorType === 'Music' ? 'e.g. Workout' : manualCreatorType === 'Movies' ? 'e.g. Comfort movies' : manualCreatorType === 'Shows' ? 'e.g. Sunday binge' : 'e.g. My picks'}
+                                    placeholder={isReadingPlaylist(manualCreatorType) ? READING_CHOICES[manualCreatorType].example : manualCreatorType === 'Music' ? 'e.g. Workout' : manualCreatorType === 'Movies' ? 'e.g. Comfort movies' : manualCreatorType === 'Shows' ? 'e.g. Sunday binge' : 'e.g. My picks'}
                                 />
                             </div>
                             <div>
@@ -435,12 +457,13 @@ interface ChooserProps {
     // Music tab, where asking "what kind of playlist?" and offering Movies is a
     // question the user has already answered by being there.
     presetType?: PlaylistMediaType;
+    readingTypes: ReadingPlaylistType[];
     onCancel: () => void;
     onPickManual: (type: PlaylistMediaType) => void;
     onPickSmart: (type: PlaylistMediaType) => void;
 }
 
-function PlaylistTypeChooser({ presetType, onCancel, onPickManual, onPickSmart }: ChooserProps) {
+function PlaylistTypeChooser({ presetType, readingTypes, onCancel, onPickManual, onPickSmart }: ChooserProps) {
     const [pickedType, setPickedType] = useState<PlaylistMediaType | null>(presetType ?? null);
 
     if (!pickedType) {
@@ -455,6 +478,9 @@ function PlaylistTypeChooser({ presetType, onCancel, onPickManual, onPickSmart }
                         <TypeChoice label="Movies" icon="🎬" colorClass="bg-[linear-gradient(135deg,color-mix(in_srgb,var(--vora-info-500)_70%,var(--vora-bg-canvas)),var(--vora-bg-sunken))]" onClick={() => setPickedType('Movies')} />
                         <TypeChoice label="Shows" icon="📺" colorClass="bg-[linear-gradient(135deg,color-mix(in_srgb,var(--vora-warning-500)_65%,var(--vora-bg-canvas)),color-mix(in_srgb,var(--vora-danger-500)_35%,var(--vora-bg-sunken)))]" onClick={() => setPickedType('Shows')} />
                         <TypeChoice label="Mixed" icon="🎨" colorClass="bg-[linear-gradient(135deg,var(--vora-bg-raised),var(--vora-bg-sunken))]" onClick={() => setPickedType('Mixed')} />
+                        {readingTypes.map(type => (
+                            <TypeChoice key={type} label={type} icon={READING_CHOICES[type].icon} colorClass="bg-[linear-gradient(135deg,color-mix(in_srgb,var(--vora-success-500)_55%,var(--vora-bg-canvas)),var(--vora-bg-sunken))]" onClick={() => setPickedType(type)} />
+                        ))}
                     </div>
             </Modal>
         );
@@ -486,7 +512,7 @@ function PlaylistTypeChooser({ presetType, onCancel, onPickManual, onPickSmart }
                     ) : (
                         <div className="p-4 border border-dashed border-[var(--vora-border-subtle)] rounded bg-[var(--vora-bg-canvas)]/20 opacity-60">
                             <div className="text-lg font-bold text-[var(--vora-text-muted)] mb-1">Smart</div>
-                            <div className="text-xs text-[var(--vora-text-muted)]">Smart playlists need a single media type. Pick Music, Movies, or Shows.</div>
+                            <div className="text-xs text-[var(--vora-text-muted)]">Smart playlists need a single media type. Pick any type but Mixed.</div>
                         </div>
                     )}
                 </div>

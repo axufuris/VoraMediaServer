@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react';
 import type { ComicSeriesItem } from '../../api/Comics/comicService';
 import { seriesFacts } from '../../utils/comicLabels';
 import MediaCard from '../Client/Primitives/MediaCard';
@@ -10,9 +11,10 @@ interface ComicSeriesCardProps {
     onMenu: (series: ComicSeriesItem, at: MenuPoint) => void;
     size?: 'sm' | 'md';
     fill?: boolean;
+    onRemove?: (e: MouseEvent) => void;
 }
 
-export default function ComicSeriesCard({ series, actions, onMenu, size = 'sm', fill }: ComicSeriesCardProps) {
+export default function ComicSeriesCard({ series, actions, onMenu, size = 'sm', fill, onRemove }: ComicSeriesCardProps) {
     return (
         <MediaCard
             title={series.title}
@@ -23,6 +25,7 @@ export default function ComicSeriesCard({ series, actions, onMenu, size = 'sm', 
             unplayedCount={series.unread}
             isPlayed={series.issues > 0 && series.unread === 0}
             navId={series.id}
+            onRemove={onRemove}
             onClick={() => actions.openSeries(series.id)}
             onMenu={at => onMenu(series, at)}
             onPlay={() => { void actions.readSeries(series.id); }}
