@@ -28,15 +28,16 @@ public static partial class AudiobookIdentities
 
         var narrators = Narrators(path, tags);
         var authors = Authors(path, tags, narrators);
-        var series = CleanSeries(tags.Series) ?? CleanSeries(path.Series) ?? CleanSeries(fromTags?.Series) ?? CleanSeries(fromPath.Series);
+        var inFileName = unit.Files.Count == 1 ? SeriesIn(EbookPathNames.Stem(unit.Files[0]), chosen) : null;
+        var series = CleanSeries(tags.Series) ?? CleanSeries(path.Series) ?? CleanSeries(fromTags?.Series) ?? CleanSeries(fromPath.Series) ?? CleanSeries(inFileName?.Series);
 
         return new BookIdentity(
             chosen,
-            tags.Subtitle,
+            tags.Subtitle ?? fromTags?.Subtitle ?? fromPath.Subtitle,
             authors,
             narrators,
             series,
-            Number(tags.SeriesPart) ?? path.SeriesPosition ?? fromTags?.Position ?? fromPath.Position,
+            Number(tags.SeriesPart) ?? path.SeriesPosition ?? fromTags?.Position ?? fromPath.Position ?? inFileName?.Position,
             path.Year ?? tags.Year ?? fromPath.Year ?? fromTags?.Year,
             tags.Asin ?? path.Asin,
             tags.Isbn ?? path.Isbn,
@@ -66,8 +67,8 @@ public static partial class AudiobookIdentities
         var reading = narrators.Select(BookNames.Key).ToHashSet();
         var tagged = Known(tags.Authors);
         var writing = tagged.Where(name => !reading.Contains(BookNames.Key(name))).ToList();
-        if (writing.Count > 0) return writing;
         var named = Known(BookNames.SplitPeople(path.Author));
+        if (writing.Count > 0) return writing.Select(name => named.FirstOrDefault(other => BookNames.Key(other) == BookNames.Key(name)) is { } other ? MoreReadable(name, other) : name).ToList();
         return named.Count > 0 ? named : tagged;
     }
 
@@ -81,7 +82,7 @@ public static partial class AudiobookIdentities
         return string.IsNullOrWhiteSpace(pathTitle) ? title : null;
     }
 
-    internal sealed record SplitName(string Title, string? Series, decimal? Position, int? Year = null);
+    internal sealed record SplitName(string Title, string? Series, decimal? Position, int? Year = null, string? Subtitle = null);
 
     internal static SplitName SplitTitle(string raw)
     {
@@ -96,11 +97,26 @@ public static partial class AudiobookIdentities
             title = dated.Groups["Title"].Value;
         }
 
-        var match = SeriesSuffix().Match(title);
-        if (!match.Success) return new SplitName(title, null, null, year);
+        string? subtitle = null;
+        if (NovelSubtitle().Match(title) is { Success: true } called)
+        {
+            subtitle = called.Groups["Subtitle"].Value;
+            title = called.Groups["Title"].Value;
+        }
+
+        var match = new[] { SeriesSuffix(), SeriesInBrackets(), SeriesPrefix() }.Select(pattern => pattern.Match(title)).FirstOrDefault(m => m.Success);
+        if (match == null) return new SplitName(title, null, null, year, subtitle);
 
         var series = match.Groups["Series"] is { Success: true } group ? group.Value.Trim() : null;
-        return new SplitName(match.Groups["Title"].Value.Trim(' ', '-', ',', ':'), series, Number(match.Groups["Position"].Value), year);
+        return new SplitName(match.Groups["Title"].Value.Trim(' ', '-', ',', ':'), series, Number(match.Groups["Position"].Value), year, subtitle);
+    }
+
+    private static SplitName? SeriesIn(string fileName, string title)
+    {
+        var match = NumberedFileName().Match(fileName);
+        return match.Success && BookNames.TitleKey(match.Groups["Title"].Value).StartsWith(BookNames.TitleKey(title), StringComparison.Ordinal)
+            ? new SplitName(title, match.Groups["Series"].Value, Number(match.Groups["Position"].Value))
+            : null;
     }
 
     internal static string? CleanSeries(string? series)
@@ -133,6 +149,18 @@ public static partial class AudiobookIdentities
 
     [GeneratedRegex(@"^(?<Title>.+?)(?:\s*[(:]\s*(?<Series>[^():]+?)|\s+-\s+(?<Series>[^():]+?))?\s*,?\s*(?:\(\s*)?(?:\b(?:Book|Bk|Volume|Vol)\b\.?\s*#?|#)\s*(?<Position>\d{1,4}(?:\.\d+)?)\s*\)?$", RegexOptions.IgnoreCase)]
     private static partial Regex SeriesSuffix();
+
+    [GeneratedRegex(@"^(?<Title>.+?)\s*[\[(](?!(?:part|dis[ck]|cd|season|year|chapter|section|edition|issue|no|nr|v|vol|volume|book|tome|top)\b)(?<Series>\p{L}[^()\[\]]*?)\s+(?<Position>\d{1,3}(?:\.\d+)?)[\])]$", RegexOptions.IgnoreCase)]
+    private static partial Regex SeriesInBrackets();
+
+    [GeneratedRegex(@"^(?<Series>\p{L}[^:#]*?),?\s+#(?<Position>\d{1,4}(?:\.\d+)?)\s*(?::|\s[-\u2013])\s*(?<Title>\S.*)$")]
+    private static partial Regex SeriesPrefix();
+
+    [GeneratedRegex(@"^(?<Title>.+?)\s*:\s+(?<Subtitle>(?:an?|the)\s+(?:[^:]*\s)?(?:novel|novella|memoir))$", RegexOptions.IgnoreCase)]
+    private static partial Regex NovelSubtitle();
+
+    [GeneratedRegex(@"^[^/]+?\s+-\s+(?<Series>\p{L}[^/]*?)(?:\s+\([^()]*\))?\s+(?<Position>\d{1,3}(?:\.\d+)?)\s+-\s+(?<Title>.+)$")]
+    private static partial Regex NumberedFileName();
 
     [GeneratedRegex(@"\s+series\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex SeriesWord();

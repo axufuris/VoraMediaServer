@@ -11,6 +11,7 @@ public interface IClientNotifier
     Task NotifyLogEntriesAsync(IReadOnlyList<LogEntryVM> entries);
     Task NotifyCollectionUpdatedAsync(Guid collectionId);
     Task NotifyLibraryUpdatedAsync(Guid libraryId);
+    Task NotifyLibrariesChangedAsync();
     Task NotifyMediaItemUpdatedAsync(Guid mediaItemId);
     Task NotifyUserMediaStateUpdatedAsync(Guid profileId);
     Task NotifyStreamCommandAsync(Guid accountId, Guid? profileId, StreamCommandMessage command);

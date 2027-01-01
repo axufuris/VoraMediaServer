@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
+using Vora.Api.Middleware;
 using Vora.Application.Podcasts;
 using Vora.Application.Podcasts.ViewModels;
 
@@ -40,7 +41,7 @@ public static class PodcastEndpoints
         group.MapGet("/subscriptions/{subscriptionId:guid}/episodes", GetEpisodesAsync)
             .WithName("ListSubscriptionEpisodes")
             .Produces<IEnumerable<PodcastEpisodeVM>>(StatusCodes.Status200OK);
-        group.MapPost("/episodes/{episodeId:guid}/state", SaveEpisodeStateAsync)
+        group.MapPost("/episodes/{episodeId:guid}/state", SaveEpisodeStateAsync).OpenOutsideHours()
             .WithName("SavePodcastEpisodeState");
         group.MapPost("/episodes/{episodeId:guid}/hide-from-continue-listening", HideFromContinueListeningAsync)
             .WithName("HidePodcastEpisodeFromContinueListening")

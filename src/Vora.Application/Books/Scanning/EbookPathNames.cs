@@ -12,8 +12,17 @@ public static partial class EbookPathNames
 
     public static BookPathDetails Read(string root, string filePath, bool sharesFolder, string? customPattern = null)
     {
+        return ReadCustom(root, filePath, sharesFolder, customPattern)
+            ?? Read(root, filePath, sharesFolder, BuiltIn)
+            ?? new BookPathDetails(null, Path.GetFileNameWithoutExtension(filePath), null, null, null, null, null, null);
+    }
+
+    public static BookPathDetails? ReadCustom(string root, string filePath, bool sharesFolder, string? customPattern) =>
+        string.IsNullOrWhiteSpace(customPattern) ? null : Read(root, filePath, sharesFolder, [Compile(customPattern.Trim())]);
+
+    private static BookPathDetails? Read(string root, string filePath, bool sharesFolder, IReadOnlyList<Regex> patterns)
+    {
         var path = Cleaned(Path.GetRelativePath(root, filePath).Replace('\\', '/'));
-        var patterns = string.IsNullOrWhiteSpace(customPattern) ? BuiltIn : [Compile(customPattern.Trim()), .. BuiltIn];
         foreach (var pattern in patterns)
         {
             if (Match(pattern, path) is not { } match) continue;
@@ -34,7 +43,7 @@ public static partial class EbookPathNames
                 BookIdentifiers.Asin(Group(match, "Asin")) ?? BookIdentifiers.AsinIn(path),
                 BookIdentifiers.Isbn13(Group(match, "Isbn")));
         }
-        return new BookPathDetails(null, Path.GetFileNameWithoutExtension(filePath), null, null, null, null, null, null);
+        return null;
     }
 
     public static string Stem(string filePath) => CleanName(Path.GetFileNameWithoutExtension(filePath));
@@ -60,18 +69,19 @@ public static partial class EbookPathNames
     {
         if (series == null) return (null, null);
         if (SeveralNumbered().Match(series) is { Success: true } several) return (several.Groups["Series"].Value, Number(several.Groups["Position"].Value));
-        var named = series.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? series;
+        var named = series.Split([",", " - "], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? series;
         return Abbreviation().IsMatch(named) ? (null, null) : (named, position);
     }
 
-    private static string WithoutAuthor(string title, string? author)
+    internal static string WithoutAuthor(string title, string? author)
     {
         if (author == null) return title;
-        var key = BookNames.Key(author);
         var parts = title.Split(" - ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 2) return title;
-        if (BookNames.Key(parts[0]) == key) return string.Join(" - ", parts[1..]);
-        return BookNames.Key(parts[^1]) == key ? string.Join(" - ", parts[..^1]) : title;
+        if (IsAuthor(parts[0])) return string.Join(" - ", parts[1..]);
+        return IsAuthor(parts[^1]) ? string.Join(" - ", parts[..^1]) : title;
+
+        bool IsAuthor(string part) => BookNames.Key(part) == BookNames.Key(author) || BookNames.IsSamePerson(part, author);
     }
 
     [GeneratedRegex(@"\s+\(\d{1,6}\)$")]

@@ -14,10 +14,10 @@ internal sealed class PackedComicArchive : ComicArchive
     private readonly List<ComicEntry> _entries = [];
     private readonly Dictionary<string, IArchiveEntry> _byName = new(StringComparer.Ordinal);
 
-    public PackedComicArchive(string path, BookFileFormat format, ComicLimits limits)
+    public PackedComicArchive(FileStream file, BookFileFormat format, ComicLimits limits)
     {
         _limits = limits;
-        _file = new LoopGuardStream(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
+        _file = new LoopGuardStream(file);
         IArchive? archive = null;
         try
         {
@@ -45,6 +45,14 @@ internal sealed class PackedComicArchive : ComicArchive
     {
         using var source = _byName[entry.Name].OpenEntryStream();
         return Checked(entry, ReadAll(source, entry.Name, _limits.MaxPageBytes, cancellationToken));
+    });
+
+    public override byte[] ReadHead(ComicEntry entry, int length, CancellationToken cancellationToken) => Guard(() =>
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var source = _byName[entry.Name].OpenEntryStream();
+        var head = new byte[length];
+        return head[..source.ReadAtLeast(head, length, throwOnEndOfStream: false)];
     });
 
     public override void ReadInOrder(Func<ComicEntry, bool> isWanted, Action<ComicEntry, byte[]> onRead, CancellationToken cancellationToken)

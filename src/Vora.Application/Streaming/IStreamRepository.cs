@@ -12,6 +12,7 @@ public interface IStreamRepository
 {
     Task<List<NowPlayingSessionDto>> GetNowPlayingSessionsAsync(DateTime cutoffTime);
     Task<List<Guid>> EndDeadSessionsAsync();
+    Task<List<(Guid SessionId, Guid ProfileId)>> GetActiveSessionsOfProfilesAsync(IReadOnlyCollection<Guid> profileIds);
     Task<List<Vora.Application.Integrations.PlaybackFacts>> GetPlaybackFactsAsync(IReadOnlyCollection<Guid> sessionIds);
     Task<MediaStreamInfoDto?> GetMediaStreamInfoAsync(Guid mediaId);
     Task SaveVideoTrackGeometryAsync(IReadOnlyCollection<VideoTrackGeometry> tracks);

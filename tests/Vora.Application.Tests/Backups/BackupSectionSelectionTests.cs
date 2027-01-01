@@ -65,8 +65,10 @@ public class BackupSectionSelectionTests
         var available = Available.Select(k => new AvailableSectionVM { Key = k }).ToList();
         var request = new BackupSettingsVM { IncludedSectionKeys = new List<string> { "settings.server", "users.profiles", "users.playlists", "podcasts.shows" } };
 
-        var stored = BackupSettingsMapper.FromVM(request, new BackupSettings(), Available);
-        var vm = BackupSettingsMapper.ToVM(stored, "/backups", available, TimeZoneInfo.Utc, DateTime.UtcNow);
+        var view = new Vora.Application.Settings.Schedules.ScheduleView(TimeZoneInfo.Utc, null, DateTime.UtcNow);
+
+        var stored = BackupSettingsMapper.FromVM(request, new BackupSettings(), Available, view);
+        var vm = BackupSettingsMapper.ToVM(stored, "/backups", available, view);
 
         stored.ExcludedSectionKeys.Should().Equal("users.watch-history");
         vm.IncludedSectionKeys.Should().Equal(request.IncludedSectionKeys);

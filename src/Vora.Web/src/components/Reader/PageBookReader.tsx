@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { Annotation } from '../../api/Books/annotationService';
 import { bookService, type BookDetails, type BookPages, type ReadingState } from '../../api/Books/bookService';
+import { readingActivityService } from '../../api/Books/readingActivityService';
 import { useDialog } from '../../dialogs';
 import ComicReader from '../ComicReader/ComicReader';
 import type { ComicReaderPage } from '../ComicReader/comicPages';
@@ -53,7 +54,8 @@ function rememberView(view: ComicView) {
 
 export default function PageBookReader({ book, opened, startPage, serverId, onClose, next }: PageBookReaderProps) {
     const dialog = useDialog();
-    const [shown, renewAddresses] = usePageAddresses(opened, useCallback(() => bookService.getPages(book.id, serverId), [book.id, serverId]));
+    const reportPage = useCallback((page: number) => readingActivityService.report({ kind: 'page', message: 'The page could not be shown, also not with a new address.', itemId: book.id, position: `page ${page + 1}` }, serverId), [book.id, serverId]);
+    const [shown, renewAddresses] = usePageAddresses(opened, useCallback(() => bookService.getPages(book.id, serverId), [book.id, serverId]), reportPage);
     const [start, setStart] = useState({ page: startPage, opening: 0 });
     const [view] = useState(savedView);
     const notes = useReaderNotes(book.id, book.title, serverId);

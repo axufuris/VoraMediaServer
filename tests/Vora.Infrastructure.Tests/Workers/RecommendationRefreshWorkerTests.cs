@@ -133,4 +133,15 @@ public class RecommendationRefreshWorkerTests
         RecommendationRefreshWorker.IsWeeklyDue(now.AddDays(-7), now).Should().BeTrue();
         RecommendationRefreshWorker.IsWeeklyDue(now.AddDays(-6.5), now).Should().BeFalse();
     }
+
+    [Fact]
+    public void A_daily_refresh_at_midnight_means_midnight_where_it_was_set()
+    {
+        var chicago = TimeZoneInfo.FindSystemTimeZoneById("America/Chicago");
+        var lastNight = new DateTime(2027, 1, 4, 6, 5, 0, DateTimeKind.Utc);
+
+        RecommendationRefreshWorker.IsDueForRefresh("DailyMidnight", lastNight, new DateTime(2027, 1, 5, 5, 55, 0, DateTimeKind.Utc), chicago).Should().BeFalse();
+        RecommendationRefreshWorker.IsDueForRefresh("DailyMidnight", lastNight, new DateTime(2027, 1, 5, 6, 5, 0, DateTimeKind.Utc), chicago).Should().BeTrue();
+        RecommendationRefreshWorker.IsDueForRefresh("DailyMidnight", new DateTime(2027, 7, 4, 5, 5, 0, DateTimeKind.Utc), new DateTime(2027, 7, 5, 5, 5, 0, DateTimeKind.Utc), chicago).Should().BeTrue();
+    }
 }

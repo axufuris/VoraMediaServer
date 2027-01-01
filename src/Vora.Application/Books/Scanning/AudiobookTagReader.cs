@@ -15,7 +15,8 @@ public interface IAudiobookTagReader
 
 public sealed class AudiobookTagReader(ILogger<AudiobookTagReader> logger) : IAudiobookTagReader
 {
-    private const string AppleMeaning = "com.apple.iTunes";
+    private const int ShortestCommentAsDescription = 60;
+    private static readonly string[] Meanings = ["com.apple.iTunes", "com.pilabor.tone", "org.libation"];
 
     private static readonly ReadOnlyByteVector NarratorBox = new(0xA9, (byte)'n', (byte)'r', (byte)'t');
     private static readonly ReadOnlyByteVector PublisherBox = new(0xA9, (byte)'p', (byte)'u', (byte)'b');
@@ -45,7 +46,7 @@ public sealed class AudiobookTagReader(ILogger<AudiobookTagReader> logger) : IAu
                 Composers = People(tag.Composers),
                 Series = named("SERIES") ?? Apple(apple, SeriesBox) ?? named("MVNM"),
                 SeriesPart = named("SERIES-PART") ?? named("SERIES_PART") ?? named("PART") ?? named("MVIN"),
-                Description = Apple(apple, LongDescriptionBox) ?? Apple(apple, DescriptionBox) ?? Text(tag.Description) ?? Text(tag.Comment),
+                Description = Apple(apple, LongDescriptionBox) ?? Apple(apple, DescriptionBox) ?? Text(tag.Description) ?? Comment(tag.Comment),
                 Publisher = Apple(apple, PublisherBox) ?? Text(tag.Publisher),
                 Language = named("LANGUAGE") ?? named("TLAN"),
                 Genres = tag.Genres.Select(Text).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
@@ -72,11 +73,16 @@ public sealed class AudiobookTagReader(ILogger<AudiobookTagReader> logger) : IAu
         var id3 = file.GetTag(TagTypes.Id3v2, false) as TagLib.Id3v2.Tag;
         var xiph = file.GetTag(TagTypes.Xiph, false) as XiphComment;
 
-        return name => Text(apple?.GetDashBox(AppleMeaning, name))
-            ?? Text(apple?.GetDashBox(AppleMeaning, name.ToLowerInvariant()))
+        return name => Dashed(apple, name)
+            ?? Dashed(apple, name.ToLowerInvariant())
             ?? Id3Value(id3, name)
             ?? Text(xiph?.GetFirstField(name));
     }
+
+    private static string? Dashed(AppleTag? tag, string name) =>
+        Meanings.Select(meaning => Text(tag?.GetDashBox(meaning, name))).FirstOrDefault(value => value != null);
+
+    private static string? Comment(string? value) => Text(value) is { Length: >= ShortestCommentAsDescription } comment ? comment : null;
 
     private static string? Id3Value(TagLib.Id3v2.Tag? tag, string name)
     {

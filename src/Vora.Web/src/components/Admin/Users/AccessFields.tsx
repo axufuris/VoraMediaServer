@@ -84,7 +84,7 @@ export default function AccessFields({ value, onChange, libraries, iptvPlaylists
                             </div>
                         )}
 
-                        <div className="mt-5 pt-5 border-t border-[var(--vora-border-subtle)]">
+                        <div className="mt-5 space-y-4 pt-5 border-t border-[var(--vora-border-subtle)]">
                             <CheckboxRow
                                 checked={isAdmin || value.canSearchSubtitles}
                                 onChange={v => set({ canSearchSubtitles: v })}

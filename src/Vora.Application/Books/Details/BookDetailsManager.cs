@@ -4,12 +4,14 @@ using Vora.Application.Books.Files;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Books.ViewModels;
 using Vora.Application.Libraries;
+using Vora.Application.Logging;
 using Vora.Application.Media;
 using Vora.Application.Net;
 using Vora.Domain.Enums;
 using Vora.Plugins;
 using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
+using Vora.Plugins.Providers.Catalog;
 using BookFormat = Vora.Domain.Enums.BookFormat;
 using BookMetadata = Vora.Plugins.Dtos.BookMetadata;
 using CatalogFormat = Vora.Plugins.Dtos.BookFormat;
@@ -46,6 +48,7 @@ public sealed class BookDetailsManager(
 
     public async Task LookUpLibraryAsync(Guid libraryId, DateTime? refreshedBefore, ITaskProgressReporter progress, CancellationToken cancellationToken = default)
     {
+        using var inLibrary = logger.BeginScope(new LogSubject { LibraryId = libraryId, Job = ReadingJobs.Details });
         var asked = (await GetProvidersAsync(libraryId, cancellationToken)).ToList();
         if (asked.Count == 0) return;
 
@@ -59,10 +62,12 @@ public sealed class BookDetailsManager(
             if (asked.Count == 0) break;
             progress.Report($"Looking up details ({++done}/{due.Count})");
             if (await books.GetAsync(id, cancellationToken) is not { } book) continue;
+            using var inBook = logger.BeginScope(About(book));
 
-            var answer = await AskAsync(book, asked, link => IsDue(link, askAgainBefore, refreshedBefore), (provider, until) =>
+            var answer = await AskAsync(book, asked, link => IsDue(link, askAgainBefore, refreshedBefore), (provider, answer) =>
             {
-                asked.Remove(provider);
+                if (!answer.IsOneFailure) asked.Remove(provider);
+                var until = answer.RetryAtUtc ?? DateTime.UtcNow + CatalogTimes.WaitWithoutATime;
                 retryAt = retryAt < until ? retryAt : until;
             }, cancellationToken);
             if (answer.FoundAnything && ++found % AnnounceEvery == 0) await notifier.NotifyLibraryUpdatedAsync(libraryId);
@@ -76,6 +81,7 @@ public sealed class BookDetailsManager(
     public async Task<CatalogLookupOutcome> LookUpBookAsync(Guid bookId, CancellationToken cancellationToken = default)
     {
         if (await books.GetAsync(bookId, cancellationToken) is not { } book) return CatalogLookupOutcome.NotInLibrary;
+        using var inBook = logger.BeginScope(About(book));
 
         var asked = await GetProvidersAsync(book.LibraryId, cancellationToken);
         var answer = await AskAsync(book, asked, _ => true, (_, _) => { }, cancellationToken);
@@ -90,6 +96,7 @@ public sealed class BookDetailsManager(
     public async Task<BookMatchesVM?> SearchAsync(Guid bookId, string? title, string? author, CancellationToken cancellationToken = default)
     {
         if (await books.GetAsync(bookId, cancellationToken) is not { } book) return null;
+        using var inBook = logger.BeginScope(About(book));
 
         var query = new BookQuery { Format = Kind(book.Format), Title = Or(title, book.Title), Author = title == null ? Or(author, book.Author) : Or(author, null) };
         var answers = await Task.WhenAll((await GetProvidersAsync(book.LibraryId, cancellationToken)).Select(async provider =>
@@ -106,6 +113,7 @@ public sealed class BookDetailsManager(
     public async Task<CatalogLookupOutcome> ChooseAsync(Guid bookId, string providerId, string externalId, string? region, CancellationToken cancellationToken = default)
     {
         if (await books.GetAsync(bookId, cancellationToken) is not { } book) return CatalogLookupOutcome.NotInLibrary;
+        using var inBook = logger.BeginScope(About(book));
         if ((await GetProvidersAsync(book.LibraryId, cancellationToken)).FirstOrDefault(p => p.Id == providerId) is not { } provider) return CatalogLookupOutcome.NoMatch;
 
         var answer = await provider.FindBookAsync(new BookQuery { Format = Kind(book.Format), ProviderId = externalId, Region = region }, cancellationToken);
@@ -117,8 +125,10 @@ public sealed class BookDetailsManager(
         return CatalogLookupOutcome.Done;
     }
 
+    private static LogSubject About(BookToLookUp book) => new() { LibraryId = book.LibraryId, Item = book.Title, ItemId = book.Id, Job = ReadingJobs.Details };
+
     private async Task<Answered> AskAsync(
-        BookToLookUp book, IReadOnlyCollection<IBookMetadataProvider> asked, Func<KnownCatalogLink?, bool> isDue, Action<IBookMetadataProvider, DateTime> onUnavailable, CancellationToken cancellationToken)
+        BookToLookUp book, IReadOnlyCollection<IBookMetadataProvider> asked, Func<KnownCatalogLink?, bool> isDue, Action<IBookMetadataProvider, CatalogAnswer<BookMetadata>> onUnavailable, CancellationToken cancellationToken)
     {
         bool found = false, cutShort = false;
         foreach (var provider in asked.ToList())
@@ -131,7 +141,7 @@ public sealed class BookDetailsManager(
             {
                 case CatalogStatus.Unavailable:
                     cutShort = true;
-                    onUnavailable(provider, answer.RetryAtUtc ?? DateTime.UtcNow + CatalogTimes.WaitWithoutATime);
+                    onUnavailable(provider, answer);
                     break;
                 case CatalogStatus.Found when answer.Value is { } match:
                     found = true;
@@ -147,13 +157,16 @@ public sealed class BookDetailsManager(
 
     private static async Task<CatalogAnswer<BookMetadata>> FindAsync(IBookMetadataProvider provider, BookToLookUp book, KnownCatalogLink? link, CancellationToken cancellationToken)
     {
+        CatalogAnswer<BookMetadata>? titledOtherwise = null;
         if (link?.ExternalId is { } known)
         {
             var again = await provider.FindBookAsync(new BookQuery { Format = Kind(book.Format), ProviderId = known, Region = link.Region }, cancellationToken);
-            if (again.Status != CatalogStatus.NotFound) return again;
+            if (again.Status == CatalogStatus.Unavailable) return again;
+            if (again.Value is { } match && BookMatcher.TitlesAgree(new BookQuery { Title = book.Title }, match)) return again;
+            if (again.Value != null) titledOtherwise = again;
         }
 
-        return await provider.FindBookAsync(new BookQuery
+        var found = await provider.FindBookAsync(new BookQuery
         {
             Format = Kind(book.Format),
             Isbn = book.Isbn,
@@ -164,6 +177,7 @@ public sealed class BookDetailsManager(
             Year = book.Year,
             Duration = book.LengthSeconds is > 0 and var seconds ? TimeSpan.FromSeconds(seconds) : null
         }, cancellationToken);
+        return found.Status == CatalogStatus.NotFound && titledOtherwise != null ? titledOtherwise : found;
     }
 
     private async Task SaveAsync(BookToLookUp book, IBookMetadataProvider provider, BookMetadata match, bool isChosen, CancellationToken cancellationToken)

@@ -50,6 +50,30 @@ public sealed class WikidataSeriesProviderTests
     }
 
     [Theory]
+    [InlineData(null, "https://github.com/axufuris/VoraMediaServer")]
+    [InlineData("https://example.com/books", "https://example.com/books")]
+    [InlineData("call me", "https://github.com/axufuris/VoraMediaServer")]
+    public async Task Every_question_says_who_to_contact(string? entered, string sent)
+    {
+        if (entered != null) _host.Settings["contact"] = entered;
+
+        await _provider.FindSeriesAsync("Harbour", "Ada Example", Token);
+
+        _host.UserAgents.Should().HaveCount(3).And.AllBe($"Vora/1.2 ({sent})");
+    }
+
+    [Fact]
+    public async Task The_contact_is_filled_in_and_a_wrong_one_is_pointed_out()
+    {
+        _provider.GetSettingDefinitions().Should().ContainSingle().Which.DefaultValue.Should().Be("https://github.com/axufuris/VoraMediaServer");
+
+        (await _provider.TestConnectionAsync(new Dictionary<string, string> { ["contact"] = "call me" }, Token)).Success.Should().BeFalse();
+        _host.Requests.Should().BeEmpty();
+        (await _provider.TestConnectionAsync(new Dictionary<string, string>(), Token)).Success.Should().BeTrue();
+        _host.UserAgents.Should().Equal("Vora/1.2 (https://github.com/axufuris/VoraMediaServer)");
+    }
+
+    [Theory]
     [InlineData("Harbour", "Bo Sample")]
     [InlineData("Harbour Lights", "Ada Example")]
     [InlineData("Harbour", "")]

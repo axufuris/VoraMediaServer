@@ -1,13 +1,12 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BookDetails } from '../../api/Books/bookService';
-import BookMatchModal from './BookMatchModal';
+import BookMatchModal, { type MatchableBook } from './BookMatchModal';
 
 const mocks = vi.hoisted(() => ({ findMatches: vi.fn(), chooseMatch: vi.fn() }));
 vi.mock('../../api/Books/bookService', () => ({ bookService: mocks }));
 
-const book = { id: 'b1', format: 'EBook', title: 'Night Train', people: [{ id: 'p1', name: 'Ada Example', isAuthor: true, isNarrator: false, books: 1 }] } as BookDetails;
+const book: MatchableBook = { id: 'b1', format: 'EBook', title: 'Night Train', author: 'Ada Example' };
 const match = { providerId: 'openlibrary_books', providerName: 'Open Library', externalId: 'OL1W', title: 'Night Train', authors: 'Ada Example', year: 1901 };
 
 const open = () => {

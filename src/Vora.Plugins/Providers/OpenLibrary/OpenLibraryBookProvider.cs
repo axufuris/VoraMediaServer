@@ -31,7 +31,6 @@ public sealed partial class OpenLibraryBookProvider : IBookMetadataProvider, IPl
     public string DeveloperName => "Andy Xufuris";
     public string DocumentationUrl => "https://openlibrary.org/developers/api";
     public IEnumerable<LibraryKind> SupportedLibraryKinds => [LibraryKind.EBook, LibraryKind.Audiobook];
-    public CatalogCredit Credit { get; } = new("Data from Open Library", "https://openlibrary.org");
 
     public OpenLibraryBookProvider(IHttpClientFactory httpClientFactory, IServiceScopeFactory scopeFactory, ILogger<OpenLibraryBookProvider> logger)
         : this(httpClientFactory, scopeFactory, logger, SharedGate)
@@ -56,18 +55,22 @@ public sealed partial class OpenLibraryBookProvider : IBookMetadataProvider, IPl
                 : CatalogAnswer<BookMetadata>.NotFound();
         }
 
+        BookMetadata? titledOtherwise = null;
         if (Isbns.Clean(query.Isbn) is { } isbn)
         {
             var byIsbn = await FindByIsbnAsync(isbn, cancellationToken);
             if (byIsbn.Status == CatalogStatus.Unavailable) return byIsbn;
-            if (byIsbn.Value is { } book && BookMatcher.Agrees(query, book)) return byIsbn;
+            if (byIsbn.Value is { } book && BookMatcher.Agrees(query, book))
+            {
+                if (BookMatcher.TitlesAgree(query, book)) return byIsbn;
+                titledOtherwise = book;
+            }
         }
 
         var found = await SearchBooksAsync(query, cancellationToken);
-        if (found.Value == null) return found.Without<IReadOnlyList<BookMetadata>, BookMetadata>();
-        return BookMatcher.Pick(query, found.Value) is { } match
-            ? await LoadWorkAsync(match.ProviderId, null, match, cancellationToken)
-            : CatalogAnswer<BookMetadata>.NotFound();
+        if (found.Status == CatalogStatus.Unavailable) return found.Without<IReadOnlyList<BookMetadata>, BookMetadata>();
+        if (found.Value != null && BookMatcher.Pick(query, found.Value) is { } match) return await LoadWorkAsync(match.ProviderId, null, match, cancellationToken);
+        return titledOtherwise != null ? CatalogAnswer<BookMetadata>.Found(titledOtherwise) : CatalogAnswer<BookMetadata>.NotFound();
     }
 
     public async Task<CatalogAnswer<IReadOnlyList<BookMetadata>>> SearchBooksAsync(BookQuery query, CancellationToken cancellationToken = default)

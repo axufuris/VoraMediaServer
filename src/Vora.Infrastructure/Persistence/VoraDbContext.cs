@@ -1331,6 +1331,7 @@ public class VoraDbContext : DbContext
         modelBuilder.Entity<ProfileAccessSchedule>(entity =>
         {
             entity.HasKey(e => e.Id);
+            entity.Property(e => e.TimeZone).HasMaxLength(64).HasDefaultValue("");
 
             entity.HasOne(e => e.UserProfile)
                   .WithMany(p => p.AccessSchedules)
@@ -1938,6 +1939,10 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.ScanIgnoredFolders)
                   .HasConversion(converters.StringList)
                   .Metadata.SetValueComparer(converters.StringListComparer);
+            entity.Property(e => e.TimeZonesBySchedule)
+                  .HasConversion(converters.StringMap)
+                  .HasDefaultValueSql("'{}'")
+                  .Metadata.SetValueComparer(converters.StringMapComparer);
             entity.Property(e => e.Id).HasMaxLength(64);
             entity.Property(e => e.ServerName).HasMaxLength(128);
             entity.Property(e => e.PasswordSignInEnabled).HasDefaultValue(true);
@@ -2272,6 +2277,8 @@ public class VoraDbContext : DbContext
     {
         public ValueConverter<List<string>, string> StringList { get; }
         public ValueComparer<List<string>> StringListComparer { get; }
+        public ValueConverter<Dictionary<string, string>, string> StringMap { get; }
+        public ValueComparer<Dictionary<string, string>> StringMapComparer { get; }
         public ValueConverter<List<Guid>, string> GuidList { get; }
         public ValueComparer<List<Guid>> GuidListComparer { get; }
 
@@ -2288,6 +2295,19 @@ public class VoraDbContext : DbContext
                 (c1, c2) => c1 != null && c2 != null && c1.SequenceEqual(c2),
                 c => c.Aggregate(0, (a, v) => HashCode.Combine(a, v.GetHashCode())),
                 c => c.ToList()
+            );
+
+            StringMap = new ValueConverter<Dictionary<string, string>, string>(
+                v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                v => string.IsNullOrWhiteSpace(v)
+                    ? new Dictionary<string, string>()
+                    : JsonSerializer.Deserialize<Dictionary<string, string>>(v, (JsonSerializerOptions?)null) ?? new Dictionary<string, string>()
+            );
+
+            StringMapComparer = new ValueComparer<Dictionary<string, string>>(
+                (c1, c2) => c1 != null && c2 != null && c1.Count == c2.Count && !c1.Except(c2).Any(),
+                c => c.Aggregate(0, (a, v) => a ^ HashCode.Combine(v.Key, v.Value)),
+                c => new Dictionary<string, string>(c)
             );
 
             GuidList = new ValueConverter<List<Guid>, string>(

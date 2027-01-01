@@ -8,6 +8,7 @@ using Vora.Application.Downloads.Copies;
 using Vora.Application.Media;
 using Vora.Application.Settings;
 using Vora.Application.Streaming;
+using Vora.Application.Users.AccessHours;
 using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Entities.Podcasts;
@@ -26,6 +27,7 @@ public sealed class OfflineManagerTests : IDisposable
     private readonly IOfflinePackages _packages = Substitute.For<IOfflinePackages>();
     private readonly IAudioTranscodeService _audio = Substitute.For<IAudioTranscodeService>();
     private readonly IOfflineCopyManager _copies = Substitute.For<IOfflineCopyManager>();
+    private readonly IProfileHours _hours = Substitute.For<IProfileHours>();
     private readonly ServerSetting _settings = new();
     private readonly OfflineManager _manager;
     private readonly Guid _profile = Guid.NewGuid();
@@ -45,7 +47,7 @@ public sealed class OfflineManagerTests : IDisposable
         _copies.GetAsync(default!, Token).ReturnsForAnyArgs(new OfflineCopyAnswer(null, Guid.Empty, null, OfflineCopyManager.SwitchedOff));
         _copies.WhyNotAsync(default!, default).ReturnsForAnyArgs(OfflineCopyManager.SwitchedOff);
         var signer = new StreamingTokenSigner(Options.Create(new Application.Auth.JwtOptions { SecretKey = new string('k', 64) }), NullLogger<StreamingTokenSigner>.Instance);
-        _manager = new OfflineManager(_offline, Substitute.For<IComicRepository>(), _opener, _packages, _copies, _audio, Substitute.For<ISubtitleExtractionService>(), signer, settings);
+        _manager = new OfflineManager(_offline, Substitute.For<IComicRepository>(), _opener, _packages, _copies, _audio, Substitute.For<ISubtitleExtractionService>(), signer, settings, _hours);
     }
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
@@ -109,6 +111,27 @@ public sealed class OfflineManagerTests : IDisposable
         (await CheckAsync(null)).ValidForSeconds.Should().Be(seconds);
     }
 
+    [Theory]
+    [InlineData(30, 30)]
+    [InlineData(0, 90)]
+    [InlineData(365, 90)]
+    public async Task The_check_sends_the_allowed_hours_for_the_time_without_the_server(int days, int asked)
+    {
+        _settings.OfflineDays = days;
+        var times = new[] { new OpenTime(DateTime.UnixEpoch, DateTime.UnixEpoch.AddHours(2)) };
+        _hours.OpenTimes(_profile, asked).Returns(times);
+
+        (await CheckAsync(null)).OpenTimes.Should().Equal(times);
+    }
+
+    [Fact]
+    public async Task A_profile_without_hours_gets_none_in_the_check()
+    {
+        _hours.OpenTimes(default, default).ReturnsForAnyArgs((IReadOnlyList<OpenTime>?)null);
+
+        (await CheckAsync(null)).OpenTimes.Should().BeNull();
+    }
+
     [Fact]
     public async Task Each_saved_title_gets_its_own_state()
     {
@@ -157,22 +180,6 @@ public sealed class OfflineManagerTests : IDisposable
         title.Files[0].ContentType.Should().Be("audio/mpeg");
     }
 
-    [Theory]
-    [InlineData("alac", "m4a", true)]
-    [InlineData("alac", "m4a,alac", false)]
-    [InlineData("alac", null, false)]
-    [InlineData("aac", "m4a", false)]
-    public async Task An_Apple_Lossless_song_is_sent_as_it_is_only_to_an_app_that_names_it(string codec, string? formats, bool isConverted)
-    {
-        Has(new Track { Title = "T", AudioCodec = codec }, Part("song.m4a"));
-        _audio.GetTranscodedFileAsync(default, default!, default, default!, default!, Token).ReturnsForAnyArgs(Save("song.mp3", 4));
-
-        var title = await PrepareAsync(formats: formats?.Split(',').ToList());
-
-        title.Status.Should().Be(OfflineStatus.Ready);
-        title.Files[0].Name.Should().Be(isConverted ? "part-000.mp3" : "part-000.m4a");
-    }
-
     [Fact]
     public async Task Asking_only_for_the_choices_orders_no_copy()
     {
@@ -208,6 +215,32 @@ public sealed class OfflineManagerTests : IDisposable
         title.Status.Should().Be(OfflineStatus.Choices);
         title.Choices.Should().BeEmpty();
         await _audio.DidNotReceiveWithAnyArgs().GetTranscodedFileAsync(default, default!, default, default!, default!, Token);
+    }
+
+    [Theory]
+    [InlineData("alac", "mp3,m4a", "part-000.mp3")]
+    [InlineData("alac", "mp3,m4a,alac", "part-000.m4a")]
+    [InlineData("alac", null, "part-000.m4a")]
+    [InlineData("aac", "mp3,m4a", "part-000.m4a")]
+    public async Task Apple_lossless_is_sent_as_it_is_only_to_an_app_that_plays_it(string codec, string? formats, string name)
+    {
+        _audio.GetTranscodedFileAsync(default, default!, default, default!, default!, Token).ReturnsForAnyArgs(Save("made.mp3"));
+        Has(new Track { Title = "T", AudioCodec = codec }, Part("song.m4a"));
+
+        var song = await PrepareAsync(formats: formats?.Split(',').ToList());
+
+        song.Files[0].Name.Should().Be(name);
+    }
+
+    [Fact]
+    public async Task An_audiobook_in_apple_lossless_is_converted_too()
+    {
+        _audio.GetTranscodedFileAsync(default, default!, default, default!, default!, Token).ReturnsForAnyArgs(Save("made.mp3"));
+        var part = Part("book.m4b");
+        part.AudioTracks.Add(new MediaAudioTrack { Codec = "alac" });
+        Has(new Book { Title = "B", Format = BookFormat.Audiobook }, part);
+
+        (await PrepareAsync(formats: ["m4b"])).Files[0].Name.Should().Be("part-000.mp3");
     }
 
     [Fact]

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Net.Http.Headers;
 using Vora.Api.Extensions;
+using Vora.Api.Middleware;
 using Vora.Application.Downloads;
 using Vora.Plugins;
 
@@ -12,9 +13,9 @@ public static class OfflineEndpoints
     public static IEndpointRouteBuilder MapOfflineEndpoints(this IEndpointRouteBuilder routes)
     {
         var group = routes.MapGroup("/api/downloads").WithTags("Downloads").RequireAuthorization();
-        group.MapPost("/check", CheckAsync).WithName("CheckDownloads").Produces<OfflineCheckVM>().ProducesProblem(StatusCodes.Status400BadRequest);
+        group.MapPost("/check", CheckAsync).OpenOutsideHours().WithName("CheckDownloads").Produces<OfflineCheckVM>().ProducesProblem(StatusCodes.Status400BadRequest);
         group.MapPost("/prepare", PrepareAsync).WithName("PrepareDownloads").Produces<OfflinePreparedVM>().ProducesProblem(StatusCodes.Status400BadRequest).Produces(StatusCodes.Status403Forbidden);
-        group.MapPost("/progress", SaveProgressAsync).WithName("SaveOfflineProgress").Produces<OfflineProgressVM>().ProducesProblem(StatusCodes.Status400BadRequest);
+        group.MapPost("/progress", SaveProgressAsync).OpenOutsideHours().WithName("SaveOfflineProgress").Produces<OfflineProgressVM>().ProducesProblem(StatusCodes.Status400BadRequest);
         group.MapGet("/file/{token}", GetFileAsync).WithName("GetDownloadFile").AllowAnonymous().Produces(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
         return routes;
     }

@@ -2,6 +2,13 @@ namespace Vora.Application.Libraries;
 
 public sealed record LibraryFolderList(string Name, List<string> FolderPaths);
 
+public enum FolderOverlap
+{
+    Same,
+    Inside,
+    Around
+}
+
 public static class LibraryFolders
 {
     public static List<string> Normalize(IEnumerable<string> folders) => Normalize(folders, OperatingSystem.IsWindows());
@@ -32,6 +39,16 @@ public static class LibraryFolders
 
         return path.Length > 3 ? path.TrimEnd('\\') : path;
     }
+
+    public static FolderOverlap? Overlap(string folder, string other)
+    {
+        var (one, two) = (Comparable(folder), Comparable(other));
+        if (string.Equals(one, two, StringComparison.OrdinalIgnoreCase)) return FolderOverlap.Same;
+        if (one.StartsWith(two + "/", StringComparison.OrdinalIgnoreCase)) return FolderOverlap.Inside;
+        return two.StartsWith(one + "/", StringComparison.OrdinalIgnoreCase) ? FolderOverlap.Around : null;
+    }
+
+    private static string Comparable(string folder) => folder.Trim().Replace('\\', '/').TrimEnd('/');
 
     public static List<string> Unreachable(IEnumerable<string> folders, Func<string, bool> canOpen) =>
         folders.Where(folder => !string.IsNullOrWhiteSpace(folder) && !canOpen(folder)).ToList();

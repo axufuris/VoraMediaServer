@@ -209,6 +209,7 @@ public class TaskQueueManager : ITaskQueueManager
         {
             if (await sp.GetRequiredService<ILibraryRepository>().GetProjectedByIdAsync(libraryId, l => (LibraryType?)l.Type) is { } type && type.HoldsBooks())
             {
+                await ReadBookFilesAgainAsync(sp, libraryId, type, ct);
                 await LookUpBookDetailsAsync(sp, libraryId, since ?? queuedAt, ct);
                 return;
             }
@@ -476,6 +477,13 @@ public class TaskQueueManager : ITaskQueueManager
             rerunIfRunning: true,
             libraryId: libraryId,
             recipe: TaskRecipe.Of(nameof(QueueLookUpBookDetails), new { libraryId, libraryName, forceOverride, since = forcedSince }));
+    }
+
+    private static async Task ReadBookFilesAgainAsync(IServiceProvider sp, Guid libraryId, LibraryType type, CancellationToken cancellationToken)
+    {
+        var progress = sp.GetRequiredService<ITaskProgressReporter>();
+        if (type == LibraryType.EBook) await sp.GetRequiredService<IEbookScanManager>().ScanLibraryAsync(libraryId, force: true, progress, cancellationToken);
+        else if (type == LibraryType.Audiobook) await sp.GetRequiredService<IAudiobookScanManager>().ScanLibraryAsync(libraryId, force: true, progress, cancellationToken);
     }
 
     private static async Task LookUpBookDetailsAsync(IServiceProvider sp, Guid libraryId, DateTime? refreshedBefore, CancellationToken cancellationToken)

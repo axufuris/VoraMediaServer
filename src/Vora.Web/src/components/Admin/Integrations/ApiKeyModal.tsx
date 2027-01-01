@@ -130,7 +130,7 @@ export default function ApiKeyModal({ apiKey, scopes, users, now, serverId, onCr
                         )}
                         {ignoresAccessHours && (
                             <p id="api-key-hours-warning" role="note" className="mt-1.5 rounded-md bg-[var(--vora-warning-soft)] px-3 py-2 text-xs text-[var(--vora-warning-text)]">
-                                This profile has access hours. The server doesn't check them, so a key acting as this profile works at any hour.
+                                This profile has allowed hours. They hold for people using Vora, not for keys: a key acting as this profile works at any hour.
                             </p>
                         )}
                         <Hint>The key sees the libraries this profile can open, and its requests follow this profile's approval rules.</Hint>

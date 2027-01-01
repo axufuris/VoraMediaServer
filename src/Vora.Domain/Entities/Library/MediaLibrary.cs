@@ -28,6 +28,7 @@ public class MediaLibrary
     public bool SaveReadAlongBesideBooks { get; set; }
 
     public string? DefaultAgeRating { get; set; }
+    public bool HideProtectedBooks { get; set; }
 
     public bool EnableRealTimeWatching { get; set; } = true;
     public bool FindExtras { get; set; } = true;

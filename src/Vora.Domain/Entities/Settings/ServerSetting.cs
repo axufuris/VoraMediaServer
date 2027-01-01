@@ -26,12 +26,16 @@ public class ServerSetting
     public bool PasswordSignInEnabled { get; set; } = true;
     public string? PublicBaseUrl { get; set; }
 
-    // Which clock every scheduled time on this server is read against, as an
+    // The server's own time zone: whole days, and every scheduled time without a
+    // zone of its own, are read against it. An
     // IANA id ("America/Chicago"). Empty means the container's own clock, which
     // is UTC unless a TZ environment variable says otherwise — so a server left
     // at the default ran "02:00" at 02:00 UTC while the admin who typed it
     // meant their own 2am.
     public string ScheduleTimeZone { get; set; } = string.Empty;
+
+    // The IANA zone each daily time was set in, by the schedule's name. One that isn't here is in the server's.
+    public Dictionary<string, string> TimeZonesBySchedule { get; set; } = new();
 
     public bool EnableNightlyScan { get; set; }
     public TimeSpan NightlyScanTime { get; set; } = new(2, 0, 0);
@@ -190,6 +194,7 @@ public class ServerSetting
     public bool EnableAiMusicPlaylists { get; set; }
     public bool EnableAiPlaylistRequests { get; set; } = true;
     public bool EnableBookRecaps { get; set; }
+    public bool EnableBookTranslation { get; set; }
     public int AiPlaylistRequestsPerDay { get; set; } = 10;
     public double AiPlaylistMatchWindow { get; set; } = 0.04;
     public DateTime? WeeklyMixLastRefreshedAt { get; set; }

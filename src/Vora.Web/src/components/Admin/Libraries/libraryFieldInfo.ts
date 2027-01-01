@@ -8,6 +8,8 @@ export const LIBRARY_INFO = {
     folderPaths: 'The folders Vora scans for this library, as the server sees them. In Docker that is the path inside the container, not the one on the host.',
     readAlong: 'When a book is here as an e-book and as an audiobook, the server works out when each sentence is spoken, so people can follow the words while they listen. It only runs when Read-Along is turned on for the server, and both libraries have to allow it.',
     readAlongBesideBooks: 'Also keeps each book’s timings in a small file next to the e-book, so they survive a new server. Vora needs permission to write in the folders. Turned off, they are kept in Vora’s own data folder only.',
+    hideProtectedBooks: 'Books locked with copy protection can be listed but not opened in Vora. Turned on, everyone who isn’t a server admin no longer sees them.',
+    leftOutFolders: 'Folders inside this library’s folders that are skipped. Their titles leave this library, and the files stay where they are. Use it when another library looks after that folder.',
     watching: 'Vora notices new, changed and removed files in these folders by itself, usually within a minute or so. Turned off, they are picked up by the nightly scan, a manual scan or a webhook from Radarr or Sonarr.',
     findExtras: 'Adds links to trailers, clips and featurettes that the metadata provider lists for each title. They play from YouTube and are never downloaded. Extras stored beside your files are found either way.',
     onlyTrailers: 'Keeps only the trailers from Find extras and leaves out clips, featurettes and behind-the-scenes videos.',

@@ -41,6 +41,16 @@ public class ComicEndpointTests(VoraApiTestFactory factory) : IClassFixture<Vora
     }
 
     [Fact]
+    public async Task Only_an_admin_sees_the_misnamed_files()
+    {
+        using var viewer = await CreateClient().GetAsync($"/api/comics/misnamed-files?libraryId={Guid.NewGuid()}", Token);
+        using var admin = await CreateClient(isAdmin: true).GetAsync($"/api/comics/misnamed-files?libraryId={Guid.NewGuid()}", Token);
+
+        viewer.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        admin.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task A_comic_opens_at_the_saved_page_and_a_finished_one_at_the_start()
     {
         _pages.GetPagesAsync(_issue, default, default, default, Arg.Any<MediaAccessFilter>(), true, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(new ComicPagesAnswer(new ComicPagesVM(), null));

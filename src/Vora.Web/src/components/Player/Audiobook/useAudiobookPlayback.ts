@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type Hls from 'hls.js';
 import { bookService, type BookChapter, type BookDetails } from '../../../api/Books/bookService';
+import { readingActivityService } from '../../../api/Books/readingActivityService';
 import { usePlayer, usePlayerTime, type PlayableMedia, type PlayWishHold } from '../../../contexts/usePlayer';
 import { useSleepTimer } from '../../../contexts/useSleepTimer';
 import { streamQualityOf, useAudiobookSettings } from '../../../utils/audiobookSettings';
@@ -128,6 +129,8 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
             const now = Date.now();
             if (now - retriedAtRef.current < RETRY_WAIT_MS) {
                 stopWith(BOOK_ERROR);
+                const reason = video.error?.message || 'The audio stopped twice in a row.';
+                readingActivityService.report({ kind: 'audio', message: reason, itemId: bookId, position: `${Math.round(positionRef.current)} seconds` }, serverId);
                 return;
             }
             retriedAtRef.current = now;

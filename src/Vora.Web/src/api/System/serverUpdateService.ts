@@ -20,6 +20,7 @@ export interface AutomaticUpdateVM {
     enabled: boolean;
     windowStart: string;
     windowEnd: string;
+    timeZone?: string;
     lastAttempt?: AutomaticUpdateAttemptVM | null;
 }
 

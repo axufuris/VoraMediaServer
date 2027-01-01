@@ -5,6 +5,7 @@ using Vora.Application.Comics.Names;
 using Vora.Application.Comics.Scanning;
 using Vora.Application.Comics.ViewModels;
 using Vora.Application.Libraries;
+using Vora.Application.Logging;
 using Vora.Application.Media;
 using Vora.Domain.Enums;
 using Vora.Plugins.Dtos;
@@ -44,13 +45,15 @@ public sealed class ComicDetailsManager(
         public bool IsDue(KnownCatalogLink? link) =>
             link == null || link.CheckedAt < refreshedBefore || (link.ExternalId == null && link.CheckedAt < askAgainBefore);
 
-        public void Leave(IComicMetadataProvider provider, DateTime? retryAt)
+        public void Leave<T>(IComicMetadataProvider provider, CatalogAnswer<T> answer) where T : class
         {
-            Asked.Remove(provider);
-            var until = retryAt ?? DateTime.UtcNow + CatalogTimes.WaitWithoutATime;
+            if (!answer.IsOneFailure) Asked.Remove(provider);
+            var until = answer.RetryAtUtc ?? DateTime.UtcNow + CatalogTimes.WaitWithoutATime;
             RetryAt = RetryAt < until ? RetryAt : until;
         }
     }
+
+    private static LogSubject About(ComicRunToLookUp run) => new() { LibraryId = run.LibraryId, Item = run.SeriesTitle, ItemId = run.SeriesId, Job = ReadingJobs.Details };
 
     public async Task<bool> HasWorkAsync(Guid libraryId, CancellationToken cancellationToken = default) =>
         await GetProvidersAsync(libraryId, cancellationToken) is { Count: > 0 } asked
@@ -58,6 +61,7 @@ public sealed class ComicDetailsManager(
 
     public async Task LookUpLibraryAsync(Guid libraryId, DateTime? refreshedBefore, ITaskProgressReporter progress, CancellationToken cancellationToken = default)
     {
+        using var inLibrary = logger.BeginScope(new LogSubject { LibraryId = libraryId, Job = ReadingJobs.Details });
         var asked = await GetProvidersAsync(libraryId, cancellationToken);
         if (asked.Count == 0) return;
 
@@ -72,6 +76,7 @@ public sealed class ComicDetailsManager(
             var label = $"Looking up series ({++done}/{due.Count})";
             progress.Report(label);
             if (await comics.GetRunAsync(id, cancellationToken) is not { } comic) continue;
+            using var inSeries = logger.BeginScope(About(comic));
 
             if (!await LookUpRunAsync(comic, run, label, progress, cancellationToken)) continue;
             found++;
@@ -86,6 +91,7 @@ public sealed class ComicDetailsManager(
     public async Task<ComicMatchesVM?> SearchAsync(Guid runId, string? name, int? year, CancellationToken cancellationToken = default)
     {
         if (await comics.GetRunAsync(runId, cancellationToken) is not { } run) return null;
+        using var inSeries = logger.BeginScope(About(run));
 
         var query = new SeriesQuery { Name = string.IsNullOrWhiteSpace(name) ? run.SeriesTitle : name.Trim(), YearBegan = string.IsNullOrWhiteSpace(name) ? year ?? run.StartYear : year };
         var answers = await Task.WhenAll((await GetProvidersAsync(run.LibraryId, cancellationToken)).Select(async provider =>
@@ -113,6 +119,7 @@ public sealed class ComicDetailsManager(
     public async Task<ComicLookup> ChooseAsync(Guid runId, string providerId, string externalId, CancellationToken cancellationToken = default)
     {
         if (await comics.GetRunAsync(runId, cancellationToken) is not { } run) return new ComicLookup(CatalogLookupOutcome.NotInLibrary);
+        using var inSeries = logger.BeginScope(About(run));
         if ((await GetProvidersAsync(run.LibraryId, cancellationToken)).FirstOrDefault(p => p.Id == providerId) is not { } provider) return new ComicLookup(CatalogLookupOutcome.NoMatch, run.LibraryId);
 
         var answer = await provider.FindSeriesAsync(new SeriesQuery { ProviderId = externalId }, cancellationToken);
@@ -138,7 +145,7 @@ public sealed class ComicDetailsManager(
                 var answer = await FindSeriesAsync(provider, comic, link, cancellationToken);
                 if (answer.Status == CatalogStatus.Unavailable)
                 {
-                    run.Leave(provider, answer.RetryAtUtc);
+                    run.Leave(provider, answer);
                     if (seriesId != null) return false;
                     continue;
                 }
@@ -158,7 +165,7 @@ public sealed class ComicDetailsManager(
         var listed = await provider.GetSeriesIssuesAsync(seriesId, cancellationToken);
         if (listed.Status == CatalogStatus.Unavailable)
         {
-            run.Leave(provider, listed.RetryAtUtc);
+            run.Leave(provider, listed);
             return false;
         }
 
@@ -178,7 +185,7 @@ public sealed class ComicDetailsManager(
             var answer = await provider.FindIssueAsync(new IssueQuery { ProviderId = named[0].ProviderId }, cancellationToken);
             if (answer.Status == CatalogStatus.Unavailable)
             {
-                run.Leave(provider, answer.RetryAtUtc);
+                run.Leave(provider, answer);
                 break;
             }
             await comics.SaveIssueAsync(issue.Id, provider.Id, answer.Value, cancellationToken);

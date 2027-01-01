@@ -4,6 +4,7 @@ import { SelectField, TextField } from '../../../Client/Primitives/Field';
 import Button from '../../../Client/Primitives/Button';
 import CheckboxRow from '../../Primitives/CheckboxRow';
 import FieldLabel from '../../Primitives/FieldLabel';
+import ScheduleZoneNote from '../../Primitives/ScheduleZoneNote';
 import SettingsCard, { FieldHint } from './SettingsCard';
 import type { ServerSettingsSectionProps } from './useServerSettingsForm';
 
@@ -48,6 +49,7 @@ export default function ThumbnailSettings({ settings, patch, serverId, showModal
                                 onChange={e => patch({ videoThumbnailScheduleTime: e.target.value })}
                                 className="w-40"
                             />
+                            <ScheduleZoneNote setIn={settings.timeZonesBySchedule?.videoThumbnails} />
                         </div>
                     )}
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

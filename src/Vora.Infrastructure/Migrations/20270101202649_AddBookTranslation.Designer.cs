@@ -14,8 +14,8 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20270101185543_AddOfflineDownloads")]
-    partial class AddOfflineDownloads
+    [Migration("20270101202649_AddBookTranslation")]
+    partial class AddBookTranslation
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1542,6 +1542,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<string>("FolderPaths")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<bool>("HideProtectedBooks")
+                        .HasColumnType("boolean");
 
                     b.Property<int>("LocalMetadataMode")
                         .HasColumnType("integer");
@@ -3986,6 +3989,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("EnableBookRecaps")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("EnableBookTranslation")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("EnableDailyMixes")
                         .HasColumnType("boolean");
 
@@ -4159,11 +4165,6 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<TimeSpan>("NightlyScanTime")
                         .HasColumnType("interval");
 
-                    b.Property<int>("OfflineDays")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasDefaultValue(30);
-
                     b.Property<int>("OnlineMarkersRefreshDays")
                         .HasColumnType("integer");
 
@@ -4280,6 +4281,12 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<string>("SubtitleSearchProviderId")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<string>("TimeZonesBySchedule")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValueSql("'{}'");
 
                     b.Property<int>("TimeshiftMaxSessionHours")
                         .HasColumnType("integer");
@@ -5002,9 +5009,6 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<int>("BestOfflineQuality")
-                        .HasColumnType("integer");
-
                     b.Property<bool>("CanAddCustomPodcastFeeds")
                         .HasColumnType("boolean");
 
@@ -5015,9 +5019,6 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanRequestMedia")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("CanSaveOffline")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanSearchSubtitles")
@@ -5360,10 +5361,6 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("character varying(64)")
                         .HasDefaultValue("");
 
-                    b.Property<string>("OfflineKey")
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
-
                     b.Property<string>("OperatingSystem")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -5470,24 +5467,6 @@ namespace Vora.Infrastructure.Migrations
                     b.ToTable("InvitationTickets");
                 });
 
-            modelBuilder.Entity("Vora.Domain.Entities.Users.OfflineEntry", b =>
-                {
-                    b.Property<Guid>("ProfileId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("Key")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("ReceivedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("ProfileId", "Key");
-
-                    b.HasIndex("ReceivedAt");
-
-                    b.ToTable("OfflineEntries");
-                });
-
             modelBuilder.Entity("Vora.Domain.Entities.Users.PasswordResetTicket", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5586,6 +5565,13 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<TimeSpan>("StartTime")
                         .HasColumnType("interval");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("");
 
                     b.Property<Guid>("UserProfileId")
                         .HasColumnType("uuid");
@@ -5865,9 +5851,6 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<int>("BestOfflineQuality")
-                        .HasColumnType("integer");
-
                     b.Property<bool>("CanAddCustomPodcastFeeds")
                         .HasColumnType("boolean");
 
@@ -5878,9 +5861,6 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanRequestMedia")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("CanSaveOffline")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanSearchSubtitles")
@@ -7778,17 +7758,6 @@ namespace Vora.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("AccessTemplateId")
                         .OnDelete(DeleteBehavior.SetNull);
-                });
-
-            modelBuilder.Entity("Vora.Domain.Entities.Users.OfflineEntry", b =>
-                {
-                    b.HasOne("Vora.Domain.Entities.Users.UserProfile", "Profile")
-                        .WithMany()
-                        .HasForeignKey("ProfileId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Profile");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Users.PasswordResetTicket", b =>

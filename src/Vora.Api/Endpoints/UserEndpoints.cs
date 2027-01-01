@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
+using Vora.Api.Middleware;
 using Vora.Application.Auth;
 using Vora.Application.Streaming;
 using Vora.Application.Streaming.Requests;
@@ -63,6 +64,7 @@ public static class UserEndpoints
 
         group.MapGet("/{userId:guid}", GetUserAsync)
             .WithName("GetUserAccount")
+            .OpenOutsideHours()
             .Produces<UserVM>(StatusCodes.Status200OK);
 
         group.MapGet("/{userId:guid}/play-history", GetPlayHistoryAsync)

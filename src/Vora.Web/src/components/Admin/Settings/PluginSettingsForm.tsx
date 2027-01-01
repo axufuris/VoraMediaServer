@@ -5,6 +5,7 @@ import { linkify } from '../../../utils/linkify';
 import Button from '../../Client/Primitives/Button';
 import { SelectField, TextArea, TextField } from '../../Client/Primitives/Field';
 import Checkbox from '../Primitives/Checkbox';
+import ScheduleZoneNote from '../Primitives/ScheduleZoneNote';
 
 interface PluginSettingsFormProps {
     serverId?: string;
@@ -137,6 +138,7 @@ export default function PluginSettingsForm({ serverId, pluginId, pluginName, sup
                             placeholder={field.placeholder || undefined}
                         />
                     )}
+                    <ScheduleZoneNote setIn={field.timeZone} />
                 </div>
             ))}
             <div className="pt-1 flex items-center gap-2">

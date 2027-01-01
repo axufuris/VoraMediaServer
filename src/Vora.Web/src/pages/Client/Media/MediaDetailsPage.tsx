@@ -465,14 +465,15 @@ export default function MediaDetailsPage() {
     const isFullyPlayed = isFullyWatched(described);
 
     // The server has already left out every episode the library holds, so this
-    // is the next one still to come: the soonest yet to air, else one that has
-    // aired but isn't here yet.
+    // is the next one still to come: the soonest airing today or later, else
+    // one that has aired but isn't here yet.
     let nextEpisode: UpcomingEpisodeParsed | null = null;
     let nextEpisodeAired = false;
     if (media.upcomingEpisodesJson && media.upcomingEpisodesJson !== '[]') {
         try {
             const upcoming: UpcomingEpisodeParsed[] = JSON.parse(media.upcomingEpisodesJson);
-            const futureEps = upcoming.filter((ep) => serverTimeMs(ep.AirDate) >= new Date().getTime());
+            const today = new Date().setHours(0, 0, 0, 0);
+            const futureEps = upcoming.filter((ep) => serverTimeMs(ep.AirDate) >= today);
             if (futureEps.length > 0) {
                 nextEpisode = futureEps.sort((a, b) => serverTimeMs(a.AirDate) - serverTimeMs(b.AirDate))[0];
             } else if (upcoming.length > 0) {

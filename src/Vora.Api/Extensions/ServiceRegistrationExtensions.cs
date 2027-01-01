@@ -695,6 +695,11 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Books.Reading.IEbookOpener, Vora.Application.Books.Reading.EbookOpener>();
         services.AddScoped<Vora.Application.Books.Reading.IBookPageManager, Vora.Application.Books.Reading.BookPageManager>();
         services.AddScoped<Vora.Application.Books.IReadingManager, Vora.Application.Books.ReadingManager>();
+        services.AddSingleton<Vora.Application.Books.Activity.IReadingActivity, Vora.Application.Books.Activity.ReadingActivity>();
+        services.AddScoped<Vora.Application.Books.Activity.IReadingActivityRepository, Vora.Infrastructure.Persistence.Repositories.ReadingActivityRepository>();
+        services.AddScoped<Vora.Application.Books.Activity.IReadingNowManager, Vora.Application.Books.Activity.ReadingNowManager>();
+        services.AddSingleton<Vora.Application.Books.Activity.IReaderErrorLimiter, ReaderErrorLimiter>();
+        services.AddScoped<Vora.Application.Books.Activity.IReaderErrorManager, Vora.Application.Books.Activity.ReaderErrorManager>();
         services.AddScoped<Vora.Application.Books.Stats.IReadingStatsManager, Vora.Application.Books.Stats.ReadingStatsManager>();
         services.AddScoped<Vora.Application.Books.Import.IReadingImportManager, Vora.Application.Books.Import.ReadingImportManager>();
         services.AddScoped<Vora.Application.Books.Import.IReadingServerImport, Vora.Application.Books.Import.ReadingServerImport>();
@@ -711,6 +716,7 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Books.Recaps.IRecapJobs, Vora.Application.Books.Recaps.RecapJobs>();
         services.AddScoped<Vora.Application.Books.Recaps.IRecapWriter, Vora.Application.Books.Recaps.RecapWriter>();
         services.AddScoped<Vora.Application.Books.Recaps.IRecapManager, Vora.Application.Books.Recaps.RecapManager>();
+        services.AddScoped<Vora.Application.Books.Translation.IBookTranslator, Vora.Application.Books.Translation.BookTranslator>();
         services.AddScoped<Vora.Application.Books.IEditionManager, Vora.Application.Books.EditionManager>();
         services.AddScoped<Vora.Application.Books.Editing.IReadingEditManager, Vora.Application.Books.Editing.ReadingEditManager>();
         services.AddHttpClient(Vora.Application.ModelFiles.ModelFileStore.ClientName);
@@ -748,6 +754,10 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Voices.IVoiceEncoder, Vora.Infrastructure.Voices.FFmpegVoiceEncoder>();
         services.AddSingleton<Vora.Application.Voices.IVoiceManager, Vora.Application.Voices.VoiceManager>();
         services.AddSingleton<Vora.Application.Comics.Scanning.IComicFileReader, Vora.Application.Comics.Scanning.ComicFileReader>();
+        services.AddSingleton<Vora.Application.Comics.Scanning.IComicComparer, Vora.Application.Comics.Scanning.ComicComparer>();
+        services.AddScoped<Vora.Application.Comics.Scanning.ComicTwins>();
+        services.AddScoped<Vora.Application.Comics.Scanning.ComicMisnamedFiles>();
+        services.AddScoped<Vora.Application.Books.Scanning.IReadingRulesHistory, Vora.Application.Books.Scanning.ReadingRulesHistory>();
         services.AddScoped<Vora.Application.Comics.Scanning.IComicScanManager, Vora.Application.Comics.Scanning.ComicScanManager>();
         services.AddScoped<Vora.Application.Comics.Details.IComicDetailsManager, Vora.Application.Comics.Details.ComicDetailsManager>();
         services.AddScoped<Vora.Application.Comics.IComicReadingManager, Vora.Application.Comics.ComicReadingManager>();
@@ -759,6 +769,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Comics.Panels.IComicPageEditor, Vora.Application.Comics.Panels.ComicPageEditor>();
         services.AddSingleton<Vora.Application.Books.Scanning.IEbookReader, Vora.Application.Books.Scanning.EbookReader>();
         services.AddScoped<Vora.Application.Books.Scanning.IFileGenreFiller, Vora.Application.Books.Scanning.FileGenreFiller>();
+        services.AddScoped<Vora.Application.Books.Scanning.IBookNamePreviewer, Vora.Application.Books.Scanning.BookNamePreviewer>();
         services.AddScoped<Vora.Application.Books.Scanning.IEbookScanManager, Vora.Application.Books.Scanning.EbookScanManager>();
         services.AddSingleton<Vora.Application.Books.Reading.IEbookNarrationSound, Vora.Application.Books.Reading.EbookNarrationSound>();
         services.AddScoped<Vora.Application.Books.Scanning.IAudiobookScanManager, Vora.Application.Books.Scanning.AudiobookScanManager>();
@@ -867,6 +878,8 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Voices.IVoiceChoiceManager, Vora.Application.Voices.VoiceChoiceManager>();
         services.AddScoped<ISyncAndStateManager, SyncAndStateManager>();
         services.AddScoped<ISystemSettingsManager, SystemSettingsManager>();
+        services.AddSingleton<Vora.Application.Settings.Schedules.IViewerTimeZone, Vora.Api.Authentication.HttpViewerTimeZone>();
+        services.AddScoped<Vora.Application.Settings.Schedules.IScheduleViewer, Vora.Application.Settings.Schedules.ScheduleViewer>();
         services.AddScoped<IClientDefaultsManager, ClientDefaultsManager>();
         services.AddScoped<IProfileClientSettingsManager, ProfileClientSettingsManager>();
         services.AddScoped<IProfileDeviceSettingsManager, ProfileDeviceSettingsManager>();
@@ -912,6 +925,11 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IClientTemplateManager, ClientTemplateManager>();
         services.AddScoped<IRetiredTemplateKeeper, RetiredTemplateKeeper>();
         services.AddScoped<IUserManager, UserManager>();
+        services.AddHttpContextAccessor();
+        services.AddSingleton<Vora.Application.Users.AccessHours.IProfileHours, Vora.Application.Users.AccessHours.ProfileHours>();
+        services.AddSingleton<Vora.Application.Users.AccessHours.ILinkViewer, Vora.Api.Authentication.HttpLinkViewer>();
+        services.AddScoped<Vora.Application.Users.AccessHours.IAllowedHoursNotice, Vora.Application.Users.AccessHours.AllowedHoursNotice>();
+        services.AddScoped<Vora.Application.Users.AccessHours.IClosedProfileStreams, Vora.Application.Users.AccessHours.ClosedProfileStreams>();
         services.AddScoped<IAccountAdminManager, AccountAdminManager>();
         services.AddScoped<IAccessTemplateManager, AccessTemplateManager>();
         services.AddScoped<IUserMediaStateManager, UserMediaStateManager>();
@@ -989,6 +1007,7 @@ public static class ServiceRegistrationExtensions
 
     private static IServiceCollection AddVoraWorkers(this IServiceCollection services)
     {
+        services.AddHostedService<AccessHoursWorker>();
         services.AddHostedService<AnalyticsPollerWorker>();
         services.AddHostedService<DvrPostProcessingWorker>();
         services.AddHostedService<DvrStorageMonitorWorker>();

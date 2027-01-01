@@ -95,6 +95,7 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
                 links = [];
             }
             var link = links.FirstOrDefault(l => l.ProviderId == providerId) ?? Add(new CatalogLink { MediaItemId = bookId, ProviderId = providerId });
+            var isAnotherMatch = link.ExternalId != null && link.ExternalId != found.Book.ProviderId;
             link.ExternalId = found.Book.ProviderId;
             link.Region = found.Book.Region;
             link.PageUrl = found.Book.PageUrl;
@@ -103,6 +104,13 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
             await ApplyAsync(book, link, found, isChosen, cancellationToken);
             book.LastMetadataRefresh = link.CheckedAt;
             await context.SaveChangesAsync(cancellationToken);
+            if (isAnotherMatch && book.WorkLinkSource == BookWorkLinkSource.Provider)
+            {
+                book.WorkId = (await _references.EnsureWorkAsync(book.Title, BookNames.SplitPeople(book.Authors).FirstOrDefault(), book.Id, cancellationToken)).Id;
+                book.WorkLinkSource = BookWorkLinkSource.TitleAndAuthor;
+                await context.SaveChangesAsync(cancellationToken);
+            }
+            await JoinOtherEditionsAsync(book, link, cancellationToken);
         });
 
     public Task SaveNotFoundAsync(Guid bookId, string providerId, CancellationToken cancellationToken = default) =>
@@ -191,6 +199,27 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
         book.Isbn = isChosen ? Isbn(match) ?? book.Isbn : book.Isbn ?? Isbn(match);
 
         if (found.Chapters is { } chapters && Takes(BookDetail.Chapters, BookDetail.Chapters, true, true)) await ReplaceChaptersAsync(book, chapters, cancellationToken);
+    }
+
+    private async Task JoinOtherEditionsAsync(Book book, CatalogLink link, CancellationToken cancellationToken)
+    {
+        if (book.WorkLinkSource is BookWorkLinkSource.None or BookWorkLinkSource.TitleAndAuthor or BookWorkLinkSource.Provider)
+        {
+            var workId = await context.CatalogLinks
+                .Where(l => l.ProviderId == link.ProviderId && l.ExternalId == link.ExternalId && l.MediaItemId != null)
+                .Join(context.Books.Where(b => b.WorkId != null && b.WorkLinkSource != BookWorkLinkSource.Manual), l => l.MediaItemId, b => b.Id, (_, b) => b)
+                .OrderBy(b => b.AddedAt)
+                .ThenBy(b => b.Id)
+                .Select(b => b.WorkId)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (workId != null && workId != book.WorkId)
+            {
+                book.WorkId = workId;
+                book.WorkLinkSource = BookWorkLinkSource.Provider;
+                await context.SaveChangesAsync(cancellationToken);
+            }
+        }
+        if (book.WorkId is { } work) await _references.ShareSeriesAsync(work, cancellationToken);
     }
 
     private async Task<bool> AnotherCatalogHasGenresAsync(Book book, CatalogLink link, CancellationToken cancellationToken) =>

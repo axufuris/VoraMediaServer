@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Vora.Api.Extensions;
+using Vora.Api.Middleware;
 using Vora.Application.Analysis;
 using Vora.Application.Artwork;
 using Vora.Application.Media;
@@ -162,7 +163,7 @@ public static class MusicEndpoints
             .RequireAuthorization()
             .WithName("ListRecentlyPlayedItems")
             .Produces<IEnumerable<RecentlyPlayedItemVM>>(StatusCodes.Status200OK);
-        group.MapPut("/resume", SaveResumeAsync)
+        group.MapPut("/resume", SaveResumeAsync).OpenOutsideHours()
             .RequireAuthorization()
             .WithName("SaveMusicResumePoint")
             .Produces(StatusCodes.Status204NoContent)

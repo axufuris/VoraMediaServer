@@ -30,6 +30,7 @@ export const SessionKeys = {
     musicNavProfile: 'music_nav_profile',
     freshServerSetup: 'fresh_server_setup',
     setupGuidePrompted: (serverKey: string) => `setup_guide_prompted_${serverKey}`,
+    allowedHoursNoticeClosed: (serverKey: string) => `allowed_hours_notice_closed_${serverKey}`,
     newBuildReloadAt: 'new_build_reload_at',
     postSignInRedirect: 'post_sign_in_redirect',
 } as const;

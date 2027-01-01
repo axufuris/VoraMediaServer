@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import MainLayout, { type NavItem } from './MainLayout';
@@ -10,27 +10,34 @@ import { clearApiClientCache } from '../api/client';
 const mocks = vi.hoisted(() => ({
     getNavPrefs: vi.fn(),
     getLibraries: vi.fn(),
+    events: new Map<string, (payload: unknown) => void>(),
     saveNavPrefs: vi.fn(),
     getPlaybackSettings: vi.fn(),
     playbackCapabilities: vi.fn(),
+    getMyAccessHours: vi.fn(),
+    player: { currentMedia: null as { serverId?: string } | null, isMinimized: false, closePlayer: vi.fn() },
 }));
 
 vi.mock('../api/Users/profileDeviceSettingsService', () => ({
     profileDeviceSettingsService: { getNavPrefs: mocks.getNavPrefs, saveNavPrefs: mocks.saveNavPrefs, getPlaybackSettings: mocks.getPlaybackSettings },
 }));
+vi.mock('../api/Users/profileService', () => ({ profileService: { getMyAccessHours: mocks.getMyAccessHours } }));
 vi.mock('../api/Media/libraryService', () => ({ libraryService: { getLibraries: () => mocks.getLibraries() } }));
 vi.mock('../api/Auth/authService', () => ({ authService: { logout: vi.fn() } }));
 vi.mock('../api/Streaming/streamingService', () => ({ streamingService: { measureConnection: () => Promise.resolve() } }));
 vi.mock('../api/Users/deviceService', () => ({ deviceService: { updateCapabilities: () => Promise.resolve() } }));
 vi.mock('../utils/desktopCapabilities', () => ({ playbackCapabilities: mocks.playbackCapabilities }));
-vi.mock('../hooks/useSignalREvent', () => ({ useSignalREvent: () => { }, disconnectSignalR: () => { } }));
+vi.mock('../hooks/useSignalREvent', () => ({
+    useSignalREvent: (name: string, callback: (payload: unknown) => void) => { mocks.events.set(name, callback); },
+    disconnectSignalR: () => { },
+}));
 vi.mock('../hooks/useScrollRestoration', () => ({ useScrollRestoration: () => () => { } }));
 vi.mock('../hooks/useFeatureFlags', () => ({
     useFeatureFlags: () => ({ discover: true, forYou: true, releaseCalendar: true, liveTv: true, dvr: true, internetRadio: true, podcasts: true }),
 }));
 vi.mock('../desktop/useDesktopPlayback', () => ({ useDesktopPlayback: () => ({ bridge: null }) }));
 vi.mock('../desktop/desktopPlayback', () => ({ playsVideoInMpv: () => false, releaseBuiltInPlayer: () => { } }));
-vi.mock('../contexts/usePlayer', () => ({ usePlayer: () => ({ currentMedia: null, isMinimized: false }) }));
+vi.mock('../contexts/usePlayer', () => ({ usePlayer: () => mocks.player }));
 vi.mock('../dialogs', () => ({
     useDialog: () => ({ alert: () => Promise.resolve(), confirm: () => Promise.resolve(true), prompt: () => Promise.resolve(null) }),
 }));
@@ -80,6 +87,8 @@ beforeEach(() => {
     mocks.saveNavPrefs.mockResolvedValue(undefined);
     mocks.getPlaybackSettings.mockResolvedValue({ bitrate: 8, maxResolution: 1080, maxAudioChannels: 6, skipBackSeconds: 30, skipForwardSeconds: 15, seekStepSeconds: 30, volumeStepPercent: 2, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true });
     mocks.playbackCapabilities.mockResolvedValue({});
+    mocks.getMyAccessHours.mockResolvedValue({ isLimited: true, isOpen: false, message: 'Kid can use Vora again tomorrow at 8:00 AM.', timeZone: 'America/Chicago' });
+    mocks.player.currentMedia = null;
 });
 
 afterEach(() => {
@@ -126,6 +135,69 @@ describe('MainLayout loading the sidebar', () => {
     });
 });
 
+describe('MainLayout when the libraries change', () => {
+    const movies = { id: 'movies', name: 'Movies', type: 'Movie', isBeingWatched: false };
+    const books = { id: 'books', name: 'Audiobooks', type: 'Audiobook', isBeingWatched: false };
+    const changed = () => act(() => mocks.events.get('LibrariesChanged')?.(undefined));
+
+    beforeEach(() => serverVault.removeServer('second'));
+
+    it('shows a library added on the server without a reload', async () => {
+        mocks.getLibraries.mockResolvedValue([movies]);
+        renderAt('/');
+        await screen.findByRole('button', { name: 'Movies' });
+
+        mocks.getLibraries.mockResolvedValue([movies, books]);
+        changed();
+
+        expect(await screen.findByRole('button', { name: 'Audiobooks' })).toBeInTheDocument();
+    });
+
+    it('drops a library that was deleted', async () => {
+        mocks.getLibraries.mockResolvedValue([movies, books]);
+        renderAt('/');
+        await screen.findByRole('button', { name: 'Audiobooks' });
+
+        mocks.getLibraries.mockResolvedValue([movies]);
+        changed();
+
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Audiobooks' })).toBeNull());
+        expect(screen.getByRole('button', { name: 'Movies' })).toBeInTheDocument();
+    });
+
+    it('keeps the menu when reading it again fails', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => { });
+        mocks.getLibraries.mockResolvedValue([movies]);
+        renderAt('/');
+        await screen.findByRole('button', { name: 'Movies' });
+        const reads = mocks.getLibraries.mock.calls.length;
+
+        mocks.getLibraries.mockRejectedValue(new Error('offline'));
+        changed();
+
+        await waitFor(() => expect(mocks.getLibraries.mock.calls.length).toBeGreaterThan(reads));
+        await act(() => Promise.resolve());
+        expect(screen.getByRole('button', { name: 'Movies' })).toBeInTheDocument();
+    });
+
+    it('ignores an older answer that arrives after a newer one', async () => {
+        mocks.getLibraries.mockResolvedValue([movies]);
+        renderAt('/');
+        await screen.findByRole('button', { name: 'Movies' });
+
+        let answerLate: (libraries: unknown[]) => void = () => { };
+        mocks.getLibraries.mockReturnValueOnce(new Promise(resolve => { answerLate = resolve; }));
+        changed();
+        mocks.getLibraries.mockResolvedValue([movies, books]);
+        changed();
+        await screen.findByRole('button', { name: 'Audiobooks' });
+
+        await act(async () => answerLate([movies]));
+
+        expect(screen.getByRole('button', { name: 'Audiobooks' })).toBeInTheDocument();
+    });
+});
+
 describe('MainLayout identity on a second server', () => {
     const scheduledToken = (profileId: string) => {
         const today = new Date().getDay();
@@ -138,7 +210,50 @@ describe('MainLayout identity on a second server', () => {
 
         renderAt('/server/second');
 
-        expect(await screen.findByText('Outside Allowed Timeframe')).toBeInTheDocument();
+        expect(await screen.findByText('Outside allowed hours')).toBeInTheDocument();
+        expect(screen.getByText(/Kid can use Vora again tomorrow at 8:00 AM\./)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Switch Profile' })).toBeInTheDocument();
+        expect(mocks.getMyAccessHours).toHaveBeenCalledWith('second');
+        expect(mocks.getNavPrefs).not.toHaveBeenCalled();
+    });
+
+    it("goes by the server's answer, not by the clock of this device", async () => {
+        serverVault.addOrUpdateServer({ id: 'second', name: 'Second', url: 'http://second', token: scheduledToken('profile-2'), profileId: 'profile-2', isAdmin: false });
+        mocks.getMyAccessHours.mockResolvedValue({ isLimited: true, isOpen: true, timeZone: 'America/Chicago' });
+
+        renderAt('/server/second');
+
+        expect(await screen.findByRole('button', { name: 'Music' })).toBeInTheDocument();
+    });
+
+    it('stays open when the server cannot say', async () => {
+        serverVault.addOrUpdateServer({ id: 'second', name: 'Second', url: 'http://second', token: scheduledToken('profile-2'), profileId: 'profile-2', isAdmin: false });
+        mocks.getMyAccessHours.mockRejectedValue(new Error('404'));
+
+        renderAt('/server/second');
+
+        expect(await screen.findByRole('button', { name: 'Music' })).toBeInTheDocument();
+    });
+
+    it('closes what plays from the server whose hours are over, and nothing else', async () => {
+        serverVault.addOrUpdateServer({ id: 'second', name: 'Second', url: 'http://second', token: scheduledToken('profile-2'), profileId: 'profile-2', isAdmin: false });
+        mocks.player.currentMedia = { serverId: 'home' };
+        const { unmount } = renderAt('/server/second');
+        await screen.findByText('Outside allowed hours');
+        expect(mocks.player.closePlayer).not.toHaveBeenCalled();
+        unmount();
+
+        mocks.player.currentMedia = { serverId: 'second' };
+        renderAt('/server/second');
+        await screen.findByText('Outside allowed hours');
+        expect(mocks.player.closePlayer).toHaveBeenCalled();
+    });
+
+    it('asks nothing for a profile without hours', async () => {
+        renderAt('/');
+
+        expect(await screen.findByRole('button', { name: 'Music' })).toBeInTheDocument();
+        expect(mocks.getMyAccessHours).not.toHaveBeenCalled();
     });
 
     it('leaves the primary server open when only the second profile has a schedule', async () => {
@@ -147,7 +262,7 @@ describe('MainLayout identity on a second server', () => {
         renderAt('/');
 
         expect(await screen.findByRole('button', { name: 'Music' })).toBeInTheDocument();
-        expect(screen.queryByText('Outside Allowed Timeframe')).toBeNull();
+        expect(screen.queryByText('Outside allowed hours')).toBeNull();
     });
 
     it("reports this device's capabilities to a second server with that server's playback prefs", async () => {

@@ -104,6 +104,14 @@ A server set up for `Book` gives the queue an E-books and an Audiobooks tab (`re
 
 **Approve says it worked.** `useActionToast` (`components/Admin/Primitives/ActionToast.tsx`) returns a `toast` element to render at the end of the page and a `showToast(message)`; it is a polite live region, bottom right, gone after a few seconds. Approving shows `Approved "Title" and sent to Radarr.` (the default server for the request's type, or just `and sent.` when none is named). A failure keeps its alert and shows no toast.
 
+## Who is reading or listening
+
+The Dashboard's Now Playing card shows, under the streams, a row for everyone with a book or comic (`components/Admin/Dashboard/ReadingNowRow.tsx`): cover, title, profile, chapter or page or time, speed, device, and the voice or audiobook of read-along. It polls `GET /api/reading/now` (AdminOnly) every 5 seconds on its own, so a server without that route still shows its streams. There is nothing to stop or pause: reading is no stream.
+
+The server keeps no table for it. Every saved place (`POST /api/books/{id}/progress`, `POST /api/comics/issues/{id}/progress`, KOReader sync) is also noted in `ReadingActivity` (`Vora.Application/Books/Activity/`), in memory, one book and one audiobook per profile and device. Reading stays listed for 5 minutes after the last page, listening for 75 seconds after the last saved time, so a player saves at least once a minute while it plays. A place sent late (`secondsAgo`) counts from when it was read and never replaces a newer one. An e-book and an audiobook of the same work on one device are one read-along row. A restart empties the list until the next page.
+
+It shows an admin what a film's row shows, for every profile, and never notes, highlights, bookmarks or words of the book. It is not part of `/api/streaming/admin/now-playing` or the public API.
+
 ## Dynamic-range pills
 
 The Dashboard's Now Playing rows and the Watch History rows show a coloured **dynamic-range pill** (`components/Media/DynamicRangePill.tsx`): Dolby Vision in accent, HDR10+ in info, HDR10 in warning, HLG in success, and nothing for SDR. The pill reflects the **effective delivered** range — the output when the video is being transcoded, otherwise the source — so a 4K DV source tonemapped to SDR shows a resolution arrow and no pill. The web player (`GlobalVideoPlayer`) shows the same pill from `display.hdr`. The raw `HdrType` strings (`DoVi`, `DoVi/HDR10`, `HDR10PLUS`, …) are classified in one place, `utils/dynamicRange.ts` (`classifyDynamicRange`, priority DV > HDR10+ > HDR10 > HLG, mirroring the server's `BadgeResolver`; `effectiveDynamicRange` picks output-vs-source); reuse it rather than re-deriving the labels.
