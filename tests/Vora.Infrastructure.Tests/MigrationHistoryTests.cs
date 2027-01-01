@@ -7,14 +7,15 @@ public class MigrationHistoryTests
 {
     public const string Initial = "20260927181700_Initial";
     public const string ChangesSinceInitial = "20261229114303_ChangesSinceInitial";
+    public const string AddAudiobooks = "20270101000645_AddAudiobooks";
 
     [Fact]
-    public void The_history_is_initial_then_one_migration_with_everything_since()
+    public void The_history_is_initial_then_changes_since_then_plain_migrations()
     {
         using var db = new VoraDbContext(new DbContextOptionsBuilder<VoraDbContext>()
             .UseNpgsql("Host=unused", npgsql => npgsql.UseVector())
             .Options);
 
-        db.Database.GetMigrations().Should().Equal(Initial, ChangesSinceInitial);
+        db.Database.GetMigrations().Should().Equal(Initial, ChangesSinceInitial, AddAudiobooks);
     }
 }

@@ -75,6 +75,16 @@ public static class AuthExtensions
         return user.FindAll("allowedMusicRating").Select(c => c.Value).ToList();
     }
 
+    public static List<string> GetAllowedBookRatings(this ClaimsPrincipal user)
+    {
+        return user.FindAll("allowedBookRating").Select(c => c.Value).ToList();
+    }
+
+    public static List<string> GetAllowedComicRatings(this ClaimsPrincipal user)
+    {
+        return user.FindAll("allowedComicRating").Select(c => c.Value).ToList();
+    }
+
     public static bool BlockUnratedContent(this ClaimsPrincipal user)
     {
         var claim = user.FindFirst("blockUnrated");
@@ -97,6 +107,8 @@ public static class AuthExtensions
 
     public static MediaAccessFilter GetMediaAccessFilter(this ClaimsPrincipal user) => new()
     {
+        AllowedBookRatings = user.GetAllowedBookRatings(),
+        AllowedComicRatings = user.GetAllowedComicRatings(),
         HasAllLibraryAccess = user.HasAllLibraryAccess(),
         AllowedLibraryIds = user.GetAllowedLibraryIds(),
         AllowedMovieRatings = user.GetAllowedMovieRatings(),

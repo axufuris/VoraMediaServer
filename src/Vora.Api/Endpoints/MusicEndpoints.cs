@@ -755,11 +755,12 @@ public static class MusicEndpoints
         return Results.Ok(items);
     }
 
-    private static async Task<IResult> GetContinueListeningAsync([FromQuery] int? limit, [FromQuery] bool? podcasts, ClaimsPrincipal user, IContinueListeningManager manager)
+    private static async Task<IResult> GetContinueListeningAsync([FromQuery] int? limit, [FromQuery] bool? podcasts, ClaimsPrincipal user, HttpRequest request, IContinueListeningManager manager)
     {
         var profileId = user.GetProfileId();
         if (profileId == null) return Results.Forbid();
-        var entries = await manager.GetEntriesAsync(profileId.Value, user.GetPlaylistAccessFilter(), limit ?? MusicResumeManager.DefaultLimit, podcasts ?? true);
+        var entries = await manager.GetEntriesAsync(profileId.Value, user.GetPlaylistAccessFilter(), limit ?? MusicResumeManager.DefaultLimit, podcasts ?? true,
+            request.ClientShows(ClientCapabilities.Audiobooks) ? user.GetMediaAccessFilter() : null);
         return Results.Ok(entries);
     }
 

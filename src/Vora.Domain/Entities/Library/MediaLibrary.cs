@@ -24,6 +24,8 @@ public class MediaLibrary
     public LocalMetadataMode LocalMetadataMode { get; set; } = LocalMetadataMode.Off;
     public bool PreferLocalArtwork { get; set; }
 
+    public string? DefaultAgeRating { get; set; }
+
     public bool EnableRealTimeWatching { get; set; } = true;
     public bool FindExtras { get; set; } = true;
     public bool OnlyShowTrailers { get; set; }

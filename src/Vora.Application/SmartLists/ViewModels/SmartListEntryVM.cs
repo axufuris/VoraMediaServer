@@ -1,4 +1,5 @@
 using Vora.Application.Artwork;
+using Vora.Application.Books.ViewModels;
 using Vora.Application.Iptv.ViewModels;
 using Vora.Application.Libraries.ViewModels;
 using Vora.Application.Media.ViewModels;
@@ -14,7 +15,8 @@ public enum SmartListEntryKind
     PodcastEpisode,
     Album,
     Recording,
-    MusicResume
+    MusicResume,
+    Audiobook
 }
 
 public class SmartListEntryVM
@@ -31,4 +33,5 @@ public class SmartListEntryVM
     public AlbumVM? Album { get; set; }
     public IptvRecordingSessionVM? Recording { get; set; }
     public MusicResumeItemVM? MusicResume { get; set; }
+    public ContinueListeningBookVM? Audiobook { get; set; }
 }

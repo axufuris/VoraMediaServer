@@ -203,6 +203,10 @@ public sealed class MediaWebhookProcessor : BackgroundService, IMediaWebhookQueu
         {
             taskQueue.QueueScanNewMusicFile(target.Library.Id, path);
         }
+        else if (target.Library.Type == LibraryType.Audiobook)
+        {
+            taskQueue.QueueScanAudiobookFolder(target.Library.Id, path);
+        }
         else
         {
             taskQueue.QueueScanNewFile(target.Library.Id, path);
