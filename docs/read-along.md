@@ -58,6 +58,8 @@ One book at a time is enough: whisper.cpp uses half the processor, eight threads
 - `TimeOf(href, fragment)` and `SentenceAt(seconds)` go between a place in the text and one in the audio, so someone can read on where they stopped listening.
 - `TextCovered` is the share of the book's words that were heard. Under 80 % (`MayBeAnotherEdition`) the audiobook is probably abridged or a different edition, and the person should be told.
 
+- **In the web reader**, *Read along* starts it. `useReadAlong` follows the audiobook in the player; `useOwnNarration` plays a book's [own recording](ebook-reading.md#a-books-own-narration). Turning a page yourself stops the page from following, until *Follow*.
+
 ## How the times are found
 
 1. **Sentences** (`SentenceMarker`, and the `SentenceSplitter` reading documents use): each page is split into sentences, numbered from the top. Note marks, hidden text and contents lists aren't read aloud, so they get none. A sentence longer than 220 characters is split at a pause.
