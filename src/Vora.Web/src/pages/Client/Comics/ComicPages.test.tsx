@@ -8,7 +8,7 @@ import { StorageKeys } from '../../../utils/storageKeys';
 import ComicIssuePage from './ComicIssuePage';
 import ComicSeriesPage from './ComicSeriesPage';
 
-const mocks = vi.hoisted(() => ({ getSeries: vi.fn(), getIssue: vi.fn(), getAllIssues: vi.fn(), markFinished: vi.fn(), markSeries: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getSeries: vi.fn(), getIssue: vi.fn(), getAllIssues: vi.fn(), markFinished: vi.fn(), markSeries: vi.fn(), findMatches: vi.fn(), chooseMatch: vi.fn(), refreshDetails: vi.fn() }));
 
 const favorites = vi.hoisted(() => ({ getFavorites: vi.fn(), addFavorite: vi.fn(), removeFavorite: vi.fn() }));
 
@@ -85,6 +85,57 @@ describe('ComicSeriesPage', () => {
 
         expect(await screen.findByRole('heading', { name: 'Collected editions' })).toBeInTheDocument();
         expect(screen.getByText('Trade paperback')).toBeInTheDocument();
+    });
+
+    it('lets an admin match the run on show to another series', async () => {
+        localStorage.setItem(StorageKeys.isServerAdmin, 'true');
+        const match = { providerId: 'metron', providerName: 'Metron', externalId: '77', name: 'Harbor Watch', startYear: 2020, publisher: 'Gull Press', issues: 9 };
+        mocks.findMatches.mockResolvedValue({ name: 'Harbor Watch', year: 2020, matches: [match], unavailable: [] });
+        mocks.chooseMatch.mockResolvedValue(undefined);
+        const runs = [{ id: 'r1', title: 'Vol. 1 (2016)', issues: 42, unread: 42, startYear: 2016 }, { id: 'r2', title: 'Vol. 2 (2020)', issues: 9, unread: 9, startYear: 2020 }];
+        mocks.getSeries.mockResolvedValue(madeUpSeriesDetails({ runs }));
+        show('/comic-series/s1');
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Vol. 2 (2020)' }));
+        fireEvent.click(screen.getByRole('button', { name: 'More' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Fix match for Vol. 2 (2020)' }));
+        fireEvent.click(await screen.findByRole('radio', { name: /Harbor Watch \(2020\).*9 issues/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Apply match' }));
+
+        expect(mocks.findMatches).toHaveBeenCalledWith('r2', 'Harbor Watch', '2020', undefined);
+        expect(mocks.chooseMatch).toHaveBeenCalledWith('r2', match, undefined);
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('asks for the details again and keeps both from other people', async () => {
+        show('/comic-series/s1').unmount();
+        localStorage.setItem(StorageKeys.isServerAdmin, 'true');
+        mocks.refreshDetails.mockResolvedValue(undefined);
+        const admin = show('/comic-series/s1');
+        fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Refresh details' }));
+        expect(await screen.findByText('Looking up details')).toBeInTheDocument();
+        expect(mocks.refreshDetails).toHaveBeenCalledWith('s1', undefined);
+        admin.unmount();
+
+        localStorage.clear();
+        show('/comic-series/s1');
+        fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+        expect(screen.queryByRole('menuitem', { name: /Fix match|Refresh details/ })).toBeNull();
+    });
+});
+
+describe('the sources', () => {
+    const credits = [{ text: 'Metron', url: 'https://metron.example/series/1' }];
+
+    it('are named on the series and the issue', async () => {
+        mocks.getSeries.mockResolvedValue(madeUpSeriesDetails({ credits }));
+        mocks.getIssue.mockResolvedValue(madeUpIssueDetails(2, { credits }));
+        const series = show('/comic-series/s1');
+        expect(await screen.findByRole('link', { name: 'Metron' })).toHaveAttribute('href', credits[0].url);
+        series.unmount();
+        show('/comic/i2');
+        expect(await screen.findByRole('link', { name: 'Metron' })).toHaveAttribute('href', credits[0].url);
     });
 });
 

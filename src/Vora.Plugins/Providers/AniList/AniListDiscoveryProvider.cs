@@ -98,9 +98,9 @@ public sealed class AniListDiscoveryProvider : IDiscoveryProvider
     public async Task<DiscoveryItemDetailsDto?> GetItemDetailsAsync(string externalId, string type, CancellationToken cancellationToken = default)
     {
         if (!Sections.Contains(type) || Number(externalId) is not { } id) return null;
-        return await _shelf.GetAsync($"manga:{id}", async () =>
+        return await _shelf.GetAsync($"manga:{id}", async loading =>
         {
-            var answer = await AskAsync(DetailsQuery, new { id }, cancellationToken);
+            var answer = await AskAsync(DetailsQuery, new { id }, loading);
             return answer.Map(json => json.Root.Child("data")?.Child("Media") is { } media ? ReadDetails(media) : null);
         }, cancellationToken);
     }
@@ -108,9 +108,9 @@ public sealed class AniListDiscoveryProvider : IDiscoveryProvider
     public async Task<DiscoveryActorDto?> GetActorDetailsAsync(string externalId, CancellationToken cancellationToken = default)
     {
         if (Number(externalId) is not { } id) return null;
-        return await _shelf.GetAsync($"person:{id}", async () =>
+        return await _shelf.GetAsync($"person:{id}", async loading =>
         {
-            var answer = await AskAsync(PersonQuery, new { id }, cancellationToken);
+            var answer = await AskAsync(PersonQuery, new { id }, loading);
             return answer.Map(json => json.Root.Child("data")?.Child("Staff") is { } person ? ReadPerson(person) : null);
         }, cancellationToken);
     }
@@ -123,9 +123,9 @@ public sealed class AniListDiscoveryProvider : IDiscoveryProvider
     }
 
     private async Task<IReadOnlyList<DiscoveryItemDto>> ListAsync(string key, object variables, CancellationToken cancellationToken) =>
-        await _shelf.GetAsync<IReadOnlyList<DiscoveryItemDto>>(key, async () =>
+        await _shelf.GetAsync<IReadOnlyList<DiscoveryItemDto>>(key, async loading =>
         {
-            var answer = await AskAsync(ListQuery, variables, cancellationToken);
+            var answer = await AskAsync(ListQuery, variables, loading);
             return answer.Map(json => (json.Root.Child("data")?.Child("Page") is { } page ? page.Items("media") : [])
                 .Select(ReadItem)
                 .OfType<DiscoveryItemDto>()

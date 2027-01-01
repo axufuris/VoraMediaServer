@@ -198,7 +198,7 @@ public class DiscoveryManager(
             logger.LogInformation("Discovery provider {ProviderId} could not load row {RowId}: {Reason}", providerId, rowId, ex.Message);
             throw;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogError(ex, "Discovery provider {ProviderId} failed to load row {RowId} (page {Page}).", providerId, rowId, page);
             throw;

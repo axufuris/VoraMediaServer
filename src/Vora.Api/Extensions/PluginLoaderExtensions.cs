@@ -33,6 +33,7 @@ public static class PluginLoaderExtensions
         typeof(IMarkerProvider),
         typeof(IBookMetadataProvider),
         typeof(IComicMetadataProvider),
+        typeof(IDictionaryProvider),
         typeof(IMediaWebhookProvider)
     };
 
