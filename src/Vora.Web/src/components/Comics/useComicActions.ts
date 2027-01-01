@@ -5,6 +5,9 @@ import { useDialog } from '../../dialogs';
 import { issueStarted, readLabel } from '../../utils/comicLabels';
 import { menuAction, menuSeparator, type MenuEntry } from '../Client/Primitives/menuEntries';
 
+type MarkedSeries = Pick<ComicSeriesItem, 'id' | 'issues' | 'unread'>;
+type MarkedIssue = Pick<ComicIssueItem, 'id' | 'seriesId' | 'readingOrder' | 'progress' | 'isFinished'>;
+
 export interface ComicActions {
     read: (issueId: string, versionId?: string) => void;
     readSeries: (seriesId: string) => Promise<void>;
@@ -15,10 +18,10 @@ export interface ComicActions {
     markSeries: (seriesId: string, finished: boolean, throughIssueId?: string) => Promise<boolean>;
     startOver: (issueId: string) => Promise<void>;
     hide: (issueId: string) => Promise<boolean>;
-    seriesMarks: (series: ComicSeriesItem) => MenuEntry[];
-    seriesMenu: (series: ComicSeriesItem) => MenuEntry[];
-    issueMarks: (issue: ComicIssueItem) => MenuEntry[];
-    issueMenu: (issue: ComicIssueItem) => MenuEntry[];
+    seriesMarks: (series: MarkedSeries) => MenuEntry[];
+    seriesMenu: (series: MarkedSeries) => MenuEntry[];
+    issueMarks: (issue: MarkedIssue) => MenuEntry[];
+    issueMenu: (issue: MarkedIssue) => MenuEntry[];
 }
 
 const ofVersion = (versionId?: string) => versionId ? `?${new URLSearchParams({ version: versionId })}` : '';
