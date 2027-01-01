@@ -4,6 +4,8 @@ import { bookService, type BookListItem, type BookPerson, type BookQuery, type B
 import type { MediaLibrary } from '../../../api/Media/libraryService';
 import BookLibraryMenu from '../../../components/Books/BookLibraryMenu';
 import BookGrid from '../../../components/Books/BookGrid';
+import { BookPeopleGrid, BookSeriesGrid, FavoriteButton } from '../../../components/Books/BookGroupGrids';
+import FavoriteBooks from '../../../components/Books/FavoriteBooks';
 import UnreadableFiles from '../../../components/Books/UnreadableFiles';
 import BookPersonHeader from '../../../components/Books/BookPersonHeader';
 import HistoryButton from '../../../components/Books/HistoryButton';
@@ -12,26 +14,24 @@ import { readBookView, sortsFor, startsDescending, type BookView } from '../../.
 import LibraryHero from '../../../components/Client/LibraryHero';
 import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
-import MediaCard from '../../../components/Client/Primitives/MediaCard';
 import MediaGrid from '../../../components/Client/Primitives/MediaGrid';
 import Tabs from '../../../components/Client/Primitives/Tabs';
+import { useFavorites } from '../../../hooks/useFavorites';
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
-import { coverShape } from '../../../utils/bookProgress';
 import { LIBRARY_TYPE_LABELS } from '../../../utils/libraryTypes';
 import { StorageKeys } from '../../../utils/storageKeys';
 import { errorDetail } from '../../../utils/apiError';
 
-type BookTab = 'books' | 'series' | 'authors' | 'narrators';
+type BookTab = 'books' | 'series' | 'authors' | 'narrators' | 'favorites';
 const TABS: readonly { key: BookTab; label: string }[] = [
     { key: 'books', label: 'Books' },
     { key: 'series', label: 'Series' },
     { key: 'authors', label: 'Authors' },
     { key: 'narrators', label: 'Narrators' },
+    { key: 'favorites', label: 'Favorites' },
 ];
 const LOAD_FAILED = "The server couldn't load this library";
 const SAMPLE_COVERS = 6;
-
-const bookCount = (books: number) => `${books.toLocaleString()} ${books === 1 ? 'book' : 'books'}`;
 
 interface Picked {
     books: BookListItem[];
@@ -41,7 +41,8 @@ interface Picked {
 export default function BookLibraryPage({ library, serverId }: { library: MediaLibrary; serverId?: string }) {
     const navigate = useNavigate();
     const format = library.type === 'EBook' ? 'EBook' : 'Audiobook';
-    const tabs = format === 'EBook' ? TABS.filter(tab => tab.key !== 'narrators') : TABS;
+    const { favorites } = useFavorites(serverId);
+    const tabs = TABS.filter(tab => (tab.key !== 'narrators' || format !== 'EBook') && (tab.key !== 'favorites' || favorites));
     const [params, setParams] = useSearchParams();
     const tabKey = `vora_library_tab_${library.id}`;
     const viewKey = `vora_library_filter_${library.id}`;
@@ -112,7 +113,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
     }, [tab, queryKey, wantedSearch, serverId, version]);
 
     useEffect(() => {
-        if (tab === 'books') return;
+        if (tab === 'books' || tab === 'favorites') return;
         let current = true;
         const load = tab === 'series'
             ? bookService.getSeries(library.id, serverId).then(found => { if (current) setSeries(found); })
@@ -137,6 +138,8 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
         setSearch('');
         setParams({ [key]: id, name });
     };
+    const openSeries = (id: string, name: string) => narrowTo('series', id, name);
+    const openPerson = (id: string, name: string) => narrowTo('person', id, name);
 
     const historyLabel = format === 'EBook' ? 'Reading history' : 'Listening history';
     const historyPath = format === 'EBook' ? '/reading-history' : '/listening-history';
@@ -144,7 +147,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
 
     const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const shownPeople = people?.tab === tab ? people.people : null;
-    const loading = tab === 'books' ? picked === null : tab === 'series' ? series === null : shownPeople === null;
+    const loading = tab === 'favorites' ? false : tab === 'books' ? picked === null : tab === 'series' ? series === null : shownPeople === null;
     const filtered = narrowed || view.status !== 'All' || wantedSearch !== '';
 
     return (
@@ -183,6 +186,8 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
                             <div className="mb-4 flex flex-wrap items-center gap-3">
                                 <h2 className="m-0 text-2xl font-semibold" style={{ color: 'var(--vora-text-primary)' }}>{params.get('name') ?? 'Books'}</h2>
                                 <Button type="button" size="xs" onClick={() => chooseTab('books')}>Show all books</Button>
+                                {seriesId && <FavoriteButton kind="series" id={seriesId} serverId={serverId} />}
+                                {personId && <FavoriteButton kind="people" id={personId} serverId={serverId} />}
                             </div>
                         )}
                         {personId && <BookPersonHeader key={personId} personId={personId} serverId={serverId} />}
@@ -200,38 +205,14 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
                             />
                         )}
                     </>
+                ) : tab === 'favorites' && favorites ? (
+                    <FavoriteBooks libraryId={library.id} format={format} favorites={favorites} serverId={serverId} version={version} onChanged={reload} onOpenSeries={openSeries} onOpenPerson={openPerson} />
                 ) : tab === 'series' && series ? (
                     series.length === 0 ? <EmptyState title="No series yet" description="Books that belong to a series are grouped here." /> : (
-                        <MediaGrid size="sm">
-                            {series.map(entry => (
-                                <MediaCard
-                                    key={entry.id}
-                                    title={entry.name}
-                                    captionLines={[bookCount(entry.books)]}
-                                    imageUrl={entry.coverUrl}
-                                    shape={coverShape(format)}
-                                    fill
-                                    navId={entry.id}
-                                    onClick={() => narrowTo('series', entry.id, entry.name)}
-                                />
-                            ))}
-                        </MediaGrid>
+                        <BookSeriesGrid series={series} format={format} serverId={serverId} onOpen={openSeries} />
                     )
                 ) : shownPeople && shownPeople.length > 0 ? (
-                    <MediaGrid size="sm">
-                        {shownPeople.map(person => (
-                            <MediaCard
-                                key={person.id}
-                                title={person.name}
-                                captionLines={[bookCount(person.books)]}
-                                imageUrl={person.imageUrl}
-                                shape="circle"
-                                fill
-                                navId={person.id}
-                                onClick={() => narrowTo('person', person.id, person.name)}
-                            />
-                        ))}
-                    </MediaGrid>
+                    <BookPeopleGrid people={shownPeople} serverId={serverId} onOpen={openPerson} />
                 ) : (
                     <EmptyState title={tab === 'authors' ? 'No authors yet' : 'No narrators yet'} description="They are read from the books' files and folders." />
                 )}

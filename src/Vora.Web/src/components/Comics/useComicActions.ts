@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { comicService, type ComicIssueItem, type ComicSeriesItem } from '../../api/Comics/comicService';
 import { useDialog } from '../../dialogs';
+import { useFavorites } from '../../hooks/useFavorites';
 import { issueStarted, readLabel } from '../../utils/comicLabels';
 import { menuAction, menuSeparator, type MenuEntry } from '../Client/Primitives/menuEntries';
 
@@ -29,6 +30,7 @@ const ofVersion = (versionId?: string) => versionId ? `?${new URLSearchParams({ 
 export function useComicActions(serverId?: string, onChanged?: () => void): ComicActions {
     const navigate = useNavigate();
     const dialog = useDialog();
+    const { menuFor: favoriteEntries } = useFavorites(serverId);
 
     return useMemo<ComicActions>(() => {
         const root = serverId ? `/server/${serverId}` : '';
@@ -74,6 +76,7 @@ export function useComicActions(serverId?: string, onChanged?: () => void): Comi
                 menuAction('open', 'Go to series', () => actions.openSeries(series.id)),
                 menuSeparator('marks'),
                 ...actions.seriesMarks(series),
+                ...favoriteEntries('titles', series.id),
             ],
             issueMarks: issue => [
                 issue.isFinished
@@ -87,8 +90,9 @@ export function useComicActions(serverId?: string, onChanged?: () => void): Comi
                 menuAction('open', 'Go to issue', () => actions.openIssue(issue.id)),
                 menuSeparator('marks'),
                 ...actions.issueMarks(issue),
+                ...favoriteEntries('titles', issue.id),
             ],
         };
         return actions;
-    }, [dialog, navigate, onChanged, serverId]);
+    }, [dialog, favoriteEntries, navigate, onChanged, serverId]);
 }

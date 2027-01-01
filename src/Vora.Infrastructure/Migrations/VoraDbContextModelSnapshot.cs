@@ -5165,6 +5165,50 @@ namespace Vora.Infrastructure.Migrations
                     b.ToTable("ProfileDeviceSettings");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Users.ProfileFavorite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("BookSeriesId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("MediaItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("BookSeriesId");
+
+                    b.HasIndex("MediaItemId");
+
+                    b.HasIndex("ProfileId", "ActorId")
+                        .IsUnique();
+
+                    b.HasIndex("ProfileId", "BookSeriesId")
+                        .IsUnique();
+
+                    b.HasIndex("ProfileId", "MediaItemId")
+                        .IsUnique();
+
+                    b.ToTable("ProfileFavorites", t =>
+                        {
+                            t.HasCheckConstraint("CK_ProfileFavorites_OneTarget", "num_nonnulls(\"MediaItemId\", \"BookSeriesId\", \"ActorId\") = 1");
+                        });
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Users.ProfileTitlePlaybackChoice", b =>
                 {
                     b.Property<Guid>("ProfileId")
@@ -7173,6 +7217,38 @@ namespace Vora.Infrastructure.Migrations
                         .HasForeignKey("ProfileId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("Profile");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Users.ProfileFavorite", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Actors.Actor", "Actor")
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Vora.Domain.Entities.Books.BookSeries", "BookSeries")
+                        .WithMany()
+                        .HasForeignKey("BookSeriesId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Vora.Domain.Entities.Media.MediaItem", "MediaItem")
+                        .WithMany()
+                        .HasForeignKey("MediaItemId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Vora.Domain.Entities.Users.UserProfile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Actor");
+
+                    b.Navigation("BookSeries");
+
+                    b.Navigation("MediaItem");
 
                     b.Navigation("Profile");
                 });
