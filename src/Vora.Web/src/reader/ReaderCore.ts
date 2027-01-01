@@ -207,6 +207,16 @@ export class ReaderCore {
         void this.engine.setMarks(READ_ALONG, []);
     }
 
+    async speakHere(savedSeconds?: number): Promise<SpokenPart | undefined> {
+        const { spoken } = this.book;
+        if (!spoken.length) return undefined;
+        const saved = savedSeconds === undefined ? -1 : spokenAt(spoken, savedSeconds);
+        this.speaking = saved >= 0 && this.engine.shows(spoken[saved].href, spoken[saved].fragment) ? saved : this.firstSpokenHere();
+        this.markSpoken();
+        await this.setFollowing(true);
+        return spoken[this.speaking];
+    }
+
     async setFollowing(following: boolean): Promise<void> {
         if (following !== this.following) {
             this.following = following;

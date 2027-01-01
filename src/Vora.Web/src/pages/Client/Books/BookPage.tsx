@@ -6,6 +6,7 @@ import { useDialog } from '../../../dialogs';
 import BookmarkList from '../../../components/Books/BookmarkList';
 import BookRow from '../../../components/Books/BookRow';
 import ChapterList from '../../../components/Books/ChapterList';
+import { placeElsewhere, placeQuestion, readableAlong } from '../../../components/Books/placeElsewhere';
 import LinkEditionDialog from '../../../components/Books/LinkEditionDialog';
 import ReadAlongNotes from '../../../components/Books/ReadAlongNotes';
 import { useBookActions } from '../../../components/Books/useBookActions';
@@ -116,6 +117,16 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
     ];
 
     const reads = isEbook(book);
+    const alongside = book.isProtected ? undefined : readableAlong(book).find(edition => edition.format !== book.format);
+    const readAlong = (other: string) => {
+        const [ebookId, audiobookId] = reads ? [book.id, other] : [other, book.id];
+        void navigate(`${serverId ? `/server/${serverId}` : ''}/read/${ebookId}`, { state: { readAlong: audiobookId } });
+    };
+    const begin = async () => {
+        const elsewhere = reads ? null : await placeElsewhere(book, serverId);
+        if (elsewhere && await dialog.confirm(placeQuestion(book, elsewhere))) actions.listen(book, elsewhere.positionSeconds);
+        else actions.start(book);
+    };
     const started = hasStarted(book);
     const currentChapter = started ? chapterAt(book.chapters, book.positionSeconds) : undefined;
     const shownChapters = allChapters ? book.chapters : book.chapters.slice(0, CHAPTERS_SHOWN);
@@ -161,13 +172,14 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                 actions={
                     <>
                         {!book.isProtected && (
-                            <Button type="button" variant="primary" size="lg" onClick={() => actions.start(book)}>
+                            <Button type="button" variant="primary" size="lg" onClick={() => { void begin(); }}>
                                 {reads
                                     ? renderNavIcon('EBook', 'h-[1.125rem] w-[1.125rem]')
                                     : <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3" /></svg>}
                                 {startLabel(book)}
                             </Button>
                         )}
+                        {alongside && <Button type="button" size="lg" onClick={() => readAlong(alongside.id)}>Read along</Button>}
                         <HeroIconButton
                             label={book.isFinished ? 'Mark as unread' : 'Mark as read'}
                             active={book.isFinished}

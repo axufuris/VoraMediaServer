@@ -52,7 +52,13 @@ function Preview() {
             canSearch
             notes={notes}
             onClose={() => window.location.reload()}
-            readAlong={{ seconds, playing, onToggle: () => setPlaying(before => !before), onSeek: setSeconds }}
+            readAlong={{
+                seconds, playing, started: playing || seconds > 0, onSeek: setSeconds,
+                onToggle: from => {
+                    if (from !== undefined) setSeconds(from);
+                    setPlaying(before => !before);
+                },
+            }}
         />
     );
 }

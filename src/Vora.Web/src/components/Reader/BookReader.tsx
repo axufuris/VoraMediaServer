@@ -27,7 +27,9 @@ import type { ReaderNotes } from './useReaderNotes';
 export interface ReadAlongPlayer {
     seconds: number;
     playing: boolean;
-    onToggle: () => void;
+    started: boolean;
+    savedSeconds?: number;
+    onToggle: (from?: number) => void;
     onSeek: (seconds: number) => void;
 }
 
@@ -42,6 +44,8 @@ interface BookReaderProps {
     canSearch?: boolean;
     readAlong?: ReadAlongPlayer;
     notes?: ReaderNotes;
+    startReadingAlong?: boolean;
+    abovePlayer?: boolean;
 }
 
 type Panel = 'contents' | 'notes' | 'search' | 'look';
@@ -51,7 +55,7 @@ const NOTICE_MS = 6000;
 const NOTE_PREVIEW = 200;
 const CHANGED_FILE = "This book's file has changed, so this is the closest place we could find.";
 
-export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, notes }: BookReaderProps) {
+export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, notes, startReadingAlong = false, abovePlayer = false }: BookReaderProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const pageRef = useRef<HTMLDivElement>(null);
     const coreRef = useRef<ReaderCore | null>(null);
@@ -103,6 +107,16 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
         changingBookmark.current = false;
     };
 
+    const toggleReadAlong = async () => {
+        if (!readAlong || !opened?.canReadAlong) return;
+        if (readAlong.playing || (readAlong.started && following)) {
+            readAlong.onToggle();
+            return;
+        }
+        const part = await coreRef.current?.speakHere(readAlong.savedSeconds);
+        if (part) readAlong.onToggle(part.begin);
+    };
+
     const onKey = (event: KeyboardEvent) => {
         const core = coreRef.current;
         const inFrame = (event.view ?? window) !== window;
@@ -123,7 +137,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
             setBarsShown(false);
             void work();
         });
-        if (key === ' ' && event.shiftKey && readAlong) return act(readAlong.onToggle);
+        if (key === ' ' && event.shiftKey && readAlong) return act(() => void toggleReadAlong());
         if (key === 'arrowleft') turn(() => core?.turnTowards('left'));
         else if (key === 'arrowright') turn(() => core?.turnTowards('right'));
         else if (key === 'pagedown' || (key === ' ' && !event.shiftKey)) turn(() => core?.next());
@@ -132,9 +146,9 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
         else if (key === 'f') act(() => void toggleFullscreen());
     };
 
-    const handlers = useRef({ onKey, onProgress, readAlong, preferences });
+    const handlers = useRef({ onKey, onProgress, readAlong, preferences, toggleReadAlong });
     useLayoutEffect(() => {
-        handlers.current = { onKey, onProgress, readAlong, preferences };
+        handlers.current = { onKey, onProgress, readAlong, preferences, toggleReadAlong };
     });
 
     const lookFor = useCallback((): ReaderLook => {
@@ -217,6 +231,13 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
         if (spokenSeconds !== undefined && opened) void coreRef.current?.speakAt(spokenSeconds);
     }, [spokenSeconds, opened]);
 
+    const startedAlong = useRef(false);
+    useEffect(() => {
+        if (!startReadingAlong || !opened || startedAlong.current) return;
+        startedAlong.current = true;
+        if (!handlers.current.readAlong?.playing) void handlers.current.toggleReadAlong();
+    }, [opened, startReadingAlong]);
+
     useEffect(() => {
         if (!notice) return;
         const timer = window.setTimeout(() => setNotice(null), NOTICE_MS);
@@ -297,7 +318,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
         <div
             ref={rootRef}
             data-vora-client=""
-            className="fixed inset-0 z-[200] overflow-hidden"
+            className={`fixed inset-x-0 top-0 z-[200] overflow-hidden ${abovePlayer ? 'bottom-24' : 'bottom-0'}`}
             style={colors}
             onPointerMove={event => { if (event.pointerType === 'mouse') showBars(); }}
         >
@@ -315,8 +336,8 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                     <p className="truncate text-xs text-[var(--vora-text-muted)]">{position?.chapterTitle}</p>
                 </div>
                 {readAlong && opened?.canReadAlong && (
-                    <Button type="button" variant="primary" size="sm" onClick={readAlong.onToggle}>
-                        {readAlong.playing ? <PauseIcon size={14} /> : <PlayIcon size={14} />}{readAlong.playing ? 'Pause' : 'Read along'}
+                    <Button type="button" variant="primary" size="sm" aria-label={readAlong.playing ? 'Pause' : 'Read along'} onClick={() => void toggleReadAlong()}>
+                        {readAlong.playing ? <PauseIcon size={14} /> : <PlayIcon size={14} />}<span className="max-md:hidden">{readAlong.playing ? 'Pause' : 'Read along'}</span>
                     </Button>
                 )}
                 <IconButton type="button" className="h-10 w-10" aria-label="Contents" title="Contents" disabled={!opened} onClick={() => setPanel('contents')}><ContentsIcon /></IconButton>

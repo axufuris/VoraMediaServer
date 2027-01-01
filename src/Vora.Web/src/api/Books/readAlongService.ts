@@ -44,7 +44,18 @@ export interface ReadAlongOverview {
     problems: ReadAlongProblem[];
 }
 
+export interface CarriedPlace {
+    positionSeconds: number;
+    locator?: string | null;
+    progress: number;
+    isExact: boolean;
+    readAt: string;
+}
+
 export const readAlongService = {
+    placeFrom: async (bookId: string, otherBookId: string, serverId?: string): Promise<CarriedPlace> =>
+        (await apiClient.get<CarriedPlace>(`/books/${bookId}/place-from/${otherBookId}`, { serverId })).data,
+
     getOverview: async (serverId?: string): Promise<ReadAlongOverview> =>
         (await apiClient.get<ReadAlongOverview>('/read-along', { serverId })).data,
 
