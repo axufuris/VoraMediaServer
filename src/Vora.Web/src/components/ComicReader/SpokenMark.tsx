@@ -31,7 +31,7 @@ export default function SpokenMark({ place: { left, top, width, height }, enlarg
                 width: `${(width + 2 * ROOM) * 100}%`,
                 height: `${(height + 2 * ROOM) * 100}%`,
                 borderWidth: LINE_PX / enlarged,
-                borderRadius: 4 * LINE_PX / enlarged,
+                borderRadius: `calc(var(--vora-radius-md) / ${enlarged})`,
             }}
         />
     );
