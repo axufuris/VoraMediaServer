@@ -211,7 +211,7 @@ public class MediaWebhookEndpointTests : IClassFixture<VoraApiTestFactory>
         var deliveries = await admin.GetFromJsonAsync<List<MediaWebhookDelivery>>($"/api/admin/webhooks/deliveries?connectionId={id}", TestContext.Current.CancellationToken);
         var others = await admin.GetFromJsonAsync<List<MediaWebhookDelivery>>($"/api/admin/webhooks/deliveries?connectionId={Guid.NewGuid()}", TestContext.Current.CancellationToken);
 
-        providers!.Select(p => p.Id).Should().Equal("lidarr_webhook", "radarr_webhook", "sonarr_webhook", "custom_webhook");
+        providers!.Select(p => p.Id).Should().Equal("chaptarr_webhook", "lidarr_webhook", "radarr_webhook", "sonarr_webhook", "custom_webhook");
         listText.Should().Contain("Radarr listed").And.NotContain(secret);
         detail!.Secret.Should().Be(secret);
         detail.ReceivePath.Should().Be($"/api/webhooks/{id}");
