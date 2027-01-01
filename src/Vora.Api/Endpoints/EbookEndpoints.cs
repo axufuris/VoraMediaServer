@@ -5,6 +5,7 @@ using Vora.Application.Books;
 using Vora.Application.Books.Reading;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Books.ViewModels;
+using Vora.Application.Settings;
 using Vora.Application.Streaming;
 using Vora.Domain.Enums;
 
@@ -85,7 +86,9 @@ public static class EbookEndpoints
         });
     }
 
-    private static async Task<IResult> ReadAsync(string token, string? path, [FromQuery] int? side, HttpContext http, IEbookOpener opener, IStreamingTokenSigner signer, CancellationToken ct)
+    private static async Task<IResult> ReadAsync(
+        string token, string? path, [FromQuery] int? side, HttpContext http, IEbookOpener opener, IStreamingTokenSigner signer,
+        IEbookNarrationSound narration, IAudiobookSegments segments, ISystemSettingsRepository settings, CancellationToken ct)
     {
         if (path == null
             || !signer.TryVerify(token, ReadScope, out var payload)
@@ -101,6 +104,10 @@ public static class EbookEndpoints
         http.Response.Headers.CacheControl = "private, max-age=3600";
         if (path == "manifest.json") return Results.Json(ebook.Manifest, contentType: EbookManifest.MediaType);
         if (path == "positions.json") return Results.Json(ebook.Positions, contentType: EbookPositions.MediaType);
+        if (path == EbookNarrationAddresses.TimesName || path.StartsWith(EbookNarrationAddresses.SoundFolder, StringComparison.Ordinal))
+        {
+            return await ReadNarrationAsync(bookId, ebook, path, narration, segments, StreamManager.ResolveTempDirectory(await settings.GetSettingsAsync()), ct);
+        }
 
         var folderEnd = path.IndexOf('/') + 1;
         var pathInBook = path[folderEnd..];
@@ -112,6 +119,20 @@ public static class EbookEndpoints
             _ => null
         };
         return content == null ? Results.NotFound() : Results.Bytes(content.Content, content.ContentType, enableRangeProcessing: true);
+    }
+
+    private static async Task<IResult> ReadNarrationAsync(Guid bookId, Ebook ebook, string path, IEbookNarrationSound narration, IAudiobookSegments segments, string folder, CancellationToken ct)
+    {
+        if (await narration.GetAsync(ebook, folder, ct) is not { } sound) return Results.NotFound();
+        if (path == EbookNarrationAddresses.TimesName) return Results.Json(ebook.Narration(sound.Lengths), contentType: EbookNarrationAddresses.TimesType);
+        if (EbookNarrationAddresses.Parse(path) is not var (speed, fileName)) return Results.NotFound();
+
+        var length = sound.LengthSeconds / speed;
+        if (fileName == AudiobookStreaming.PlaylistName) return Results.Text(AudiobookStreaming.Playlist(length), AudiobookStreaming.PlaylistContentType);
+        if (AudiobookStreaming.SegmentIndex(fileName) is not { } index || index >= AudiobookStreaming.SegmentCount(length)) return Results.NotFound();
+        return await segments.GetAsync(bookId, sound.Files, new AudiobookOutput(AudiobookStreaming.OriginalKbps, speed), index, folder, ct) is { } part
+            ? Results.File(part, AudiobookStreaming.SegmentContentType, enableRangeProcessing: true)
+            : Results.NotFound();
     }
 
     private static async Task<IResult> ListAnnotationsAsync(Guid bookId, ClaimsPrincipal user, IAnnotationManager manager, CancellationToken ct) =>

@@ -17,6 +17,7 @@ public class EbookEndpointTests : IClassFixture<VoraApiTestFactory>
     private readonly VoraApiTestFactory _factory;
     private readonly IBookRepository _books = Substitute.For<IBookRepository>();
     private readonly IEbookOpener _opener = Substitute.For<IEbookOpener>();
+    private readonly IEbookNarrationSound _narration = Substitute.For<IEbookNarrationSound>();
     private readonly IAnnotationManager _annotations = Substitute.For<IAnnotationManager>();
     private readonly IBookScanRepository _scans = Substitute.For<IBookScanRepository>();
     private readonly Guid _book = Guid.NewGuid();
@@ -30,7 +31,7 @@ public class EbookEndpointTests : IClassFixture<VoraApiTestFactory>
 
     private HttpClient CreateClient(bool? isAdmin = false)
     {
-        var client = _factory.SharedServer(stubs => stubs.Replace(_books).Replace(_opener).Replace(_annotations).Replace(_scans)).CreateClient();
+        var client = _factory.SharedServer(stubs => stubs.Replace(_books).Replace(_opener).Replace(_narration).Replace(_annotations).Replace(_scans)).CreateClient();
         if (isAdmin is { } admin) client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", JwtTestHelpers.IssueProfileToken(Guid.NewGuid(), Guid.NewGuid(), isAdmin: admin));
         return client;
     }
@@ -66,6 +67,33 @@ public class EbookEndpointTests : IClassFixture<VoraApiTestFactory>
         using var altered = await CreateClient(isAdmin: null).GetAsync("/api/books/read/x" + baseUrl["/api/books/read/".Length..] + "manifest.json", Token);
         altered.StatusCode.Should().Be(HttpStatusCode.NotFound);
         await _opener.DidNotReceiveWithAnyArgs().OpenAsync(default, default, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Serves_the_narration_a_book_brings_along()
+    {
+        var file = Guid.NewGuid();
+        var path = Path.Combine(Path.GetTempPath(), $"vora-narrated-{Guid.NewGuid():N}.epub");
+        await File.WriteAllBytesAsync(path, NarratedEpub.Build(), Token);
+        try
+        {
+            _opener.FindReadableFileAsync(_book, Arg.Any<CancellationToken>()).Returns(new EbookOpening(file, null));
+            _opener.OpenAsync(_book, file, Arg.Any<CancellationToken>()).Returns(Ebook.Open(path));
+            _narration.GetAsync(null!, null!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(new EbookSound([new BookFile("0.mp3", 30, "mp3")], new Dictionary<string, double> { ["a.mp3"] = 30 }));
+            var address = await CreateClient().GetFromJsonAsync<EbookAddressVM>($"/api/books/{_book}/read-url", Token);
+            var client = CreateClient(isAdmin: null);
+
+            (await client.GetStringAsync(address!.BaseUrl + "manifest.json", Token)).Should().Contain("narration.json").And.Contain("narration/index.m3u8");
+            (await client.GetStringAsync(address.BaseUrl + "narration.json", Token)).Should().Contain("\"fragment\":\"s1\"").And.Contain("\"begin\":1");
+            (await client.GetStringAsync(address.BaseUrl + "narration/index.m3u8", Token)).Should().Contain("2.ts").And.NotContain("3.ts");
+            (await client.GetStringAsync(address.BaseUrl + "narration/2/index.m3u8", Token)).Should().Contain("1.ts").And.NotContain("2.ts");
+            using var past = await client.GetAsync(address.BaseUrl + "narration/3.ts", Token);
+            past.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Theory]

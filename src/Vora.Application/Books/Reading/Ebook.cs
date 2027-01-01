@@ -32,7 +32,10 @@ public sealed class Ebook
             .Where(clip => read.Contains(clip.Page) && EbookKinds.Of(_resources[clip.Audio].MediaType) == EbookKind.Sound)
             .ToList();
         NarrationAudio = _clips.Select(clip => clip.Audio).Distinct(StringComparer.Ordinal).ToList();
+        if (_clips.Count > 0) Manifest = Manifest with { Links = [.. Manifest.Links, .. EbookNarrationAddresses.Links] };
     }
+
+    public string FilePath => _path;
 
     public EbookManifest Manifest { get; }
 
