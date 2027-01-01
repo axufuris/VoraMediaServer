@@ -8,7 +8,9 @@ public enum LibraryKind
     HomeVideo,
     Photo,
     Podcast,
-    Audiobook
+    Audiobook,
+    EBook,
+    Comic
 }
 
 public static class LibraryKindExtensions

@@ -970,6 +970,21 @@ public static class ServiceRegistrationExtensions
             client.DefaultRequestHeaders.Add("User-Agent", "Vora/1.0 (Skip Markers)");
             client.DefaultRequestHeaders.Add("Accept", "application/json");
         }).AddResilienceHandler("theintrodb", pipeline => pipeline.AddTimeout(TimeSpan.FromSeconds(15)));
+        foreach (var catalogue in new[]
+        {
+            Vora.Plugins.Providers.OpenLibrary.OpenLibraryBookProvider.HttpClientName,
+            Vora.Plugins.Providers.Audnexus.AudnexusBookProvider.HttpClientName,
+            Vora.Plugins.Providers.Metron.MetronComicProvider.HttpClientName,
+            Vora.Plugins.Providers.ComicVine.ComicVineComicProvider.HttpClientName,
+        })
+        {
+            services.AddHttpClient(catalogue, client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+                client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", $"Vora/{ServerVersion.Read(typeof(WorkerHub).Assembly).Version}");
+                client.DefaultRequestHeaders.Add("Accept", "application/json");
+            });
+        }
         services.AddHttpClient(LrcLibLyricsProvider.HttpClientName, client =>
         {
             client.Timeout = Timeout.InfiniteTimeSpan;
