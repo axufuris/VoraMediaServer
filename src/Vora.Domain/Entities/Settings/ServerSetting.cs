@@ -200,6 +200,7 @@ public class ServerSetting
     public bool EnableDvr { get; set; } = true;
     public bool EnableInternetRadio { get; set; } = true;
     public bool EnablePodcasts { get; set; } = true;
+    public bool EnableReaderApps { get; set; }
 
     public bool EnableReadAlong { get; set; }
     public string? ReadAlongModel { get; set; }

@@ -668,6 +668,11 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Books.Details.ICatalogRetries, Vora.Application.Books.Details.CatalogRetries>();
         services.AddScoped<Vora.Application.Books.Details.ICatalogCredits, Vora.Application.Books.Details.CatalogCredits>();
         services.AddScoped<Vora.Application.Books.Details.IBookDetailsManager, Vora.Application.Books.Details.BookDetailsManager>();
+        services.AddScoped<Vora.Application.ReaderApps.IReaderAppRepository, Vora.Infrastructure.Persistence.Repositories.ReaderAppRepository>();
+        services.AddScoped<Vora.Application.ReaderApps.IReaderAppKeyManager, Vora.Application.ReaderApps.ReaderAppKeyManager>();
+        services.AddScoped<Vora.Application.ReaderApps.IReaderAppFiles, Vora.Application.ReaderApps.ReaderAppFiles>();
+        services.AddScoped<Vora.Application.ReaderApps.IKoreaderSyncManager, Vora.Application.ReaderApps.KoreaderSyncManager>();
+        services.AddScoped<Vora.Application.ReaderApps.Opds.IOpdsCatalog, Vora.Application.ReaderApps.Opds.OpdsCatalog>();
         services.AddScoped<Vora.Application.Books.IAnnotationManager, Vora.Application.Books.AnnotationManager>();
         services.AddScoped<Vora.Application.Books.Reading.IEbookOpener, Vora.Application.Books.Reading.EbookOpener>();
         services.AddScoped<Vora.Application.Books.IReadingManager, Vora.Application.Books.ReadingManager>();
@@ -1299,12 +1304,17 @@ public static class ServiceRegistrationExtensions
             });
 
         services.AddSingleton<Vora.Api.Authentication.ApiKeyAttempts>();
+        services.AddSingleton<Vora.Api.Authentication.ReaderAppAttempts>();
         services.AddAuthentication()
-            .AddScheme<AuthenticationSchemeOptions, Vora.Api.Authentication.ApiKeyAuthenticationHandler>(Vora.Api.Authentication.ApiKeyAuthenticationHandler.SchemeName, null);
+            .AddScheme<AuthenticationSchemeOptions, Vora.Api.Authentication.ApiKeyAuthenticationHandler>(Vora.Api.Authentication.ApiKeyAuthenticationHandler.SchemeName, null)
+            .AddScheme<AuthenticationSchemeOptions, Vora.Api.Authentication.ReaderAppAuthenticationHandler>(Vora.Api.Authentication.ReaderAppAuthenticationHandler.SchemeName, null);
 
         services.AddAuthorization(options =>
         {
             options.AddPolicy(AdminPolicyName, policy => policy.RequireClaim("isAdmin", "True"));
+            options.AddPolicy(Vora.Api.Authentication.ReaderAppAuthenticationHandler.PolicyName, policy => policy
+                .AddAuthenticationSchemes(Vora.Api.Authentication.ReaderAppAuthenticationHandler.SchemeName)
+                .RequireAuthenticatedUser());
             options.AddPolicy(Vora.Api.Endpoints.PublicApiPolicies.AnyKey, policy => policy
                 .AddAuthenticationSchemes(Vora.Api.Authentication.ApiKeyAuthenticationHandler.SchemeName)
                 .RequireAuthenticatedUser()

@@ -20,6 +20,7 @@ export const NEW_ACCOUNT_GRANT: AccessGrant = {
     canUseReleaseCalendar: true,
     canSearchSubtitles: true,
     canUseReadAlong: true,
+    canDownloadBookFiles: false,
 };
 
 export function grantOf(source: AccessGrant): AccessGrant {
@@ -39,6 +40,7 @@ export function grantOf(source: AccessGrant): AccessGrant {
         canUseReleaseCalendar: source.canUseReleaseCalendar,
         canSearchSubtitles: source.canSearchSubtitles,
         canUseReadAlong: source.canUseReadAlong,
+        canDownloadBookFiles: source.canDownloadBookFiles,
     };
 }
 

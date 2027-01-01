@@ -1,3 +1,7 @@
+using Vora.Application.Tasks;
+using Vora.Application.Books.Reading;
+using Vora.Application.Books;
+using Microsoft.Extensions.Caching.Memory;
 using System.IO.Compression;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +24,8 @@ using Vora.Application.Media;
 using Vora.Application.Metadata;
 using Vora.Application.Posters;
 using Vora.Application.Requests;
+using Vora.Application.ReaderApps;
+using Vora.Application.ReaderApps.Opds;
 using Vora.Application.Settings;
 using Vora.Application.Watchlist;
 using Vora.Domain.Entities.Actors;
@@ -276,6 +282,46 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
     private Task<ComicSeriesDetailsVM?> SeriesAsync(Guid id) => UseAsync((comics, _) => comics.GetSeriesAsync(id, _profileId, _everything, Token));
 
     private Task<List<ContinueReadingComicVM>> ContinueAsync() => UseAsync((comics, _) => comics.GetContinueReadingAsync(_profileId, _everything, 10, Token));
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_reading_app_browses_comics_page_by_page_and_shares_the_page_you_are_on()
+    {
+        await SeedAsync();
+        var path = AddIssue(1);
+        AddIssue(2);
+        await ScanAsync();
+        var issue = (await IssuesAsync())[0];
+        var document = await ReaderAppFiles.FingerprintAsync(path, Token);
+
+        await using var db = database.NewContext();
+        var repository = new ReaderAppRepository(db);
+        var comics = new ComicRepository(db, new CatalogCredits([], []));
+        var files = new ReaderAppFiles(repository, Substitute.For<ITaskQueueManager>(), new MemoryCache(new MemoryCacheOptions()), NullLogger<ReaderAppFiles>.Instance);
+        async Task<T?> SyncAsync<T>(Func<KoreaderSyncManager, Task<T>> act)
+        {
+            await using var own = database.NewContext();
+            return await act(new KoreaderSyncManager(
+                repository, files, Substitute.For<IReadingManager>(), new ComicReadingManager(new ComicRepository(own, new CatalogCredits([], [])), new ReadingStateRepository(own), Watchlist(own), _notifier),
+                Substitute.For<IEbookShelf>(), Options.Create(new StoragePathsOptions()), TimeProvider.System, NullLogger<KoreaderSyncManager>.Instance));
+        }
+        await files.RecogniseAsync(issue.MediaParts.Single().Id, path, Token);
+
+        await SyncAsync(sync => sync.SavePlaceAsync(_profileId, new KoreaderPlaceDto { Document = document, Progress = "2", Percentage = 0.66, Device = "Kobo" }, _everything, Token));
+        (await UseAsync((_, reading) => reading.GetStateAsync(_profileId, issue.Id, _everything, Token)))?.PageIndex.Should().Be(1);
+        await ReadAsync(issue.Id, 0);
+        (await SyncAsync(sync => sync.GetPlaceAsync(_profileId, document, _everything, Token)))?.Progress.Should().Be("1");
+        await ReadAsync(issue.Id, 1);
+
+        var catalog = new OpdsCatalog(Substitute.For<IBookRepository>(), comics, repository, TimeProvider.System);
+        var streamOnly = new OpdsReader(_profileId, new MediaAccessFilter { HasAllLibraryAccess = false, AllowedLibraryIds = [_libraryId] }, CanDownload: false);
+        var series = (await catalog.ComicsAsync(streamOnly, false, 1, Token)).Doors.Should().ContainSingle().Which;
+        var shelf = await catalog.ComicSeriesAsync(streamOnly, Guid.Parse(series.Path["comics/".Length..]), 1, Token);
+        shelf?.Publications.Select(p => p.Title).Should().Equal("Harbor Watch #1", "Harbor Watch #2");
+        shelf?.Publications[0].Stream.Should().Be(new OpdsStream($"pages/{issue.Id}/{issue.MediaParts.Single().Id}/{{pageNumber}}?width={{maxWidth}}", 3, 2));
+        shelf?.Publications.Should().OnlyContain(p => p.Files.Count == 0);
+        (await catalog.ContinueAsync(streamOnly, Token)).Publications.Should().ContainSingle().Which.Id.Should().Be(issue.Id);
+        (await catalog.ComicsAsync(streamOnly with { Access = new MediaAccessFilter { AllowedComicRatings = ["Everyone"], BlockUnratedContent = true } }, false, 1, Token)).Doors.Should().BeEmpty();
+    }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task Files_become_series_runs_and_issues_and_a_second_scan_changes_nothing()

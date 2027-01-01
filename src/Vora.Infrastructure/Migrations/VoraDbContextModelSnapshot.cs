@@ -3426,6 +3426,119 @@ namespace Vora.Infrastructure.Migrations
                     b.ToTable("OverlayTemplates");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.ReaderApps.ReaderAppFile", b =>
+                {
+                    b.Property<Guid>("MediaPartId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Fingerprint")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("NameFingerprint")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("MediaPartId");
+
+                    b.HasIndex("Fingerprint");
+
+                    b.HasIndex("NameFingerprint");
+
+                    b.ToTable("ReaderAppFiles");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.ReaderApps.ReaderAppKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("KeyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastUsedFrom")
+                        .HasMaxLength(45)
+                        .HasColumnType("character varying(45)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Prefix")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("KeyHash")
+                        .IsUnique();
+
+                    b.HasIndex("ProfileId");
+
+                    b.ToTable("ReaderAppKeys");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.ReaderApps.ReaderAppPlace", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Device")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("DeviceId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Document")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<double>("Percentage")
+                        .HasColumnType("double precision");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Progress")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProfileId", "Document")
+                        .IsUnique();
+
+                    b.ToTable("ReaderAppPlaces");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Requests.MediaRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3811,6 +3924,9 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("EnableReadAlong")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("EnableReaderApps")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("EnableReleaseCalendar")
@@ -4779,6 +4895,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("CanAddCustomPodcastFeeds")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("CanDownloadBookFiles")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("CanRecordLiveTv")
                         .HasColumnType("boolean");
 
@@ -5609,6 +5728,9 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<bool>("CanAddCustomPodcastFeeds")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanDownloadBookFiles")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanRecordLiveTv")
@@ -7329,6 +7451,39 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("Profile");
 
                     b.Navigation("Show");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.ReaderApps.ReaderAppFile", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Media.MediaPart", "MediaPart")
+                        .WithOne()
+                        .HasForeignKey("Vora.Domain.Entities.ReaderApps.ReaderAppFile", "MediaPartId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MediaPart");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.ReaderApps.ReaderAppKey", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Users.UserProfile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Profile");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.ReaderApps.ReaderAppPlace", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Users.UserProfile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Profile");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Requests.MediaRequest", b =>
