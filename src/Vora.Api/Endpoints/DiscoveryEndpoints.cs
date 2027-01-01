@@ -46,9 +46,15 @@ public static class DiscoveryEndpoints
         return group;
     }
 
-    private static async Task<IResult> GetAdminConfigsAsync(IDiscoveryManager manager)
+    private static DiscoveryReader? ReaderOf(HttpRequest request, ClaimsPrincipal user) =>
+        request.ShowsReadingDiscovery(user) ? new DiscoveryReader(user.GetProfileId()) : null;
+
+    private static IResult ProviderProblem(Exception ex) =>
+        Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status502BadGateway, title: "Discovery provider error");
+
+    private static async Task<IResult> GetAdminConfigsAsync(HttpRequest request, ClaimsPrincipal user, IDiscoveryManager manager, CancellationToken cancellationToken)
     {
-        var configs = await manager.GetAdminRowConfigsAsync();
+        var configs = await manager.GetAdminRowConfigsAsync(cancellationToken, request.ShowsReadingDiscovery(user));
         var vms = configs.Select(c => new DiscoveryRowConfigVM
         {
             Id = c.Id,
@@ -58,6 +64,7 @@ public static class DiscoveryEndpoints
             OrderIndex = c.OrderIndex,
             IsEnabled = c.IsEnabled,
             ProviderName = c.ProviderName,
+            Section = c.Section,
         }).ToList();
         return Results.Ok(vms);
     }
@@ -68,13 +75,13 @@ public static class DiscoveryEndpoints
         return Results.NoContent();
     }
 
-    private static async Task<IResult> GetRowItemsAsync(string providerId, string rowId, [FromQuery] int page, ClaimsPrincipal user, IDiscoveryManager manager, IRequestManager requests, CancellationToken cancellationToken)
+    private static async Task<IResult> GetRowItemsAsync(string providerId, string rowId, [FromQuery] int page, HttpRequest request, ClaimsPrincipal user, IDiscoveryManager manager, IRequestManager requests, CancellationToken cancellationToken)
     {
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
             var viewer = await user.GetMediaViewerAsync(requests);
-            return Results.Ok(await manager.GetRowItemsAsync(providerId, rowId, page > 0 ? page : 1, cancellationToken, viewer));
+            return Results.Ok(await manager.GetRowItemsAsync(providerId, rowId, page > 0 ? page : 1, cancellationToken, viewer, ReaderOf(request, user)));
         }
         catch (KeyNotFoundException ex)
         {
@@ -86,32 +93,62 @@ public static class DiscoveryEndpoints
         }
         catch (Exception ex)
         {
-            return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status502BadGateway, title: "Discovery provider error");
+            return ProviderProblem(ex);
         }
     }
 
-    private static async Task<IResult> GetItemDetailsAsync(string providerId, string type, string externalId, ClaimsPrincipal user, IDiscoveryManager manager, IRequestManager requests, CancellationToken cancellationToken)
+    private static async Task<IResult> GetItemDetailsAsync(string providerId, string type, string externalId, HttpRequest request, ClaimsPrincipal user, IDiscoveryManager manager, IRequestManager requests, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var details = await manager.GetItemDetailsAsync(providerId, externalId, type, cancellationToken, await user.GetMediaViewerAsync(requests));
-        return details != null ? Results.Ok(details) : Results.NotFound();
+        try
+        {
+            var details = await manager.GetItemDetailsAsync(providerId, externalId, type, cancellationToken, await user.GetMediaViewerAsync(requests), ReaderOf(request, user));
+            return details != null ? Results.Ok(details) : Results.NotFound();
+        }
+        catch (HttpRequestException ex)
+        {
+            return ProviderProblem(ex);
+        }
     }
 
-    private static async Task<IResult> GetActorAsync(string providerId, string externalId, ClaimsPrincipal user, IDiscoveryManager manager, IRequestManager requests, CancellationToken cancellationToken)
+    private static async Task<IResult> GetActorAsync(string providerId, string externalId, HttpRequest request, ClaimsPrincipal user, IDiscoveryManager manager, IRequestManager requests, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var actor = await manager.GetActorDetailsAsync(providerId, externalId, cancellationToken, await user.GetMediaViewerAsync(requests));
-        return actor != null ? Results.Ok(actor) : Results.NotFound();
+        try
+        {
+            var actor = await manager.GetActorDetailsAsync(providerId, externalId, cancellationToken, await user.GetMediaViewerAsync(requests), ReaderOf(request, user));
+            return actor != null ? Results.Ok(actor) : Results.NotFound();
+        }
+        catch (HttpRequestException ex)
+        {
+            return ProviderProblem(ex);
+        }
     }
 
-    private static async Task<IResult> SearchAsync([FromQuery] string q, ClaimsPrincipal user, IDiscoveryManager manager, IRequestManager requests, CancellationToken cancellationToken)
+    private static async Task<IResult> SearchAsync([FromQuery] string q, [FromQuery] string? type, HttpRequest request, ClaimsPrincipal user, IDiscoveryManager manager, IRequestManager requests, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(q) || q.Length < 3)
         {
             return Results.Ok(new List<DiscoveryItemVM>());
         }
         cancellationToken.ThrowIfCancellationRequested();
-        return Results.Ok(await manager.SearchAsync(q, cancellationToken, await user.GetMediaViewerAsync(requests)));
+        var viewer = await user.GetMediaViewerAsync(requests);
+        if (type == null || !RequestTypes.IsReading(type))
+        {
+            return Results.Ok(await manager.SearchAsync(q, cancellationToken, viewer));
+        }
+        if (!request.ShowsReadingDiscovery(user))
+        {
+            return Results.Ok(new List<DiscoveryItemVM>());
+        }
+        try
+        {
+            return Results.Ok(await manager.SearchReadingAsync(RequestTypes.Canonical(type), q, viewer, cancellationToken));
+        }
+        catch (HttpRequestException ex)
+        {
+            return ProviderProblem(ex);
+        }
     }
 
     private static async Task<IResult> GetShowtimesAsync(

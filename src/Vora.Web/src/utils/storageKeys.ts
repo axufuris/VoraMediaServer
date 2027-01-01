@@ -25,6 +25,7 @@ export const StorageKeys = {
 export const SessionKeys = {
     pendingServerUrl: 'pending_server_url',
     pendingUserToken: 'pending_user_token',
+    discoverSection: 'discover_section',
     musicNavState: 'music_nav_state',
     musicNavProfile: 'music_nav_profile',
     freshServerSetup: 'fresh_server_setup',

@@ -13,4 +13,7 @@ public class DiscoveryRowConfig
 
     [NotMapped]
     public string ProviderName { get; set; } = string.Empty;
+
+    [NotMapped]
+    public string Section { get; set; } = string.Empty;
 }
