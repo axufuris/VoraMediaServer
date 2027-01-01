@@ -35,13 +35,14 @@ Page addresses run out after a day. When a picture fails, `ReadComicPage` asks f
 
 ## Read aloud
 
-The button in the reader's bar or **R** reads the page with the device's own voice (`deviceVoice.ts`), marks the text being read (`SpokenMark`) and turns the page or the panel by itself. It works in every view.
+The button in the reader's bar or **R** reads the page with one of [Vora's voices](voices.md), or with the device's own voice when the server has none, marks the text being read (`SpokenMark`) and turns the page or the panel by itself. It works in every view.
 
 - `useReadAloud` reads one scene, which is what is on screen: a page, a spread or a panel. When the reader goes somewhere else, it reads that. Turned on again, it goes on with the text it stopped at.
 - `spokenText` takes the capitals out of comic lettering, because many voices spell out short words in capitals.
+- `components/Voices` is shared with other readers: `useVoraVoices` asks the server, `useSpeaker` picks between Vora's voice and the device's (`deviceVoice.ts`) and asks for the next text early, so there is no gap. Texts in Japanese, Chinese or Korean go to the device, and so does any text the server fails to speak.
 - Captions have their own voice. Sound effects are left out unless View options says otherwise. These choices are kept on the device.
 - In webtoon view the text being read is scrolled to the reading line, so the page it is on stays the current one.
-- The button is missing when no page has a `textUrl` or the browser has no speech.
+- The button is missing when no page has a `textUrl` or neither the server nor the browser can speak.
 
 ## The panel editor
 

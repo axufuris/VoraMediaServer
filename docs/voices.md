@@ -1,0 +1,22 @@
+# Vora's voices
+
+The server can read any text aloud, so every client sounds the same and Roku, which has no voice for apps, can speak too. Used by comic read-along, and meant for ebooks without an audiobook as well. English only so far.
+
+`GET /api/voices` answers `areReady`, `defaultVoice` and `voices`. `POST /api/voices/speech` takes `text` (up to 2,000 letters), `voice` and `speed` (0.5 to 2, normally left at 1 so that everybody shares one clip) and answers a signed `url` to an MP3, its length in `seconds`, and `words`: where each word is in the text (`start`, `length`) and in the sound (`from`, `to`).
+
+## From text to sound
+
+1. `SpokenParts` cuts long texts at the end of a sentence, because the model takes about 500 sounds at once.
+2. `Pronouncer` turns the text into the sounds the model was trained on. `EnglishPronouncer` splits the text into words and marks, says numbers, prices and years as words (`NumberWords`), and picks between two ways to say a word ("close", "read", "live") from its neighbours. `EnglishWords` holds the word lists of misaki (Apache-2.0, American and British, in `Voices/Words`) and knows the endings -s, -ed and -ing.
+3. A word outside the lists goes to espeak-ng (`EspeakWordSounder`). It is GPL-3, so Vora only ever runs it as a separate program. Without it `LetterSounds` guesses from the spelling.
+4. `KokoroSpeechEngine` runs Kokoro-82M (Apache-2.0) on the processor, 2 to 5 times faster than real time on 4 threads. The model also answers how long every sound lasts, which gives the time of each word.
+5. `FFmpegVoiceEncoder` makes the MP3.
+
+One text is spoken at a time. Clips stay in `<data>/bookcache/voices` (`VoiceClipCache`, up to 1 GB, the least used ones go first). **Change the number in `VoiceClipCache.NameOf` when the same text should sound different.**
+
+`VoiceFolder` looks for the files named in `VoiceCatalog` in `<data>/models/voices`. Their addresses, sizes and SHA-256 are pinned there.
+
+## Traps
+
+- Use the full model. The quantized one is a third of the size and no faster, and it swallows words. The `q8f16` one crashes ONNX Runtime.
+- Vora has no voice cloning and is not meant to get it.
