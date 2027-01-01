@@ -77,6 +77,26 @@ describe('BookReader', () => {
         expect(onRead).toHaveBeenCalled();
     });
 
+    it('keeps the bars while the place slider is dragged', async () => {
+        await openBook();
+        vi.useFakeTimers();
+        try {
+            const slider = screen.getByRole('slider', { name: 'Place in the book' });
+            const bar = slider.closest('footer')!;
+            fireEvent.pointerMove(bar, { pointerType: 'mouse' });
+            fireEvent.change(slider, { target: { value: '500' } });
+            act(() => void vi.advanceTimersByTime(10_000));
+            expect(bar).not.toHaveAttribute('inert');
+
+            await act(async () => void fireEvent.pointerUp(slider));
+            expect(state.engine!.goTo).toHaveBeenCalled();
+            act(() => void vi.advanceTimersByTime(10_000));
+            expect(bar).toHaveAttribute('inert');
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('turns pages with the keys, but not while a panel is open', async () => {
         await openBook();
         fireEvent.keyDown(window, { key: 'ArrowRight' });
@@ -111,6 +131,20 @@ describe('BookReader', () => {
         act(() => state.events!.moved(at(3), false));
         unmount();
         expect(onProgress.mock.calls.map(call => (JSON.parse(call[0] as string) as ReadingLocator).locations.position)).toEqual([2, 3]);
+    });
+
+    it('shows what comes next once the last page is turned', async () => {
+        await openBook({ ending: <p>Up next</p> });
+        fireEvent.keyDown(window, { key: 'ArrowRight' });
+        expect(screen.queryByText('Up next')).not.toBeInTheDocument();
+
+        vi.mocked(state.engine!.next).mockResolvedValue(false);
+        fireEvent.keyDown(window, { key: 'ArrowRight' });
+        expect(await screen.findByText('Up next')).toBeInTheDocument();
+
+        fireEvent.keyDown(window, { key: 'ArrowLeft' });
+        expect(screen.queryByText('Up next')).not.toBeInTheDocument();
+        expect(state.engine!.previous).not.toHaveBeenCalled();
     });
 
     it('starts at the saved place, and at the start when it cannot be read', async () => {
@@ -212,6 +246,18 @@ describe('BookReader read-along', () => {
         const asked = along();
         await openBook({ readAlong: asked, startReadingAlong: true });
         await waitFor(() => expect(asked.onToggle).toHaveBeenCalledExactlyOnceWith(3));
+    });
+
+    it('turns past the last page when a voice has read the book to its end, and lets go of the sentence', async () => {
+        const { rerender } = await openBook({ readAlong: along({ seconds: 4, playing: true, started: true }) });
+        act(() => state.events!.moved(at(2), true));
+        vi.mocked(state.engine!.setMarks).mockClear();
+
+        await act(async () => rerender(<BookReader {...props} readAlong={along({ seconds: 4, finished: true })} />));
+
+        expect(state.engine!.next).toHaveBeenCalledTimes(1);
+        expect(state.engine!.setMarks).toHaveBeenLastCalledWith(expect.anything(), []);
+        expect(screen.queryByRole('button', { name: 'Follow' })).not.toBeInTheDocument();
     });
 });
 

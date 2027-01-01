@@ -28,6 +28,8 @@ public sealed class VoraPosterEndpointTests(VoraApiTestFactory factory) : IClass
 
     [Theory]
     [InlineData("holidays/gone.jpg")]
+    [InlineData("drawn/7f1c1a52-6d0f-4d0b-9c58-0c6a6f0b4c11.jpg")]
+    [InlineData("drawn/anything-at-all.jpg")]
     [InlineData("holidays/halloween.png")]
     [InlineData("Holidays/halloween.jpg")]
     [InlineData("holidays/..%2Fposters.json")]

@@ -2,9 +2,11 @@ import type { CSSProperties, DragEvent, ReactNode } from 'react';
 import type { BookListItem } from '../../../api/Books/bookService';
 import type { PlaylistDetailsVM, PlaylistItemVM } from '../../../api/Collections/playlistService';
 import type { ComicIssueItem } from '../../../api/Comics/comicService';
+import { hiddenCoverIcon } from '../../../components/Books/spoilers';
 import { useBookActions } from '../../../components/Books/useBookActions';
 import { useBookMenu } from '../../../components/Books/useBookMenu';
 import { firstUnfinished, useListenThrough } from '../../../components/Books/useListenThrough';
+import ArtImage from '../../../components/Client/Primitives/ArtImage';
 import Button from '../../../components/Client/Primitives/Button';
 import IconButton from '../../../components/Client/Primitives/IconButton';
 import type { MenuPoint } from '../../../components/Client/Primitives/menuEntries';
@@ -40,6 +42,7 @@ interface ShownTitle {
     line: string;
     place?: string;
     coverUrl?: string | null;
+    isHidden?: boolean;
     percent?: number;
     isFinished: boolean;
     square: boolean;
@@ -73,6 +76,7 @@ export default function ReadingPlaylistView({
         line: [book.authors, book.seriesName && [book.seriesName, book.seriesPosition].filter(present).join(' '), !isEbook(book) && formatLength(book.lengthSeconds)].filter(Boolean).join(' · '),
         place: bookPlace(book),
         coverUrl: book.coverUrl,
+        isHidden: book.hidesSpoilers,
         percent: bookProgressPercent(book),
         isFinished: book.isFinished,
         square: !isEbook(book),
@@ -87,6 +91,7 @@ export default function ReadingPlaylistView({
         line: [issueLabel(issue), issueDetail(issue)].filter(Boolean).join(' · '),
         place: issueStarted(issue) ? pagePlace(issue) : undefined,
         coverUrl: issue.coverUrl,
+        isHidden: issue.hidesSpoilers,
         percent: issueProgressPercent(issue),
         isFinished: issue.isFinished,
         square: false,
@@ -188,8 +193,8 @@ function ReadingRow({ title, index, style, dimmed, drag, handle, onRemove }: Rea
                 </span>
             )}
             <span className="w-6 shrink-0 text-right text-sm tabular-nums text-[var(--vora-text-muted)] sm:w-8">{index + 1}</span>
-            <div className={`relative w-12 shrink-0 overflow-hidden rounded border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-canvas)] ${title.square ? 'aspect-square' : 'aspect-[2/3]'}`}>
-                {title.coverUrl && <img src={thumbUrl(title.coverUrl, 200)} alt="" loading="lazy" className="h-full w-full object-cover" />}
+            <div aria-hidden="true" className={`relative w-12 shrink-0 overflow-hidden rounded border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-canvas)] ${title.square ? 'aspect-square' : 'aspect-[2/3]'}`}>
+                <ArtImage src={title.coverUrl && thumbUrl(title.coverUrl, 200)} alt="" placeholderIcon={title.isHidden ? hiddenCoverIcon : undefined} />
                 {title.percent !== undefined && (
                     <div className="absolute inset-x-0 bottom-0 h-1 bg-[var(--vora-bg-sunken)]">
                         <div className="h-full bg-[var(--vora-accent-500)]" style={{ width: `${title.percent}%` }} />

@@ -4,7 +4,7 @@ import type { PluginVM } from '../../../api/System/pluginAdminService';
 import { findPlugin, hasKeySaved } from './setupContext';
 import type { SetupStepId } from './setupSteps';
 
-export type CheckedStepId = 'remote' | 'signin' | 'email' | 'requests' | 'livetv' | 'radio' | 'podcasts' | 'ai' | 'backups';
+export type CheckedStepId = 'remote' | 'signin' | 'email' | 'requests' | 'livetv' | 'radio' | 'podcasts' | 'readalong' | 'ai' | 'backups';
 
 export type SetupStatus = Partial<Record<CheckedStepId, boolean>>;
 
@@ -50,6 +50,10 @@ export function stepOutcome(id: SetupStepId, { settings, features, plugins, stat
         case 'podcasts': return featureWithSource(features.podcasts, status.podcasts, 'No shows yet');
         case 'lastfm': return onOff(isOn('listenbrainz_listening'));
         case 'lyrics': return onOff(isOn('lrclib_lyrics') || hasKeySaved(plugins, 'genius_lyrics'));
+        case 'books': return onOff(isOn('openlibrary_books') || isOn('audnexus_books'));
+        case 'comics': return anyKey('metron_comics', 'comicvine_comics');
+        case 'readalong': return onOff(!!status.readalong);
+        case 'readerapps': return onOff(features.readerApps);
         case 'ai': return setOrSkipped(!!status.ai);
         case 'backups': return onOff(!!status.backups);
         default: return set();

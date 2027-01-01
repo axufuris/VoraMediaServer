@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BookDetails } from '../../../api/Books/bookService';
 import type { PlayableMedia } from '../../../contexts/usePlayer';
 import { audiobookSettingsStore } from '../../../utils/audiobookSettings';
@@ -105,6 +105,49 @@ describe('useAudiobookPlayback', () => {
         expect(video.currentTime).toBe(300);
     });
 
+    describe('after a pause of an hour', () => {
+        const pauseAt = async (seconds: number) => {
+            const view = await open();
+            at(view, seconds);
+            vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+            fire('pause');
+            vi.spyOn(Date, 'now').mockReturnValue(1_000_000 + 3_600_000);
+            return view;
+        };
+        afterEach(() => { vi.restoreAllMocks(); });
+
+        it('goes back a little', async () => {
+            await pauseAt(200);
+            fire('play');
+            expect(video.currentTime).toBe(180);
+        });
+
+        it('goes back also when the stream has to be opened again', async () => {
+            await pauseAt(200);
+            fire('play');
+            fire('error');
+            await waitFor(() => expect(mocks.getStream).toHaveBeenCalledTimes(2));
+            video.currentTime = 0;
+            fire('loadedmetadata');
+            expect(video.currentTime).toBe(180);
+        });
+
+        it('stays at a place picked during the pause', async () => {
+            await pauseAt(200);
+            video.currentTime = 230;
+            fire('seeked');
+            fire('play');
+            expect(video.currentTime).toBe(230);
+        });
+
+        it('stays when it is switched off', async () => {
+            audiobookSettingsStore.set({ rewindAfterPause: false });
+            await pauseAt(200);
+            fire('play');
+            expect(video.currentTime).toBe(200);
+        });
+    });
+
     it('saves the place when paused', async () => {
         const view = await open();
         at(view, 120);
@@ -156,6 +199,18 @@ describe('useAudiobookPlayback', () => {
         at(view, 300);
 
         expect(video.pause).not.toHaveBeenCalled();
+    });
+
+    it('has ended once the last place is saved, until the listener goes back', async () => {
+        const view = await open();
+        at(view, 1200);
+        Object.defineProperty(video, 'ended', { value: true, configurable: true });
+        fire('ended');
+        await waitFor(() => expect(view.result.current.hasEnded).toBe(true));
+        expect(mocks.saveProgress).toHaveBeenCalledWith('book', 1200, 1, undefined);
+
+        act(() => view.result.current.seekTo(600));
+        expect(view.result.current.hasEnded).toBe(false);
     });
 
     it('asks for a new stream once when one breaks, then says the book cannot be played', async () => {

@@ -27,7 +27,19 @@ export interface BookListItem {
     positionSeconds: number;
     progress: number;
     isFinished: boolean;
+    isProtected?: boolean;
     addedAt: string;
+    hidesSpoilers?: boolean;
+}
+
+export interface BookUpNext {
+    kind: 'None' | 'NextBook' | 'NextSeries';
+    book?: BookListItem | null;
+    seriesId?: string | null;
+    seriesName?: string | null;
+    hasMissingBooks: boolean;
+    pageUrl?: string | null;
+    credit?: CatalogCredit | null;
 }
 
 export interface BookPage {
@@ -88,7 +100,6 @@ export interface BookDetails extends BookListItem {
     myRating?: number | null;
     serverAdminRating?: number | null;
     isAbridged: boolean;
-    isProtected?: boolean;
     fileFormats?: string[];
     people: BookPerson[];
     chapters: BookChapter[];
@@ -258,6 +269,9 @@ export const bookService = {
     getBook: async (bookId: string, serverId?: string): Promise<BookDetails> =>
         (await apiClient.get<BookDetails>(`/books/${bookId}`, { serverId })).data,
 
+    getUpNext: async (bookId: string, serverId?: string): Promise<BookUpNext> =>
+        (await apiClient.get<BookUpNext>(`/books/${bookId}/up-next`, { serverId })).data,
+
     getSeries: async (libraryId: string, serverId?: string, favorite?: boolean): Promise<BookSeries[]> =>
         (await apiClient.get<BookSeries[]>('/books/series', { params: { libraryId, favorite }, serverId })).data,
 
@@ -289,8 +303,8 @@ export const bookService = {
     saveProgressWhileLeaving: (bookId: string, positionSeconds: number, playbackSpeed: number, serverId?: string): void =>
         sendWhileLeaving('POST', `/books/${bookId}/progress`, { positionSeconds, playbackSpeed }, serverId),
 
-    getEbookAddress: async (bookId: string, serverId?: string, audiobookId?: string): Promise<EbookAddress> => {
-        const { data } = await apiClient.get<EbookAddress>(`/books/${bookId}/read-url`, { params: audiobookId ? { audiobookId } : {}, serverId, timeout: FIRST_OPENING_MS });
+    getEbookAddress: async (bookId: string, serverId?: string, audiobookId?: string, readAloud = false): Promise<EbookAddress> => {
+        const { data } = await apiClient.get<EbookAddress>(`/books/${bookId}/read-url`, { params: { ...(audiobookId ? { audiobookId } : readAloud && { readAloud }) }, serverId, timeout: FIRST_OPENING_MS });
         return { ...data, baseUrl: serverAddress(data.baseUrl, serverId) };
     },
 

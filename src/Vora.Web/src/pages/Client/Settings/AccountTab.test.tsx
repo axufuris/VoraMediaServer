@@ -12,6 +12,7 @@ const profile = vi.hoisted(() => ({
 
 vi.mock('../../../api/Users/profileService', () => ({ profileService: profile }));
 vi.mock('../../../components/LibraryMigration/ReadingImportPanel', () => ({ default: () => null }));
+vi.mock('./ReadingSection', () => ({ default: () => null }));
 vi.mock('../../../components/LibraryMigration/PlexImportPanel', () => ({ default: () => <section>Import from Plex</section> }));
 
 beforeEach(() => {

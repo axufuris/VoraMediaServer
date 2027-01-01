@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Vora.Application.Artwork.Drawn;
 using Vora.Application.Books;
 using Vora.Application.Books.Details;
 using Vora.Application.Books.ViewModels;
@@ -24,6 +25,8 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         (MediaCastRole.Writer, "Writer"), (MediaCastRole.Penciller, "Penciller"), (MediaCastRole.Inker, "Inker"), (MediaCastRole.Colorist, "Colorist"),
         (MediaCastRole.Letterer, "Letterer"), (MediaCastRole.CoverArtist, "Cover artist"), (MediaCastRole.Editor, "Editor"), (MediaCastRole.Translator, "Translator")
     ];
+
+    private readonly SpoilerGuard spoilers = new(context);
 
     public async Task<ComicSeriesPageVM> ListSeriesAsync(ComicSeriesQuery query, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
     {
@@ -94,7 +97,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
                 Kind = ComicSearchResultKind.Series,
                 SeriesId = s.Id,
                 Title = s.Title,
-                CoverUrl = s.PosterUrl,
+                CoverUrl = s.PosterUrl ?? DrawnCoverAddress.For(s.Id, s.Title),
                 Year = s.StartYear,
                 Publisher = s.Publisher,
                 Issues = issues.Count(i => i.ComicSeriesId == s.Id && !i.IsCollected),
@@ -108,7 +111,14 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             foreach (var pattern in LikePattern.Words(text)) stories = stories.Where(i => i.StoryTitle != null && EF.Functions.ILike(i.StoryTitle, pattern));
             found.AddRange(await IssueResultsAsync(stories, limit));
         }
-        return found.DistinctBy(r => r.Id).Take(limit).ToList();
+        var results = found.DistinctBy(r => r.Id).Take(limit).ToList();
+        var hidden = await spoilers.FindHiddenAsync(profileId, results.Where(r => r is { Kind: ComicSearchResultKind.Issue, IsFinished: false }).Select(r => r.Id).ToList(), cancellationToken);
+        foreach (var result in results.Where(r => hidden.Contains(r.Id)))
+        {
+            result.HidesSpoilers = true;
+            result.CoverUrl = null;
+        }
+        return results;
 
         Task<List<ComicSearchResultVM>> IssueResultsAsync(IQueryable<ComicIssue> wanted, int most) =>
             wanted
@@ -124,7 +134,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
                     SeriesId = i.ComicSeriesId,
                     Title = i.Title,
                     StoryTitle = i.StoryTitle,
-                    CoverUrl = i.PosterUrl,
+                    CoverUrl = i.PosterUrl ?? DrawnCoverAddress.For(i.Id, i.Title),
                     Year = i.ReleaseDate == null ? null : i.ReleaseDate.Value.Year,
                     Publisher = i.Publisher,
                     Progress = context.UserReadingStates.Where(s => s.ProfileId == profileId && s.MediaItemId == i.Id).Select(s => s.Progress).FirstOrDefault(),
@@ -136,8 +146,12 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
     public Task<List<ComicSeriesListItemVM>> GetSeriesItemsAsync(IReadOnlyCollection<Guid> seriesIds, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
         Series(access).Where(s => seriesIds.Contains(s.Id)).Select(SeriesItem(profileId, Issues(access))).ToListAsync(cancellationToken);
 
-    public Task<List<ComicIssueListItemVM>> GetIssueItemsAsync(IReadOnlyCollection<Guid> issueIds, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
-        Issues(access).Where(i => issueIds.Contains(i.Id)).Select(IssueItem(profileId)).ToListAsync(cancellationToken);
+    public async Task<List<ComicIssueListItemVM>> GetIssueItemsAsync(IReadOnlyCollection<Guid> issueIds, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var issues = await Issues(access).Where(i => issueIds.Contains(i.Id)).Select(IssueItem(profileId)).ToListAsync(cancellationToken);
+        await spoilers.HideAsync(profileId, issues, cancellationToken);
+        return issues;
+    }
 
     public async Task<ComicSeriesDetailsVM?> GetSeriesAsync(Guid seriesId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
     {
@@ -152,7 +166,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             .FirstAsync(cancellationToken);
         var own = issues.Where(i => i.ComicSeriesId == seriesId);
 
-        return new ComicSeriesDetailsVM
+        var details = new ComicSeriesDetailsVM
         {
             Id = item.Id,
             LibraryId = item.LibraryId,
@@ -176,6 +190,8 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             UpNext = await GetUpNextAsync(own, profileId, cancellationToken),
             Credits = await GetCreditsAsync(l => l.ExternalId != null && own.Any(i => i.ComicRunId == l.ComicRunId), cancellationToken)
         };
+        if (details.UpNext is { } upNext) await spoilers.HideAsync(profileId, [upNext.Issue], cancellationToken);
+        return details;
     }
 
     public async Task<ComicIssuePageVM> ListIssuesAsync(ComicIssueQuery query, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
@@ -198,7 +214,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
                 .ThenBy(i => i.ReleaseDate)
                 .ThenBy(i => i.SortTitle ?? i.Title);
 
-        return new ComicIssuePageVM
+        var page = new ComicIssuePageVM
         {
             Total = await issues.CountAsync(cancellationToken),
             Items = await ordered
@@ -208,6 +224,8 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
                 .Select(IssueItem(profileId))
                 .ToListAsync(cancellationToken)
         };
+        await spoilers.HideAsync(profileId, page.Items, cancellationToken);
+        return page;
     }
 
     public async Task<ComicIssueDetailsVM?> GetIssueAsync(Guid issueId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
@@ -234,7 +252,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         var beside = issues.Where(i => i.ComicSeriesId == item.SeriesId && i.IsCollected == item.IsCollected);
         var state = await context.UserReadingStates.AsNoTracking().FirstOrDefaultAsync(s => s.ProfileId == profileId && s.MediaItemId == issueId, cancellationToken);
 
-        return new ComicIssueDetailsVM
+        var details = new ComicIssueDetailsVM
         {
             Id = item.Id,
             LibraryId = item.LibraryId,
@@ -271,6 +289,8 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             State = ComicReadingRules.Describe(issueId, state),
             Credits = await GetCreditsAsync(l => l.MediaItemId == issueId && l.Supplied.Count > 0, cancellationToken)
         };
+        await spoilers.HideAsync(profileId, new[] { details, details.Previous, details.Next }.OfType<ComicIssueListItemVM>().ToList(), cancellationToken);
+        return details;
     }
 
     private async Task<List<CatalogCreditVM>> GetCreditsAsync(Expression<Func<CatalogLink, bool>> which, CancellationToken cancellationToken) =>
@@ -303,11 +323,11 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         var rows = await Series(access)
             .Where(s => s.Publisher != null && (libraryId == null || s.LibraryId == libraryId))
             .OrderBy(s => s.SortTitle ?? s.Title)
-            .Select(s => new { s.Publisher, s.PosterUrl })
+            .Select(s => new { s.Id, s.Title, s.Publisher, s.PosterUrl })
             .ToListAsync(cancellationToken);
         return rows
             .GroupBy(r => r.Publisher ?? string.Empty)
-            .Select(g => new ComicPublisherVM { Name = g.Key, Series = g.Count(), CoverUrl = g.Select(r => r.PosterUrl).FirstOrDefault(url => url != null) })
+            .Select(g => new ComicPublisherVM { Name = g.Key, Series = g.Count(), CoverUrl = g.Select(r => r.PosterUrl).FirstOrDefault(url => url != null) ?? DrawnCoverAddress.For(g.First().Id, g.First().Title) })
             .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
@@ -357,7 +377,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
                     SeriesId = r.Issue.ComicSeriesId,
                     SeriesTitle = r.Issue.ComicSeries.Title,
                     Title = r.Issue.Title,
-                    CoverUrl = r.Issue.PosterUrl,
+                    CoverUrl = r.Issue.PosterUrl ?? DrawnCoverAddress.For(r.Issue.Id, r.Issue.Title),
                     StartedAt = r.Entry.StartedAt,
                     LastReadAt = r.Entry.LastReadAt,
                     FinishedAt = r.Entry.FinishedAt,
@@ -557,7 +577,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         Id = s.Id,
         LibraryId = s.LibraryId,
         Title = s.Title,
-        CoverUrl = s.PosterUrl,
+        CoverUrl = s.PosterUrl ?? DrawnCoverAddress.For(s.Id, s.Title),
         StartYear = s.StartYear,
         Publisher = s.Publisher,
         Issues = issues.Count(i => i.ComicSeriesId == s.Id && !i.IsCollected),
@@ -585,7 +605,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         VolumeNumber = i.VolumeNumber,
         VolumeNumberEnd = i.VolumeNumberEnd,
         StoryTitle = i.StoryTitle,
-        CoverUrl = i.PosterUrl,
+        CoverUrl = i.PosterUrl ?? DrawnCoverAddress.For(i.Id, i.Title),
         ReleaseDate = i.ReleaseDate,
         ReadingOrder = i.ReadingOrder,
         PageCount = i.PageCount ?? 0,

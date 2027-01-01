@@ -75,6 +75,7 @@ An answer's `entries` are `SmartListEntryVM`s, as on Home (`ReadingEntries`).
 
 **What the rows are made from** (`ReadingTasteRepository` loads light facts once, `ReadingTaste` and `ReadingRows` do the rest in memory):
 
+- Subjects are a book's genres, and a comic series' characters and teams plus the genres in its issues' ComicInfo.
 - Taste comes from both book formats, whichever one the row is for. Comics are judged by series.
 - Never suggested: a title started, finished or rated, its other editions (same work), and the rest of a series once one of its books was started, since Next in Your Series has those. An unread favorite counts as taste but is still suggested.
 - **Because you read / listened to X** and **Because you rated X highly**: nearest by stored embedding. With fewer than 4 found (no AI connection), titles sharing a person (3 points) or subjects (1 each), from 2 points.

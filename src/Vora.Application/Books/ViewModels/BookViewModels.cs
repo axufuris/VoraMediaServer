@@ -21,7 +21,9 @@ public class BookListItemVM
     public double PositionSeconds { get; set; }
     public double Progress { get; set; }
     public bool IsFinished { get; set; }
+    public bool IsProtected { get; set; }
     public DateTime AddedAt { get; set; }
+    public bool HidesSpoilers { get; set; }
 }
 
 public class BookPageVM
@@ -45,7 +47,6 @@ public class BookDetailsVM : BookListItemVM
     public string? RatingSource { get; set; }
     public List<CatalogCreditVM> Credits { get; set; } = [];
     public bool IsAbridged { get; set; }
-    public bool IsProtected { get; set; }
     public List<string> FileFormats { get; set; } = [];
     public List<BookPersonVM> People { get; set; } = [];
     public List<BookChapterVM> Chapters { get; set; } = [];

@@ -4,6 +4,7 @@ import { issueDetail, issueLabel, issueProgressPercent, readLabel } from '../../
 import MediaCard from '../Client/Primitives/MediaCard';
 import type { MenuPoint } from '../Client/Primitives/menuEntries';
 import type { ComicActions } from './useComicActions';
+import { hiddenCoverIcon } from '../Books/spoilers';
 
 interface ComicIssueCardProps {
     issue: ComicIssueItem;
@@ -17,12 +18,14 @@ interface ComicIssueCardProps {
 }
 
 export default function ComicIssueCard({ issue, actions, onMenu, namesSeries, note, size = 'sm', fill, onRemove }: ComicIssueCardProps) {
-    const detail = issueDetail(issue);
+    const label = issueLabel(issue);
+    const title = namesSeries ? issue.seriesTitle : label;
     return (
         <MediaCard
-            title={namesSeries ? issue.seriesTitle : issueLabel(issue)}
-            captionLines={[note, namesSeries && issueLabel(issue), detail].filter((line): line is string => !!line)}
+            title={title}
+            captionLines={[note, label, issueDetail(issue)].filter((line): line is string => !!line && line !== title)}
             imageUrl={issue.coverUrl}
+            placeholderIcon={issue.hidesSpoilers ? hiddenCoverIcon : undefined}
             size={size}
             fill={fill}
             isPlayed={issue.isFinished}

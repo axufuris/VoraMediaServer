@@ -43,6 +43,8 @@ public class UserProfile
     // one can Blend with it.
     public bool AiMusicPlaylistsEnabled { get; set; } = true;
 
+    public bool BookRecapsEnabled { get; set; }
+
     public string? RadioPrefsJson { get; set; }
 
     public bool AutoSkipIntro { get; set; }
@@ -51,6 +53,9 @@ public class UserProfile
     public UpNextOrder UpNextOrder { get; set; } = UpNextOrder.WhereILeftOff;
     public EpisodeLayout EpisodeLayout { get; set; } = EpisodeLayout.Row;
     public int MinimumCreditsSceneSeconds { get; set; } = 15;
+    public bool SpoilerGuard { get; set; }
+    public bool LinkedEditionsShareMarks { get; set; } = true;
+    public bool AutoPlayNextBook { get; set; }
 
     public string? PreferredAudioLanguage { get; set; }
     public string? PreferredSubtitleLanguage { get; set; }

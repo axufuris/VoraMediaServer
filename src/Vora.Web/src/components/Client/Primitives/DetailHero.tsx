@@ -19,6 +19,7 @@ interface DetailHeroProps {
     transitionKey?: string | number;
     posterSrc?: string | null;
     posterShape?: DetailHeroPosterShape;
+    posterPlaceholderIcon?: ReactNode;
     eyebrow?: ReactNode;
     title: string;
     // The title treatment: the title drawn as artwork. Shown in place of the
@@ -149,7 +150,7 @@ export function HeroMoreButton({ title, entries }: { title: string; entries: Men
 
 export function HeroProgress({ percent, children }: { percent: number; children: ReactNode }) {
     return (
-        <div className="mt-4 max-w-sm max-md:mx-auto">
+        <div className="mt-4 max-w-sm max-md:group-data-[centered]/hero:mx-auto">
             <div className="h-1 overflow-hidden rounded-full" style={{ background: 'var(--vora-border-strong)' }}>
                 <div className="h-full" style={{ width: `${Math.max(1, percent)}%`, background: 'var(--vora-accent-500)' }} />
             </div>
@@ -191,7 +192,7 @@ export function HeroCredits({ directors, genres, studios, others }: {
     if (rows.length === 0) return null;
 
     return (
-        <dl className={`mt-5 grid max-w-3xl gap-x-4 gap-y-1.5 ${others ? 'max-md:mx-auto max-md:w-fit max-md:text-left' : ''}`} style={{ gridTemplateColumns: 'auto 1fr' }}>
+        <dl className={`mt-5 grid max-w-3xl gap-x-4 gap-y-1.5 ${others ? 'max-md:w-fit max-md:text-left max-md:group-data-[centered]/hero:mx-auto' : ''}`} style={{ gridTemplateColumns: 'auto 1fr' }}>
             {rows.map(row => (
                 <div key={row.label} className="contents">
                     <dt
@@ -217,7 +218,7 @@ export function HeroCredits({ directors, genres, studios, others }: {
 // CinematicBackdrop's 'edge' mask) so it melts into the page instead of ending
 // on a hard line.
 export default function DetailHero({
-    backdropSrc, backdropVideo, backdropControls, softBackdrop, transitionKey, posterSrc, posterShape = 'poster',
+    backdropSrc, backdropVideo, backdropControls, softBackdrop, transitionKey, posterSrc, posterShape = 'poster', posterPlaceholderIcon,
     eyebrow, title, logoUrl, titleSuffix, subtitle,
     chips, ratings, credits, actions, notice, overview, overviewLines, topContent, steady, techChips,
 }: DetailHeroProps) {
@@ -268,12 +269,13 @@ export default function DetailHero({
                                 src={posterSrc}
                                 alt={title}
                                 variant={isStill ? 'still' : 'poster'}
+                                placeholderIcon={posterPlaceholderIcon}
                                 imgClassName={`h-full w-full ${isStill ? 'object-contain' : 'object-cover'}`}
                             />
                         </div>
                     </div>
 
-                    <div className={`min-w-0 ${isSquare ? 'max-md:text-center' : ''}`}>
+                    <div data-centered={isSquare || undefined} className={`group/hero min-w-0 ${isSquare ? 'max-md:text-center' : ''}`}>
                         {topContent && <div className="mb-4">{topContent}</div>}
 
                         {eyebrow && (

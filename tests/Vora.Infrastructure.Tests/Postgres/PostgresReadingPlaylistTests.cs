@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using NSubstitute;
 using Vora.Application.Analysis;
+using Vora.Application.Artwork.Drawn;
 using Vora.Application.Books;
 using Vora.Application.Books.Details;
 using Vora.Application.Comics;
@@ -130,7 +131,7 @@ public sealed class PostgresReadingPlaylistTests(PostgresDatabase database) : IC
         list?.Items.Select(i => i.IsPlayed).Should().Equal(false, true);
         list?.Items.Select(i => i.Book?.Progress).Should().Equal(0.4, 1);
         list?.Items.Select(i => i.Type).Should().AllBe("Book");
-        list?.PosterUrls.Should().Equal("/one.jpg");
+        list?.PosterUrls.Should().Equal($"{DrawnCoverAddress.Prefix}{second.Id}{DrawnCoverAddress.Extension}", "/one.jpg");
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]

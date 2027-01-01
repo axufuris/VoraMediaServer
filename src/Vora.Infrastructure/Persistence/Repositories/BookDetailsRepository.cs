@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.Books;
 using Vora.Application.Books.Details;
+using Vora.Application.Books.Scanning;
 using Vora.Application.Metadata;
 using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Media;
@@ -12,7 +13,6 @@ namespace Vora.Infrastructure.Persistence.Repositories;
 
 public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gate) : IBookDetailsRepository
 {
-    private const int MostGenres = 12;
     private const int LongestPublisher = 256;
     private const int FewestRatings = 5;
     private const int LongestBiography = 20_000;
@@ -179,7 +179,7 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
             await _references.SetPeopleAsync(book, match.Authors.Select(a => a.Name).ToList(), match.Narrators.Select(n => n.Name).ToList(), people, cancellationToken);
         }
 
-        if (Takes(BookDetail.Genres, nameof(Book.GenreNames), book.GenreNames is not { Count: > 0 }, match.Genres.Count > 0)) book.GenreNames = match.Genres.Take(MostGenres).ToList();
+        if (match.Genres.Count > 0 && Takes(BookDetail.Genres, nameof(Book.GenreNames), !await AnotherCatalogHasGenresAsync(book, link, cancellationToken), true)) book.GenreNames = match.Genres.Take(FileGenres.Most).ToList();
         if (Takes(BookDetail.Rating, nameof(Book.ThirdPartyRating1), book.ThirdPartyRating1 == null, match.Rating is > 0 && (match.RatingCount ?? FewestRatings) >= FewestRatings))
         {
             book.ThirdPartyRating1 = Math.Round((decimal)(match.Rating ?? 0) * 2, 1);
@@ -192,6 +192,10 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
 
         if (found.Chapters is { } chapters && Takes(BookDetail.Chapters, BookDetail.Chapters, true, true)) await ReplaceChaptersAsync(book, chapters, cancellationToken);
     }
+
+    private async Task<bool> AnotherCatalogHasGenresAsync(Book book, CatalogLink link, CancellationToken cancellationToken) =>
+        book.GenreNames is { Count: > 0 }
+        && await context.CatalogLinks.AnyAsync(l => l.MediaItemId == book.Id && l.Id != link.Id && l.Supplied.Contains(BookDetail.Genres), cancellationToken);
 
     private async Task ReplaceChaptersAsync(Book book, BookChapterList list, CancellationToken cancellationToken)
     {

@@ -182,6 +182,7 @@ public class SystemSettingsManager : ISystemSettingsManager
         var aiPlaylistsTurnedOn = request.EnableAiMusicPlaylists && !settings.EnableAiMusicPlaylists;
         settings.EnableAiMusicPlaylists = request.EnableAiMusicPlaylists;
         settings.EnableAiPlaylistRequests = request.EnableAiPlaylistRequests;
+        settings.EnableBookRecaps = request.EnableBookRecaps;
         settings.AiPlaylistRequestsPerDay = Math.Clamp(request.AiPlaylistRequestsPerDay, 1, 100);
         settings.AiPlaylistMatchWindow = Math.Round(Math.Clamp(request.AiPlaylistMatchWindow, AiPlaylistService.MinMatchWindow, AiPlaylistService.MaxMatchWindow), 2);
 

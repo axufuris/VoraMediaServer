@@ -189,6 +189,7 @@ public class ServerSetting
     // limit caps what one profile can spend on it.
     public bool EnableAiMusicPlaylists { get; set; }
     public bool EnableAiPlaylistRequests { get; set; } = true;
+    public bool EnableBookRecaps { get; set; }
     public int AiPlaylistRequestsPerDay { get; set; } = 10;
     public double AiPlaylistMatchWindow { get; set; } = 0.04;
     public DateTime? WeeklyMixLastRefreshedAt { get; set; }
@@ -233,6 +234,9 @@ public class ServerSetting
     public UpNextOrder NewProfileUpNextOrder { get; set; } = UpNextOrder.WhereILeftOff;
     public EpisodeLayout NewProfileEpisodeLayout { get; set; } = EpisodeLayout.Row;
     public int NewProfileMinimumCreditsSceneSeconds { get; set; } = 15;
+    public bool NewProfileSpoilerGuard { get; set; }
+    public bool NewProfileLinkedEditionsShareMarks { get; set; } = true;
+    public bool NewProfileAutoPlayNextBook { get; set; }
     public string? NewProfileAudioLanguage { get; set; }
     public string? NewProfileSubtitleLanguage { get; set; }
     public SubtitleMode? NewProfileSubtitleMode { get; set; }

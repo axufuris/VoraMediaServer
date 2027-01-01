@@ -48,6 +48,12 @@ public sealed class ReadingManager(IBookRepository books, IReadingStateRepositor
                 return (state, false);
             }
 
+            if (state != null && ListeningRules.IsStillThere(state, position))
+            {
+                state.PlaybackSpeed = ListeningRules.Speed(update.PlaybackSpeed) ?? state.PlaybackSpeed;
+                return (state, false);
+            }
+
             var now = DateTime.UtcNow;
             var ended = ListeningRules.IsAtTheEnd(book, position);
             var wasFinished = state?.IsFinished ?? false;
@@ -132,7 +138,7 @@ public sealed class ReadingManager(IBookRepository books, IReadingStateRepositor
             if (finished != state.IsFinished) await MarkEditionsAsync(profileId, book, state, finished, now, cancellationToken);
             return (state, notify);
         }, cancellationToken);
-        if (finished && saved != null) await watchlist.TakeOffAsync(profileId, bookId, withOtherEditions: true, cancellationToken);
+        if (finished && saved != null) await TakeOffWatchlistAsync(profileId, bookId, saved, starts: false, cancellationToken);
         return saved;
     }
 
@@ -201,8 +207,12 @@ public sealed class ReadingManager(IBookRepository books, IReadingStateRepositor
         }, cancellationToken);
     }
 
-    private Task TakeOffWatchlistAsync(Guid profileId, Guid bookId, ReadingStateVM? saved, bool starts, CancellationToken cancellationToken) =>
-        saved?.IsFinished == true || starts ? watchlist.TakeOffAsync(profileId, bookId, saved?.IsFinished == true, cancellationToken) : Task.CompletedTask;
+    private async Task TakeOffWatchlistAsync(Guid profileId, Guid bookId, ReadingStateVM? saved, bool starts, CancellationToken cancellationToken)
+    {
+        var finished = saved?.IsFinished == true;
+        if (!finished && !starts) return;
+        await watchlist.TakeOffAsync(profileId, bookId, finished && await reading.SharesMarksAsync(profileId, cancellationToken), cancellationToken);
+    }
 
     private async Task<bool> RecordAsync(
         Guid profileId, BookFacts book, UserReadingState state, string? deviceName, bool ended, bool wasFinished, DateTime now, CancellationToken cancellationToken)
@@ -216,7 +226,7 @@ public sealed class ReadingManager(IBookRepository books, IReadingStateRepositor
     private async Task MarkEditionsAsync(Guid profileId, BookFacts book, UserReadingState state, bool finished, DateTime now, CancellationToken cancellationToken)
     {
         ReadingLog.Mark(state, finished, now);
-        if (book.WorkId == null) return;
+        if (book.WorkId == null || !await reading.SharesMarksAsync(profileId, cancellationToken)) return;
 
         var known = (await reading.GetEditionStatesAsync(profileId, book, cancellationToken)).Where(s => s.MediaItemId != book.Id).ToDictionary(s => s.MediaItemId);
         foreach (var editionId in await reading.GetOtherEditionIdsAsync(book, cancellationToken))

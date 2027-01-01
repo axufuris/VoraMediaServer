@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useFullscreen } from '../Player/Controls/useFullscreen';
 import type { Annotation } from '../../api/Books/annotationService';
 import { canLookUp, type DictionaryEntry } from '../../api/Books/dictionaryService';
@@ -13,17 +13,20 @@ import { PauseIcon, PlayIcon } from '../Client/Primitives/ActionIcons';
 import Button from '../Client/Primitives/Button';
 import CloseButton from '../Client/Primitives/CloseButton';
 import IconButton from '../Client/Primitives/IconButton';
-import { BookmarkIcon, ContentsIcon, FullScreenIcon, HelpIcon, LeftIcon, LookIcon, NotesIcon, RightIcon, SearchIcon } from './ReaderIcons';
+import { BookmarkIcon, ContentsIcon, FullScreenIcon, HelpIcon, LeftIcon, LookIcon, NotesIcon, RecapIcon, RightIcon, SearchIcon } from './ReaderIcons';
 import ReaderContentsPanel from './ReaderContentsPanel';
 import ReaderDictionaryPanel from './ReaderDictionaryPanel';
+import ReaderEnding from './ReaderEnding';
 import ReaderLookPanel from './ReaderLookPanel';
 import ReaderNotesPanel from './ReaderNotesPanel';
 import { bookmarkAt, placedNotes, savedPlace } from './readerNotes';
+import ReaderRecapPanel from './ReaderRecapPanel';
 import ReaderSearchPanel from './ReaderSearchPanel';
 import ReaderSelectionBar from './ReaderSelectionBar';
 import ReaderTips from './ReaderTips';
 import ReaderWebLink from './ReaderWebLink';
 import { colorsFor, useReaderPreferences } from './readerPreferences';
+import type { RecapControls } from './useBookRecap';
 import type { ReaderNotes } from './useReaderNotes';
 
 export interface ReadAlongPlayer {
@@ -31,6 +34,7 @@ export interface ReadAlongPlayer {
     playing: boolean;
     started: boolean;
     savedSeconds?: number;
+    finished?: boolean;
     onToggle: (from?: number) => void;
     onSeek: (seconds: number) => void;
 }
@@ -50,22 +54,25 @@ interface BookReaderProps {
     chapter?: string;
     canSearch?: boolean;
     readAlong?: ReadAlongPlayer;
+    aloudOptions?: ReactNode;
     onNarration?: (audio: string) => void;
     notes?: ReaderNotes;
+    recap?: RecapControls;
     startReadingAlong?: boolean;
     abovePlayer?: boolean;
     onLookUp?: (word: string, language?: string) => Promise<DictionaryEntry>;
+    ending?: ReactNode;
     next?: NextBook;
 }
 
-type Panel = 'contents' | 'notes' | 'search' | 'look';
+type Panel = 'contents' | 'notes' | 'search' | 'look' | 'recap';
 
 const HIDE_AFTER_MS = 3000;
 const NOTICE_MS = 6000;
 const NOTE_PREVIEW = 200;
 const CHANGED_FILE = "This book's file has changed, so this is the closest place we could find.";
 
-export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, onNarration, notes, onLookUp, startReadingAlong = false, abovePlayer = false, next }: BookReaderProps) {
+export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, aloudOptions, onNarration, notes, recap, onLookUp, startReadingAlong = false, abovePlayer = false, ending, next }: BookReaderProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const pageRef = useRef<HTMLDivElement>(null);
     const coreRef = useRef<ReaderCore | null>(null);
@@ -79,6 +86,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
     const [panel, setPanel] = useState<Panel | null>(null);
     const [tips, setTips] = useState(false);
     const [webLink, setWebLink] = useState<string | null>(null);
+    const [ended, setEnded] = useState(false);
     const [barsShown, setBarsShown] = useState(true);
     const [following, setFollowing] = useState(true);
     const [narrated, setNarrated] = useState(false);
@@ -92,7 +100,8 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
     const toggleFullscreen = useFullscreen(rootRef);
 
     const busy = panel !== null || lookedUp !== null || tips || webLink !== null || failure !== null || !opened;
-    const barsVisible = barsShown || busy;
+    // Hiding a slider while it is dragged would leave it stuck where it was.
+    const barsVisible = barsShown || busy || dragged !== null;
     const canReadAlong = opened?.canReadAlong || narrated;
 
     const showBars = useCallback(() => {
@@ -107,6 +116,13 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
         setBarsShown(shown => !shown);
     }, []);
     useEffect(() => () => window.clearTimeout(hideTimer.current), []);
+
+    const releaseSlider = async () => {
+        if (dragged === null) return;
+        showBars();
+        await coreRef.current?.goToProgress(dragged);
+        setDragged(now => (now === dragged ? null : now));
+    };
 
     const items = notes?.items;
     const placed = useMemo(() => placedNotes(items ?? []), [items]);
@@ -143,6 +159,10 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
         };
         if ((event.ctrlKey || event.metaKey) && key === 'f') return canSearch ? act(() => setPanel('search')) : undefined;
         if (event.ctrlKey || event.metaKey || event.altKey) return;
+        if (ended && ending) {
+            if (['escape', 'arrowleft', 'arrowright', 'pageup'].includes(key)) act(() => setEnded(false));
+            return;
+        }
         if (key === 'escape') return act(() => (selection ? coreRef.current?.clearSelection() : onClose()));
         if (onControl && ['arrowleft', 'arrowright', ' ', 'enter'].includes(key) && event.target instanceof HTMLInputElement) return;
         if (onControl && [' ', 'enter'].includes(key)) return;
@@ -201,6 +221,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                     linkOpened: setWebLink,
                     keyPressed: event => handlers.current.onKey(event),
                     pointerMoved: showBars,
+                    bookEnd: side => { if (side === 'end') setEnded(true); },
                 },
             });
             coreRef.current = core;
@@ -249,6 +270,15 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
         if (spokenSeconds !== undefined && opened) void coreRef.current?.speakAt(spokenSeconds);
     }, [spokenSeconds, opened]);
 
+    const readToTheEnd = readAlong?.finished === true;
+    const atEnd = useRef(false);
+    useEffect(() => { atEnd.current = position?.atEnd === true; }, [position]);
+    useEffect(() => {
+        if (!readToTheEnd) return;
+        coreRef.current?.stopSpeaking();
+        if (atEnd.current) void coreRef.current?.next();
+    }, [readToTheEnd]);
+
     const startedAlong = useRef(false);
     useEffect(() => {
         if (!startReadingAlong || !opened || startedAlong.current) return;
@@ -272,6 +302,10 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
     const language = opened?.language;
     const lookUp = useCallback((word: string) => onLookUp ? onLookUp(word, language) : Promise.reject(new Error('There is no dictionary')), [language, onLookUp]);
     const closePanel = () => setPanel(null);
+    const openRecap = () => {
+        coreRef.current?.savePlaceNow();
+        setPanel('recap');
+    };
     const travel = (work: (core: ReaderCore) => Promise<string>) => {
         closePanel();
         if (coreRef.current) void work(coreRef.current);
@@ -366,6 +400,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                     <IconButton type="button" className="h-10 w-10" aria-label={pageBookmark ? 'Remove the bookmark from this page' : 'Bookmark this page'} title={pageBookmark ? 'Remove the bookmark from this page' : 'Bookmark this page'} aria-pressed={pageBookmark !== undefined} disabled={!position} onClick={() => void toggleBookmark()}><BookmarkIcon filled={pageBookmark !== undefined} /></IconButton>
                 )}
                 {notes && <IconButton type="button" className="h-10 w-10" aria-label="Notes and bookmarks" title="Notes and bookmarks" disabled={!opened} onClick={() => setPanel('notes')}><NotesIcon /></IconButton>}
+                {recap && <IconButton type="button" className="h-10 w-10" aria-label="Recap" title="Recap" disabled={!opened} onClick={openRecap}><RecapIcon /></IconButton>}
                 {canSearch && <IconButton type="button" className="h-10 w-10" aria-label="Search this book" title="Search this book" disabled={!opened} onClick={() => setPanel('search')}><SearchIcon /></IconButton>}
                 <IconButton type="button" className="h-10 w-10" aria-label="Text and pages" title="Text and pages" disabled={!opened} onClick={() => setPanel('look')}><LookIcon /></IconButton>
                 <IconButton type="button" className="h-10 w-10 max-md:hidden" aria-label="Full screen" title="Full screen" onClick={() => void toggleFullscreen()}><FullScreenIcon /></IconButton>
@@ -386,8 +421,9 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                             aria-valuetext={[percent, where, position?.chapterTitle].filter(Boolean).join(', ')}
                             disabled={!opened}
                             onChange={event => setDragged(Number(event.target.value) / 1000)}
-                            onPointerUp={() => { if (dragged !== null) void coreRef.current?.goToProgress(dragged); }}
-                            onKeyUp={() => { if (dragged !== null) void coreRef.current?.goToProgress(dragged); }}
+                            onPointerUp={() => void releaseSlider()}
+                            onPointerCancel={() => void releaseSlider()}
+                            onKeyUp={() => void releaseSlider()}
                             className="h-1.5 w-full cursor-pointer accent-[var(--vora-accent-500)]"
                         />
                         {opened?.contents.filter(entry => entry.depth === 0 && entry.start > 0).map((entry, index) => (
@@ -418,6 +454,10 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
             )}
             {!opened && !failure && <p role="status" className="absolute inset-0 flex items-center justify-center text-sm text-[var(--vora-reader-text)]">Opening the book…</p>}
 
+            {ended && ending && (
+                <ReaderEnding onBack={() => setEnded(false)} onClose={onClose}>{ending}</ReaderEnding>
+            )}
+
             {panel === 'contents' && opened && (
                 <ReaderContentsPanel contents={opened.contents} current={position?.contentsIndex ?? -1} onPick={entry => travel(core => core.goToEntry(entry))} onStart={() => travel(core => core.goToStart())} onClose={closePanel} />
             )}
@@ -447,7 +487,8 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                     onClose={closePanel}
                 />
             )}
-            {panel === 'look' && opened && <ReaderLookPanel preferences={preferences} onChange={changePreferences} fixed={opened.fixed} onClose={closePanel} />}
+            {panel === 'look' && opened && <ReaderLookPanel preferences={preferences} onChange={changePreferences} fixed={opened.fixed} onClose={closePanel}>{canReadAlong && aloudOptions}</ReaderLookPanel>}
+            {panel === 'recap' && recap && <ReaderRecapPanel controls={recap} onClose={closePanel} />}
             {lookedUp && <ReaderDictionaryPanel word={lookedUp} lookUp={lookUp} onClose={() => setLookedUp(null)} />}
             {selection && notes && !panel && !lookedUp && !tips && (
                 <ReaderSelectionBar selection={selection} background={background} onHighlight={color => void highlight(selection, color)} onLookUp={onLookUp && canLookUp(selection.text) ? () => setLookedUp(selection.text.trim()) : undefined} onNote={() => void addNote(selection)} onCopy={() => void copy(selection)} />

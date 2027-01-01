@@ -25,6 +25,8 @@ export interface AudiobookPlayback {
     speed: number;
     error: string | null;
     isLoading: boolean;
+    hasEnded: boolean;
+    stoppedByTimer: boolean;
     setSpeed: (speed: number) => void;
     seekTo: (seconds: number) => void;
     previousChapter: () => void;
@@ -53,6 +55,10 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
     const [isLoading, setIsLoading] = useState(true);
     const [attempt, setAttempt] = useState(0);
     const [ready, setReady] = useState(false);
+    const [hasEnded, setHasEnded] = useState(false);
+    const [stoppedByTimer, setStoppedByTimer] = useState(false);
+    const timerRef = useRef({ sleepTimer, cancelSleepTimer });
+    useEffect(() => { timerRef.current = { sleepTimer, cancelSleepTimer }; }, [sleepTimer, cancelSleepTimer]);
 
     const positionRef = useRef(0);
     const readyRef = useRef(false);
@@ -65,7 +71,7 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
     const rewindsRef = useRef(settings.rewindAfterPause);
     useEffect(() => { rewindsRef.current = settings.rewindAfterPause; }, [settings.rewindAfterPause]);
 
-    const save = useCallback((leaving = false) => {
+    const save = useCallback(async (leaving = false): Promise<void> => {
         if (!playedRef.current) return;
         const position = positionRef.current;
         const saved = savedRef.current;
@@ -75,7 +81,7 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
             bookService.saveProgressWhileLeaving(bookId, position, speedRef.current, serverId);
             return;
         }
-        bookService.saveProgress(bookId, position, speedRef.current, serverId)
+        await bookService.saveProgress(bookId, position, speedRef.current, serverId)
             .then(state => announceSavedPlace({ state, serverId }))
             .catch(failure => {
                 savedRef.current = saved;
@@ -191,6 +197,7 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
         };
         const onPlaying = () => {
             playedRef.current = true;
+            setHasEnded(false);
             setIsLoading(false);
             setError(null);
         };
@@ -205,15 +212,21 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
             pausedAtRef.current = null;
             if (pausedAt === null || !rewindsRef.current || !readyRef.current) return;
             const target = resumeAfterPause(video.currentTime, Date.now() - pausedAt, book.chapters);
-            if (video.currentTime - target > 0.5) video.currentTime = target;
+            if (video.currentTime - target <= 0.5) return;
+            positionRef.current = target;
+            video.currentTime = target;
         };
         const onSeeked = () => {
             onTime();
+            if (video.paused) pausedAtRef.current = null;
             save();
         };
         const onEnded = () => {
             positionRef.current = book.lengthSeconds;
-            save();
+            const atChapterEnd = timerRef.current.sleepTimer?.kind === 'endOfTrack';
+            if (atChapterEnd) timerRef.current.cancelSleepTimer();
+            setStoppedByTimer(atChapterEnd);
+            void save().then(() => { if (video.ended) setHasEnded(true); });
         };
         const onLeaving = () => save(true);
         const timer = window.setInterval(() => { if (!video.paused) save(); }, SAVE_EVERY_MS);
@@ -251,6 +264,7 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
         passedRef.current = null;
         pausedAtRef.current = null;
         positionRef.current = target;
+        setHasEnded(false);
         if (!readyRef.current) {
             setPendingPosition(target);
             return;
@@ -315,5 +329,5 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
 
     useVoiceProcessing({ videoRef, boostVoices: settings.boostVoices, skipSilence: settings.skipSilence, isPlaying, speed });
 
-    return { chapters, chapter, position, length, speed, error, isLoading, setSpeed, seekTo, previousChapter, nextChapter, hasNextChapter };
+    return { chapters, chapter, position, length, speed, error, isLoading, hasEnded, stoppedByTimer, setSpeed, seekTo, previousChapter, nextChapter, hasNextChapter };
 }

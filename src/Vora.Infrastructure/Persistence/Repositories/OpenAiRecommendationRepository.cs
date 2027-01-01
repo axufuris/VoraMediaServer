@@ -4,6 +4,7 @@ using Vora.Application.Recommendations;
 using Vora.Application.Ai;
 using Vora.Application.Ai.Dtos;
 using Vora.Application.Ai.ViewModels;
+using Vora.Application.Books.Scanning;
 using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Media;
@@ -105,6 +106,13 @@ public class OpenAiRecommendationRepository(VoraDbContext context) : IOpenAiReco
                 .ToListAsync())
             .GroupBy(t => t.ComicSeriesId)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(t => t.Count).ThenBy(t => t.Name).Take(ComicTopicsDescribed).Select(t => t.Name).ToList());
+        var comicGenres = (await issues
+                .Where(i => i.Keywords != null && i.Keywords.Count > 0)
+                .Select(i => new { i.ComicSeriesId, i.Keywords })
+                .Distinct()
+                .ToListAsync())
+            .GroupBy(i => i.ComicSeriesId)
+            .ToDictionary(g => g.Key, g => g.SelectMany(i => i.Keywords ?? []).Distinct(StringComparer.OrdinalIgnoreCase).Take(FileGenres.Most).ToList());
         var stories = (await issues
                 .Where(i => i.Overview != null && !issues.Any(e => e.ComicSeriesId == i.ComicSeriesId && e.Overview != null && e.ReadingOrder < i.ReadingOrder))
                 .Select(i => new { i.ComicSeriesId, i.ReadingOrder, i.Overview, i.Writers })
@@ -115,7 +123,8 @@ public class OpenAiRecommendationRepository(VoraDbContext context) : IOpenAiReco
         foreach (var item in items)
         {
             if (genres.TryGetValue(item.Id, out var names)) item.Genres = names;
-            if (topics.TryGetValue(item.Id, out var known)) item.Genres = known;
+            if (comicGenres.TryGetValue(item.Id, out var named)) item.Genres = named;
+            if (topics.TryGetValue(item.Id, out var known)) item.Genres = [.. item.Genres, .. known];
             if (!stories.TryGetValue(item.Id, out var first) || first == null) continue;
             item.Overview ??= first.Overview;
             if (item.Cast.Count == 0 && first.Writers != null) item.Cast = [first.Writers];

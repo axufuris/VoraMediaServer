@@ -75,6 +75,7 @@ export default function VoiceChoicesCard({ owner, description, serverId }: Voice
             <h2 className="m-0 mb-1 text-base font-semibold text-[var(--vora-text-primary)]">Voices for reading aloud</h2>
             <p className="m-0 mb-5 text-sm text-[var(--vora-text-muted)]">{description}</p>
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                <VoiceSelect {...shared} label="Ebooks" chosen={view.chosen.ebook} otherwise={view.otherwise.ebook} onPick={ebook => { void save({ ebook }); }} />
                 <VoiceSelect {...shared} label="Speech in comics" chosen={view.chosen.comic} otherwise={view.otherwise.comic} onPick={comic => { void save({ comic }); }} />
                 <VoiceSelect {...shared} label="Captions in comics" chosen={view.chosen.comicNarrator} otherwise={view.otherwise.comicNarrator} onPick={comicNarrator => { void save({ comicNarrator }); }} />
             </div>

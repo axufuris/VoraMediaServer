@@ -101,6 +101,18 @@ public sealed partial class ReadAlongMakerTests : IDisposable
     }
 
     [Fact]
+    public void Numbers_the_sentences_for_a_voice_and_gives_their_words()
+    {
+        _bookPath = WriteBook("<p>A  lamp<br/>by&#173;passed <img src=\"x.png\" alt=\"\"/>nobody<sup>2</sup>.</p>");
+
+        var items = Ebook.Open(_bookPath).SpokenPages(TestContext.Current.CancellationToken).Should().ContainSingle().Which.Items;
+
+        items[0].Should().Be(new SpokenSentence("vora-s0", 0, 1, "A lamp bypassed nobody."));
+        items.Skip(1).Select(item => item.Text).Should().Equal(_sentences);
+        items.Select(item => (item.Begin, item.End)).Should().Equal(Enumerable.Range(0, 401).Select(number => (number, number + 1)));
+    }
+
+    [Fact]
     public async Task Names_sentences_the_document_for_the_tvs_can_find()
     {
         var map = await Make();

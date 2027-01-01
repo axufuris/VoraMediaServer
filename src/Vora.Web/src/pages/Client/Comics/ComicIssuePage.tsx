@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { comicService, type ComicIssueDetails } from '../../../api/Comics/comicService';
 import CatalogCredits from '../../../components/Books/CatalogCredits';
+import { HIDDEN_OVERVIEW, hiddenCoverIcon } from '../../../components/Books/spoilers';
 import Button from '../../../components/Client/Primitives/Button';
 import DetailHero, { HeroChip, HeroIconButton, HeroMoreButton, HeroProgress } from '../../../components/Client/Primitives/DetailHero';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
@@ -79,6 +80,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
                 softBackdrop
                 transitionKey={issue.id}
                 posterSrc={issue.coverUrl}
+                posterPlaceholderIcon={issue.hidesSpoilers ? hiddenCoverIcon : undefined}
                 eyebrow={<Button type="button" variant="link" size="sm" className="-ml-1.5" onClick={() => actions.openSeries(issue.seriesId)}>{issue.seriesTitle}</Button>}
                 title={issue.title}
                 subtitle={issue.storyTitle}
@@ -94,7 +96,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
                 ratings={<ViewerRatings myRating={issue.myRating} serverAdminRating={issue.serverAdminRating} isAdmin={isAdmin} />}
                 actions={
                     <>
-                        <Button type="button" variant="primary" size="lg" onClick={() => actions.read(issue.id, versionId)}>
+                        <Button type="button" variant="primary" size="lg" className="max-md:basis-full" onClick={() => actions.read(issue.id, versionId)}>
                             {renderNavIcon('EBook', 'h-[1.125rem] w-[1.125rem]')}
                             {readLabel(issue)}
                         </Button>
@@ -111,7 +113,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
                     </>
                 }
                 notice={issueStarted(issue) && <HeroProgress percent={issue.progress * 100}>{pagePlace(issue)}</HeroProgress>}
-                overview={issue.overview}
+                overview={issue.hidesSpoilers ? HIDDEN_OVERVIEW : issue.overview}
                 overviewLines={5}
             />
 

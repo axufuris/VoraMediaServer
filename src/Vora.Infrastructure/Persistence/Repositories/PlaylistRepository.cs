@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Vora.Application.Artwork.Drawn;
 using Vora.Application.Media;
 using Vora.Application.Media.SmartPlaylists;
 using Vora.Application.Playlists;
@@ -39,7 +40,9 @@ public class PlaylistRepository : IPlaylistRepository
                 .Select(i => i.MediaItem.PosterUrl
                     ?? (i.MediaItem is Vora.Domain.Entities.Media.Track
                         ? ((Vora.Domain.Entities.Media.Track)i.MediaItem).Album!.ArtworkUrl
-                        : null))
+                        : i.MediaItem is Vora.Domain.Entities.Books.Book || i.MediaItem is Vora.Domain.Entities.Comics.ComicIssue
+                            ? DrawnCoverAddress.Prefix + i.MediaItemId.ToString() + DrawnCoverAddress.Extension
+                            : null))
                 .Where(u => u != null)
                 .Select(u => u!)
                 .Take(PlaylistSummaryVM.MosaicCandidates)
@@ -54,6 +57,29 @@ public class PlaylistRepository : IPlaylistRepository
                 .ToList()
         });
 
+    private async Task<List<PlaylistSummaryVM>> SummariesAsync(IQueryable<Playlist> playlists, IQueryable<Guid> visible, Guid viewerProfileId)
+    {
+        var summaries = await Summaries(playlists, visible, viewerProfileId).ToListAsync();
+        var reading = summaries.Where(s => s.MediaType.IsReading() && s.PosterUrls.Count > 0).ToList();
+        if (reading.Count == 0) return summaries;
+
+        var ids = reading.ConvertAll(s => s.Id);
+        var covers = await _context.PlaylistItems
+            .AsNoTracking()
+            .Where(i => ids.Contains(i.PlaylistId) && visible.Contains(i.MediaItemId))
+            .OrderBy(i => i.Order)
+            .Select(i => new { i.PlaylistId, i.MediaItemId, Url = i.MediaItem.PosterUrl ?? DrawnCoverAddress.For(i.MediaItemId, i.MediaItem.Title) })
+            .ToListAsync();
+        var hidden = await new SpoilerGuard(_context).FindHiddenAsync(viewerProfileId, covers.Select(i => i.MediaItemId).Distinct().ToList());
+        if (hidden.Count == 0) return summaries;
+
+        foreach (var summary in reading)
+        {
+            summary.PosterUrls = covers.Where(i => i.PlaylistId == summary.Id && !hidden.Contains(i.MediaItemId)).Select(i => i.Url).Take(PlaylistSummaryVM.MosaicCandidates).ToList();
+        }
+        return summaries;
+    }
+
     private IQueryable<Playlist> ShownBy(PlaylistAccessFilter access)
     {
         var hidden = access.HiddenTypes;
@@ -66,21 +92,19 @@ public class PlaylistRepository : IPlaylistRepository
     {
         if (ids.Count == 0) return new List<PlaylistSummaryVM>();
         var visible = PlaylistVisibility.VisibleMediaIds(_context, access);
-        return await Summaries(
+        return await SummariesAsync(
                 ShownBy(access).Where(p => ids.Contains(p.Id) && (p.ProfileId == viewerProfileId || p.IsShared)),
                 visible,
-                viewerProfileId)
-            .ToListAsync();
+                viewerProfileId);
     }
 
     public async Task<List<PlaylistSummaryVM>> GetPlaylistsAsync(Guid profileId, PlaylistAccessFilter access)
     {
         var visible = PlaylistVisibility.VisibleMediaIds(_context, access);
-        return await Summaries(
+        return await SummariesAsync(
                 ShownBy(access).Where(p => p.ProfileId == profileId).OrderBy(p => p.Name),
                 visible,
-                profileId)
-            .ToListAsync();
+                profileId);
     }
 
     // Other people's shared playlists, newest share first. One the viewer can see
@@ -90,13 +114,12 @@ public class PlaylistRepository : IPlaylistRepository
     public async Task<List<PlaylistSummaryVM>> GetSharedByOthersAsync(Guid viewerProfileId, PlaylistAccessFilter access)
     {
         var visible = PlaylistVisibility.VisibleMediaIds(_context, access);
-        var shared = await Summaries(
+        var shared = await SummariesAsync(
                 ShownBy(access)
                     .Where(p => p.IsShared && p.ProfileId != viewerProfileId)
                     .OrderByDescending(p => p.SharedAt),
                 visible,
-                viewerProfileId)
-            .ToListAsync();
+                viewerProfileId);
 
         return shared.Where(p => p.ItemCount > 0).ToList();
     }
@@ -165,11 +188,10 @@ public class PlaylistRepository : IPlaylistRepository
         var profileId = viewerProfileId;
         var visible = PlaylistVisibility.VisibleMediaIds(_context, access);
 
-        var summary = await Summaries(
+        var summary = (await SummariesAsync(
                 ShownBy(access).Where(p => p.Id == id && (p.ProfileId == viewerProfileId || p.IsShared)),
                 visible,
-                viewerProfileId)
-            .FirstOrDefaultAsync();
+                viewerProfileId)).FirstOrDefault();
 
         if (summary == null) return null;
 
@@ -280,7 +302,7 @@ public class PlaylistRepository : IPlaylistRepository
                        i.MediaItem is Vora.Domain.Entities.Books.Book book ? (book.Format == Vora.Domain.Enums.BookFormat.Audiobook ? "Audiobook" : "Book") :
                        i.MediaItem is Vora.Domain.Entities.Comics.ComicIssue ? "ComicIssue" : "Unknown",
                 ContentRating = hasTvMeta && !string.IsNullOrEmpty(meta.ContentRating) ? meta.ContentRating : i.MediaItem.ContentRating,
-                PosterUrl = i.MediaItem.PosterUrl,
+                PosterUrl = i.MediaItem.PosterUrl ?? (i.MediaItem is Vora.Domain.Entities.Books.Book or Vora.Domain.Entities.Comics.ComicIssue ? DrawnCoverAddress.For(i.MediaItemId, i.MediaItem.Title) : null),
                 BackgroundUrl = i.MediaItem.BackgroundUrl,
                 DurationMinutes = i.MediaItem.Analysis?.Duration.HasValue == true ? (int)i.MediaItem.Analysis.Duration.Value.TotalMinutes : (int?)null,
                 IsPlayed = !hasTrackMeta && (state?.IsPlayed ?? false),

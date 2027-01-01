@@ -11,6 +11,7 @@ interface MainLayoutUserMenuProps {
     homePath: string;
     isProfileMenuOpen: boolean;
     isServerAdmin: boolean;
+    libraryTypes?: string[];
     isPhoneNavOpen: boolean;
     onOpenPhoneNav: () => void;
     onToggleMenu: () => void;
@@ -29,6 +30,7 @@ export default function MainLayoutUserMenu({
     homePath,
     isProfileMenuOpen,
     isServerAdmin,
+    libraryTypes,
     isPhoneNavOpen,
     onOpenPhoneNav,
     onToggleMenu,
@@ -62,7 +64,7 @@ export default function MainLayoutUserMenu({
             </IconButton>
 
             <div className="mr-8 flex-1 max-md:mr-0 max-md:min-w-0">
-                <SearchBar />
+                <SearchBar libraryTypes={libraryTypes} />
             </div>
 
             {isAtHome(pathname, homePath) && <HolidayBanner className="mr-4 max-w-md shadow-[var(--vora-shadow-md)] max-lg:hidden" />}

@@ -80,6 +80,11 @@ describe('a playlist of audiobooks', () => {
         expect(screen.getByText(/3 audiobooks.*1 finished/)).toBeInTheDocument();
     });
 
+    it('marks a book whose cover is hidden', () => {
+        const { container } = show('Books', [item('i1', 'b1', { book: book('b1', 'Later', { format: 'EBook', hidesSpoilers: true }) }), item('i2', 'b2', { book: book('b2', 'Plain', { format: 'EBook' }) })]);
+        expect(container.querySelectorAll('path[d^="M9.9 4.24"]')).toHaveLength(1);
+    });
+
     it('offers the book menu on right-click, with Add to playlist', () => {
         show('Audiobooks', items);
 

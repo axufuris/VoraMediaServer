@@ -1,23 +1,13 @@
 import { Link } from 'react-router-dom';
 import { resolveAdminPath } from '../../../../components/Admin/Shell/adminNavData';
-import type { PluginVM } from '../../../../api/System/pluginAdminService';
 import HealthBadge from '../../../../components/Admin/Primitives/HealthBadge';
 import { PLUGIN_FIELDS, findPlugin, type SetupStepProps } from '../setupContext';
+import BuiltInSource from '../BuiltInSource';
 import SetupPluginCard from '../SetupPluginCard';
 import SetupAiCard from '../SetupAiCard';
 import { CardHeading, Hint, SetupCard, StepHeading, WhyNote, textLinkClass } from '../SetupParts';
 import { stepOutcome } from '../setupSummary';
 import SwitchRow from '../../../../components/Admin/Primitives/SwitchRow';
-
-function BuiltInSource({ plugin, title, subtitle }: { plugin?: PluginVM; title: string; subtitle: string }) {
-    if (!plugin) return null;
-    return (
-        <SetupCard>
-            <CardHeading title={title} subtitle={subtitle} badges={plugin.isEnabled ? <HealthBadge tone="ok">On</HealthBadge> : <HealthBadge tone="neutral" showDot={false}>Off</HealthBadge>} />
-            <p className="text-[13px] text-[var(--vora-text-secondary)]">{plugin.isEnabled ? 'Already working, no key needed.' : 'Turned off in Plugins. Turn it back on there to use it.'}</p>
-        </SetupCard>
-    );
-}
 
 export function LastFmStep({ plugins, onPluginsChanged, serverId, content }: SetupStepProps) {
     return (

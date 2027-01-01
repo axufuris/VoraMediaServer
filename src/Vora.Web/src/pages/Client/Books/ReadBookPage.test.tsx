@@ -10,23 +10,26 @@ interface ReaderProps {
     onClose: () => void;
     onRetry: () => void;
     readAlong?: object;
+    aloudOptions?: object;
     next?: { title: string; onRead: () => void };
 }
 
 const mocks = vi.hoisted(() => ({
-    getBook: vi.fn(), getEbookAddress: vi.fn(), savePlace: vi.fn(), savePlaceWhileLeaving: vi.fn(), getState: vi.fn(), getPlaylist: vi.fn(), confirm: vi.fn(), placeFrom: vi.fn(),
+    getBook: vi.fn(), getEbookAddress: vi.fn(), savePlace: vi.fn(), savePlaceWhileLeaving: vi.fn(), getState: vi.fn(), getPlaylist: vi.fn(), confirm: vi.fn(), placeFrom: vi.fn(), listVoices: vi.fn(),
     reader: { current: null as unknown as ReaderProps },
 }));
 
 vi.mock('../../../api/Books/bookService', () => ({
     bookService: { getBook: mocks.getBook, getEbookAddress: mocks.getEbookAddress, savePlace: mocks.savePlace, savePlaceWhileLeaving: mocks.savePlaceWhileLeaving, getState: mocks.getState },
 }));
+vi.mock('../../../api/Books/recapService', () => ({ recapService: { get: vi.fn(() => new Promise(() => undefined)) } }));
 vi.mock('../../../api/Books/annotationService', () => ({ annotationService: { list: vi.fn(async () => []) } }));
 const dialog = { confirm: mocks.confirm, alert: vi.fn() };
 vi.mock('../../../dialogs', () => ({ useDialog: () => dialog }));
 const player = { currentMedia: null, isPlaying: false, isMinimized: false };
 vi.mock('../../../contexts/usePlayer', () => ({ usePlayer: () => player, usePlayerTime: () => ({ currentTime: 0 }) }));
 vi.mock('../../../api/Books/readAlongService', () => ({ readAlongService: { placeFrom: mocks.placeFrom } }));
+vi.mock('../../../api/Voices/voiceService', () => ({ voiceService: { list: mocks.listVoices, speak: vi.fn() } }));
 vi.mock('../../../api/Collections/playlistService', () => ({ playlistService: { getPlaylist: mocks.getPlaylist } }));
 vi.mock('../../../components/Reader/BookReader', () => ({
     default: (props: ReaderProps) => {
@@ -58,6 +61,7 @@ const setHidden = (hidden: boolean) => {
 beforeEach(() => {
     vi.clearAllMocks();
     Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    mocks.listVoices.mockResolvedValue({ areReady: false, voices: [], defaultVoice: '' });
     mocks.getBook.mockResolvedValue(book(place('c2')));
     mocks.getEbookAddress.mockResolvedValue({ baseUrl: '/read/one/', expiresAt: '' });
     mocks.savePlace.mockResolvedValue(state(place('c3'), 0.4, 2));
@@ -87,6 +91,7 @@ describe('ReadBookPage', () => {
             expect(await screen.findByText(/Reading from .*c7/)).toBeInTheDocument();
             expect(mocks.getEbookAddress).toHaveBeenCalledWith('b1', undefined, 'a1');
             expect(mocks.reader.current.readAlong).toBeDefined();
+            expect(mocks.reader.current.aloudOptions).toBeUndefined();
         });
 
         it('stays at the page when asked to, and opens the plain book when the timings are gone', async () => {
@@ -94,9 +99,19 @@ describe('ReadBookPage', () => {
             mocks.getEbookAddress.mockRejectedValueOnce(new Error('409'));
             show();
             expect(await screen.findByText(/Reading from .*c2/)).toBeInTheDocument();
-            expect(mocks.getEbookAddress).toHaveBeenLastCalledWith('b1', undefined);
+            expect(mocks.getEbookAddress).toHaveBeenLastCalledWith('b1', undefined, undefined, true);
             expect(mocks.reader.current.readAlong).toBeUndefined();
         });
+    });
+
+    it('reads any other book aloud once the voices are ready', async () => {
+        mocks.listVoices.mockResolvedValue({ areReady: true, voices: [{ id: 'emma' }], defaultVoice: 'emma' });
+        show();
+        await screen.findByText(/Reading from/);
+
+        expect(mocks.getEbookAddress).toHaveBeenCalledWith('b1', undefined, undefined, true);
+        await waitFor(() => expect(mocks.reader.current.readAlong).toBeDefined());
+        expect(mocks.reader.current.aloudOptions).toBeDefined();
     });
 
     it('goes on to the next unfinished book of the playlist it was opened from', async () => {
@@ -104,6 +119,7 @@ describe('ReadBookPage', () => {
         mocks.getPlaylist.mockResolvedValue({ items: [item('b1', 'The Paper Lighthouse'), item('b2', 'Kim', true), item('b3', 'Emma')] });
         show('/read/b1?playlist=pl');
         await waitFor(() => expect(mocks.reader.current?.next?.title).toBe('Emma'));
+        expect(mocks.reader.current?.ending).toBeUndefined();
 
         act(() => mocks.reader.current.next?.onRead());
 

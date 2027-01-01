@@ -101,7 +101,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         var covers = new BookCoverStore(Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "artwork") }), NullLogger<BookCoverStore>.Instance);
         var manager = new EbookScanManager(
             new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), new SystemSettingsRepository(db), new BookScanRepository(db, media, new ReferenceWriteGate()),
-            media, NoSeriesCanvases.Instance, new EbookReader(covers), _notifier, _arrivals, NullLogger<EbookScanManager>.Instance);
+            media, NoSeriesCanvases.Instance, new EbookReader(covers), _notifier, _arrivals, new FileGenreFiller(new FileGenreRepository(db), NullLogger<FileGenreFiller>.Instance), NullLogger<EbookScanManager>.Instance);
         return only == null
             ? await manager.ScanLibraryAsync(_libraryId, false, Substitute.For<ITaskProgressReporter>(), Token)
             : await manager.ScanFolderOfAsync(_libraryId, only, Token);
@@ -127,7 +127,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         requests.GetRequestsAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<string>()).Returns([]);
         return new ReadingWatchlist(
             new ReadingWatchlistRepository(db), new ReadingImportRepository(db), new MediaRepository(NullLogger<MediaRepository>.Instance, db),
-            requests, _notifier, NullLogger<ReadingWatchlist>.Instance);
+            requests, new SpoilerGuard(db), _notifier, NullLogger<ReadingWatchlist>.Instance);
     }
 
     private async Task<T> ListAsync<T>(Func<ReadingWatchlist, Task<T>> act)
@@ -144,6 +144,26 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
 
     private async Task<bool> ToggleAsync(Guid bookId) => await ListAsync(async list =>
         await list.ToggleAsync(_profileId, await list.GetTitleAsync(bookId, Token) ?? throw new InvalidOperationException("No such book."), Token));
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Subjects_in_the_file_become_genres_and_a_normal_scan_fills_in_books_scanned_before()
+    {
+        await SeedAsync();
+        AddEpub($"{Author}/Salt.epub", "Salt", extra: "<dc:subject>FICTION / Sea Stories / General</dc:subject><dc:subject>FIC047000</dc:subject>");
+        AddEpub($"{Author}/Stone.epub", "Stone");
+        await ScanAsync();
+        (await BooksAsync()).Select(b => b.GenreNames).Should().BeEquivalentTo([new List<string> { "Fiction", "Sea Stories" }, []], o => o.WithStrictOrdering());
+
+        await using (var db = database.NewContext())
+        {
+            await db.Books.Where(b => b.LibraryId == _libraryId).ExecuteUpdateAsync(set => set.SetProperty(b => b.GenreNames, (List<string>?)null), Token);
+        }
+        _arrivals.ClearReceivedCalls();
+        var again = await ScanAsync();
+
+        again.ChangedAnything.Should().BeFalse("the files themselves are not read again");
+        (await BooksAsync()).Select(b => b.GenreNames?.Count).Should().Equal(2, 0);
+    }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task A_reading_app_and_Vora_keep_one_place()
@@ -435,6 +455,9 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         book.IsProtected.Should().BeTrue();
 
         await using var db = database.NewContext();
+        var listed = await new BookRepository(db, new Vora.Application.Books.Details.CatalogCredits([], [])).ListAsync(new BookListQuery { LibraryId = _libraryId }, null, _everything, Token);
+        listed.Items.Single().IsProtected.Should().BeTrue();
+
         var opener = new EbookOpener(new BookRepository(db, new Vora.Application.Books.Details.CatalogCredits([], [])), new EbookShelf(), Options.Create(new StoragePathsOptions { ConvertedBooks = Path.Combine(_root, "converted") }), NullLogger<EbookOpener>.Instance);
         var opening = await opener.FindReadableFileAsync(book.Id, Token);
 
