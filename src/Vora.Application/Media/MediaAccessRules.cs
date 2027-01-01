@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Media;
+using Vora.Domain.Enums;
 
 namespace Vora.Application.Media;
 
@@ -29,6 +30,20 @@ public static class MediaAccessRules
 
     public static Expression<Func<MediaItem, bool>> Visible(MediaAccessFilter access) =>
         Openable(access).And(m => !(m is Book) && !(m is ComicSeries) && !(m is ComicIssue));
+
+    public static Expression<Func<MediaItem, bool>> InCollections(MediaAccessFilter access)
+    {
+        var ebooks = access.CollectedReading.Contains(LibraryType.EBook);
+        var audiobooks = access.CollectedReading.Contains(LibraryType.Audiobook);
+        var comics = access.CollectedReading.Contains(LibraryType.Comic);
+        Expression<Func<MediaItem, bool>> drawn = m =>
+            (!(m is Book) && !(m is ComicSeries) && !(m is ComicIssue))
+            || (m.MissingSince == null
+                && ((ebooks && m is Book && ((Book)m).Format == BookFormat.EBook)
+                    || (audiobooks && m is Book && ((Book)m).Format == BookFormat.Audiobook)
+                    || (comics && (m is ComicSeries || m is ComicIssue))));
+        return access.LimitsAnyTitle() ? Openable(access).And(drawn) : drawn;
+    }
 
     public static Expression<Func<MediaItem, bool>> Openable(MediaAccessFilter access)
     {

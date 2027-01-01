@@ -29,22 +29,24 @@ public class CollectionSummaryVM
     [JsonIgnore]
     public int LibraryItemCount { get; set; }
 
+    [JsonIgnore]
+    public bool HoldsSomething { get; set; }
+
+    [JsonIgnore]
+    public bool HasNothingForThisViewer => HoldsSomething && ItemCount == 0;
+
     public static Expression<Func<Collection, CollectionSummaryVM>> StandardProjectionFor(MediaAccessFilter access)
     {
-        if (!access.IsRestricted()) return StandardProjection;
-
-        var visible = MediaAccessRules.Visible(access);
-        return StandardProjection.Assign(vm => vm.ItemCount, c => c.Items.AsQueryable().Count(visible));
+        var shown = MediaAccessRules.InCollections(access);
+        return StandardProjection.Assign(vm => vm.ItemCount, c => c.Items.AsQueryable().Count(shown));
     }
 
     public static Expression<Func<Collection, CollectionSummaryVM>> LibraryProjectionFor(Guid libraryId, MediaAccessFilter access)
     {
-        if (!access.IsRestricted()) return LibraryProjection(libraryId);
-
-        var visible = MediaAccessRules.Visible(access);
+        var shown = MediaAccessRules.InCollections(access);
         return LibraryProjection(libraryId)
-            .Assign(vm => vm.ItemCount, c => c.Items.AsQueryable().Count(visible))
-            .Assign(vm => vm.LibraryItemCount, c => c.Items.AsQueryable().Where(visible).Count(i => i.LibraryId == libraryId));
+            .Assign(vm => vm.ItemCount, c => c.Items.AsQueryable().Count(shown))
+            .Assign(vm => vm.LibraryItemCount, c => c.Items.AsQueryable().Where(shown).Count(i => i.LibraryId == libraryId));
     }
 
     public static Expression<Func<Collection, CollectionSummaryVM>> StandardProjection =>
@@ -59,7 +61,8 @@ public class CollectionSummaryVM
             VisibleEndDate = c.VisibleEndDate,
             VisibleEveryYear = c.VisibleEveryYear,
             SystemGenerated = c.SystemGenerated,
-            Hidden = c.Hidden
+            Hidden = c.Hidden,
+            HoldsSomething = c.Items.Any()
         };
 
     public static Expression<Func<Collection, CollectionSummaryVM>> LibraryProjection(Guid libraryId) =>
@@ -75,6 +78,7 @@ public class CollectionSummaryVM
             SystemGenerated = c.SystemGenerated,
             Hidden = c.Hidden,
             ItemCount = c.Items.Count,
+            HoldsSomething = c.Items.Any(),
             LibraryItemCount = c.Items.Count(i => i.LibraryId == libraryId)
         };
 }

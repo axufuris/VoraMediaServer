@@ -48,6 +48,27 @@ const renderPage = () => render(
     </MemoryRouter>,
 );
 
+vi.mock('../../../components/Books/BookTile', () => ({ default: ({ book }: { book: { title: string } }) => <p>Book: {book.title}</p> }));
+vi.mock('../../../components/Comics/ComicTile', () => ({
+    default: ({ series, issue }: { series?: { title: string } | null; issue?: { title: string } | null }) => <p>Comic: {series?.title ?? issue?.title}</p>,
+}));
+
+describe('CollectionDetailsPage reading', () => {
+    it('draws books and comics as they look in their own libraries', async () => {
+        mocks.getCollectionDetails.mockResolvedValue(collection({
+            itemCount: 3,
+            items: [
+                { id: 'b', title: 'The Wizard', type: 'Book', book: { id: 'b', title: 'The Wizard', libraryId: 'l', format: 'EBook', lengthSeconds: 0, editions: 1, positionSeconds: 0, progress: 0, isFinished: false, addedAt: '2026-12-01T00:00:00Z' } },
+                { id: 's', title: 'Oz', type: 'ComicSeries', comicSeries: { id: 's', title: 'Oz', libraryId: 'l', issues: 2, unread: 1, addedAt: '2026-12-01T00:00:00Z' } },
+            ],
+        }));
+        renderPage();
+
+        expect(await screen.findByText('Book: The Wizard')).toBeInTheDocument();
+        expect(screen.getByText('Comic: Oz')).toBeInTheDocument();
+    });
+});
+
 const cloneButton = () => screen.queryByRole('button', { name: 'Clone Collection' });
 
 describe('CollectionDetailsPage cloning', () => {

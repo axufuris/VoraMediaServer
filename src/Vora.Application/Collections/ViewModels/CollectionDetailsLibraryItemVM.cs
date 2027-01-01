@@ -1,4 +1,7 @@
-﻿namespace Vora.Application.Collections.ViewModels;
+﻿using Vora.Application.Books.ViewModels;
+using Vora.Application.Comics.ViewModels;
+
+namespace Vora.Application.Collections.ViewModels;
 
 public class CollectionDetailsLibraryItemVM
 {
@@ -20,4 +23,7 @@ public class CollectionDetailsLibraryItemVM
     public int? UnplayedItemCount { get; set; }
     public double? InUniverseYear { get; set; }
     public bool InUniverseYearLocked { get; set; }
+    public BookListItemVM? Book { get; set; }
+    public ComicSeriesListItemVM? ComicSeries { get; set; }
+    public ComicIssueListItemVM? ComicIssue { get; set; }
 }

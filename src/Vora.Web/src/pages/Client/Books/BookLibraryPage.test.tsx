@@ -17,12 +17,14 @@ const mocks = vi.hoisted(() => ({
     addFavorite: vi.fn(),
     removeFavorite: vi.fn(),
     getLibraryReading: vi.fn(),
+    getLibraryCollections: vi.fn(),
     forYou: true,
 }));
 
 vi.mock('../../../api/Media/libraryService', () => ({
     libraryService: { getLibraryById: mocks.getLibraryById, getLibraryMedia: mocks.getLibraryMedia },
 }));
+vi.mock('../../../api/Collections/collectionService', () => ({ collectionService: { getLibraryCollections: mocks.getLibraryCollections } }));
 vi.mock('../../../api/Books/bookService', () => ({
     bookService: { getBooks: mocks.getBooks, getAllBooks: mocks.getAllBooks, getSeries: mocks.getSeries, getPeople: mocks.getPeople, markSeries: mocks.markSeries },
 }));
@@ -48,6 +50,7 @@ const renderPage = (search = '') => render(
         <MemoryRouter initialEntries={[`/library/lib-1${search}`]}>
             <Routes>
                 <Route path="/library/:id" element={<LibraryPage />} />
+                <Route path="/collection/:id" element={<p>Collection page</p>} />
                 <Route path="/book/:id" element={<p>Book page</p>} />
                 <Route path="/listening-history" element={<p>History page</p>} />
             </Routes>
@@ -117,6 +120,16 @@ describe('BookLibraryPage', () => {
         renderPage();
         await screen.findByText('Night Train');
         expect(screen.queryByRole('tab', { name: 'For You' })).toBeNull();
+    });
+
+    it('lists the collections that hold its books', async () => {
+        mocks.getLibraryCollections.mockResolvedValue([{ id: 'c-1', title: 'Trains', itemCount: 3, systemGenerated: false }]);
+        renderPage('?tab=collections');
+
+        fireEvent.click(await screen.findByText('Trains'));
+
+        expect(await screen.findByText('Collection page')).toBeInTheDocument();
+        expect(mocks.getLibraryCollections).toHaveBeenCalledWith('lib-1', undefined, false);
     });
 
     it('asks for narrators on their own tab', async () => {
