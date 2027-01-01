@@ -20,6 +20,7 @@ const refusal = (status: number) => {
 describe('ReaderDictionaryPanel', () => {
     it('shows the meanings, the root word and the credit', async () => {
         render(<ReaderDictionaryPanel word="ran" lookUp={vi.fn(async () => entry)} onClose={vi.fn()} />);
+        expect(screen.getByRole('dialog')).toContainElement(document.activeElement as HTMLElement);
         expect(await screen.findByText('simple past of run')).toBeInTheDocument();
         expect(screen.getByRole('heading', { name: 'run · Verb · English' })).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'From here' })).toHaveAttribute('href', 'https://example.com/licence');

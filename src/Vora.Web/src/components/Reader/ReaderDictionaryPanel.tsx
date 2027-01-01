@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DictionaryEntry, DictionaryMeaning } from '../../api/Books/dictionaryService';
 import { isNotFound } from '../../utils/apiError';
 import Button from '../Client/Primitives/Button';
@@ -14,9 +14,12 @@ const SHOWN_AT_FIRST = 3;
 const LINK = 'underline underline-offset-2';
 
 export default function ReaderDictionaryPanel({ word, lookUp, onClose }: ReaderDictionaryPanelProps) {
+    const bodyRef = useRef<HTMLDivElement>(null);
     const [entry, setEntry] = useState<DictionaryEntry | null>(null);
     const [failure, setFailure] = useState<'missing' | 'away' | null>(null);
     const [attempt, setAttempt] = useState(0);
+
+    useEffect(() => bodyRef.current?.focus({ preventScroll: true }), []);
 
     useEffect(() => {
         let current = true;
@@ -33,7 +36,7 @@ export default function ReaderDictionaryPanel({ word, lookUp, onClose }: ReaderD
 
     return (
         <ReaderPanel title={entry?.word ?? word} onClose={onClose}>
-            <div className="flex flex-col gap-4 overflow-y-auto px-5 pb-5 text-sm" aria-live="polite">
+            <div ref={bodyRef} tabIndex={-1} className="flex flex-col gap-4 overflow-y-auto px-5 pb-5 text-sm focus-visible:outline-none!" aria-live="polite">
                 {!entry && !failure && <p className="text-[var(--vora-text-muted)]">Looking it up…</p>}
                 {failure === 'missing' && <p>The dictionary doesn&apos;t have this word.</p>}
                 {failure === 'away' && (
