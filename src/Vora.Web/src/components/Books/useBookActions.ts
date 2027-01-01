@@ -12,6 +12,7 @@ export interface ActionableBook extends PlayableBook {
     isFinished: boolean;
     progress?: number;
     format?: BookFormat;
+    isProtected?: boolean;
 }
 
 type StartableBook = PlayableBook & { format?: BookFormat };
@@ -80,14 +81,14 @@ export function useBookActions(serverId?: string, onChanged?: () => void): BookA
                 const started = hasStarted(book) || book.isFinished;
                 return [
                     ...(options?.onBookPage ? [] : [
-                        menuAction('start', startLabel(book), () => start(book)),
+                        ...(book.isProtected ? [] : [menuAction('start', startLabel(book), () => start(book))]),
                         menuAction('open', 'Go to book', () => open(book.id)),
                         menuSeparator('marks'),
                     ]),
                     book.isFinished
                         ? menuAction('unread', 'Mark as unread', () => { void actions.markUnfinished(book.id); })
                         : menuAction('read', 'Mark as read', () => { void actions.markFinished(book.id); }),
-                    ...(started ? [menuAction('start-over', 'Start over', () => { void actions.startOver(book); })] : []),
+                    ...(started && !book.isProtected ? [menuAction('start-over', 'Start over', () => { void actions.startOver(book); })] : []),
                 ];
             },
         };
