@@ -489,7 +489,7 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         Assert.False(await LookUpAsync(wrong, right));
         var issues = await IssuesAsync();
         Assert.Equal(["From comicvine_comics", null], issues.Select(i => i.Overview));
-        Assert.Equal([null, null], new[] { issues[1].ContentRating, issues[1].StoryTitle });
+        Assert.Equal((null, null), (issues[1].ContentRating, issues[1].StoryTitle));
         Assert.Empty((await DetailsOfAsync(issues[1].Id)).People);
         await right.Received().GetSeriesIssuesAsync("77", Arg.Any<CancellationToken>());
     }
