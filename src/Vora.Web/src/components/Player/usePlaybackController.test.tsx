@@ -377,6 +377,26 @@ describe('the playback controller', () => {
         ));
     });
 
+    it('shows the subtitle the server picked when the title was started without choosing one', async () => {
+        const { engine } = fakeEngine('desktop', true);
+        renderController(engine, playerState({ ...episode, subtitleTrackId: 'sub-remembered', subtitleStrategy: 'DirectPlay' }));
+
+        await waitFor(() => expect(engine.showTextSubtitle).toHaveBeenCalledWith(
+            expect.objectContaining({ sessionId: 'session-1', trackId: 'sub-remembered' }),
+            expect.any(Function),
+        ));
+    });
+
+    it('asks for no subtitle when the server draws it into the picture or the page chose none', async () => {
+        const { engine } = fakeEngine('desktop', true);
+        const burned = renderController(engine, playerState({ ...episode, subtitleTrackId: 'sub-image', subtitleStrategy: 'BurnIn' }));
+        await waitFor(() => expect(burned.result.current.mediaDetails).not.toBeNull());
+        burned.unmount();
+        const none = renderController(engine, playerState({ ...episode, subtitleTrackId: 'sub-remembered', subtitleStrategy: 'DirectPlay', textSubtitleTrackId: null }));
+        await waitFor(() => expect(none.result.current.mediaDetails).not.toBeNull());
+        expect(engine.showTextSubtitle).not.toHaveBeenCalled();
+    });
+
     it('keeps a subtitle picked while watching when the stream starts again', async () => {
         const { engine } = fakeEngine('desktop', true);
         const state = playerState({ ...episode, textSubtitleTrackId: 'sub-srt' });
