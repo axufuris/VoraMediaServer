@@ -3986,6 +3986,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("EnableBookRecaps")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("EnableBookTranslation")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("EnableDailyMixes")
                         .HasColumnType("boolean");
 
