@@ -100,13 +100,15 @@ public class RequestNotificationService : IRequestNotificationService
         }
     }
 
+    private static string PageOf(string type) => RequestTypes.IsBook(type) ? "book" : RequestTypes.IsReading(type) ? "comic-series" : "media";
+
     private static string BuildMediaLink(string? configuredBaseUrl, Guid? mediaItemId, MediaRequest request)
     {
         var baseUrl = string.IsNullOrWhiteSpace(configuredBaseUrl) ? string.Empty : configuredBaseUrl.TrimEnd('/');
 
         if (mediaItemId.HasValue)
         {
-            return $"{baseUrl}/{(RequestTypes.IsReading(request.Type) ? "book" : "media")}/{mediaItemId.Value}";
+            return $"{baseUrl}/{PageOf(request.Type)}/{mediaItemId.Value}";
         }
 
         return $"{baseUrl}/search?q={Uri.EscapeDataString(RequestTypes.IsReading(request.Type) ? request.Title : request.ExternalId)}";

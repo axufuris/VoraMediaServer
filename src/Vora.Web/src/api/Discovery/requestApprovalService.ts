@@ -17,6 +17,7 @@ export interface RequestApprovalRules {
     autoApproveComics?: boolean;
     approveNextInSeries?: boolean;
     approveKnownAuthors?: boolean;
+    approveKnownComics?: boolean;
     maxReadingRequestsPerWeek?: ApprovalLimit;
     maxMissingEpisodes: ApprovalLimit;
     maxMissingSeasons: ApprovalLimit;

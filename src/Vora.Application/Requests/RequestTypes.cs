@@ -25,6 +25,8 @@ public static class RequestTypes
         _ => type
     };
 
+    public static string LookUpTerm(string type, string externalId) => Same(type, Comic) ? $"cv:{externalId}" : externalId;
+
     public static string Invitation(string type) => Canonical(type) switch
     {
         EBook or Comic => "Read",

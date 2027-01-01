@@ -1,3 +1,5 @@
+using Vora.Domain.Entities.Comics;
+
 namespace Vora.Application.Comics.Panels;
 
 public static class ComicPanelOrder

@@ -24,7 +24,6 @@ export default function RequestTitleModal({ title, type, serverId, onClose, onRe
     const other = type.type === 'EBook' ? 'audiobook' : 'e-book';
     const offersBoth = type.letsPersonChoose && title.hasBothFormats;
     const addsOther = !type.letsPersonChoose && type.startsOnBoth && title.hasBothFormats;
-    const hasItsOwnPage = type.type !== 'Comic';
     const isRequested = discoveryLibraryStatus(false, title.requestStatus) === 'requested';
     const facts = [title.author, title.publisher, title.year, title.issueCount ? `${title.issueCount} issue${title.issueCount === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ');
 
@@ -63,10 +62,8 @@ export default function RequestTitleModal({ title, type, serverId, onClose, onRe
             </ModalBody>
             <ModalFooter>
                 <div className="flex flex-wrap items-center justify-end gap-3">
-                    {title.mediaItemId ? hasItsOwnPage ? (
+                    {title.mediaItemId ? (
                         <Button type="button" variant="primary" onClick={() => title.mediaItemId && onOpenInLibrary(title.mediaItemId)}>Open in the library</Button>
-                    ) : (
-                        <p className="m-0 text-sm" style={{ color: 'var(--vora-text-secondary)' }}>In your library.</p>
                     ) : isRequested ? (
                         <p className="m-0 text-sm" style={{ color: 'var(--vora-text-secondary)' }}>
                             {title.requestStatus === 'Pending' ? 'Requested, waiting for an administrator.' : 'Already requested.'}

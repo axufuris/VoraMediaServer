@@ -27,6 +27,14 @@ Books whose files vanish go to the Media Trash like videos. A purge keeps readin
 - Apps that know books send `X-Vora-Capabilities: audiobooks` (`ClientCapabilities`). Without it the library list leaves audiobook libraries out and Continue Listening leaves audiobooks out. A missing header and an empty one mean the same. SignalR requests may not carry it. `reading-calendar` in the same header asks for books and comics on the release calendar.
 - Age ratings use one scale, `BookAgeRatings.All`. A profile with any rating limit never sees an unrated book, unless the library has a `DefaultAgeRating`. A rating limit with no book ratings picked puts no limit on rated books.
 
+## Search
+
+`GET /api/search` answers `books`, `audiobooks`, `comics` and `bookPeople` beside the other lists, each only for an app whose `X-Vora-Capabilities` names the type (`ReadingSearchViewer`), under the same access rules as the library.
+
+- **Books** (`BookRepository.SearchAsync`): every word in the title, series, author or narrator; titles that start with the words first. An ISBN or ASIN answers only that book.
+- **Comics** (`ComicRepository.SearchAsync`): `ComicSearchTerms` reads `Saga #12` or `Saga vol. 3` and puts that issue first, then series, then issues by their story's title.
+- **People** (`SearchRepository.SearchBookPeopleAsync`): authors, narrators and comic creators with their roles (`BookCrafts`) and the library that holds most of their titles, which is the page a person opens. They are left out of `actors`.
+
 ## Listening
 
 `GET /api/books/{id}/stream-url` answers a signed address that needs no sign-in, for 24 hours.

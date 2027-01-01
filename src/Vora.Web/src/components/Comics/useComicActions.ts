@@ -5,20 +5,26 @@ import { useDialog } from '../../dialogs';
 import { issueStarted, readLabel } from '../../utils/comicLabels';
 import { menuAction, menuSeparator, type MenuEntry } from '../Client/Primitives/menuEntries';
 
+type MarkedSeries = Pick<ComicSeriesItem, 'id' | 'issues' | 'unread'>;
+type MarkedIssue = Pick<ComicIssueItem, 'id' | 'seriesId' | 'readingOrder' | 'progress' | 'isFinished'>;
+
 export interface ComicActions {
     read: (issueId: string, versionId?: string) => void;
     readSeries: (seriesId: string) => Promise<void>;
     openIssue: (issueId: string) => void;
+    editPanels: (issueId: string, versionId?: string) => void;
     openSeries: (seriesId: string) => void;
     markIssue: (issueId: string, finished: boolean) => Promise<boolean>;
     markSeries: (seriesId: string, finished: boolean, throughIssueId?: string) => Promise<boolean>;
     startOver: (issueId: string) => Promise<void>;
     hide: (issueId: string) => Promise<boolean>;
-    seriesMarks: (series: ComicSeriesItem) => MenuEntry[];
-    seriesMenu: (series: ComicSeriesItem) => MenuEntry[];
-    issueMarks: (issue: ComicIssueItem) => MenuEntry[];
-    issueMenu: (issue: ComicIssueItem) => MenuEntry[];
+    seriesMarks: (series: MarkedSeries) => MenuEntry[];
+    seriesMenu: (series: MarkedSeries) => MenuEntry[];
+    issueMarks: (issue: MarkedIssue) => MenuEntry[];
+    issueMenu: (issue: MarkedIssue) => MenuEntry[];
 }
+
+const ofVersion = (versionId?: string) => versionId ? `?${new URLSearchParams({ version: versionId })}` : '';
 
 export function useComicActions(serverId?: string, onChanged?: () => void): ComicActions {
     const navigate = useNavigate();
@@ -42,7 +48,7 @@ export function useComicActions(serverId?: string, onChanged?: () => void): Comi
         }, 'Could not save that');
 
         const actions: ComicActions = {
-            read: (issueId, versionId) => { void navigate(`${root}/read-comic/${issueId}${versionId ? `?${new URLSearchParams({ version: versionId })}` : ''}`); },
+            read: (issueId, versionId) => { void navigate(`${root}/read-comic/${issueId}${ofVersion(versionId)}`); },
             readSeries: async seriesId => {
                 await attempt(async () => {
                     const { upNext } = await comicService.getSeries(seriesId, serverId);
@@ -50,6 +56,7 @@ export function useComicActions(serverId?: string, onChanged?: () => void): Comi
                     else actions.openSeries(seriesId);
                 }, 'Could not open the series');
             },
+            editPanels: (issueId, versionId) => { void navigate(`${root}/edit-panels/${issueId}${ofVersion(versionId)}`); },
             openIssue: issueId => { void navigate(`${root}/comic/${issueId}`); },
             openSeries: seriesId => { void navigate(`${root}/comic-series/${seriesId}`); },
             markIssue: (issueId, finished) => change(() => (finished ? comicService.markFinished : comicService.markUnfinished)(issueId, serverId)),

@@ -28,7 +28,7 @@ if ($recorded.dependencies -ne (Get-Sha256 $Dependencies)) {
     $failures.Add('The bundle was built from a different dependencies.json; build it again.')
 }
 
-foreach ($exe in @('ffmpeg.exe', 'ffprobe.exe', 'fpcalc.exe', 'comskip.exe', 'dovi_tool.exe')) {
+foreach ($exe in @('ffmpeg.exe', 'ffprobe.exe', 'fpcalc.exe', 'comskip.exe', 'dovi_tool.exe', 'whisper\whisper-cli.exe')) {
     $path = Join-Path $tools $exe
     if (-not (Test-Path -LiteralPath $path)) { $failures.Add("tools\$exe is missing."); continue }
     if ((Get-PeMachine $path) -ne 0x8664) { $failures.Add("tools\$exe is not an x64 program.") }
@@ -52,6 +52,9 @@ if ($fpcalc -notmatch "fpcalc version $([regex]::Escape($deps.fpcalc.version))")
 
 $doviTool = (Invoke-Tool (Join-Path $tools 'dovi_tool.exe') @('--version')).Output
 if ($doviTool -notmatch "dovi_tool $([regex]::Escape($deps.doviTool.version))") { $failures.Add("dovi_tool says '$($doviTool.Trim())'.") }
+
+$whisper = Invoke-Tool (Join-Path $tools 'whisper\whisper-cli.exe') @('--version')
+if ($whisper.ExitCode -ne 0 -or $whisper.Output -notmatch 'whisper') { $failures.Add("whisper-cli did not start: '$($whisper.Output.Trim())'.") }
 
 $postgresBin = Join-Path $Bundle 'postgres\bin'
 $wantedPostgres = ($deps.postgresql.version -split '-')[0]

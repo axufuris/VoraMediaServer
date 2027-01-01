@@ -19,7 +19,7 @@ const EFFECT: Record<HistoryKind, string> = {
 };
 
 export function confirmationText(entry: HistoryEntry, kind: HistoryKind): string {
-    const [one, many] = kind === 'ebooks' ? ['entry', 'entries'] : ['play', 'plays'];
+    const [one, many] = kind === 'ebooks' || kind === 'comics' ? ['entry', 'entries'] : ['play', 'plays'];
     const plays = entry.ids.length === 1 ? `This ${one}` : `These ${entry.ids.length} ${many}`;
     const verbs = entry.ids.length === 1 ? 'is deleted from the history and stops' : 'are deleted from the history and stop';
     return `${entry.title}\n\n${plays} ${verbs} counting in ${EFFECT[kind]}\n\nThis can't be undone.`;

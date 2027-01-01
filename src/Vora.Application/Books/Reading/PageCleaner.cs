@@ -39,7 +39,9 @@ internal sealed class PageCleaner
     }
 
     public static byte[] CleanPage(byte[] content, string path, EbookAddresses addresses, CancellationToken cancellationToken) =>
-        Write(new XDocument(new XDocumentType("html", null, null, null), ReadPage(content, path, addresses, cancellationToken)));
+        WritePage(ReadPage(content, path, addresses, cancellationToken));
+
+    public static byte[] WritePage(XElement page) => Write(new XDocument(new XDocumentType("html", null, null, null), page));
 
     public static XElement ReadPage(byte[] content, string path, EbookAddresses addresses, CancellationToken cancellationToken)
     {

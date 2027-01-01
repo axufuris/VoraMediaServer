@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import SearchPage from './SearchPage';
-import type { AggregatedGlobalSearchResponse, TaggedLiveTvSearchResult } from '../../api/Discovery/searchService';
+import type { AggregatedGlobalSearchResponse, TaggedBookSearchResult, TaggedLiveTvSearchResult } from '../../api/Discovery/searchService';
 import type { DiscoveryItem } from '../../api/Discovery/discoveryService';
 
 const mocks = vi.hoisted(() => ({
@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../api/Discovery/searchService', () => ({ searchService: { searchAllServers: mocks.searchAllServers } }));
 vi.mock('../../api/Discovery/discoveryService', () => ({ discoveryService: { search: mocks.discoverySearch, getAdminConfigs: () => Promise.resolve([]) } }));
+vi.mock('../../contexts/usePlayer', () => ({ usePlayer: () => ({ currentMedia: null, isPlaying: false, playMedia: vi.fn(), seek: vi.fn(), setMinimized: vi.fn(), togglePlayPause: vi.fn() }) }));
+vi.mock('../../dialogs', () => ({ useDialog: () => ({ alert: vi.fn() }) }));
 vi.mock('../../hooks/useFeatureFlags', () => ({ useFeatureFlags: () => ({ discover: mocks.discover.value }) }));
 vi.mock('../../components/Search/useLiveTvSearchActions', () => ({
     useLiveTvSearchActions: () => ({
@@ -40,8 +42,16 @@ const local = (titles: string[]): AggregatedGlobalSearchResponse => ({
     collections: [],
     music: [],
     liveTv: [],
+    books: [],
+    audiobooks: [],
+    comics: [],
+    bookPeople: [],
     failedServerIds: [],
     serverCount: 1,
+});
+
+const book = (overrides: Partial<TaggedBookSearchResult>): TaggedBookSearchResult => ({
+    id: 'b1', libraryId: 'l1', format: 'EBook', title: 'Salt Road', authors: 'Ada Salt', lengthSeconds: 7200, editions: 1, positionSeconds: 0, progress: 0, isFinished: false, addedAt: '2026-12-01T00:00:00Z', serverId: 's1', serverName: 'Home', ...overrides,
 });
 
 const PROGRAM = { id: 'prog1', channelId: 'sky.sports', title: 'Live Premier League', description: 'Arsenal v Chelsea', startTime: '2026-12-19T17:30:00Z', endTime: '2026-12-19T19:30:00Z', contentRating: 'NR' };
@@ -176,5 +186,33 @@ describe('SearchPage Live TV results', () => {
         expect(mocks.toggleReminder).toHaveBeenCalledWith(later);
         expect(screen.getByRole('button', { name: 'Reminder set' })).toHaveAttribute('aria-pressed', 'true');
         expect(screen.getAllByRole('button', { name: /Remind me|Reminder set/ })).toHaveLength(2);
+    });
+});
+
+describe('SearchPage book results', () => {
+    beforeEach(() => {
+        mocks.searchAllServers.mockReset();
+        mocks.discoverySearch.mockReset();
+        mocks.discoverySearch.mockResolvedValue([]);
+    });
+
+    it('gives books, audiobooks and their people sections of their own, people last', async () => {
+        mocks.searchAllServers.mockResolvedValue({
+            ...local(['Salt']),
+            actors: [{ id: 'x1', name: 'Sal Actor', serverId: 's1', serverName: 'Home' }],
+            books: [book({ id: 'e1', title: 'Salt Road', seriesName: 'Tideline', seriesPosition: 1 })],
+            audiobooks: [book({ id: 'a1', title: 'Salt Road Home', format: 'Audiobook' })],
+            comics: [{ id: 'c1', kind: 'Series', seriesId: 'c1', title: 'Salt Harbor', year: 2016, issues: 12, unread: 3, progress: 0, isFinished: false, serverId: 's1', serverName: 'Home' }],
+            bookPeople: [{ id: 'p1', name: 'Ada Example', roles: ['Author'], libraryId: 'l1', libraryType: 'EBook', titles: 2, serverId: 's1', serverName: 'Home' }],
+        });
+
+        renderSearch();
+
+        expect(await screen.findByText('Salt Road')).toBeInTheDocument();
+        expect(screen.getByText('Tideline #1')).toBeInTheDocument();
+        expect(screen.getByText('2 hr')).toBeInTheDocument();
+        expect(screen.getByText('2016 · 12 issues')).toBeInTheDocument();
+        const headings = screen.getAllByRole('heading').map(heading => heading.textContent);
+        expect(headings.filter(text => ['Movies', 'Books', 'Audiobooks', 'Comics', 'People', 'Authors & Creators'].includes(text ?? ''))).toEqual(['Movies', 'Books', 'Audiobooks', 'Comics', 'People', 'Authors & Creators']);
     });
 });

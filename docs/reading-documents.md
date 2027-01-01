@@ -52,7 +52,7 @@ Tables that only place things on the page (one column, pictures or other tables 
 
 ### Sentences and runs
 
-A sentence is `{id, runs}`. Ids count up from 0 through the page, notes last. Joining the runs of a block gives its text, spaces included. `\n` is a line break.
+A sentence is `{id, runs}`. Ids count up from 0 through the page, notes last. Joining the runs of a block gives its text, spaces included. A sentence longer than 220 characters is split at a pause, so read-along never lights up half a screen for long. `\n` is a line break.
 
 A run always has `text`. It may have `bold`, `italic`, `underline`, `strike`, `mono`, `capitals` (draw as capitals or small capitals), `raise` (`superscript` or `subscript`), `ruby` (the reading above Japanese text) and `image` (a picture inside a line; its `text` is empty). Headings don't say `bold`.
 
@@ -65,7 +65,7 @@ Links:
 ## Places
 
 - **Link or contents entry**: open the page's document, find the id in `anchors`, go to its `sentence`, or to its `block` when it has none. An id that isn't there means the top.
-- **Narration**: an item's `fragment` is an anchor. Light up `sentence` to `lastSentence`.
+- **Narration**: an item's `fragment` is an anchor. For times made by Vora, take the document from `ReadDocumentWithSentences` ([`read-along.md`](read-along.md)), whose anchors include them; the sentences are the same. Light up `sentence` to `lastSentence`.
 - **Saved place**: save the same Readium locator as the web reader. `href` is the document's, `locations.progression` is the `at` of the first block shown plus how far the page starts into it, and `text.highlight` is the first words shown.
 - **Going to a locator**: find `text.highlight` first, then use `progression`. Compare without any spaces or line breaks, because the web reader quotes the page as it is written, where a line can end anywhere.
 
@@ -73,6 +73,6 @@ Links:
 
 Runs of spaces become one. Soft hyphens and zero-width spaces are dropped. Printed page numbers (`pagebreak`) are dropped and keep their anchor. Elements the book hides are left out. Bold, italic, alignment and the like are read from the book's styles too (`PageStyles`): element, class and id selectors, nested with a space or `>`. Other selectors, colours, sizes and fonts are ignored.
 
-**Sentence ids must stay the same for the same file**, because timings made by Vora will refer to them. Raise `CurrentVersion` when a change to `SentenceSplitter` or to the text moves them.
+**Sentence ids must stay the same for the same file**, because an app may keep one while a book is open. Raise `CurrentVersion` when a change to `SentenceSplitter` or to the text moves them.
 
 Pictures keep the book's own format and size. Roku opens at most 2048 pixels a side and neither TV draws SVG, so the TVs ask for `picture/` and not `content/`.
