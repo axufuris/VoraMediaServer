@@ -29,7 +29,7 @@ const TAB_KEYWORDS: Record<string, string[]> = {
     'ai/usage': ['ai cost', 'tokens', 'stats'],
     'discover/rows': ['trending', 'popular', 'books', 'audiobooks', 'comics', 'open library', 'librivox', 'anilist'],
     'discover/calendar': ['upcoming', 'calendar'],
-    'requests/servers': ['external connections', 'radarr', 'sonarr', 'arr', 'chaptarr', 'books', 'audiobooks'],
+    'requests/servers': ['external connections', 'radarr', 'sonarr', 'arr', 'chaptarr', 'kapowarr', 'mylar', 'lazylibrarian', 'books', 'audiobooks', 'comics'],
     'settings/email': ['smtp', 'mail', 'gmail'],
     'settings/remote': ['port', 'upnp', 'reverse proxy', 'domain', 'https'],
     'settings/storage': ['disk space', 'clean up'],
