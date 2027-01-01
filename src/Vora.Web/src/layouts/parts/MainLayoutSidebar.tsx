@@ -275,7 +275,7 @@ export default function MainLayoutSidebar({
                                     to={downloads.path}
                                     title={tooltip('Downloads')}
                                     data-nav-name="Downloads"
-                                    className={({ isActive }) => `flex items-center gap-3 overflow-hidden rounded-md px-[13px] py-2.5 text-sm font-medium transition-colors ${isActive ? '' : 'vora-row-interactive hover:text-[var(--vora-text-primary)]'}`}
+                                    className={({ isActive }) => `relative flex items-center gap-3 overflow-hidden rounded-md px-[13px] py-2.5 text-sm font-medium transition-colors ${isActive ? '' : 'vora-row-interactive hover:text-[var(--vora-text-primary)]'}`}
                                     style={({ isActive }) => navItemStyle(isActive)}
                                 >
                                     {renderNavIcon('downloads', 'w-5 h-5 shrink-0')}
@@ -283,7 +283,7 @@ export default function MainLayoutSidebar({
                                     {downloads.count > 0 && (
                                         <span
                                             aria-label={`${downloads.count} downloading`}
-                                            className={`ml-auto shrink-0 rounded-full bg-[var(--vora-accent-500)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--vora-accent-contrast)] ${folded ? 'md:sr-only' : ''}`}
+                                            className={`absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-[var(--vora-accent-500)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--vora-accent-contrast)] transition-opacity duration-200 ${folded ? 'md:opacity-0' : ''}`}
                                         >
                                             {downloads.count}
                                         </span>
