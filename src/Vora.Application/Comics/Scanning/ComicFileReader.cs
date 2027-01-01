@@ -10,6 +10,7 @@ public sealed record ComicReading(ComicScanRecord? Record, string? WhyNot);
 public interface IComicFileReader
 {
     Task<ComicReading> ReadAsync(Guid libraryId, string root, string path, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<string>?> ReadGenresAsync(string path, CancellationToken cancellationToken = default);
 }
 
 public sealed class ComicFileReader(IComicReader comics, IBookCoverStore covers) : IComicFileReader
@@ -39,6 +40,18 @@ public sealed class ComicFileReader(IComicReader comics, IBookCoverStore covers)
             CoverUrl = await SaveCoverAsync(path, cancellationToken),
             Info = comic.Info
         }, null);
+    }
+
+    public async Task<IReadOnlyList<string>?> ReadGenresAsync(string path, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return FileGenres.Clean((await comics.ReadAsync(path, cancellationToken)).Info?.Genres ?? []);
+        }
+        catch (BookFileException)
+        {
+            return [];
+        }
     }
 
     private async Task<string?> SaveCoverAsync(string path, CancellationToken cancellationToken)

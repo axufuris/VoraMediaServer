@@ -6,16 +6,17 @@ Issue #140. A profile's client settings are **its own preferences**. An admin ca
 
 Two kinds. The first is covered up to **Per-device settings**, the second after it:
 
-- **Per profile** (columns on `UserProfile`, read and written through the `/api/users/profiles/me/…` endpoints): playback behaviour (`PlaybackPreferencesVM`: auto-skip intros and credits, play the next episode automatically, where Play on a show starts, how a season's episodes are laid out, the minimum credit-scene gap), audio and subtitle preferences (`TrackPreferencesVM`), and the library sort (`LibrarySortVM`).
+- **Per profile** (columns on `UserProfile`, read and written through the `/api/users/profiles/me/…` endpoints): playback behaviour (`PlaybackPreferencesVM`: auto-skip intros and credits, play the next episode automatically, where Play on a show starts, how a season's episodes are laid out, the minimum credit-scene gap), audio and subtitle preferences (`TrackPreferencesVM`), the library sort (`LibrarySortVM`), and the reading settings (`ReadingPreferencesVM`, `docs/reading-up-next.md`).
 - **Per profile and device** (`ProfileDeviceSetting.PlaybackPrefs`, one JSON blob per device): the bitrate cap, the resolution cap, the audio-layout pick, the seek and volume steps, the UI sounds, whether Back on the home screen asks before closing the app, whether a title page plays its trailer, how Home draws Continue Watching. The second half of this page.
 
 Not covered on purpose: the audio-layout pick as a default (the raw pick is sent beside what the device detected, so a server-wide 7.1 would be direct-played on a stereo set), the theme (the server already has a live default, `DefaultClientTemplateId`, and each profile's own pick, `docs/design/client-templates.md`), the navigation blob (its library entries are keyed by an id that only exists on one install), the Home and Discover layouts (the admin already shapes them through smart lists and Discover rows), and anything a device keeps for itself (Desktop's local settings, the audio EQ, crossfade).
 
 ## One set of rules
 
-The three groups are held as small values that carry their own validation, so a profile's own save, the defaults and an admin edit cannot disagree:
+The four groups are held as small values that carry their own validation, so a profile's own save, the defaults and an admin edit cannot disagree:
 
 - `PlaybackBehaviour.Updated(PlaybackPreferencesVM)`: refuses an unknown up-next order or episode layout, keeps the stored value for a field the request leaves out (`autoPlayNext`, `upNextOrder`, `episodeLayout`), and clamps the credit-scene seconds to 0–600.
+- `ReadingPreferences.Updated(ReadingPreferencesVM)`: keeps the stored value for a field the request leaves out.
 - `LibrarySortChoice.From(LibrarySortVM)`: refuses an unknown field, and a direction only counts with a field.
 - `TrackPreferences.From(SaveTrackPreferencesRequest)`: refuses an unknown subtitle mode, turns a language name into its code (`Spanish` → `spa`), refuses a code over 16 characters. A language or mode left out is **Automatic** (stored as null), which follows the server.
 
@@ -23,9 +24,9 @@ The three groups are held as small values that carry their own validation, so a 
 
 ## Defaults for new profiles
 
-`ServerSettings` holds twelve typed columns, one per setting, named `NewProfile…` (`NewProfileAutoPlayNext`, `NewProfileAudioLanguage`, `NewProfileLibrarySort`, …). They start as exactly what a new `UserProfile` starts with, so nothing changes on a server nobody configures, and `PostgresMigrationHistoryTests` pins that for a database upgraded from before they existed.
+`ServerSettings` holds fifteen typed columns, one per setting, named `NewProfile…` (`NewProfileAutoPlayNext`, `NewProfileAudioLanguage`, `NewProfileLibrarySort`, …). They start as exactly what a new `UserProfile` starts with, so nothing changes on a server nobody configures, and `PostgresMigrationHistoryTests` pins that for a database upgraded from before they existed.
 
-`GET` and `PUT /api/settings/client-defaults` (admin only, `ClientSettingsVM` / `SaveClientSettingsRequest`) read and save them. The request holds up to three groups, `playback`, `tracks` and `librarySort`; a group left out is unchanged.
+`GET` and `PUT /api/settings/client-defaults` (admin only, `ClientSettingsVM` / `SaveClientSettingsRequest`) read and save them. The request holds up to four groups, `playback`, `tracks`, `librarySort` and `reading`; a group left out is unchanged.
 
 A default is **copied into a profile when the profile is created**, by `IClientDefaultsManager.ApplyToNewProfileAsync`, and never read again. That is the point: changing a default never overwrites a choice a person already made. The two places a profile is created call it:
 
@@ -41,8 +42,8 @@ A server-wide "apply to existing profiles" button is deliberately not offered: i
 ## The web app
 
 - Admin → People → **New Profile Defaults** (`/admin/client-defaults`, `ClientDefaultsPage`) edits the defaults.
-- Admin → **Users & Access**, **Client settings** on a profile's tile opens a page of its own, `/admin/users/:profileId/client-settings` (`ProfileClientSettingsPage`). It was a window once, and a window is too small as soon as a profile has more than a few devices. The **Profile** tab holds the three groups; the **Devices** tab holds the devices (below). `?tab=devices&device=<deviceId>` opens the Devices tab with that device's settings ready to edit, which is where **Settings** on the Devices page lands.
-- Both use `components/Common/ClientSettings/ClientSettingsEditor`. The fields are shared with the user's own Settings (`PlaybackBehaviourFields`, `TrackPreferenceFields`, `LibrarySortFields`; the form values and their conversions are in `clientSettingsForm.ts`), so a field added there appears in all three places.
+- Admin → **Users & Access**, **Client settings** on a profile's tile opens a page of its own, `/admin/users/:profileId/client-settings` (`ProfileClientSettingsPage`). It was a window once, and a window is too small as soon as a profile has more than a few devices. The **Profile** tab holds the four groups; the **Devices** tab holds the devices (below). `?tab=devices&device=<deviceId>` opens the Devices tab with that device's settings ready to edit, which is where **Settings** on the Devices page lands.
+- Both use `components/Common/ClientSettings/ClientSettingsEditor`. The fields are shared with the user's own Settings (`PlaybackBehaviourFields`, `TrackPreferenceFields`, `LibrarySortFields`, `ReadingFields`; the form values and their conversions are in `clientSettingsForm.ts`), so a field added there appears in all three places.
 
 ## Per-device settings
 
@@ -56,7 +57,7 @@ The blob holds up to thirteen keys: `bitrate` (Mbps, 0 = no cap), `maxResolution
 
 Twelve `ServerSettings.DeviceDefault…` columns (bitrate, resolution, skip back, skip forward, volume step, three sounds, ask before Back closes the app, play trailers in place of backdrops, the Continue Watching tiles, title logos; they start as 0, 0, 10, 30, 5, on, on, on, on, on, `Posters`, on; the migration turned the old seek-step column into skip back and gave skip forward the same step unless it was 10). So trailers and the Continue Watching tiles are set for the whole server here, and a profile changes them for each of its devices in its own Settings (or an admin does, below). Wide tiles are never the shipped default: an admin picks them for the server, a person for a device. Unlike the new-profile defaults they are **never copied**: `GET /api/users/profiles/{profileId}/devices/{deviceId}/playback` answers each key the device's blob lacks from them (`IProfileDeviceSettingsManager.GetPlaybackAsync`), and a key the blob has wins, including a 0. A device that has never saved follows the defaults, and a change reaches it at its next read. A device that saves Settings pins every value its save sends (the TV apps send every key their screen shows except the tile style), so from then on it keeps those.
 
-They are saved with the rest of the defaults: `PUT /api/settings/client-defaults` takes a `device` group beside `playback`, `tracks` and `librarySort`, and answers with all four (`ClientDefaultsVM`). Saving the `device` group sends `ClientSettingsChanged` to every client, with no payload.
+They are saved with the rest of the defaults: `PUT /api/settings/client-defaults` takes a `device` group beside the other four, and answers with all five (`ClientDefaultsVM`). Saving the `device` group sends `ClientSettingsChanged` to every client, with no payload.
 
 ### An admin editing a profile's devices
 

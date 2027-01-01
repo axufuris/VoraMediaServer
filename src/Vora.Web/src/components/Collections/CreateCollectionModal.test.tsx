@@ -309,7 +309,7 @@ describe('CreateCollectionModal', () => {
         await screen.findByRole('option', { name: 'AI Theme' });
         fireEvent.change(screen.getByDisplayValue('Manual Management (None)'), { target: { value: 'openai_theme' } });
         expect(screen.getByText('Theme or occasion')).toBeInTheDocument();
-        expect(screen.getByText(/titles TMDB tags with the theme go in directly/)).toBeInTheDocument();
+        expect(screen.getByText(/titles tagged with the theme go in directly/)).toBeInTheDocument();
         fireEvent.change(screen.getByPlaceholderText('Describe the list'), { target: { value: 'Halloween' } });
 
         create();

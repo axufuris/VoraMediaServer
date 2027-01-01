@@ -12,6 +12,7 @@ public sealed record EbookReading(EbookScanRecord? Record, string? WhyNot);
 public interface IEbookReader
 {
     EbookReading Read(Guid libraryId, EbookFile file, string? customPattern);
+    IReadOnlyList<string> ReadGenres(EbookFile file);
 }
 
 public sealed class EbookReader(IBookCoverStore covers) : IEbookReader
@@ -46,9 +47,8 @@ public sealed class EbookReader(IBookCoverStore covers) : IEbookReader
             return new EbookReading(null, ex.Message);
         }
 
-        var folder = Path.GetDirectoryName(file.Path) ?? file.Root;
-        var inRoot = string.Equals(folder.TrimEnd('/', '\\'), file.Root.TrimEnd('/', '\\'), StringComparison.Ordinal);
-        var ownsFolder = !file.SharesFolder && !inRoot;
+        var folder = FolderOf(file);
+        var ownsFolder = OwnsFolder(file);
         var details = WithCalibreDetails(contents.Details, folder, ownsFolder);
         var identity = EbookIdentities.Resolve(EbookPathNames.Read(file.Root, file.Path, file.SharesFolder, customPattern), details, Path.GetFileNameWithoutExtension(file.Path));
 
@@ -64,9 +64,42 @@ public sealed class EbookReader(IBookCoverStore covers) : IEbookReader
             Overview = BookText.Plain(details.Description),
             Publisher = details.Publisher,
             Language = details.Languages.FirstOrDefault(language => !string.IsNullOrWhiteSpace(language) && !language.StartsWith("und", StringComparison.OrdinalIgnoreCase)),
+            Genres = FileGenres.Clean(details.Subjects),
             CoverUrl = (contents.Cover is { } cover ? covers.Save(cover.Content, cover.Extension, file.Path) : null) ?? (ownsFolder ? covers.SaveFromFolder(folder) : null)
         }, null);
     }
+
+    public IReadOnlyList<string> ReadGenres(EbookFile file)
+    {
+        BookMetadata own;
+        try
+        {
+            own = DetailsIn(file.Path);
+        }
+        catch (BookFileException)
+        {
+            own = BookMetadata.Empty;
+        }
+        return FileGenres.Clean(WithCalibreDetails(own, FolderOf(file), OwnsFolder(file)).Subjects);
+    }
+
+    private static BookMetadata DetailsIn(string path)
+    {
+        switch (BookFileSniffer.Check(path).Format)
+        {
+            case BookFileFormat.Epub:
+                using (var epub = EpubFile.Open(path)) return epub.Book.Metadata;
+            case BookFileFormat.Mobi or BookFileFormat.Azw3:
+                using (var kindle = KindleFile.Open(path)) return kindle.Metadata;
+            default:
+                return BookMetadata.Empty;
+        }
+    }
+
+    private static string FolderOf(EbookFile file) => Path.GetDirectoryName(file.Path) ?? file.Root;
+
+    private static bool OwnsFolder(EbookFile file) =>
+        !file.SharesFolder && !string.Equals(FolderOf(file).TrimEnd('/', '\\'), file.Root.TrimEnd('/', '\\'), StringComparison.Ordinal);
 
     private static Contents ReadEpub(string path)
     {
@@ -109,7 +142,8 @@ public sealed class EbookReader(IBookCoverStore covers) : IEbookReader
             Publisher = calibre.Publisher ?? own.Publisher,
             Published = calibre.Published ?? own.Published,
             Description = calibre.Description ?? own.Description,
-            Series = calibre.Series.Count > 0 ? calibre.Series : own.Series
+            Series = calibre.Series.Count > 0 ? calibre.Series : own.Series,
+            Subjects = calibre.Subjects.Count > 0 ? calibre.Subjects : own.Subjects
         };
     }
 

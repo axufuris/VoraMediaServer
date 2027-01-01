@@ -72,6 +72,44 @@ public sealed class PostgresBookDetailsTests(PostgresDatabase database) : IClass
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Online_genres_replace_the_files_and_a_later_scan_keeps_them_unless_an_admin_locked_the_field()
+    {
+        var id = await AddBookAsync(b => b.MediaParts.Add(new MediaPart { FilePath = $"/books/{_tag}/a.m4b", PartNumber = 1 }));
+        var locked = await AddBookAsync(b =>
+        {
+            b.GenreNames = ["Typed"];
+            b.LockField(nameof(Book.GenreNames));
+            b.MediaParts.Add(new MediaPart { FilePath = $"/books/{_tag}/b.m4b", PartNumber = 1 });
+        });
+        async Task ScanAsync(string file)
+        {
+            await using var db = database.NewContext();
+            await new BookScanRepository(db, new MediaRepository(NullLogger<MediaRepository>.Instance, db), new ReferenceWriteGate()).SaveAsync(new AudiobookScanRecord
+            {
+                LibraryId = _libraryId,
+                FolderPath = $"/books/{_tag}",
+                Identity = new BookIdentity("First Light", null, [], [], null, null, null, null, null, false),
+                Genres = ["Sea Stories"],
+                Files = [new AudiobookFile($"/books/{_tag}/{file}", 10, new AudiobookFileFacts(3600, "aac", 2, 64000, []), AudiobookTags.None)],
+                Chapters = []
+            }, Token);
+        }
+
+        await ScanAsync("a.m4b");
+        Assert.Equal(["Sea Stories"], (await ReadAsync(id)).GenreNames);
+        await SaveAsync(id, "one", Match());
+        Assert.Equal(["Fantasy"], (await ReadAsync(id)).GenreNames);
+        await SaveAsync(id, "two", Match("OL1W") with { Genres = ["Second"] });
+        Assert.Equal(["Fantasy"], (await ReadAsync(id)).GenreNames);
+        await ScanAsync("a.m4b");
+        Assert.Equal(["Fantasy"], (await ReadAsync(id)).GenreNames);
+
+        await ScanAsync("b.m4b");
+        await SaveAsync(locked, "one", Match());
+        Assert.Equal(["Typed"], (await ReadAsync(locked)).GenreNames);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task A_rating_from_a_handful_of_people_is_left_out()
     {
         var few = await AddBookAsync();

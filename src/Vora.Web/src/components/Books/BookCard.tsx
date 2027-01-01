@@ -1,7 +1,9 @@
+import type { MouseEvent } from 'react';
 import type { BookListItem } from '../../api/Books/bookService';
 import { bookCaption, bookProgressPercent, coverShape, isEbook } from '../../utils/bookProgress';
 import MediaCard from '../Client/Primitives/MediaCard';
 import type { MenuPoint } from '../Client/Primitives/menuEntries';
+import { hiddenCoverIcon } from './spoilers';
 
 interface BookCardProps {
     book: BookListItem;
@@ -12,21 +14,24 @@ interface BookCardProps {
     fill?: boolean;
     showSeriesPosition?: boolean;
     captionLines?: string[];
+    onRemove?: (e: MouseEvent) => void;
 }
 
-export default function BookCard({ book, onOpen, onMenu, onStart, size = 'sm', fill, showSeriesPosition, captionLines }: BookCardProps) {
+export default function BookCard({ book, onOpen, onMenu, onStart, size = 'sm', fill, showSeriesPosition, captionLines, onRemove }: BookCardProps) {
     const numbered = showSeriesPosition && book.seriesPosition != null ? [`Book ${book.seriesPosition}`] : undefined;
     return (
         <MediaCard
             item={bookCaption(book)}
             captionLines={captionLines ?? numbered}
             imageUrl={book.coverUrl}
+            placeholderIcon={book.hidesSpoilers ? hiddenCoverIcon : undefined}
             shape={coverShape(book.format)}
             size={size}
             fill={fill}
             isPlayed={book.isFinished}
             progressPercent={bookProgressPercent(book)}
             navId={book.id}
+            onRemove={onRemove}
             onClick={() => onOpen(book.id)}
             onMenu={at => onMenu(book, at)}
             onPlay={() => onStart(book)}

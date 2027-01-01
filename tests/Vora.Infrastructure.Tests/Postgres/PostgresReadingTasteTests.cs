@@ -109,6 +109,8 @@ public sealed class PostgresReadingTasteTests(PostgresDatabase database) : IClas
     {
         var writer = Person("Cy");
         var (series, issues) = Comic("Harbor Watch", 2);
+        issues[0].Keywords = ["Mystery"];
+        issues[1].Keywords = ["Mystery", "Sea Stories"];
         issues[1].Cast.Add(new MediaCastMember { Actor = writer, Roles = MediaCastRole.Writer, MediaItem = issues[1] });
         issues[0].Topics.Add(new ComicIssueTopic { ComicIssue = issues[0], ComicTopic = new ComicTopic { Name = "The Lamplighter", MatchKey = "lamplighter " + _tag, Kind = ComicTopicKind.Character } });
         issues[0].Topics.Add(new ComicIssueTopic { ComicIssue = issues[0], ComicTopic = new ComicTopic { Name = "Long Night", MatchKey = "long night " + _tag, Kind = ComicTopicKind.StoryArc } });
@@ -118,7 +120,7 @@ public sealed class PostgresReadingTasteTests(PostgresDatabase database) : IClas
         var facts = await AskAsync(r => r.GetFactsAsync(_reader, ReadingShelfKind.ComicSeries, Token));
 
         var known = facts.Titles.Single(t => t.Id == series.Id);
-        known.Topics.Should().Equal("The Lamplighter");
+        known.Topics.Should().BeEquivalentTo("Mystery", "Sea Stories", "The Lamplighter");
         known.People.Should().Equal(writer.Id);
         facts.Marks.Should().Equal(new ReadingMark(series.Id, true, Now, null, null, false));
     }
@@ -171,6 +173,7 @@ public sealed class PostgresReadingTasteTests(PostgresDatabase database) : IClas
         issues[0].Overview = "A light goes out.";
         issues[0].Writers = "Cy Example";
         issues[1].Overview = "It comes back.";
+        issues[1].Keywords = ["Sea Stories"];
         issues[1].Topics.Add(new ComicIssueTopic { ComicIssue = issues[1], ComicTopic = new ComicTopic { Name = "The Lamplighter", MatchKey = "lamplighter " + _tag, Kind = ComicTopicKind.Character } });
         await SaveAsync();
 
@@ -178,7 +181,7 @@ public sealed class PostgresReadingTasteTests(PostgresDatabase database) : IClas
         var items = (await new OpenAiRecommendationRepository(db).GetMediaItemsMissingEmbeddingsAsync(1000, "model-" + _tag)).ToDictionary(i => i.Id);
 
         items[book.Id].Genres.Should().Equal("Mystery");
-        items[series.Id].Genres.Should().Equal("The Lamplighter");
+        items[series.Id].Genres.Should().Equal("Sea Stories", "The Lamplighter");
         items[series.Id].Overview.Should().Be("A light goes out.");
         items[series.Id].Cast.Should().Equal("Cy Example");
         items.Should().NotContainKeys(issues.Select(i => i.Id));

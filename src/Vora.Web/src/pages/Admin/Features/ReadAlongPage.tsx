@@ -84,7 +84,7 @@ export default function ReadAlongPage() {
                                 <div className="min-w-0 flex-1">
                                     <h2 className="mb-0.5 text-base font-semibold text-[var(--vora-text-primary)]">Make read-along for books in both formats</h2>
                                     <p className="text-sm text-[var(--vora-text-secondary)]">
-                                        The server listens to each audiobook that has an e-book and works out when every sentence is spoken. It happens once per book, on this server, in the background, and waits while someone is watching. It keeps the processor busy, and a long audiobook can take hours. Nothing is sent anywhere.
+                                        Vora listens to each audiobook that has an e-book and works out when every sentence is spoken. It happens once per book, on this server or on one of your workers, in the background, and waits while someone is watching. It keeps the processor busy, and a long audiobook can take hours. Nothing leaves your own machines.
                                     </p>
                                     {!overview.canListen && (
                                         <p role="status" className="mt-2 text-sm text-[var(--vora-warning-text)]">This server can&apos;t listen to audiobooks, because whisper.cpp isn&apos;t installed. It comes with the Docker image.</p>

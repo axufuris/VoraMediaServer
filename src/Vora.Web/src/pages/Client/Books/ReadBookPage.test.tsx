@@ -118,6 +118,7 @@ describe('ReadBookPage', () => {
         mocks.getPlaylist.mockResolvedValue({ items: [item('b1', 'The Paper Lighthouse'), item('b2', 'Kim', true), item('b3', 'Emma')] });
         show('/read/b1?playlist=pl');
         await waitFor(() => expect(mocks.reader.current?.next?.title).toBe('Emma'));
+        expect(mocks.reader.current?.ending).toBeUndefined();
 
         act(() => mocks.reader.current.next?.onRead());
 

@@ -20,6 +20,7 @@ export interface WatchlistItem {
     mediaItemId?: string;
     // Not in a library yet, but someone has asked for it and it hasn't arrived.
     isRequested?: boolean;
+    hidesSpoilers?: boolean;
 }
 
 // Identify the title either by the library item it is, or by the external

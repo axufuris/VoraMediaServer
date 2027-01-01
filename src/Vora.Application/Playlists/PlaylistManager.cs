@@ -54,12 +54,14 @@ public class PlaylistManager : IPlaylistManager
             if (titles.Books.TryGetValue(item.MediaItemId, out var book))
             {
                 item.Book = book;
+                item.PosterUrl = book.CoverUrl;
                 item.IsPlayed = book.IsFinished;
                 item.ResumePositionSeconds = book.PositionSeconds;
             }
             else if (titles.ComicIssues.TryGetValue(item.MediaItemId, out var issue))
             {
                 item.ComicIssue = issue;
+                item.PosterUrl = issue.CoverUrl;
                 item.IsPlayed = issue.IsFinished;
             }
         }

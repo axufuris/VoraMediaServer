@@ -1,4 +1,6 @@
 import { apiClient } from '../client';
+import type { BookListItem } from '../Books/bookService';
+import type { ComicIssueItem, ComicSeriesItem } from '../Comics/comicService';
 
 export type CollectionSortOrder =
     | 'ReleaseDateAsc'
@@ -74,6 +76,9 @@ export interface CollectionDetailsLibraryItem {
     unplayedItemCount?: number;
     inUniverseYear?: number | null;
     inUniverseYearLocked?: boolean;
+    book?: BookListItem | null;
+    comicSeries?: ComicSeriesItem | null;
+    comicIssue?: ComicIssueItem | null;
 }
 
 export const collectionService = {

@@ -16,6 +16,7 @@ import IconButton from '../Client/Primitives/IconButton';
 import { BookmarkIcon, ContentsIcon, FullScreenIcon, HelpIcon, LeftIcon, LookIcon, NotesIcon, RightIcon, SearchIcon } from './ReaderIcons';
 import ReaderContentsPanel from './ReaderContentsPanel';
 import ReaderDictionaryPanel from './ReaderDictionaryPanel';
+import ReaderEnding from './ReaderEnding';
 import ReaderLookPanel from './ReaderLookPanel';
 import ReaderNotesPanel from './ReaderNotesPanel';
 import { bookmarkAt, placedNotes, savedPlace } from './readerNotes';
@@ -57,6 +58,7 @@ interface BookReaderProps {
     startReadingAlong?: boolean;
     abovePlayer?: boolean;
     onLookUp?: (word: string, language?: string) => Promise<DictionaryEntry>;
+    ending?: ReactNode;
     next?: NextBook;
 }
 
@@ -67,7 +69,7 @@ const NOTICE_MS = 6000;
 const NOTE_PREVIEW = 200;
 const CHANGED_FILE = "This book's file has changed, so this is the closest place we could find.";
 
-export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, aloudOptions, onNarration, notes, onLookUp, startReadingAlong = false, abovePlayer = false, next }: BookReaderProps) {
+export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, aloudOptions, onNarration, notes, onLookUp, startReadingAlong = false, abovePlayer = false, ending, next }: BookReaderProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const pageRef = useRef<HTMLDivElement>(null);
     const coreRef = useRef<ReaderCore | null>(null);
@@ -81,6 +83,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
     const [panel, setPanel] = useState<Panel | null>(null);
     const [tips, setTips] = useState(false);
     const [webLink, setWebLink] = useState<string | null>(null);
+    const [ended, setEnded] = useState(false);
     const [barsShown, setBarsShown] = useState(true);
     const [following, setFollowing] = useState(true);
     const [narrated, setNarrated] = useState(false);
@@ -145,6 +148,10 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
         };
         if ((event.ctrlKey || event.metaKey) && key === 'f') return canSearch ? act(() => setPanel('search')) : undefined;
         if (event.ctrlKey || event.metaKey || event.altKey) return;
+        if (ended && ending) {
+            if (['escape', 'arrowleft', 'arrowright', 'pageup'].includes(key)) act(() => setEnded(false));
+            return;
+        }
         if (key === 'escape') return act(() => (selection ? coreRef.current?.clearSelection() : onClose()));
         if (onControl && ['arrowleft', 'arrowright', ' ', 'enter'].includes(key) && event.target instanceof HTMLInputElement) return;
         if (onControl && [' ', 'enter'].includes(key)) return;
@@ -203,6 +210,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                     linkOpened: setWebLink,
                     keyPressed: event => handlers.current.onKey(event),
                     pointerMoved: showBars,
+                    bookEnd: side => { if (side === 'end') setEnded(true); },
                 },
             });
             coreRef.current = core;
@@ -428,6 +436,10 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                 </div>
             )}
             {!opened && !failure && <p role="status" className="absolute inset-0 flex items-center justify-center text-sm text-[var(--vora-reader-text)]">Opening the book…</p>}
+
+            {ended && ending && (
+                <ReaderEnding onBack={() => setEnded(false)} onClose={onClose}>{ending}</ReaderEnding>
+            )}
 
             {panel === 'contents' && opened && (
                 <ReaderContentsPanel contents={opened.contents} current={position?.contentsIndex ?? -1} onPick={entry => travel(core => core.goToEntry(entry))} onStart={() => travel(core => core.goToStart())} onClose={closePanel} />

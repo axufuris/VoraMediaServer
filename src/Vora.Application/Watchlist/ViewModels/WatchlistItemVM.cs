@@ -27,6 +27,7 @@ public class WatchlistItemVM
     // pending, approved or being processed. The client draws a clock in the
     // poster's corner for it, and a check when MediaItemId is set.
     public bool IsRequested { get; set; }
+    public bool HidesSpoilers { get; set; }
 }
 
 public class WatchlistStatusVM
