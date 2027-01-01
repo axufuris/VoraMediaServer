@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import type { BookFormat } from '../../api/Books/bookService';
 import Chip from '../Client/Primitives/Chip';
 import { TextField } from '../Client/Primitives/Field';
 import MenuItem from '../Client/Primitives/MenuItem';
-import { SORTS, startsDescending, STATUSES, type BookView } from './bookView';
+import { sortsFor, startsDescending, STATUSES, type BookView } from './bookView';
 
 interface BookToolbarProps {
+    format: BookFormat;
     view: BookView;
     onChange: (view: BookView) => void;
     search: string;
@@ -12,11 +14,11 @@ interface BookToolbarProps {
     count: number;
 }
 
-export default function BookToolbar({ view, onChange, search, onSearch, count }: BookToolbarProps) {
+export default function BookToolbar({ format, view, onChange, search, onSearch, count }: BookToolbarProps) {
     return (
         <div className="mb-6 flex flex-wrap items-center gap-2">
             <ChoiceMenu label="Show" options={STATUSES} value={view.status} onChoose={status => onChange({ ...view, status })} />
-            <ChoiceMenu label="Sort" options={SORTS} value={view.sort} onChoose={sort => onChange({ ...view, sort, descending: startsDescending(sort) })} />
+            <ChoiceMenu label="Sort" options={sortsFor(format)} value={view.sort} onChoose={sort => onChange({ ...view, sort, descending: startsDescending(sort) })} />
             <Chip
                 size="lg"
                 type="button"

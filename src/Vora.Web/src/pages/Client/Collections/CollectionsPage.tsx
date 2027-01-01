@@ -11,6 +11,7 @@ import { withHiddenByAdmin } from '../../../components/Collections/hiddenByAdmin
 import { inSidebarOrder, isLibraryUnpinned, useSidebarItems } from '../../../layouts/sidebarItems';
 import Button from '../../../components/Client/Primitives/Button';
 import Tabs from '../../../components/Client/Primitives/Tabs';
+import { libraryHoldsBooks } from '../../../utils/libraryTypes';
 
 export default function CollectionsPage() {
     const { serverId } = useParams<{ serverId?: string }>();
@@ -42,7 +43,7 @@ export default function CollectionsPage() {
     const sidebar = useSidebarItems();
     const shownLibraries = useMemo(() => {
         if (!libraries || !sidebar.loaded) return null;
-        return libraries.filter(lib => lib.type !== 'Music' && lib.type !== 'Audiobook' && !isLibraryUnpinned(sidebar.items, lib));
+        return libraries.filter(lib => lib.type !== 'Music' && !libraryHoldsBooks(lib.type) && !isLibraryUnpinned(sidebar.items, lib));
     }, [libraries, sidebar]);
 
     const activeTab = requestedTab === 'global' || !shownLibraries || shownLibraries.some(lib => lib.id === requestedTab)

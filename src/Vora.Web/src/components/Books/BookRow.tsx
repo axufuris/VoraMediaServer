@@ -22,7 +22,7 @@ export default function BookRow({ title, books, serverId, onMore, onChanged, sho
             <MediaRow title={title} variant="section" onMore={onMore}>
                 {books.map(book => (
                     <MediaRowItem key={book.id}>
-                        <BookCard book={book} showSeriesPosition={showSeriesPosition} onOpen={actions.open} onMenu={openMenu} onListen={actions.listen} />
+                        <BookCard book={book} showSeriesPosition={showSeriesPosition} onOpen={actions.open} onMenu={openMenu} onStart={actions.start} />
                     </MediaRowItem>
                 ))}
             </MediaRow>

@@ -90,5 +90,4 @@ Since then the whole path (search, request, approve, refusal, progress, arrival)
 ## Still to do
 
 - Comics: the server side of the queue knows them, but `KapowarrRequestProvider` and its calendar stay `[NotOffered]` until comic libraries are there and a series can be matched by its Comic Vine id.
-- Opening an e-book from the search page (`hasItsOwnPage` in `RequestTitleModal`), once the web has a page for one.
 - The search and request page on the phone and TV apps, and the book types on their calendars. An app that shows them sends `reading-calendar` in `X-Vora-Capabilities`.

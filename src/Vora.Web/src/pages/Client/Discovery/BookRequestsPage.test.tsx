@@ -56,8 +56,8 @@ describe('requesting a book', () => {
         await waitFor(() => expect(mocks.request).toHaveBeenCalledWith('EBook', title(), true, undefined));
     });
 
-    it('says an e-book is in the library, which has no page to open yet', async () => {
-        mocks.getTypes.mockResolvedValue([type('EBook')]);
+    it('says a comic is in the library, which has no page to open yet', async () => {
+        mocks.getTypes.mockResolvedValue([type('Comic')]);
         mocks.search.mockResolvedValue({ titles: [title({ mediaItemId: 'b1' })] });
         renderAt('/discovery/books?q=paper');
         await open();
@@ -66,8 +66,8 @@ describe('requesting a book', () => {
         expect(screen.queryByRole('button', { name: 'Open in the library' })).not.toBeInTheDocument();
     });
 
-    it('opens an audiobook that is already in the library', async () => {
-        mocks.getTypes.mockResolvedValue([type('Audiobook')]);
+    it.each(['Audiobook', 'EBook'] as const)('opens a book of type %s that is already in the library', async format => {
+        mocks.getTypes.mockResolvedValue([type(format)]);
         mocks.search.mockResolvedValue({ titles: [title({ mediaItemId: 'b1' })] });
         renderAt('/server/s1/discovery/books?q=paper');
         await open();

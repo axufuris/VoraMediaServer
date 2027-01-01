@@ -34,6 +34,7 @@ Apps that can open ebooks send `X-Vora-Capabilities: ebooks`. Without it the lib
 
 - `EbookOpener` tries the files in order and answers the first that opens. When none does, the answer is a 409 whose `detail` says why: the file is missing, protected or damaged.
 - The routes under `baseUrl` need no sign-in, because a web view and a book's own pictures can't send a header. The address is the permission. They answer with a content security policy that runs nothing and loads nothing from elsewhere.
+- `content/` holds the pages for a web view, `document/` and `picture/` the same book for the TVs ([`reading-documents.md`](reading-documents.md)).
 - Kindle files are turned into EPUB the first time and kept in `StoragePaths:ConvertedBooks`. The folder can be emptied at any time. **Remove Unused Files** deletes the copies of books that have left the library ([`unused-files.md`](unused-files.md)).
 
 ## The place
@@ -52,6 +53,13 @@ Apps that can open ebooks send `X-Vora-Capabilities: ebooks`. Without it the lib
 ## Bookmarks, highlights and notes
 
 `AnnotationManager`, under `/api/books/{id}/annotations`. A highlight needs its text (4,000 characters at most) and is yellow unless a colour is picked: yellow, green, blue, pink or purple. Colours are names, and each app draws them from its theme. A profile only ever reaches its own.
+
+## In the web app
+
+- The library, book and history pages are the audiobook ones, told apart by the book's `format`: 2:3 covers (`coverShape`), no lengths or narrators, and the reading words of `startLabel`. An admin sees the files that couldn't be read above the books (`UnreadableFiles`).
+- `ReadBookPage` is `/read/:id`, also under `/server/:serverId`. It asks for the book and a fresh address each time, opens [`BookReader`](clients/book-reader.md) at the saved place (a finished book at its start), and asks for a new address when a page fails, at most twice in a row. The address is never stored.
+- `useReadingPlace` saves the place. A save that fails is tried again every 15 seconds with `secondsAgo`, so a later place from another device wins. When the page comes back to the front it reads the state before saving, and asks whether to go to a place another device has reached in another chapter.
+- A Continue Reading tile (`ContinueReadingTile`) opens the reader straight away.
 
 ## Tests
 

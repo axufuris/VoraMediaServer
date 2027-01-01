@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import ListeningHistoryPage from './ListeningHistoryPage';
+import BookHistoryPage from './BookHistoryPage';
 
 const mocks = vi.hoisted(() => ({ getHistory: vi.fn(), removeHistory: vi.fn(), confirm: vi.fn() }));
 
@@ -15,8 +15,9 @@ const entry = (id: string, title: string, finishedAt: string | null = null) => (
 const renderPage = (path = '/listening-history') => render(
     <MemoryRouter initialEntries={[path]}>
         <Routes>
-            <Route path="/listening-history" element={<ListeningHistoryPage />} />
-            <Route path="/server/:serverId/listening-history" element={<ListeningHistoryPage />} />
+            <Route path="/listening-history" element={<BookHistoryPage format="Audiobook" />} />
+            <Route path="/server/:serverId/listening-history" element={<BookHistoryPage format="Audiobook" />} />
+            <Route path="/reading-history" element={<BookHistoryPage format="EBook" />} />
         </Routes>
     </MemoryRouter>,
 );
@@ -28,13 +29,21 @@ beforeEach(() => {
     mocks.confirm.mockResolvedValue(true);
 });
 
-describe('ListeningHistoryPage', () => {
+describe('BookHistoryPage', () => {
     it('shows how far each book got, from the server in the address', async () => {
         renderPage('/server/second/listening-history');
 
         expect(await screen.findByText('34%')).toBeInTheDocument();
         expect(screen.getByText('Finished')).toBeInTheDocument();
-        expect(mocks.getHistory).toHaveBeenCalledWith(0, 25, 'second');
+        expect(mocks.getHistory).toHaveBeenCalledWith('Audiobook', 0, 25, 'second');
+    });
+
+    it('lists only e-books, in reading words', async () => {
+        renderPage('/reading-history');
+
+        expect(await screen.findByRole('heading', { name: 'Reading history' })).toBeInTheDocument();
+        expect(screen.getByText('Last read')).toBeInTheDocument();
+        expect(mocks.getHistory).toHaveBeenCalledWith('EBook', 0, 25, undefined);
     });
 
     it('removes one entry after asking, then loads the list again', async () => {

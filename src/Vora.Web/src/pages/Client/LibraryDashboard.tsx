@@ -7,15 +7,7 @@ import HealthBadge from '../../components/Admin/Primitives/HealthBadge';
 import EmptyState from '../../components/Admin/Primitives/EmptyState';
 import Button from '../../components/Client/Primitives/Button';
 import { MORE_CARDS } from '../../components/Admin/Primitives/wideLayout';
-
-const LIBRARY_TYPE_LABEL: Record<string, string> = {
-    Movie: 'Movies',
-    TvShow: 'TV Shows',
-    Music: 'Music',
-    HomeVideo: 'Home Videos',
-    AudioBook: 'Audiobooks',
-    Photo: 'Photos',
-};
+import { LIBRARY_TYPE_LABELS } from '../../utils/libraryTypes';
 
 export default function LibraryDashboard() {
     const { serverId } = useParams<{ serverId?: string }>();
@@ -34,7 +26,7 @@ export default function LibraryDashboard() {
         <div data-vora-page="">
             <PageHeader
                 title="Libraries"
-                description="Your movies, shows, music and home videos, and the folders they come from."
+                description="Your movies, shows, music, books and home videos, and the folders they come from."
                 actions={
                     <Button variant="primary"
                         type="button"
@@ -67,7 +59,7 @@ export default function LibraryDashboard() {
                                 <EntityCard
                                     key={lib.id}
                                     title={lib.name}
-                                    subtitle={LIBRARY_TYPE_LABEL[lib.type] ?? lib.type}
+                                    subtitle={LIBRARY_TYPE_LABELS[lib.type] ?? lib.type}
                                     badge={<HealthBadge tone={lib.isBeingWatched ? 'ok' : 'neutral'}>{lib.isBeingWatched ? 'Watching for new files' : 'Not watching'}</HealthBadge>}
                                     onClick={() => navigate(serverId ? `/admin/server/${serverId}/libraries/${lib.id}/manage` : `/admin/libraries/${lib.id}/manage`)}
                                     footer={

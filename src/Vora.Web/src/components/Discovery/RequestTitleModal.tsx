@@ -24,7 +24,7 @@ export default function RequestTitleModal({ title, type, serverId, onClose, onRe
     const other = type.type === 'EBook' ? 'audiobook' : 'e-book';
     const offersBoth = type.letsPersonChoose && title.hasBothFormats;
     const addsOther = !type.letsPersonChoose && type.startsOnBoth && title.hasBothFormats;
-    const hasItsOwnPage = type.type === 'Audiobook';
+    const hasItsOwnPage = type.type !== 'Comic';
     const isRequested = discoveryLibraryStatus(false, title.requestStatus) === 'requested';
     const facts = [title.author, title.publisher, title.year, title.issueCount ? `${title.issueCount} issue${title.issueCount === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ');
 

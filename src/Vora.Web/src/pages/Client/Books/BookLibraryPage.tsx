@@ -4,6 +4,7 @@ import { bookService, type BookListItem, type BookPerson, type BookQuery, type B
 import { libraryAdminService } from '../../../api/Media/libraryAdminService';
 import type { MediaLibrary } from '../../../api/Media/libraryService';
 import BookGrid from '../../../components/Books/BookGrid';
+import UnreadableFiles from '../../../components/Books/UnreadableFiles';
 import BookToolbar from '../../../components/Books/BookToolbar';
 import { readBookView, type BookView } from '../../../components/Books/bookView';
 import LibraryHero from '../../../components/Client/LibraryHero';
@@ -16,6 +17,8 @@ import MenuItem from '../../../components/Client/Primitives/MenuItem';
 import Tabs from '../../../components/Client/Primitives/Tabs';
 import { useDialog } from '../../../dialogs';
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
+import { coverShape } from '../../../utils/bookProgress';
+import { LIBRARY_TYPE_LABELS } from '../../../utils/libraryTypes';
 import { StorageKeys } from '../../../utils/storageKeys';
 import { errorDetail } from '../../../utils/apiError';
 
@@ -38,6 +41,8 @@ interface Picked {
 
 export default function BookLibraryPage({ library, serverId }: { library: MediaLibrary; serverId?: string }) {
     const navigate = useNavigate();
+    const format = library.type === 'EBook' ? 'EBook' : 'Audiobook';
+    const tabs = format === 'EBook' ? TABS.filter(tab => tab.key !== 'narrators') : TABS;
     const [params, setParams] = useSearchParams();
     const tabKey = `vora_library_tab_${library.id}`;
     const viewKey = `vora_library_filter_${library.id}`;
@@ -45,7 +50,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
     const personId = params.get('person') ?? undefined;
     const narrowed = seriesId !== undefined || personId !== undefined;
     const [lastTab, setLastTab] = useState(() => localStorage.getItem(tabKey));
-    const savedTab = TABS.find(tab => tab.key === (params.get('tab') ?? lastTab))?.key;
+    const savedTab = tabs.find(tab => tab.key === (params.get('tab') ?? lastTab))?.key;
     const tab: BookTab = narrowed ? 'books' : savedTab ?? 'books';
 
     const [view, setView] = useState<BookView>(() => readBookView(localStorage.getItem(viewKey)));
@@ -134,7 +139,9 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
         setParams({ [key]: id, name });
     };
 
-    const openHistory = () => navigate(serverId ? `/server/${serverId}/listening-history` : '/listening-history');
+    const historyLabel = format === 'EBook' ? 'Reading history' : 'Listening history';
+    const historyPath = format === 'EBook' ? '/reading-history' : '/listening-history';
+    const openHistory = () => navigate(serverId ? `/server/${serverId}${historyPath}` : historyPath);
 
     const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const shownPeople = people?.tab === tab ? people.people : null;
@@ -144,7 +151,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
     return (
         <div className="min-h-full pb-20">
             <LibraryHero
-                library={{ name: library.name, type: 'Audiobooks' }}
+                library={{ name: library.name, type: LIBRARY_TYPE_LABELS[format] }}
                 totalItems={samples.total}
                 totalCollections={0}
                 samplePosters={samples.covers}
@@ -154,13 +161,13 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
 
             <div className="px-8 pt-2 max-md:px-4">
                 <Tabs<BookTab>
-                    tabs={[...TABS]}
+                    tabs={[...tabs]}
                     active={tab}
                     onChange={chooseTab}
                     actions={
                         <>
-                            <Button type="button" size="sm" className="max-md:hidden" onClick={openHistory}>Listening history</Button>
-                            <IconButton type="button" shape="square" surface="raised" className="h-10 w-10 md:hidden" aria-label="Listening history" onClick={openHistory}>
+                            <Button type="button" size="sm" className="max-md:hidden" onClick={openHistory}>{historyLabel}</Button>
+                            <IconButton type="button" shape="square" surface="raised" className="h-10 w-10 md:hidden" aria-label={historyLabel} onClick={openHistory}>
                                 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3 2" /></svg>
                             </IconButton>
                         </>
@@ -169,11 +176,12 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
             </div>
 
             <div className="px-8 pt-6 max-md:px-4">
+                {isAdmin && format === 'EBook' && <UnreadableFiles libraryId={library.id} serverId={serverId} version={version} />}
                 {failure ? (
                     <EmptyState title="Couldn't load this library" description={failure} action={<Button type="button" onClick={reload}>Try again</Button>} />
                 ) : loading ? (
                     <MediaGrid size="sm">
-                        {Array.from({ length: 18 }, (_, index) => <div key={index} className="vora-skeleton aspect-square" aria-hidden="true" />)}
+                        {Array.from({ length: 18 }, (_, index) => <div key={index} className={`vora-skeleton ${format === 'EBook' ? 'aspect-[2/3]' : 'aspect-square'}`} aria-hidden="true" />)}
                     </MediaGrid>
                 ) : tab === 'books' && picked ? (
                     <>
@@ -184,7 +192,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
                             </div>
                         )}
                         {(picked.books.length > 0 || filtered) && (
-                            <BookToolbar view={view} onChange={chooseView} search={search} onSearch={setSearch} count={picked.books.length} />
+                            <BookToolbar format={format} view={view} onChange={chooseView} search={search} onSearch={setSearch} count={picked.books.length} />
                         )}
                         {picked.books.length > 0 ? (
                             <BookGrid books={picked.books} serverId={serverId} onChanged={reload} showSeriesPosition={seriesId !== undefined} />
@@ -206,7 +214,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
                                     title={entry.name}
                                     captionLines={[bookCount(entry.books)]}
                                     imageUrl={entry.coverUrl}
-                                    shape="square"
+                                    shape={coverShape(format)}
                                     fill
                                     navId={entry.id}
                                     onClick={() => narrowTo('series', entry.id, entry.name)}
