@@ -15,7 +15,9 @@ public static class ProfileAccessClaims
         var hasAllAccess = account.HasAllLibraryAccess && profile.HasAllLibraryAccess;
         var hasAllRatings = profile.AllowedMovieRatings.Count == 0
             && profile.AllowedTvRatings.Count == 0
-            && profile.AllowedMusicRatings.Count == 0;
+            && profile.AllowedMusicRatings.Count == 0
+            && profile.AllowedBookRatings.Count == 0
+            && profile.AllowedComicRatings.Count == 0;
         var schedulesJson = JsonSerializer.Serialize(profile.AccessSchedules.Select(s => new
         {
             dayOfWeek = s.DayOfWeek,
@@ -49,6 +51,8 @@ public static class ProfileAccessClaims
             claims.AddRange(profile.AllowedMovieRatings.Select(r => new Claim("allowedMovieRating", r)));
             claims.AddRange(profile.AllowedTvRatings.Select(r => new Claim("allowedTvRating", r)));
             claims.AddRange(profile.AllowedMusicRatings.Select(r => new Claim("allowedMusicRating", r)));
+            claims.AddRange(profile.AllowedBookRatings.Select(r => new Claim("allowedBookRating", r)));
+            claims.AddRange(profile.AllowedComicRatings.Select(r => new Claim("allowedComicRating", r)));
         }
 
         return claims;

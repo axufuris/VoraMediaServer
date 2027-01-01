@@ -31,6 +31,8 @@ public class CreateProfileDto
     public List<string> AllowedMovieRatings { get; set; } = new();
     public List<string> AllowedTvRatings { get; set; } = new();
     public List<string> AllowedMusicRatings { get; set; } = new();
+    public List<string>? AllowedBookRatings { get; set; }
+    public List<string>? AllowedComicRatings { get; set; }
     public List<ProfileScheduleVM> AccessSchedules { get; set; } = new();
     public bool HasAllIptvAccess { get; set; } = true;
     public List<Guid> AllowedIptvPlaylistIds { get; set; } = new();
@@ -328,7 +330,9 @@ public static class ProfileEndpoints
             request.AccessSchedules,
             request.CanAddCustomPodcastFeeds,
             request.CanRecordLiveTv ?? false,
-            request.ShowtimesLocation);
+            request.ShowtimesLocation,
+            request.AllowedBookRatings,
+            request.AllowedComicRatings);
 
         return Results.Created($"/api/users/{userId}", new { ProfileId = profileId });
     }
@@ -367,7 +371,9 @@ public static class ProfileEndpoints
             request.AccessSchedules,
             request.CanAddCustomPodcastFeeds,
             request.CanRecordLiveTv,
-            request.ShowtimesLocation);
+            request.ShowtimesLocation,
+            request.AllowedBookRatings,
+            request.AllowedComicRatings);
         return Results.NoContent();
     }
 

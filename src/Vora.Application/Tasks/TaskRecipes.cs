@@ -82,6 +82,9 @@ public static class TaskRecipes
             case nameof(ITaskQueueManager.QueueMergeDuplicateShows):
                 queue.QueueMergeDuplicateShows();
                 return true;
+            case nameof(ITaskQueueManager.QueueScanAudiobookFolder):
+                queue.QueueScanAudiobookFolder(r.Guid("libraryId"), r.Text("filePath") ?? string.Empty);
+                return true;
             case nameof(ITaskQueueManager.QueueRemoveOrphanedMedia):
                 queue.QueueRemoveOrphanedMedia(r.Text("filePath") ?? string.Empty, r.OptionalGuid("libraryId"));
                 return true;

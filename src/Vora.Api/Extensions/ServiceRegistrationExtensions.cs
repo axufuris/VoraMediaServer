@@ -535,6 +535,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IMediaArtworkRepository, MediaArtworkRepository>();
         services.AddScoped<IMediaDedupeRepository, MediaDedupeRepository>();
         services.AddScoped<IMediaRepository, MediaRepository>();
+        services.AddScoped<Vora.Application.Books.Scanning.IBookScanRepository, BookScanRepository>();
         services.AddScoped<Vora.Application.Maintenance.IStorageReferenceRepository, StorageReferenceRepository>();
         services.AddScoped<Vora.Application.Maintenance.IDatabaseSizeReader, DatabaseSizeReader>();
         services.AddScoped<IMusicRepository, MusicRepository>();
@@ -628,6 +629,10 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IIptvManager, IptvManager>();
         services.AddScoped<Vora.Application.Iptv.IIptvHealthCheckService, Vora.Application.Iptv.IptvHealthCheckService>();
         services.AddScoped<ILibraryManager, LibraryManager>();
+        services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookTagReader, Vora.Application.Books.Scanning.AudiobookTagReader>();
+        services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookProbe, Vora.Infrastructure.Books.FFprobeAudiobookProbe>();
+        services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookReader, Vora.Application.Books.Scanning.AudiobookReader>();
+        services.AddScoped<Vora.Application.Books.Scanning.IAudiobookScanManager, Vora.Application.Books.Scanning.AudiobookScanManager>();
         services.AddScoped<ILibraryMigrationManager, LibraryMigrationManager>();
         services.AddSingleton<ILibraryMigrationJobRunner, LibraryMigrationJobRunner>();
         services.AddScoped<IMediaAnalyzerManager, MediaAnalyzerManager>();

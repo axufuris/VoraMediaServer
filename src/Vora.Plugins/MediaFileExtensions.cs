@@ -15,13 +15,17 @@ public static class MediaFileExtensions
 
     public static readonly IReadOnlyList<string> Audio = new[] { ".mp3", ".flac", ".m4a", ".ogg", ".opus", ".wav", ".aac", ".wma" };
 
+    public static readonly IReadOnlyList<string> Audiobook = [.. Audio, ".m4b"];
+
+    public static bool IsAudiobook(string filePath) => Matches(Audiobook, filePath);
+
     public static bool IsVideo(string filePath) => Matches(Video, filePath);
 
     public static bool IsHomeVideo(string filePath) => Matches(HomeVideo, filePath);
 
     public static bool IsAudio(string filePath) => Matches(Audio, filePath);
 
-    public static bool IsMedia(string filePath) => IsHomeVideo(filePath) || IsAudio(filePath);
+    public static bool IsMedia(string filePath) => IsHomeVideo(filePath) || IsAudiobook(filePath);
 
     private static bool Matches(IReadOnlyList<string> extensions, string filePath) =>
         extensions.Contains(Path.GetExtension(filePath).ToLowerInvariant());

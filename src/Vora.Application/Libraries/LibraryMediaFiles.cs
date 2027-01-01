@@ -8,6 +8,8 @@ public static class LibraryMediaFiles
     public static IReadOnlyList<string> ExtensionsFor(LibraryType libraryType) => libraryType switch
     {
         LibraryType.Music => MediaFileExtensions.Audio,
+        LibraryType.Audiobook => MediaFileExtensions.Audiobook,
+        LibraryType.EBook or LibraryType.Comic => [],
         LibraryType.HomeVideo => MediaFileExtensions.HomeVideo,
         _ => MediaFileExtensions.Video
     };

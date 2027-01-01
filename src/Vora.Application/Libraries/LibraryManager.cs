@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Vora.Application.Books.Scanning;
 using Vora.Application.Analysis;
 using Vora.Application.Analysis.OnlineMarkers;
 using Vora.Application.Libraries.Requests;
@@ -59,6 +60,8 @@ public class LibraryManager : ILibraryManager
 
     public async Task<Guid> CreateLibraryAsync(CreateLibraryRequest request)
     {
+        if (!request.Type.CanBeCreated()) throw new ArgumentException("This kind of library isn't available yet.");
+
         request.FolderPaths = LibraryFolders.Normalize(request.FolderPaths);
         var regex = ResolveScannerRegex(request.Type, request.ScannerRegex);
         var detectsMarkers = request.Type.DetectsMarkers();
@@ -73,7 +76,7 @@ public class LibraryManager : ILibraryManager
             ScannerRegex = regex,
             ExcludeFilters = request.ExcludeFilters ?? new List<string>(),
 
-            MetadataProviderId = string.IsNullOrEmpty(request.MetadataProviderId) ? "tmdb_metadata" : request.MetadataProviderId,
+            MetadataProviderId = string.IsNullOrEmpty(request.MetadataProviderId) && !request.Type.HoldsBooks() ? "tmdb_metadata" : request.MetadataProviderId,
             ThirdPartyRating1ProviderId = request.ThirdPartyRating1ProviderId,
             ThirdPartyRating2ProviderId = request.ThirdPartyRating2ProviderId,
             ArtworkProviderId = request.ArtworkProviderId,
@@ -159,6 +162,12 @@ public class LibraryManager : ILibraryManager
             if (LocalScannerPatterns.IsBuiltInTvEpisode(requested)) return null;
             if (EpisodeFileNames.ProblemWith(requested) is { } problem) throw new ArgumentException(problem);
             return requested?.Trim();
+        }
+        if (type.HoldsBooks())
+        {
+            if (string.IsNullOrWhiteSpace(requested)) return null;
+            if (AudiobookPathNames.ProblemWith(requested) is { } wrong) throw new ArgumentException(wrong);
+            return requested.Trim();
         }
         return string.IsNullOrWhiteSpace(requested) ? DefaultScannerRegex(type) : requested;
     }

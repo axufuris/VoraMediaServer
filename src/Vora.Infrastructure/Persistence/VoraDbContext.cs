@@ -17,6 +17,7 @@ using Vora.Domain.Entities.Media;
 using Vora.Domain.Entities.Notifications;
 using Vora.Domain.Entities.Playlists;
 using Vora.Domain.Entities.Posters;
+using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Requests;
 using Vora.Domain.Entities.Settings;
 using Vora.Domain.Entities.SmartLists;
@@ -43,6 +44,10 @@ public class VoraDbContext : DbContext
     public DbSet<TvShow> TvShows { get; set; }
     public DbSet<Episode> Episodes { get; set; }
     public DbSet<Track> Tracks { get; set; }
+    public DbSet<Book> Books { get; set; }
+    public DbSet<BookSeries> BookSeries { get; set; }
+    public DbSet<BookWork> BookWorks { get; set; }
+    public DbSet<MediaItemChapter> MediaChapters { get; set; }
     public DbSet<Artist> Artists { get; set; }
     public DbSet<Album> Albums { get; set; }
     public DbSet<TrackLike> TrackLikes { get; set; }
@@ -82,6 +87,9 @@ public class VoraDbContext : DbContext
     public DbSet<UserProfile> UserProfiles { get; set; }
     public DbSet<UserMediaState> UserMediaStates { get; set; }
     public DbSet<UserMediaRating> UserMediaRatings { get; set; }
+    public DbSet<UserReadingState> UserReadingStates { get; set; }
+    public DbSet<ReadingHistoryEntry> ReadingHistory { get; set; }
+    public DbSet<UserAnnotation> UserAnnotations { get; set; }
     public DbSet<PreservedUserMediaData> PreservedUserMediaData { get; set; }
     public DbSet<UserAlbumRating> UserAlbumRatings { get; set; }
     public DbSet<UserArtistRating> UserArtistRatings { get; set; }
@@ -191,6 +199,8 @@ public class VoraDbContext : DbContext
         ConfigureAccessTemplates(modelBuilder, converters);
         ConfigureUsers(modelBuilder, converters);
         ConfigureProfiles(modelBuilder, converters);
+        ConfigureBooks(modelBuilder);
+        ConfigureReading(modelBuilder);
         ConfigureProfileSchedules(modelBuilder);
         ConfigureProfileDeviceSettings(modelBuilder);
         ConfigureProfileTitlePlaybackChoices(modelBuilder);
@@ -245,7 +255,8 @@ public class VoraDbContext : DbContext
                 .HasValue<TvShow>("TvShow")
                 .HasValue<Season>("Season")
                 .HasValue<Episode>("Episode")
-                .HasValue<Track>("Track");
+                .HasValue<Track>("Track")
+                .HasValue<Book>("Book");
 
             entity.Property(e => e.Title).IsRequired().HasMaxLength(500);
             entity.Property(e => e.SortTitle).HasMaxLength(500);
@@ -915,6 +926,126 @@ public class VoraDbContext : DbContext
         });
     }
 
+    private static void ConfigureBooks(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Book>(entity =>
+        {
+            entity.Property(e => e.Format).HasConversion<string>().HasMaxLength(16);
+            entity.Property(e => e.Subtitle).HasMaxLength(500);
+            entity.Property(e => e.Authors).HasMaxLength(1000);
+            entity.Property(e => e.Narrators).HasMaxLength(1000);
+            entity.Property(e => e.Isbn).HasMaxLength(13);
+            entity.Property(e => e.Asin).HasMaxLength(10);
+            entity.Property(e => e.OpenLibraryWorkId).HasMaxLength(32);
+            entity.Property(e => e.Publisher).HasMaxLength(256);
+            entity.Property(e => e.Language).HasMaxLength(16);
+            entity.Property(e => e.FolderPath).HasMaxLength(1024);
+            entity.Property(e => e.SeriesPosition).HasPrecision(8, 2);
+            entity.Property(e => e.WorkLinkSource).HasConversion<string>().HasMaxLength(16);
+
+            entity.HasIndex(e => e.Asin);
+            entity.HasIndex(e => e.Isbn);
+
+            entity.HasOne(e => e.Series)
+                  .WithMany(s => s.Books)
+                  .HasForeignKey(e => e.SeriesId)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.Work)
+                  .WithMany(w => w.Editions)
+                  .HasForeignKey(e => e.WorkId)
+                  .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<BookSeries>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(500);
+            entity.Property(e => e.MatchKey).IsRequired().HasMaxLength(500);
+            entity.HasIndex(e => e.MatchKey).IsUnique();
+        });
+
+        modelBuilder.Entity<BookWork>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(500);
+            entity.Property(e => e.MatchKey).IsRequired().HasMaxLength(500);
+            entity.HasIndex(e => e.MatchKey).IsUnique();
+        });
+
+        modelBuilder.Entity<MediaItemChapter>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Title).IsRequired().HasMaxLength(500);
+            entity.Property(e => e.Source).HasConversion<string>().HasMaxLength(16);
+            entity.HasIndex(e => new { e.MediaItemId, e.Position });
+
+            entity.HasOne(e => e.MediaItem)
+                  .WithMany()
+                  .HasForeignKey(e => e.MediaItemId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigureReading(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<UserReadingState>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.ProfileId, e.MediaItemId }).IsUnique();
+            entity.HasIndex(e => new { e.ProfileId, e.LastReadAt });
+            entity.HasIndex(e => e.MediaItemId);
+
+            entity.HasOne(e => e.Profile)
+                  .WithMany()
+                  .HasForeignKey(e => e.ProfileId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.MediaItem)
+                  .WithMany()
+                  .HasForeignKey(e => e.MediaItemId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ReadingHistoryEntry>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.DeviceName).HasMaxLength(256);
+            entity.HasIndex(e => new { e.ProfileId, e.LastReadAt });
+            entity.HasIndex(e => new { e.ProfileId, e.MediaItemId });
+            entity.HasIndex(e => e.MediaItemId);
+
+            entity.HasOne(e => e.Profile)
+                  .WithMany()
+                  .HasForeignKey(e => e.ProfileId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.MediaItem)
+                  .WithMany()
+                  .HasForeignKey(e => e.MediaItemId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UserAnnotation>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(16);
+            entity.Property(e => e.Color).HasMaxLength(16);
+            entity.HasIndex(e => new { e.ProfileId, e.MediaItemId });
+            entity.HasIndex(e => e.MediaItemId);
+
+            entity.HasOne(e => e.Profile)
+                  .WithMany()
+                  .HasForeignKey(e => e.ProfileId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.MediaItem)
+                  .WithMany()
+                  .HasForeignKey(e => e.MediaItemId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
     private static void ConfigureProfiles(ModelBuilder modelBuilder, ListValueConverters converters)
     {
         modelBuilder.Entity<UserProfile>(entity =>
@@ -949,6 +1080,14 @@ public class VoraDbContext : DbContext
                   .Metadata.SetValueComparer(converters.StringListComparer);
 
             entity.Property(e => e.AllowedMusicRatings)
+                  .HasConversion(converters.StringList)
+                  .Metadata.SetValueComparer(converters.StringListComparer);
+
+            entity.Property(e => e.AllowedBookRatings)
+                  .HasConversion(converters.StringList)
+                  .Metadata.SetValueComparer(converters.StringListComparer);
+
+            entity.Property(e => e.AllowedComicRatings)
                   .HasConversion(converters.StringList)
                   .Metadata.SetValueComparer(converters.StringListComparer);
         });
