@@ -60,10 +60,6 @@ public class UserProfile
     public LibrarySortField? LibrarySort { get; set; }
     public bool LibrarySortDescending { get; set; }
 
-    public string? EbookVoice { get; set; }
-    public string? ComicVoice { get; set; }
-    public string? ComicNarratorVoice { get; set; }
-
     public string? ClientTemplateId { get; set; }
     public string? ScheduleOverrideTemplateId { get; set; }
     public Guid? ScheduleOverrideScheduleId { get; set; }
