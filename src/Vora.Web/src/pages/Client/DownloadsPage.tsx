@@ -19,7 +19,7 @@ import { usePlayer } from '../../contexts/usePlayer';
 import { useDialog } from '../../dialogs';
 import { renderNavIcon } from '../../layouts/parts/navIcons';
 import type { DownloadedTitle, DownloadType } from '../../offline/downloadInfo';
-import { clearDownloadNotice, getNewerFile, keepDownloading, pauseDownload } from '../../offline/downloadManager';
+import { clearDownloadNotice, getNewerFile, keepDownloading, pauseDownload, syncDownloads } from '../../offline/downloadManager';
 import { isOffline, savedFileAddress } from '../../offline/offlineMode';
 import { askForServer, useServerReturn } from '../../offline/serverReturn';
 import { bookPlayable } from '../../utils/playables';
@@ -55,8 +55,9 @@ export default function DownloadsPage() {
         if (isLocked && download.state === 'saved') void dialog.alert({ title: info.title, message: `${LOCKED_LINE}.` });
         else if (!offline || download.state === 'saved') openPage(info.type, info.id);
     };
-    const begin = ({ info }: DownloadedTitle) => {
-        if (info.type === 'Audiobook') playMedia(bookPlayable({ id: info.id, title: info.title, authors: info.line, coverUrl: info.coverUrl }, serverId));
+    const begin = (title: DownloadedTitle) => {
+        const { info } = title;
+        if (info.type === 'Audiobook') playMedia(bookPlayable({ id: info.id, title: info.title, authors: info.line, coverUrl: coverOf(title) }, serverId));
         else void navigate(`${root}/${info.type === 'Comic' ? 'read-comic' : 'read'}/${info.id}`);
     };
     const coverOf = ({ info, download }: DownloadedTitle) =>
@@ -92,7 +93,7 @@ export default function DownloadsPage() {
     );
 
     const noticeButton = warning?.action === 'retry'
-        ? <Button type="button" disabled={isAsking} onClick={() => { void askForServer(); }}>{isAsking ? 'Trying…' : 'Try again'}</Button>
+        ? <Button type="button" disabled={isAsking} onClick={() => { void (offline ? askForServer() : syncDownloads()); }}>{isAsking ? 'Trying…' : 'Try again'}</Button>
         : warning?.action === 'change-space' ? <Button type="button" onClick={() => setSettingUp(true)}>Change</Button> : undefined;
     const isEmpty = titles.length === 0 && queue.length === 0;
 

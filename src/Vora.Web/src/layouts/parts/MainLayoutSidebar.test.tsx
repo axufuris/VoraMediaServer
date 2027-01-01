@@ -504,3 +504,37 @@ describe('a template with an icons-only menu', () => {
         expect(renderIconsOnly(true).className).not.toContain('md:w-[4.5rem]');
     });
 });
+
+describe('MainLayoutSidebar with downloads', () => {
+    const show = (downloadsOnly: boolean) => render(
+        <MemoryRouter>
+            <MainLayoutSidebar
+                navItems={items}
+                pinnedItems={downloadsOnly ? [] : items}
+                isEditingNav={false}
+                onToggleEditNav={vi.fn()}
+                onMoveItem={vi.fn()}
+                onTogglePin={vi.fn()}
+                collapsed={false}
+                onToggleCollapsed={vi.fn()}
+                downloads={{ path: '/downloads', count: 2 }}
+                downloadsOnly={downloadsOnly}
+            />
+        </MemoryRouter>,
+    );
+
+    it('lists Downloads after the libraries with how many are on their way', () => {
+        show(false);
+
+        expect(screen.getAllByRole('link').at(-1)?.textContent).toContain('Downloads');
+        expect(screen.getByLabelText('2 downloading').textContent).toBe('2');
+    });
+
+    it('shows nothing else without the server', () => {
+        show(true);
+
+        expect(screen.getAllByRole('link').filter(link => link.hasAttribute('data-nav-name')).map(link => link.getAttribute('data-nav-name'))).toEqual(['Downloads']);
+        expect(screen.queryByText('Home')).toBeNull();
+        expect(screen.queryByText('Edit Navigation')).toBeNull();
+    });
+});

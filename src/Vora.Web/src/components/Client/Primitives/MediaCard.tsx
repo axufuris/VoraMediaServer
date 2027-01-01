@@ -278,7 +278,11 @@ export default function MediaCard({
                     </div>
                 )}
 
-                {bottomLeftBadge && <div className="absolute bottom-2 left-2 z-10">{bottomLeftBadge}</div>}
+                {bottomLeftBadge && (
+                    <div className="pointer-events-none absolute inset-0 z-10" style={{ containerType: 'inline-size' }}>
+                        <div className="pointer-events-auto absolute bottom-2 left-2">{bottomLeftBadge}</div>
+                    </div>
+                )}
 
                 {progressPercent != null && progressPercent > 0 && (
                     <div className="absolute bottom-2 left-2 right-2 z-10 h-1 overflow-hidden rounded-full" style={{ background: 'color-mix(in srgb, var(--vora-text-primary) 20%, transparent)' }}>

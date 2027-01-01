@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import type { ReadingState } from '../api/Books/bookService';
+import type { ComicReadingState } from '../api/Comics/comicService';
+import { afterAudiobookPlace, afterComicPlace, afterEbookPlace, afterFinished, afterUnfinished } from './readingRules';
+
+const NOW = '2027-01-01T12:00:00Z';
+const book: ReadingState = { bookId: 'b', positionSeconds: 0, progress: 0, isFinished: false, timesFinished: 0 };
+const comic: ComicReadingState = { issueId: 'c', pageIndex: 0, progress: 0, isFinished: false, timesFinished: 0 };
+
+describe('the places saved without the server', () => {
+    it('leaves an e-book alone when it was only opened', () => {
+        expect(afterEbookPlace(book, { locator: '{}', progress: 0.0005 }, NOW)).toBeNull();
+    });
+
+    it('finishes an e-book near its end, and counts it once', () => {
+        const done = afterEbookPlace(book, { locator: '{}', progress: 0.98 }, NOW);
+        expect(done).toMatchObject({ isFinished: true, timesFinished: 1, finishedAt: NOW });
+        expect(done && afterEbookPlace(done, { locator: '{}', progress: 0.99 }, NOW)).toMatchObject({ isFinished: true, timesFinished: 1 });
+    });
+
+    it('keeps a finished e-book finished until it is really read again', () => {
+        const done = afterFinished(book, NOW);
+        expect(afterEbookPlace(done, { locator: '{}', progress: 0.01 }, NOW)).toBeNull();
+        expect(afterEbookPlace(done, { locator: '{}', progress: 0.1 }, NOW)).toMatchObject({ isFinished: false, timesFinished: 1, startedAt: NOW });
+    });
+
+    it('finishes an audiobook half a minute before its end', () => {
+        expect(afterAudiobookPlace(book, 1000, { positionSeconds: 960, playbackSpeed: 1 }, NOW).isFinished).toBe(false);
+        expect(afterAudiobookPlace(book, 1000, { positionSeconds: 970, playbackSpeed: 1.5 }, NOW)).toMatchObject({ isFinished: true, progress: 0.97, playbackSpeed: 1.5 });
+    });
+
+    it('finishes a comic on its last page, and does not reopen a finished one for a look', () => {
+        const done = afterComicPlace(comic, 20, 19, NOW);
+        expect(done).toMatchObject({ isFinished: true, progress: 1 });
+        expect(done && afterComicPlace(done, 20, 0, NOW)).toBeNull();
+        expect(done && afterComicPlace(done, 20, 15, NOW)).toBeNull();
+        expect(done && afterComicPlace(done, 20, 3, NOW)).toMatchObject({ isFinished: false, pageIndex: 3 });
+    });
+
+    it('starts over from nothing', () => {
+        expect(afterUnfinished({ ...book, progress: 0.5, positionSeconds: 400, locator: '{}' })).toMatchObject({ progress: 0, positionSeconds: 0, locator: null });
+        expect(afterUnfinished({ ...comic, pageIndex: 9, progress: 0.5 })).toMatchObject({ progress: 0, pageIndex: 0 });
+    });
+});

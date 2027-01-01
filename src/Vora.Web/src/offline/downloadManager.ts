@@ -63,6 +63,7 @@ const nothing: DownloadsState = { profileId: null, isLoaded: false, titles: [], 
 
 let state = nothing;
 let access: DownloadAccess | null = null;
+let hasSettings = false;
 let server: string | undefined;
 let opening: Promise<void> | null = null;
 let syncing: Promise<void> | null = null;
@@ -173,6 +174,7 @@ async function load(profileId: string): Promise<void> {
         return info && { download, info, state: await readSaved<TitleState>(profileId, download.key, STATE_TEXT) };
     }));
     if (state.profileId !== profileId) return;
+    hasSettings = settings !== null;
     update({
         titles: titles.filter(title => title !== null),
         queue: queue ?? [],
@@ -220,6 +222,7 @@ export async function prepareDownload(target: Pick<DownloadTarget, 'id'>): Promi
 }
 
 export async function startDownload(target: DownloadTarget, prepared: PreparedDownload): Promise<void> {
+    if (!hasSettings) await setDownloadLimit(USUAL_LIMIT_BYTES);
     if (prepared.status === 'Ready') {
         await saveTitle(target, prepared);
         return;
@@ -360,12 +363,18 @@ export async function removeEveryDownload(): Promise<void> {
 
 export async function setDownloadLimit(limitBytes: number | null): Promise<void> {
     const space = state.profileId ? await downloadsBridge()?.setLimit(state.profileId, limitBytes) : null;
+    if (!hasSettings) await saveSettings(state.removesWhenFinished);
     if (space) update({ space });
+}
+
+async function saveSettings(removesWhenFinished: boolean): Promise<void> {
+    hasSettings = true;
+    if (state.profileId) await writeSaved<SavedSettings>(state.profileId, null, SETTINGS_TEXT, { removesWhenFinished });
 }
 
 export async function setRemovesWhenFinished(removesWhenFinished: boolean): Promise<void> {
     update({ removesWhenFinished });
-    if (state.profileId) await writeSaved<SavedSettings>(state.profileId, null, SETTINGS_TEXT, { removesWhenFinished });
+    await saveSettings(removesWhenFinished);
     await removeFinished();
 }
 
