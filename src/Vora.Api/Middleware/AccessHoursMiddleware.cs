@@ -9,7 +9,7 @@ public sealed class OpenOutsideHoursAttribute : Attribute;
 public static class AccessHoursEndpoints
 {
     // For what a profile still needs while its hours are over: to see who else can sign in, to switch, and to end its stream.
-    public static RouteHandlerBuilder OpenOutsideHours(this RouteHandlerBuilder route) => route.WithMetadata(new OpenOutsideHoursAttribute());
+    public static TBuilder OpenOutsideHours<TBuilder>(this TBuilder route) where TBuilder : IEndpointConventionBuilder => route.WithMetadata(new OpenOutsideHoursAttribute());
 }
 
 // 403, never 401: an app answers a 401 by renewing its sign-in and then signing out.
@@ -19,7 +19,7 @@ public class AccessHoursMiddleware(RequestDelegate next, IProfileHours hours)
 
     public async Task InvokeAsync(HttpContext context)
     {
-        if (context.GetEndpoint() is not { } endpoint || !context.Request.Path.StartsWithSegments("/api"))
+        if (context.GetEndpoint() is not { } endpoint)
         {
             await next(context);
             return;
@@ -38,7 +38,7 @@ public class AccessHoursMiddleware(RequestDelegate next, IProfileHours hours)
                 closed.Message,
                 statusCode: StatusCodes.Status403Forbidden,
                 title: HoursMessage.Title,
-                extensions: new Dictionary<string, object?> { ["code"] = Code, ["opensAt"] = closed.OpensAt }).ExecuteAsync(context);
+                extensions: new Dictionary<string, object?> { ["code"] = Code, ["message"] = closed.Message, ["opensAt"] = closed.OpensAt }).ExecuteAsync(context);
             return;
         }
 

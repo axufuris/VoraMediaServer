@@ -100,12 +100,12 @@ A profile can have *Allowed Access Times* (the **Schedule** tab of the profile e
 
 **What happens outside them:**
 
-- Every signed-in `/api` request of the profile gets a **403** problem answer (`AccessHoursMiddleware`): title "Outside this profile's allowed hours", a `detail` such as "Kid can use Vora again tomorrow at 8:00 AM.", `code` `outside_allowed_hours` and `opensAt` (UTC). It is not a 401, which an app answers by signing out.
+- Every signed-in request of the profile, a reading app's too ([`reader-apps.md`](reader-apps.md)), gets a **403** problem answer (`AccessHoursMiddleware`): title "Outside this profile's allowed hours", a `detail` such as "Kid can use Vora again tomorrow at 8:00 AM.", the same sentence as `message`, `code` `outside_allowed_hours` and `opensAt` (UTC). It is not a 401, which an app answers by signing out.
 - A video that is playing is stopped within about 15 seconds of the closing time (`AccessHoursWorker`, `ClosedProfileStreams`) with the same `stop` command an admin's *Stop* sends, and the message as its reason. The place is kept.
 - Links that need no sign-in (video pieces, direct play, music, audiobooks, books, comics, live TV, recordings) carry the profile they were made for and stop working one minute after the closing time (`ILinkViewer`, used by `StreamingTokenSigner` and the live TV passthrough tickets). An answer still being sent then, such as radio, is cut off.
 - A recording that was scheduled still records.
 
-**What stays open** (`OpenOutsideHours()` on the route): the account's profile list, PIN check and profile switch, the version and feature flags, the theme and template, and the ping and end of a stream. `GET /api/users/profiles/me/access-hours` says whether the profile is open, when that changes, and the time zone; a client's locked screen uses it. The web client asks it every 30 seconds, and only for a profile with hours.
+**What stays open** (`OpenOutsideHours()` on the route): the account's profile list, PIN check and profile switch, the version and feature flags, the theme and template, the live connection (`/hubs/Vora`), and the ping and end of a stream. `GET /api/users/profiles/me/access-hours` says whether the profile is open, when that changes, and the time zone; a client's locked screen uses it. The web client asks it every 30 seconds, and only for a profile with hours.
 
 **Who is never held to them:** the main profile of an admin account, so an admin can't be locked out, and API keys. Other profiles of an admin account are. On an account that isn't an admin's, hours on the main profile count, and the server admin can change them.
 

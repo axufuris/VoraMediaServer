@@ -12,7 +12,7 @@ Reading apps such as KOReader can browse the books and comics on a server over O
 
 - Each profile makes its own under **Settings → Reading apps** (`GET /api/reader-apps`, `POST /api/reader-apps/keys`, `DELETE /api/reader-apps/keys/{id}`), at most 20. A key is four groups of five easy-to-type characters, shown once.
 - The app sends it as the **password**; the user name is ignored. OPDS sends Basic authentication. KOReader's sync sends the MD5 of the password in `x-auth-key`. The server stores one hash that serves both: SHA-256 of that MD5 (`ReaderAppKeyFormat`). The key is random, so MD5 in the middle weakens nothing.
-- **A key acts as its profile.** The claims come from `ProfileAccessClaims`, the same as the profile's token, so libraries, rating limits, *block unrated* and the account's permissions all apply. `isAdmin` is always false. A disabled account's keys stop working.
+- **A key acts as its profile.** The claims come from `ProfileAccessClaims`, the same as the profile's token, so libraries, rating limits, *block unrated* and the account's permissions all apply. `isAdmin` is always false. A disabled account's keys stop working. Outside the profile's [allowed hours](users-and-access.md#allowed-hours) every address answers 403 with the reason.
 - The `ReaderApp` scheme is only on `/opds` and `/koreader`. A key opens nothing under `/api`, and a profile's token doesn't open the catalog.
 - Wrong keys are limited per address (`ReaderAppAttempts`, the same limit as API keys), then answered 429.
 - Access schedules are applied by Vora's own apps, not by the server, so they don't limit a reading app.
