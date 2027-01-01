@@ -74,7 +74,7 @@ export default function ReadAlongPage() {
 
     return (
         <div data-vora-page="">
-            <PageHeader title="Read-Along" description="Follow the words in an e-book while its audiobook plays, and switch between reading and listening without losing your place. Comics can be read aloud too." />
+            <PageHeader title="Read-Along" description="Follow the words in an e-book while its audiobook plays, and switch between reading and listening without losing your place. Comics, and e-books without an audiobook, can be read aloud too." />
             <div className="space-y-6 px-8 pb-10 pt-6 max-md:px-4">
                 {failure && <p role="alert" className="text-sm text-[var(--vora-danger-text)]">{failure}</p>}
                 {overview && (
