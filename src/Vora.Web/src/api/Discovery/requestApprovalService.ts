@@ -15,6 +15,9 @@ export interface RequestApprovalRules {
     autoApproveEBooks?: boolean;
     autoApproveAudiobooks?: boolean;
     autoApproveComics?: boolean;
+    approveNextInSeries?: boolean;
+    approveKnownAuthors?: boolean;
+    maxReadingRequestsPerWeek?: ApprovalLimit;
     maxMissingEpisodes: ApprovalLimit;
     maxMissingSeasons: ApprovalLimit;
     maxEpisodesPerSeason: ApprovalLimit;

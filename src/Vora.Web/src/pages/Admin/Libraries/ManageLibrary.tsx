@@ -654,7 +654,7 @@ export default function ManageLibrary() {
                                     serverId={serverId}
                                 />
                             </>
-                        ) : (
+                        ) : library.type !== 'Comic' && (
                             <>
                                 <SectionHeading>Filename Scanner Regex</SectionHeading>
                                 <div className="space-y-2">

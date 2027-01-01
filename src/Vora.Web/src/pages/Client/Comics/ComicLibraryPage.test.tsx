@@ -1,0 +1,99 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { madeUpIssue, madeUpSeries, madeUpSeriesDetails } from '../../../components/Comics/madeUpComics';
+import { DialogProvider } from '../../../dialogs';
+import LibraryPage from '../LibraryPage';
+
+const mocks = vi.hoisted(() => ({
+    getLibraryById: vi.fn(), getLibraryMedia: vi.fn(),
+    getSeriesList: vi.fn(), getAllSeries: vi.fn(), getSeries: vi.fn(), getAllIssues: vi.fn(), getTopics: vi.fn(), getPeople: vi.fn(), getPublishers: vi.fn(), markSeries: vi.fn(),
+}));
+
+vi.mock('../../../api/Media/libraryService', () => ({ libraryService: { getLibraryById: mocks.getLibraryById, getLibraryMedia: mocks.getLibraryMedia } }));
+vi.mock('../../../api/Comics/comicService', () => ({ comicService: mocks }));
+vi.mock('../../../hooks/useSignalREvent', () => ({ useSignalREvent: () => undefined }));
+
+const Reader = () => <p>Reading {useParams().id}</p>;
+const lastQuery = () => mocks.getAllSeries.mock.calls.at(-1)?.[0];
+
+const show = (search = '') => render(
+    <DialogProvider>
+        <MemoryRouter initialEntries={[`/library/lib-1${search}`]}>
+            <Routes>
+                <Route path="/library/:id" element={<LibraryPage />} />
+                <Route path="/comic-series/:id" element={<p>Series page</p>} />
+                <Route path="/read-comic/:id" element={<Reader />} />
+                <Route path="/comic-history" element={<p>History page</p>} />
+            </Routes>
+        </MemoryRouter>
+    </DialogProvider>,
+);
+
+beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    const series = [madeUpSeries({ unread: 7 }), madeUpSeries({ id: 's2', title: 'Tin Orchard', issues: 3, unread: 0 })];
+    mocks.getLibraryById.mockResolvedValue({ id: 'lib-1', name: 'Shelf', type: 'Comic', folderPaths: [] });
+    mocks.getSeriesList.mockResolvedValue({ total: 2, items: series });
+    mocks.getAllSeries.mockResolvedValue(series);
+    mocks.getAllIssues.mockResolvedValue([madeUpIssue(1)]);
+    mocks.getSeries.mockResolvedValue(madeUpSeriesDetails({ upNext: { kind: 'Next', issue: madeUpIssue(8) } }));
+    mocks.getTopics.mockResolvedValue([{ id: 't1', kind: 'StoryArc', name: 'The Long Fog', issues: 6, series: 2 }]);
+    mocks.getPublishers.mockResolvedValue([{ name: 'Gull Press', series: 2 }]);
+    mocks.markSeries.mockResolvedValue(undefined);
+});
+
+describe('ComicLibraryPage', () => {
+    it('lists the series with what is left to read', async () => {
+        show();
+
+        expect(await screen.findByText('Harbor Watch')).toBeInTheDocument();
+        expect(screen.getByText('2016 · 42 issues')).toBeInTheDocument();
+        expect(screen.getByText('7')).toBeInTheDocument();
+        expect(mocks.getLibraryMedia).not.toHaveBeenCalled();
+        expect(lastQuery()).toMatchObject({ libraryId: 'lib-1', sort: 'Title', descending: false });
+    });
+
+    it('lists the issues of a story arc under their series', async () => {
+        show();
+        await screen.findByText('Harbor Watch');
+
+        fireEvent.click(screen.getByRole('tab', { name: 'Story arcs' }));
+        fireEvent.click(await screen.findByText('The Long Fog'));
+
+        expect(await screen.findByText('#1')).toBeInTheDocument();
+        expect(mocks.getAllIssues).toHaveBeenCalledWith({ topicId: 't1' }, undefined);
+        fireEvent.click(screen.getByRole('button', { name: 'Show all series' }));
+        expect(await screen.findByText('Tin Orchard')).toBeInTheDocument();
+    });
+
+    it('lists the series of a publisher', async () => {
+        show('?tab=publishers');
+
+        fireEvent.click(await screen.findByText('Gull Press'));
+
+        await waitFor(() => expect(lastQuery()).toMatchObject({ publisher: 'Gull Press' }));
+        expect(await screen.findByRole('heading', { name: 'Gull Press' })).toBeInTheDocument();
+    });
+
+    it('reads the issue the server picks, and marks a series from its menu', async () => {
+        show();
+
+        fireEvent.contextMenu(await screen.findByText('Harbor Watch'));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark all as read' }));
+        expect(mocks.markSeries).toHaveBeenCalledWith('s1', true, undefined, undefined);
+
+        fireEvent.click(screen.getByRole('button', { name: 'Read Harbor Watch' }));
+        expect(await screen.findByText('Reading i8')).toBeInTheDocument();
+    });
+
+    it('offers only what would change something', async () => {
+        show();
+
+        fireEvent.contextMenu(await screen.findByText('Tin Orchard'));
+
+        expect(await screen.findByRole('menuitem', { name: 'Mark all as unread' })).toBeInTheDocument();
+        expect(screen.queryByRole('menuitem', { name: 'Mark all as read' })).toBeNull();
+    });
+});

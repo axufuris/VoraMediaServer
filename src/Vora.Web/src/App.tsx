@@ -28,6 +28,9 @@ import ProfileSelectionPage from './pages/Profile/ProfileSelectionPage';
 const ClientLibraryPage = lazyPage(() => import('./pages/Client/LibraryPage'));
 const BookPage = lazyPage(() => import('./pages/Client/Books/BookPage'));
 const BookHistoryPage = lazyPage(() => import('./pages/Client/Books/BookHistoryPage'));
+const ComicSeriesPage = lazyPage(() => import('./pages/Client/Comics/ComicSeriesPage'));
+const ComicIssuePage = lazyPage(() => import('./pages/Client/Comics/ComicIssuePage'));
+const ReadComicPage = lazyPage(() => import('./pages/Client/Comics/ReadComicPage'));
 const ReadBookPage = lazyPage(() => import('./pages/Client/Books/ReadBookPage'));
 const LibraryDashboard = lazyPage(() => import('./pages/Client/LibraryDashboard'));
 const ManageLibrary = lazyPage(() => import('./pages/Admin/Libraries/ManageLibrary'));
@@ -255,6 +258,10 @@ export default function App() {
                         <Route path="read/:id" element={<ReadBookPage />} />
                         <Route path="listening-history" element={<BookHistoryPage key="Audiobook" format="Audiobook" />} />
                         <Route path="reading-history" element={<BookHistoryPage key="EBook" format="EBook" />} />
+                        <Route path="comic-series/:id" element={<ComicSeriesPage />} />
+                        <Route path="comic/:id" element={<ComicIssuePage />} />
+                        <Route path="read-comic/:id" element={<ReadComicPage />} />
+                        <Route path="comic-history" element={<BookHistoryPage key="Comic" format="Comic" />} />
                         <Route path="collection/:id" element={<ClientCollectionDetailsPage />} />
                         <Route path="/actor/:id" element={<ClientActorDetailsPage />} />
                         <Route path="discovery" element={<ClientDiscoveryPage />} />
@@ -280,6 +287,10 @@ export default function App() {
                             <Route path="read/:id" element={<ReadBookPage />} />
                             <Route path="listening-history" element={<BookHistoryPage key="Audiobook" format="Audiobook" />} />
                             <Route path="reading-history" element={<BookHistoryPage key="EBook" format="EBook" />} />
+                            <Route path="comic-series/:id" element={<ComicSeriesPage />} />
+                            <Route path="comic/:id" element={<ComicIssuePage />} />
+                            <Route path="read-comic/:id" element={<ReadComicPage />} />
+                            <Route path="comic-history" element={<BookHistoryPage key="Comic" format="Comic" />} />
                             <Route path="collection/:id" element={<ClientCollectionDetailsPage />} />
                             <Route path="actor/:id" element={<ClientActorDetailsPage />} />
                             <Route path="playlists" element={<ClientPlaylistsPage />} />

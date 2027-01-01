@@ -17,6 +17,7 @@ interface ComicPageViewProps {
     onTurn: (side: TurnSide) => void;
     onTap: () => void;
     onMeasured: (page: number, size: PageSize) => void;
+    onFailed?: (page: number) => void;
 }
 
 interface Anchor {
@@ -31,7 +32,7 @@ interface Shown {
     view: PageSize;
 }
 
-export default function ComicPageView({ viewRef, view, pages, spread, measured, fit, rightToLeft, zoom, onZoom, onTurn, onTap, onMeasured }: ComicPageViewProps) {
+export default function ComicPageView({ viewRef, view, pages, spread, measured, fit, rightToLeft, zoom, onZoom, onTurn, onTap, onMeasured, onFailed }: ComicPageViewProps) {
     const anchorRef = useRef<Anchor | null>(null);
     const pinchRef = useRef<Anchor | null>(null);
     const shownRef = useRef<Shown | null>(null);
@@ -103,10 +104,11 @@ export default function ComicPageView({ viewRef, view, pages, spread, measured, 
                 const size = sizeOf(pages, page, measured);
                 return (
                     <ComicPageImage
-                        key={page}
+                        key={pages[page].address}
                         page={pages[page]}
                         size={{ width: height * size.width / size.height, height }}
                         onMeasured={found => onMeasured(page, found)}
+                        onFailed={onFailed}
                     />
                 );
             })}

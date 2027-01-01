@@ -1,7 +1,7 @@
 import { apiClient, sendWhileLeaving } from '../client';
 import type { BookReadAlong } from './readAlongService';
 import type { RemovedHistoryVM } from '../Media/historyService';
-import { serverVault } from '../../utils/serverVault';
+import { serverAddress } from '../../utils/serverAddress';
 
 export type BookFormat = 'Audiobook' | 'EBook' | 'Comic';
 export type BookStatus = 'NotStarted' | 'InProgress' | 'Finished';
@@ -199,12 +199,6 @@ export interface BookQuery {
 const PAGE_SIZE = 500;
 const FIRST_OPENING_MS = 90_000;
 
-const addressOf = (url: string, serverId?: string): string => {
-    const server = serverId ? serverVault.getServer(serverId) : serverVault.getActiveServer();
-    const base = server?.url || (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/api\/?$/, '') || '';
-    return `${base.replace(/\/+$/, '')}${url}`;
-};
-
 const mark = (action: string) => async (bookId: string, serverId?: string): Promise<ReadingState> =>
     (await apiClient.post<ReadingState>(`/books/${bookId}/${action}`, undefined, { serverId })).data;
 
@@ -234,7 +228,7 @@ export const bookService = {
 
     getStream: async (bookId: string, quality: BookStreamQuality | undefined, serverId?: string): Promise<BookStream> => {
         const { data } = await apiClient.get<BookStream>(`/books/${bookId}/stream-url`, { params: quality ? { quality } : {}, serverId });
-        return { ...data, url: addressOf(data.url, serverId) };
+        return { ...data, url: serverAddress(data.url, serverId) };
     },
 
     saveProgress: async (bookId: string, positionSeconds: number, playbackSpeed: number, serverId?: string): Promise<ReadingState> =>
@@ -245,7 +239,7 @@ export const bookService = {
 
     getEbookAddress: async (bookId: string, serverId?: string, audiobookId?: string): Promise<EbookAddress> => {
         const { data } = await apiClient.get<EbookAddress>(`/books/${bookId}/read-url`, { params: audiobookId ? { audiobookId } : {}, serverId, timeout: FIRST_OPENING_MS });
-        return { ...data, baseUrl: addressOf(data.baseUrl, serverId) };
+        return { ...data, baseUrl: serverAddress(data.baseUrl, serverId) };
     },
 
     getState: async (bookId: string, serverId?: string): Promise<ReadingState> =>

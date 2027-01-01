@@ -1,0 +1,246 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { comicService, type ComicIssueItem, type ComicSeriesItem, type ComicSeriesQuery, type ComicSeriesSort } from '../../../api/Comics/comicService';
+import type { MediaLibrary } from '../../../api/Media/libraryService';
+import BookLibraryMenu from '../../../components/Books/BookLibraryMenu';
+import BookToolbar from '../../../components/Books/BookToolbar';
+import { readLibraryView, type LibraryView } from '../../../components/Books/bookView';
+import HistoryButton from '../../../components/Books/HistoryButton';
+import UnreadableFiles from '../../../components/Books/UnreadableFiles';
+import LibraryHero from '../../../components/Client/LibraryHero';
+import Button from '../../../components/Client/Primitives/Button';
+import EmptyState from '../../../components/Client/Primitives/EmptyState';
+import MediaCard from '../../../components/Client/Primitives/MediaCard';
+import MediaGrid from '../../../components/Client/Primitives/MediaGrid';
+import Tabs from '../../../components/Client/Primitives/Tabs';
+import { ComicIssueGrid } from '../../../components/Comics/ComicIssues';
+import ComicSeriesGrid from '../../../components/Comics/ComicSeriesGrid';
+import { topicParams } from '../../../components/Comics/comicPaths';
+import { useComicChanges } from '../../../components/Comics/useComicChanges';
+import { useCardsInSteps } from '../../../hooks/useCardsInSteps';
+import { errorDetail } from '../../../utils/apiError';
+import { issueCount, seriesCount } from '../../../utils/comicLabels';
+import { LIBRARY_TYPE_LABELS } from '../../../utils/libraryTypes';
+import { StorageKeys } from '../../../utils/storageKeys';
+
+type ComicTab = 'series' | 'arcs' | 'characters' | 'publishers' | 'creators';
+
+const TABS: readonly { key: ComicTab; label: string }[] = [
+    { key: 'series', label: 'Series' },
+    { key: 'arcs', label: 'Story arcs' },
+    { key: 'characters', label: 'Characters' },
+    { key: 'publishers', label: 'Publishers' },
+    { key: 'creators', label: 'Creators' },
+];
+
+const SORTS: readonly { value: ComicSeriesSort; label: string }[] = [
+    { value: 'Title', label: 'Name' },
+    { value: 'StartYear', label: 'Start year' },
+    { value: 'RecentlyAdded', label: 'Date added' },
+    { value: 'RecentlyRead', label: 'Recently read' },
+];
+
+const LOAD_FAILED = "The server couldn't load this library";
+const SAMPLE_COVERS = 6;
+
+const startsDescending = (sort: ComicSeriesSort): boolean => sort === 'RecentlyAdded' || sort === 'RecentlyRead';
+
+interface Tile {
+    id: string;
+    title: string;
+    line: string;
+    imageUrl?: string | null;
+    narrowsTo: Record<string, string>;
+}
+
+type Shown =
+    | { kind: 'series'; series: ComicSeriesItem[] }
+    | { kind: 'issues'; issues: ComicIssueItem[] }
+    | { kind: 'tiles'; tiles: Tile[] };
+
+async function loadTiles(tab: ComicTab, libraryId: string, serverId?: string): Promise<Tile[]> {
+    if (tab === 'publishers') {
+        return (await comicService.getPublishers(libraryId, serverId))
+            .map(({ name, coverUrl, series }) => ({ id: name, title: name, line: seriesCount(series), imageUrl: coverUrl, narrowsTo: { publisher: name, name } }));
+    }
+    if (tab === 'creators') {
+        return (await comicService.getPeople(libraryId, serverId))
+            .map(({ id, name, roles, imageUrl }) => ({ id, title: name, line: roles.join(', '), imageUrl, narrowsTo: { person: id, name } }));
+    }
+    return (await comicService.getTopics(libraryId, tab === 'arcs' ? 'StoryArc' : 'Character', serverId))
+        .map(topic => ({ id: topic.id, title: topic.name, line: tab === 'arcs' ? issueCount(topic.issues) : seriesCount(topic.series), imageUrl: topic.imageUrl, narrowsTo: topicParams(topic) }));
+}
+
+export default function ComicLibraryPage({ library, serverId }: { library: MediaLibrary; serverId?: string }) {
+    const navigate = useNavigate();
+    const [params, setParams] = useSearchParams();
+    const tabKey = `vora_library_tab_${library.id}`;
+    const viewKey = `vora_library_filter_${library.id}`;
+    const arcId = params.get('arc') ?? undefined;
+    const topicId = params.get('topic') ?? undefined;
+    const personId = params.get('person') ?? undefined;
+    const publisher = params.get('publisher') ?? undefined;
+    const narrowed = [arcId, topicId, personId, publisher].some(value => value !== undefined);
+    const [lastTab, setLastTab] = useState(() => localStorage.getItem(tabKey));
+    const savedTab = TABS.find(tab => tab.key === (params.get('tab') ?? lastTab))?.key;
+    const tab: ComicTab = narrowed ? 'series' : savedTab ?? 'series';
+
+    const [view, setView] = useState<LibraryView<ComicSeriesSort>>(() => readLibraryView(localStorage.getItem(viewKey), SORTS));
+    const [search, setSearch] = useState('');
+    const wantedSearch = search.trim();
+    const [loaded, setLoaded] = useState<{ place: string; shown: Shown } | null>(null);
+    const [failure, setFailure] = useState<string | null>(null);
+    const [samples, setSamples] = useState<{ total: number; covers: string[] }>({ total: 0, covers: [] });
+    const [version, reload] = useComicChanges(library.id);
+
+    const query: ComicSeriesQuery = {
+        libraryId: library.id,
+        topicId,
+        personId,
+        publisher,
+        search: wantedSearch || undefined,
+        status: view.status === 'All' ? undefined : view.status,
+        sort: view.sort,
+        descending: view.descending,
+    };
+    const queryKey = JSON.stringify(query);
+    const place = [tab, arcId, topicId, personId, publisher].join('|');
+
+    useEffect(() => {
+        let current = true;
+        comicService.getSeriesList({ libraryId: library.id, sort: 'RecentlyAdded', descending: true, take: 24 }, serverId)
+            .then(page => {
+                if (!current) return;
+                setSamples({ total: page.total, covers: page.items.flatMap(series => (series.coverUrl ? [series.coverUrl] : [])).slice(0, SAMPLE_COVERS) });
+            })
+            .catch(error => console.error('Failed to load the library covers', error));
+        return () => { current = false; };
+    }, [library.id, serverId, version]);
+
+    useEffect(() => {
+        let current = true;
+        const load = async (): Promise<Shown> => {
+            if (arcId) return { kind: 'issues', issues: await comicService.getAllIssues({ topicId: arcId }, serverId) };
+            if (tab === 'series') return { kind: 'series', series: await comicService.getAllSeries(JSON.parse(queryKey) as ComicSeriesQuery, serverId) };
+            return { kind: 'tiles', tiles: await loadTiles(tab, library.id, serverId) };
+        };
+        const timer = window.setTimeout(() => {
+            load()
+                .then(shown => {
+                    if (!current) return;
+                    setLoaded({ place, shown });
+                    setFailure(null);
+                })
+                .catch(error => { if (current) setFailure(errorDetail(error, LOAD_FAILED)); });
+        }, wantedSearch ? 250 : 0);
+        return () => {
+            current = false;
+            window.clearTimeout(timer);
+        };
+    }, [arcId, library.id, place, queryKey, serverId, tab, version, wantedSearch]);
+
+    const chooseTab = (next: ComicTab) => {
+        localStorage.setItem(tabKey, next);
+        setLastTab(next);
+        setSearch('');
+        setParams(next === 'series' ? {} : { tab: next }, { replace: !narrowed });
+    };
+    const chooseView = (next: LibraryView<ComicSeriesSort>) => {
+        setView(next);
+        localStorage.setItem(viewKey, JSON.stringify(next));
+    };
+    const narrowTo = (by: Record<string, string>) => {
+        setSearch('');
+        setParams(by);
+    };
+
+    const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
+    const shown = loaded?.place === place ? loaded.shown : null;
+    const filtered = narrowed || view.status !== 'All' || wantedSearch !== '';
+
+    return (
+        <div className="min-h-full pb-20">
+            <LibraryHero
+                library={{ name: library.name, type: LIBRARY_TYPE_LABELS.Comic }}
+                totalItems={samples.total}
+                totalCollections={0}
+                samplePosters={samples.covers}
+                itemName="series"
+                itemsName="series"
+                actions={isAdmin && <BookLibraryMenu library={library} serverId={serverId} />}
+            />
+
+            <div className="px-8 pt-2 max-md:px-4">
+                <Tabs<ComicTab>
+                    tabs={[...TABS]}
+                    active={tab}
+                    onChange={chooseTab}
+                    actions={<HistoryButton label="Reading history" onClick={() => { void navigate(`${serverId ? `/server/${serverId}` : ''}/comic-history`); }} />}
+                />
+            </div>
+
+            <div className="px-8 pt-6 max-md:px-4">
+                {isAdmin && <UnreadableFiles libraryId={library.id} serverId={serverId} version={version} />}
+                {narrowed && (
+                    <div className="mb-4 flex flex-wrap items-center gap-3">
+                        <h2 className="m-0 text-2xl font-semibold" style={{ color: 'var(--vora-text-primary)' }}>{params.get('name') ?? 'Series'}</h2>
+                        <Button type="button" size="xs" onClick={() => chooseTab('series')}>Show all series</Button>
+                    </div>
+                )}
+                {failure ? (
+                    <EmptyState title="Couldn't load this library" description={failure} action={<Button type="button" onClick={reload}>Try again</Button>} />
+                ) : !shown ? (
+                    <MediaGrid size="sm">
+                        {Array.from({ length: 18 }, (_, index) => <div key={index} className="vora-skeleton aspect-[2/3]" aria-hidden="true" />)}
+                    </MediaGrid>
+                ) : shown.kind === 'tiles' ? (
+                    <TileGrid key={tab} tab={tab} tiles={shown.tiles} onPick={narrowTo} />
+                ) : shown.kind === 'issues' ? (
+                    shown.issues.length > 0
+                        ? <ComicIssueGrid issues={shown.issues} serverId={serverId} onChanged={reload} namesSeries />
+                        : <EmptyState title="No issues in this story arc" />
+                ) : (
+                    <>
+                        {(shown.series.length > 0 || filtered) && (
+                            <BookToolbar sorts={SORTS} startsDescending={startsDescending} noun="series" nouns="series" view={view} onChange={chooseView} search={search} onSearch={setSearch} count={shown.series.length} />
+                        )}
+                        {shown.series.length > 0 ? (
+                            <ComicSeriesGrid series={shown.series} serverId={serverId} onChanged={reload} />
+                        ) : filtered ? (
+                            <EmptyState title="No series match" description="Try another search or filter." />
+                        ) : (
+                            <EmptyState
+                                title="This library is empty"
+                                description={isAdmin ? 'Run a scan from the menu to import comics from the configured folders.' : 'Ask your server admin to scan in some comics.'}
+                            />
+                        )}
+                    </>
+                )}
+            </div>
+        </div>
+    );
+}
+
+function TileGrid({ tab, tiles, onPick }: { tab: ComicTab; tiles: Tile[]; onPick: (by: Record<string, string>) => void }) {
+    const drawn = useCardsInSteps(tiles.length, 80);
+    if (tiles.length === 0) {
+        const name = TABS.find(each => each.key === tab)?.label.toLowerCase();
+        return <EmptyState title={`No ${name} yet`} description="They are read from the comics' files and from the metadata plugins." />;
+    }
+    return (
+        <MediaGrid size="sm">
+            {tiles.slice(0, drawn).map(tile => (
+                <MediaCard
+                    key={tile.id}
+                    title={tile.title}
+                    captionLines={[tile.line]}
+                    imageUrl={tile.imageUrl}
+                    shape={tab === 'creators' ? 'circle' : 'poster'}
+                    fill
+                    navId={tile.id}
+                    onClick={() => onPick(tile.narrowsTo)}
+                />
+            ))}
+        </MediaGrid>
+    );
+}

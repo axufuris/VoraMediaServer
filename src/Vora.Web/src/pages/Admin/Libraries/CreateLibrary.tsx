@@ -25,6 +25,8 @@ import Checkbox from '../../../components/Admin/Primitives/Checkbox';
 import CheckboxRow from '../../../components/Admin/Primitives/CheckboxRow';
 import { CARD_COLUMNS } from '../../../components/Admin/Primitives/wideLayout';
 
+const BOOK_TYPES = [6, 7, 8];
+
 const MEDIA_TYPE_OPTIONS: IconSelectOption<number>[] = [
     { value: 1, label: 'Movies', icon: renderNavIcon('Movie', 'w-5 h-5') },
     { value: 2, label: 'TV Shows', icon: renderNavIcon('TvShow', 'w-5 h-5') },
@@ -32,6 +34,7 @@ const MEDIA_TYPE_OPTIONS: IconSelectOption<number>[] = [
     { value: 4, label: 'Home Video', icon: renderNavIcon('HomeVideo', 'w-5 h-5') },
     { value: 6, label: 'E-books', icon: renderNavIcon('EBook', 'w-5 h-5') },
     { value: 7, label: 'Audiobooks', icon: renderNavIcon('Audiobook', 'w-5 h-5') },
+    { value: 8, label: 'Comics', icon: renderNavIcon('Comic', 'w-5 h-5') },
 ];
 
 function SectionHeading({ info, infoLabel = '', children }: { info?: string, infoLabel?: string, children: React.ReactNode }) {
@@ -137,13 +140,13 @@ export default function CreateLibrary() {
             updates.thirdPartyRating1ProviderId = 'omdb_imdb';
             updates.thirdPartyRating2ProviderId = 'mdblist_rotten_tomatoes';
             updates.artworkProviderId = 'tvdb_artwork';
-        } else if (newType === 3 || newType === 4 || newType === 6 || newType === 7) {
+        } else if (newType === 3 || newType === 4 || BOOK_TYPES.includes(newType)) {
             updates.metadataProviderId = 'local_metadata';
             updates.thirdPartyRating1ProviderId = '';
             updates.thirdPartyRating2ProviderId = '';
             updates.artworkProviderId = '';
         }
-        if (newType !== 6 && newType !== 7) updates.defaultAgeRating = null;
+        if (!BOOK_TYPES.includes(newType)) updates.defaultAgeRating = null;
 
         setLibrary(prev => ({ ...prev, ...updates }));
     };
@@ -193,7 +196,7 @@ export default function CreateLibrary() {
     const availableArtworkProviders = artworkProviders;
 
     const isTvShow = library.type === 2;
-    const isBooks = library.type === 6 || library.type === 7;
+    const isBooks = BOOK_TYPES.includes(library.type);
     const showVideoOptions = library.type === 1 || library.type === 2;
     const showVideoPreviewThumbnails = library.type === 1 || library.type === 2 || library.type === 4;
     const backUrl = serverId ? `/admin/server/${serverId}/libraries` : '/admin/libraries';
