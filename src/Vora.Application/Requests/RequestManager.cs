@@ -359,6 +359,11 @@ public class RequestManager : IRequestManager
     private static ReadingRequest ReadingRequestFor(MediaRequest request)
     {
         var details = ReadingRequestDetails.Read(request.DetailsJson);
+        if (!RequestTypes.IsBook(request.Type))
+        {
+            var (runId, number) = ComicIssueRequest.Read(request.ExternalId);
+            return new ReadingRequest { Id = runId, IssueNumbers = number == null ? [] : [number] };
+        }
         return new ReadingRequest { Id = request.ExternalId, Formats = details.FormatsFor(request.Type), OnlyTheseFormats = details.OnlyAskedFormats };
     }
 

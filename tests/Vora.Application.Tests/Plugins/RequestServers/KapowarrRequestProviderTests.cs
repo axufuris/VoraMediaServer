@@ -36,10 +36,10 @@ public sealed class KapowarrRequestProviderTests
     private void Has(string volume) => _host.Answer("GET /base/api/volumes?query=cv:4321", Ok("""[{"id":7,"comicvine_id":4321,"title":"Captain Sample"}]""")).Answer("GET /base/api/volumes/7", Ok(volume));
 
     private Task<IReadOnlyList<RequestPartResult>> Request(string settings = Settings, params string[] issues) =>
-        _provider.RequestAsync(Server, new ReadingRequest { Id = "4050-4321", IssueIds = issues }, settings, Token);
+        _provider.RequestAsync(Server, new ReadingRequest { Id = "4050-4321", IssueNumbers = issues }, settings, Token);
 
     private async Task<IReadOnlyList<RequestPartState>> State(params string[] issues) =>
-        (await _provider.GetStateAsync(Server, new ReadingRequest { Id = "4321", IssueIds = issues }, Token)).Value!;
+        (await _provider.GetStateAsync(Server, new ReadingRequest { Id = "4321", IssueNumbers = issues }, Token)).Value!;
 
     [Fact]
     public async Task The_key_goes_in_the_query_and_never_in_the_path()
@@ -117,9 +117,9 @@ public sealed class KapowarrRequestProviderTests
     {
         _host.Answer("POST /base/api/volumes", Ok(Volume(true, false, Issue(1, false), Issue(2, false), Issue(3, false))), HttpStatusCode.Created);
 
-        var parts = await Request(Settings, "4000-1002", "9999");
+        var parts = await Request(Settings, "#002", "99");
 
-        parts.Select(part => (part.IssueId, part.Problem)).Should().Equal(("4000-1002", RequestProblem.None), ("9999", RequestProblem.NotFound));
+        parts.Select(part => (part.IssueNumber, part.Problem)).Should().Equal(("#002", RequestProblem.None), ("99", RequestProblem.NotFound));
         var changes = _host.Changes.ToList();
         changes[0].Json.GetProperty("monitoring_scheme").GetString().Should().Be("none");
         changes[0].Json.GetProperty("auto_search").GetBoolean().Should().BeFalse();
@@ -129,11 +129,21 @@ public sealed class KapowarrRequestProviderTests
     }
 
     [Fact]
+    public async Task A_run_it_has_lists_its_issues_and_one_it_lacks_is_not_found()
+    {
+        (await _provider.GetIssuesAsync(Server, "4321", Token)).Problem.Should().Be(RequestProblem.NotFound);
+
+        Has(Volume(true, true, Issue(1, hasFile: true), Issue(2), Issue(3, false)));
+        (await _provider.GetIssuesAsync(Server, "4321", Token)).Value?.Select(issue => (issue.Number, issue.IsOnServer, issue.IsWanted))
+            .Should().Equal(("1", true, true), ("2", false, true), ("3", false, false));
+    }
+
+    [Fact]
     public async Task Chosen_issues_of_a_paused_series_do_not_wake_the_rest()
     {
         Has(Volume(false, true, Issue(1), Issue(2)));
 
-        await Request(Settings, "1002");
+        await Request(Settings, "2");
 
         _host.Changes.First().Address.AbsolutePath.Should().Be("/base/api/volumes/7");
         _host.Changes.First().Body.Should().Be("""{"monitored":true,"monitor_new_issues":false,"monitoring_scheme":"none"}""");
@@ -220,7 +230,7 @@ public sealed class KapowarrRequestProviderTests
         Has(Volume(true, false, Issue(1, hasFile: true), Issue(2), Issue(3), Issue(4, false)));
         _host.Answer("activity/queue", Ok("""[{"id":1,"volume_id":7,"issue_id":3,"status":"downloading","progress":5000000,"size":-1}]"""));
 
-        var states = await State("1001", "1002", "1003", "1004", "9999");
+        var states = await State("1", "2", "3", "4", "99");
 
         states.Select(state => state.Stage).Should().Equal(RequestStage.Available, RequestStage.Searching, RequestStage.Downloading, RequestStage.NotRequested, RequestStage.NotRequested);
         states[2].Percent.Should().BeNull();

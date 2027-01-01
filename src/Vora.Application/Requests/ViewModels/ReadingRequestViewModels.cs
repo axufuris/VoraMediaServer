@@ -19,13 +19,15 @@ public sealed class RequestableTitleVM
     public string? Publisher { get; init; }
     public string? Description { get; init; }
     public int? IssueCount { get; init; }
+    public string? IssueNumber { get; init; }
+    public DateOnly? ReleaseDate { get; init; }
     public bool HasBothFormats { get; init; }
 
     [RemoteImage]
     public string? CoverUrl { get; init; }
 
     public Guid? MediaItemId { get; init; }
-    public RequestStatus? RequestStatus { get; init; }
+    public RequestStatus? RequestStatus { get; set; }
 }
 
 public sealed class RequestableMatchVM
