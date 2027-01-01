@@ -264,3 +264,14 @@ public class ComicMatchVM
     [RemoteImage]
     public string? CoverUrl { get; set; }
 }
+
+public class MisnamedComicFileVM
+{
+    public Guid IssueId { get; set; }
+    public Guid SeriesId { get; set; }
+    public string FilePath { get; set; } = string.Empty;
+    public string FiledAs { get; set; } = string.Empty;
+    public int? VolumeNumber { get; set; }
+    public int? VolumeYear { get; set; }
+    public bool SharesItsNumber { get; set; }
+}

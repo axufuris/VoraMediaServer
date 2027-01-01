@@ -6,6 +6,7 @@ using Vora.Application.Books.Details;
 using Vora.Application.Comics;
 using Vora.Application.Comics.Details;
 using Vora.Application.Comics.Panels;
+using Vora.Application.Comics.Scanning;
 using Vora.Application.Comics.ViewModels;
 using Vora.Application.Media;
 using Vora.Application.Tasks;
@@ -65,6 +66,7 @@ public static class ComicEndpoints
         MapPageEdit(group.MapPut("/issues/{issueId:guid}/versions/{versionId:guid}/pages/{index:int}/panels", SavePanelsAsync), "SaveComicPagePanels");
         MapPageEdit(group.MapPut("/issues/{issueId:guid}/versions/{versionId:guid}/pages/{index:int}/credits", SaveCreditsAsync), "SaveComicCreditsPage");
 
+        group.MapGet("/misnamed-files", ListMisnamedFilesAsync).RequireAuthorization("AdminOnly").WithName("ListMisnamedComicFiles").Produces<List<MisnamedComicFileVM>>(StatusCodes.Status200OK);
         group.MapGet("/topics", ListTopicsAsync).WithName("ListComicTopics").Produces<List<ComicTopicVM>>(StatusCodes.Status200OK);
         group.MapGet("/people", ListPeopleAsync).WithName("ListComicPeople").Produces<List<ComicPersonVM>>(StatusCodes.Status200OK);
         group.MapGet("/publishers", ListPublishersAsync).WithName("ListComicPublishers").Produces<List<ComicPublisherVM>>(StatusCodes.Status200OK);
@@ -218,6 +220,8 @@ public static class ComicEndpoints
             ComicPageEditOutcome.BadPanels => Results.Problem($"A page can have up to {ComicPageEditor.MostPanels} panels, and each must lie on the page.", statusCode: StatusCodes.Status400BadRequest, title: "These panels can't be saved"),
             _ => Results.NotFound()
         };
+
+    private static async Task<IResult> ListMisnamedFilesAsync([FromQuery] Guid libraryId, ComicMisnamedFiles files, CancellationToken ct) => Results.Ok(await files.ListAsync(libraryId, ct));
 
     private static async Task<IResult> ListTopicsAsync([FromQuery] ComicTopicKind? kind, [FromQuery] Guid? libraryId, ClaimsPrincipal user, IComicRepository comics, CancellationToken ct) =>
         Results.Ok(await comics.ListTopicsAsync(kind ?? ComicTopicKind.StoryArc, libraryId, user.GetMediaAccessFilter(), ct));

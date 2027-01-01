@@ -22,6 +22,8 @@ public interface IComicScanRepository
 {
     Task<List<KnownBookFile>> GetKnownFilesAsync(Guid libraryId);
     Task<List<ComicTwin>> GetTwinsAsync(ComicScanRecord record, CancellationToken cancellationToken = default);
+    Task<List<FiledComic>> GetFiledComicsAsync(Guid libraryId, CancellationToken cancellationToken = default);
+    Task<List<Guid>> GetLibrariesReadBeforeAsync(DateTime moment, CancellationToken cancellationToken = default);
     Task<SavedComic> SaveAsync(ComicScanRecord record, CancellationToken cancellationToken = default);
     Task RefreshSeriesAsync(Guid seriesId, CancellationToken cancellationToken = default);
 }

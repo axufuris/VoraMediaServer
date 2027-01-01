@@ -36,7 +36,8 @@ public sealed class ComicScanManager(
     ILogger<ComicScanManager> logger) : IComicScanManager
 {
     private const int FilesReadAtOnce = 4;
-    private static readonly DateTime FilesAreReadThisWaySince = new(2027, 1, 1, 18, 0, 0, DateTimeKind.Utc);
+    private const int FilesReadAgainAtOnce = 2;
+    public static readonly DateTime FilesAreReadThisWaySince = new(2027, 1, 1, 18, 0, 0, DateTimeKind.Utc);
     private static readonly TimeSpan SameMoment = TimeSpan.FromSeconds(1);
 
     private sealed record ScanTarget(string Name, List<string> Folders, List<string> Exclude);
@@ -97,6 +98,7 @@ public sealed class ComicScanManager(
 
         var volumes = due.Count == 0 ? ComicVolumesOnDisk.None : VolumesOnDisk(target, files.Select(file => file.Path).Concat(known.Keys));
 
+        var atOnce = due.Exists(file => !known.ContainsKey(file.Path)) ? FilesReadAtOnce : FilesReadAgainAtOnce;
         int added = 0, updated = 0, failed = 0, done = 0;
         var changed = new ConcurrentBag<Guid>();
         var series = new ConcurrentDictionary<Guid, bool>();
@@ -104,7 +106,7 @@ public sealed class ComicScanManager(
 
         try
         {
-            await Parallel.ForEachAsync(due, new ParallelOptions { MaxDegreeOfParallelism = FilesReadAtOnce, CancellationToken = cancellationToken }, async (file, ct) =>
+            await Parallel.ForEachAsync(due, new ParallelOptions { MaxDegreeOfParallelism = atOnce, CancellationToken = cancellationToken }, async (file, ct) =>
             {
                 progress.Report($"Reading {Path.GetFileName(file.Path)}… ({Volatile.Read(ref done) + 1}/{due.Count})");
                 try
