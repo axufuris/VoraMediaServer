@@ -304,5 +304,6 @@ public sealed class ChaptarrRequestProviderTests
 
         releases.Select(release => (release.Id, release.TitleId, release.Format)).Should().Equal(("hc:77_ebook", "hc:77", BookFormat.EBook), ("hc:77_audiobook", "hc:77", BookFormat.Audiobook));
         releases[0].Should().BeEquivalentTo(new { Title = "The Paper Lighthouse", SubTitle = "Ada Example", Date = new DateOnly(2024, 3, 5), IsOnServer = false });
+        releases[0].SeriesNames.Should().Equal("Harbour Tales", "Lamps");
     }
 }

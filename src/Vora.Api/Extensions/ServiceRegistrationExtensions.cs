@@ -519,6 +519,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IActorRepository, ActorRepository>();
         services.AddScoped<IAdminNotificationRepository, AdminNotificationRepository>();
         services.AddScoped<ICalendarRepository, CalendarRepository>();
+        services.AddScoped<ICalendarFollowsRepository, CalendarFollowsRepository>();
         services.AddScoped<ICollectionRepository, CollectionRepository>();
         services.AddScoped<ICollectionThemeRepository, CollectionThemeRepository>();
         services.AddScoped<ITitleKeywordRepository, TitleKeywordRepository>();
@@ -623,6 +624,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IJwtSecurityStampValidator, JwtSecurityStampValidator>();
         services.AddScoped<IBestPathDecisionManager, BestPathDecisionManager>();
         services.AddScoped<ICalendarManager, CalendarManager>();
+        services.AddScoped<ICalendarFollows, CalendarFollows>();
         services.AddScoped<ICollectionManager, CollectionManager>();
         services.AddScoped<ICollectionDescriptionService, CollectionDescriptionService>();
         services.AddScoped<ITitleKeywordService, TitleKeywordService>();
