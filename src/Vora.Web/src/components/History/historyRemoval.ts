@@ -8,12 +8,13 @@ export interface HistoryEntry {
     ids: string[];
 }
 
-export type HistoryKind = 'watch' | 'music' | 'books';
+export type HistoryKind = 'watch' | 'music' | 'books' | 'comics';
 
 const EFFECT: Record<HistoryKind, string> = {
     watch: 'Most Watched and Popular. Watched marks, resume points and Continue Watching stay as they are.',
     music: 'Recently Played, top songs and Popular. Likes, ratings and playlists stay as they are.',
     books: 'your listening history. Your place in the book, its finished mark and its bookmarks stay as they are.',
+    comics: 'your reading history. Your place in the comic and its finished mark stay as they are.',
 };
 
 export function confirmationText(entry: HistoryEntry, kind: HistoryKind): string {

@@ -11,6 +11,7 @@ import RecommendationRow from '../../components/Media/RecommendationRow';
 import { useDialog } from '../../dialogs';
 import EmptyState from '../../components/Client/Primitives/EmptyState';
 import BookLibraryPage from './Books/BookLibraryPage';
+import ComicLibraryPage from './Comics/ComicLibraryPage';
 import LibraryHero from '../../components/Client/LibraryHero';
 import Tabs from '../../components/Client/Primitives/Tabs';
 import MediaCard from '../../components/Client/Primitives/MediaCard';
@@ -382,6 +383,7 @@ export default function LibraryPage() {
     }, [id, serverId, key]);
 
     if (opened?.key !== key) return <LibrarySkeleton />;
+    if (opened.library?.type === 'Comic') return <ComicLibraryPage key={key} library={opened.library} serverId={serverId} />;
     if (opened.library && libraryHoldsBooks(opened.library.type)) return <BookLibraryPage key={key} library={opened.library} serverId={serverId} />;
     return <TitleLibraryPage />;
 }

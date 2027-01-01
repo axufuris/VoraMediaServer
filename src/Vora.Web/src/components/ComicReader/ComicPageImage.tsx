@@ -7,11 +7,12 @@ interface ComicPageImageProps {
     size: PageSize;
     wanted?: boolean;
     onMeasured: (size: PageSize) => void;
+    onFailed?: (page: number) => void;
 }
 
 type Loading = 'waiting' | 'shown' | 'failed';
 
-export default function ComicPageImage({ page, size, wanted = true, onMeasured }: ComicPageImageProps) {
+export default function ComicPageImage({ page, size, wanted = true, onMeasured, onFailed }: ComicPageImageProps) {
     const [loading, setLoading] = useState<Loading>('waiting');
     const [attempt, setAttempt] = useState(0);
     const number = page.index + 1;
@@ -41,7 +42,10 @@ export default function ComicPageImage({ page, size, wanted = true, onMeasured }
                         if (!isKnown(page) && naturalWidth > 0) onMeasured({ width: naturalWidth, height: naturalHeight });
                         setLoading('shown');
                     }}
-                    onError={() => setLoading('failed')}
+                    onError={() => {
+                        setLoading('failed');
+                        onFailed?.(page.index);
+                    }}
                     className="relative block h-full w-full select-none"
                 />
             )}

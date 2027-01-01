@@ -1,0 +1,181 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type ComicReader from '../../../components/ComicReader/ComicReader';
+import { madeUpIssue, madeUpIssueDetails, madeUpSeriesDetails, madeUpState } from '../../../components/Comics/madeUpComics';
+import ReadComicPage from './ReadComicPage';
+
+type ReaderProps = Parameters<typeof ComicReader>[0];
+
+const mocks = vi.hoisted(() => ({
+    getIssue: vi.fn(), getPages: vi.fn(), getSeries: vi.fn(), getState: vi.fn(), savePlace: vi.fn(), savePlaceWhileLeaving: vi.fn(), markSeries: vi.fn(),
+    dialog: { confirm: vi.fn(), alert: vi.fn() },
+    reader: { current: null as unknown as ReaderProps },
+}));
+
+vi.mock('../../../api/Comics/comicService', () => ({ comicService: mocks }));
+vi.mock('../../../dialogs', () => ({ useDialog: () => mocks.dialog }));
+vi.mock('../../../components/ComicReader/ComicReader', () => ({
+    default: (props: ReaderProps) => {
+        mocks.reader.current = props;
+        return <p>{props.title} from page {(props.startPage ?? 0) + 1}, {props.pages[0].address}</p>;
+    },
+}));
+
+const pagesOf = (name: string, startPage = 0) => ({
+    issueId: 'i1', versionId: 'v1', direction: 'LeftToRight', startPage, expiresAt: '',
+    pages: [0, 1, 2].map(index => ({ index, width: 800, height: 1200, isDoublePage: false, smallUrl: `/${name}/${index}s`, mediumUrl: `/${name}/${index}m`, largeUrl: `/${name}/${index}` })),
+});
+
+const show = (id = 'i1') => render(
+    <MemoryRouter initialEntries={[`/read-comic/${id}`]}>
+        <Routes>
+            <Route path="/read-comic/:id" element={<ReadComicPage />} />
+            <Route path="/comic/:id" element={<p>The issue page</p>} />
+        </Routes>
+    </MemoryRouter>,
+);
+
+const setHidden = (hidden: boolean) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: hidden });
+    document.dispatchEvent(new Event('visibilitychange'));
+};
+const later = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
+beforeEach(() => {
+    vi.resetAllMocks();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+    mocks.getIssue.mockImplementation((id: string) => Promise.resolve(madeUpIssueDetails(Number(id.slice(1)))));
+    mocks.getPages.mockResolvedValue(pagesOf('one'));
+    mocks.getSeries.mockResolvedValue(madeUpSeriesDetails());
+    mocks.getState.mockResolvedValue(madeUpState());
+    mocks.savePlace.mockResolvedValue(madeUpState({ pageIndex: 1 }));
+    mocks.markSeries.mockResolvedValue(undefined);
+});
+
+afterEach(() => { vi.useRealTimers(); });
+
+describe('saving the page', () => {
+    it('opens where the server says and saves at most every five seconds', async () => {
+        mocks.getPages.mockResolvedValue(pagesOf('one', 1));
+        show();
+        expect(await screen.findByText('Harbor Watch #1 from page 2, /one/0')).toBeInTheDocument();
+
+        act(() => mocks.reader.current.onProgress(1, 0.6));
+        await later(10);
+        act(() => mocks.reader.current.onProgress(2, 0.9));
+        act(() => mocks.reader.current.onProgress(1, 0.6));
+        act(() => mocks.reader.current.onProgress(2, 0.9));
+        await later(1000);
+        expect(mocks.savePlace.mock.calls.map(call => call[1].pageIndex)).toEqual([1]);
+
+        await later(4500);
+        expect(mocks.savePlace.mock.calls.map(call => call[1].pageIndex)).toEqual([1, 2]);
+    });
+
+    it('saves the last page when the reader closes', async () => {
+        const { unmount } = show();
+        await screen.findByText(/from page 1/);
+        act(() => mocks.reader.current.onProgress(1, 0.6));
+        await later(10);
+        act(() => mocks.reader.current.onProgress(2, 1));
+
+        unmount();
+
+        expect(mocks.savePlace).toHaveBeenLastCalledWith('i1', { pageIndex: 2 }, undefined);
+    });
+
+    it('sends the page while the browser page is being left', async () => {
+        show();
+        await screen.findByText(/from page 1/);
+        act(() => mocks.reader.current.onProgress(1, 0.6));
+
+        act(() => setHidden(true));
+
+        expect(mocks.savePlaceWhileLeaving).toHaveBeenCalledWith('i1', { pageIndex: 1 }, undefined);
+    });
+
+    it('tries again with the age of the page when a save fails', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        mocks.savePlace.mockRejectedValueOnce(new Error('offline'));
+        show();
+        await screen.findByText(/from page 1/);
+        act(() => mocks.reader.current.onProgress(1, 0.6));
+
+        await later(15_100);
+
+        expect(mocks.savePlace).toHaveBeenCalledTimes(2);
+        expect(mocks.savePlace.mock.calls[1][1]).toEqual({ pageIndex: 1, secondsAgo: 15 });
+    });
+
+    it('offers the page another device got to', async () => {
+        mocks.dialog.confirm.mockResolvedValue(true);
+        mocks.getState.mockResolvedValue(madeUpState({ pageIndex: 2, deviceName: 'Living room', lastReadAt: '2026-12-31T10:00:00Z' }));
+        show();
+        await screen.findByText(/from page 1/);
+
+        act(() => setHidden(true));
+        await act(async () => setHidden(false));
+
+        await waitFor(() => expect(mocks.dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'You were on page 3 on Living room.' })));
+        expect(await screen.findByText(/from page 3/)).toBeInTheDocument();
+    });
+});
+
+describe('opening', () => {
+    it('says why a comic cannot be opened', async () => {
+        mocks.getPages.mockRejectedValue({ isAxiosError: true, response: { status: 409, data: { detail: 'The file is damaged.' } } });
+        show();
+
+        expect(await screen.findByText(/The file is damaged\./)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Go to issue' }));
+        expect(screen.getByText('The issue page')).toBeInTheDocument();
+    });
+
+    it('asks for new addresses once for each page that fails', async () => {
+        show();
+        await screen.findByText(/one/);
+        mocks.getPages.mockResolvedValue(pagesOf('two'));
+
+        await act(async () => mocks.reader.current.onPageFailed?.(1));
+        expect(screen.getByText(/\/two\/0/)).toBeInTheDocument();
+        await act(async () => mocks.reader.current.onPageFailed?.(1));
+
+        expect(mocks.getPages.mock.calls).toEqual([['i1', undefined, undefined], ['i1', 'v1', undefined]]);
+    });
+
+    it('goes on to the next issue', async () => {
+        mocks.getIssue.mockImplementation((id: string) => Promise.resolve(madeUpIssueDetails(Number(id.slice(1)), id === 'i1' ? { next: madeUpIssue(2) } : {})));
+        show();
+        await screen.findByText(/Harbor Watch #1/);
+
+        act(() => mocks.reader.current.next?.onRead());
+
+        expect(await screen.findByText(/Harbor Watch #2/)).toBeInTheDocument();
+        expect(mocks.reader.current.next).toBeUndefined();
+    });
+});
+
+describe('starting far into a series', () => {
+    beforeEach(() => {
+        mocks.getIssue.mockResolvedValue(madeUpIssueDetails(120, { previous: madeUpIssue(119) }));
+    });
+
+    it('offers to mark the earlier issues as read', async () => {
+        mocks.dialog.confirm.mockResolvedValue(true);
+        show('i120');
+
+        expect(await screen.findByText(/Harbor Watch #120/)).toBeInTheDocument();
+        expect(mocks.dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Mark issues 1–119 as read?' }));
+        expect(mocks.markSeries).toHaveBeenCalledWith('s1', true, 'i119', undefined);
+    });
+
+    it('does not ask once the series was started', async () => {
+        mocks.getSeries.mockResolvedValue(madeUpSeriesDetails({ upNext: { kind: 'Next', issue: madeUpIssue(4) } }));
+        show('i120');
+
+        await waitFor(() => expect(screen.getByText(/Harbor Watch #120/)).toBeInTheDocument());
+        expect(mocks.dialog.confirm).not.toHaveBeenCalled();
+    });
+});

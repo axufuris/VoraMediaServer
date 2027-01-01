@@ -6,7 +6,7 @@ import { useFocusReturn, useFocusTrap } from '../../hooks/useModalFocus';
 import CloseButton from '../Client/Primitives/CloseButton';
 import IconButton from '../Client/Primitives/IconButton';
 import { useFullscreen } from '../Player/Controls/useFullscreen';
-import ComicEnding from './ComicEnding';
+import ComicEnding, { type NextComic } from './ComicEnding';
 import ComicPageStrip from './ComicPageStrip';
 import ComicPageView from './ComicPageView';
 import { FullScreenIcon, HelpIcon, LeftIcon, PagesIcon, RightIcon } from './ComicReaderIcons';
@@ -28,14 +28,15 @@ interface ComicReaderProps {
     rightToLeft?: boolean;
     onProgress: (page: number, progress: number) => void;
     onClose: () => void;
-    onNext?: () => void;
+    onPageFailed?: (page: number) => void;
+    next?: NextComic;
 }
 
 const SCREEN_STEP = 0.85;
 const ARROW_STEP_PX = 100;
 const NO_PAGES: string[] = [];
 
-export default function ComicReader({ title, pages, startPage = 0, rightToLeft: startsRightToLeft = false, onProgress, onClose, onNext }: ComicReaderProps) {
+export default function ComicReader({ title, pages, startPage = 0, rightToLeft: startsRightToLeft = false, onProgress, onClose, onPageFailed, next }: ComicReaderProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<HTMLDivElement>(null);
     const view = useViewSize(viewRef);
@@ -66,7 +67,7 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
     usePagesAhead(scrolls || pages.length === 0 ? NO_PAGES : addressesAround(pages, spread));
 
     const reportProgress = useLatestCallback(onProgress);
-    const shownPage = pages[spread[0]]?.index;
+    const shownPage = pages[pagesRead === pages.length ? pages.length - 1 : spread[spread.length - 1]]?.index;
     useEffect(() => {
         if (shownPage !== undefined && pagesRead !== null) reportProgress(shownPage, pagesRead / pages.length);
     }, [shownPage, pagesRead, pages.length, reportProgress]);
@@ -87,8 +88,8 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
         if (pages.length === 0) return;
         if (scrolls) return goTo(Math.min(pages.length - 1, Math.max(0, page + by)));
         if (ended) return by < 0 ? setEnded(false) : undefined;
-        const next = spreads[at + by];
-        if (next) goTo(next[0]);
+        const target = spreads[at + by];
+        if (target) goTo(target[0]);
         else if (by > 0) {
             setZoom(1);
             setEnded(true);
@@ -162,7 +163,7 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
 
     const numbers = spread.map(each => (pages[each]?.index ?? 0) + 1).join('–');
     const where = pages.length === 0 ? '' : ended ? 'The end' : `Page ${numbers} of ${pages.length}`;
-    const ending = <ComicEnding title={title} onBack={scrolls ? undefined : () => setEnded(false)} onNext={onNext} onClose={onClose} />;
+    const ending = <ComicEnding title={title} onBack={scrolls ? undefined : () => setEnded(false)} next={next} onClose={onClose} />;
     const atStart = page === 0 || at === 0;
     const bar = `absolute inset-x-0 z-10 flex items-center gap-2 border-[var(--vora-border-subtle)] bg-[var(--vora-bg-raised)] px-4 text-[var(--vora-text-primary)] transition-opacity duration-200 motion-reduce:transition-none max-md:px-2 ${barsShown ? '' : 'pointer-events-none opacity-0'}`;
 
@@ -179,12 +180,12 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
             <div ref={viewRef} data-comic-view="" className="absolute inset-0 touch-pan-x touch-pan-y overflow-auto overscroll-contain [scrollbar-width:none]">
                 {pages.length === 0 && <p className="flex h-full items-center justify-center text-sm text-[var(--vora-text-muted)]">This comic has no pages.</p>}
                 {pages.length > 0 && scrolls && (
-                    <ComicScrollView viewRef={viewRef} view={view} pages={pages} measured={measured} jump={jump} zoom={zoom} onZoom={setZoom} onTap={bars.toggle} onPlace={onPlace} onMeasured={onMeasured} ending={ending} />
+                    <ComicScrollView viewRef={viewRef} view={view} pages={pages} measured={measured} jump={jump} zoom={zoom} onZoom={setZoom} onTap={bars.toggle} onPlace={onPlace} onMeasured={onMeasured} onFailed={onPageFailed} ending={ending} />
                 )}
                 {pages.length > 0 && !scrolls && !ended && (
                     <ComicPageView
                         viewRef={viewRef} view={view} pages={pages} spread={spread} measured={measured} fit={settings.fit} rightToLeft={rightToLeft}
-                        zoom={zoom} onZoom={setZoom} onTurn={turnFromPage} onTap={bars.toggle} onMeasured={onMeasured}
+                        zoom={zoom} onZoom={setZoom} onTurn={turnFromPage} onTap={bars.toggle} onMeasured={onMeasured} onFailed={onPageFailed}
                     />
                 )}
                 {ended && !scrolls && <div className="flex min-h-full items-center justify-center">{ending}</div>}

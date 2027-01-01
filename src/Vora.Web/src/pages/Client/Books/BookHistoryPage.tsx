@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { bookService, type ReadingHistoryPage } from '../../../api/Books/bookService';
+import { bookService, type BookFormat, type ReadingHistoryPage } from '../../../api/Books/bookService';
+import { comicService } from '../../../api/Comics/comicService';
 import Button from '../../../components/Client/Primitives/Button';
 import HistoryRow from '../../../components/History/HistoryRow';
 import { useHistoryRemoval } from '../../../components/History/useHistoryRemoval';
@@ -14,17 +15,26 @@ const MESSAGE = 'px-5 py-12 text-center text-[var(--vora-text-disabled)]';
 
 interface HistoryWords {
     heading: string;
+    item: string;
+    path: string;
     last: string;
     none: string;
     failed: string;
 }
 
-const WORDS: Record<'Audiobook' | 'EBook', HistoryWords> = {
-    Audiobook: { heading: 'Listening history', last: 'Last listened', none: 'Nothing listened to yet.', failed: "Couldn't load the listening history" },
-    EBook: { heading: 'Reading history', last: 'Last read', none: 'Nothing read yet.', failed: "Couldn't load the reading history" },
+const WORDS: Record<BookFormat, HistoryWords> = {
+    Audiobook: { heading: 'Listening history', item: 'Book', path: 'book', last: 'Last listened', none: 'Nothing listened to yet.', failed: "Couldn't load the listening history" },
+    Comic: { heading: 'Reading history', item: 'Comic', path: 'comic', last: 'Last read', none: 'Nothing read yet.', failed: "Couldn't load the reading history" },
+    EBook: { heading: 'Reading history', item: 'Book', path: 'book', last: 'Last read', none: 'Nothing read yet.', failed: "Couldn't load the reading history" },
 };
 
-export default function BookHistoryPage({ format }: { format: 'Audiobook' | 'EBook' }) {
+async function loadHistory(format: BookFormat, skip: number, serverId?: string): Promise<ReadingHistoryPage> {
+    if (format !== 'Comic') return bookService.getHistory(format, skip, PAGE_SIZE, serverId);
+    const comics = await comicService.getHistory(skip, PAGE_SIZE, serverId);
+    return { ...comics, items: comics.items.map(entry => ({ ...entry, bookId: entry.issueId, lastListenedAt: entry.lastReadAt })) };
+}
+
+export default function BookHistoryPage({ format }: { format: BookFormat }) {
     const words = WORDS[format];
     const { serverId } = useParams<{ serverId?: string }>();
     const navigate = useNavigate();
@@ -35,7 +45,7 @@ export default function BookHistoryPage({ format }: { format: 'Audiobook' | 'EBo
 
     useEffect(() => {
         let current = true;
-        bookService.getHistory(format, (page - 1) * PAGE_SIZE, PAGE_SIZE, serverId)
+        loadHistory(format, (page - 1) * PAGE_SIZE, serverId)
             .then(found => {
                 if (!current) return;
                 setFailure(null);
@@ -46,7 +56,7 @@ export default function BookHistoryPage({ format }: { format: 'Audiobook' | 'EBo
         return () => { current = false; };
     }, [format, words, page, serverId, version]);
 
-    const removal = useHistoryRemoval('books', ids => bookService.removeHistory(ids, serverId), () => setVersion(count => count + 1));
+    const removal = useHistoryRemoval(format === 'Comic' ? 'comics' : 'books', ids => bookService.removeHistory(ids, serverId), () => setVersion(count => count + 1));
     const canRemove = history?.canRemove === true;
     const total = history?.total ?? 0;
     const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -61,7 +71,7 @@ export default function BookHistoryPage({ format }: { format: 'Audiobook' | 'EBo
                     <table className="w-full whitespace-nowrap text-left text-sm">
                         <thead className="border-b border-[var(--vora-border-subtle)] bg-[var(--vora-bg-sunken)] font-semibold text-[var(--vora-text-muted)]">
                             <tr>
-                                <th className={HEADER}>Book</th>
+                                <th className={HEADER}>{words.item}</th>
                                 <th className={HEADER}>Started</th>
                                 <th className={HEADER}>{words.last}</th>
                                 <th className={HEADER}>Progress</th>
@@ -77,7 +87,7 @@ export default function BookHistoryPage({ format }: { format: 'Audiobook' | 'EBo
                                     <>
                                         <td className={CELL}>
                                             <div className="flex flex-col items-start">
-                                                <Button type="button" variant="link" size="sm" className="-ml-1.5" onClick={() => navigate(serverId ? `/server/${serverId}/book/${entry.bookId}` : `/book/${entry.bookId}`)}>{entry.title}</Button>
+                                                <Button type="button" variant="link" size="sm" className="-ml-1.5" onClick={() => navigate(`${serverId ? `/server/${serverId}` : ''}/${words.path}/${entry.bookId}`)}>{entry.title}</Button>
                                                 {entry.authors && <span className="text-xs text-[var(--vora-text-muted)]">{entry.authors}</span>}
                                             </div>
                                         </td>
