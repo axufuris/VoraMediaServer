@@ -1,8 +1,8 @@
 # Downloads in the Windows and Linux app
 
-A profile that may save titles can keep books, audiobooks and comics on this computer and use
-them without the server. Films, episodes and music are not built here yet. The pages are
-Vora.Web's, as everywhere in the desktop app; the shell keeps the files and hands them back.
+A profile that may save titles can keep books, audiobooks, comics, songs, podcast episodes,
+films, shows, home videos and recordings on this computer and use them without the server. The
+pages are Vora.Web's, as everywhere in the desktop app; the shell keeps the files and hands them back.
 A plain browser shows none of it: every entry asks `downloadsBridge()` first, which is null there.
 
 What the server answers (`/api/downloads/check`, `prepare`, `file/{token}`, `progress`) is the
@@ -14,7 +14,7 @@ same for every app.
 | --- | --- |
 | Fetches files one title at a time, resumes with a range, keeps 2 GB of the disk free and the person's limit | Asks the server what may be saved and what the files are, and gives the shell the list |
 | Keeps a record, the files and small JSON texts per profile and title | Decides what the texts hold: the title's details, the place, bookmarks, the progress to send |
-| Serves files at `/vora-saved/…` and the saved web app while offline | Answers the API calls of the book, comic and audiobook pages from those texts |
+| Serves files at `/vora-saved/…` and the saved web app while offline | Answers the API calls of the pages that work offline from those texts |
 | Keeps a salted hash of a profile's PIN and makes wrong tries wait | Draws the profile choice, the Downloads page, the dialogs and the notices |
 
 The shell never learns what a book is, and the web never learns where a file is on disk.
@@ -43,6 +43,20 @@ one `package.zip`). A file the server still has to make is asked for again after
 names. The first download of a profile sets 20 GB aside, and a choice in Download settings
 replaces it.
 
+**Video comes in a size the person picks.** `askChoices` (`downloadChoices.ts`) sends
+`onlyChoices`, which shows the sizes and starts nothing. `prepareIn` then asks with the picked
+quality, because asking orders the copy. For several titles one row sums them, each at its nearest
+size that isn't better than the picked one. A copy can take hours: the title stays in `queue.json`
+as *Waiting for the server* until the server reports a progress, and is asked for again when
+`DownloadReady` comes, which also comes for a copy that failed. `savedPart` (`videoDownload.ts`)
+keeps one version in the saved details, with the tracks the saved file really has.
+
+**Keep the next 3 episodes** (`kept-shows.json`, `nextEpisodes.ts`): after an episode is
+finished online and after each check, `keepNextEpisodes` saves the next unwatched ones from where
+the show's Play button would start, and removes the watched ones it saved itself (`keptFor`), five
+minutes after the last place at the earliest. One the person downloaded stays, and one the person
+removed doesn't come back (`leftOut`).
+
 E-books, comics and PDFs come as one zip the shell reads from without unpacking:
 `/vora-saved/<profile>/<key>/package.zip/content/…`. An audiobook in several files plays as
 one book: `BookParts` moves one audio element from file to file, and `ElementTimeline` in the
@@ -51,12 +65,14 @@ player gives the seek bar and the saved place the whole book's time.
 ## Without the server
 
 `api/client.ts` hands every request to `answerOffline` instead of the network. It answers the
-calls of the book, audiobook and comic pages for titles that are saved and not locked, and
+calls those pages make for titles that are saved and not locked, and
 refuses the rest, so a page shows what it has and leaves out what needs the server.
 
 - **Profile**: `ProfileSelectionPage` shows the profiles that have downloads here. The choice is kept in `sessionStorage` (`offline_profile`). A PIN is known here only once it was entered while the server answered.
 - **Places**: `readingRules.ts` has the server's own rules for finished, started again and unfinished. A change is written to the title and to `progress.json`, one place per title and every other action in order.
 - **A page that closes** can't wait for the shell, so `sendWhileLeaving` first writes the place to `localStorage` (`offline/leftPlaces.ts`), online and offline. It is removed once the place is safe, else picked up at the next opening.
+- **Video** plays in mpv from the file on disk: the shell swaps its own `/vora-saved/…` address for the path, and refuses any other. `videoAnswers.ts` answers the player's calls with the saved tracks, markers and the choice of sound and subtitles made while online. The next episode starts by itself when it is saved too. Songs, podcasts and recordings have no page offline and play from the Downloads page.
+- **Allowed hours**: the check lists when the profile is open (`openTimes`, UTC), and `closedMessage` only looks the moment up in that list. Outside it, or once it has run out, the screen is the one shown online. A 403 with the code `outside_allowed_hours` (`isOutsideHours`) is neither a blocked device nor a lost permission.
 - **Bookmarks and notes** made offline have a `local-…` id, and only those can be changed or taken back before they are sent.
 
 ## When the server is back
