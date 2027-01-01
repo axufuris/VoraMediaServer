@@ -298,6 +298,11 @@ public static class ServiceRegistrationExtensions
             sp.GetRequiredService<ILogger<WorkerRegistry>>()));
         services.AddSingleton<WorkerJoinAttempts>();
         services.AddSingleton<IWorkerJobs, WorkerJobs>();
+        services.AddSingleton<IWorkerListening>(sp => new WorkerListening(
+            sp.GetRequiredService<IWorkerRegistry>(),
+            sp.GetService<IWorkerChannel>(),
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<ILogger<WorkerListening>>()));
         services.AddHostedService<TranscodeWorkerWatchdog>();
         if (workers.Dispatch)
         {

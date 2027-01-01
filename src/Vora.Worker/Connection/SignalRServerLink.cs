@@ -42,6 +42,7 @@ internal sealed class SignalRServerLink : IServerLink
     public void Receive(IJobHost jobs)
     {
         _connection.On<StartJob>(WorkerProtocol.StartJobMethod, job => jobs.Accept(job, this));
+        _connection.On<StartListening>(WorkerProtocol.StartListeningMethod, job => jobs.Listen(job, this));
         _connection.On<PauseJob, bool>(WorkerProtocol.PauseJobMethod, message => jobs.SetPausedAsync(message.JobId, true));
         _connection.On<ResumeJob, bool>(WorkerProtocol.ResumeJobMethod, message => jobs.SetPausedAsync(message.JobId, false));
         _connection.On<StopJob>(WorkerProtocol.StopJobMethod, message => jobs.Stop(message.JobId));
@@ -57,6 +58,9 @@ internal sealed class SignalRServerLink : IServerLink
 
     public Task JobExitedAsync(JobExited exited, CancellationToken cancellationToken) =>
         _connection.InvokeAsync(WorkerProtocol.JobExitedMethod, exited, cancellationToken);
+
+    public Task ListeningFailedAsync(ListeningFailed failed, CancellationToken cancellationToken) =>
+        _connection.InvokeAsync(WorkerProtocol.ListeningFailedMethod, failed, cancellationToken);
 
     public Task<WorkerRegistrationResult> RegisterAsync(WorkerRegistration registration, CancellationToken cancellationToken) =>
         _connection.InvokeAsync<WorkerRegistrationResult>(WorkerProtocol.RegisterMethod, registration, cancellationToken);

@@ -138,6 +138,27 @@ RUN npm install
 COPY src/Vora.Web/ .
 RUN npm run build
 
+# The speech program, in both images: the server and a worker can listen.
+FROM base AS speech
+# whisper.cpp, which listens to an audiobook so its e-book can be read along.
+# Only the program and its libraries, pinned like dovi_tool above. The speech
+# model is downloaded by the server the first time it is needed.
+ARG TARGETARCH
+ARG WHISPER_VERSION=b5907
+RUN case "$TARGETARCH" in \
+        amd64) arch=x64; sha=a6199027fe5b4239c84171d2bca4c0ff44ec86a515494d5a39b237b212d429bd ;; \
+        arm64) arch=arm64; sha=da2e86ac058e1db0281167355428665b82c0d92e4506d186a3894bec55ceefef ;; \
+        *) echo "No whisper.cpp build for $TARGETARCH" >&2; exit 1 ;; \
+    esac && \
+    curl -fsSL -o /tmp/whisper.tar.gz "https://github.com/ggml-org/whisper.cpp/releases/download/${WHISPER_VERSION}/whisper-bin-ubuntu-${arch}.tar.gz" && \
+    echo "${sha}  /tmp/whisper.tar.gz" | sha256sum -c - && \
+    mkdir -p /usr/local/lib/whisper /usr/share/doc/whisper.cpp && \
+    tar -xzf /tmp/whisper.tar.gz -C /usr/local/lib/whisper --strip-components=1 --no-same-owner --wildcards '*/whisper-cli' '*/libwhisper*' '*/libggml*' '*/LICENSE' && \
+    mv /usr/local/lib/whisper/LICENSE /usr/share/doc/whisper.cpp/LICENSE && \
+    ln -s /usr/local/lib/whisper/whisper-cli /usr/local/bin/whisper-cli && \
+    rm /tmp/whisper.tar.gz && \
+    whisper-cli --version
+
 # Transcode worker: `docker build --target worker`. A plain build skips these
 # two stages. The worker builds on its own from the four things it needs, so
 # it never waits on the server's build stage or its ImageSharp licence.
@@ -157,7 +178,7 @@ COPY ["src/Vora.Transcoding/", "src/Vora.Transcoding/"]
 COPY ["src/Vora.Worker/", "src/Vora.Worker/"]
 RUN dotnet publish "src/Vora.Worker/Vora.Worker.csproj" -c Release -o /app/publish --no-restore /p:UseAppHost=false
 
-FROM base AS worker
+FROM speech AS worker
 WORKDIR /app
 COPY --from=worker-build /app/publish .
 COPY src/Vora.Worker/worker-entrypoint.sh /usr/local/bin/worker-entrypoint.sh
@@ -170,27 +191,9 @@ ENTRYPOINT ["/usr/local/bin/worker-entrypoint.sh"]
 CMD ["run"]
 
 # Stage 5: final
-FROM base AS final
+FROM speech AS final
 WORKDIR /app
 
-# whisper.cpp, which listens to an audiobook so its e-book can be read along.
-# Only the program and its libraries, pinned like dovi_tool above. The speech
-# model is downloaded by the server the first time it is needed.
-ARG TARGETARCH
-ARG WHISPER_VERSION=b5907
-RUN case "$TARGETARCH" in \
-        amd64) arch=x64; sha=a6199027fe5b4239c84171d2bca4c0ff44ec86a515494d5a39b237b212d429bd ;; \
-        arm64) arch=arm64; sha=da2e86ac058e1db0281167355428665b82c0d92e4506d186a3894bec55ceefef ;; \
-        *) echo "No whisper.cpp build for $TARGETARCH" >&2; exit 1 ;; \
-    esac && \
-    curl -fsSL -o /tmp/whisper.tar.gz "https://github.com/ggml-org/whisper.cpp/releases/download/${WHISPER_VERSION}/whisper-bin-ubuntu-${arch}.tar.gz" && \
-    echo "${sha}  /tmp/whisper.tar.gz" | sha256sum -c - && \
-    mkdir -p /usr/local/lib/whisper /usr/share/doc/whisper.cpp && \
-    tar -xzf /tmp/whisper.tar.gz -C /usr/local/lib/whisper --strip-components=1 --no-same-owner --wildcards '*/whisper-cli' '*/libwhisper*' '*/libggml*' '*/LICENSE' && \
-    mv /usr/local/lib/whisper/LICENSE /usr/share/doc/whisper.cpp/LICENSE && \
-    ln -s /usr/local/lib/whisper/whisper-cli /usr/local/bin/whisper-cli && \
-    rm /tmp/whisper.tar.gz && \
-    whisper-cli --version
 COPY --from=publish /app/publish .
 COPY --from=ui-build /ui-src/dist ./wwwroot
 RUN mkdir -p /app/data /transcode
