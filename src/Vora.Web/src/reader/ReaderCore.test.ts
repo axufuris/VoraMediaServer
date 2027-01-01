@@ -1,7 +1,7 @@
 import type { ReaderEngine, ReaderEngineEvents } from './ReaderEngine';
 import { ReaderCore, type ReaderCoreEvents } from './ReaderCore';
 import { READER_THEMES } from './readerThemes';
-import type { ReaderLook, ReadingBook, ReadingLocator } from './readingTypes';
+import type { ReaderLook, ReadingBook, ReadingLocator, SpokenPart } from './readingTypes';
 
 const at = (href: string, progression: number, totalProgression: number, position: number): ReadingLocator =>
     ({ href, type: 'application/xhtml+xml', locations: { progression, totalProgression, position } });
@@ -104,6 +104,32 @@ describe('opening', () => {
         await vi.advanceTimersByTimeAsync(10000);
         await failed;
         expect(engine.open).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("a book's own recording", () => {
+    const parts = book.spoken;
+
+    it('opens before the recording is ready, and says when it is', async () => {
+        let arrive = (all: SpokenPart[]): void => void all;
+        const narrationReady = vi.fn();
+        const { core, engine } = setUp({ narrationReady }, { spoken: [], ownNarration: { audio: 'sound.m3u8', parts: new Promise(resolve => { arrive = resolve; }) } });
+        expect((await core.open()).canReadAlong).toBe(false);
+        expect(narrationReady).not.toHaveBeenCalled();
+
+        arrive(parts);
+
+        await vi.waitFor(() => expect(narrationReady).toHaveBeenCalledWith('sound.m3u8'));
+        await core.speakAt(6);
+        expect(engine.goTo).toHaveBeenCalled();
+    });
+
+    it('stays quiet when the recording could not be read', async () => {
+        const narrationReady = vi.fn();
+        const { core } = setUp({ narrationReady }, { spoken: [], ownNarration: { audio: 'sound.m3u8', parts: Promise.resolve([]) } });
+        await core.open();
+        await Promise.resolve();
+        expect(narrationReady).not.toHaveBeenCalled();
     });
 });
 

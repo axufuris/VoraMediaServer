@@ -123,6 +123,18 @@ describe('ReadBookPage', () => {
         expect(mocks.confirm).not.toHaveBeenCalled();
     });
 
+    it('sends the last place when another address is loaded during a save', async () => {
+        show();
+        await screen.findByText(/Reading from/);
+        mocks.savePlace.mockReturnValue(new Promise(() => undefined));
+        await act(async () => mocks.reader.current.onProgress(place('c3'), 0.4));
+        await act(async () => mocks.reader.current.onProgress(place('c4'), 0.5));
+
+        act(() => { window.dispatchEvent(new Event('pagehide')); });
+
+        expect(mocks.savePlaceWhileLeaving.mock.calls).toEqual([['b1', { locator: place('c4'), progress: 0.5 }, undefined]]);
+    });
+
     it('sends the last place while the page is being left', async () => {
         show();
         await screen.findByText(/Reading from/);

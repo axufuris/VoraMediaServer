@@ -24,6 +24,19 @@ The narration's `begin` and `end` are on one timeline made of the `NarrationAudi
 
 A book without narration can be read along with an audiobook instead: [`read-along.md`](read-along.md).
 
+## A book's own narration
+
+Some EPUBs bring a recording and the time of each sentence (media overlays). `manifest.json` then has two more `links`, and the routes under the book's `baseUrl` answer them:
+
+| `rel` | Address | |
+| --- | --- | --- |
+| `narration` | `narration.json` | `[{href, audio, items: [{fragment, begin, end}]}]`, in seconds on the one timeline. `fragment` is an `id` in the page. |
+| `narration-audio` | `narration/index.m3u8` | The recordings joined into one HLS stream, made like an [audiobook's](audiobooks.md). `narration/1.5/index.m3u8` plays at that speed, for apps that can't change it. Divide the times by the speed there. |
+
+- `EbookNarrationSound` takes the recordings out of the book the first time and measures them, so that answer can take a few seconds. Open the book without waiting for it.
+- They are kept in the audio cache as `narration_<hash>` for a day after they were last used.
+- **A recording's first bytes must be those of MP3, AAC, MP4 or Ogg** (`NarrationSoundFormat`). FFmpeg would follow a playlist that only calls itself an MP3 to other files on the server. One that fails, or can't be measured, is left out with its sentences.
+
 ## The cache
 
 - Parsed books are kept by path, size and change time, so a replaced file is read again. No file stays open between requests.
