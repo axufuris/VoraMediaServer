@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Vora.Application.Books.Files;
+using Vora.Application.Books.Reading.Documents;
 using Vora.Application.Settings;
 
 namespace Vora.Application.Books.Reading;
@@ -11,6 +12,8 @@ public interface IEbookOpener
 {
     Task<EbookOpening> FindReadableFileAsync(Guid bookId, CancellationToken cancellationToken = default);
     Task<EbookContent?> ReadAsync(Ebook book, string pathInBook, CancellationToken cancellationToken = default);
+    Task<EbookContent?> ReadDocumentAsync(Ebook book, string pathInBook, CancellationToken cancellationToken = default);
+    Task<EbookContent?> ReadTvPictureAsync(Ebook book, string pathInBook, int? side, CancellationToken cancellationToken = default);
     Task<Ebook?> OpenAsync(Guid bookId, Guid fileId, CancellationToken cancellationToken = default);
 }
 
@@ -59,11 +62,20 @@ public sealed class EbookOpener(
         }
     }
 
-    public async Task<EbookContent?> ReadAsync(Ebook book, string pathInBook, CancellationToken cancellationToken = default)
+    public Task<EbookContent?> ReadAsync(Ebook book, string pathInBook, CancellationToken cancellationToken = default) =>
+        ReadAsync(pathInBook, () => book.Read(pathInBook, cancellationToken), cancellationToken);
+
+    public Task<EbookContent?> ReadDocumentAsync(Ebook book, string pathInBook, CancellationToken cancellationToken = default) =>
+        ReadAsync(pathInBook, () => book.ReadDocument(pathInBook, cancellationToken) is { } document ? new EbookContent(document.ToJson(), ReadingDocument.MediaType) : null, cancellationToken);
+
+    public Task<EbookContent?> ReadTvPictureAsync(Ebook book, string pathInBook, int? side, CancellationToken cancellationToken = default) =>
+        ReadAsync(pathInBook, () => book.ReadPicture(pathInBook) is { } picture ? TvPicture.Fit(picture, side) : null, cancellationToken);
+
+    private async Task<EbookContent?> ReadAsync(string pathInBook, Func<EbookContent?> read, CancellationToken cancellationToken)
     {
         try
         {
-            return await Task.Run(() => book.Read(pathInBook, cancellationToken), cancellationToken);
+            return await Task.Run(read, cancellationToken);
         }
         catch (Exception ex) when (ex is BookFileException or IOException or UnauthorizedAccessException)
         {

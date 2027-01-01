@@ -14,8 +14,22 @@ export const LIBRARY_TYPE_NAMES: Record<number, string> = {
     3: 'Music',
     4: 'HomeVideo',
     5: 'LiveTv',
+    6: 'EBook',
     7: 'Audiobook',
 };
+
+export const LIBRARY_TYPE_LABELS: Record<string, string> = {
+    Movie: 'Movies',
+    TvShow: 'TV Shows',
+    Music: 'Music',
+    HomeVideo: 'Home Videos',
+    EBook: 'E-books',
+    Audiobook: 'Audiobooks',
+};
+
+const BOOK_TYPES = ['audiobook', 'ebook'];
+
+export const libraryHoldsBooks = (typeName: string | undefined): boolean => !!typeName && BOOK_TYPES.includes(typeName.toLowerCase());
 
 export function libraryTypeToName(type: number): string | undefined {
     return LIBRARY_TYPE_NAMES[type];

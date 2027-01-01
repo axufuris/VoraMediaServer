@@ -15,6 +15,7 @@ import { musicService, type ScrobblingStatusVM } from '../../api/Music/musicServ
 import ProviderAccessList from '../../components/Common/ProviderAccessList';
 import Spinner from '../../components/Common/Spinner';
 import PlexImportPanel from '../../components/LibraryMigration/PlexImportPanel';
+import ReadingImportPanel from '../../components/LibraryMigration/ReadingImportPanel';
 import LinkedSignIns from '../../components/Account/LinkedSignIns';
 import LinkDeviceCard from '../../components/Account/LinkDeviceCard';
 import ListenBrainzConnectionPanel from '../../components/Account/ListenBrainzConnectionPanel';
@@ -170,6 +171,7 @@ export default function AccountSettingsPage() {
                     <div className="mt-8 space-y-8">
                         <LinkDeviceCard />
                         <PlexImportPanel serverId={serverId} />
+                        <ReadingImportPanel serverId={serverId} />
                     </div>
                 )}
             </div>
@@ -272,6 +274,7 @@ export default function AccountSettingsPage() {
             <div className="mt-8 space-y-8">
                 <LinkDeviceCard />
                 <PlexImportPanel serverId={serverId} />
+                <ReadingImportPanel serverId={serverId} />
             </div>
 
             {shownProfile && (
