@@ -17,6 +17,7 @@ public static class EmailTemplateVariables
     public const string ServerName = "serverName";
     public const string MediaTitle = "mediaTitle";
     public const string MediaType = "mediaType";
+    public const string MediaAction = "mediaAction";
     public const string MediaLink = "mediaLink";
     public const string PosterUrl = "posterUrl";
     public const string ConfirmLink = "confirmLink";
@@ -41,7 +42,8 @@ public static class EmailTemplateVariables
             {
                 new() { Name = UserName, Description = "The display name of the requester." },
                 new() { Name = MediaTitle, Description = "The title of the requested media item." },
-                new() { Name = MediaType, Description = "The media type (Movie, TvShow, etc.)." },
+                new() { Name = MediaType, Description = "The media type (Movie, TvShow, e-book, audiobook, etc.)." },
+                new() { Name = MediaAction, Description = "Watch, Read or Listen, whichever fits the title." },
                 new() { Name = MediaLink, Description = "Deep link to the media details page." },
                 new() { Name = PosterUrl, Description = "URL of the media poster image." },
                 new() { Name = ServerName, Description = "The configured server name." }

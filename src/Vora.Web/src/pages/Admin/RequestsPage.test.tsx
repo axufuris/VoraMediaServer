@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { AxiosError, AxiosHeaders } from 'axios';
 import { MemoryRouter } from 'react-router-dom';
 import RequestsPage from './RequestsPage';
 import type { MediaRequestVM, RequestServerVM } from '../../api/Discovery/requestAdminService';
@@ -8,6 +9,7 @@ const api = vi.hoisted(() => ({
     getRequests: vi.fn<() => Promise<MediaRequestVM[]>>(),
     getServers: vi.fn<() => Promise<RequestServerVM[]>>(),
     getProviderOptions: vi.fn(),
+    getProgress: vi.fn(),
     approveRequest: vi.fn<(id: string) => Promise<void>>(),
     deleteRequest: vi.fn(),
     alert: vi.fn<(message: string) => Promise<void>>(),
@@ -19,6 +21,7 @@ vi.mock('../../api/Discovery/requestAdminService', () => ({
         getRequests: () => api.getRequests(),
         getServers: () => api.getServers(),
         getProviderOptions: () => api.getProviderOptions(),
+        getProgress: () => api.getProgress(),
         approveRequest: (id: string) => api.approveRequest(id),
         deleteRequest: () => api.deleteRequest(),
     },
@@ -63,6 +66,7 @@ beforeEach(() => {
     api.getServers.mockReset().mockResolvedValue([server('Radarr', 'Movie'), server('Sonarr', 'TvShow')]);
     api.getProviderOptions.mockReset().mockResolvedValue([]);
     api.approveRequest.mockReset().mockResolvedValue(undefined);
+    api.getProgress.mockReset().mockResolvedValue({ stage: 'Downloading', percent: 40 });
     api.deleteRequest.mockReset().mockResolvedValue(undefined);
     api.alert.mockReset().mockResolvedValue(undefined);
     api.confirm.mockReset().mockResolvedValue(true);
@@ -70,6 +74,33 @@ beforeEach(() => {
 
 const names = (role: 'tab' | 'heading') => screen.getAllByRole(role).map(element => element.textContent);
 const groupNames = () => screen.queryAllByRole('heading', { level: 2 }).map(element => element.textContent);
+
+describe('book requests in the queue', () => {
+    it('puts a book server’s two formats on their own tabs and shows how far a sent one has got', async () => {
+        api.getRequests.mockResolvedValue([{ ...request('hc:1', 'The Paper Lighthouse', 'EBook', 3), author: 'Ada Example', bothFormats: true }, request('hc:2', 'Another Book', 'Audiobook')]);
+        api.getServers.mockResolvedValue([server('Chaptarr', 'Book')]);
+        renderPage();
+        await screen.findByText('Another Book');
+
+        expect(names('tab')).toEqual(['All(1)', 'E-books(0)', 'Audiobooks(1)']);
+        fireEvent.click(statusPill(/Processing/));
+        expect(await screen.findByText('Downloading 40%')).toBeInTheDocument();
+        expect(screen.getByText('Ada Example · E-book and audiobook')).toBeInTheDocument();
+    });
+
+    it('offers only the quality profiles of the format, and passes on why a book couldn’t be sent', async () => {
+        api.getRequests.mockResolvedValue([request('hc:2', 'Another Book', 'Audiobook')]);
+        api.getServers.mockResolvedValue([{ ...server('Chaptarr', 'Book'), hostname: 'books.test', apiKey: 'k', providerSettingsJson: '{"audiobookQualityProfileId":5}' }]);
+        api.getProviderOptions.mockResolvedValue([{ id: '4', name: 'EPUB', mediaTypes: ['EBook'] }, { id: '5', name: 'M4B', mediaTypes: ['Audiobook'] }]);
+        api.approveRequest.mockRejectedValue(new AxiosError('400', undefined, undefined, undefined, { data: { message: 'Pick a root folder first.' }, status: 400, statusText: '', headers: {}, config: { headers: new AxiosHeaders() } }));
+        renderPage();
+
+        expect(await screen.findByRole('option', { name: 'M4B' })).toBeInTheDocument();
+        expect(screen.queryByRole('option', { name: 'EPUB' })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+        await waitFor(() => expect(api.alert).toHaveBeenCalledWith('Pick a root folder first.'));
+    });
+});
 
 describe('the request queue', () => {
     it('opens on All, with every type under its own heading', async () => {
@@ -113,7 +144,7 @@ describe('the request queue', () => {
         renderPage();
         await screen.findByText('Saga');
 
-        expect(names('tab')).toEqual(['All(3)', 'Movies(1)', 'Audiobooks(1)', 'Books(0)', 'Comics(1)']);
+        expect(names('tab')).toEqual(['All(3)', 'Movies(1)', 'E-books(0)', 'Audiobooks(1)', 'Comics(1)']);
         expect(groupNames()).toEqual(['Movies (1)', 'Audiobooks (1)', 'Comics (1)']);
 
         fireEvent.click(typeTab(/Comics/));
@@ -149,7 +180,7 @@ describe('the request queue', () => {
         renderPage();
 
         await screen.findByRole('option', { name: 'EPUB' });
-        expect(within(screen.getByRole('region', { name: 'Audiobooks' })).getAllByRole('option').map(o => o.textContent)).toEqual(['M4B']);
+        expect(within(screen.getByRole('region', { name: 'Audiobooks' })).getAllByRole('option').map(o => o.textContent)).toEqual(['The server’s own choice', 'M4B']);
     });
 
     it('stays on the tab it was left on when an approval reloads the page', async () => {

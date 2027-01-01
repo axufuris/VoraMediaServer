@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Vora.Application.Books;
+using Vora.Application.Comics;
 using Vora.Application.Iptv;
 using Vora.Application.Iptv.ViewModels;
 using Vora.Application.Media;
@@ -26,6 +27,7 @@ public class SmartListSourceResolver(
     IMusicManager musicManager,
     IContinueListeningManager continueListening,
     IBookRepository books,
+    IComicRepository comics,
     IIptvRepository iptvRepository,
     ILogger<SmartListSourceResolver> logger) : ISmartListSourceResolver
 {
@@ -206,13 +208,17 @@ public class SmartListSourceResolver(
 
     private async Task<List<SmartListEntryVM>> ResolveContinueReadingAsync(SmartList list, SmartListViewer viewer)
     {
-        if (viewer.ProfileId is not { } profileId || viewer.EbookAccess is not { } access)
+        if (viewer.ProfileId is not { } profileId)
         {
             return [];
         }
 
-        return (await books.GetUnreadAsync(profileId, access, Math.Clamp(list.MaxItems, 1, 50)))
-            .Select(book => new SmartListEntryVM
+        var limit = Math.Clamp(list.MaxItems, 1, 50);
+        var ebooks = viewer.EbookAccess is { } ebookAccess ? await books.GetUnreadAsync(profileId, ebookAccess, limit) : [];
+        var issues = viewer.ComicAccess is { } comicAccess ? await comics.GetContinueReadingAsync(profileId, comicAccess, limit) : [];
+
+        return ebooks
+            .Select(book => (book.LastReadAt, Entry: new SmartListEntryVM
             {
                 Kind = SmartListEntryKind.Ebook,
                 Id = book.Id,
@@ -220,7 +226,19 @@ public class SmartListSourceResolver(
                 Subtitle = book.Authors,
                 ImageUrl = book.CoverUrl,
                 Ebook = book
-            })
+            }))
+            .Concat(issues.Select(comic => (comic.LastReadAt, Entry: new SmartListEntryVM
+            {
+                Kind = SmartListEntryKind.Comic,
+                Id = comic.Issue.Id,
+                Title = comic.Issue.Title,
+                Subtitle = comic.Issue.StoryTitle,
+                ImageUrl = comic.Issue.CoverUrl,
+                Comic = comic
+            })))
+            .OrderByDescending(row => row.LastReadAt)
+            .Take(limit)
+            .Select(row => row.Entry)
             .ToList();
     }
 

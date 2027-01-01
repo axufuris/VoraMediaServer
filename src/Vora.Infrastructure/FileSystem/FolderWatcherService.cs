@@ -256,6 +256,8 @@ public class FolderWatcherService : IFolderWatcherService
             taskQueue.QueueScanAudiobookFolder(libraryId, filePath);
         else if (type == LibraryType.EBook)
             taskQueue.QueueScanEbookFolder(libraryId, filePath);
+        else if (type == LibraryType.Comic)
+            taskQueue.QueueScanComicFolder(libraryId, filePath);
         else
             taskQueue.QueueScanNewFile(libraryId, filePath);
     }

@@ -211,6 +211,10 @@ public sealed class MediaWebhookProcessor : BackgroundService, IMediaWebhookQueu
         {
             taskQueue.QueueScanEbookFolder(target.Library.Id, path);
         }
+        else if (target.Library.Type == LibraryType.Comic)
+        {
+            taskQueue.QueueScanComicFolder(target.Library.Id, path);
+        }
         else
         {
             taskQueue.QueueScanNewFile(target.Library.Id, path);

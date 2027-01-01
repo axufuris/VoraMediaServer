@@ -57,6 +57,18 @@ describe('BookHistoryPage', () => {
         await waitFor(() => expect(mocks.getHistory).toHaveBeenCalledTimes(2));
     });
 
+    it.each([
+        ['/reading-history', 'This entry is deleted from the history and stops counting in your reading history.'],
+        ['/listening-history', 'This play is deleted from the history and stops counting in your listening history.'],
+    ])('asks in the words of %s', async (path, words) => {
+        renderPage(path);
+        await screen.findByText('Long Walk');
+
+        fireEvent.click(screen.getAllByRole('button', { name: /remove/i })[0]);
+
+        await waitFor(() => expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining(words) })));
+    });
+
     it('offers no removal when the server says this profile may not', async () => {
         mocks.getHistory.mockResolvedValue({ total: 1, canRemove: false, items: [entry('1', 'Long Walk')] });
         renderPage();
