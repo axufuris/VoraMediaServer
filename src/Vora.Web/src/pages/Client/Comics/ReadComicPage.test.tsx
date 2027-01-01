@@ -114,6 +114,7 @@ describe('saving the page', () => {
         mocks.getState.mockResolvedValue(madeUpState({ pageIndex: 2, deviceName: 'Living room', lastReadAt: '2026-12-31T10:00:00Z' }));
         show();
         await screen.findByText(/from page 1/);
+        await later(0);
 
         act(() => setHidden(true));
         await act(async () => setHidden(false));

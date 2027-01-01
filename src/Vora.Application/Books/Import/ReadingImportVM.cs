@@ -16,6 +16,7 @@ public class ReadingImportVM
     public int RatingsAdded { get; set; }
     public int RatingsKept { get; set; }
     public int WantToRead { get; set; }
+    public int WantToReadAdded { get; set; }
 
     public List<ReadingImportTitleVM> Missing { get; set; } = [];
 }

@@ -3,6 +3,8 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Vora.Application.Analysis;
 using Vora.Application.Books.Import;
+using Vora.Application.Watchlist;
+using Vora.Domain.Entities.Discovery;
 using Vora.Application.Media;
 using Vora.Domain.Entities.Users;
 using Vora.Domain.Enums;
@@ -18,6 +20,7 @@ public class ReadingImportManagerTests
     private readonly List<UserReadingState> _states = [];
     private readonly List<ReadingHistoryEntry> _history = [];
     private readonly List<UserMediaRating> _ratings = [];
+    private readonly List<UserWatchlistItem> _wanted = [];
     private readonly IReadingImportRepository _books = Substitute.For<IReadingImportRepository>();
     private readonly IClientNotifier _notifier = Substitute.For<IClientNotifier>();
     private readonly ReadingImportManager _manager;
@@ -31,6 +34,9 @@ public class ReadingImportManagerTests
         _books.When(b => b.Add(Arg.Any<UserReadingState>())).Do(call => _states.Add(call.Arg<UserReadingState>()));
         _books.When(b => b.Add(Arg.Any<ReadingHistoryEntry>())).Do(call => _history.Add(call.Arg<ReadingHistoryEntry>()));
         _books.When(b => b.Add(Arg.Any<UserMediaRating>())).Do(call => _ratings.Add(call.Arg<UserMediaRating>()));
+        _books.GetWantedAsync(_profile, Arg.Any<CancellationToken>()).Returns(_ => _wanted.ToList());
+        _books.When(b => b.Add(Arg.Any<UserWatchlistItem>())).Do(call => _wanted.Add(call.Arg<UserWatchlistItem>()));
+        _books.When(b => b.Remove(Arg.Any<UserWatchlistItem>())).Do(call => _wanted.Remove(call.Arg<UserWatchlistItem>()));
         _books.TrySaveAsync(Arg.Any<CancellationToken>()).Returns(true);
         _manager = new ReadingImportManager(_books, _notifier, NullLogger<ReadingImportManager>.Instance);
     }
@@ -63,6 +69,39 @@ public class ReadingImportManagerTests
         state.Should().BeEquivalentTo(new { MediaItemId = book.Id, IsFinished = true, TimesFinished = 2, FinishedAt = new DateTime(2023, 5, 8, 12, 0, 0, DateTimeKind.Utc) });
         _history.Should().HaveCount(2).And.OnlyContain(h => h.IsClosed && h.Progress == 1);
         _ratings.Single().Rating.Should().Be(8.5m);
+    }
+
+    [Fact]
+    public async Task The_to_read_shelf_goes_on_the_watchlist_once()
+    {
+        var owned = Own("Salt", format: BookFormat.Audiobook);
+        var file = string.Join('\n', Row("Salt", status: "to-read"), Row("Stone", isbn: "9780306406157", status: "to-read"), Row("Sand", status: "to-read"));
+
+        var first = await ImportAsync(file);
+        var second = await ImportAsync(file);
+
+        first.Should().BeEquivalentTo(new { WantToRead = 3, WantToReadAdded = 3, NotInLibrary = 2 });
+        second.WantToReadAdded.Should().Be(0);
+        _wanted.Should().HaveCount(3);
+        _wanted[0].Should().BeEquivalentTo(new { MediaItemId = (Guid?)owned.Id, Type = "Audiobook", ExternalId = "", Author = "Ada Example" });
+        _wanted[1].Should().BeEquivalentTo(new { MediaItemId = (Guid?)null, Type = "EBook", ExternalId = "9780306406157", ProviderId = WantedBook.ByIsbn });
+        _wanted[2].Should().BeEquivalentTo(new { ProviderId = WantedBook.ByTitle });
+        _wanted[2].ExternalId.Length.Should().Be(64);
+        await _notifier.Received(1).NotifyWatchlistUpdatedAsync(_profile);
+    }
+
+    [Fact]
+    public async Task A_book_that_was_started_stays_off_the_watchlist_and_a_read_one_leaves_it()
+    {
+        var started = Own("Salt");
+        _states.Add(new UserReadingState { ProfileId = _profile, MediaItemId = started.Id, StartedAt = DateTime.UtcNow });
+        Own("Stone", isbn: "9780306406157");
+        _wanted.Add(new UserWatchlistItem { Title = "Stone", Author = "Ada Example", Type = "EBook", ExternalId = "9780306406157", ProviderId = WantedBook.ByIsbn });
+
+        (await ImportAsync(Row("Salt", status: "to-read"))).WantToReadAdded.Should().Be(0);
+        await ImportAsync(Row("Stone", status: "read"));
+
+        _wanted.Should().BeEmpty();
     }
 
     [Fact]

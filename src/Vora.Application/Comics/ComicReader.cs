@@ -6,10 +6,11 @@ using Vora.Application.Comics.Pdf;
 
 namespace Vora.Application.Comics;
 
-public sealed class ComicReader(ComicPageCache cache, IPdfPages pdf, ComicLimits? limits = null) : IComicReader
+public sealed class ComicReader(ComicPageCache cache, IPdfPages pdf, IAvifDecoder avif, ComicLimits? limits = null) : IComicReader
 {
     private const int RememberedComics = 64;
     private const int LockCount = 64;
+    private const int FullSize = int.MaxValue;
     private const double PdfPointsPerInch = 72;
     private const double PdfDotsPerInch = 200;
 
@@ -36,13 +37,13 @@ public sealed class ComicReader(ComicPageCache cache, IPdfPages pdf, ComicLimits
             .ToList();
     }
 
-    public async Task<ComicPageImage> GetCoverAsync(string path, int? width = null, CancellationToken cancellationToken = default)
+    public async Task<ComicPageImage> GetCoverAsync(string path, int? width = null, bool jpegOnly = false, CancellationToken cancellationToken = default)
     {
         var layout = await LayoutOfAsync(path, cancellationToken);
-        return (await GetPageAsync(path, layout.CoverIndex, width, cancellationToken))!;
+        return (await GetPageAsync(path, layout.CoverIndex, width, jpegOnly, cancellationToken))!;
     }
 
-    public async Task<ComicPageImage?> GetPageAsync(string path, int index, int? width = null, CancellationToken cancellationToken = default)
+    public async Task<ComicPageImage?> GetPageAsync(string path, int index, int? width = null, bool jpegOnly = false, CancellationToken cancellationToken = default)
     {
         if (width is <= 0) throw new ArgumentOutOfRangeException(nameof(width));
         var layout = await LayoutOfAsync(path, cancellationToken);
@@ -50,6 +51,7 @@ public sealed class ComicReader(ComicPageCache cache, IPdfPages pdf, ComicLimits
 
         int? step = width is { } wanted ? ComicPageWidths.StepFor(wanted) : null;
         if (layout.PdfSizes is { } sizes) step ??= Math.Max(1, sizes[index].Width);
+        else if (jpegOnly) step ??= FullSize;
         if (FromCache(layout.Stamp, index, step) is { } kept) return kept;
 
         var pageLock = _pages[LockFor($"{layout.Stamp.Path}|{index}|{step}")];
@@ -64,7 +66,7 @@ public sealed class ComicReader(ComicPageCache cache, IPdfPages pdf, ComicLimits
                 return new ComicPageImage(new MemoryStream(drawn, writable: false), ComicPicture.Jpeg);
             }
             var original = await ReadOriginalAsync(layout, index, cancellationToken);
-            return await PrepareAsync(layout, index, step, original, cancellationToken);
+            return await PrepareAsync(layout, index, step, jpegOnly, original, cancellationToken);
         }
         finally
         {
@@ -72,24 +74,35 @@ public sealed class ComicReader(ComicPageCache cache, IPdfPages pdf, ComicLimits
         }
     }
 
-    private async Task<ComicPageImage> PrepareAsync(Layout layout, int index, int? step, byte[] original, CancellationToken cancellationToken)
+    private async Task<ComicPageImage> PrepareAsync(Layout layout, int index, int? step, bool jpegOnly, byte[] original, CancellationToken cancellationToken)
     {
         var mediaType = ComicPicture.MediaTypeOf(original) ?? throw new BookFileException(BookFileProblem.Unsupported, "The page isn't a picture Vora reads.");
-        if (!ComicPicture.CanDecode(mediaType) || (step == null && ComicPicture.BrowsersShow(mediaType))) return Unchanged();
+        if (step == null && ComicPicture.BrowsersShow(mediaType)) return Unchanged();
+
+        var details = mediaType == ComicPicture.Avif ? AvifDetails.Read(original) : null;
+        if (!ComicPicture.CanDecode(mediaType) && details is not { IsWhole: true })
+        {
+            return jpegOnly ? throw new BookFileException(BookFileProblem.Unsupported, $"Vora can't turn this {mediaType} page into a JPEG.") : Unchanged();
+        }
 
         var size = ComicPicture.SizeOf(original) ?? throw new BookFileException(BookFileProblem.Damaged, "The page's picture is damaged.");
         if ((long)size.Width * size.Height > _limits.MaxImagePixels)
         {
             throw new BookFileException(BookFileProblem.TooLarge, $"The page is {size.Width} x {size.Height}, more than Vora allows.");
         }
-        if (step >= size.Width && ComicPicture.BrowsersShow(mediaType)) return Unchanged();
+        if (step >= size.Width && details == null && (jpegOnly ? mediaType == ComicPicture.Jpeg : ComicPicture.BrowsersShow(mediaType))) return Unchanged();
 
         await _resizes.WaitAsync(cancellationToken);
         try
         {
-            var resized = await Task.Run(() => ComicPicture.ResizeToJpeg(original, step ?? size.Width), cancellationToken);
+            var drawable = details == null ? original : await DecodeAvifAsync(original, details, cancellationToken);
+            var resized = await Task.Run(() => ComicPicture.ResizeToJpeg(drawable, step ?? size.Width, details), cancellationToken);
             cache.Add(layout.Stamp, index, step, resized);
             return new ComicPageImage(new MemoryStream(resized, writable: false), ComicPicture.Jpeg);
+        }
+        catch (BookFileException) when (details != null && !jpegOnly)
+        {
+            return Unchanged();
         }
         catch (Exception ex) when (ex is ImageFormatException or NotSupportedException or InvalidOperationException or ArgumentException or IndexOutOfRangeException)
         {
@@ -101,6 +114,14 @@ public sealed class ComicReader(ComicPageCache cache, IPdfPages pdf, ComicLimits
         }
 
         ComicPageImage Unchanged() => new(new MemoryStream(original, writable: false), mediaType);
+    }
+
+    private async Task<byte[]> DecodeAvifAsync(byte[] original, AvifDetails details, CancellationToken cancellationToken)
+    {
+        var decoded = await avif.ToPngAsync(original, _limits.MaxImagePixels, cancellationToken);
+        return ComicPicture.SizeOf(decoded) == (details.StoredWidth, details.StoredHeight)
+            ? decoded
+            : throw new BookFileException(BookFileProblem.Unsupported, "The page's AVIF picture can't be drawn whole.");
     }
 
     private async Task<byte[]> ReadOriginalAsync(Layout layout, int index, CancellationToken cancellationToken)

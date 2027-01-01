@@ -10,7 +10,7 @@ vi.mock('../../api/Books/readingImportService', () => ({ readingImportService: {
 
 const result = (changes: Partial<ReadingImport> = {}): ReadingImport => ({
     source: 'Goodreads', isSaved: false, books: 3, inLibrary: 2, notInLibrary: 1, newlyRead: 2, alreadyRead: 0, datesAdded: 1, started: 0,
-    ratingsAdded: 0, ratingsKept: 1, wantToRead: 0, missing: [{ title: 'Stone', author: 'Bo Sample', shelf: 'Read' }], ...changes,
+    ratingsAdded: 0, ratingsKept: 1, wantToRead: 0, wantToReadAdded: 0, missing: [{ title: 'Stone', author: 'Bo Sample', shelf: 'Read' }], ...changes,
 });
 
 const file = new File(['Title'], 'export.csv', { type: 'text/csv' });

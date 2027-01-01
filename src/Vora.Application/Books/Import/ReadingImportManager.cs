@@ -1,7 +1,10 @@
 using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
 using Vora.Application.Media;
+using Vora.Application.Watchlist;
+using Vora.Domain.Entities.Discovery;
 using Vora.Domain.Entities.Users;
+using Vora.Domain.Enums;
 
 namespace Vora.Application.Books.Import;
 
@@ -24,7 +27,7 @@ public sealed class ReadingImportManager(IReadingImportRepository books, IClient
 
         for (var attempt = 1; ; attempt++)
         {
-            var (result, changed) = await ApplyAsync(profileId, export.Source, rows, replaceRatings, cancellationToken);
+            var (result, changed, wantedChanged) = await ApplyAsync(profileId, export.Source, matcher, rows, replaceRatings, cancellationToken);
             if (!save)
             {
                 books.Discard();
@@ -34,9 +37,10 @@ public sealed class ReadingImportManager(IReadingImportRepository books, IClient
             {
                 result.IsSaved = true;
                 logger.LogInformation(
-                    "Imported a {Source} file: {Books} books, {InLibrary} in the library, {Read} newly marked as read, {Dates} dates read and {Ratings} ratings added.",
-                    export.Source, result.Books, result.InLibrary, result.NewlyRead, result.DatesAdded, result.RatingsAdded);
+                    "Imported a {Source} file: {Books} books, {InLibrary} in the library, {Read} newly marked as read, {Dates} dates read, {Ratings} ratings and {Wanted} to Want to Read added.",
+                    export.Source, result.Books, result.InLibrary, result.NewlyRead, result.DatesAdded, result.RatingsAdded, result.WantToReadAdded);
                 if (changed is { } bookId) await notifier.NotifyReadingStateChangedAsync(profileId, bookId);
+                if (wantedChanged) await notifier.NotifyWatchlistUpdatedAsync(profileId);
                 return result;
             }
             books.Discard();
@@ -44,8 +48,8 @@ public sealed class ReadingImportManager(IReadingImportRepository books, IClient
         }
     }
 
-    private async Task<(ReadingImportVM Result, Guid? Changed)> ApplyAsync(
-        Guid profileId, ReadingExportSource source, List<(ExportedBook Book, IReadOnlyList<ShelfBook> Editions)> rows, bool replaceRatings, CancellationToken cancellationToken)
+    private async Task<(ReadingImportVM Result, Guid? Changed, bool WantedChanged)> ApplyAsync(
+        Guid profileId, ReadingExportSource source, ShelfMatcher shelf, List<(ExportedBook Book, IReadOnlyList<ShelfBook> Editions)> rows, bool replaceRatings, CancellationToken cancellationToken)
     {
         var ids = rows.SelectMany(row => row.Editions).Select(edition => edition.Id).ToHashSet();
         var kept = new Kept(
@@ -54,11 +58,17 @@ public sealed class ReadingImportManager(IReadingImportRepository books, IClient
             (await books.GetFinishedReadsAsync(profileId, ids, cancellationToken)).Select(read => (read.MediaItemId, DayOf(read.FinishedAt ?? read.LastReadAt))).ToHashSet(),
             (await books.GetRatingsAsync(profileId, ids, cancellationToken)).ToDictionary(rating => rating.MediaItemId));
 
+        var wanted = new Wanted(profileId, books, await books.GetWantedAsync(profileId, cancellationToken), shelf);
+
         var result = new ReadingImportVM { Source = source, Books = rows.Count };
         Guid? changed = null;
         foreach (var (book, editions) in rows)
         {
-            if (book.Shelf == ExportedShelf.ToRead) result.WantToRead++;
+            if (book.Shelf == ExportedShelf.ToRead)
+            {
+                result.WantToRead++;
+                if (!kept.HasStarted(editions) && wanted.Add(book, editions)) result.WantToReadAdded++;
+            }
             if (editions.Count == 0)
             {
                 result.NotInLibrary++;
@@ -77,23 +87,79 @@ public sealed class ReadingImportManager(IReadingImportRepository books, IClient
             }
             var starts = book.Shelf == ExportedShelf.Reading && kept.Start(editions, book);
             if (starts) result.Started++;
-            if (marksAsRead || starts) changed ??= editions[0].Id;
+            if (marksAsRead || starts)
+            {
+                changed ??= editions[0].Id;
+                wanted.TakeOff(editions);
+            }
 
             if (book.Rating is not { } stars) continue;
             if (kept.Rate(editions, stars, book, replaceRatings)) result.RatingsAdded++;
             else result.RatingsKept++;
         }
-        return (result, changed);
+        return (result, changed, wanted.HasChanged);
     }
 
     private static DateOnly DayOf(DateTime moment) => DateOnly.FromDateTime(moment);
 
     private static DateTime NoonOf(DateOnly day) => day.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc);
 
+    private sealed class Wanted(Guid profileId, IReadingImportRepository books, List<UserWatchlistItem> entries, ShelfMatcher shelf)
+    {
+        private const int LongestText = 500;
+
+        private readonly HashSet<(string, string)> _keys = entries.Select(entry => (entry.ProviderId, entry.ExternalId)).ToHashSet();
+        private readonly HashSet<string> _names = entries.SelectMany(WantedBook.WorkKeys).ToHashSet(StringComparer.Ordinal);
+        private readonly ILookup<Guid, UserWatchlistItem> _byBook = entries
+            .Select(entry => (Entry: entry, Book: entry.MediaItemId ?? WantedBook.FoundIn(shelf, entry)?.Id))
+            .Where(row => row.Book != null)
+            .ToLookup(row => row.Book.GetValueOrDefault(), row => row.Entry);
+        private readonly HashSet<Guid> _added = [];
+
+        public bool HasChanged { get; private set; }
+
+        public bool Add(ExportedBook book, IReadOnlyList<ShelfBook> editions)
+        {
+            var key = WantedBook.KeyOf(book);
+            var names = WantedBook.WorkKeys(book.Title, book.Authors);
+            if (_keys.Contains(key) || names.Any(_names.Contains) || editions.Any(edition => _byBook[edition.Id].Any() || _added.Contains(edition.Id))) return false;
+
+            var edition = editions.Count > 0 ? editions[0] : null;
+            var author = edition?.Authors ?? string.Join(", ", book.Authors);
+            books.Add(new UserWatchlistItem
+            {
+                ProfileId = profileId,
+                MediaItemId = edition?.Id,
+                ExternalId = edition == null ? key.ExternalId : string.Empty,
+                ProviderId = edition == null ? key.ProviderId : string.Empty,
+                Type = WantedBook.TypeOf(edition?.Format ?? book.Format ?? BookFormat.EBook),
+                Title = Shorten(edition?.Title ?? book.Title),
+                Author = author.Length > 0 ? Shorten(author) : null
+            });
+            _keys.Add(key);
+            _names.UnionWith(names);
+            _added.UnionWith(editions.Select(known => known.Id));
+            return HasChanged = true;
+        }
+
+        public void TakeOff(IReadOnlyList<ShelfBook> editions)
+        {
+            foreach (var entry in editions.SelectMany(edition => _byBook[edition.Id]).Distinct())
+            {
+                books.Remove(entry);
+                HasChanged = true;
+            }
+        }
+
+        private static string Shorten(string text) => text.Length > LongestText ? text[..LongestText] : text;
+    }
+
     private sealed class Kept(
         Guid profileId, IReadingImportRepository books, DateTime now,
         Dictionary<Guid, UserReadingState> states, HashSet<(Guid Book, DateOnly Day)> reads, Dictionary<Guid, UserMediaRating> ratings)
     {
+        public bool HasStarted(IReadOnlyList<ShelfBook> editions) => editions.Any(edition => states.TryGetValue(edition.Id, out var state) && (state.IsFinished || state.StartedAt != null));
+
         public bool MarkRead(IReadOnlyList<ShelfBook> editions, ExportedBook book)
         {
             DateTime? finishedAt = book.Reads.Count == 0 ? null : Earlier(NoonOf(book.Reads.Max(read => read.FinishedOn)), now);
