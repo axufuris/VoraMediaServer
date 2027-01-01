@@ -37,7 +37,7 @@ public sealed class ComicScanManager(
 {
     private const int FilesReadAtOnce = 4;
     private const int FilesReadAgainAtOnce = 2;
-    public static readonly DateTime FilesAreReadThisWaySince = new(2027, 1, 1, 18, 0, 0, DateTimeKind.Utc);
+    public static readonly DateTime FilesAreReadThisWaySince = new(2027, 1, 1, 22, 0, 0, DateTimeKind.Utc);
     private static readonly TimeSpan SameMoment = TimeSpan.FromSeconds(1);
 
     private sealed record ScanTarget(string Name, List<string> Folders, List<string> Exclude);
