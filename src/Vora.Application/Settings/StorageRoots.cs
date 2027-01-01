@@ -21,6 +21,9 @@ public static class StorageRoots
     public static string ConvertedBooks(StoragePathsOptions paths) => ConvertedBooks(paths, AppContext.BaseDirectory);
 
     public static string ComicPages(StoragePathsOptions paths) => ComicPages(paths, AppContext.BaseDirectory);
+    public static string ReadAlong(StoragePathsOptions paths) => ReadAlong(paths, AppContext.BaseDirectory);
+
+    public static string Models(StoragePathsOptions paths) => Models(paths, AppContext.BaseDirectory);
 
     public static string EpgCache(StoragePathsOptions paths) => EpgCache(paths, AppContext.BaseDirectory);
 
@@ -66,6 +69,11 @@ public static class StorageRoots
 
     internal static string ComicPages(StoragePathsOptions paths, string appFolder) =>
         Configured(paths.ComicPages) ?? InDataFolder(paths, appFolder, Path.Combine("bookcache", "pages"));
+    internal static string ReadAlong(StoragePathsOptions paths, string appFolder) =>
+        Configured(paths.ReadAlong) ?? InDataFolder(paths, appFolder, "readalong");
+
+    internal static string Models(StoragePathsOptions paths, string appFolder) =>
+        Configured(paths.Models) ?? InDataFolder(paths, appFolder, "models");
 
     internal static string EpgCache(StoragePathsOptions paths, string appFolder) =>
         Configured(paths.EpgCache) ?? InDataFolder(paths, appFolder, Path.Combine("iptv", "epg_cache"));
@@ -98,6 +106,8 @@ public static class StorageRoots
         (nameof(StoragePathsOptions.Themes), Themes(paths, appFolder)),
         (nameof(StoragePathsOptions.ConvertedBooks), ConvertedBooks(paths, appFolder)),
         (nameof(StoragePathsOptions.ComicPages), ComicPages(paths, appFolder)),
+        (nameof(StoragePathsOptions.ReadAlong), ReadAlong(paths, appFolder)),
+        (nameof(StoragePathsOptions.Models), Models(paths, appFolder)),
         (nameof(StoragePathsOptions.EpgCache), EpgCache(paths, appFolder)),
         (nameof(StoragePathsOptions.IptvDvr), IptvDvr(paths, dvrFolderInSettings, appFolder)),
         (nameof(StoragePathsOptions.VideoThumbnails), VideoThumbnails(paths, appFolder)),

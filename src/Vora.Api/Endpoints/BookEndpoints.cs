@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
 using Vora.Application.Books;
 using Vora.Application.Books.Details;
+using Vora.Application.Books.ReadAlong;
 using Vora.Application.Books.ViewModels;
 using Vora.Application.Media;
 using Vora.Application.Settings;
@@ -149,8 +150,12 @@ public static class BookEndpoints
 
     internal static Guid? FavoritesOf(ClaimsPrincipal user, bool? favorite) => favorite == true ? user.GetProfileId() ?? Guid.Empty : null;
 
-    private static async Task<IResult> GetAsync(Guid bookId, ClaimsPrincipal user, IBookRepository books, CancellationToken ct) =>
-        OrNotFound(await books.GetDetailsAsync(bookId, user.GetProfileId(), user.GetMediaAccessFilter(), ct));
+    private static async Task<IResult> GetAsync(Guid bookId, ClaimsPrincipal user, IBookRepository books, IReadAlongManager readAlong, CancellationToken ct)
+    {
+        if (await books.GetDetailsAsync(bookId, user.GetProfileId(), user.GetMediaAccessFilter(), ct) is not { } book) return Results.NotFound();
+        if (user.CanUseReadAlong()) await readAlong.DescribeAsync(book, user.IsAdmin(), ct);
+        return Results.Ok(book);
+    }
 
     private static async Task<IResult> GetStreamUrlAsync(Guid bookId, [FromQuery] string? quality, [FromQuery] double? speed, ClaimsPrincipal user, IBookRepository books, IStreamingTokenSigner signer, CancellationToken ct)
     {

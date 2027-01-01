@@ -162,6 +162,7 @@ public sealed partial class ReadAlongMakerTests : IDisposable
     private sealed class Models : ISpeechModelStore
     {
         public bool IsReady(SpeechModel model, string folder) => true;
+        public bool Remove(SpeechModel model, string folder) => false;
 
         public Task<string> GetAsync(SpeechModel model, string folder, IProgress<double>? progress = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(Path.Combine(folder, model.FileName));

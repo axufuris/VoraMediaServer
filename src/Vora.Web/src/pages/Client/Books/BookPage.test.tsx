@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { announceSavedPlace } from '../../../components/Books/savedPlace';
 import { DialogProvider } from '../../../dialogs';
@@ -27,10 +27,15 @@ class NoopResizeObserver {
     disconnect() {}
 }
 
+function Arrived() {
+    const { pathname, state: sent } = useLocation();
+    return <p>{`${pathname} ${JSON.stringify(sent)}`}</p>;
+}
+
 const renderPage = () => render(
     <DialogProvider>
         <MemoryRouter initialEntries={['/server/s1/book/b1']}>
-            <Routes><Route path="/server/:serverId/book/:id" element={<BookPage />} /></Routes>
+            <Routes><Route path="/server/:serverId/book/:id" element={<BookPage />} /><Route path="*" element={<Arrived />} /></Routes>
         </MemoryRouter>
     </DialogProvider>,
 );
@@ -79,6 +84,20 @@ describe('BookPage', () => {
         expect(screen.getByText('42% read')).toBeInTheDocument();
         expect(screen.getByText('AZW3')).toBeInTheDocument();
         expect(screen.queryByText(/min left/)).toBeNull();
+    });
+
+    it('opens the e-book to read along from either edition, once the timings are ready', async () => {
+        const other = { id: 'a1', format: 'Audiobook', title: 'Paper Boats', lengthSeconds: 600, isAbridged: false, progress: 0, readAlong: { status: 'Ready' } };
+        mocks.getBook.mockResolvedValue({ ...ebook, otherEditions: [other] });
+        const { unmount } = renderPage();
+        fireEvent.click(await screen.findByRole('button', { name: 'Read along' }));
+        expect(await screen.findByText('/server/s1/read/b1 {"readAlong":"a1"}')).toBeInTheDocument();
+        unmount();
+
+        mocks.getBook.mockResolvedValue({ ...ebook, otherEditions: [{ ...other, readAlong: { status: 'Making' } }] });
+        renderPage();
+        await screen.findByRole('button', { name: 'Continue reading' });
+        expect(screen.queryByRole('button', { name: 'Read along' })).toBeNull();
     });
 
     it('says why a copy protected book has no Read button', async () => {

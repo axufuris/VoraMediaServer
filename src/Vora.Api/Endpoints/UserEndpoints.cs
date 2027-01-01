@@ -36,6 +36,7 @@ public class UpdateUserAccessDto
     public bool CanUseDiscover { get; set; } = true;
     public bool CanUseReleaseCalendar { get; set; } = true;
     public bool CanSearchSubtitles { get; set; } = true;
+    public bool CanUseReadAlong { get; set; } = true;
 }
 
 public class SetAccountPasswordDto
@@ -288,7 +289,8 @@ public static class UserEndpoints
             request.CanAddCustomPodcastFeeds,
             request.CanUseDiscover,
             request.CanUseReleaseCalendar,
-            request.CanSearchSubtitles);
+            request.CanSearchSubtitles,
+            request.CanUseReadAlong);
         return Results.NoContent();
     }
 }

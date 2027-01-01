@@ -37,6 +37,10 @@ Apps that can open ebooks send `X-Vora-Capabilities: ebooks`. Without it the lib
 - `content/` holds the pages for a web view, `document/` and `picture/` the same book for the TVs ([`reading-documents.md`](reading-documents.md)).
 - Kindle files are turned into EPUB the first time and kept in `StoragePaths:ConvertedBooks`. The folder can be emptied at any time. **Remove Unused Files** deletes the copies of books that have left the library ([`unused-files.md`](unused-files.md)).
 
+## Read-along
+
+An e-book and an audiobook of the same book can be read together: [`read-along.md`](read-along.md).
+
 ## The place
 
 `POST /api/books/{id}/progress` takes `{locator, progress, secondsAgo}`. `EbookRules` holds the numbers.

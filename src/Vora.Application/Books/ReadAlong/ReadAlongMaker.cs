@@ -13,7 +13,10 @@ public enum ReadAlongStep
 
 public sealed record ReadAlongProgress(ReadAlongStep Step, double Done);
 
-public sealed record ReadAlongRequest(string BookPath, IReadOnlyList<BookFile> Audio, string ConvertedFolder, string ReadAlongFolder, string ModelsFolder, string? Model = null);
+public sealed record ReadAlongRequest(string BookPath, IReadOnlyList<BookFile> Audio, string ConvertedFolder, string ReadAlongFolder, string ModelsFolder, string? Model = null)
+{
+    public Func<Task>? BeforeListening { get; init; }
+}
 
 public interface IReadAlongMaker
 {
@@ -81,6 +84,7 @@ public sealed class ReadAlongMaker(IEbookShelf shelf, ISpeechReader speech, ISpe
             var heard = ReadAlongFiles.Read<SpokenWord[]>(path);
             if (heard is null)
             {
+                if (request.BeforeListening is { } wait) await wait();
                 if (!speech.IsAvailable) throw new SpeechReaderException("This server has no whisper.cpp, so it can't listen to audiobooks.");
                 modelPath ??= await models.GetAsync(
                     model,

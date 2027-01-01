@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Threading.Channels;
 using Vora.Application.Books.Details;
+using Vora.Application.Books.ReadAlong;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Comics.Details;
 using Vora.Application.Comics.Scanning;
@@ -43,6 +44,9 @@ public interface ITaskQueueManager
     void QueueScanAudiobookFolder(Guid libraryId, string filePath);
     void QueueScanEbookFolder(Guid libraryId, string filePath);
     void QueueScanComicFolder(Guid libraryId, string filePath);
+    void QueueFindReadAlong();
+    void QueueMakeReadAlong(Guid ebookId, Guid audiobookId, string? title = null);
+    bool? IsReadAlongRunning(Guid ebookId, Guid audiobookId);
     void QueueLookUpBookDetails(Guid libraryId, string? libraryName = null, bool forceOverride = false, DateTime? since = null);
     void QueueRereadChangedFiles(Guid libraryId, IReadOnlyList<string> filePaths);
     void QueueLibraryPostScan(Guid libraryId, string? libraryName = null, bool forceOverride = false, DateTime? since = null);
@@ -112,6 +116,7 @@ public class TaskQueueManager : ITaskQueueManager
 {
     private const int AiEmbeddingsBatchSize = 100;
     private const string PendingStatus = "Pending";
+    private const string ReadAlongKey = "read-along";
     private const string RunningStatus = "Running";
     private const string CancellingStatus = "Cancelling";
     private const int MaxTaskPageSize = 200;
@@ -408,6 +413,7 @@ public class TaskQueueManager : ITaskQueueManager
             var logger = sp.GetService<ILogger<TaskQueueManager>>();
             var announceSince = await StartAddedTitlesAsync(sp, libraryId, logger);
             await sp.GetRequiredService<IAudiobookScanManager>().ScanFolderOfAsync(libraryId, filePath, ct);
+            await sp.GetRequiredService<IReadAlongManager>().QueueMissingAsync(ct);
             await AnnounceAddedTitlesAsync(sp, libraryId, announceSince, null, logger);
             await QueueBookDetailsIfWantedAsync(sp, libraryId, null, ct);
         }, resourceKey: LibraryKey(libraryId), dedupeKey: $"audiobook-folder:{libraryId}:{folder}", rerunIfRunning: true, libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueScanAudiobookFolder), new { libraryId, filePath }));
@@ -421,6 +427,7 @@ public class TaskQueueManager : ITaskQueueManager
             var logger = sp.GetService<ILogger<TaskQueueManager>>();
             var announceSince = await StartAddedTitlesAsync(sp, libraryId, logger);
             await sp.GetRequiredService<IEbookScanManager>().ScanFolderOfAsync(libraryId, filePath, ct);
+            await sp.GetRequiredService<IReadAlongManager>().QueueMissingAsync(ct);
             await AnnounceAddedTitlesAsync(sp, libraryId, announceSince, null, logger);
             await QueueBookDetailsIfWantedAsync(sp, libraryId, null, ct);
         }, resourceKey: LibraryKey(libraryId), dedupeKey: $"ebook-folder:{libraryId}:{folder}", rerunIfRunning: true, libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueScanEbookFolder), new { libraryId, filePath }));
@@ -438,6 +445,25 @@ public class TaskQueueManager : ITaskQueueManager
             await QueueBookDetailsIfWantedAsync(sp, libraryId, null, ct);
         }, resourceKey: LibraryKey(libraryId), dedupeKey: $"comic-folder:{libraryId}:{folder}", rerunIfRunning: true, libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueScanComicFolder), new { libraryId, filePath }));
     }
+
+    public void QueueFindReadAlong() =>
+        Enqueue("Look for Books to Read Along", (ct, sp) => sp.GetRequiredService<IReadAlongManager>().QueueMissingAsync(ct),
+            resourceKey: ReadAlongKey, dedupeKey: "read-along-find", rerunIfRunning: true, recipe: TaskRecipe.Of(nameof(QueueFindReadAlong)));
+
+    public void QueueMakeReadAlong(Guid ebookId, Guid audiobookId, string? title = null)
+    {
+        Enqueue($"Read-Along Analysis: {title ?? ebookId.ToString()}", (ct, sp) => sp.GetRequiredService<IReadAlongManager>().MakeAsync(ebookId, audiobookId, sp.GetRequiredService<ITaskProgressReporter>(), ct),
+            resourceKey: ReadAlongKey, dedupeKey: ReadAlongTaskKey(ebookId, audiobookId), mediaItemId: ebookId,
+            recipe: TaskRecipe.Of(nameof(QueueMakeReadAlong), new { ebookId, audiobookId, title }));
+    }
+
+    public bool? IsReadAlongRunning(Guid ebookId, Guid audiobookId)
+    {
+        var key = ReadAlongTaskKey(ebookId, audiobookId);
+        return _taskStates.Values.FirstOrDefault(t => t.DedupeKey == key && t.Status != CancellingStatus) is { } task ? task.Status == RunningStatus : null;
+    }
+
+    private static string ReadAlongTaskKey(Guid ebookId, Guid audiobookId) => $"read-along:{ebookId}:{audiobookId}";
 
     public void QueueLookUpBookDetails(Guid libraryId, string? libraryName = null, bool forceOverride = false, DateTime? since = null)
     {
@@ -477,12 +503,14 @@ public class TaskQueueManager : ITaskQueueManager
             {
                 var scanner = sp.GetRequiredService<IAudiobookScanManager>();
                 foreach (var path in paths.DistinctBy(Path.GetDirectoryName)) await scanner.ScanFolderOfAsync(libraryId, path, ct);
+                await sp.GetRequiredService<IReadAlongManager>().QueueMissingAsync(ct);
                 return;
             }
             if (libraryType == LibraryType.EBook)
             {
                 var scanner = sp.GetRequiredService<IEbookScanManager>();
                 foreach (var path in paths.DistinctBy(Path.GetDirectoryName)) await scanner.ScanFolderOfAsync(libraryId, path, ct);
+                await sp.GetRequiredService<IReadAlongManager>().QueueMissingAsync(ct);
                 return;
             }
             if (libraryType == LibraryType.Comic)
@@ -1221,7 +1249,8 @@ public class TaskQueueManager : ITaskQueueManager
                 Id = t.Id,
                 Name = t.Name,
                 Status = t.Status,
-                Progress = t.Progress
+                Progress = t.Progress,
+                GoesOnAfterRestart = t.Recipe?.Kind == nameof(QueueMakeReadAlong)
             });
 
     public void QueueGenerateAiEmbeddings()
@@ -1639,6 +1668,7 @@ public class TaskQueueManager : ITaskQueueManager
             else await sp.GetRequiredService<IAudiobookScanManager>().ScanLibraryAsync(libraryId, forceOverride, progress, ct);
             await AnnounceAddedTitlesAsync(sp, libraryId, announceSince, null, logger);
             PublishScanFinished(sp, libraryId, libraryVm.Name, libraryVm.Type, bookStopwatch.Elapsed, forceOverride);
+            await sp.GetRequiredService<IReadAlongManager>().QueueMissingAsync(ct);
             await QueueBookDetailsIfWantedAsync(sp, libraryId, libraryVm.Name, ct);
             progress.Report(null);
             return;

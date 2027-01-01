@@ -341,10 +341,10 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         var opener = new EbookOpener(new BookRepository(db, new Vora.Application.Books.Details.CatalogCredits([], [])), new EbookShelf(), Options.Create(new StoragePathsOptions { ConvertedBooks = Path.Combine(_root, "converted") }), NullLogger<EbookOpener>.Instance);
         var book = await opener.OpenAsync(id, (await opener.FindReadableFileAsync(id, Token)).FileId ?? Guid.Empty, Token) ?? throw new InvalidOperationException("The book did not open.");
 
-        var document = await opener.ReadDocumentAsync(book, "one.xhtml", Token);
+        var document = await opener.ReadDocumentAsync(book, "one.xhtml", cancellationToken: Token);
         document?.ContentType.Should().Be(Application.Books.Reading.Documents.ReadingDocument.MediaType);
         Encoding.UTF8.GetString(document?.Content ?? []).Should().Contain("Words");
-        (await opener.ReadDocumentAsync(book, "two.xhtml", Token)).Should().BeNull();
+        (await opener.ReadDocumentAsync(book, "two.xhtml", cancellationToken: Token)).Should().BeNull();
         (await opener.ReadTvPictureAsync(book, "one.xhtml", null, Token)).Should().BeNull();
     }
 

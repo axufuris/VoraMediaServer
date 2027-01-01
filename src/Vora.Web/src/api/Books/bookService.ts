@@ -1,4 +1,5 @@
 import { apiClient, sendWhileLeaving } from '../client';
+import type { BookReadAlong } from './readAlongService';
 import type { RemovedHistoryVM } from '../Media/historyService';
 import { serverAddress } from '../../utils/serverAddress';
 
@@ -60,6 +61,7 @@ export interface BookEdition {
     isAbridged: boolean;
     progress: number;
     lastListenedAt?: string | null;
+    readAlong?: BookReadAlong | null;
 }
 
 export interface ReadingState {
@@ -287,8 +289,8 @@ export const bookService = {
     saveProgressWhileLeaving: (bookId: string, positionSeconds: number, playbackSpeed: number, serverId?: string): void =>
         sendWhileLeaving('POST', `/books/${bookId}/progress`, { positionSeconds, playbackSpeed }, serverId),
 
-    getEbookAddress: async (bookId: string, serverId?: string): Promise<EbookAddress> => {
-        const { data } = await apiClient.get<EbookAddress>(`/books/${bookId}/read-url`, { serverId, timeout: FIRST_OPENING_MS });
+    getEbookAddress: async (bookId: string, serverId?: string, audiobookId?: string): Promise<EbookAddress> => {
+        const { data } = await apiClient.get<EbookAddress>(`/books/${bookId}/read-url`, { params: audiobookId ? { audiobookId } : {}, serverId, timeout: FIRST_OPENING_MS });
         return { ...data, baseUrl: serverAddress(data.baseUrl, serverId) };
     },
 

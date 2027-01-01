@@ -70,6 +70,7 @@ const AdminRequestServersPage = lazyPage(() => import('./pages/Admin/RequestServ
 const AdminScanningPage = lazyPage(() => import('./pages/Admin/ScanningPage'));
 const AdminRequestApprovalPage = lazyPage(() => import('./pages/Admin/RequestApprovalPage'));
 const AdminAiStatsPage = lazyPage(() => import('./pages/Admin/AiStatsPage'));
+const AdminReadAlongPage = lazyPage(() => import('./pages/Admin/Features/ReadAlongPage'));
 const AdminAiSettingsPage = lazyPage(() => import('./pages/Admin/AiSettingsPage'));
 const AdminDedupePage = lazyPage(() => import('./pages/Admin/DedupePage'));
 const AdminMediaTrashPage = lazyPage(() => import('./pages/Admin/MediaTrashPage'));
@@ -189,6 +190,7 @@ const ADMIN_PAGES = (
         <Route path="appearance" element={<AdminAppearancePage />} />
         <Route path="appearance/:themeId" element={<AdminThemeEditorPage />} />
         <Route path="settings/:tab?" element={<AdminSettingsPage />} />
+        <Route path="read-along" element={<AdminReadAlongPage />} />
         <Route path="ai/:tab?" element={<TabbedAdminPage page="ai" panels={{ settings: <AdminAiSettingsPage />, usage: <AdminAiStatsPage /> }} />} />
         <Route path="plugins" element={<AdminPluginsPage />} />
         <Route path="external-connections/request-servers" element={<AdminRedirect to="/admin/requests/servers" />} />
