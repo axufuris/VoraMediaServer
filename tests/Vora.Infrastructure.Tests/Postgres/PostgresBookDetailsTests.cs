@@ -72,6 +72,19 @@ public sealed class PostgresBookDetailsTests(PostgresDatabase database) : IClass
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_rating_from_a_handful_of_people_is_left_out()
+    {
+        var few = await AddBookAsync();
+        var many = await AddBookAsync();
+
+        await SaveAsync(few, "one", Match() with { RatingCount = 1 });
+        await SaveAsync(many, "one", Match() with { RatingCount = 238 });
+
+        Assert.Null((await ReadAsync(few)).ThirdPartyRating1);
+        Assert.Equal(8.8m, (await ReadAsync(many)).ThirdPartyRating1);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task What_the_files_lack_is_filled_in_and_what_they_say_is_kept()
     {
         var id = await AddBookAsync(b => b.Overview = "From the file.");

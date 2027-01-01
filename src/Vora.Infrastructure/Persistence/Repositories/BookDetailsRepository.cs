@@ -14,6 +14,7 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
 {
     private const int MostGenres = 12;
     private const int LongestPublisher = 256;
+    private const int FewestRatings = 5;
     private const int LongestBiography = 20_000;
 
     private readonly BookReferences _references = new(context);
@@ -179,7 +180,7 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
         }
 
         if (Takes(BookDetail.Genres, nameof(Book.GenreNames), book.GenreNames is not { Count: > 0 }, match.Genres.Count > 0)) book.GenreNames = match.Genres.Take(MostGenres).ToList();
-        if (Takes(BookDetail.Rating, nameof(Book.ThirdPartyRating1), book.ThirdPartyRating1 == null, match.Rating is > 0))
+        if (Takes(BookDetail.Rating, nameof(Book.ThirdPartyRating1), book.ThirdPartyRating1 == null, match.Rating is > 0 && (match.RatingCount ?? FewestRatings) >= FewestRatings))
         {
             book.ThirdPartyRating1 = Math.Round((decimal)(match.Rating ?? 0) * 2, 1);
             book.ThirdPartyRating1Name = found.ProviderName;
