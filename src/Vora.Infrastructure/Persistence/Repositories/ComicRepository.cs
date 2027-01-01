@@ -495,18 +495,19 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         TopicCounts(issues).OrderByDescending(t => t.Issues).ThenBy(t => t.Name).Take(limit).ToListAsync(cancellationToken);
 
     private IQueryable<ComicTopicVM> TopicCounts(IQueryable<ComicIssue> issues) =>
-        context.ComicTopics
-            .AsNoTracking()
-            .Select(t => new ComicTopicVM
+        issues
+            .SelectMany(i => i.Topics, (i, l) => new { l.ComicTopicId, i.ComicSeriesId })
+            .GroupBy(l => l.ComicTopicId)
+            .Select(g => new { TopicId = g.Key, Issues = g.Count(), Series = g.Select(l => l.ComicSeriesId).Distinct().Count() })
+            .Join(context.ComicTopics.AsNoTracking(), g => g.TopicId, t => t.Id, (g, t) => new ComicTopicVM
             {
                 Id = t.Id,
                 Kind = t.Kind,
                 Name = t.Name,
                 ImageUrl = t.ImageUrl,
-                Issues = issues.Count(i => i.Topics.Any(l => l.ComicTopicId == t.Id)),
-                Series = issues.Where(i => i.Topics.Any(l => l.ComicTopicId == t.Id)).Select(i => i.ComicSeriesId).Distinct().Count()
-            })
-            .Where(t => t.Issues > 0);
+                Issues = g.Issues,
+                Series = g.Series
+            });
 
     private IOrderedQueryable<ComicSeries> Sorted(IQueryable<ComicSeries> series, ComicSeriesQuery query, Guid? profileId)
     {
@@ -515,8 +516,9 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         {
             ComicSeriesSort.StartYear => By(series.OrderBy(s => s.StartYear == null), s => s.StartYear, down),
             ComicSeriesSort.RecentlyAdded => By(series, s => s.LastContentAddedAt ?? s.AddedAt, !down),
-            ComicSeriesSort.RecentlyRead => By(series, s => context.UserReadingStates
-                .Where(r => r.ProfileId == profileId && context.ComicIssues.Any(i => i.Id == r.MediaItemId && i.ComicSeriesId == s.Id))
+            ComicSeriesSort.RecentlyRead => By(series, s => context.ComicIssues
+                .Where(i => i.ComicSeriesId == s.Id)
+                .SelectMany(i => context.UserReadingStates.Where(r => r.ProfileId == profileId && r.MediaItemId == i.Id))
                 .Max(r => r.LastReadAt) ?? DateTime.MinValue, !down),
             _ => By(series, s => s.SortTitle ?? s.Title, down)
         };
@@ -541,8 +543,9 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         CollectedEditions = issues.Count(i => i.ComicSeriesId == s.Id && i.IsCollected),
         Unread = issues.Count(i => i.ComicSeriesId == s.Id && !i.IsCollected && !context.UserReadingStates.Any(r => r.ProfileId == profileId && r.MediaItemId == i.Id && r.IsFinished)),
         AddedAt = s.AddedAt,
-        LastReadAt = context.UserReadingStates
-            .Where(r => r.ProfileId == profileId && context.ComicIssues.Any(i => i.Id == r.MediaItemId && i.ComicSeriesId == s.Id))
+        LastReadAt = context.ComicIssues
+            .Where(i => i.ComicSeriesId == s.Id)
+            .SelectMany(i => context.UserReadingStates.Where(r => r.ProfileId == profileId && r.MediaItemId == i.Id))
             .Max(r => r.LastReadAt)
     };
 
