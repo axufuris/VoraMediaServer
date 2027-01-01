@@ -9,6 +9,7 @@ import { readLibraryView, type LibraryView } from '../../../components/Books/boo
 import { FavoriteButton } from '../../../components/Books/BookGroupGrids';
 import HistoryButton from '../../../components/Books/HistoryButton';
 import UnreadableFiles from '../../../components/Books/UnreadableFiles';
+import LibraryCollections from '../../../components/Collections/LibraryCollections';
 import LibraryHero from '../../../components/Client/LibraryHero';
 import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
@@ -32,7 +33,7 @@ import { LIBRARY_TYPE_LABELS } from '../../../utils/libraryTypes';
 import { StorageKeys } from '../../../utils/storageKeys';
 
 type TileTab = 'arcs' | 'characters' | 'publishers' | 'creators';
-type ComicTab = 'series' | 'favorites' | 'for-you' | TileTab;
+type ComicTab = 'series' | 'collections' | 'favorites' | 'for-you' | TileTab;
 
 const TABS: readonly { key: ComicTab; label: string }[] = [
     { key: 'series', label: 'Series' },
@@ -40,6 +41,7 @@ const TABS: readonly { key: ComicTab; label: string }[] = [
     { key: 'characters', label: 'Characters' },
     { key: 'publishers', label: 'Publishers' },
     { key: 'creators', label: 'Creators' },
+    { key: 'collections', label: 'Collections' },
     { key: 'favorites', label: 'Favorites' },
     { key: 'for-you', label: 'For You' },
 ];
@@ -136,7 +138,7 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
     }, [library.id, serverId, version]);
 
     useEffect(() => {
-        if (tab === 'favorites' || tab === 'for-you') return;
+        if (tab === 'collections' || tab === 'favorites' || tab === 'for-you') return;
         let current = true;
         const load = async (): Promise<Shown> => {
             if (arcId) return { kind: 'issues', issues: await comicService.getAllIssues({ topicId: arcId }, serverId) };
@@ -236,6 +238,8 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
                         onChanged={reload}
                         peopleGrid={people => <TileGrid tab="creators" tiles={people.map(creatorTile)} serverId={serverId} onPick={narrowTo} />}
                     />
+                ) : tab === 'collections' ? (
+                    <LibraryCollections library={library} serverId={serverId} version={version} onChanged={reload} emptyText="Collections group comics with other comics, or with the films and shows made from them." />
                 ) : failure ? (
                     <EmptyState title="Couldn't load this library" description={failure} action={<Button type="button" onClick={reload}>Try again</Button>} />
                 ) : !shown ? (

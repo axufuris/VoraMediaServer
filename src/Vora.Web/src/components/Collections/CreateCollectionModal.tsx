@@ -17,6 +17,7 @@ import CollectionArtworkPanel, { type CollectionArtworkKind, type PosterSource }
 import { saveStagedArtwork, stagedArtworkOption, stagedArtworkProblems, useStagedArtwork, webImageAddress } from './stagedArtwork';
 import { useVoraPosters } from './useVoraPosters';
 import { isVoraPosterUrl, suggestVoraPoster } from '../../utils/voraPosters';
+import { libraryHoldsBooks } from '../../utils/libraryTypes';
 import Button from '../Client/Primitives/Button';
 import { TabStrip } from '../Client/Primitives/Tabs';
 import { SelectField, TextArea, TextField } from '../Client/Primitives/Field';
@@ -57,6 +58,7 @@ export default function CreateCollectionModal({
     // A global collection picks what its rules match; a library one matches
     // its library's kind.
     const [globalSmartMedia, setGlobalSmartMedia] = useState<SmartCollectionMedia>('Mixed');
+    const holdsReading = !isGlobal && libraryHoldsBooks(libraryType);
     const smartMedia: SmartCollectionMedia = isGlobal ? globalSmartMedia : (smartMediaForLibrary(libraryType) ?? 'Movies');
 
     const [sortProviderId, setSortProviderId] = useState('');
@@ -293,7 +295,7 @@ export default function CreateCollectionModal({
                                     className="w-full"
                                 >
                                     <option value="">Manual Management (None)</option>
-                                    <option value={SMART_CONTENT}>Smart (rule-based)</option>
+                                    {(!holdsReading || contentSyncProviderId === SMART_CONTENT) && <option value={SMART_CONTENT}>Smart (rule-based)</option>}
                                     {syncProviders.map(provider => (
                                         <option key={provider.id} value={provider.id}>
                                             {provider.name}

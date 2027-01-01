@@ -36,6 +36,7 @@ import { useFeatureFlags } from '../hooks/useFeatureFlags';
 import { useScrollRestoration } from '../hooks/useScrollRestoration';
 import type { FeatureFlagsVM } from '../api/System/featureFlagsService';
 import { moveShownNavItem } from '../utils/navOrder';
+import AddToCollectionProvider from '../components/Collections/AddToCollectionProvider';
 import AddToPlaylistProvider from '../components/Collections/AddToPlaylistProvider';
 import MediaItemMenuProvider from '../components/Media/ItemMenu/MediaItemMenuProvider';
 import { SidebarItemsContext } from './sidebarItems';
@@ -381,6 +382,7 @@ export default function MainLayout() {
             style={{ color: 'var(--vora-text-primary)' }}
         >
             <AddToPlaylistProvider>
+            <AddToCollectionProvider>
             <MediaItemMenuProvider>
 
             <ServerManagerModal
@@ -452,6 +454,7 @@ export default function MainLayout() {
             <NowPlayingFullscreen />
             {flags.liveTv && <ProgramReminderNotices />}
             </MediaItemMenuProvider>
+            </AddToCollectionProvider>
             </AddToPlaylistProvider>
         </div>
     );

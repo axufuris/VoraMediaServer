@@ -20,6 +20,7 @@ import LockButton from './LockButton';
 import { useVoraPosters } from './useVoraPosters';
 import { isVoraPosterUrl, suggestVoraPoster } from '../../utils/voraPosters';
 import Chip from '../Client/Primitives/Chip';
+import { libraryHoldsBooks } from '../../utils/libraryTypes';
 import Button from '../Client/Primitives/Button';
 import CloseButton from '../Client/Primitives/CloseButton';
 import { TabStrip } from '../Client/Primitives/Tabs';
@@ -202,6 +203,7 @@ export default function EditCollectionModal({
     };
 
     const isGlobal = !collection.libraryId || makeGlobal;
+    const holdsReading = !isGlobal && libraryHoldsBooks(libraryType);
     const smartMedia: SmartCollectionMedia = isGlobal
         ? globalSmartMedia
         : (smartMediaForLibrary(libraryType) ?? savedSmartMedia(collection.smartMediaType) ?? 'Movies');
@@ -327,7 +329,7 @@ export default function EditCollectionModal({
                                                 className="w-full"
                                             >
                                                 <option value="">Manual Management (None)</option>
-                                                <option value={SMART_CONTENT}>Smart (rule-based)</option>
+                                                {(!holdsReading || contentSyncProviderId === SMART_CONTENT) && <option value={SMART_CONTENT}>Smart (rule-based)</option>}
                                                 {syncProviders.map(provider => (
                                                     <option key={provider.id} value={provider.id}>
                                                         {provider.name}
