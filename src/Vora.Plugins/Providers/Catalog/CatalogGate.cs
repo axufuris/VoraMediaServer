@@ -9,6 +9,7 @@ internal sealed record CatalogGateOptions(TimeSpan Spacing)
     public int? RequestsPerResource { get; init; }
     public TimeSpan ResourceWindow { get; init; } = TimeSpan.FromHours(1);
     public TimeSpan DefaultPause { get; init; } = TimeSpan.FromMinutes(1);
+    public TimeSpan LongestWait { get; init; } = CatalogGate.LongestWait;
 }
 
 internal sealed record CatalogBlock(CatalogProblem Problem, DateTime? UntilUtc);
@@ -44,7 +45,7 @@ internal sealed class CatalogGate(CatalogGateOptions options, TimeProvider? time
                     var now = NowUtc;
                     if (credential != null && credential == _refusedCredential) return new CatalogBlock(CatalogProblem.CredentialsRefused, null);
                     if (_pause?.UntilUtc <= now) _pause = null;
-                    if (_pause?.UntilUtc is { } until && until - now > LongestWait) return _pause;
+                    if (_pause?.UntilUtc is { } until && until - now > options.LongestWait) return _pause;
                     if (ResourceSpent(resource, now) is { } spent) return spent;
 
                     var spacingEnds = _lastSentUtc == DateTime.MinValue ? now : _lastSentUtc + options.Spacing;

@@ -20,6 +20,7 @@ export interface FeatureFlagsVM {
     // Derived from the installed plugins rather than an admin toggle: true only
     // when a subtitle-search provider is installed AND configured.
     subtitleSearch: boolean;
+    dictionary: boolean;
     // Derived: the admin's toggle, For You, and an OpenAI key. A profile can
     // still have opted out - see UserProfileVM.aiMusicPlaylistsEnabled.
     aiPlaylists: boolean;
@@ -40,6 +41,7 @@ export const DEFAULT_FEATURE_FLAGS: FeatureFlagsVM = {
     // Off by default: the feature needs an API key, so assuming it works would
     // show a Find Subtitles button that can only fail.
     subtitleSearch: false,
+    dictionary: false,
     aiPlaylists: false,
     aiPlaylistRequests: false
 };

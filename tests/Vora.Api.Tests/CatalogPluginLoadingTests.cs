@@ -10,6 +10,7 @@ using Vora.Plugins.Providers.Metron;
 using Vora.Plugins.Providers.OpenLibrary;
 using Vora.Plugins.Providers.Radarr;
 using Vora.Plugins.Providers.Sonarr;
+using Vora.Plugins.Providers.Wiktionary;
 
 namespace Vora.Api.Tests;
 
@@ -21,6 +22,7 @@ public class CatalogPluginLoadingTests
         var services = Load();
 
         Registered<IBookMetadataProvider>(services).Should().BeEquivalentTo([typeof(OpenLibraryBookProvider), typeof(AudnexusBookProvider)]);
+        Registered<IDictionaryProvider>(services).Should().BeEquivalentTo([typeof(WiktionaryDictionaryProvider)]);
         Registered<IComicMetadataProvider>(services).Should().BeEquivalentTo([typeof(MetronComicProvider), typeof(ComicVineComicProvider)]);
     }
 
