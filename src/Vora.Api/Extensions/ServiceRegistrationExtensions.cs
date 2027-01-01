@@ -864,6 +864,8 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Voices.IVoiceChoiceManager, Vora.Application.Voices.VoiceChoiceManager>();
         services.AddScoped<ISyncAndStateManager, SyncAndStateManager>();
         services.AddScoped<ISystemSettingsManager, SystemSettingsManager>();
+        services.AddSingleton<Vora.Application.Settings.Schedules.IViewerTimeZone, Vora.Api.Authentication.HttpViewerTimeZone>();
+        services.AddScoped<Vora.Application.Settings.Schedules.IScheduleViewer, Vora.Application.Settings.Schedules.ScheduleViewer>();
         services.AddScoped<IClientDefaultsManager, ClientDefaultsManager>();
         services.AddScoped<IProfileClientSettingsManager, ProfileClientSettingsManager>();
         services.AddScoped<IProfileDeviceSettingsManager, ProfileDeviceSettingsManager>();
@@ -909,6 +911,11 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IClientTemplateManager, ClientTemplateManager>();
         services.AddScoped<IRetiredTemplateKeeper, RetiredTemplateKeeper>();
         services.AddScoped<IUserManager, UserManager>();
+        services.AddHttpContextAccessor();
+        services.AddSingleton<Vora.Application.Users.AccessHours.IProfileHours, Vora.Application.Users.AccessHours.ProfileHours>();
+        services.AddSingleton<Vora.Application.Users.AccessHours.ILinkViewer, Vora.Api.Authentication.HttpLinkViewer>();
+        services.AddScoped<Vora.Application.Users.AccessHours.IAllowedHoursNotice, Vora.Application.Users.AccessHours.AllowedHoursNotice>();
+        services.AddScoped<Vora.Application.Users.AccessHours.IClosedProfileStreams, Vora.Application.Users.AccessHours.ClosedProfileStreams>();
         services.AddScoped<IAccountAdminManager, AccountAdminManager>();
         services.AddScoped<IAccessTemplateManager, AccessTemplateManager>();
         services.AddScoped<IUserMediaStateManager, UserMediaStateManager>();
@@ -985,6 +992,7 @@ public static class ServiceRegistrationExtensions
 
     private static IServiceCollection AddVoraWorkers(this IServiceCollection services)
     {
+        services.AddHostedService<AccessHoursWorker>();
         services.AddHostedService<AnalyticsPollerWorker>();
         services.AddHostedService<DvrPostProcessingWorker>();
         services.AddHostedService<DvrStorageMonitorWorker>();

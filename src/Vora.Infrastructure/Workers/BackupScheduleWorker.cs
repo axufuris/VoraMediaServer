@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Backups;
+using Vora.Application.Settings.Schedules;
 
 namespace Vora.Infrastructure.Workers;
 
@@ -55,7 +56,7 @@ public sealed class BackupScheduleWorker : BackgroundService
         var settings = await settingsStore.GetAsync(ct);
         if (!settings.AutoBackupEnabled || settings.Cadence == BackupCadence.Off) return;
 
-        var zone = await settingsStore.GetScheduleTimeZoneAsync(ct);
+        var zone = new ScheduleView(await settingsStore.GetServerTimeZoneAsync(ct), null, DateTime.UtcNow).ZoneOf(settings.TimeZone);
         if (!BackupScheduleEvaluator.IsDue(settings, DateTime.UtcNow, zone)) return;
 
         _logger.LogInformation("Auto-backup is due ({Cadence} at {Hour:00}:{Minute:00} {Zone}); creating backup.",

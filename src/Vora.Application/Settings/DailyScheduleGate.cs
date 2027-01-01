@@ -2,14 +2,15 @@ namespace Vora.Application.Settings;
 
 public sealed class DailyScheduleGate
 {
-    private TimeSpan? _armedFor;
+    private (TimeSpan Time, string? Zone)? _armedFor;
     private DateTime _lastRunDate = DateTime.MinValue;
 
-    public bool IsDue(TimeSpan scheduledTime, DateTime now)
+    // `now` is the clock in `zone`. A time moved to another zone counts as a new time.
+    public bool IsDue(TimeSpan scheduledTime, DateTime now, string? zone = null)
     {
-        if (_armedFor != scheduledTime)
+        if (_armedFor != (scheduledTime, zone))
         {
-            _armedFor = scheduledTime;
+            _armedFor = (scheduledTime, zone);
             _lastRunDate = now.TimeOfDay >= scheduledTime ? now.Date : DateTime.MinValue;
         }
 

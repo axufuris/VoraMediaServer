@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Media;
 using Vora.Application.Settings;
+using Vora.Application.Settings.Schedules;
 
 namespace Vora.Infrastructure.Workers;
 
@@ -64,7 +65,7 @@ public class RecommendationRefreshWorker : BackgroundService
 
             var manager = scope.ServiceProvider.GetRequiredService<IMusicRecommendationManager>();
 
-            if (IsDueForRefresh(settings.DailyMixSchedule, settings.DailyMixLastRefreshedAt, DateTime.UtcNow))
+            if (IsDueForRefresh(settings.DailyMixSchedule, settings.DailyMixLastRefreshedAt, DateTime.UtcNow, settings.ZoneOf(ServerSchedules.MusicMixes)))
             {
                 _logger.LogInformation("Daily mix refresh: starting (schedule={Schedule}, last={Last})",
                     settings.DailyMixSchedule, settings.DailyMixLastRefreshedAt);
@@ -89,7 +90,7 @@ public class RecommendationRefreshWorker : BackgroundService
         }
     }
 
-    internal static bool IsDueForRefresh(string schedulePreset, DateTime? lastRefreshedAt, DateTime nowUtc)
+    internal static bool IsDueForRefresh(string schedulePreset, DateTime? lastRefreshedAt, DateTime nowUtc, TimeZoneInfo? zone = null)
     {
         if (string.Equals(schedulePreset, "ManualOnly", StringComparison.OrdinalIgnoreCase)) return false;
 
@@ -100,14 +101,14 @@ public class RecommendationRefreshWorker : BackgroundService
             case "Every12Hours":
                 return lastRefreshedAt == null || (nowUtc - lastRefreshedAt.Value) >= TimeSpan.FromHours(12);
             case "WeeklySunday3am":
-                return IsDueForDailyOrWeeklyUtc(nowUtc, lastRefreshedAt, targetHourUtc: 3, weekly: true, targetDow: DayOfWeek.Sunday);
+                return IsDueAt(nowUtc, lastRefreshedAt, zone ?? TimeZoneInfo.Utc, targetHour: 3, weekly: true, targetDow: DayOfWeek.Sunday);
             case "DailyMidnight":
-                return IsDueForDailyOrWeeklyUtc(nowUtc, lastRefreshedAt, targetHourUtc: 0, weekly: false, targetDow: null);
+                return IsDueAt(nowUtc, lastRefreshedAt, zone ?? TimeZoneInfo.Utc, targetHour: 0, weekly: false, targetDow: null);
             case "Daily6am":
-                return IsDueForDailyOrWeeklyUtc(nowUtc, lastRefreshedAt, targetHourUtc: 6, weekly: false, targetDow: null);
+                return IsDueAt(nowUtc, lastRefreshedAt, zone ?? TimeZoneInfo.Utc, targetHour: 6, weekly: false, targetDow: null);
             case "Daily3am":
             default:
-                return IsDueForDailyOrWeeklyUtc(nowUtc, lastRefreshedAt, targetHourUtc: 3, weekly: false, targetDow: null);
+                return IsDueAt(nowUtc, lastRefreshedAt, zone ?? TimeZoneInfo.Utc, targetHour: 3, weekly: false, targetDow: null);
         }
     }
 
@@ -117,19 +118,13 @@ public class RecommendationRefreshWorker : BackgroundService
         return (nowUtc - lastRefreshedAtUtc.Value) >= TimeSpan.FromDays(7);
     }
 
-    private static bool IsDueForDailyOrWeeklyUtc(DateTime nowUtc, DateTime? lastRefreshedAtUtc, int targetHourUtc, bool weekly, DayOfWeek? targetDow)
+    private static bool IsDueAt(DateTime nowUtc, DateTime? lastRefreshedAtUtc, TimeZoneInfo zone, int targetHour, bool weekly, DayOfWeek? targetDow)
     {
-        var todayTargetUtc = new DateTime(nowUtc.Year, nowUtc.Month, nowUtc.Day, targetHourUtc, 0, 0, DateTimeKind.Utc);
-        var pastTargetToday = nowUtc >= todayTargetUtc;
-        var dowMatches = !weekly || (targetDow.HasValue && nowUtc.DayOfWeek == targetDow.Value);
-
-        if (!dowMatches || !pastTargetToday) return false;
+        var now = TimeZoneInfo.ConvertTimeFromUtc(nowUtc, zone);
+        if (now.Hour < targetHour || weekly && now.DayOfWeek != targetDow) return false;
 
         if (lastRefreshedAtUtc == null) return true;
-        if (weekly)
-        {
-            return (nowUtc - lastRefreshedAtUtc.Value).TotalDays >= 6.9;
-        }
-        return lastRefreshedAtUtc.Value.Date < nowUtc.Date;
+        if (weekly) return (nowUtc - lastRefreshedAtUtc.Value).TotalDays >= 6.9;
+        return TimeZoneInfo.ConvertTimeFromUtc(lastRefreshedAtUtc.Value, zone).Date < now.Date;
     }
 }

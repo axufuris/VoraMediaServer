@@ -8,6 +8,7 @@ using Vora.Application.Books;
 using Vora.Application.Iptv;
 using Vora.Application.Maintenance;
 using Vora.Application.Settings;
+using Vora.Application.Settings.Schedules;
 using Vora.Application.Streaming;
 using Vora.Application.Tasks;
 using Vora.Application.Tasks.ViewModels;
@@ -31,6 +32,7 @@ public sealed class AutomaticServerUpdaterTests : IDisposable
     private readonly ITimeshiftCoordinator _live = Substitute.For<ITimeshiftCoordinator>();
     private readonly IReadingStateRepository _reading = Substitute.For<IReadingStateRepository>();
     private readonly ISystemSettingsRepository _settings = Substitute.For<ISystemSettingsRepository>();
+    private readonly IViewerTimeZone _viewer = Substitute.For<IViewerTimeZone>();
     private readonly IClientNotifier _notifier = Substitute.For<IClientNotifier>();
     private readonly ServerSetting _saved = new() { AutomaticUpdatesEnabled = true, ScheduleTimeZone = Chicago };
     private readonly ListLogger _log = new();
@@ -289,7 +291,7 @@ public sealed class AutomaticServerUpdaterTests : IDisposable
         using var hold = HoldTheInstall();
         var manager = new ServerUpdateManager(
             _kit.Install, new RunningServerVersion(UpdateTestKit.Running), _kit.State, _kit.Checker, _runner, _host,
-            _services.GetRequiredService<IServerActivity>(), _settings, _notifier);
+            _services.GetRequiredService<IServerActivity>(), _settings, _notifier, new ScheduleViewer(_settings, _viewer, _kit.Clock));
 
         (await manager.ApplyAsync(new ApplyServerUpdateRequest(), Ct)).Outcome.Should().Be(ServerUpdateOutcome.Started);
         (await _updater.TickAsync(Ct)).Step.Should().Be(AutomaticUpdateStep.AlreadyUpdating);
@@ -312,7 +314,7 @@ public sealed class AutomaticServerUpdaterTests : IDisposable
         await FindAsync();
         var manager = new ServerUpdateManager(
             _kit.Install, new RunningServerVersion(UpdateTestKit.Running), _kit.State, _kit.Checker, _runner, _host,
-            _services.GetRequiredService<IServerActivity>(), _settings, _notifier);
+            _services.GetRequiredService<IServerActivity>(), _settings, _notifier, new ScheduleViewer(_settings, _viewer, _kit.Clock));
         new AutomaticUpdateRecord("1.6.0", HalfPastThreeInChicago, "The download was refused: size").Write(_kit.Folder);
 
         var status = await manager.GetStatusAsync();
@@ -322,6 +324,7 @@ public sealed class AutomaticServerUpdaterTests : IDisposable
             Enabled = true,
             WindowStart = "03:00",
             WindowEnd = "05:00",
+            TimeZone = Chicago,
             LastAttempt = new AutomaticUpdateAttemptVM
             {
                 Version = "1.6.0", At = HalfPastThreeInChicago, Outcome = AutomaticUpdateOutcome.Failed, Failure = "The download was refused: size"
@@ -338,11 +341,11 @@ public sealed class AutomaticServerUpdaterTests : IDisposable
         _settings.GetSettingsForUpdateAsync().Returns(_ => _saved);
         var manager = new ServerUpdateManager(
             _kit.Install, new RunningServerVersion(UpdateTestKit.Running), _kit.State, _kit.Checker, _runner, _host,
-            _services.GetRequiredService<IServerActivity>(), _settings, _notifier);
+            _services.GetRequiredService<IServerActivity>(), _settings, _notifier, new ScheduleViewer(_settings, _viewer, _kit.Clock));
 
         var saved = await manager.SaveAutomaticAsync(new AutomaticUpdateSettingsRequest { Enabled = false, WindowStart = "23:30", WindowEnd = "01:15" });
 
-        saved?.Automatic.Should().BeEquivalentTo(new AutomaticUpdateVM { Enabled = false, WindowStart = "23:30", WindowEnd = "01:15" });
+        saved?.Automatic.Should().BeEquivalentTo(new AutomaticUpdateVM { Enabled = false, WindowStart = "23:30", WindowEnd = "01:15", TimeZone = Chicago });
         await _settings.Received(1).SaveChangesAsync();
         await _notifier.Received(1).NotifyServerUpdateChangedAsync();
 
@@ -350,6 +353,27 @@ public sealed class AutomaticServerUpdaterTests : IDisposable
         (await manager.SaveAutomaticAsync(new AutomaticUpdateSettingsRequest { Enabled = true, WindowStart = "late", WindowEnd = "04:00" })).Should().BeNull();
         _saved.AutomaticUpdatesEnabled.Should().BeFalse();
         await _settings.Received(1).SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task The_window_is_shown_and_saved_in_the_admins_own_time_zone()
+    {
+        _settings.GetSettingsForUpdateAsync().Returns(_ => _saved);
+        _viewer.Zone.Returns(TimeZoneInfo.FindSystemTimeZoneById("America/New_York"));
+        var manager = new ServerUpdateManager(
+            _kit.Install, new RunningServerVersion(UpdateTestKit.Running), _kit.State, _kit.Checker, _runner, _host,
+            _services.GetRequiredService<IServerActivity>(), _settings, _notifier, new ScheduleViewer(_settings, _viewer, _kit.Clock));
+
+        (await manager.GetStatusAsync()).Automatic.Should().BeEquivalentTo(new { WindowStart = "04:00", WindowEnd = "06:00", TimeZone = Chicago });
+
+        await manager.SaveAutomaticAsync(new AutomaticUpdateSettingsRequest { Enabled = true, WindowStart = "04:00", WindowEnd = "06:00" });
+        _saved.Should().BeEquivalentTo(new { AutomaticUpdateWindowStart = TimeSpan.FromHours(3), AutomaticUpdateWindowEnd = TimeSpan.FromHours(5) });
+        _saved.TimeZonesBySchedule.Should().BeEmpty();
+
+        // 03:30 in Chicago is 04:30 in New York: too early for a window that opens at 5 there.
+        await manager.SaveAutomaticAsync(new AutomaticUpdateSettingsRequest { Enabled = true, WindowStart = "05:00", WindowEnd = "06:00" });
+        _saved.ZoneOf(ServerSchedules.AutomaticUpdates).Id.Should().Be("America/New_York");
+        (await _updater.TickAsync(Ct)).Step.Should().Be(AutomaticUpdateStep.OutsideWindow);
     }
 
     private sealed class ListLogger : ILogger<AutomaticServerUpdater>

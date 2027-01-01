@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useMatch } from 'react-router-dom';
 import SidebarV2 from './SidebarV2';
 import TopAppBar from './TopAppBar';
 import SearchPalette from './SearchPalette';
+import AllowedHoursNotice from '../AllowedHoursNotice';
 import SetupGuidePrompt from '../SetupGuide/SetupGuidePrompt';
 import PhoneNavDrawer from '../../Layout/PhoneNavDrawer';
 
 export default function AdminShell() {
+    const serverId = useMatch('/admin/server/:serverId/*')?.params.serverId;
     const [isPaletteOpen, setIsPaletteOpen] = useState(false);
     const [isPhoneNavOpen, setIsPhoneNavOpen] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
@@ -78,6 +80,7 @@ export default function AdminShell() {
             </div>
             <SearchPalette isOpen={isPaletteOpen} onClose={closePalette} />
             <SetupGuidePrompt />
+            <AllowedHoursNotice serverId={serverId} />
         </div>
     );
 }

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
+using Vora.Api.Middleware;
 using Vora.Application.Books;
 using Vora.Application.Books.Activity;
 using Vora.Application.Books.Details;
@@ -69,7 +70,7 @@ public static class BookEndpoints
         group.MapGet("/{bookId:guid}/up-next", GetUpNextAsync).WithName("GetBookUpNext").Produces<BookUpNextVM>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
         group.MapGet("/{bookId:guid}/stream-url", GetStreamUrlAsync).WithName("GetBookStreamUrl").Produces<BookStreamVM>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
 
-        MapState(group.MapPost("/{bookId:guid}/progress", SaveProgressAsync), "SaveBookProgress");
+        MapState(group.MapPost("/{bookId:guid}/progress", SaveProgressAsync).OpenOutsideHours(), "SaveBookProgress");
         MapState(group.MapPost("/{bookId:guid}/finished", (Guid bookId, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) => SetFinishedAsync(bookId, true, user, manager, ct)), "MarkBookFinished");
         MapState(group.MapPost("/{bookId:guid}/unfinished", (Guid bookId, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) => SetFinishedAsync(bookId, false, user, manager, ct)), "MarkBookUnfinished");
         MapState(group.MapPost("/{bookId:guid}/start-over", StartOverAsync), "StartBookOver");

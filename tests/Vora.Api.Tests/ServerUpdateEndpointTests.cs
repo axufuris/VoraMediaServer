@@ -76,12 +76,13 @@ public sealed class ServerUpdateEndpointTests(VoraApiTestFactory factory) : ICla
             row.AutomaticUpdatesEnabled = false;
             row.AutomaticUpdateWindowStart = TimeSpan.FromHours(3);
             row.AutomaticUpdateWindowEnd = TimeSpan.FromHours(5);
+            row.ScheduleTimeZone = "America/Chicago";
             await repository.SaveChangesAsync();
         }
 
         var before = await client.GetFromJsonAsync<ServerUpdateStatusVM>("/api/system/update", Json, cancellationToken)
             ?? throw new InvalidOperationException("No status.");
-        before.Automatic.Should().BeEquivalentTo(new AutomaticUpdateVM { Enabled = false, WindowStart = "03:00", WindowEnd = "05:00" });
+        before.Automatic.Should().BeEquivalentTo(new AutomaticUpdateVM { Enabled = false, WindowStart = "03:00", WindowEnd = "05:00", TimeZone = "America/Chicago" });
 
         using var put = await client.PutAsJsonAsync("/api/system/update/automatic", Window(true, "23:30", "01:00"), Json, cancellationToken);
         put.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -89,7 +90,7 @@ public sealed class ServerUpdateEndpointTests(VoraApiTestFactory factory) : ICla
 
         var after = await client.GetFromJsonAsync<ServerUpdateStatusVM>("/api/system/update", Json, cancellationToken)
             ?? throw new InvalidOperationException("No status.");
-        after.Automatic.Should().BeEquivalentTo(new AutomaticUpdateVM { Enabled = true, WindowStart = "23:30", WindowEnd = "01:00" });
+        after.Automatic.Should().BeEquivalentTo(new AutomaticUpdateVM { Enabled = true, WindowStart = "23:30", WindowEnd = "01:00", TimeZone = "America/Chicago" });
         using var verify = host.Services.CreateScope();
         var saved = await verify.ServiceProvider.GetRequiredService<ISystemSettingsRepository>().GetSettingsAsync();
         (saved.AutomaticUpdatesEnabled, saved.AutomaticUpdateWindowStart, saved.AutomaticUpdateWindowEnd)

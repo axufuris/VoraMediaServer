@@ -92,6 +92,27 @@ Folded into `ChangesSinceInitial` (`docs/database.md`); every existing account i
 
 *Allow subtitle downloads* (`Users.CanSearchSubtitles`, on by default, the editor's Libraries tab) is the same kind of account switch, copied by templates. Off, the profile token's `canSearchSubtitles` is `False`, so `GET /api/server/features` answers `subtitleSearch` false and every client hides Find Subtitles, and `/api/media/{id}/subtitles/search` and `/download` answer 403 (`SubtitleSearchEndpoints`, `docs/subtitles.md`). A download is added to the title for every account, which is why an admin may want it off for some. An admin keeps it. Folded into `ChangesSinceInitial`; every existing account and template is on.
 
+## Allowed hours
+
+A profile can have *Allowed Access Times* (the **Schedule** tab of the profile editor, `ProfileAccessSchedule`): windows of a day, a start and an end. None means any time. The server holds every app to them.
+
+**The times** (`WeeklyHours`) are in the time zone of whoever set them, and each block keeps its own (`ProfileAccessSchedule.TimeZone`), so 08:00 stays 08:00 when the clocks change. Someone in another time zone sees and edits them in theirs; a block without a zone is in the server's ([`schedules.md`](schedules.md)). Changing the clock or the time zone of the viewer's device doesn't open anything. An end before the start runs past midnight and belongs to the day it starts on. An end of 23:59 or 24:00 is the end of the day, and the same start and end is the whole day. Windows that touch are one. A time that can't be read is refused with a 400 when the profile is saved.
+
+**What happens outside them:**
+
+- Every signed-in request of the profile, a reading app's too ([`reader-apps.md`](reader-apps.md)), gets a **403** problem answer (`AccessHoursMiddleware`): title "Outside this profile's allowed hours", a `detail` such as "Kid can use Vora again tomorrow at 8:00 AM.", the same sentence as `message`, `code` `outside_allowed_hours` and `opensAt` (UTC). The sentence is in the time zone of the request (`X-Vora-Time-Zone`). It is not a 401, which an app answers by signing out.
+- A video that is playing is stopped within about 15 seconds of the closing time (`AccessHoursWorker`, `ClosedProfileStreams`) with the same `stop` command an admin's *Stop* sends, and the message as its reason, in the time zone the profile last asked from. The place is kept.
+- Links that need no sign-in (video pieces, direct play, music, audiobooks, books, comics, live TV, recordings) carry the profile they were made for and stop working one minute after the closing time (`ILinkViewer`, used by `StreamingTokenSigner` and the live TV passthrough tickets). An answer still being sent then, such as radio, is cut off.
+- A recording that was scheduled still records.
+
+**What stays open** (`OpenOutsideHours()` on the route): the account's profile list, PIN check and profile switch, the version and feature flags, the theme and template, the live connection (`/hubs/Vora`), the ping and end of a stream, and saving the place in an audiobook, book, comic, podcast or music queue (KOReader's too), so nothing is lost when the time runs out. `GET /api/users/profiles/me/access-hours` says whether the profile is open, when that changes, and the time zone; a client's locked screen uses it. The web client asks it every 30 seconds, and only for a profile with hours.
+
+**Who is never held to them:** the main profile of any account, because it sets the hours of the others and no client shows a Schedule tab for it, and API keys.
+
+**After the update.** Hours saved before the server checked them start to count at once. At its first start the server notes whether any profile has hours (`AllowedHoursNotice`, kept in `PluginSettings` under `vora_notices`, so no column was needed). If so, server admins see a notice on the web, in the client and in the admin, that names the profiles and the time zone and links to both. *Got it* ends it for every admin; *Remind me later* brings it back at the next visit. A server without such hours never shows it, also when hours are set later. `GET` / `DELETE /api/settings/allowed-hours-notice`.
+
+`ProfileHours` keeps the hours of the profiles that have any in memory: read again every 30 seconds, and at once when a profile is saved. If they can't be read, the last known ones stay in force.
+
 ## Read-along
 
 *Allow read-along* (`Users.CanUseReadAlong`, on by default, the editor's Libraries tab) works the same way, through the profile token's `canUseReadAlong`. Off, a book's details say nothing about read-along and `read-url?audiobookId=` answers 404 ([`read-along.md`](read-along.md)).

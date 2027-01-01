@@ -82,7 +82,9 @@ export interface BackupSettingsVM {
     effectiveDirectory: string;
     lastSuccessfulRunUtc?: string | null;
     nextScheduledRunUtc?: string | null;
+    // The zone the times above are in, and the one they were set in.
     scheduleTimeZone?: string | null;
+    setInTimeZone?: string | null;
     includedSectionKeys?: string[] | null;
     availableSections: AvailableSectionVM[];
 }

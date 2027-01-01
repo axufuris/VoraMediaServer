@@ -37,6 +37,7 @@ public static class StartupTaskExtensions
         await CheckStorageFoldersAsync(services);
         await SeedPluginSettingsFromEnvironmentAsync(services);
         await KeepRetiredTemplatesAsync(services);
+        await DecideAllowedHoursNoticeAsync(services);
         await MoveLibrariesOffRetiredRatingsProvidersAsync(services);
         await RefreshSeasonRatingsAsync(services);
         await RemoveUnwantedLinkedVideosAsync(services);
@@ -60,6 +61,19 @@ public static class StartupTaskExtensions
         catch (Exception ex)
         {
             scope.ServiceProvider.GetRequiredService<ILogger<Program>>().LogError(ex, "Could not keep the client templates that are no longer built in; it is tried again at the next start.");
+        }
+    }
+
+    private static async Task DecideAllowedHoursNoticeAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        try
+        {
+            await scope.ServiceProvider.GetRequiredService<Vora.Application.Users.AccessHours.IAllowedHoursNotice>().DecideAsync();
+        }
+        catch (Exception ex)
+        {
+            scope.ServiceProvider.GetRequiredService<ILogger<Program>>().LogWarning(ex, "Could not check whether profiles already have allowed hours; it is tried again at the next start.");
         }
     }
 

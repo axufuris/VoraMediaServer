@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Books;
@@ -11,9 +13,11 @@ using Vora.Application.Comics.ViewModels;
 using Vora.Application.Media;
 using Vora.Application.ReaderApps;
 using Vora.Application.Settings;
+using Vora.Application.Users.AccessHours;
 using Vora.Domain.Entities.ReaderApps;
 using Vora.Domain.Entities.Settings;
 using Vora.Domain.Entities.Users;
+using Vora.Infrastructure.Persistence;
 
 namespace Vora.Api.Tests;
 
@@ -51,8 +55,10 @@ public sealed class ReaderAppEndpointTests : IClassFixture<VoraApiTestFactory>, 
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private HttpClient CreateClient() => _factory.SharedServer(stubs => stubs
-        .Replace(_repository).Replace(_books).Replace(_comics).Replace(_comicReader).Replace(_files).Replace(_settings)).CreateClient();
+    private HttpClient CreateClient() => Server().CreateClient();
+
+    private WebApplicationFactory<Program> Server() => _factory.SharedServer(stubs => stubs
+        .Replace(_repository).Replace(_books).Replace(_comics).Replace(_comicReader).Replace(_files).Replace(_settings));
 
     private HttpClient App(string secret = Secret)
     {
@@ -74,6 +80,28 @@ public sealed class ReaderAppEndpointTests : IClassFixture<VoraApiTestFactory>, 
         var client = CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", JwtTestHelpers.IssueProfileToken(_account.Id, _profile.Id));
         return client;
+    }
+
+    [Theory]
+    [InlineData("/opds")]
+    [InlineData("/koreader/syncs/progress/" + Document)]
+    public async Task A_reading_app_is_held_to_the_profiles_allowed_hours(string address)
+    {
+        var anotherDay = DateTime.UtcNow.AddDays(3).DayOfWeek;
+        var server = Server();
+        using (var scope = server.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<VoraDbContext>();
+            _profile.AccessSchedules.Add(new ProfileAccessSchedule { DayOfWeek = anotherDay, StartTime = TimeSpan.FromHours(8), EndTime = TimeSpan.FromHours(9) });
+            db.AddRange(_account, _profile);
+            await db.SaveChangesAsync(Token);
+        }
+        await server.Services.GetRequiredService<IProfileHours>().RefreshAsync(now: true);
+
+        using var answer = await App().GetAsync(address, Token);
+
+        answer.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await answer.Content.ReadAsStringAsync(Token)).Should().Contain($"Sam can use Vora again on {anotherDay} at 8:00 AM.");
     }
 
     [Theory]

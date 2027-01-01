@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
+using Vora.Api.Middleware;
 using Vora.Application.Books;
 using Vora.Application.Books.Activity;
 using Vora.Application.Books.Details;
@@ -75,7 +76,7 @@ public static class ComicEndpoints
         group.MapGet("/history", GetHistoryAsync).WithName("ListComicHistory").Produces<ComicHistoryPageVM>(StatusCodes.Status200OK);
 
         MapState(group.MapGet("/issues/{issueId:guid}/state", GetStateAsync), "GetComicState");
-        MapState(group.MapPost("/issues/{issueId:guid}/progress", SavePlaceAsync), "SaveComicProgress");
+        MapState(group.MapPost("/issues/{issueId:guid}/progress", SavePlaceAsync).OpenOutsideHours(), "SaveComicProgress");
         MapState(group.MapPost("/issues/{issueId:guid}/finished", (Guid issueId, ClaimsPrincipal user, IComicReadingManager manager, CancellationToken ct) => SetFinishedAsync(issueId, true, user, manager, ct)), "MarkComicFinished");
         MapState(group.MapDelete("/issues/{issueId:guid}/finished", (Guid issueId, ClaimsPrincipal user, IComicReadingManager manager, CancellationToken ct) => SetFinishedAsync(issueId, false, user, manager, ct)), "MarkComicUnfinished");
         MapState(group.MapPost("/issues/{issueId:guid}/start-over", StartOverAsync), "StartComicOver");
