@@ -143,7 +143,7 @@ public class RequestManager : IRequestManager
 
             if (existingRequest.Status != RequestStatus.Pending) return Outcome(existingRequest.Status, existingRequest.AutoApproved);
 
-            var decisionForExisting = await _approval.DecideAsync(policy, externalId, existingRequest.ProviderId, type);
+            var decisionForExisting = await _approval.DecideAsync(policy, externalId, existingRequest.ProviderId, type, user.Id, profileId);
             if (!decisionForExisting.Approve) return Outcome(existingRequest.Status, false);
 
             Record(existingRequest, decisionForExisting);
@@ -152,7 +152,7 @@ public class RequestManager : IRequestManager
             return Outcome(sent ? RequestStatus.Processing : existingRequest.Status, true, !sent);
         }
 
-        var decision = await _approval.DecideAsync(policy, externalId, providerId, type);
+        var decision = await _approval.DecideAsync(policy, externalId, providerId, type, user.Id, profileId);
 
         var newRequest = new MediaRequest
         {
