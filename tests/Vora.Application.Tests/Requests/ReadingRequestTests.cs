@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using System.Linq.Expressions;
 using Vora.Application.Analysis;
+using Vora.Application.Books;
 using Vora.Application.Libraries;
 using Vora.Application.Media;
 using Vora.Application.Notifications;
@@ -151,6 +152,52 @@ public class ReadingRequestTests
 
         (await RequestAsync(Ask("EBook")))?.RequestStatus.Should().Be(isSent ? RequestStatus.Processing : RequestStatus.Pending);
         if (!isSent) _saved.Should().ContainSingle().Which.ApprovalReasons.Should().Equal(RequestApprovalReasons.WeeklyLimitReached);
+    }
+
+    private static CreateReadingRequestDto AskForComic() => new() { Type = "Comic", ExternalId = "18166", Title = "Harbor Watch", Year = 2016 };
+
+    private void TakesComics()
+    {
+        _server.MediaType = "Comic";
+        _plugin.SupportedMediaTypes.Returns(["Comic"]);
+        _plugin.RequestAsync(Arg.Any<RequestServerConnection>(), Arg.Any<ReadingRequest>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([new RequestPartResult()]);
+        _plugin.FindTitlesAsync(Arg.Any<RequestServerConnection>(), "cv:18166", Arg.Any<CancellationToken>())
+            .Returns(RequestAnswer<IReadOnlyList<RequestTitle>>.Of([new RequestTitle { Id = "18166", Title = "The Harbor Watch", Year = 2016 }]));
+        _libraries.GetAllProjectedAsync(Arg.Any<Expression<Func<MediaLibrary, LibraryType>>>()).Returns([LibraryType.Comic]);
+        _shelf.GetComicSeriesNameAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns((string?)null);
+        _books.FindComicSeriesAsync(Arg.Any<RequestedComic>(), Arg.Any<CancellationToken>()).Returns((Guid?)null);
+        _books.GetAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
+    }
+
+    [Fact]
+    public async Task A_comic_request_is_sent_and_closed_when_an_issue_of_that_run_arrives()
+    {
+        TakesComics();
+        (await RequestAsync(AskForComic()))?.RequestStatus.Should().Be(RequestStatus.Processing);
+        await _watchlist.DidNotReceiveWithAnyArgs().AddAsync(default, new WatchlistRequest { ExternalId = "", ProviderId = "", Type = "", Title = "" }, Arg.Any<CancellationToken>());
+
+        await _manager.ArrivedAsync(Guid.NewGuid(), [Guid.NewGuid()], TestContext.Current.CancellationToken);
+        _saved.Single().Status.Should().Be(RequestStatus.Processing);
+
+        var series = Guid.NewGuid();
+        _books.FindComicSeriesAsync(new RequestedComic("18166", BookNames.TitleKey("Harbor Watch"), 2016), Arg.Any<CancellationToken>()).Returns(series);
+        await _manager.ArrivedAsync(Guid.NewGuid(), [Guid.NewGuid()], TestContext.Current.CancellationToken);
+
+        _saved.Single().Status.Should().Be(RequestStatus.Available);
+        await _email.Received(1).NotifyRequestAvailableAsync(_saved.Single(), series, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("Harbor Watch", true, true)]
+    [InlineData("Harbor Watch", false, false)]
+    [InlineData(null, true, false)]
+    public async Task Sends_more_of_a_comic_in_the_library_while_that_rule_is_on(string? shelved, bool isOn, bool isSent)
+    {
+        TakesComics();
+        AsksConditionally(rules => rules.ApproveKnownComics = isOn);
+        _shelf.GetComicSeriesNameAsync(BookNames.TitleKey("Harbor Watch"), Arg.Any<CancellationToken>()).Returns(shelved);
+
+        (await RequestAsync(AskForComic()))?.RequestStatus.Should().Be(isSent ? RequestStatus.Processing : RequestStatus.Pending);
     }
 
     private static RequestServerVM Server(string type, string settings = "{}") => new()

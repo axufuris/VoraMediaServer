@@ -65,7 +65,7 @@ export const readingRequestService = {
 
     request: async (type: ReadingType, title: RequestableTitle, bothFormats: boolean, serverId?: string): Promise<ReadingRequestOutcome> => {
         const response = await apiClient.post<ReadingRequestOutcome>('/requests/reading', {
-            type, externalId: title.externalId, title: title.title, author: title.author, coverUrl: title.coverUrl, bothFormats,
+            type, externalId: title.externalId, title: title.title, author: title.author, year: title.year, coverUrl: title.coverUrl, bothFormats,
         }, { serverId });
         return response.data;
     },

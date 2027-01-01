@@ -14,7 +14,7 @@ interface ApprovalRulesEditorProps {
 }
 
 type ReadingKey = 'autoApproveEBooks' | 'autoApproveAudiobooks' | 'autoApproveComics';
-type SwitchKey = 'autoApproveMovies' | 'autoApproveShows' | ReadingKey | 'approveNextInSeries' | 'approveKnownAuthors' | 'includeSpecials' | 'countExistingEpisodes' | 'countQueuedEpisodes' | 'requireApprovalForIncompleteMetadata';
+type SwitchKey = 'autoApproveMovies' | 'autoApproveShows' | ReadingKey | 'approveNextInSeries' | 'approveKnownAuthors' | 'approveKnownComics' | 'includeSpecials' | 'countExistingEpisodes' | 'countQueuedEpisodes' | 'requireApprovalForIncompleteMetadata';
 type LimitKey = 'maxMissingEpisodes' | 'maxMissingSeasons' | 'maxEpisodesPerSeason';
 
 const READING: { key: ReadingKey; label: string }[] = [
@@ -158,6 +158,7 @@ export default function ApprovalRulesEditor({ idPrefix, rules, settings, onChang
                     <div className="space-y-3">
                         {switchRow('approveNextInSeries', 'Approve the next book in a series being read')}
                         {switchRow('approveKnownAuthors', 'Approve books by authors in the library')}
+                        {recommended.approveKnownComics !== undefined && switchRow('approveKnownComics', 'Approve more of a comic in the library')}
                         <LimitField
                             id={`${idPrefix}-maxReadingRequestsPerWeek`}
                             label="Most books and comics per account in 7 days"

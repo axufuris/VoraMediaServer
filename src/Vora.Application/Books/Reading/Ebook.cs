@@ -2,6 +2,7 @@ using System.Text;
 using System.Xml.Linq;
 using Vora.Application.Books.Files;
 using Vora.Application.Books.Files.Epub;
+using Vora.Application.Books.ReadAlong;
 using Vora.Application.Books.Reading.Documents;
 
 namespace Vora.Application.Books.Reading;
@@ -12,6 +13,7 @@ public sealed class Ebook
     private readonly EbookAddresses _addresses;
     private readonly Dictionary<string, EpubResource> _resources;
     private readonly IReadOnlyList<NarrationClip> _clips;
+    private readonly IReadOnlyList<string> _order;
 
     private Ebook(string path, EpubFile epub, BookArchive archive)
     {
@@ -27,7 +29,8 @@ public sealed class Ebook
 
         Manifest = EbookManifestBuilder.Build(book, order, _resources, _addresses, archive);
         Positions = EbookManifestBuilder.Positions(book, order, archive);
-        var read = order.Select(item => item.Resource.Path).ToHashSet(StringComparer.Ordinal);
+        _order = order.Select(item => item.Resource.Path).ToList();
+        var read = _order.ToHashSet(StringComparer.Ordinal);
         _clips = NarrationReader.Read(epub, order.Select(item => item.Resource), _addresses)
             .Where(clip => read.Contains(clip.Page) && EbookKinds.Of(_resources[clip.Audio].MediaType) == EbookKind.Sound)
             .ToList();
@@ -79,18 +82,52 @@ public sealed class Ebook
     public byte[]? ReadPicture(string pathInBook) =>
         _resources.TryGetValue(pathInBook, out var resource) && EbookKinds.Of(resource.MediaType) == EbookKind.Picture ? ReadBytes(resource.Path, EbookKind.Picture) : null;
 
-    public ReadingDocument? ReadDocument(string pathInBook, CancellationToken cancellationToken = default)
+    public EbookContent? ReadWithSentences(string pathInBook, CancellationToken cancellationToken = default)
+    {
+        if (!IsPage(pathInBook)) return Read(pathInBook, cancellationToken);
+        using var archive = BookArchive.Open(_path);
+        return new EbookContent(PageCleaner.WritePage(MarkedPage(archive, pathInBook, cancellationToken).Page), EbookKinds.PageType);
+    }
+
+    public ReadingDocument? ReadDocument(string pathInBook, CancellationToken cancellationToken = default) => ReadDocument(pathInBook, false, cancellationToken);
+
+    public ReadingDocument? ReadDocumentWithSentences(string pathInBook, CancellationToken cancellationToken = default) => ReadDocument(pathInBook, true, cancellationToken);
+
+    internal IReadOnlyList<BookPageSentences> Sentences(CancellationToken cancellationToken = default)
+    {
+        var pages = new List<BookPageSentences>();
+        using var archive = BookArchive.Open(_path);
+        foreach (var path in _order.Where(IsPage))
+        {
+            var (_, sentences) = MarkedPage(archive, path, cancellationToken);
+            if (sentences.Count > 0) pages.Add(new BookPageSentences(EbookAddresses.Href(path), sentences));
+        }
+        return pages;
+    }
+
+    private ReadingDocument? ReadDocument(string pathInBook, bool withSentences, CancellationToken cancellationToken)
     {
         if (!_resources.TryGetValue(pathInBook, out var resource)) return null;
         var kind = EbookKinds.Of(resource.MediaType);
         if (kind is not (EbookKind.Page or EbookKind.Drawing)) return null;
 
         using var archive = BookArchive.Open(_path);
-        var page = kind == EbookKind.Page
-            ? PageCleaner.ReadPage(archive.ReadBytes(resource.Path, EbookLimits.LongestResource), resource.Path, _addresses, cancellationToken)
-            : new XElement(Xhtml.Name("html"), new XElement(Xhtml.Name("body"), new XElement(Xhtml.Name("img"), new XAttribute("src", Uri.EscapeDataString(Path.GetFileName(resource.Path))))));
+        var page = kind == EbookKind.Drawing
+            ? new XElement(Xhtml.Name("html"), new XElement(Xhtml.Name("body"), new XElement(Xhtml.Name("img"), new XAttribute("src", Uri.EscapeDataString(Path.GetFileName(resource.Path))))))
+            : withSentences ? MarkedPage(archive, resource.Path, cancellationToken).Page : CleanPage(archive, resource.Path, cancellationToken);
         var pictures = new ReadingPictures(archive, _resources);
         return ReadingDocumentBuilder.Build(page, resource.Path, StylesOf(page, resource.Path, archive), pictures.Find, cancellationToken);
+    }
+
+    private bool IsPage(string pathInBook) => _resources.TryGetValue(pathInBook, out var resource) && EbookKinds.Of(resource.MediaType) == EbookKind.Page;
+
+    private XElement CleanPage(BookArchive archive, string path, CancellationToken cancellationToken) =>
+        PageCleaner.ReadPage(archive.ReadBytes(path, EbookLimits.LongestResource), path, _addresses, cancellationToken);
+
+    private (XElement Page, IReadOnlyList<PageSentence> Sentences) MarkedPage(BookArchive archive, string path, CancellationToken cancellationToken)
+    {
+        var page = CleanPage(archive, path, cancellationToken);
+        return (page, SentenceMarker.Mark(page, cancellationToken));
     }
 
     public Stream OpenNarrationAudio(string pathInBook)

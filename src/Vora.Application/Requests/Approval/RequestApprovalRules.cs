@@ -35,6 +35,7 @@ public sealed class RequestApprovalRules
     public bool AutoApproveComics { get; set; }
     public bool ApproveNextInSeries { get; set; } = true;
     public bool ApproveKnownAuthors { get; set; } = true;
+    public bool ApproveKnownComics { get; set; } = true;
     public ApprovalLimit MaxReadingRequestsPerWeek { get; set; } = new(true, 10);
     public ApprovalLimit MaxMissingEpisodes { get; set; } = new(true, 100);
     public ApprovalLimit MaxMissingSeasons { get; set; } = new(true, 10);
@@ -68,6 +69,7 @@ public sealed class RequestApprovalRules
             AutoApproveComics = AutoApproveComics,
             ApproveNextInSeries = ApproveNextInSeries,
             ApproveKnownAuthors = ApproveKnownAuthors,
+            ApproveKnownComics = ApproveKnownComics,
             MaxReadingRequestsPerWeek = (MaxReadingRequestsPerWeek ?? recommended.MaxReadingRequestsPerWeek).Normalized(recommended.MaxReadingRequestsPerWeek),
             MaxMissingEpisodes = (MaxMissingEpisodes ?? recommended.MaxMissingEpisodes).Normalized(recommended.MaxMissingEpisodes),
             MaxMissingSeasons = (MaxMissingSeasons ?? recommended.MaxMissingSeasons).Normalized(recommended.MaxMissingSeasons),

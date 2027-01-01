@@ -9,6 +9,7 @@ public static class ToolPaths
     private static readonly Lazy<string> ComskipPath = new(() => Find("comskip"));
     private static readonly Lazy<string> FpcalcPath = new(() => Find("fpcalc"));
     private static readonly Lazy<string> DoviToolPath = new(() => Find("dovi_tool"));
+    private static readonly Lazy<string> WhisperPath = new(() => Find("whisper/whisper-cli"));
 
     public static string Ffmpeg => FfmpegPath.Value;
 
@@ -20,11 +21,21 @@ public static class ToolPaths
 
     public static string DoviTool => DoviToolPath.Value;
 
+    public static string Whisper => WhisperPath.Value;
+
+    public static bool Exists(string tool) =>
+        Path.IsPathRooted(tool)
+            ? File.Exists(tool)
+            : (Environment.GetEnvironmentVariable("PATH") ?? "")
+                .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+                .Any(folder => File.Exists(Path.Combine(folder, OperatingSystem.IsWindows() ? tool + ".exe" : tool)));
+
     internal static string Find(string tool, bool windows, string appFolder, Func<string, bool> fileExists)
     {
-        if (!windows) return tool;
-        var bundled = Path.Combine(appFolder, ToolsFolderName, tool + ".exe");
-        return fileExists(bundled) ? bundled : tool;
+        var name = Path.GetFileName(tool);
+        if (!windows) return name;
+        var bundled = Path.Combine(appFolder, ToolsFolderName, tool.Replace('/', Path.DirectorySeparatorChar) + ".exe");
+        return fileExists(bundled) ? bundled : name;
     }
 
     private static string Find(string tool) => Find(tool, OperatingSystem.IsWindows(), AppContext.BaseDirectory, File.Exists);

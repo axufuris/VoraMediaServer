@@ -1,6 +1,7 @@
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Vora.Application.Comics.Panels;
+using Vora.Domain.Entities.Comics;
 using Xunit;
 
 namespace Vora.Application.Tests.Comics;

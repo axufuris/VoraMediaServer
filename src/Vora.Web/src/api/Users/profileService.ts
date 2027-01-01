@@ -16,6 +16,7 @@ export interface UserProfileVM {
     allowedTvRatings: string[];
     allowedMusicRatings: string[];
     allowedBookRatings?: string[];
+    allowedComicRatings?: string[];
     blockUnratedContent: boolean;
     hasAllLibraryAccess: boolean;
     allowedLibraryIds: string[];
@@ -150,10 +151,10 @@ export const profileService = {
     setAiPlaylistsEnabled: async (profileId: string, enabled: boolean, serverId?: string): Promise<void> => {
         await apiClient.put(`/users/profiles/${profileId}/ai-playlists`, { enabled }, { serverId });
     },
-    createProfile: async (userId: string, name: string, profileImageUrl?: string, pin?: string, allowedMovieRatings: string[] = [], allowedTvRatings: string[] = [], allowedMusicRatings: string[] = [], hasAllLibraryAccess = true, blockUnrated = false, allowedLibs: string[] = [], hasAllIptv = true, allowedIptv: string[] = [], schedules: ProfileScheduleVM[] = [], canRecordLiveTv = false, canAddCustomPodcastFeeds = true, serverId?: string, showtimesLocation: string | null = null, allowedBookRatings?: string[]): Promise<void> => {
+    createProfile: async (userId: string, name: string, profileImageUrl?: string, pin?: string, allowedMovieRatings: string[] = [], allowedTvRatings: string[] = [], allowedMusicRatings: string[] = [], hasAllLibraryAccess = true, blockUnrated = false, allowedLibs: string[] = [], hasAllIptv = true, allowedIptv: string[] = [], schedules: ProfileScheduleVM[] = [], canRecordLiveTv = false, canAddCustomPodcastFeeds = true, serverId?: string, showtimesLocation: string | null = null, allowedBookRatings?: string[], allowedComicRatings?: string[]): Promise<void> => {
         await apiClient.post(`/users/${userId}/profiles`, {
             name, profileImageUrl, pin,
-            allowedMovieRatings, allowedTvRatings, allowedMusicRatings, allowedBookRatings,
+            allowedMovieRatings, allowedTvRatings, allowedMusicRatings, allowedBookRatings, allowedComicRatings,
             hasAllLibraryAccess,
             blockUnratedContent: blockUnrated, allowedLibraryIds: allowedLibs,
             hasAllIptvAccess: hasAllIptv, allowedIptvPlaylistIds: allowedIptv,
@@ -162,10 +163,10 @@ export const profileService = {
         }, { serverId });
     },
 
-    updateProfile: async (profileId: string, name: string, profileImageUrl?: string, pin?: string | null, allowedMovieRatings: string[] = [], allowedTvRatings: string[] = [], allowedMusicRatings: string[] = [], hasAllLibraryAccess = true, blockUnrated = false, allowedLibs: string[] = [], hasAllIptv = true, allowedIptv: string[] = [], schedules: ProfileScheduleVM[] = [], canRecordLiveTv = false, canAddCustomPodcastFeeds = true, serverId?: string, showtimesLocation: string | null = null, allowedBookRatings?: string[]): Promise<void> => {
+    updateProfile: async (profileId: string, name: string, profileImageUrl?: string, pin?: string | null, allowedMovieRatings: string[] = [], allowedTvRatings: string[] = [], allowedMusicRatings: string[] = [], hasAllLibraryAccess = true, blockUnrated = false, allowedLibs: string[] = [], hasAllIptv = true, allowedIptv: string[] = [], schedules: ProfileScheduleVM[] = [], canRecordLiveTv = false, canAddCustomPodcastFeeds = true, serverId?: string, showtimesLocation: string | null = null, allowedBookRatings?: string[], allowedComicRatings?: string[]): Promise<void> => {
         await apiClient.put(`/users/profiles/${profileId}`, {
             name, profileImageUrl, pin,
-            allowedMovieRatings, allowedTvRatings, allowedMusicRatings, allowedBookRatings,
+            allowedMovieRatings, allowedTvRatings, allowedMusicRatings, allowedBookRatings, allowedComicRatings,
             hasAllLibraryAccess,
             blockUnratedContent: blockUnrated, allowedLibraryIds: allowedLibs,
             hasAllIptvAccess: hasAllIptv, allowedIptvPlaylistIds: allowedIptv,
