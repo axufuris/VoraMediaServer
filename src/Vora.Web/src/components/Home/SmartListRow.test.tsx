@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import SmartListRow from './SmartListRow';
+import { madeUpIssue, madeUpSeries } from '../Comics/madeUpComics';
 import type { SmartListClientDto, SmartListEntry } from '../../api/Collections/smartListService';
 import type { BookListItem } from '../../api/Books/bookService';
 import type { IptvChannelVM } from '../../api/Iptv/iptvAdminService';
@@ -85,6 +86,20 @@ describe('SmartListRow', () => {
         expect(mocks.playMedia).toHaveBeenCalledWith(expect.objectContaining({
             id: 'ch-1', streamUrl: 'https://streams.test/news.m3u8', subtitle: 'Evening News', container: 'hls', playbackContextType: 'LiveTv',
         }));
+    });
+
+    it('draws comic series with what is unread, and single issues under their series', async () => {
+        mocks.getListEntries.mockResolvedValue([
+            { kind: 'ComicSeries', id: 's1', title: 'Harbor Watch', comicSeries: madeUpSeries({ unread: 7 }) },
+            { kind: 'ComicIssue', id: 'i3', title: 'Tin Orchard #3', comicIssue: madeUpIssue(3, { seriesTitle: 'Tin Orchard' }) },
+        ] satisfies SmartListEntry[]);
+
+        renderRow(row('NewFromFavorites', 'New from Your Favorites'));
+
+        expect(await screen.findByText('2016 · 42 issues')).toBeInTheDocument();
+        expect(screen.getByText('7')).toBeInTheDocument();
+        expect(screen.getByText('Tin Orchard')).toBeInTheDocument();
+        expect(screen.getByText('#3')).toBeInTheDocument();
     });
 
     describe('Continue Listening', () => {

@@ -1,6 +1,6 @@
 import type { BookListItem, ContinueListeningBook, ContinueReadingBook } from '../Books/bookService';
 import { apiClient } from '../client';
-import type { ContinueReadingComic } from '../Comics/comicService';
+import type { ComicIssueItem, ComicSeriesItem, ContinueReadingComic } from '../Comics/comicService';
 import type { LibraryItem } from '../Media/libraryService';
 import type { IptvChannelVM } from '../Iptv/iptvAdminService';
 import type { IptvRecordingSessionVM } from '../Iptv/dvrService';
@@ -47,7 +47,7 @@ export interface SmartListClientDto {
     source?: SmartListSource;
 }
 
-export type SmartListEntryKind = 'Media' | 'Channel' | 'Station' | 'PodcastEpisode' | 'Album' | 'Recording' | 'MusicResume' | 'Audiobook' | 'Ebook' | 'Comic' | 'Book';
+export type SmartListEntryKind = 'Media' | 'Channel' | 'Station' | 'PodcastEpisode' | 'Album' | 'Recording' | 'MusicResume' | 'Audiobook' | 'Ebook' | 'Comic' | 'Book' | 'ComicSeries' | 'ComicIssue';
 
 export interface SmartListEntry {
     kind: SmartListEntryKind;
@@ -65,6 +65,8 @@ export interface SmartListEntry {
     ebook?: ContinueReadingBook | null;
     comic?: ContinueReadingComic | null;
     book?: BookListItem | null;
+    comicSeries?: ComicSeriesItem | null;
+    comicIssue?: ComicIssueItem | null;
 }
 
 export interface SmartListAdminDto {

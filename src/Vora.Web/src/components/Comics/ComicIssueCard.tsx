@@ -10,17 +10,18 @@ interface ComicIssueCardProps {
     onMenu: (issue: ComicIssueItem, at: MenuPoint) => void;
     namesSeries?: boolean;
     note?: string;
+    size?: 'sm' | 'md';
     fill?: boolean;
 }
 
-export default function ComicIssueCard({ issue, actions, onMenu, namesSeries, note, fill }: ComicIssueCardProps) {
+export default function ComicIssueCard({ issue, actions, onMenu, namesSeries, note, size = 'sm', fill }: ComicIssueCardProps) {
     const detail = issueDetail(issue);
     return (
         <MediaCard
             title={namesSeries ? issue.seriesTitle : issueLabel(issue)}
             captionLines={[note, namesSeries && issueLabel(issue), detail].filter((line): line is string => !!line)}
             imageUrl={issue.coverUrl}
-            size="sm"
+            size={size}
             fill={fill}
             isPlayed={issue.isFinished}
             progressPercent={issueProgressPercent(issue)}

@@ -18,6 +18,7 @@ import MediaCard from '../Client/Primitives/MediaCard';
 import MediaRow, { MediaRowItem } from '../Client/Primitives/MediaRow';
 import BookTile from '../Books/BookTile';
 import ContinueReadingTile from '../Books/ContinueReadingTile';
+import ComicTile from '../Comics/ComicTile';
 import ContinueReadingComicTile from '../Comics/ContinueReadingComicTile';
 import ContinueListeningTile from '../Music/ContinueListeningTile';
 import { mediaMenuTarget } from '../Media/ItemMenu/mediaItemMenu';
@@ -111,6 +112,10 @@ export default function SmartListRow({ list, serverId, excludeLibraryIds }: Smar
 
         if (entry.kind === 'Book' && entry.book) {
             return <BookTile book={entry.book} size="md" serverId={serverId} onChanged={refresh} />;
+        }
+
+        if (entry.kind === 'ComicSeries' || entry.kind === 'ComicIssue') {
+            return <ComicTile series={entry.comicSeries} issue={entry.comicIssue} serverId={serverId} onChanged={refresh} />;
         }
 
         if (entry.kind === 'Media' && entry.media) {
