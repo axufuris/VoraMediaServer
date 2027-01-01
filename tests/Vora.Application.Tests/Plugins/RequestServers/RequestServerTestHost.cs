@@ -7,13 +7,14 @@ using Vora.Plugins.Interfaces;
 
 namespace Vora.Application.Tests.Plugins.RequestServers;
 
-internal sealed class RequestServerTestHost : HttpMessageHandler, IHttpClientFactory, IServiceScopeFactory, IServiceScope, IServiceProvider, IRequestServerLookup
+internal sealed class RequestServerTestHost : HttpMessageHandler, IHttpClientFactory, IServiceScopeFactory, IServiceScope, IServiceProvider, IRequestServerLookup, IPluginSettingsProvider
 {
     private readonly List<(string Call, Func<HttpResponseMessage> Answer)> _answers = [];
     private readonly Lock _lock = new();
 
     public static readonly RequestServerConnection Server = new("http://books.test:1234/base", "made-up-key");
     public List<SentRequest> Sent { get; } = [];
+    public string? Address { get; set; } = "http://books.test:1234/base/";
     public List<string> Warnings { get; } = [];
     public List<RequestServerCredentialsDto> CalendarServers { get; } = [];
 
@@ -40,7 +41,7 @@ internal sealed class RequestServerTestHost : HttpMessageHandler, IHttpClientFac
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var body = request.Content == null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
-        var sent = new SentRequest(request.Method.Method, request.RequestUri!, body, request.Headers.TryGetValues("X-Api-Key", out var keys) ? keys.Single() : null);
+        var sent = new SentRequest(request.Method.Method, request.RequestUri!, body, request.Headers.TryGetValues("X-Api-Key", out var keys) ? keys.Single() : request.Headers.Authorization?.ToString());
         Func<HttpResponseMessage>? answer;
         lock (_lock)
         {
@@ -53,8 +54,11 @@ internal sealed class RequestServerTestHost : HttpMessageHandler, IHttpClientFac
     public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
     public IServiceScope CreateScope() => this;
     public IServiceProvider ServiceProvider => this;
-    public object? GetService(Type serviceType) => serviceType == typeof(IRequestServerLookup) ? this : null;
+    public object? GetService(Type serviceType) => serviceType == typeof(IRequestServerLookup) || serviceType == typeof(IPluginSettingsProvider) ? this : null;
     public Task<IReadOnlyList<RequestServerCredentialsDto>> GetCalendarServersAsync(string providerId, CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<RequestServerCredentialsDto>>(CalendarServers);
+    public Task<string?> GetSettingAsync(string pluginId, string key) => Task.FromResult(key == "server_address" ? Address : null);
+    public Task SetSettingAsync(string pluginId, string key, string value) => Task.CompletedTask;
+    public Task<string> GetMetadataLanguageAsync() => Task.FromResult("eng");
     public ILogger<T> Logger<T>() => new Lines<T>(Warnings);
 
     public sealed record SentRequest(string Method, Uri Address, string? Body, string? Key)

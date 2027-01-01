@@ -43,8 +43,12 @@ export const SOURCE_OPTIONS: (Option<SmartListSource> & { description: string })
     { value: 'NewPodcastEpisodes', label: 'New podcast episodes', description: 'The latest episodes from the shows each profile subscribes to.' },
     { value: 'RecentlyAddedMusic', label: 'Music albums', description: 'Albums from your music libraries.' },
     { value: 'RecentRecordings', label: 'Recent DVR recordings', description: "Each profile's finished recordings, newest first." },
-    { value: 'ContinueListening', label: 'Continue listening (music)', description: "Each profile's unfinished music queues, newest first. Empty rows are not shown." },
-    { value: 'ContinueReading', label: 'Continue reading (e-books and comics)', description: "The e-books and comics each profile is part way through, newest first. Empty rows are not shown." },
+    { value: 'ContinueListening', label: 'Continue listening', description: "Each profile's unfinished music, podcast episodes and audiobooks, newest first. Empty rows are not shown." },
+    { value: 'ContinueReading', label: 'Continue reading', description: "The e-books and comics each profile is part way through, newest first. Empty rows are not shown." },
+    { value: 'Reading', label: 'Books, audiobooks & comics', description: 'Titles from your book and comic libraries, picked by rules.' },
+    { value: 'NextInSeries', label: 'Next in series', description: 'The next book or issue in every series a profile has finished one of.' },
+    { value: 'FavoriteReading', label: 'Favorite books & comics', description: 'The books, audiobooks and comics each profile marked as favorites.' },
+    { value: 'NewFromFavorites', label: 'New from favorites', description: "New titles by each profile's favorite people and in its favorite series." },
 ];
 
 export const SORT_OPTIONS: Record<SmartListSource, Option<SmartListSortBy>[]> = {
@@ -78,6 +82,26 @@ export const SORT_OPTIONS: Record<SmartListSource, Option<SmartListSortBy>[]> = 
     RecentRecordings: [{ value: 'DateAddedDesc', label: 'Newest first' }],
     ContinueListening: [{ value: 'DateAddedDesc', label: 'Most recent first' }],
     ContinueReading: [{ value: 'DateAddedDesc', label: 'Most recent first' }],
+    Reading: [
+        { value: 'DateAddedDesc', label: 'Recently added' },
+        { value: 'ReleaseDateDesc', label: 'Newest published first' },
+        { value: 'ReleaseDateAsc', label: 'Oldest published first' },
+        { value: 'TitleAsc', label: 'Title A–Z' },
+        { value: 'TopRated', label: 'Top rated' },
+        { value: 'MostWatched', label: 'Most read' },
+        { value: 'Popular', label: 'Popular with readers' },
+        { value: 'Random', label: 'Random (shuffle)' },
+    ],
+    NextInSeries: [{ value: 'DateAddedDesc', label: 'Last series read first' }],
+    FavoriteReading: [
+        { value: 'DateAddedDesc', label: 'Recently favorited' },
+        { value: 'TitleAsc', label: 'Title A–Z' },
+        { value: 'Random', label: 'Random (shuffle)' },
+    ],
+    NewFromFavorites: [
+        { value: 'DateAddedDesc', label: 'Recently added' },
+        { value: 'ReleaseDateDesc', label: 'Newest published first' },
+    ],
 };
 
 export const MEDIA_TYPES: Option<string>[] = [
@@ -87,6 +111,22 @@ export const MEDIA_TYPES: Option<string>[] = [
     { value: 'Episode', label: 'Episodes' },
     { value: 'Track', label: 'Songs' },
 ];
+
+export const READING_TYPES: Option<string>[] = [
+    { value: 'Book', label: 'E-books' },
+    { value: 'Audiobook', label: 'Audiobooks' },
+    { value: 'ComicSeries', label: 'Comic series' },
+    { value: 'ComicIssue', label: 'Comic issues' },
+];
+
+const READING_SOURCES: SmartListSource[] = ['Reading', 'NextInSeries', 'FavoriteReading', 'NewFromFavorites'];
+
+export const readsBooks = (source: SmartListSource): boolean => READING_SOURCES.includes(source);
+
+const ALL_LIBRARIES: Partial<Record<SmartListSource, string>> = { RecentlyAddedMusic: 'All music libraries' };
+
+export const allLibrariesLabel = (source: SmartListSource): string =>
+    readsBooks(source) ? 'All book and comic libraries' : ALL_LIBRARIES[source] ?? 'All libraries';
 
 export const DECADES = [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950];
 
@@ -106,7 +146,7 @@ export function sortOptionsFor(source: SmartListSource): Option<SmartListSortBy>
 export function withSource(form: SmartListForm, source: SmartListSource): SmartListForm {
     const options = sortOptionsFor(source);
     const sortBy = options.some(o => o.value === form.sortBy) ? form.sortBy : options[0].value;
-    return { ...form, source, sortBy, libraryIds: source === form.source ? form.libraryIds : [] };
+    return { ...form, source, sortBy, libraryIds: source === form.source ? form.libraryIds : [], mediaTypes: readsBooks(source) === readsBooks(form.source) ? form.mediaTypes : [] };
 }
 
 export function emptyForm(): SmartListForm {
@@ -188,6 +228,16 @@ function rulesFor(form: SmartListForm): SmartListRulesDto {
             if (form.unwatchedOnly) rules.unwatchedOnly = true;
             return rules;
         }
+        case 'Reading':
+        case 'NextInSeries':
+        case 'FavoriteReading':
+        case 'NewFromFavorites': {
+            const rules: SmartListRulesDto = {};
+            if (form.mediaTypes.length > 0) rules.mediaTypes = form.mediaTypes;
+            if (form.source === 'Reading' && form.decade) rules.decade = Number.parseInt(form.decade, 10);
+            if ((form.source === 'Reading' || form.source === 'FavoriteReading') && form.unwatchedOnly) rules.unwatchedOnly = true;
+            return form.source === 'NewFromFavorites' ? { ...rules, ...daysRule } : rules;
+        }
         case 'NewPodcastEpisodes':
             return { ...(form.unwatchedOnly ? { unwatchedOnly: true } : {}), ...daysRule };
         case 'RecentRecordings':
@@ -200,7 +250,7 @@ function rulesFor(form: SmartListForm): SmartListRulesDto {
 export function requestFromForm(form: SmartListForm, displayOrder: number): CreateSmartListRequest {
     const rules = rulesFor(form);
     const isLibrary = form.source === 'Library';
-    const takesLibrary = isLibrary || form.source === 'RecentlyAddedMusic';
+    const takesLibrary = isLibrary || form.source === 'RecentlyAddedMusic' || readsBooks(form.source);
 
     return {
         title: form.title.trim(),
@@ -235,10 +285,10 @@ export function toggleLibrary(libraryIds: string[], libraryId: string): string[]
 }
 
 export function describeLibraries(list: SmartListAdminDto, libraryName: (id: string) => string | undefined): string | null {
-    const usesLibraries = list.source === 'RecentlyAddedMusic' || (list.source === 'Library' && !list.collectionId);
+    const usesLibraries = list.source === 'RecentlyAddedMusic' || readsBooks(list.source) || (list.source === 'Library' && !list.collectionId);
     if (!usesLibraries) return null;
     const ids = list.libraryIds ?? [];
-    if (ids.length === 0) return list.source === 'RecentlyAddedMusic' ? 'All music libraries' : 'All libraries';
+    if (ids.length === 0) return allLibrariesLabel(list.source);
     return ids.map(id => libraryName(id) ?? 'Removed library').join(', ');
 }
 
@@ -263,6 +313,12 @@ export function describeList(
     } else {
         parts.push(SOURCE_OPTIONS.find(o => o.value === list.source)?.label ?? list.source);
         if (list.source === 'NewPodcastEpisodes' && rules.unwatchedOnly) parts.push('Unplayed only');
+        if (readsBooks(list.source)) {
+            const types = (rules.mediaTypes ?? []).map(t => READING_TYPES.find(m => m.value === t)?.label ?? t);
+            if (types.length > 0) parts.push(types.join(' & '));
+            if (rules.decade) parts.push(`${rules.decade}s`);
+            if (rules.unwatchedOnly) parts.push('Unread only');
+        }
         if (rules.days) parts.push(`Last ${rules.days} days`);
     }
 

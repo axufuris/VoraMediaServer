@@ -45,7 +45,8 @@ internal sealed class JobRunner(
     IJobProcesses processes,
     Func<HttpClient> openHttp,
     JobTimings timings,
-    ILogger<JobRunner> logger) : IJobHost
+    ILogger<JobRunner> logger,
+    ISpeechProcess speech) : IJobHost
 {
     public const string HttpClientName = "vora-server";
 
@@ -61,13 +62,14 @@ internal sealed class JobRunner(
 
     private readonly Dictionary<Guid, RunningJob> _jobs = [];
     private readonly Lock _gate = new();
+    private readonly BookListener _listener = new(settings, speech, openHttp, timings.ReportWithin, logger);
     private bool _draining;
 
     public int RunningJobs
     {
         get
         {
-            lock (_gate) return _jobs.Values.Count(running => !running.Ending);
+            lock (_gate) return _jobs.Values.Count(running => !running.Ending) + _listener.Running;
         }
     }
 
@@ -110,6 +112,8 @@ internal sealed class JobRunner(
         }
     }
 
+    public void Listen(StartListening job, IJobReports reports) => _listener.Accept(job, reports);
+
     public async Task<bool> SetPausedAsync(Guid jobId, bool paused)
     {
         ITranscodeRun? run;
@@ -123,9 +127,14 @@ internal sealed class JobRunner(
         {
             if (_jobs.TryGetValue(jobId, out var running)) Halt(running, abandoned: false);
         }
+        _listener.Stop(jobId);
     }
 
-    public async Task HandBackAllAsync()
+    public Task HandBackAllAsync() => Task.WhenAll(HandBackTranscodesAsync(), _listener.HandBackAsync());
+
+    public Task AbandonAllAsync() => Task.WhenAll(AbandonTranscodesAsync(), _listener.AbandonAsync());
+
+    private async Task HandBackTranscodesAsync()
     {
         List<RunningJob> handingBack;
         lock (_gate)
@@ -145,7 +154,7 @@ internal sealed class JobRunner(
         await WaitForAsync(handingBack, timings.HandBackWithin + timings.ReportWithin);
     }
 
-    public async Task AbandonAllAsync()
+    private async Task AbandonTranscodesAsync()
     {
         List<RunningJob> abandoned;
         lock (_gate)

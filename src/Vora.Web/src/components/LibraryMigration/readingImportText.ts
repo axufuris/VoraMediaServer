@@ -1,6 +1,6 @@
 import type { ImportedShelf, ReadingImport } from '../../api/Books/readingImportService';
 
-const books = (count: number): string => `${count.toLocaleString()} ${count === 1 ? 'book' : 'books'}`;
+const unitOf = (result: ReadingImport): string => result.comics === 0 ? 'book' : result.comics === result.books ? 'comic' : 'title';
 
 export const SHELF_NAMES: Record<ImportedShelf, string> = {
     Read: 'read',
@@ -12,10 +12,14 @@ export const SHELF_NAMES: Record<ImportedShelf, string> = {
 
 export const readingImportLines = (result: ReadingImport): string[] => {
     const isDone = result.isSaved;
-    const lines = [result.books === 1 && result.inLibrary === 1 ? 'The book in the file is in your library.' : `${result.inLibrary.toLocaleString()} of the ${books(result.books)} in the file ${result.inLibrary === 1 ? 'is' : 'are'} in your library.`];
+    const unit = unitOf(result);
+    const books = (count: number): string => `${count.toLocaleString()} ${unit}${count === 1 ? '' : 's'}`;
+    const place = result.serverName ? `you started on ${result.serverName}` : 'in the file';
+    if (result.books === 0) return [result.serverName ? `You haven’t started anything on ${result.serverName}.` : 'The file has no books.'];
+    const lines = [result.books === 1 && result.inLibrary === 1 ? `The ${unit} ${place} is in your library.` : `${result.inLibrary.toLocaleString()} of the ${books(result.books)} ${place} ${result.inLibrary === 1 ? 'is' : 'are'} in your library.`];
     if (result.newlyRead > 0) lines.push(`${books(result.newlyRead)} ${isDone ? 'marked as read.' : 'will be marked as read.'}`);
     if (result.datesAdded > 0) lines.push(`${result.datesAdded.toLocaleString()} finished ${result.datesAdded === 1 ? 'date' : 'dates'} ${isDone ? 'added to your history.' : 'will be added to your history.'}`);
-    if (result.started > 0) lines.push(`${books(result.started)} you are reading ${isDone ? 'added to your Continue rows.' : 'will be added to your Continue rows.'}`);
+    if (result.started > 0) lines.push(`${books(result.started)} you are in ${isDone ? 'added' : 'will be added'} to your Continue rows${result.placesAdded === 0 ? '' : result.placesAdded === result.started ? ', where you left off' : `, ${result.placesAdded.toLocaleString()} of them where you left off`}.`);
     if (result.ratingsAdded > 0) lines.push(`${result.ratingsAdded.toLocaleString()} ${result.ratingsAdded === 1 ? 'rating' : 'ratings'} ${isDone ? 'saved.' : 'will be saved.'}`);
     if (result.alreadyRead > 0) lines.push(`${books(result.alreadyRead)} ${result.alreadyRead === 1 ? 'was' : 'were'} already marked in Vora.`);
     if (result.ratingsKept > 0) lines.push(`${result.ratingsKept.toLocaleString()} ${result.ratingsKept === 1 ? 'rating stays' : 'ratings stay'} as ${result.ratingsKept === 1 ? 'it is' : 'they are'} in Vora.`);

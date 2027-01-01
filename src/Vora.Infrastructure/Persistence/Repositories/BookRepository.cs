@@ -87,6 +87,9 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
         return books;
     }
 
+    public Task<List<BookListItemVM>> GetItemsAsync(IReadOnlyCollection<Guid> bookIds, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
+        Openable(access).Where(b => bookIds.Contains(b.Id)).Select(ListItem(profileId)).ToListAsync(cancellationToken);
+
     public async Task<BookDetailsVM?> GetDetailsAsync(Guid bookId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
     {
         var item = await Openable(access).Where(b => b.Id == bookId).Select(ListItem(profileId)).FirstOrDefaultAsync(cancellationToken);

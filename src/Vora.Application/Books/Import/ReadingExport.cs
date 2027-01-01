@@ -8,7 +8,8 @@ namespace Vora.Application.Books.Import;
 public enum ReadingExportSource
 {
     Goodreads,
-    StoryGraph
+    StoryGraph,
+    Calibre
 }
 
 public enum ExportedShelf
@@ -22,17 +23,21 @@ public enum ExportedShelf
 
 public sealed record ExportedRead(DateOnly? StartedOn, DateOnly FinishedOn);
 
+public sealed record ExportedPlace(double Progress, double? PositionSeconds, double? LengthSeconds, int? PageIndex, DateTime? ReadAt);
+
 public sealed record ExportedBook
 {
     public required string Title { get; init; }
     public IReadOnlyList<string> Authors { get; init; } = [];
     public string? Isbn { get; init; }
+    public string? Asin { get; init; }
     public BookFormat? Format { get; init; }
     public ExportedShelf Shelf { get; init; }
     public decimal? Rating { get; init; }
     public IReadOnlyList<ExportedRead> Reads { get; init; } = [];
     public int TimesRead { get; init; }
     public DateOnly? AddedOn { get; init; }
+    public ExportedPlace? Place { get; init; }
 }
 
 public sealed partial record ReadingExport(ReadingExportSource Source, IReadOnlyList<ExportedBook> Books)
@@ -53,6 +58,7 @@ public sealed partial record ReadingExport(ReadingExportSource Source, IReadOnly
         ReadingExportSource source;
         if (columns.ContainsKey("Title") && columns.ContainsKey("Exclusive Shelf")) source = ReadingExportSource.Goodreads;
         else if (columns.ContainsKey("Title") && columns.ContainsKey("Read Status")) source = ReadingExportSource.StoryGraph;
+        else if (columns.ContainsKey("title") && columns.ContainsKey("authors") && columns.ContainsKey("uuid")) source = ReadingExportSource.Calibre;
         else return null;
 
         var books = new List<ExportedBook>();
@@ -60,7 +66,12 @@ public sealed partial record ReadingExport(ReadingExportSource Source, IReadOnly
         {
             var row = new Row(columns, rows.Current);
             if (row["Title"] is not { } title) continue;
-            books.Add(source == ReadingExportSource.Goodreads ? FromGoodreads(title, row) : FromStoryGraph(title, row));
+            books.Add(source switch
+            {
+                ReadingExportSource.Goodreads => FromGoodreads(title, row),
+                ReadingExportSource.Calibre => FromCalibre(title, row),
+                _ => FromStoryGraph(title, row)
+            });
         }
         return new ReadingExport(source, books);
     }
@@ -101,6 +112,15 @@ public sealed partial record ReadingExport(ReadingExportSource Source, IReadOnly
             AddedOn = Date(row["Date Added"])
         };
     }
+
+    private static ExportedBook FromCalibre(string title, Row row) => new()
+    {
+        Title = title,
+        Authors = People(row["authors"]),
+        Isbn = Isbn(row["isbn"]),
+        Shelf = row["#read"]?.ToLowerInvariant() is "true" or "yes" ? ExportedShelf.Read : ExportedShelf.Other,
+        Rating = Rating(row["rating"])
+    };
 
     private static ExportedShelf Shelf(string? name) => name?.ToLowerInvariant() switch
     {

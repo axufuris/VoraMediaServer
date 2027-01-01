@@ -228,7 +228,8 @@ internal static class WorkerProgram
             host.Services.GetRequiredService<IJobProcesses>(),
             () => http.CreateClient(JobRunner.HttpClientName),
             JobTimings.Default,
-            host.Services.GetRequiredService<ILogger<JobRunner>>());
+            host.Services.GetRequiredService<ILogger<JobRunner>>(),
+            host.Services.GetRequiredService<ISpeechProcess>());
         var connection = new ServerConnection(
             settings.ServerUrl,
             () => new SignalRServerLink(settings.HubUrl, settings.JoinToken),

@@ -12,6 +12,7 @@ public class WorkerVM
     public List<WorkerAcceleratorVM> Accelerators { get; set; } = new();
     public int MaxGpuTranscodes { get; set; }
     public int MaxCpuTranscodes { get; set; }
+    public bool ListensToBooks { get; set; }
     public int RunningJobs { get; set; }
     public List<string> PathMappings { get; set; } = new();
     public DateTime ConnectedAt { get; set; }
