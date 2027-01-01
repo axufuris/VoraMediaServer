@@ -2,6 +2,7 @@ using Vora.Application.Books;
 using Vora.Application.Requests;
 using Vora.Domain.Entities.Discovery;
 using Vora.Plugins.Providers.Kapowarr;
+using Vora.Plugins.Providers.Mylar;
 
 namespace Vora.Application.Watchlist;
 
@@ -14,7 +15,9 @@ public static class WantedComic
 {
     public static bool IsComic(UserWatchlistItem entry) => RequestTypes.Canonical(entry.Type) == RequestTypes.Comic;
 
-    public static string? ComicVineId(UserWatchlistItem entry) => entry.ProviderId == KapowarrRequestProvider.PluginId && entry.ExternalId.Length > 0 ? entry.ExternalId : null;
+    public static string? ComicVineId(UserWatchlistItem entry) => entry.ExternalId.Length > 0 && UsesComicVine(entry.ProviderId) ? entry.ExternalId : null;
+
+    private static bool UsesComicVine(string? providerId) => providerId is KapowarrRequestProvider.PluginId or MylarRequestProvider.PluginId;
 
     public static DateOnly? StartsIn(int? year) => year is >= 1 and <= 9999 ? new DateOnly(year.Value, 1, 1) : null;
 
@@ -25,7 +28,7 @@ public static class WantedComic
 
     public static bool IsSame(UserWatchlistItem entry, WatchlistRequest title)
     {
-        if (entry.ExternalId.Length > 0 && entry.ProviderId == title.ProviderId) return entry.ExternalId == title.ExternalId;
+        if (entry.ExternalId.Length > 0 && (entry.ProviderId == title.ProviderId || UsesComicVine(entry.ProviderId) && UsesComicVine(title.ProviderId))) return entry.ExternalId == title.ExternalId;
         if (BookNames.TitleKey(entry.Title) is not { Length: > 0 } key || key != BookNames.TitleKey(title.Title)) return false;
         return title.Year is not { } year || entry.MediaItemId == null && (entry.ReleaseDate is not { } known || known.Year == year);
     }

@@ -14,7 +14,7 @@ internal static class RequestServerHttp
     public const string ClientName = "BookRequestServers";
     private const int LongestMessage = 300;
 
-    public static async Task<RequestAnswer<RequestServerReply>> SendAsync(IHttpClientFactory clients, string serverName, HttpMethod method, string address, string? apiKeyHeader, JsonNode? body, Func<HttpStatusCode, JsonElement, (RequestProblem Problem, string Message)?> judge, CancellationToken cancellationToken)
+    public static async Task<RequestAnswer<RequestServerReply>> SendAsync(IHttpClientFactory clients, string serverName, HttpMethod method, string address, string? apiKeyHeader, JsonNode? body, Func<HttpStatusCode, JsonElement, (RequestProblem Problem, string Message)?> judge, CancellationToken cancellationToken, bool readsText = false)
     {
         try
         {
@@ -23,7 +23,7 @@ internal static class RequestServerHttp
             if (body != null) message.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
             using var client = clients.CreateClient(ClientName);
             using var response = await client.SendAsync(message, cancellationToken);
-            var json = Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+            var json = Parse(await response.Content.ReadAsStringAsync(cancellationToken), readsText);
             if ((int)response.StatusCode is >= 300 and < 400)
                 return Failed(RequestProblem.UnexpectedAnswer, $"{serverName} sent Vora to another address. Check the port, SSL and URL base.");
             if (judge(response.StatusCode, json) is { } problem) return Failed(problem.Problem, problem.Message);
@@ -71,7 +71,7 @@ internal static class RequestServerHttp
         _ => null,
     };
 
-    private static JsonElement Parse(string text)
+    private static JsonElement Parse(string text, bool readsText)
     {
         if (string.IsNullOrWhiteSpace(text)) return default;
         try
@@ -81,7 +81,7 @@ internal static class RequestServerHttp
         }
         catch (JsonException)
         {
-            return default;
+            return readsText && !text.TrimStart().StartsWith('<') ? JsonSerializer.SerializeToElement(text) : default;
         }
     }
 }

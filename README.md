@@ -876,6 +876,14 @@ in addition to the keys shown.
 | `radarr_requester` | Radarr | — *(uses Requests → Request Servers)* |
 | `sonarr_calendar` | Sonarr Calendar | — *(reads from the servers under Requests → Request Servers tagged "Use for Release Calendar")* |
 | `sonarr_requester` | Sonarr | — *(uses Requests → Request Servers)* |
+| `chaptarr_calendar` | Chaptarr (e-books, audiobooks), release calendar | — *(reads from the servers under Requests → Request Servers tagged "Use for Release Calendar")* |
+| `chaptarr_requester` | Chaptarr (e-books, audiobooks) | — *(uses Requests → Request Servers)* |
+| `kapowarr_calendar` | Kapowarr (comics), release calendar | — *(reads from the servers under Requests → Request Servers tagged "Use for Release Calendar")* |
+| `kapowarr_requester` | Kapowarr (comics) | — *(uses Requests → Request Servers)* |
+| `lazylibrarian_calendar` | LazyLibrarian (e-books, audiobooks), release calendar | — *(reads from the servers under Requests → Request Servers tagged "Use for Release Calendar")* |
+| `lazylibrarian_requester` | LazyLibrarian (e-books, audiobooks) | — *(uses Requests → Request Servers)* |
+| `mylar_calendar` | Mylar3 (comics), release calendar | — *(reads from the servers under Requests → Request Servers tagged "Use for Release Calendar")* |
+| `mylar_requester` | Mylar3 (comics) | — *(uses Requests → Request Servers)* |
 | `trakt_collection_sync` | Trakt.tv Lists | `client_id` |
 | `trakt_chronology` | Trakt.tv Community Lists | — |
 | `mdblist_collection_sync` | MDbList.com | `api_key` |

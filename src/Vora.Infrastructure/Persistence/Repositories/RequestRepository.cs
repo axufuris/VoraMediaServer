@@ -119,6 +119,10 @@ public class RequestRepository(VoraDbContext context) : IRequestRepository
         {
             return;
         }
+        foreach (var request in await context.MediaRequests.Where(request => request.AssignedServerId == id).ToListAsync())
+        {
+            request.AssignedServerId = null;
+        }
         context.RequestServers.Remove(server);
         await context.SaveChangesAsync();
     }

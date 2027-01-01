@@ -34,6 +34,24 @@ public class RequestQueueCountTests
     }
 
     [Fact]
+    public async Task Removing_a_server_keeps_the_requests_it_was_sent()
+    {
+        await using var db = NewContext();
+        var server = new RequestServer { Name = "Made up", ProviderId = "mylar_requester", MediaType = "Comic", Hostname = "comics.test", ApiKey = "k" };
+        var sent = Request("1", "Comic", RequestStatus.Processing);
+        sent.AssignedServer = server;
+        db.MediaRequests.Add(sent);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        db.ChangeTracker.Clear();
+
+        await new RequestRepository(db).DeleteServerAsync(server.Id);
+
+        db.ChangeTracker.Clear();
+        (await db.RequestServers.AnyAsync(TestContext.Current.CancellationToken)).Should().BeFalse();
+        (await db.MediaRequests.SingleAsync(TestContext.Current.CancellationToken)).AssignedServerId.Should().BeNull();
+    }
+
+    [Fact]
     public async Task Is_zero_when_nothing_is_waiting()
     {
         await using var db = NewContext();
