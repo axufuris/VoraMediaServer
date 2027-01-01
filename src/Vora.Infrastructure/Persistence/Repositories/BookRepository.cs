@@ -457,6 +457,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
         PositionSeconds = context.UserReadingStates.Where(s => s.ProfileId == profileId && s.MediaItemId == b.Id).Select(s => s.PositionSeconds).FirstOrDefault() ?? 0,
         Progress = context.UserReadingStates.Where(s => s.ProfileId == profileId && s.MediaItemId == b.Id).Select(s => s.Progress).FirstOrDefault(),
         IsFinished = context.UserReadingStates.Any(s => s.ProfileId == profileId && s.MediaItemId == b.Id && s.IsFinished),
+        IsProtected = b.IsProtected,
         AddedAt = b.AddedAt
     };
 }

@@ -32,7 +32,7 @@ export default function BookCard({ book, onOpen, onMenu, onStart, size = 'sm', f
             onRemove={onRemove}
             onClick={() => onOpen(book.id)}
             onMenu={at => onMenu(book, at)}
-            onPlay={() => onStart(book)}
+            onPlay={book.isProtected ? undefined : () => onStart(book)}
             playLabel={`${isEbook(book) ? 'Read' : 'Listen to'} ${book.title}`}
         />
     );
