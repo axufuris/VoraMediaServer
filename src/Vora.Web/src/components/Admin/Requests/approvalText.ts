@@ -78,6 +78,7 @@ export function sameRules(a: RequestApprovalRules, b: RequestApprovalRules): boo
         && a.autoApproveComics === b.autoApproveComics
         && a.approveNextInSeries === b.approveNextInSeries
         && a.approveKnownAuthors === b.approveKnownAuthors
+        && a.approveKnownComics === b.approveKnownComics
         && sameOptionalLimit(a.maxReadingRequestsPerWeek, b.maxReadingRequestsPerWeek)
         && sameLimit(a.maxMissingEpisodes, b.maxMissingEpisodes)
         && sameLimit(a.maxMissingSeasons, b.maxMissingSeasons)

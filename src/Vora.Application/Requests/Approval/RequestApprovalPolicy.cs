@@ -121,6 +121,7 @@ public static class RequestApprovalPolicy
         if (rules.SendsEvery(type)) decision.Pass(rule, found, "Sent automatically");
         else if (facts?.SeriesBeingRead is { } series) decision.Pass("Series being read", series, "Its next book is sent automatically");
         else if (facts?.AuthorOnShelf is { } author) decision.Pass("Author in the library", author, "Sent automatically");
+        else if (facts?.ComicOnShelf is { } comic) decision.Pass("Comic in the library", comic, "Sent automatically");
         else decision.Fail(rule, found, "Wait for approval", reason, message);
 
         if (facts == null) return;

@@ -16,9 +16,9 @@ public sealed partial class OpenLibraryBookProvider : IBookMetadataProvider, IPl
     public const string BaseUrl = "https://openlibrary.org/";
     public const int MaxTags = 30;
     private const int SearchLimit = 20;
-    private const string SearchFields = "key,title,subtitle,author_name,author_key,first_publish_year,cover_i,number_of_pages_median,ratings_average,ratings_count,series_key,series_name,series_position";
+    internal const string SearchFields = "key,title,subtitle,author_name,author_key,first_publish_year,cover_i,number_of_pages_median,ratings_average,ratings_count,series_key,series_name,series_position";
     private static readonly string[] DateFormats = ["yyyy-MM-dd", "MMMM d, yyyy", "MMM d, yyyy", "MMM dd, yyyy", "d MMMM yyyy", "d MMM yyyy", "yyyy/MM/dd"];
-    private static readonly CatalogGate SharedGate = new(new CatalogGateOptions(TimeSpan.FromMilliseconds(1100)));
+    internal static readonly CatalogGate SharedGate = new(new CatalogGateOptions(TimeSpan.FromMilliseconds(1100)));
 
     private readonly CatalogClient _client;
 
@@ -38,9 +38,9 @@ public sealed partial class OpenLibraryBookProvider : IBookMetadataProvider, IPl
     {
     }
 
-    internal OpenLibraryBookProvider(IHttpClientFactory httpClientFactory, IServiceScopeFactory scopeFactory, ILogger<OpenLibraryBookProvider> logger, CatalogGate gate)
+    internal OpenLibraryBookProvider(IHttpClientFactory httpClientFactory, IServiceScopeFactory scopeFactory, ILogger<OpenLibraryBookProvider> logger, CatalogGate gate, string switchedBy = PluginId)
     {
-        _client = new CatalogClient(PluginId, Name, HttpClientName, httpClientFactory, scopeFactory, logger, gate);
+        _client = new CatalogClient(switchedBy, Name, HttpClientName, httpClientFactory, scopeFactory, logger, gate);
     }
 
     public IEnumerable<PluginSettingDefinitionDto> GetSettingDefinitions() => [];
@@ -172,7 +172,7 @@ public sealed partial class OpenLibraryBookProvider : IBookMetadataProvider, IPl
         };
     }
 
-    private static BookMetadata? ReadSearchResult(JsonElement doc)
+    internal static BookMetadata? ReadSearchResult(JsonElement doc)
     {
         var id = LastPart(doc.Text("key"));
         var title = doc.Text("title");

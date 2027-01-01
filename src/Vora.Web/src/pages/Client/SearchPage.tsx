@@ -11,6 +11,7 @@ import PageHeader from '../../components/Client/Primitives/PageHeader';
 import EmptyState from '../../components/Client/Primitives/EmptyState';
 import { formatDate, parseServerDate, yearOf } from '../../utils/serverTime';
 import LiveTvSearchList from '../../components/Search/LiveTvSearchList';
+import ReadingSearchRows from '../../components/Discovery/ReadingSearchRows';
 import { useLiveTvSearchActions } from '../../components/Search/useLiveTvSearchActions';
 
 const NO_LIVE_TV: AggregatedGlobalSearchResponse['liveTv'] = [];
@@ -24,6 +25,7 @@ export default function SearchPage() {
 
     const [results, setResults] = useState<AggregatedGlobalSearchResponse | null>(null);
     const [discoveryResults, setDiscoveryResults] = useState<DiscoveryItem[]>([]);
+    const [foundReading, setFoundReading] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const liveTv = useLiveTvSearchActions(results?.liveTv ?? NO_LIVE_TV);
 
@@ -122,7 +124,7 @@ export default function SearchPage() {
         navigate(`${basePath}/discovery/${providerId}/${type}/${externalId}`);
     };
 
-    const hasResults = results.movies.length > 0 || results.tvShows.length > 0 || results.actors.length > 0 || results.collections.length > 0 || (results.music?.length ?? 0) > 0 || results.liveTv.length > 0 || discoveryResults.length > 0;
+    const hasResults = results.movies.length > 0 || results.tvShows.length > 0 || results.actors.length > 0 || results.collections.length > 0 || (results.music?.length ?? 0) > 0 || results.liveTv.length > 0 || discoveryResults.length > 0 || foundReading;
 
     return (
         <div className="min-h-full pb-16">
@@ -266,6 +268,8 @@ export default function SearchPage() {
                             })}
                     </MediaGrid>
                 )}
+
+                {discover && query.length >= 3 && <ReadingSearchRows query={query} serverId={serverId} onFound={setFoundReading} />}
                 </div>
             </div>
             {liveTv.modal}

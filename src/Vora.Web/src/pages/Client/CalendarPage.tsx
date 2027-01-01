@@ -274,7 +274,7 @@ export default function CalendarPage({ embedded = false }: CalendarPageProps = {
     const handleEventClick: OpenEvent = (ev, at) => {
         const baseRoute = serverId ? `/server/${serverId}` : '';
         if (ev.mediaType in READING_LABELS) {
-            if (ev.libraryItemId && ev.mediaType !== 'Comic') navigate(`${baseRoute}/book/${ev.libraryItemId}`);
+            if (ev.libraryItemId) navigate(`${baseRoute}/${ev.mediaType === 'Comic' ? 'comic-series' : 'book'}/${ev.libraryItemId}`);
             else bookMenu.openerFor(ev)?.(at);
             return;
         }
