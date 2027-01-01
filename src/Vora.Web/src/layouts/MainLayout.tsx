@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useState, useCallback } from 'react';
-import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { libraryService } from '../api/Media/libraryService';
 import { authService } from '../api/Auth/authService';
 import { profileIdForServer, tokenClaimsForServer, userIdForServer } from '../api/client';
@@ -41,6 +41,16 @@ import AddToPlaylistProvider from '../components/Collections/AddToPlaylistProvid
 import MediaItemMenuProvider from '../components/Media/ItemMenu/MediaItemMenuProvider';
 import { SidebarItemsContext } from './sidebarItems';
 import Button from '../components/Client/Primitives/Button';
+import ConnectionBar from '../components/Downloads/ConnectionBar';
+import { downloadingCount } from '../components/Downloads/downloadLabels';
+import { downloadsPath } from '../components/Downloads/downloadsPath';
+import StartDownloadProvider from '../components/Downloads/StartDownloadProvider';
+import { useDownloads } from '../components/Downloads/useDownloads';
+import { useDownloadsHost } from '../components/Downloads/useDownloadsHost';
+import { closeDownloads } from '../offline/downloadManager';
+import { chooseOfflineProfile, isDownloadServer, isOffline } from '../offline/offlineMode';
+import { readSavedProfile, type SavedProfile } from '../offline/savedProfiles';
+import { forgetDownloads, hasDownloadsHere, SIGN_OUT_REMOVES } from '../offline/signOut';
 import { ClientTemplateContext } from '../theme/useClientTemplate';
 
 const isNavItemEnabled = (item: NavItem, flags: FeatureFlagsVM): boolean => {
@@ -73,8 +83,8 @@ interface ParsedSchedule {
     endTime: string;
 }
 
-const blockedBySchedule = (serverId?: string): boolean => {
-    const claims = tokenClaimsForServer(serverId);
+const blockedBySchedule = (serverId?: string, savedSchedules?: string | null): boolean => {
+    const claims = isOffline() ? { accessSchedules: savedSchedules } : tokenClaimsForServer(serverId);
     if (!claims) return false;
 
     try {
@@ -110,14 +120,29 @@ export default function MainLayout() {
     const scrollContainerRef = useScrollRestoration();
 
     const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
-    const isServerAdmin = localStorage.getItem('is_server_admin') === 'true';
-    const profileName = localStorage.getItem('profile_name') || 'User';
+    const offline = isOffline();
+    const isServerAdmin = !offline && localStorage.getItem('is_server_admin') === 'true';
     const currentUserId = userIdForServer(serverId);
     const activeProfileId = profileIdForServer(serverId) ?? '';
+    const [savedProfile, setSavedProfile] = useState<SavedProfile | null>(null);
+    const profileName = (offline ? savedProfile?.name : localStorage.getItem('profile_name')) || 'User';
+    const savedSchedules = savedProfile?.accessSchedules;
+    const downloads = useDownloads();
+    useDownloadsHost(activeProfileId, serverId);
+
+    useEffect(() => {
+        if (!offline || !activeProfileId) return;
+        readSavedProfile(activeProfileId)
+            .then(profile => {
+                setSavedProfile(profile);
+                setSchedule({ serverId, blocked: blockedBySchedule(serverId, profile?.accessSchedules) });
+            })
+            .catch(error => console.error('Failed to read the saved profile', error));
+    }, [activeProfileId, offline, serverId]);
 
     const [schedule, setSchedule] = useState(() => ({ serverId, blocked: blockedBySchedule(serverId) }));
     if (schedule.serverId !== serverId) {
-        setSchedule({ serverId, blocked: blockedBySchedule(serverId) });
+        setSchedule({ serverId, blocked: blockedBySchedule(serverId, savedSchedules) });
     }
     const isBlockedBySchedule = schedule.blocked;
 
@@ -151,7 +176,7 @@ export default function MainLayout() {
     const [isSidebarPinned, toggleSidebarPinned] = useSidebarPinned();
     const installedApp = useIsInstalledApp();
     const { pathname } = useLocation();
-    const homePath = homePathFor(serverId);
+    const homePath = offline ? downloadsPath(serverId) : homePathFor(serverId);
     const foldsItself = installedApp && !isSidebarPinned;
     const sidebarCollapsed = foldsItself ? !isAtHome(pathname, homePath) : isSidebarCollapsed;
     const pinSidebar = () => {
@@ -161,7 +186,7 @@ export default function MainLayout() {
     const closePhoneNav = useCallback(() => setIsPhoneNavOpen(false), []);
 
     const flags = useFeatureFlags();
-    const sidebarItems = useMemo(() => ({ items: navItems, loaded: navLoaded || !activeProfileId }), [navItems, navLoaded, activeProfileId]);
+    const sidebarItems = useMemo(() => ({ items: navItems, loaded: navLoaded || !activeProfileId || offline }), [navItems, navLoaded, activeProfileId, offline]);
 
     useSignalREvent("UserAccessUpdated", useCallback(async (updatedUserId: string) => {
         if (currentUserId && updatedUserId.toLowerCase() === currentUserId.toLowerCase()) {
@@ -274,10 +299,10 @@ export default function MainLayout() {
     }, [activeProfileId, serverId]);
 
     useEffect(() => {
-        if (activeProfileId) void loadNav();
-    }, [activeProfileId, loadNav]);
+        if (activeProfileId && !offline) void loadNav();
+    }, [activeProfileId, loadNav, offline]);
 
-    usePlaybackPrefsSync(activeProfileId, serverId);
+    usePlaybackPrefsSync(offline ? '' : activeProfileId, serverId);
 
     const saveNavPrefs = (items: NavItem[]) => {
         const deviceId = localStorage.getItem('device_id') || 'unknown';
@@ -304,13 +329,14 @@ export default function MainLayout() {
 
     useEffect(() => {
         const interval = setInterval(() => {
-            const blocked = blockedBySchedule(serverId);
+            const blocked = blockedBySchedule(serverId, savedSchedules);
             setSchedule(prev => (prev.serverId === serverId && prev.blocked === blocked ? prev : { serverId, blocked }));
         }, 30000);
         return () => clearInterval(interval);
-    }, [serverId]);
+    }, [savedSchedules, serverId]);
 
     useEffect(() => {
+        if (offline) return;
         const checkCapabilities = async () => {
             const currentUserId = localStorage.getItem('user_id') || 'anon';
             const cacheKey = `hardware_scanned_${serverId || 'local'}_${currentUserId}`;
@@ -331,23 +357,32 @@ export default function MainLayout() {
         };
 
         checkCapabilities();
-    }, [serverId]);
+    }, [offline, serverId]);
 
     useEffect(() => {
+        if (offline) return;
         const measure = () => { void streamingService.measureConnection(serverId); };
         measure();
         const timer = window.setInterval(measure, CONNECTION_SPEED_TTL_MS);
         return () => window.clearInterval(timer);
-    }, [serverId]);
+    }, [offline, serverId]);
 
     const handleSignOut = async () => {
-        if (await dialog.confirm("Are you sure you want to sign out? This will disconnect all servers from this client.")) {
+        const removes = await hasDownloadsHere();
+        if (await dialog.confirm(`Are you sure you want to sign out? This will disconnect all servers from this client.${removes ? ` ${SIGN_OUT_REMOVES}` : ''}`)) {
+            await forgetDownloads();
             serverVault.clearVault();
             authService.logout();
         }
     };
 
     const handleSwitchProfile = () => {
+        if (offline) {
+            chooseOfflineProfile(null);
+            closeDownloads();
+            void navigate('/profiles');
+            return;
+        }
         localStorage.removeItem('profile_token');
         localStorage.removeItem('auto_login_profile_id');
         // Tear down the shared SignalR connection — otherwise it keeps the
@@ -365,12 +400,17 @@ export default function MainLayout() {
                 <p className="text-[var(--vora-text-muted)] text-lg mb-8 max-w-md">Your profile is currently restricted by a time schedule. Please come back later or switch to a different profile.</p>
                 <div className="flex gap-4">
                     <Button onClick={handleSwitchProfile}>Switch Profile</Button>
-                    <Button onClick={handleSignOut}>Sign Out of Client</Button>
+                    {!offline && <Button onClick={handleSignOut}>Sign Out of Client</Button>}
                 </div>
             </div>
         );
     }
 
+    if (offline && isAtHome(pathname, homePathFor(serverId))) return <Navigate to={homePath} replace />;
+
+    const downloadsEntry = downloads.profileId !== null && isDownloadServer(serverId) && (offline || downloads.isAllowed || downloads.titles.length > 0)
+        ? { path: downloadsPath(serverId), count: downloadingCount(downloads) }
+        : undefined;
     const gatedNavItems = navItems.filter(i => isNavItemEnabled(i, flags));
     const pinnedItems = gatedNavItems.filter(i => i.isPinned);
     const navWidth = isEditingNav ? '16rem' : hidesItself ? '0px' : sidebarCollapsed || shrinksItself || iconsOnly ? '4.5rem' : '16rem';
@@ -384,6 +424,7 @@ export default function MainLayout() {
             <AddToPlaylistProvider>
             <AddToCollectionProvider>
             <MediaItemMenuProvider>
+            <StartDownloadProvider serverId={serverId}>
 
             <ServerManagerModal
                 isOpen={isServerManagerOpen}
@@ -404,6 +445,8 @@ export default function MainLayout() {
                     autoHide={hidesItself}
                     autoCollapse={shrinksItself}
                     onToggleCollapsed={toggleSidebarCollapsed}
+                    downloads={downloadsEntry}
+                    downloadsOnly={offline}
                     pin={installedApp ? { pinned: isSidebarPinned, onToggle: pinSidebar } : undefined}
                 />
             </PhoneNavDrawer>
@@ -414,6 +457,7 @@ export default function MainLayout() {
                     homePath={homePath}
                     isProfileMenuOpen={isProfileMenuOpen}
                     isServerAdmin={isServerAdmin}
+                    offline={offline}
                     libraryTypes={sidebarItems.items.flatMap(item => item.mediaType ?? [])}
                     isPhoneNavOpen={isPhoneNavOpen}
                     onOpenPhoneNav={() => setIsPhoneNavOpen(true)}
@@ -429,6 +473,7 @@ export default function MainLayout() {
                 />
 
                 <MpvMissingBanner />
+                <ConnectionBar />
 
                 <main
                     ref={scrollContainerRef}
@@ -454,6 +499,7 @@ export default function MainLayout() {
 
             <NowPlayingFullscreen />
             {flags.liveTv && <ProgramReminderNotices />}
+            </StartDownloadProvider>
             </MediaItemMenuProvider>
             </AddToCollectionProvider>
             </AddToPlaylistProvider>

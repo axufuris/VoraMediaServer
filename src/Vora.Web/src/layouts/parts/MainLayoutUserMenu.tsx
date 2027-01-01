@@ -11,6 +11,7 @@ interface MainLayoutUserMenuProps {
     homePath: string;
     isProfileMenuOpen: boolean;
     isServerAdmin: boolean;
+    offline?: boolean;
     libraryTypes?: string[];
     isPhoneNavOpen: boolean;
     onOpenPhoneNav: () => void;
@@ -30,6 +31,7 @@ export default function MainLayoutUserMenu({
     homePath,
     isProfileMenuOpen,
     isServerAdmin,
+    offline = false,
     libraryTypes,
     isPhoneNavOpen,
     onOpenPhoneNav,
@@ -64,7 +66,7 @@ export default function MainLayoutUserMenu({
             </IconButton>
 
             <div className="mr-8 flex-1 max-md:mr-0 max-md:min-w-0">
-                <SearchBar libraryTypes={libraryTypes} />
+                {!offline && <SearchBar libraryTypes={libraryTypes} />}
             </div>
 
             {isAtHome(pathname, homePath) && <HolidayBanner className="mr-4 max-w-md shadow-[var(--vora-shadow-md)] max-lg:hidden" />}
@@ -105,48 +107,52 @@ export default function MainLayoutUserMenu({
                                 <p className="m-0 truncate text-xs" style={{ color: 'var(--vora-text-muted)' }}>Client profile</p>
                             </div>
 
-                            <MenuItem
-                                type="button"
-                                onClick={onManageServers}
-                                className="gap-2"
-                                style={{ borderBottom: '1px solid var(--vora-border-subtle)' }}
-                            >
-                                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
-                                Manage servers
-                            </MenuItem>
+                            {!offline && (
+                                <>
+                                    <MenuItem
+                                        type="button"
+                                        onClick={onManageServers}
+                                        className="gap-2"
+                                        style={{ borderBottom: '1px solid var(--vora-border-subtle)' }}
+                                    >
+                                        <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
+                                        Manage servers
+                                    </MenuItem>
 
-                            {isServerAdmin && (
-                                <MenuItem type="button" onClick={onServerSettings}>
-                                    Server settings
-                                </MenuItem>
+                                    {isServerAdmin && (
+                                        <MenuItem type="button" onClick={onServerSettings}>
+                                            Server settings
+                                        </MenuItem>
+                                    )}
+
+                                    <MenuItem type="button" onClick={onClientSettings}>
+                                        Client settings
+                                    </MenuItem>
+
+                                    <MenuItem type="button" onClick={onAccountSettings}>
+                                        Account settings
+                                    </MenuItem>
+                                    <MenuItem
+                                        type="button"
+                                        onClick={onPlayHistory}
+                                        style={{ borderBottom: '1px solid var(--vora-border-subtle)' }}
+                                    >
+                                        Play history
+                                    </MenuItem>
+                                </>
                             )}
-
-                            <MenuItem type="button" onClick={onClientSettings}>
-                                Client settings
-                            </MenuItem>
-
-                            <MenuItem type="button" onClick={onAccountSettings}>
-                                Account settings
-                            </MenuItem>
-                            <MenuItem
-                                type="button"
-                                onClick={onPlayHistory}
-                                style={{ borderBottom: '1px solid var(--vora-border-subtle)' }}
-                            >
-                                Play history
-                            </MenuItem>
 
                             <MenuItem type="button" onClick={onSwitchProfile}>
                                 Switch profile
                             </MenuItem>
-                            <MenuItem tone="danger"
+                            {!offline && <MenuItem tone="danger"
                                 type="button"
                                 onClick={onSignOut}
                                 className="mt-1 font-medium"
                                 style={{ borderTop: '1px solid var(--vora-border-subtle)' }}
                             >
                                 Sign out of client
-                            </MenuItem>
+                            </MenuItem>}
                         </div>
                     </>
                 )}

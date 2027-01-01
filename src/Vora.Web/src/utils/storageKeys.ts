@@ -32,6 +32,7 @@ export const SessionKeys = {
     setupGuidePrompted: (serverKey: string) => `setup_guide_prompted_${serverKey}`,
     newBuildReloadAt: 'new_build_reload_at',
     postSignInRedirect: 'post_sign_in_redirect',
+    offlineProfile: 'offline_profile',
 } as const;
 
 export interface JwtPayload {

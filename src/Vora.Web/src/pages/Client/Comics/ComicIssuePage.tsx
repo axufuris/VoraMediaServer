@@ -20,6 +20,7 @@ import ViewerRatings from '../../../components/Media/ViewerRatings';
 import { renderNavIcon } from '../../../layouts/parts/navIcons';
 import { errorDetail, isMissingOrForbidden } from '../../../utils/apiError';
 import { issueStarted, pagePlace, readLabel } from '../../../utils/comicLabels';
+import { isOffline } from '../../../offline/offlineMode';
 import { formatBytes } from '../../../utils/formatBytes';
 import { StorageKeys } from '../../../utils/storageKeys';
 import { formatDate } from '../../../utils/serverTime';
@@ -56,7 +57,8 @@ export default function ComicIssuePage() {
 
 function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails; serverId?: string; onChanged: () => void }) {
     const actions = useComicActions(serverId, onChanged);
-    const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
+    const offline = isOffline();
+    const isAdmin = !offline && localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const { openMenu, menu } = useOpenedMenu();
     const [editing, setEditing] = useState(false);
     const [versionId, setVersionId] = useState<string | undefined>();
@@ -83,7 +85,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
                 transitionKey={issue.id}
                 posterSrc={issue.coverUrl}
                 posterPlaceholderIcon={issue.hidesSpoilers ? hiddenCoverIcon : undefined}
-                eyebrow={<Button type="button" variant="link" size="sm" className="-ml-1.5" onClick={() => actions.openSeries(issue.seriesId)}>{issue.seriesTitle}</Button>}
+                eyebrow={offline ? issue.seriesTitle : <Button type="button" variant="link" size="sm" className="-ml-1.5" onClick={() => actions.openSeries(issue.seriesId)}>{issue.seriesTitle}</Button>}
                 title={issue.title}
                 subtitle={issue.storyTitle}
                 chips={
@@ -95,7 +97,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
                         {issue.isFinished && <HeroChip tone="accent">Finished</HeroChip>}
                     </>
                 }
-                ratings={<ViewerRatings myRating={issue.myRating} serverAdminRating={issue.serverAdminRating} isAdmin={isAdmin} />}
+                ratings={!offline && <ViewerRatings myRating={issue.myRating} serverAdminRating={issue.serverAdminRating} isAdmin={isAdmin} />}
                 actions={
                     <>
                         <Button type="button" variant="primary" size="lg" className="max-md:basis-full" onClick={() => actions.read(issue.id, versionId)}>
@@ -109,8 +111,8 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
                         >
                             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                         </HeroIconButton>
-                        <HeroRate id={issue.id} title={issue.title} myRating={issue.myRating} serverId={serverId} onChanged={onChanged} />
-                        <HeroFavorite kind="titles" id={issue.id} serverId={serverId} />
+                        {!offline && <HeroRate id={issue.id} title={issue.title} myRating={issue.myRating} serverId={serverId} onChanged={onChanged} />}
+                        {!offline && <HeroFavorite kind="titles" id={issue.id} serverId={serverId} />}
                         <HeroMoreButton title={issue.title} entries={[...actions.issueMarks(issue), ...versions, ...adminEntries]} />
                     </>
                 }
@@ -129,7 +131,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
                         ))}
                     </MediaRow>
                 )}
-                <ComicCreditRows topics={issue.topics} people={issue.people} libraryId={issue.libraryId} serverId={serverId} ofOneIssue />
+                {!offline && <ComicCreditRows topics={issue.topics} people={issue.people} libraryId={issue.libraryId} serverId={serverId} ofOneIssue />}
                 <CatalogCredits credits={issue.credits} />
             </div>
             {menu}

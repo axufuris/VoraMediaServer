@@ -4,6 +4,7 @@ import { issueDetail, issueLabel, issueProgressPercent, readLabel } from '../../
 import MediaCard from '../Client/Primitives/MediaCard';
 import type { MenuPoint } from '../Client/Primitives/menuEntries';
 import type { ComicActions } from './useComicActions';
+import DownloadMark from '../Downloads/DownloadMark';
 import { hiddenCoverIcon } from '../Books/spoilers';
 
 interface ComicIssueCardProps {
@@ -30,6 +31,7 @@ export default function ComicIssueCard({ issue, actions, onMenu, namesSeries, no
             fill={fill}
             isPlayed={issue.isFinished}
             progressPercent={issueProgressPercent(issue)}
+            bottomLeftBadge={<DownloadMark id={issue.id} aboveBar={issueProgressPercent(issue) !== undefined} />}
             navId={issue.id}
             onRemove={onRemove}
             onClick={() => actions.openIssue(issue.id)}

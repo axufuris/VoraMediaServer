@@ -1,4 +1,6 @@
-import { defineConfig } from 'vite'
+import { readdirSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
@@ -13,11 +15,32 @@ function vendorChunk(id: string): string {
     return 'vendor';
 }
 
+const PUBLIC_FILES_KEPT = /^(favicon\.|icons|licenses|vora-)/;
+
+// What the desktop app has to keep to open the web app without the server.
+function offlineFiles(): Plugin {
+    let publicDir = '';
+    return {
+        name: 'vora-offline-files',
+        apply: 'build',
+        configResolved: config => { publicDir = config.publicDir; },
+        generateBundle(_options, bundle) {
+            const kept = publicDir ? readdirSync(publicDir, { recursive: true, withFileTypes: true })
+                .filter(entry => entry.isFile())
+                .map(entry => relative(publicDir, join(entry.parentPath, entry.name)).split(sep).join('/'))
+                .filter(name => PUBLIC_FILES_KEPT.test(name)) : [];
+            const built = Object.keys(bundle).filter(name => !name.endsWith('.html') && !name.endsWith('.map'));
+            this.emitFile({ type: 'asset', fileName: 'offline-files.json', source: JSON.stringify([...built, ...kept].sort().map(name => `/${name}`)) });
+        },
+    };
+}
+
 // https://vitejs.dev/config/
 export default defineConfig({
     plugins: [
         react(),
         tailwindcss(),
+        offlineFiles(),
     ],
     server: {
         port: 5173, // Locks the UI to port 5173 so your .NET CORS policy doesn't break

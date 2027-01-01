@@ -1,0 +1,53 @@
+import type { ReadingState } from '../api/Books/bookService';
+import type { ComicReadingState } from '../api/Comics/comicService';
+
+const EBOOK_FINISHED_FROM = 0.97;
+const READING_AGAIN_FROM = 0.02;
+const PEEK_BEFORE = 0.001;
+const ENDING_SECONDS = 30;
+
+interface Marks {
+    isFinished: boolean;
+    timesFinished: number;
+    startedAt?: string | null;
+    finishedAt?: string | null;
+}
+
+const marksAfter = (state: Marks, finished: boolean, now: string): Marks => ({
+    isFinished: finished,
+    timesFinished: state.timesFinished + (finished && !state.isFinished ? 1 : 0),
+    startedAt: state.startedAt && !state.isFinished ? state.startedAt : now,
+    finishedAt: finished ? (state.isFinished ? state.finishedAt : now) : null,
+});
+
+export function afterEbookPlace(state: ReadingState, place: { locator: string; progress: number }, now: string): ReadingState | null {
+    const savesNothing = state.isFinished ? place.progress < READING_AGAIN_FROM : !state.locator && place.progress < PEEK_BEFORE;
+    if (savesNothing) return null;
+    return { ...state, ...marksAfter(state, place.progress >= EBOOK_FINISHED_FROM, now), locator: place.locator, progress: place.progress, lastListenedAt: now };
+}
+
+export function afterAudiobookPlace(state: ReadingState, lengthSeconds: number, place: { positionSeconds: number; playbackSpeed: number }, now: string): ReadingState {
+    const end = lengthSeconds > ENDING_SECONDS ? lengthSeconds - ENDING_SECONDS : lengthSeconds - 1;
+    const finished = lengthSeconds > 0 && place.positionSeconds >= end;
+    return {
+        ...state,
+        ...marksAfter(state, finished, now),
+        positionSeconds: place.positionSeconds,
+        playbackSpeed: place.playbackSpeed,
+        progress: lengthSeconds > 0 ? Math.min(1, place.positionSeconds / lengthSeconds) : 0,
+        lastListenedAt: now,
+    };
+}
+
+export function afterComicPlace(state: ComicReadingState, pageCount: number, pageIndex: number, now: string): ComicReadingState | null {
+    const atTheEnd = pageIndex >= pageCount - 1;
+    const progress = pageCount <= 1 ? 1 : Math.min(1, pageIndex / (pageCount - 1));
+    const savesNothing = !atTheEnd && (state.isFinished ? pageIndex === 0 || progress >= 0.5 : pageIndex === 0 && !state.lastReadAt);
+    if (savesNothing) return null;
+    return { ...state, ...marksAfter(state, atTheEnd, now), pageIndex, progress, lastReadAt: now };
+}
+
+export const afterFinished = <T extends Marks>(state: T, now: string): T => ({ ...state, ...marksAfter(state, true, now), progress: 1 });
+
+export const afterUnfinished = <T extends Marks>(state: T): T =>
+    ({ ...state, isFinished: false, finishedAt: null, progress: 0, ...('pageIndex' in state ? { pageIndex: 0 } : { positionSeconds: 0, locator: null }) });

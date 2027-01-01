@@ -27,6 +27,8 @@ interface MainLayoutSidebarProps {
     /** The template shrinks the menu to its icons, and it opens over the page while someone uses it. */
     autoCollapse?: boolean;
     onToggleCollapsed: () => void;
+    downloads?: { path: string; count: number };
+    downloadsOnly?: boolean;
     pin?: { pinned: boolean; onToggle: () => void };
 }
 
@@ -55,6 +57,8 @@ export default function MainLayoutSidebar({
     autoHide = false,
     autoCollapse = false,
     onToggleCollapsed,
+    downloads,
+    downloadsOnly = false,
     pin,
 }: MainLayoutSidebarProps) {
     const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -232,7 +236,7 @@ export default function MainLayoutSidebar({
 
             {!isEditingNav ? (
                 <>
-                    <div className={`mb-4 space-y-1 px-4 ${folded ? 'md:px-2' : ''}`}>
+                    {!downloadsOnly && <div className={`mb-4 space-y-1 px-4 ${folded ? 'md:px-2' : ''}`}>
                         <NavLink
                             to="/"
                             end
@@ -247,7 +251,7 @@ export default function MainLayoutSidebar({
                             </svg>
                             <span className={foldedLabel}>Home</span>
                         </NavLink>
-                    </div>
+                    </div>}
 
                     <div className={`flex-1 overflow-y-auto px-4 ${folded ? 'md:px-2' : ''}`}>
                         <div className="space-y-1">
@@ -270,10 +274,30 @@ export default function MainLayoutSidebar({
                                     </NavLink>
                                 );
                             })}
+                            {downloads && (
+                                <NavLink
+                                    to={downloads.path}
+                                    title={tooltip('Downloads')}
+                                    data-nav-name="Downloads"
+                                    className={({ isActive }) => `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors ${foldedLink} ${isActive ? '' : 'vora-row-interactive hover:text-[var(--vora-text-primary)]'}`}
+                                    style={({ isActive }) => navItemStyle(isActive)}
+                                >
+                                    {renderNavIcon('downloads', 'w-5 h-5')}
+                                    <span className={`min-w-0 flex-1 ${foldedLabel ?? ''}`}>Downloads</span>
+                                    {downloads.count > 0 && (
+                                        <span
+                                            aria-label={`${downloads.count} downloading`}
+                                            className={`shrink-0 rounded-full bg-[var(--vora-accent-500)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--vora-accent-contrast)] ${folded ? 'md:sr-only' : ''}`}
+                                        >
+                                            {downloads.count}
+                                        </span>
+                                    )}
+                                </NavLink>
+                            )}
                         </div>
                     </div>
 
-                    <div className={`p-4 ${folded ? 'md:px-2' : ''}`} style={{ borderTop: '1px solid var(--vora-border-subtle)' }}>
+                    {!downloadsOnly && <div className={`p-4 ${folded ? 'md:px-2' : ''}`} style={{ borderTop: '1px solid var(--vora-border-subtle)' }}>
                         <button
                             type="button"
                             onClick={() => onToggleEditNav(true)}
@@ -295,7 +319,7 @@ export default function MainLayoutSidebar({
                             </svg>
                             <span className={foldedLabel}>Edit Navigation</span>
                         </button>
-                    </div>
+                    </div>}
                 </>
             ) : (
                 <div className="flex flex-1 flex-col overflow-hidden" style={{ background: 'color-mix(in srgb, var(--vora-bg-surface) 60%, transparent)' }}>
