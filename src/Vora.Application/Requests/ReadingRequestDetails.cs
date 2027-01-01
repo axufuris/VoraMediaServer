@@ -8,6 +8,7 @@ public sealed record ReadingRequestDetails
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public string? Author { get; init; }
+    public int? Year { get; init; }
     public bool BothFormats { get; init; }
     public bool OnlyAskedFormats { get; init; }
 

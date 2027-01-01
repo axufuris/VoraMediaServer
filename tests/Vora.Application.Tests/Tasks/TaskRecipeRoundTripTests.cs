@@ -28,6 +28,7 @@ public class TaskRecipeRoundTripTests
         new(nameof(ITaskQueueManager.QueueLibraryUpdated), q => q.QueueLibraryUpdated(Library, null, false)),
         new(nameof(ITaskQueueManager.QueueScanLibrary), q => q.QueueScanLibrary(Library, "Movies", true, Since)),
         new(nameof(ITaskQueueManager.QueueDeleteLibrary), q => q.QueueDeleteLibrary(Library, "Movies")),
+        new(nameof(ITaskQueueManager.QueueLookUpBookDetails), q => q.QueueLookUpBookDetails(Library, "Books", true, Since)),
         new(nameof(ITaskQueueManager.QueueRefreshLibraryMetadata), q => q.QueueRefreshLibraryMetadata(Library, "Movies", true, Since)),
         new(nameof(ITaskQueueManager.QueueLibraryPostScan), q => q.QueueLibraryPostScan(Library, "Movies", true, Since),
             q => q.QueueLibraryAnalysis(Library, "Movies", LibraryAnalysisReason.Addition | LibraryAnalysisReason.Force, Since)),

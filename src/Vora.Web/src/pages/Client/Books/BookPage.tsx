@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { bookService, type BookDetails, type BookListItem } from '../../../api/Books/bookService';
 import { readAlongService } from '../../../api/Books/readAlongService';
-import { useDialog } from '../../../dialogs';
+import BookMatchModal from '../../../components/Books/BookMatchModal';
 import BookmarkList from '../../../components/Books/BookmarkList';
 import BookRow from '../../../components/Books/BookRow';
+import CatalogCredits from '../../../components/Books/CatalogCredits';
 import ChapterList from '../../../components/Books/ChapterList';
 import { placeElsewhere, placeQuestion, readableAlong } from '../../../components/Books/placeElsewhere';
 import LinkEditionDialog from '../../../components/Books/LinkEditionDialog';
@@ -22,12 +23,13 @@ import MediaCard from '../../../components/Client/Primitives/MediaCard';
 import MediaRow, { MediaRowItem } from '../../../components/Client/Primitives/MediaRow';
 import { menuAction, menuSeparator } from '../../../components/Client/Primitives/menuEntries';
 import SectionHeader from '../../../components/Client/Primitives/SectionHeader';
+import { useDialog } from '../../../dialogs';
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
 import { errorDetail, isMissingOrForbidden } from '../../../utils/apiError';
 import { chapterAt, coverShape, formatLength, hasStarted, isEbook, startLabel, timeLeftLabel } from '../../../utils/bookProgress';
 import { renderNavIcon } from '../../../layouts/parts/navIcons';
-import { StorageKeys } from '../../../utils/storageKeys';
 import { serverVault } from '../../../utils/serverVault';
+import { StorageKeys } from '../../../utils/storageKeys';
 
 const CHAPTERS_SHOWN = 12;
 
@@ -76,11 +78,13 @@ export default function BookPage() {
 
 function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId?: string; onChanged: () => void }) {
     const navigate = useNavigate();
-    const dialog = useDialog();
     const actions = useBookActions(serverId, onChanged);
     const { isWanted, toggle: toggleWanted } = useWantedBook(book, serverId);
     const bookmarks = useBookmarks(book.id, serverId);
     const [linking, setLinking] = useState(false);
+    const [matching, setMatching] = useState(false);
+    const dialog = useDialog();
+    const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const [allChapters, setAllChapters] = useState(false);
     const [inSeries, setInSeries] = useState<BookListItem[]>([]);
 
@@ -100,7 +104,14 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
         if (seriesId) navigate(`${libraryPath}?${new URLSearchParams({ series: seriesId, name: book.seriesName ?? '' })}`);
     };
 
-    const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
+    const refreshDetails = async () => {
+        try {
+            await bookService.refreshDetails(book.id, serverId);
+            onChanged();
+        } catch (error) {
+            await dialog.alert({ title: 'Nothing was changed', message: errorDetail(error, 'Please try again') });
+        }
+    };
     const unlink = async () => {
         try {
             await readAlongService.unlink(book.id, serverId);
@@ -112,7 +123,9 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
     const menuEntries = () => [
         ...actions.menuFor(book, { onBookPage: true }),
         ...(isAdmin ? [
-            menuSeparator('editions'),
+            menuSeparator('admin'),
+            menuAction('fix-match', 'Fix match', () => setMatching(true)),
+            menuAction('refresh-details', 'Refresh details', () => { void refreshDetails(); }),
             menuAction('link', isEbook(book) ? 'Link an audiobook' : 'Link an e-book', () => setLinking(true)),
             ...(book.otherEditions.length > 0 ? [menuAction('unlink', 'Unlink from other editions', () => { void unlink(); })] : []),
         ] : []),
@@ -158,6 +171,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                             : <HeroChip>{formatLength(book.lengthSeconds)}</HeroChip>}
                         {book.year != null && <HeroChip>{book.year}</HeroChip>}
                         {book.ageRating && <HeroChip>{book.ageRating}</HeroChip>}
+                        {book.rating != null && <HeroChip>{`★ ${book.rating.toFixed(1)}${book.ratingSource ? ` ${book.ratingSource}` : ''}`}</HeroChip>}
                         {book.isAbridged && <HeroChip>Abridged</HeroChip>}
                         {book.isFinished && <HeroChip tone="accent">Finished</HeroChip>}
                     </>
@@ -167,6 +181,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                         others={[
                             { label: 'By', value: authors.length > 0 && <PeopleLinks people={authors} onOpen={openPerson} /> },
                             { label: 'Narrated by', value: narrators.length > 0 && <PeopleLinks people={narrators} onOpen={openPerson} /> },
+                            { label: 'Genres', value: book.genres?.join(', ') },
                             { label: 'Publisher', value: book.publisher },
                         ]}
                     />
@@ -208,6 +223,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                 overviewLines={5}
             />
             {linking && <LinkEditionDialog book={book} serverId={serverId} onLinked={onChanged} onClose={() => setLinking(false)} />}
+            {matching && <BookMatchModal book={book} serverId={serverId} onClose={() => setMatching(false)} onMatched={onChanged} />}
 
             <div className="space-y-10 px-12 pt-4 max-md:px-4">
                 {book.chapters.length > 1 && (
@@ -269,6 +285,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                 {others.length > 0 && (
                     <BookRow title={`More in ${book.seriesName ?? 'this series'}`} books={others} serverId={serverId} onMore={openSeries} onChanged={onChanged} showSeriesPosition />
                 )}
+                <CatalogCredits credits={book.credits} />
             </div>
         </div>
     );

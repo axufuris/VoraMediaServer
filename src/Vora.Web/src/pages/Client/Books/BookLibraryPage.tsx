@@ -5,6 +5,7 @@ import type { MediaLibrary } from '../../../api/Media/libraryService';
 import BookLibraryMenu from '../../../components/Books/BookLibraryMenu';
 import BookGrid from '../../../components/Books/BookGrid';
 import UnreadableFiles from '../../../components/Books/UnreadableFiles';
+import BookPersonHeader from '../../../components/Books/BookPersonHeader';
 import HistoryButton from '../../../components/Books/HistoryButton';
 import BookToolbar from '../../../components/Books/BookToolbar';
 import { readBookView, sortsFor, startsDescending, type BookView } from '../../../components/Books/bookView';
@@ -184,6 +185,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
                                 <Button type="button" size="xs" onClick={() => chooseTab('books')}>Show all books</Button>
                             </div>
                         )}
+                        {personId && <BookPersonHeader key={personId} personId={personId} serverId={serverId} />}
                         {(picked.books.length > 0 || filtered) && (
                             <BookToolbar sorts={sortsFor(format)} startsDescending={startsDescending} noun="book" view={view} onChange={chooseView} search={search} onSearch={setSearch} count={picked.books.length} />
                         )}

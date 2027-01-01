@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Vora.Application.Books;
 using Vora.Application.Libraries;
 using Vora.Application.Requests.Approval;
 using Vora.Application.Requests.Dtos;
@@ -16,6 +17,7 @@ public interface IReadingRequestManager
 {
     Task<IReadOnlyList<ReadingRequestTypeVM>> GetTypesAsync(Guid profileId);
     Task<RequestableTitlesVM?> SearchAsync(Guid profileId, string type, string query, CancellationToken cancellationToken = default);
+    Task<RequestableMatchVM?> MatchAsync(Guid profileId, string type, string title, string? author, CancellationToken cancellationToken = default);
     Task<WatchlistRequestVM?> RequestAsync(Guid profileId, CreateReadingRequestDto dto, CancellationToken cancellationToken = default);
 }
 
@@ -78,11 +80,33 @@ public sealed class ReadingRequestManager(
                 IssueCount = title.IssueCount,
                 CoverUrl = title.CoverUrl,
                 HasBothFormats = title.Formats.Distinct().Count() > 1,
-                MediaItemId = await OnShelfAsync(taker.Type, title.Id, title.Title, title.Creator, cancellationToken),
+                MediaItemId = await OnShelfAsync(taker.Type, title.Id, title.Title, title.Creator, title.Year, cancellationToken),
                 RequestStatus = (requested.GetValueOrDefault(title.Id) ?? OpenForBoth(withOther.GetValueOrDefault(title.Id)))?.Status
             });
         }
         return new RequestableTitlesVM { Titles = found };
+    }
+
+    public async Task<RequestableMatchVM?> MatchAsync(Guid profileId, string type, string title, string? author, CancellationToken cancellationToken = default)
+    {
+        string[] queries = string.IsNullOrWhiteSpace(author) ? [title] : [$"{title} {author}", title];
+        RequestableTitlesVM? found = null;
+        foreach (var query in queries)
+        {
+            found = await SearchAsync(profileId, type, query, cancellationToken);
+            if (found == null) return null;
+            if (found.Message != null) break;
+            if (found.Titles.FirstOrDefault(candidate => IsSameTitle(type, title, author, candidate)) is { } match) return new RequestableMatchVM { Title = match };
+        }
+        return new RequestableMatchVM { Message = found?.Message };
+    }
+
+    private static bool IsSameTitle(string type, string title, string? author, RequestableTitleVM candidate)
+    {
+        if (!RequestTypes.IsBook(type)) return BookNames.TitleKey(title) is { Length: > 0 } key && key == BookNames.TitleKey(candidate.Title);
+        var format = RequestTypes.Canonical(type) == RequestTypes.EBook ? Vora.Domain.Enums.BookFormat.EBook : Vora.Domain.Enums.BookFormat.Audiobook;
+        return RequestedBook.Of(string.Empty, title, type, new ReadingRequestDetails { Author = author })
+            .Is(new BookOnShelf(Guid.Empty, format, candidate.Title, candidate.Author, null, null));
     }
 
     public async Task<WatchlistRequestVM?> RequestAsync(Guid profileId, CreateReadingRequestDto dto, CancellationToken cancellationToken = default)
@@ -97,7 +121,7 @@ public sealed class ReadingRequestManager(
         var missing = new List<string>();
         foreach (var type in wanted)
         {
-            if (await OnShelfAsync(type, dto.ExternalId, dto.Title, dto.Author, cancellationToken) == null) missing.Add(type);
+            if (await OnShelfAsync(type, dto.ExternalId.Trim(), dto.Title, dto.Author, dto.Year, cancellationToken) == null) missing.Add(type);
         }
         if (missing.Count == 0) return new WatchlistRequestVM { RequestStatus = RequestStatus.Available };
 
@@ -165,16 +189,13 @@ public sealed class ReadingRequestManager(
             new ReadingRequestDetails
             {
                 Author = string.IsNullOrWhiteSpace(dto.Author) ? null : Shorten(dto.Author.Trim(), LongestTitle),
+                Year = dto.Year,
                 BothFormats = bothFormats,
                 OnlyAskedFormats = onlyAskedFormats
             });
 
-    private async Task<Guid?> OnShelfAsync(string type, string externalId, string title, string? author, CancellationToken cancellationToken)
-    {
-        if (!RequestTypes.IsBook(type)) return null;
-        var wanted = RequestedBook.Of(externalId, title, type, new ReadingRequestDetails { Author = author });
-        return wanted.FoundIn(await books.FindCandidatesAsync(wanted, cancellationToken))?.Id;
-    }
+    private Task<Guid?> OnShelfAsync(string type, string externalId, string title, string? author, int? year, CancellationToken cancellationToken) =>
+        books.FindOnShelfAsync(type, externalId, title, new ReadingRequestDetails { Author = author, Year = year }, cancellationToken);
 
     private async Task<Taker?> TakerAsync(Guid profileId, string type) =>
         (await TakersAsync(profileId)).FirstOrDefault(taker => taker.Type == RequestTypes.Canonical(type));

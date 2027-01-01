@@ -63,13 +63,14 @@ export default function BookRequestsPage() {
     };
 
     const shown = results?.key === key ? results : null;
+    const isComic = activeType === 'Comic';
 
     return (
         <div className="min-h-full pb-20">
-            <PageHeader title="Request a book" subtitle="Search for something that isn’t in the library yet and ask for it." />
+            <PageHeader title={isComic ? 'Request a comic' : 'Request a book'} subtitle="Search for something that isn’t in the library yet and ask for it." />
             <div className="px-8 max-md:px-4">
                 {types?.length === 0 && (
-                    <EmptyState title="Nothing to request here" description="This server isn’t set up to take requests for books, or your account can’t make them." />
+                    <EmptyState title="Nothing to request here" description="This server isn’t set up to take requests for books or comics, or your account can’t make them." />
                 )}
                 {types && active && (
                     <>
@@ -83,13 +84,13 @@ export default function BookRequestsPage() {
                             </div>
                         )}
                         <form key={query} onSubmit={search} className="mb-8 flex max-w-2xl gap-3">
-                            <TextField name="q" type="search" defaultValue={query} aria-label="Title or author" placeholder={activeType === 'Comic' ? 'Series title' : 'Title or author'} autoFocus={!query} className="flex-1" />
+                            <TextField name="q" type="search" defaultValue={query} aria-label={isComic ? 'Series title' : 'Title or author'} placeholder={isComic ? 'Series title' : 'Title or author'} autoFocus={!query} className="flex-1" />
                             <Button type="submit" variant="primary">Search</Button>
                         </form>
                         {outcome && <p role="status" className="mb-6 text-sm" style={{ color: 'var(--vora-text-secondary)' }}>{outcome}</p>}
                         {query && !shown && <p role="status" className="text-sm" style={{ color: 'var(--vora-text-muted)' }}>Searching…</p>}
                         {shown && shown.titles.length === 0 && (
-                            <EmptyState title={shown.message ? 'The search didn’t work' : 'Nothing found'} description={shown.message ?? 'Try fewer words, or the author’s name.'} />
+                            <EmptyState title={shown.message ? 'The search didn’t work' : 'Nothing found'} description={shown.message ?? (isComic ? 'Try fewer words.' : 'Try fewer words, or the author’s name.')} />
                         )}
                         {shown && shown.titles.length > 0 && (
                             <MediaGrid>
@@ -116,7 +117,7 @@ export default function BookRequestsPage() {
                                 serverId={serverId}
                                 onClose={() => setSelected(null)}
                                 onRequested={result => handleRequested(selected, result)}
-                                onOpenInLibrary={id => navigate(serverId ? `/server/${serverId}/book/${id}` : `/book/${id}`)}
+                                onOpenInLibrary={id => navigate(`${serverId ? `/server/${serverId}` : ''}/${activeType === 'Comic' ? 'comic-series' : 'book'}/${id}`)}
                             />
                         )}
                     </>

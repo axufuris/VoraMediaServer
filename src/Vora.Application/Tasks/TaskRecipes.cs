@@ -22,6 +22,9 @@ public static class TaskRecipes
             case nameof(ITaskQueueManager.QueueDeleteLibrary):
                 queue.QueueDeleteLibrary(r.Guid("libraryId"), r.Text("libraryName"));
                 return true;
+            case nameof(ITaskQueueManager.QueueLookUpBookDetails):
+                queue.QueueLookUpBookDetails(r.Guid("libraryId"), r.Text("libraryName"), r.Flag("forceOverride"), ForcedSince(r.Flag("forceOverride")));
+                return true;
             case nameof(ITaskQueueManager.QueueRefreshLibraryMetadata):
                 queue.QueueRefreshLibraryMetadata(r.Guid("libraryId"), r.Text("libraryName"), r.Flag("forceOverride"), ForcedSince(r.Flag("forceOverride")));
                 return true;

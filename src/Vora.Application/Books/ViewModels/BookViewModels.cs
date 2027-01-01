@@ -38,6 +38,10 @@ public class BookDetailsVM : BookListItemVM
     public string? Isbn { get; set; }
     public string? Asin { get; set; }
     public string? AgeRating { get; set; }
+    public List<string> Genres { get; set; } = [];
+    public decimal? Rating { get; set; }
+    public string? RatingSource { get; set; }
+    public List<CatalogCreditVM> Credits { get; set; } = [];
     public bool IsAbridged { get; set; }
     public bool IsProtected { get; set; }
     public List<string> FileFormats { get; set; } = [];

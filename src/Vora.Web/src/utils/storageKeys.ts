@@ -10,6 +10,7 @@ export const StorageKeys = {
     iptvPrefs: (profileId: string, deviceId: string) => `iptv_prefs_${profileId}_${deviceId}`,
     playbackPrefs: (profileId: string, deviceId: string) => `playback_prefs_${profileId}_${deviceId}`,
     calendarViewMode: 'calendar_view_mode_v2',
+    calendarFilter: 'calendar_filter',
     sidebarCollapsed: 'sidebar_collapsed',
     sidebarPinned: 'sidebar_pinned',
     trailerMuted: 'trailer_muted',
@@ -24,6 +25,7 @@ export const StorageKeys = {
 export const SessionKeys = {
     pendingServerUrl: 'pending_server_url',
     pendingUserToken: 'pending_user_token',
+    discoverSection: 'discover_section',
     musicNavState: 'music_nav_state',
     musicNavProfile: 'music_nav_profile',
     freshServerSetup: 'fresh_server_setup',

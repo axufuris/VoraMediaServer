@@ -14,15 +14,19 @@ namespace Vora.Application.Discovery;
 public interface IDiscoveryManager
 {
     Task<bool> IsAvailableAsync(CancellationToken cancellationToken = default);
-    Task<List<DiscoveryRowConfig>> GetAdminRowConfigsAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<string>> GetReadingSectionsAsync();
+    Task<List<DiscoveryRowConfig>> GetAdminRowConfigsAsync(CancellationToken cancellationToken = default, bool showReading = false);
     Task UpdateAdminRowConfigsAsync(List<DiscoveryRowConfigRequest> configs);
-    Task<IEnumerable<DiscoveryItemVM>> GetRowItemsAsync(string providerId, string rowId, int page = 1, CancellationToken cancellationToken = default, MediaViewer? viewer = null);
-    Task<DiscoveryItemDetailsVM?> GetItemDetailsAsync(string providerId, string externalId, string type, CancellationToken cancellationToken = default, MediaViewer? viewer = null);
-    Task<DiscoveryActorVM?> GetActorDetailsAsync(string providerId, string externalId, CancellationToken cancellationToken = default, MediaViewer? viewer = null);
+    Task<IEnumerable<DiscoveryItemVM>> GetRowItemsAsync(string providerId, string rowId, int page = 1, CancellationToken cancellationToken = default, MediaViewer? viewer = null, DiscoveryReader? reader = null);
+    Task<DiscoveryItemDetailsVM?> GetItemDetailsAsync(string providerId, string externalId, string type, CancellationToken cancellationToken = default, MediaViewer? viewer = null, DiscoveryReader? reader = null);
+    Task<DiscoveryActorVM?> GetActorDetailsAsync(string providerId, string externalId, CancellationToken cancellationToken = default, MediaViewer? viewer = null, DiscoveryReader? reader = null);
     Task<IEnumerable<DiscoveryItemVM>> SearchAsync(string query, CancellationToken cancellationToken = default, MediaViewer? viewer = null);
+    Task<IEnumerable<DiscoveryItemVM>> SearchReadingAsync(string section, string query, MediaViewer viewer, CancellationToken cancellationToken = default);
     Task<IEnumerable<TheaterDto>> GetShowtimesAsync(string movieTitle, string location, DateTime date, int? maxTheaters);
     Task<bool> IsTheaterAutoLoadEnabledAsync();
 }
+
+public sealed record DiscoveryReader(Guid? ProfileId);
 
 public class DiscoveryManager(
     IEnumerable<IDiscoveryProvider> plugins,
@@ -30,6 +34,7 @@ public class DiscoveryManager(
     IDiscoveryRepository repository,
     IMediaRepository mediaRepository,
     IRequestRepository requestRepository,
+    IReadingDiscovery reading,
     ILogger<DiscoveryManager> logger) : IDiscoveryManager
 {
     // Every row on the Discover page comes from one of these providers, and one
@@ -37,7 +42,7 @@ public class DiscoveryManager(
     // empty page, which is what the nav must not offer.
     public async Task<bool> IsAvailableAsync(CancellationToken cancellationToken = default)
     {
-        foreach (var plugin in plugins)
+        foreach (var plugin in plugins.Where(IsScreen))
         {
             if (await plugin.IsConfiguredAsync(cancellationToken)) return true;
         }
@@ -45,14 +50,28 @@ public class DiscoveryManager(
         return false;
     }
 
-    public async Task<List<DiscoveryRowConfig>> GetAdminRowConfigsAsync(CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<string>> GetReadingSectionsAsync() => reading.GetSectionsAsync();
+
+    private static bool IsScreen(IDiscoveryProvider provider) => !provider.Sections.Any(DiscoverySections.IsReading);
+
+    public async Task<List<DiscoveryRowConfig>> GetAdminRowConfigsAsync(CancellationToken cancellationToken = default, bool showReading = false)
     {
         var dbConfigs = await repository.GetRowConfigsAsync();
         var availableRows = new List<DiscoveryRowDefinitionDto>();
 
-        foreach (var plugin in plugins)
+        foreach (var plugin in plugins.Where(IsScreen))
         {
             availableRows.AddRange(await plugin.GetAvailableRowsAsync(cancellationToken));
+        }
+
+        if (showReading)
+        {
+            var sections = await reading.GetSectionsAsync();
+            availableRows.AddRange(reading.GetRows(sections));
+            foreach (var plugin in plugins.Where(plugin => plugin.Sections.Any(sections.Contains)))
+            {
+                availableRows.AddRange((await plugin.GetAvailableRowsAsync(cancellationToken)).Where(row => sections.Contains(row.Section)));
+            }
         }
 
         var result = new List<DiscoveryRowConfig>();
@@ -60,7 +79,6 @@ public class DiscoveryManager(
 
         foreach (var dbRow in dbConfigs)
         {
-            var matchingPlugin = plugins.FirstOrDefault(p => p.Id == dbRow.ProviderId);
             var matchingPluginRow = availableRows.FirstOrDefault(r => r.Id == dbRow.RowId && r.ProviderId == dbRow.ProviderId);
 
             if (matchingPluginRow == null)
@@ -68,7 +86,8 @@ public class DiscoveryManager(
                 continue;
             }
 
-            dbRow.ProviderName = matchingPlugin?.ProviderName ?? matchingPlugin?.Name ?? dbRow.ProviderId;
+            dbRow.ProviderName = ProviderNameOf(dbRow.ProviderId);
+            dbRow.Section = matchingPluginRow.Section;
             result.Add(dbRow);
             availableRows.Remove(matchingPluginRow);
             order = Math.Max(order, dbRow.OrderIndex) + 1;
@@ -76,21 +95,31 @@ public class DiscoveryManager(
 
         foreach (var newRow in availableRows)
         {
-            var matchingPlugin = plugins.FirstOrDefault(p => p.Id == newRow.ProviderId);
             result.Add(new DiscoveryRowConfig
             {
                 Id = Guid.NewGuid(),
                 RowId = newRow.Id,
                 ProviderId = newRow.ProviderId,
                 Name = newRow.Name,
-                ProviderName = matchingPlugin?.ProviderName ?? matchingPlugin?.Name ?? newRow.ProviderId,
+                ProviderName = ProviderNameOf(newRow.ProviderId),
+                Section = newRow.Section,
                 OrderIndex = order++,
-                IsEnabled = false
+                IsEnabled = newRow.IsOnByDefault
             });
         }
 
         return result.OrderBy(r => r.OrderIndex).ToList();
     }
+
+    private string ProviderNameOf(string providerId)
+    {
+        if (providerId == reading.ProviderId) return reading.ProviderName;
+        var plugin = plugins.FirstOrDefault(p => p.Id == providerId);
+        return plugin?.ProviderName ?? plugin?.Name ?? providerId;
+    }
+
+    private bool IsReadingProvider(string providerId) =>
+        providerId == reading.ProviderId || plugins.Any(plugin => plugin.Id == providerId && !IsScreen(plugin));
 
     public async Task UpdateAdminRowConfigsAsync(List<DiscoveryRowConfigRequest> configs)
     {
@@ -109,6 +138,20 @@ public class DiscoveryManager(
             });
         }
 
+        var sent = configs.Select(config => (config.ProviderId, config.RowId)).ToHashSet();
+        foreach (var kept in (await repository.GetRowConfigsAsync()).Where(row => IsReadingProvider(row.ProviderId) && !sent.Contains((row.ProviderId, row.RowId))))
+        {
+            entities.Add(new DiscoveryRowConfig
+            {
+                Id = Guid.NewGuid(),
+                RowId = kept.RowId,
+                ProviderId = kept.ProviderId,
+                Name = kept.Name,
+                OrderIndex = entities.Count,
+                IsEnabled = kept.IsEnabled
+            });
+        }
+
         try
         {
             await repository.UpdateRowConfigsAsync(entities);
@@ -120,14 +163,22 @@ public class DiscoveryManager(
         }
     }
 
-    public async Task<IEnumerable<DiscoveryItemVM>> GetRowItemsAsync(string providerId, string rowId, int page = 1, CancellationToken cancellationToken = default, MediaViewer? viewer = null)
+    public async Task<IEnumerable<DiscoveryItemVM>> GetRowItemsAsync(string providerId, string rowId, int page = 1, CancellationToken cancellationToken = default, MediaViewer? viewer = null, DiscoveryReader? reader = null)
     {
         var dbConfigs = await repository.GetRowConfigsAsync();
         var rowConfig = dbConfigs.FirstOrDefault(c => c.ProviderId == providerId && c.RowId == rowId);
-        if (rowConfig == null || !rowConfig.IsEnabled)
+        var isShown = IsReadingProvider(providerId)
+            ? reader != null && (rowConfig?.IsEnabled ?? await IsOnByDefaultAsync(providerId, rowId, cancellationToken))
+            : rowConfig?.IsEnabled == true;
+        if (!isShown)
         {
             logger.LogInformation("Discovery row {ProviderId}/{RowId} requested but is disabled or no longer configured.", providerId, rowId);
             throw new KeyNotFoundException($"Discovery row \"{rowId}\" is not available.");
+        }
+
+        if (providerId == reading.ProviderId)
+        {
+            return page > 1 ? [] : await reading.GetRowItemsAsync(rowId, reader?.ProfileId, viewer ?? MediaViewer.Everyone, cancellationToken);
         }
 
         var plugin = plugins.FirstOrDefault(p => p.Id == providerId);
@@ -142,6 +193,11 @@ public class DiscoveryManager(
             var items = await plugin.GetRowItemsAsync(rowId, page, cancellationToken);
             return await EnrichWithStatusAsync(items, viewer ?? MediaViewer.Everyone);
         }
+        catch (HttpRequestException ex) when (!IsScreen(plugin))
+        {
+            logger.LogInformation("Discovery provider {ProviderId} could not load row {RowId}: {Reason}", providerId, rowId, ex.Message);
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Discovery provider {ProviderId} failed to load row {RowId} (page {Page}).", providerId, rowId, page);
@@ -149,9 +205,21 @@ public class DiscoveryManager(
         }
     }
 
+    private async Task<bool> IsOnByDefaultAsync(string providerId, string rowId, CancellationToken cancellationToken)
+    {
+        var rows = providerId == reading.ProviderId
+            ? reading.GetRows(DiscoverySections.Reading)
+            : plugins.FirstOrDefault(plugin => plugin.Id == providerId) is { } plugin ? await plugin.GetAvailableRowsAsync(cancellationToken) : [];
+        return rows.Any(row => row.Id == rowId && row.IsOnByDefault);
+    }
+
     private async Task<List<DiscoveryItemVM>> EnrichWithStatusAsync(IEnumerable<DiscoveryItemDto> items, MediaViewer viewer)
     {
         var list = items.ToList();
+        if (list.Count > 0 && list.All(item => DiscoverySections.IsReading(item.Type)))
+        {
+            return list.Zip(await reading.FindLocalAsync(list, viewer), DiscoveryItemVM.From).ToList();
+        }
 
         var existing = new HashSet<(string ExternalId, string Type)>();
         var localIdByKey = new Dictionary<(string ExternalId, string Type), Guid>();
@@ -204,9 +272,9 @@ public class DiscoveryManager(
         return result;
     }
 
-    public async Task<DiscoveryItemDetailsVM?> GetItemDetailsAsync(string providerId, string externalId, string type, CancellationToken cancellationToken = default, MediaViewer? viewer = null)
+    public async Task<DiscoveryItemDetailsVM?> GetItemDetailsAsync(string providerId, string externalId, string type, CancellationToken cancellationToken = default, MediaViewer? viewer = null, DiscoveryReader? reader = null)
     {
-        var plugin = plugins.FirstOrDefault(p => p.Id == providerId);
+        var plugin = plugins.FirstOrDefault(p => p.Id == providerId && (reader != null || IsScreen(p)));
         if (plugin == null)
         {
             return null;
@@ -220,10 +288,20 @@ public class DiscoveryManager(
                 return null;
             }
 
+            if (DiscoverySections.IsReading(details.Type))
+            {
+                return DiscoveryItemDetailsVM.FromDto(details, (await reading.FindLocalAsync([details], viewer ?? MediaViewer.Everyone, cancellationToken))[0]);
+            }
+
             var inLibrary = !string.IsNullOrWhiteSpace(details.ExternalId)
                 && (await mediaRepository.GetExistingExternalIdsAsync([details.ExternalId], details.Type, (viewer ?? MediaViewer.Everyone).Access)).Any();
 
             return DiscoveryItemDetailsVM.FromDto(details, inLibrary);
+        }
+        catch (HttpRequestException ex) when (!IsScreen(plugin))
+        {
+            logger.LogInformation("Discovery provider {ProviderId} could not load a title: {Reason}", providerId, ex.Message);
+            throw;
         }
         catch (Exception ex)
         {
@@ -232,9 +310,9 @@ public class DiscoveryManager(
         }
     }
 
-    public async Task<DiscoveryActorVM?> GetActorDetailsAsync(string providerId, string externalId, CancellationToken cancellationToken = default, MediaViewer? viewer = null)
+    public async Task<DiscoveryActorVM?> GetActorDetailsAsync(string providerId, string externalId, CancellationToken cancellationToken = default, MediaViewer? viewer = null, DiscoveryReader? reader = null)
     {
-        var plugin = plugins.FirstOrDefault(p => p.Id == providerId);
+        var plugin = plugins.FirstOrDefault(p => p.Id == providerId && (reader != null || IsScreen(p)));
         if (plugin == null)
         {
             return null;
@@ -264,6 +342,11 @@ public class DiscoveryManager(
                 Filmography = await EnrichWithStatusAsync(deduped, viewer ?? MediaViewer.Everyone)
             };
         }
+        catch (HttpRequestException ex) when (!IsScreen(plugin))
+        {
+            logger.LogInformation("Discovery provider {ProviderId} could not load a person: {Reason}", providerId, ex.Message);
+            throw;
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Discovery provider {ProviderId} failed to load actor {ExternalId}.", providerId, externalId);
@@ -274,7 +357,7 @@ public class DiscoveryManager(
     public async Task<IEnumerable<DiscoveryItemVM>> SearchAsync(string query, CancellationToken cancellationToken = default, MediaViewer? viewer = null)
     {
         var results = new List<DiscoveryItemDto>();
-        foreach (var plugin in plugins)
+        foreach (var plugin in plugins.Where(IsScreen))
         {
             try
             {
@@ -286,6 +369,31 @@ public class DiscoveryManager(
             }
         }
         return await EnrichWithStatusAsync(results, viewer ?? MediaViewer.Everyone);
+    }
+
+    public async Task<IEnumerable<DiscoveryItemVM>> SearchReadingAsync(string section, string query, MediaViewer viewer, CancellationToken cancellationToken = default)
+    {
+        if (!(await reading.GetSectionsAsync()).Contains(section)) return [];
+
+        var found = new List<DiscoveryItemDto>();
+        HttpRequestException? failure = null;
+        var answered = false;
+        foreach (var plugin in plugins.Where(plugin => plugin.Sections.Contains(section)))
+        {
+            if (!await plugin.IsConfiguredAsync(cancellationToken)) continue;
+            try
+            {
+                found.AddRange(await plugin.SearchAsync(query, cancellationToken));
+                answered = true;
+            }
+            catch (HttpRequestException ex)
+            {
+                failure = ex;
+                logger.LogInformation("Discovery provider {ProviderId} could not search: {Reason}", plugin.Id, ex.Message);
+            }
+        }
+        if (!answered && failure != null) throw failure;
+        return await EnrichWithStatusAsync(found, viewer);
     }
 
     public async Task<IEnumerable<TheaterDto>> GetShowtimesAsync(string movieTitle, string location, DateTime date, int? maxTheaters)

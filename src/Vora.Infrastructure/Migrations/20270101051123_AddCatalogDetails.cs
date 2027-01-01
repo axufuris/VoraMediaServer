@@ -7,98 +7,72 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Vora.Infrastructure.Migrations
 {
     /// <inheritdoc />
-    public partial class AddReadAlong : Migration
+    public partial class AddCatalogDetails : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<bool>(
-                name: "CanUseReadAlong",
-                table: "Users",
-                type: "boolean",
-                nullable: false,
-                defaultValue: true);
-
-            migrationBuilder.AddColumn<bool>(
-                name: "EnableReadAlong",
-                table: "ServerSettings",
-                type: "boolean",
-                nullable: false,
-                defaultValue: false);
-
-            migrationBuilder.AddColumn<string>(
-                name: "ReadAlongModel",
-                table: "ServerSettings",
-                type: "text",
+            migrationBuilder.AddColumn<List<string>>(
+                name: "GenreNames",
+                table: "MediaItems",
+                type: "text[]",
                 nullable: true);
 
-            migrationBuilder.AddColumn<bool>(
-                name: "EnableReadAlong",
-                table: "MediaLibraries",
-                type: "boolean",
-                nullable: false,
-                defaultValue: true);
-
-            migrationBuilder.AddColumn<bool>(
-                name: "SaveReadAlongBesideBooks",
-                table: "MediaLibraries",
-                type: "boolean",
-                nullable: false,
-                defaultValue: false);
-
-            migrationBuilder.AddColumn<bool>(
-                name: "CanUseReadAlong",
-                table: "AccessTemplates",
-                type: "boolean",
-                nullable: false,
-                defaultValue: true);
-
             migrationBuilder.CreateTable(
-                name: "ReadAlongAssets",
+                name: "CatalogLinks",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    EbookId = table.Column<Guid>(type: "uuid", nullable: false),
-                    AudiobookId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Status = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
-                    Coverage = table.Column<double>(type: "double precision", nullable: false),
-                    Model = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
-                    MapVersion = table.Column<int>(type: "integer", nullable: false),
-                    BookFingerprint = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
-                    AudioFingerprint = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
-                    BookBytes = table.Column<long>(type: "bigint", nullable: false),
-                    AudioBytes = table.Column<long>(type: "bigint", nullable: false),
-                    IsBesideBook = table.Column<bool>(type: "boolean", nullable: false),
-                    Attempts = table.Column<int>(type: "integer", nullable: false),
-                    LastError = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                    UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                    MediaItemId = table.Column<Guid>(type: "uuid", nullable: true),
+                    ComicRunId = table.Column<Guid>(type: "uuid", nullable: true),
+                    ActorId = table.Column<Guid>(type: "uuid", nullable: true),
+                    ProviderId = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                    ExternalId = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                    Region = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
+                    PageUrl = table.Column<string>(type: "character varying(1024)", maxLength: 1024, nullable: true),
+                    TextSources = table.Column<List<string>>(type: "text[]", nullable: false),
+                    Supplied = table.Column<List<string>>(type: "text[]", nullable: false),
+                    CheckedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_ReadAlongAssets", x => x.Id);
+                    table.PrimaryKey("PK_CatalogLinks", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_ReadAlongAssets_MediaItems_AudiobookId",
-                        column: x => x.AudiobookId,
-                        principalTable: "MediaItems",
+                        name: "FK_CatalogLinks_Actors_ActorId",
+                        column: x => x.ActorId,
+                        principalTable: "Actors",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
-                        name: "FK_ReadAlongAssets_MediaItems_EbookId",
-                        column: x => x.EbookId,
+                        name: "FK_CatalogLinks_ComicRuns_ComicRunId",
+                        column: x => x.ComicRunId,
+                        principalTable: "ComicRuns",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_CatalogLinks_MediaItems_MediaItemId",
+                        column: x => x.MediaItemId,
                         principalTable: "MediaItems",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateIndex(
-                name: "IX_ReadAlongAssets_AudiobookId",
-                table: "ReadAlongAssets",
-                column: "AudiobookId");
+                name: "IX_CatalogLinks_ActorId_ProviderId",
+                table: "CatalogLinks",
+                columns: new[] { "ActorId", "ProviderId" },
+                unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "IX_ReadAlongAssets_EbookId_AudiobookId",
-                table: "ReadAlongAssets",
-                columns: new[] { "EbookId", "AudiobookId" },
+                name: "IX_CatalogLinks_ComicRunId_ProviderId",
+                table: "CatalogLinks",
+                columns: new[] { "ComicRunId", "ProviderId" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "IX_CatalogLinks_MediaItemId_ProviderId",
+                table: "CatalogLinks",
+                columns: new[] { "MediaItemId", "ProviderId" },
                 unique: true);
         }
 
@@ -106,31 +80,11 @@ namespace Vora.Infrastructure.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "ReadAlongAssets");
+                name: "CatalogLinks");
 
             migrationBuilder.DropColumn(
-                name: "CanUseReadAlong",
-                table: "Users");
-
-            migrationBuilder.DropColumn(
-                name: "EnableReadAlong",
-                table: "ServerSettings");
-
-            migrationBuilder.DropColumn(
-                name: "ReadAlongModel",
-                table: "ServerSettings");
-
-            migrationBuilder.DropColumn(
-                name: "EnableReadAlong",
-                table: "MediaLibraries");
-
-            migrationBuilder.DropColumn(
-                name: "SaveReadAlongBesideBooks",
-                table: "MediaLibraries");
-
-            migrationBuilder.DropColumn(
-                name: "CanUseReadAlong",
-                table: "AccessTemplates");
+                name: "GenreNames",
+                table: "MediaItems");
 
             migrationBuilder.UpdateData(
                 table: "SmartLists",

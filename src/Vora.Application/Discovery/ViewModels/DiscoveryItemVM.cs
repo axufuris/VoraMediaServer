@@ -1,4 +1,5 @@
 using Vora.Domain.Enums;
+using Vora.Plugins.Dtos;
 
 namespace Vora.Application.Discovery.ViewModels;
 
@@ -18,4 +19,23 @@ public class DiscoveryItemVM
     // client open the copy on the server instead of the provider page.
     public Guid? MediaItemId { get; set; }
     public RequestStatus? RequestStatus { get; set; }
+    public List<DiscoveryCreatorVM> Authors { get; set; } = new();
+    public Guid? OtherEditionId { get; set; }
+
+    public static DiscoveryItemVM From(DiscoveryItemDto item, LocalCopy local) => new()
+    {
+        ExternalId = item.ExternalId,
+        ProviderId = item.ProviderId,
+        Title = item.Title,
+        Type = item.Type,
+        Year = item.Year,
+        ReleaseDate = item.ReleaseDate,
+        PosterUrl = item.PosterUrl,
+        ContentRating = item.ContentRating,
+        Authors = DiscoveryCreatorVM.ListFrom(item.Authors),
+        InLibrary = local.MediaItemId != null,
+        MediaItemId = local.MediaItemId,
+        OtherEditionId = local.OtherEditionId,
+        RequestStatus = local.RequestStatus
+    };
 }

@@ -14,8 +14,8 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20270101042829_AddReadAlong")]
-    partial class AddReadAlong
+    [Migration("20270101062816_AddComicPageEdits")]
+    partial class AddComicPageEdits
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -283,70 +283,6 @@ namespace Vora.Infrastructure.Migrations
                     b.ToTable("BookWorks");
                 });
 
-            modelBuilder.Entity("Vora.Domain.Entities.Books.ReadAlongAsset", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("Attempts")
-                        .HasColumnType("integer");
-
-                    b.Property<long>("AudioBytes")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("AudioFingerprint")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.Property<Guid>("AudiobookId")
-                        .HasColumnType("uuid");
-
-                    b.Property<long>("BookBytes")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("BookFingerprint")
-                        .HasMaxLength(64)
-                        .HasColumnType("character varying(64)");
-
-                    b.Property<double>("Coverage")
-                        .HasColumnType("double precision");
-
-                    b.Property<Guid>("EbookId")
-                        .HasColumnType("uuid");
-
-                    b.Property<bool>("IsBesideBook")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("LastError")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
-                    b.Property<int>("MapVersion")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Model")
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasMaxLength(16)
-                        .HasColumnType("character varying(16)");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("AudiobookId");
-
-                    b.HasIndex("EbookId", "AudiobookId")
-                        .IsUnique();
-
-                    b.ToTable("ReadAlongAssets");
-                });
-
             modelBuilder.Entity("Vora.Domain.Entities.Collections.CollectionArtwork", b =>
                 {
                     b.Property<Guid>("Id")
@@ -496,6 +432,43 @@ namespace Vora.Infrastructure.Migrations
                     b.ToTable("ComicIssueTopics");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicPageEdit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ComicIssueId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool?>("IsCredits")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("PageHeight")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PageName")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("PageWidth")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Panels")
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ComicIssueId", "PageName", "PageWidth", "PageHeight")
+                        .IsUnique();
+
+                    b.ToTable("ComicPageEdits");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicRun", b =>
                 {
                     b.Property<Guid>("Id")
@@ -601,6 +574,10 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<DateTime>("AddedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Author")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.Property<DateOnly?>("ExpectedReleaseDate")
                         .HasColumnType("date");
 
@@ -641,8 +618,9 @@ namespace Vora.Infrastructure.Migrations
 
                     b.HasIndex("ProfileId");
 
-                    b.HasIndex("ProfileId", "ExternalId", "ProviderId")
-                        .IsUnique();
+                    b.HasIndex("ProfileId", "Type", "ExternalId", "ProviderId")
+                        .IsUnique()
+                        .HasFilter("\"ExternalId\" <> ''");
 
                     b.ToTable("UserWatchlistItems");
                 });
@@ -1382,9 +1360,6 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("EnablePreviewDetection")
                         .HasColumnType("boolean");
 
-                    b.Property<bool>("EnableReadAlong")
-                        .HasColumnType("boolean");
-
                     b.Property<bool>("EnableRealTimeWatching")
                         .HasColumnType("boolean");
 
@@ -1438,9 +1413,6 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("PreferLocalArtwork")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("SaveReadAlongBesideBooks")
                         .HasColumnType("boolean");
 
                     b.Property<string>("ScannerRegex")
@@ -1732,6 +1704,63 @@ namespace Vora.Infrastructure.Migrations
                     b.HasIndex("Tag");
 
                     b.ToTable("ArtistTags");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Media.CatalogLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CheckedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ComicRunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid?>("MediaItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PageUrl")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
+                    b.Property<string>("ProviderId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Region")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.PrimitiveCollection<List<string>>("Supplied")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.PrimitiveCollection<List<string>>("TextSources")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId", "ProviderId")
+                        .IsUnique();
+
+                    b.HasIndex("ComicRunId", "ProviderId")
+                        .IsUnique();
+
+                    b.HasIndex("MediaItemId", "ProviderId")
+                        .IsUnique();
+
+                    b.ToTable("CatalogLinks");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Media.Company", b =>
@@ -3698,9 +3727,6 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("EnablePodcasts")
                         .HasColumnType("boolean");
 
-                    b.Property<bool>("EnableReadAlong")
-                        .HasColumnType("boolean");
-
                     b.Property<bool>("EnableReleaseCalendar")
                         .HasColumnType("boolean");
 
@@ -3849,9 +3875,6 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<int>("PublicPort")
                         .HasColumnType("integer");
-
-                    b.Property<string>("ReadAlongModel")
-                        .HasColumnType("text");
 
                     b.Property<int>("RegistrationMode")
                         .HasColumnType("integer");
@@ -4554,9 +4577,6 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanUseDiscover")
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("CanUseReadAlong")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanUseReleaseCalendar")
@@ -5344,9 +5364,6 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("CanUseDiscover")
                         .HasColumnType("boolean");
 
-                    b.Property<bool>("CanUseReadAlong")
-                        .HasColumnType("boolean");
-
                     b.Property<bool>("CanUseReleaseCalendar")
                         .HasColumnType("boolean");
 
@@ -5958,6 +5975,9 @@ namespace Vora.Infrastructure.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.PrimitiveCollection<List<string>>("GenreNames")
+                        .HasColumnType("text[]");
+
                     b.Property<bool>("IsAbridged")
                         .HasColumnType("boolean");
 
@@ -6436,25 +6456,6 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("MediaItem");
                 });
 
-            modelBuilder.Entity("Vora.Domain.Entities.Books.ReadAlongAsset", b =>
-                {
-                    b.HasOne("Vora.Domain.Entities.Books.Book", "Audiobook")
-                        .WithMany()
-                        .HasForeignKey("AudiobookId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Vora.Domain.Entities.Books.Book", "Ebook")
-                        .WithMany()
-                        .HasForeignKey("EbookId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Audiobook");
-
-                    b.Navigation("Ebook");
-                });
-
             modelBuilder.Entity("Vora.Domain.Entities.Collections.CollectionArtwork", b =>
                 {
                     b.HasOne("Vora.Domain.Entities.Library.Collection", "Collection")
@@ -6532,6 +6533,17 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("ComicIssue");
 
                     b.Navigation("ComicTopic");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicPageEdit", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Comics.ComicIssue", "ComicIssue")
+                        .WithMany()
+                        .HasForeignKey("ComicIssueId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ComicIssue");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicRun", b =>
@@ -6693,6 +6705,30 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Library");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Media.CatalogLink", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Actors.Actor", "Actor")
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Vora.Domain.Entities.Comics.ComicRun", "ComicRun")
+                        .WithMany()
+                        .HasForeignKey("ComicRunId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Vora.Domain.Entities.Media.MediaItem", "MediaItem")
+                        .WithMany()
+                        .HasForeignKey("MediaItemId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Actor");
+
+                    b.Navigation("ComicRun");
+
+                    b.Navigation("MediaItem");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Media.GeneratedMix", b =>

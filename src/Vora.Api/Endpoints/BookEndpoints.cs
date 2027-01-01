@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
 using Vora.Application.Books;
+using Vora.Application.Books.Details;
 using Vora.Application.Books.ReadAlong;
 using Vora.Application.Books.ViewModels;
 using Vora.Application.Media;
@@ -29,6 +30,13 @@ public class SaveBookmarkDto
     public string? Note { get; set; }
 }
 
+public class ChooseBookMatchDto
+{
+    public string ProviderId { get; set; } = string.Empty;
+    public string ExternalId { get; set; } = string.Empty;
+    public string? Region { get; set; }
+}
+
 public static class BookEndpoints
 {
     private const string StreamScope = "book";
@@ -41,6 +49,10 @@ public static class BookEndpoints
         group.MapGet("/", ListAsync).WithName("ListBooks").Produces<BookPageVM>(StatusCodes.Status200OK);
         group.MapGet("/series", ListSeriesAsync).WithName("ListBookSeries").Produces<List<BookSeriesVM>>(StatusCodes.Status200OK);
         group.MapGet("/people", ListPeopleAsync).WithName("ListBookPeople").Produces<List<BookPersonVM>>(StatusCodes.Status200OK);
+        group.MapGet("/people/{personId:guid}", GetPersonAsync).WithName("GetBookPerson").Produces<BookPersonDetailsVM>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
+        group.MapGet("/{bookId:guid}/matches", FindMatchesAsync).WithName("FindBookMatches").RequireAuthorization("AdminOnly").Produces<BookMatchesVM>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
+        MapLookup(group.MapPost("/{bookId:guid}/match", ChooseMatchAsync), "ChooseBookMatch");
+        MapLookup(group.MapPost("/{bookId:guid}/refresh-details", RefreshDetailsAsync), "RefreshBookDetails");
         group.MapGet("/{bookId:guid}", GetAsync).WithName("GetBook").Produces<BookDetailsVM>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
         group.MapGet("/{bookId:guid}/stream-url", GetStreamUrlAsync).WithName("GetBookStreamUrl").Produces<BookStreamVM>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
 
@@ -71,6 +83,34 @@ public static class BookEndpoints
 
         return routes;
     }
+
+    internal static void MapLookup(RouteHandlerBuilder route, string name) =>
+        route.WithName(name)
+            .RequireAuthorization("AdminOnly")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable);
+
+    private static async Task<IResult> GetPersonAsync(Guid personId, ClaimsPrincipal user, IBookRepository books, CancellationToken ct) =>
+        await books.GetPersonAsync(personId, user.GetMediaAccessFilter(), ct) is { } person ? Results.Ok(person) : Results.NotFound();
+
+    private static async Task<IResult> FindMatchesAsync(Guid bookId, [FromQuery] string? title, [FromQuery] string? author, IBookDetailsManager details, CancellationToken ct) =>
+        await details.SearchAsync(bookId, title, author, ct) is { } matches ? Results.Ok(matches) : Results.NotFound();
+
+    private static async Task<IResult> ChooseMatchAsync(Guid bookId, [FromBody] ChooseBookMatchDto body, IBookDetailsManager details, CancellationToken ct) =>
+        Describe(await details.ChooseAsync(bookId, body.ProviderId, body.ExternalId, body.Region, ct));
+
+    private static async Task<IResult> RefreshDetailsAsync(Guid bookId, IBookDetailsManager details, CancellationToken ct) =>
+        Describe(await details.LookUpBookAsync(bookId, ct));
+
+    internal static IResult Describe(CatalogLookupOutcome outcome) => outcome switch
+    {
+        CatalogLookupOutcome.Done => Results.NoContent(),
+        CatalogLookupOutcome.NotInLibrary => Results.NotFound(),
+        CatalogLookupOutcome.NoMatch => Results.Problem("None of the online sources has a sure match.", statusCode: StatusCodes.Status409Conflict, title: "No match found"),
+        _ => Results.Problem("The online sources can't be reached right now. Try again later.", statusCode: StatusCodes.Status503ServiceUnavailable, title: "No answer from the online sources")
+    };
 
     private static void MapState(RouteHandlerBuilder route, string name) =>
         route.WithName(name).Produces<ReadingStateVM>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);

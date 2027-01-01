@@ -15,6 +15,11 @@ import {
 import { formatTime, isSameLocalDay, parseServerDate } from '../../utils/serverTime';
 import IconButton from '../../components/Client/Primitives/IconButton';
 import Chip from '../../components/Client/Primitives/Chip';
+import CalendarFilters from '../../components/Calendar/CalendarFilters';
+import { useCalendarBookMenu } from '../../components/Calendar/useCalendarBookMenu';
+import { useMenuTrigger } from '../../hooks/useMenuTrigger';
+import type { MenuPoint } from '../../components/Client/Primitives/menuEntries';
+import { kindOf, passesFilter, readCalendarFilter, saveCalendarFilter, type CalendarFilter, type CalendarKind } from '../../utils/calendarFilter';
 
 const VIEW_LABELS: Record<CalendarViewMode, string> = {
     month: 'Month',
@@ -76,14 +81,28 @@ const eventKindLabel = (ev: CalendarEventVM): string => READING_LABELS[ev.mediaT
     ? (ev.releaseType === 'Theatrical' ? 'Theatrical' : 'Digital')
     : (ev.airTime ? formatTime(ev.releaseDate) : 'TV'));
 
-function AgendaEvent({ ev, onEventClick }: { ev: CalendarEventVM; onEventClick: (ev: CalendarEventVM) => void }) {
+type OpenEvent = (ev: CalendarEventVM, at: MenuPoint) => void;
+
+interface EventHandlers {
+    onEventClick: OpenEvent;
+    menuFor: (ev: CalendarEventVM) => ((at: MenuPoint) => void) | undefined;
+}
+
+const under = (element: HTMLElement): MenuPoint => {
+    const box = element.getBoundingClientRect();
+    return { x: box.left, y: box.bottom };
+};
+
+function AgendaEvent({ ev, onEventClick, menuFor }: { ev: CalendarEventVM } & EventHandlers) {
     const theme = getEventTheme(ev.mediaType);
+    const trigger = useMenuTrigger(menuFor(ev));
     return (
         <button
+            {...trigger}
             type="button"
-            onClick={() => onEventClick(ev)}
+            onClick={event => onEventClick(ev, under(event.currentTarget))}
             className="flex w-full cursor-pointer items-center gap-3 rounded-lg p-3 text-left transition-colors"
-            style={{ background: theme.background, border: `1px solid ${theme.border}` }}
+            style={{ ...trigger?.style, background: theme.background, border: `1px solid ${theme.border}` }}
         >
             <span className="w-24 shrink-0 text-xs font-bold uppercase max-md:w-20" style={{ color: theme.text }}>
                 {eventKindLabel(ev)}
@@ -100,11 +119,40 @@ function AgendaEvent({ ev, onEventClick }: { ev: CalendarEventVM; onEventClick: 
     );
 }
 
-function DayAgenda({ day, events, onEventClick }: {
+function GridEvent({ ev, onEventClick, menuFor }: { ev: CalendarEventVM } & EventHandlers) {
+    const theme = getEventTheme(ev.mediaType);
+    const trigger = useMenuTrigger(menuFor(ev));
+    return (
+        <button
+            {...trigger}
+            type="button"
+            onClick={event => onEventClick(ev, under(event.currentTarget))}
+            className="block w-full cursor-pointer rounded-md p-1.5 text-left transition-all hover:scale-[1.02]"
+            style={{
+                ...trigger?.style,
+                background: theme.background,
+                border: `1px solid ${theme.border}`,
+            }}
+        >
+            <div className="mb-0.5 flex items-center justify-between gap-1">
+                <span className="truncate text-[10px] font-bold uppercase" style={{ color: theme.text }}>
+                    {eventKindLabel(ev)}
+                </span>
+                <div className="flex shrink-0 items-center gap-1">
+                    {ev.isWatchlisted && <span className="h-1.5 w-1.5 rounded-full" title="On Watchlist" style={{ background: 'var(--vora-info-500)' }} />}
+                    {ev.isInLibrary && <span className="h-1.5 w-1.5 rounded-full" title="In Library" style={{ background: 'var(--vora-success-500)' }} />}
+                </div>
+            </div>
+            <div className="truncate text-xs font-semibold" style={{ color: 'var(--vora-text-primary)' }}>{ev.title}</div>
+            {ev.subTitle && <div className="truncate text-[10px]" style={{ color: 'var(--vora-text-muted)' }}>{ev.subTitle}</div>}
+        </button>
+    );
+}
+
+function DayAgenda({ day, events, ...handlers }: {
     day: Date | undefined;
     events: CalendarEventVM[];
-    onEventClick: (ev: CalendarEventVM) => void;
-}) {
+} & EventHandlers) {
     if (!day) return null;
 
     if (events.length === 0) {
@@ -117,17 +165,16 @@ function DayAgenda({ day, events, onEventClick }: {
 
     return (
         <div className="flex-1 space-y-2 overflow-y-auto p-4" style={{ background: 'var(--vora-bg-canvas)' }}>
-            {events.map(ev => <AgendaEvent key={ev.id} ev={ev} onEventClick={onEventClick} />)}
+            {events.map(ev => <AgendaEvent key={ev.id} ev={ev} {...handlers} />)}
         </div>
     );
 }
 
-function RangeAgenda({ days, eventsOn, emptyLabel, onEventClick }: {
+function RangeAgenda({ days, eventsOn, emptyLabel, ...handlers }: {
     days: Date[];
     eventsOn: (day: Date) => CalendarEventVM[];
     emptyLabel: string;
-    onEventClick: (ev: CalendarEventVM) => void;
-}) {
+} & EventHandlers) {
     if (days.length === 0) {
         return (
             <div className="p-10 text-center text-sm" style={{ color: 'var(--vora-text-muted)' }}>
@@ -161,7 +208,7 @@ function RangeAgenda({ days, eventsOn, emptyLabel, onEventClick }: {
                             <p className="m-0 text-sm" style={{ color: 'var(--vora-text-disabled)' }}>Nothing releases.</p>
                         ) : (
                             <div className="space-y-2">
-                                {dayEvents.map(ev => <AgendaEvent key={ev.id} ev={ev} onEventClick={onEventClick} />)}
+                                {dayEvents.map(ev => <AgendaEvent key={ev.id} ev={ev} {...handlers} />)}
                             </div>
                         )}
                     </section>
@@ -180,29 +227,33 @@ export default function CalendarPage({ embedded = false }: CalendarPageProps = {
     const navigate = useNavigate();
 
     const [events, setEvents] = useState<CalendarEventVM[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
     const [currentDate, setCurrentDate] = useState(new Date());
     const [viewMode, setViewMode] = useState<CalendarViewMode>(readSavedViewMode);
+    const [filter, setFilter] = useState<CalendarFilter>(readCalendarFilter);
+    const [revision, setRevision] = useState(0);
+    const [seenKinds, setSeenKinds] = useState<CalendarKind[]>([]);
 
     const { startDate, endDate, daysInGrid } = useMemo(() => {
         const { start, end } = visibleRange(viewMode, currentDate);
         return { startDate: start, endDate: end, daysInGrid: daysInRange(start, end) };
     }, [viewMode, currentDate]);
 
+    const viewKey = `${serverId ?? ''} ${startDate.toISOString()} ${endDate.toISOString()}`;
+    const [loadedView, setLoadedView] = useState<string | null>(null);
+    const isLoading = loadedView !== viewKey;
+
     useEffect(() => {
-        const fetchEvents = async () => {
-            setIsLoading(true);
-            try {
-                const data = await calendarService.getEvents(startDate, endDate, serverId);
+        let current = true;
+        calendarService.getEvents(startDate, endDate, serverId)
+            .then(data => {
+                if (!current) return;
                 setEvents(data);
-            } catch (error) {
-                console.error('Failed to fetch calendar events', error);
-            } finally {
-                setIsLoading(false);
-            }
-        };
-        fetchEvents();
-    }, [startDate, endDate, serverId]);
+                setSeenKinds(seen => [...new Set([...seen, ...data.map(kindOf)])]);
+            })
+            .catch(error => console.error('Failed to fetch calendar events', error))
+            .finally(() => { if (current) setLoadedView(viewKey); });
+        return () => { current = false; };
+    }, [startDate, endDate, serverId, revision, viewKey]);
 
     const handlePrevious = () => setCurrentDate(step(viewMode, currentDate, -1));
     const handleNext = () => setCurrentDate(step(viewMode, currentDate, 1));
@@ -213,10 +264,18 @@ export default function CalendarPage({ embedded = false }: CalendarPageProps = {
         localStorage.setItem(StorageKeys.calendarViewMode, mode);
     };
 
-    const handleEventClick = (ev: CalendarEventVM) => {
+    const handleFilterChange = (next: CalendarFilter) => {
+        setFilter(next);
+        saveCalendarFilter(next);
+    };
+
+    const bookMenu = useCalendarBookMenu(serverId, () => setRevision(count => count + 1));
+
+    const handleEventClick: OpenEvent = (ev, at) => {
         const baseRoute = serverId ? `/server/${serverId}` : '';
         if (ev.mediaType in READING_LABELS) {
-            if (ev.libraryItemId) navigate(`${baseRoute}/book/${ev.libraryItemId}`);
+            if (ev.libraryItemId) navigate(`${baseRoute}/${ev.mediaType === 'Comic' ? 'comic-series' : 'book'}/${ev.libraryItemId}`);
+            else bookMenu.openerFor(ev)?.(at);
             return;
         }
         if (ev.libraryItemId) {
@@ -230,8 +289,10 @@ export default function CalendarPage({ embedded = false }: CalendarPageProps = {
     const rangeLabel = rangeTitle(viewMode, currentDate);
 
     const eventsOn = (day: Date | undefined) => day
-        ? events.filter(e => isSameLocalDay(eventDate(e), day))
+        ? events.filter(e => passesFilter(e, filter) && isSameLocalDay(eventDate(e), day))
         : [];
+
+    const handlers: EventHandlers = { onEventClick: handleEventClick, menuFor: bookMenu.openerFor };
 
     const agendaDays = viewMode === 'month'
         ? daysInGrid.filter(day => day.getMonth() === currentDate.getMonth() && eventsOn(day).length > 0)
@@ -314,6 +375,11 @@ export default function CalendarPage({ embedded = false }: CalendarPageProps = {
                 />
             )}
 
+            <div className="px-8 pb-4 max-md:px-4">
+                <CalendarFilters filter={filter} seen={seenKinds} onChange={handleFilterChange} />
+            </div>
+            {bookMenu.menu}
+
             <div className="relative flex min-h-0 flex-1 flex-col px-8 max-md:px-4">
                 {isLoading && (
                     <div
@@ -332,7 +398,7 @@ export default function CalendarPage({ embedded = false }: CalendarPageProps = {
                         <DayAgenda
                             day={daysInGrid[0]}
                             events={eventsOn(daysInGrid[0])}
-                            onEventClick={handleEventClick}
+                            {...handlers}
                         />
                     ) : (<>
                     <div className="md:hidden">
@@ -340,7 +406,7 @@ export default function CalendarPage({ embedded = false }: CalendarPageProps = {
                             days={agendaDays}
                             eventsOn={eventsOn}
                             emptyLabel="Nothing releases this month."
-                            onEventClick={handleEventClick}
+                            {...handlers}
                         />
                     </div>
                     <div className="contents max-md:hidden">
@@ -389,33 +455,7 @@ export default function CalendarPage({ embedded = false }: CalendarPageProps = {
                                         </div>
 
                                         <div className="flex-1 space-y-1.5 overflow-y-auto pr-0.5">
-                                            {dayEvents.map(ev => {
-                                                const theme = getEventTheme(ev.mediaType);
-                                                return (
-                                                    <button
-                                                        key={ev.id}
-                                                        type="button"
-                                                        onClick={() => handleEventClick(ev)}
-                                                        className="block w-full cursor-pointer rounded-md p-1.5 text-left transition-all hover:scale-[1.02]"
-                                                        style={{
-                                                            background: theme.background,
-                                                            border: `1px solid ${theme.border}`,
-                                                        }}
-                                                    >
-                                                        <div className="mb-0.5 flex items-center justify-between gap-1">
-                                                            <span className="truncate text-[10px] font-bold uppercase" style={{ color: theme.text }}>
-                                                                {eventKindLabel(ev)}
-                                                            </span>
-                                                            <div className="flex shrink-0 items-center gap-1">
-                                                                {ev.isWatchlisted && <span className="h-1.5 w-1.5 rounded-full" title="On Watchlist" style={{ background: 'var(--vora-info-500)' }} />}
-                                                                {ev.isInLibrary && <span className="h-1.5 w-1.5 rounded-full" title="In Library" style={{ background: 'var(--vora-success-500)' }} />}
-                                                            </div>
-                                                        </div>
-                                                        <div className="truncate text-xs font-semibold" style={{ color: 'var(--vora-text-primary)' }}>{ev.title}</div>
-                                                        {ev.subTitle && <div className="truncate text-[10px]" style={{ color: 'var(--vora-text-muted)' }}>{ev.subTitle}</div>}
-                                                    </button>
-                                                );
-                                            })}
+                                            {dayEvents.map(ev => <GridEvent key={ev.id} ev={ev} {...handlers} />)}
                                         </div>
                                     </div>
                                 );

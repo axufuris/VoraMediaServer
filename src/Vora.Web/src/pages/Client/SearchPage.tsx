@@ -10,7 +10,11 @@ import MediaGrid from '../../components/Client/Primitives/MediaGrid';
 import PageHeader from '../../components/Client/Primitives/PageHeader';
 import EmptyState from '../../components/Client/Primitives/EmptyState';
 import { formatDate, parseServerDate, yearOf } from '../../utils/serverTime';
+import BookSearchResult from '../../components/Books/BookSearchResult';
+import ComicSearchResult from '../../components/Comics/ComicSearchResult';
+import { bookPersonPath } from '../../utils/bookSearchLabels';
 import LiveTvSearchList from '../../components/Search/LiveTvSearchList';
+import ReadingSearchRows from '../../components/Discovery/ReadingSearchRows';
 import { useLiveTvSearchActions } from '../../components/Search/useLiveTvSearchActions';
 
 const NO_LIVE_TV: AggregatedGlobalSearchResponse['liveTv'] = [];
@@ -24,6 +28,7 @@ export default function SearchPage() {
 
     const [results, setResults] = useState<AggregatedGlobalSearchResponse | null>(null);
     const [discoveryResults, setDiscoveryResults] = useState<DiscoveryItem[]>([]);
+    const [foundReading, setFoundReading] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const liveTv = useLiveTvSearchActions(results?.liveTv ?? NO_LIVE_TV);
 
@@ -122,7 +127,12 @@ export default function SearchPage() {
         navigate(`${basePath}/discovery/${providerId}/${type}/${externalId}`);
     };
 
-    const hasResults = results.movies.length > 0 || results.tvShows.length > 0 || results.actors.length > 0 || results.collections.length > 0 || (results.music?.length ?? 0) > 0 || results.liveTv.length > 0 || discoveryResults.length > 0;
+    const bookShelves = [{ title: 'Books', books: results.books }, { title: 'Audiobooks', books: results.audiobooks }];
+    const refresh = () => {
+        searchService.searchAllServers(query).then(setResults).catch(error => console.error('Could not search again', error));
+    };
+
+    const hasResults = results.books.length > 0 || results.audiobooks.length > 0 || results.comics.length > 0 || results.bookPeople.length > 0 || results.movies.length > 0 || results.tvShows.length > 0 || results.actors.length > 0 || results.collections.length > 0 || (results.music?.length ?? 0) > 0 || results.liveTv.length > 0 || discoveryResults.length > 0 || foundReading;
 
     return (
         <div className="min-h-full pb-16">
@@ -190,17 +200,19 @@ export default function SearchPage() {
                     </MediaGrid>
                 )}
 
-                {results.actors.length > 0 && (
-                    <MediaGrid title="People">
-                            {results.actors.map(a => (
-                                <PersonCard
-                                    key={`${a.serverId}-${a.id}`}
-                                    name={a.name}
-                                    role={showServerLabels ? a.serverName : undefined}
-                                    imageUrl={a.profileImageUrl}
-                                    onClick={() => navigateToActor(a.serverId, a.id)}
-                                />
-                            ))}
+                {bookShelves.map(shelf => shelf.books.length > 0 && (
+                    <MediaGrid key={shelf.title} title={shelf.title}>
+                        {shelf.books.map(book => (
+                            <BookSearchResult key={`${book.serverId}-${book.id}`} book={book} showServer={showServerLabels} onChanged={refresh} />
+                        ))}
+                    </MediaGrid>
+                ))}
+
+                {results.comics.length > 0 && (
+                    <MediaGrid title="Comics">
+                        {results.comics.map(comic => (
+                            <ComicSearchResult key={`${comic.serverId}-${comic.id}`} comic={comic} showServer={showServerLabels} onChanged={refresh} />
+                        ))}
                     </MediaGrid>
                 )}
 
@@ -242,6 +254,34 @@ export default function SearchPage() {
                     <LiveTvSearchList results={results.liveTv} actions={liveTv} showServerLabels={showServerLabels} />
                 )}
 
+                {results.actors.length > 0 && (
+                    <MediaGrid title="People">
+                            {results.actors.map(a => (
+                                <PersonCard
+                                    key={`${a.serverId}-${a.id}`}
+                                    name={a.name}
+                                    role={showServerLabels ? a.serverName : undefined}
+                                    imageUrl={a.profileImageUrl}
+                                    onClick={() => navigateToActor(a.serverId, a.id)}
+                                />
+                            ))}
+                    </MediaGrid>
+                )}
+
+                {results.bookPeople.length > 0 && (
+                    <MediaGrid title="Authors & Creators">
+                        {results.bookPeople.map(person => (
+                            <PersonCard
+                                key={`${person.serverId}-${person.id}`}
+                                name={person.name}
+                                role={[...person.roles, ...(showServerLabels ? [person.serverName] : [])].join(' • ')}
+                                imageUrl={person.imageUrl}
+                                onClick={() => navigate(bookPersonPath(person))}
+                            />
+                        ))}
+                    </MediaGrid>
+                )}
+
                 {discoveryResults.length > 0 && (
                     <MediaGrid
                         title={(
@@ -266,6 +306,8 @@ export default function SearchPage() {
                             })}
                     </MediaGrid>
                 )}
+
+                {discover && query.length >= 3 && <ReadingSearchRows query={query} serverId={serverId} onFound={setFoundReading} />}
                 </div>
             </div>
             {liveTv.modal}
