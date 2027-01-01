@@ -447,9 +447,10 @@ The worker's variables:
 | `Vora__WorkerName` | no | The name in the server's log. Defaults to the container's host name. |
 | `Vora__MaxGpuTranscodes` | no | How many transcodes it runs on its GPU at once. Default `2`. |
 | `Vora__MaxCpuTranscodes` | no | How many it runs on its CPU at once. Default `0`: the worker only takes GPU work, and remuxes stay on the server. CPU slots take remuxes, a transcode whose GPU attempt failed, and video encodes when the server's **Hardware encoding** is off. |
+| `Vora__ListenToBooks` | no | Whether it listens to audiobooks for read-along when **Read-Along** is on, so the server's processor stays free. It uses half of this machine's processor at a low priority. Default `true`. |
 | `Vora__PathMappings` | no | Where the server's media folders are on this worker, when they are mounted at other paths (below). |
 | `PUID` / `PGID` | no | The user the worker runs as, as on the server. Defaults `99` / `100`. |
-| `Vora__TempDirectory` | no | Scratch space for the video before it is sent to the server; each piece is deleted once sent. Default `/tmp/vora-worker`. |
+| `Vora__TempDirectory` | no | Scratch space for the video before it is sent to the server; each piece is deleted once sent. The speech model for read-along is kept here too. Default `/tmp/vora-worker`. |
 
 **How the worker reads your media.** Pick whichever is easiest:
 
@@ -890,6 +891,9 @@ in addition to the keys shown.
 | `metron_comics` | Metron (comics) | `api_token` |
 | `comicvine_comics` | Comic Vine (comics) | `api_key` *(free, non-commercial use only)* |
 | `wiktionary_dictionary` | Wiktionary (dictionary) | — |
+| `audiobookshelf_history` | Audiobookshelf (reading history import) | `server_address` |
+| `komga_history` | Komga (reading history import) | `server_address` |
+| `kavita_history` | Kavita (reading history import) | `server_address` |
 | `openai_recommendations` | AI Smart Recommendations (holds the AI connection for every AI feature) | `base_url`, `api_key`, `chat_model`, `collections_model`, `music_playlists_model`, `embedding_model`, `schedule_time`, `monthly_token_limit` |
 | `local_imagesharp_overlays` | Vora Native Overlays | `enable_schedule`, `schedule_time` |
 | `local_metadata` | Local Assets (NFO & Images) | — |

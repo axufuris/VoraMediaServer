@@ -142,6 +142,16 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
                 .ToListAsync(cancellationToken);
     }
 
+    public Task<List<ComicSeriesListItemVM>> GetSeriesItemsAsync(IReadOnlyCollection<Guid> seriesIds, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
+        Series(access).Where(s => seriesIds.Contains(s.Id)).Select(SeriesItem(profileId, Issues(access))).ToListAsync(cancellationToken);
+
+    public async Task<List<ComicIssueListItemVM>> GetIssueItemsAsync(IReadOnlyCollection<Guid> issueIds, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var issues = await Issues(access).Where(i => issueIds.Contains(i.Id)).Select(IssueItem(profileId)).ToListAsync(cancellationToken);
+        await spoilers.HideAsync(profileId, issues, cancellationToken);
+        return issues;
+    }
+
     public async Task<ComicSeriesDetailsVM?> GetSeriesAsync(Guid seriesId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
     {
         var issues = Issues(access);

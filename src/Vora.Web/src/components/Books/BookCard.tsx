@@ -9,12 +9,13 @@ interface BookCardProps {
     onOpen: (bookId: string) => void;
     onMenu: (book: BookListItem, at: MenuPoint) => void;
     onStart: (book: BookListItem) => void;
+    size?: 'sm' | 'md';
     fill?: boolean;
     showSeriesPosition?: boolean;
     captionLines?: string[];
 }
 
-export default function BookCard({ book, onOpen, onMenu, onStart, fill, showSeriesPosition, captionLines }: BookCardProps) {
+export default function BookCard({ book, onOpen, onMenu, onStart, size = 'sm', fill, showSeriesPosition, captionLines }: BookCardProps) {
     const numbered = showSeriesPosition && book.seriesPosition != null ? [`Book ${book.seriesPosition}`] : undefined;
     return (
         <MediaCard
@@ -23,7 +24,7 @@ export default function BookCard({ book, onOpen, onMenu, onStart, fill, showSeri
             imageUrl={book.coverUrl}
             placeholderIcon={book.hidesSpoilers ? hiddenCoverIcon : undefined}
             shape={coverShape(book.format)}
-            size="sm"
+            size={size}
             fill={fill}
             isPlayed={book.isFinished}
             progressPercent={bookProgressPercent(book)}

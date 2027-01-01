@@ -158,10 +158,12 @@ public sealed class PostgresUpNextTests(PostgresDatabase database) : IClassFixtu
         var page = await comics.ListIssuesAsync(new ComicIssueQuery { SeriesId = _comicSeriesId }, _profileId, Everything, Token);
         var current = (await comics.GetIssueAsync(_issues[1].Id, _profileId, Everything, Token))!;
         var later = (await comics.GetIssueAsync(_issues[2].Id, _profileId, Everything, Token))!;
+        var onHome = await comics.GetIssueItemsAsync(_issues.ConvertAll(i => i.Id), _profileId, Everything, Token);
 
         page.Items.OrderBy(i => i.Title).Select(i => i.HidesSpoilers).Should().Equal(false, false, true, true);
         (current.Previous!.HidesSpoilers, current.HidesSpoilers, current.Next!.HidesSpoilers, current.Next.CoverUrl).Should().Be((false, false, true, null));
         (later.HidesSpoilers, later.Overview).Should().Be((true, null));
+        onHome.OrderBy(i => i.Title).Select(i => (i.HidesSpoilers, i.CoverUrl == null)).Should().Equal((false, false), (false, false), (true, true), (true, true));
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]

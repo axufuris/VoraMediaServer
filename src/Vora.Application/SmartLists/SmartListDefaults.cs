@@ -36,6 +36,8 @@ public static class SmartListDefaults
             SmartListSource.ContinueListening, SmartListSortBy.DateAddedDesc, 10, 0, "{}"),
         new("continue-reading", Guid.Parse("4f0b2a57-9c1e-4d7a-8a35-6e2f1d90c7b4"), "Continue Reading",
             SmartListSource.ContinueReading, SmartListSortBy.DateAddedDesc, 10, 0, "{}"),
+        new("next-in-your-series", Guid.Parse("e3a8c1d2-5f47-4b69-9a0e-7c16d2b84f35"), "Next in Your Series",
+            SmartListSource.NextInSeries, SmartListSortBy.DateAddedDesc, 20, 0, "{\"mediaTypes\":[\"Book\",\"Audiobook\"]}"),
         new("recently-released-movies-episodes", Guid.Parse("73c33c2c-1fe6-4885-875e-481a1dac5462"), "Recently Released Movies & Episodes",
             SmartListSource.Library, SmartListSortBy.ReleaseDateDesc, 20, 1, "{\"mediaTypes\":[\"Movie\",\"Episode\"]}"),
         new("recently-added-movies-shows", Guid.Parse("17ddede2-2de0-42b8-9b33-32708b4d29b8"), "Recently Added Movies & Shows",
@@ -59,6 +61,16 @@ public static class SmartListDefaults
         new("new-podcast-episodes", Guid.Parse("2133070b-8810-4b2e-9514-619a682b04b1"), "New Podcast Episodes",
             SmartListSource.NewPodcastEpisodes, SmartListSortBy.DateAddedDesc, 20, 11, "{\"unwatchedOnly\":true,\"days\":14}"),
         new("favorite-stations", Guid.Parse("ee067d88-cd48-4382-8b05-1f75b39020eb"), "Favorite Radio Stations",
-            SmartListSource.FavoriteStations, SmartListSortBy.TitleAsc, 30, 12, "{}")
+            SmartListSource.FavoriteStations, SmartListSortBy.TitleAsc, 30, 12, "{}"),
+        new("new-from-your-favorites", Guid.Parse("0d9b6f2e-83a4-4c57-b1e8-45f7a9c03d61"), "New from Your Favorites",
+            SmartListSource.NewFromFavorites, SmartListSortBy.DateAddedDesc, 20, 13, "{\"mediaTypes\":[\"Book\",\"Audiobook\",\"ComicIssue\"],\"days\":90}"),
+        new("recently-added-books", Guid.Parse("7a42e5b9-1c60-4fd3-8e97-b3d05c6f1a28"), "Recently Added Books",
+            SmartListSource.Reading, SmartListSortBy.DateAddedDesc, 20, 14, "{\"mediaTypes\":[\"Book\"]}"),
+        new("new-audiobooks", Guid.Parse("c5f81e03-6b2d-4a94-97c5-e0284dba7f16"), "New Audiobooks",
+            SmartListSource.Reading, SmartListSortBy.DateAddedDesc, 20, 15, "{\"mediaTypes\":[\"Audiobook\"]}"),
+        new("new-comics", Guid.Parse("29d7b4a6-e0f3-4518-a6cb-18f5937e2c04"), "New Comics",
+            SmartListSource.Reading, SmartListSortBy.DateAddedDesc, 20, 16, "{\"mediaTypes\":[\"ComicIssue\"]}"),
+        new("popular-books", Guid.Parse("94e60c7f-2ab8-4d31-b05d-6fc3e81a9572"), "Popular Books",
+            SmartListSource.Reading, SmartListSortBy.Popular, 20, 17, "{\"mediaTypes\":[\"Book\",\"Audiobook\"]}")
     ];
 }

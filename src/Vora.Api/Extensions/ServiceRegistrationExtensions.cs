@@ -297,6 +297,11 @@ public static class ServiceRegistrationExtensions
             sp.GetRequiredService<ILogger<WorkerRegistry>>()));
         services.AddSingleton<WorkerJoinAttempts>();
         services.AddSingleton<IWorkerJobs, WorkerJobs>();
+        services.AddSingleton<IWorkerListening>(sp => new WorkerListening(
+            sp.GetRequiredService<IWorkerRegistry>(),
+            sp.GetService<IWorkerChannel>(),
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<ILogger<WorkerListening>>()));
         services.AddHostedService<TranscodeWorkerWatchdog>();
         if (workers.Dispatch)
         {
@@ -554,7 +559,9 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IReadingApprovalRepository, ReadingApprovalRepository>();
         services.AddScoped<Vora.Application.Comics.Panels.IComicPageEditRepository, ComicPageEditRepository>();
         services.AddScoped<Vora.Application.Books.IReadingStateRepository, ReadingStateRepository>();
+        services.AddScoped<Vora.Application.Books.Stats.IReadingStatsRepository, ReadingStatsRepository>();
         services.AddScoped<Vora.Application.Favorites.IFavoriteRepository, FavoriteRepository>();
+        services.AddScoped<IReadingShelfRepository, ReadingShelfRepository>();
         services.AddScoped<Vora.Application.Favorites.IFavoritesManager, Vora.Application.Favorites.FavoritesManager>();
         services.AddScoped<Vora.Application.Books.IAnnotationRepository, AnnotationRepository>();
         services.AddScoped<Vora.Application.Books.IEditionRepository, EditionRepository>();
@@ -662,7 +669,10 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Books.IAnnotationManager, Vora.Application.Books.AnnotationManager>();
         services.AddScoped<Vora.Application.Books.Reading.IEbookOpener, Vora.Application.Books.Reading.EbookOpener>();
         services.AddScoped<Vora.Application.Books.IReadingManager, Vora.Application.Books.ReadingManager>();
+        services.AddScoped<Vora.Application.Books.Stats.IReadingStatsManager, Vora.Application.Books.Stats.ReadingStatsManager>();
         services.AddScoped<Vora.Application.Books.Import.IReadingImportManager, Vora.Application.Books.Import.ReadingImportManager>();
+        services.AddScoped<Vora.Application.Books.Import.IReadingServerImport, Vora.Application.Books.Import.ReadingServerImport>();
+        services.AddScoped<Vora.Application.Books.Reading.IEbookPlaces, Vora.Application.Books.Reading.EbookPlaces>();
         services.AddSingleton<Vora.Application.Books.IAudiobookSegments, Vora.Infrastructure.Books.FFmpegAudiobookSegments>();
         services.AddSingleton<Vora.Application.Books.Reading.IEbookShelf, Vora.Application.Books.Reading.EbookShelf>();
         services.AddSingleton<Vora.Application.Books.ReadAlong.ISpeechReader, Vora.Infrastructure.Books.WhisperSpeechReader>();

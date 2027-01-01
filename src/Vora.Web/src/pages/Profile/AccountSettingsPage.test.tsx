@@ -48,6 +48,7 @@ vi.mock('../../api/Auth/authService', () => ({
     authService: { getSetupStatus: () => Promise.resolve({ emailEnabled: false }) },
 }));
 vi.mock('../../components/LibraryMigration/ReadingImportPanel', () => ({ default: () => null }));
+vi.mock('../../components/LibraryMigration/ReadingServerImportPanel', () => ({ default: () => null }));
 vi.mock('../../components/LibraryMigration/PlexImportPanel', () => ({
     default: ({ serverId }: { serverId?: string }) => <section>Import from Plex{serverId ? ` on ${serverId}` : ''}</section>,
 }));

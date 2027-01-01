@@ -244,8 +244,11 @@ public class SmartListManager(
         list.ActiveEndMonth = hasWindow ? request.ActiveEndMonth : null;
         list.ActiveEndDay = hasWindow ? request.ActiveEndDay : null;
         list.CollectionId = isLibrary ? request.CollectionId : null;
-        list.LibraryIds = isLibrary || request.Source == SmartListSource.RecentlyAddedMusic ? request.LibraryIds.Distinct().ToList() : [];
+        list.LibraryIds = isLibrary || ReadsFromLibraries(request.Source) ? request.LibraryIds.Distinct().ToList() : [];
     }
+
+    private static bool ReadsFromLibraries(SmartListSource source) =>
+        source == SmartListSource.RecentlyAddedMusic || (source != SmartListSource.ContinueReading && source.HoldsReading());
 
     private static bool IsCalendarDay(int? month, int? day) =>
         month is >= 1 and <= 12 && day is >= 1 && day <= DateTime.DaysInMonth(2000, month.Value);

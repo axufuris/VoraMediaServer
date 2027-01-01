@@ -35,6 +35,7 @@ public static class PluginLoaderExtensions
         typeof(IComicMetadataProvider),
         typeof(IDictionaryProvider),
         typeof(IBookSeriesProvider),
+        typeof(IReadingHistoryProvider),
         typeof(IMediaWebhookProvider)
     };
 

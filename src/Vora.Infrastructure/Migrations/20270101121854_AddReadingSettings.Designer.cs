@@ -14,7 +14,7 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20270101101850_AddReadingSettings")]
+    [Migration("20270101121854_AddReadingSettings")]
     partial class AddReadingSettings
     {
         /// <inheritdoc />
@@ -2732,6 +2732,10 @@ namespace Vora.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("FilePath");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("FilePath"), "hash");
+
                     b.HasIndex("MediaExtraId");
 
                     b.HasIndex("MediaItemId");
@@ -4211,6 +4215,20 @@ namespace Vora.Infrastructure.Migrations
                         },
                         new
                         {
+                            Id = new Guid("e3a8c1d2-5f47-4b69-9a0e-7c16d2b84f35"),
+                            DefaultKey = "next-in-your-series",
+                            DisplayOrder = 0,
+                            FilterRulesJson = "{\"mediaTypes\":[\"Book\",\"Audiobook\"]}",
+                            LibraryIds = new List<Guid>(),
+                            MaxItems = 20,
+                            ShowOnHomepage = true,
+                            ShowToFriends = true,
+                            SortBy = 0,
+                            Source = 9,
+                            Title = "Next in Your Series"
+                        },
+                        new
+                        {
                             Id = new Guid("73c33c2c-1fe6-4885-875e-481a1dac5462"),
                             DefaultKey = "recently-released-movies-episodes",
                             DisplayOrder = 1,
@@ -4376,6 +4394,76 @@ namespace Vora.Infrastructure.Migrations
                             SortBy = 6,
                             Source = 2,
                             Title = "Favorite Radio Stations"
+                        },
+                        new
+                        {
+                            Id = new Guid("0d9b6f2e-83a4-4c57-b1e8-45f7a9c03d61"),
+                            DefaultKey = "new-from-your-favorites",
+                            DisplayOrder = 13,
+                            FilterRulesJson = "{\"mediaTypes\":[\"Book\",\"Audiobook\",\"ComicIssue\"],\"days\":90}",
+                            LibraryIds = new List<Guid>(),
+                            MaxItems = 20,
+                            ShowOnHomepage = true,
+                            ShowToFriends = true,
+                            SortBy = 0,
+                            Source = 11,
+                            Title = "New from Your Favorites"
+                        },
+                        new
+                        {
+                            Id = new Guid("7a42e5b9-1c60-4fd3-8e97-b3d05c6f1a28"),
+                            DefaultKey = "recently-added-books",
+                            DisplayOrder = 14,
+                            FilterRulesJson = "{\"mediaTypes\":[\"Book\"]}",
+                            LibraryIds = new List<Guid>(),
+                            MaxItems = 20,
+                            ShowOnHomepage = true,
+                            ShowToFriends = true,
+                            SortBy = 0,
+                            Source = 8,
+                            Title = "Recently Added Books"
+                        },
+                        new
+                        {
+                            Id = new Guid("c5f81e03-6b2d-4a94-97c5-e0284dba7f16"),
+                            DefaultKey = "new-audiobooks",
+                            DisplayOrder = 15,
+                            FilterRulesJson = "{\"mediaTypes\":[\"Audiobook\"]}",
+                            LibraryIds = new List<Guid>(),
+                            MaxItems = 20,
+                            ShowOnHomepage = true,
+                            ShowToFriends = true,
+                            SortBy = 0,
+                            Source = 8,
+                            Title = "New Audiobooks"
+                        },
+                        new
+                        {
+                            Id = new Guid("29d7b4a6-e0f3-4518-a6cb-18f5937e2c04"),
+                            DefaultKey = "new-comics",
+                            DisplayOrder = 16,
+                            FilterRulesJson = "{\"mediaTypes\":[\"ComicIssue\"]}",
+                            LibraryIds = new List<Guid>(),
+                            MaxItems = 20,
+                            ShowOnHomepage = true,
+                            ShowToFriends = true,
+                            SortBy = 0,
+                            Source = 8,
+                            Title = "New Comics"
+                        },
+                        new
+                        {
+                            Id = new Guid("94e60c7f-2ab8-4d31-b05d-6fc3e81a9572"),
+                            DefaultKey = "popular-books",
+                            DisplayOrder = 17,
+                            FilterRulesJson = "{\"mediaTypes\":[\"Book\",\"Audiobook\"]}",
+                            LibraryIds = new List<Guid>(),
+                            MaxItems = 20,
+                            ShowOnHomepage = true,
+                            ShowToFriends = true,
+                            SortBy = 7,
+                            Source = 8,
+                            Title = "Popular Books"
                         });
                 });
 

@@ -161,6 +161,10 @@ Search matches each word with `ILIKE '%word%'` (`SearchRepository`, `MusicReposi
 - **Keep them out of the model.** Never move this out of its block, and never declare the extension with `HasPostgresExtension`: EF would then emit a bare `CREATE EXTENSION` that can stop the server starting. `Postgres/PostgresSearchIndexTests` migrates a database as a user who may not install extensions, and checks it migrates and search still works.
 - **Adding them later:** an install that skipped them can add them by running the block from the migration once, as a user who may install extensions.
 
+## The index scans rely on
+
+A scan looks a file up by its path, so `MediaParts.FilePath` has an index. It is a **hash** index on purpose: a path may be 1,024 characters, which is over 3,000 bytes in some scripts, and an ordinary index refuses a value over about 2,700 bytes, so one such file would fail its scan. It serves `==` and a list's `Contains`, not `StartsWith`.
+
 ## Indexes the home screen relies on
 
 Continue Watching and the six default library rows are on every Home, on every client, so they are kept to one cheap statement each. On QA's data (50,000 titles, one profile with 13,000 watch states) Continue Watching was 1,203 queries and about 3 s before.

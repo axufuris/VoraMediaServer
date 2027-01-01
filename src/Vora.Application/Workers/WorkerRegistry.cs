@@ -36,7 +36,8 @@ public sealed record ConnectedWorker(
     IReadOnlyList<string> PathMappings,
     DateTimeOffset ConnectedAt,
     DateTimeOffset LastHeartbeatAt,
-    int RunningJobs);
+    int RunningJobs,
+    bool ListensToBooks = false);
 
 public sealed class WorkerRegistry(string serverVersion, TimeProvider clock, ILogger<WorkerRegistry> logger) : IWorkerRegistry
 {
@@ -71,16 +72,18 @@ public sealed class WorkerRegistry(string serverVersion, TimeProvider clock, ILo
             ListOf(registration.PathMappings),
             now,
             now,
-            0);
+            0,
+            registration.ListensToBooks);
         _entries[connectionId] = new Entry(worker, disconnect);
 
         logger.LogInformation(
-            "Transcode worker {Name} (version {Version}) joined: {Accelerators}; {MaxGpuTranscodes} GPU and {MaxCpuTranscodes} CPU transcode slots.",
+            "Transcode worker {Name} (version {Version}) joined: {Accelerators}; {MaxGpuTranscodes} GPU and {MaxCpuTranscodes} CPU transcode slots{Listening}.",
             worker.Name,
             worker.Version,
             WorkerAccelerator.Describe(worker.Accelerators),
             worker.MaxGpuTranscodes,
-            worker.MaxCpuTranscodes);
+            worker.MaxCpuTranscodes,
+            worker.ListensToBooks ? "; listens to audiobooks" : string.Empty);
         return WorkerRegistrationResult.Accept(worker.Id);
     }
 
@@ -176,6 +179,7 @@ public sealed class WorkerRegistry(string serverVersion, TimeProvider clock, ILo
         }).ToList(),
         MaxGpuTranscodes = worker.MaxGpuTranscodes,
         MaxCpuTranscodes = worker.MaxCpuTranscodes,
+        ListensToBooks = worker.ListensToBooks,
         RunningJobs = worker.RunningJobs,
         PathMappings = worker.PathMappings.ToList(),
         ConnectedAt = worker.ConnectedAt.UtcDateTime,

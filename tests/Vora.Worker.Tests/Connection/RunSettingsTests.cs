@@ -89,6 +89,17 @@ public class RunSettingsTests
     }
 
     [Theory]
+    [InlineData("", true)]
+    [InlineData("true", true)]
+    [InlineData("False", false)]
+    public void Listening_to_audiobooks_is_on_unless_it_is_turned_off(string value, bool expected)
+    {
+        var reading = Read((RunSettings.ServerUrlKey, "http://vora:8080"), (RunSettings.JoinTokenKey, "secret"), (RunSettings.ListenToBooksKey, value));
+
+        reading.Settings!.ListenToBooks.Should().Be(expected);
+    }
+
+    [Theory]
     [InlineData("/media")]
     [InlineData("=> /mnt/media")]
     [InlineData("/media =>")]

@@ -57,6 +57,19 @@ public class RegistrationBuilderTests
         _logger.Entries.Should().Contain((LogLevel.Warning, "No GPU passed its tests and Vora__MaxCpuTranscodes is 0, so this worker will take no transcodes."));
     }
 
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public async Task It_offers_to_listen_to_audiobooks_when_it_can_and_may(bool hasTool, bool allowed, bool expected)
+    {
+        _machine.HasSpeechTool = hasTool;
+
+        var registration = await new RegistrationBuilder(_machine, _logger).DetectAsync(Settings() with { ListenToBooks = allowed }, Ct);
+
+        registration.ListensToBooks.Should().Be(expected);
+    }
+
     [Fact]
     public async Task It_runs_each_hardware_test_once_like_the_self_test()
     {

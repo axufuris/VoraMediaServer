@@ -15,7 +15,7 @@ public sealed class BookUpNextRepository(VoraDbContext context) : IBookUpNextRep
             .FirstOrDefaultAsync(cancellationToken);
 
     public Task<Guid?> FindNextInSeriesAsync(BookPlace place, Guid profileId, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
-        FirstAsync(Unread(Openable(access), profileId).Where(b => b.SeriesId == place.SeriesId && b.SeriesPosition > place.Position), place.Format, cancellationToken);
+        FirstAsync(Openable(access).Unfinished(context, profileId).After(place.SeriesId, place.Position), place.Format, cancellationToken);
 
     public async Task<SeriesOnShelf?> FindSeriesAsync(IReadOnlyCollection<string> matchKeys, BookFormat format, Guid profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
     {
@@ -29,25 +29,11 @@ public sealed class BookUpNextRepository(VoraDbContext context) : IBookUpNextRep
             .FirstOrDefaultAsync(cancellationToken);
         return series == null
             ? null
-            : new SeriesOnShelf(series.Id, series.Name, await FirstAsync(Unread(openable, profileId).Where(b => b.SeriesId == series.Id), format, cancellationToken));
+            : new SeriesOnShelf(series.Id, series.Name, await FirstAsync(openable.Unfinished(context, profileId).Where(b => b.SeriesId == series.Id), format, cancellationToken));
     }
 
     private static Task<Guid?> FirstAsync(IQueryable<Book> books, BookFormat format, CancellationToken cancellationToken) =>
-        books
-            .OrderBy(b => b.SeriesPosition == null)
-            .ThenBy(b => b.SeriesPosition)
-            .ThenBy(b => b.Format == format ? 0 : 1)
-            .ThenBy(b => b.AddedAt)
-            .ThenBy(b => b.Id)
-            .Select(b => (Guid?)b.Id)
-            .FirstOrDefaultAsync(cancellationToken);
-
-    private IQueryable<Book> Unread(IQueryable<Book> books, Guid profileId)
-    {
-        var finished = context.UserReadingStates.Where(s => s.ProfileId == profileId && s.IsFinished);
-        return books.Where(b => !finished.Any(s => s.MediaItemId == b.Id)
-            && (b.WorkId == null || !context.Books.Any(o => o.WorkId == b.WorkId && finished.Any(s => s.MediaItemId == o.Id))));
-    }
+        books.InSeriesOrder(format).Select(b => (Guid?)b.Id).FirstOrDefaultAsync(cancellationToken);
 
     private IQueryable<Book> Openable(MediaAccessFilter access) =>
         context.MediaItems.AsNoTracking().Where(MediaAccessRules.Openable(access)).OfType<Book>();

@@ -9,6 +9,7 @@ using Vora.Plugins.Providers.Kapowarr;
 using Vora.Plugins.Providers.Metron;
 using Vora.Plugins.Providers.OpenLibrary;
 using Vora.Plugins.Providers.Radarr;
+using Vora.Plugins.Providers.ReadingServers;
 using Vora.Plugins.Providers.Sonarr;
 using Vora.Plugins.Providers.Wikidata;
 using Vora.Plugins.Providers.Wiktionary;
@@ -25,6 +26,7 @@ public class CatalogPluginLoadingTests
         Registered<IBookMetadataProvider>(services).Should().BeEquivalentTo([typeof(OpenLibraryBookProvider), typeof(AudnexusBookProvider)]);
         Registered<IDictionaryProvider>(services).Should().BeEquivalentTo([typeof(WiktionaryDictionaryProvider)]);
         Registered<IBookSeriesProvider>(services).Should().BeEquivalentTo([typeof(WikidataSeriesProvider)]);
+        Registered<IReadingHistoryProvider>(services).Should().BeEquivalentTo([typeof(AudiobookshelfHistoryProvider), typeof(KomgaHistoryProvider), typeof(KavitaHistoryProvider)]);
         Registered<IComicMetadataProvider>(services).Should().BeEquivalentTo([typeof(MetronComicProvider), typeof(ComicVineComicProvider)]);
     }
 

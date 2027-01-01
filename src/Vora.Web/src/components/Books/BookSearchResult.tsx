@@ -1,8 +1,6 @@
 import type { TaggedBookSearchResult } from '../../api/Discovery/searchService';
 import { bookSearchLines } from '../../utils/bookSearchLabels';
-import BookCard from './BookCard';
-import { useBookActions } from './useBookActions';
-import { useBookMenu } from './useBookMenu';
+import BookTile from './BookTile';
 
 interface BookSearchResultProps {
     book: TaggedBookSearchResult;
@@ -11,19 +9,5 @@ interface BookSearchResultProps {
 }
 
 export default function BookSearchResult({ book, showServer, onChanged }: BookSearchResultProps) {
-    const actions = useBookActions(book.serverId, onChanged);
-    const { openMenu, menu } = useBookMenu(actions);
-    return (
-        <>
-            <BookCard
-                book={book}
-                fill
-                captionLines={[...bookSearchLines(book), ...(showServer ? [book.serverName] : [])]}
-                onOpen={actions.open}
-                onMenu={openMenu}
-                onStart={actions.start}
-            />
-            {menu}
-        </>
-    );
+    return <BookTile book={book} serverId={book.serverId} onChanged={onChanged} fill captionLines={[...bookSearchLines(book), ...(showServer ? [book.serverName] : [])]} />;
 }

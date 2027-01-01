@@ -31,7 +31,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         await using (var before = legacy.NewContext())
         {
             await before.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"AiPlaylistMatchWindow\" = 0.07", cancellationToken);
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
         }
 
         await legacy.MigrateAsync(cancellationToken);
@@ -43,8 +43,10 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         (await after.ProfileChannelFavorites.CountAsync(cancellationToken)).Should().Be(0);
     }
 
+    private static readonly List<string> ReadingRows = SmartListDefaults.All.Where(d => d.DisplayOrder > 12 || d.Key is "continue-reading" or "next-in-your-series").Select(d => d.Key).ToList();
+
     private static async Task<List<(Guid Id, int Order, string? Key)>> SmartListOrderAsync(VoraDbContext db, CancellationToken cancellationToken) =>
-        (await db.Set<SmartList>().AsNoTracking().Where(l => l.DefaultKey != "continue-reading").Select(l => new { l.Id, l.DisplayOrder, l.DefaultKey }).ToListAsync(cancellationToken))
+        (await db.Set<SmartList>().AsNoTracking().Where(l => l.DefaultKey == null || !ReadingRows.Contains(l.DefaultKey)).Select(l => new { l.Id, l.DisplayOrder, l.DefaultKey }).ToListAsync(cancellationToken))
             .Select(l => (l.Id, l.DisplayOrder, l.DefaultKey)).OrderBy(l => l.Id).ToList();
 
     [Fact]
@@ -65,7 +67,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         await using (var before = legacy.NewContext())
         {
             await before.Database.ExecuteSqlRawAsync("UPDATE \"SmartLists\" SET \"DisplayOrder\" = 0 WHERE \"DefaultKey\" = 'favorite-channels'", cancellationToken);
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             listsBefore = await SmartListOrderAsync(before, cancellationToken);
         }
 
@@ -92,7 +94,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         {
             before.PendingTasks.Add(saved);
             await before.SaveChangesAsync(cancellationToken);
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             listsBefore = await SmartListOrderAsync(before, cancellationToken);
         }
 
@@ -121,7 +123,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
             before.PendingTasks.Add(saved);
             await before.SaveChangesAsync(cancellationToken);
             await before.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"AiPlaylistMatchWindow\" = 0.07", cancellationToken);
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             listsBefore = await SmartListOrderAsync(before, cancellationToken);
         }
 
@@ -172,7 +174,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         await using (var before = legacy.NewContext())
         {
             await before.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"HardwareAccelerationType\" = 2", cancellationToken);
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await StreamSessionColumnsAsync(before, cancellationToken)).Should().NotContain("IpAddress").And.NotContain("Location");
         }
 
@@ -204,7 +206,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await LibraryColumnsAsync(before, cancellationToken)).Should().NotContain("LocalMetadataMode").And.NotContain("PreferLocalArtwork");
         }
 
@@ -234,7 +236,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await TablesAsync(before, cancellationToken)).Should().NotContain("ProfileTitlePlaybackChoices");
         }
 
@@ -265,7 +267,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ProfileColumnsAsync(before, cancellationToken)).Should().NotContain("PreferredAudioLanguage").And.NotContain("SubtitleMode");
         }
 
@@ -300,7 +302,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await AlbumTitleIndexAsync(before, cancellationToken)).Should().Contain("UNIQUE");
         }
 
@@ -351,7 +353,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "MediaVideoTracks", cancellationToken)).Should().NotContain("Width").And.NotContain("Height").And.NotContain("FrameRate");
             (await StreamSessionColumnsAsync(before, cancellationToken)).Should().NotContain("OutputWidth").And.NotContain("OutputHeight");
         }
@@ -390,7 +392,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ProfileColumnsAsync(before, cancellationToken)).Should().NotContain("LibrarySort").And.NotContain("LibrarySortDescending");
         }
 
@@ -422,7 +424,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("PreserveHdrInTranscodes");
         }
 
@@ -454,7 +456,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "UserProfiles", cancellationToken)).Should().NotContain("AutoPlayNext");
         }
 
@@ -490,7 +492,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "UserProfiles", cancellationToken)).Should().NotContain(["UpNextOrder", "EpisodeLayout"]);
         }
 
@@ -524,7 +526,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "ClientDevices", cancellationToken)).Should().NotContain("RendersImageSubtitles");
         }
 
@@ -559,7 +561,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
         }
 
         await legacy.MigrateAsync(cancellationToken);
@@ -598,7 +600,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "IptvChannels", cancellationToken)).Should().NotContain("VideoCodec");
         }
 
@@ -638,7 +640,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "Collections", cancellationToken)).Should().NotContain("VisibleEveryYear");
             (await ColumnsAsync(before, "MediaItems", cancellationToken)).Should().NotContain("Keywords");
             (await ColumnsAsync(before, "CollectionThemes", cancellationToken)).Should().BeEmpty();
@@ -678,7 +680,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "TrackPlayHistory", cancellationToken)).Should().NotContain(new[] { "Source", "SourceId" });
         }
 
@@ -755,7 +757,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         StoredAccessLists untouchedBefore, everythingBefore;
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             untouchedBefore = await StoredProfileListsAsync(before, untouched.Id, cancellationToken);
             everythingBefore = await StoredAccountListsAsync(before, everything.Id, cancellationToken);
         }
@@ -816,7 +818,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "Collections", cancellationToken)).Should().NotContain("Hidden");
         }
 
@@ -866,7 +868,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         string localBefore, flaggedBefore;
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             localBefore = await StoredRowsJsonAsync(before, RecommendationSnapshot.AllLibraries, "local_recommendations", cancellationToken);
             flaggedBefore = await StoredRowsJsonAsync(before, library, "openai_recommendations", cancellationToken);
         }
@@ -931,7 +933,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "IptvPlaylists", cancellationToken)).Should().NotContain(["SourceType", "ServerUrl", "Username", "PasswordCiphertext", "UserAgent", "Referer", "UseProviderGuide", "AccountMaxConnections"]);
             (await ColumnsAsync(before, "IptvChannels", cancellationToken)).Should().NotContain(["UserAgent", "Referer"]);
         }
@@ -1000,7 +1002,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await TablesAsync(before, cancellationToken)).Should().NotContain("RecommendationSnapshots");
         }
 
@@ -1040,7 +1042,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await IndexesAsync(before, "MediaItems", cancellationToken)).Should().NotContain(LegacyDatabase.SearchIndexes[0]);
         }
 
@@ -1072,7 +1074,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await IndexesAsync(before, "MediaItems", cancellationToken)).Should().NotContain(LegacyDatabase.HomeRowIndexes);
         }
 
@@ -1134,7 +1136,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
             before.PendingTasks.Add(saved);
             await before.SaveChangesAsync(cancellationToken);
             await before.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"HardwareTranscodingDevice\" = '/dev/dri/renderD128', \"AiPlaylistMatchWindow\" = 0.07", cancellationToken);
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             listsBefore = await SmartListOrderAsync(before, cancellationToken);
         }
 
@@ -1253,7 +1255,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
         }
 
         await legacy.MigrateAsync(cancellationToken);
@@ -1324,7 +1326,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "UserWatchlistItems", cancellationToken)).Should().NotContain("ReleaseDate");
         }
 
@@ -1365,7 +1367,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "Users", cancellationToken)).Should().NotContain("HasPassword");
             (await ColumnsAsync(before, "AuthRefreshTokens", cancellationToken)).Should().NotContain("SignInMethod");
             (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("PasswordSignInEnabled").And.NotContain("PublicBaseUrl");
@@ -1409,7 +1411,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "AuthProviders", cancellationToken)).Should().NotContain("LdapHost").And.NotContain("LdapBindPasswordCiphertext").And.NotContain("LdapMailAttribute");
         }
 
@@ -1440,7 +1442,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
     private static async Task<List<(string? Key, int Order, string Title)>> HomeRowsAsync(VoraDbContext db, CancellationToken cancellationToken) =>
         (await db.Set<SmartList>().AsNoTracking().ToListAsync(cancellationToken))
-            .Where(l => l.DefaultKey != "continue-reading")
+            .Where(l => l.DefaultKey == null || !ReadingRows.Contains(l.DefaultKey))
             .OrderBy(l => l.DisplayOrder)
             .Select(l => (l.DefaultKey, l.DisplayOrder, l.Title))
             .ToList();
@@ -1466,7 +1468,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "MusicResumePoints", cancellationToken)).Should().BeEmpty();
             var earlier = await HomeRowsAsync(before, cancellationToken);
             earlier.Should().NotContain(r => r.Key == "continue-listening");
@@ -1588,7 +1590,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await HomeRowsAsync(before, cancellationToken)).Should().NotContain(r => r.Key == "popular-movies-shows");
         }
 
@@ -1660,7 +1662,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         List<(string? Key, int Order, string Title)> rows;
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "WebhookConnections", cancellationToken)).Should().BeEmpty();
             rows = await HomeRowsAsync(before, cancellationToken);
         }
@@ -1705,7 +1707,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             var columns = await ColumnsAsync(before, "ServerSettings", cancellationToken);
             columns.Should().Contain("MaxBackgroundTranscodes").And.NotContain("LiveTvX264Preset");
             await before.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"MaxGpuTranscodes\" = 3, \"MaxBackgroundTranscodes\" = 4", cancellationToken);
@@ -1741,7 +1743,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("NewProfileAutoPlayNext");
             await before.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"MaxGpuTranscodes\" = 3", cancellationToken);
         }
@@ -1787,7 +1789,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("DeviceDefaultSeekStepSeconds").And.NotContain("DeviceDefaultSkipBackSeconds");
             await before.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"NewProfileAudioLanguage\" = 'spa'", cancellationToken);
         }
@@ -1841,7 +1843,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "ClientDevices", cancellationToken)).Should().NotContain("Nickname");
         }
 
@@ -1883,7 +1885,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "ClientDevices", cancellationToken)).Should().NotContain("DolbyVisionProfiles");
             (await ColumnsAsync(before, "MediaVideoTracks", cancellationToken)).Should().NotContain("DolbyVisionProfile");
         }
@@ -1925,7 +1927,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "IptvChannels", cancellationToken)).Should().NotContain("ChannelNumber");
         }
 
@@ -1964,7 +1966,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "SmartLists", cancellationToken)).Should().Contain("LibraryId").And.NotContain("LibraryIds");
         }
 
@@ -2008,7 +2010,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "Artists", cancellationToken)).Should().NotContain("PopularitySource").And.NotContain("BiographySource");
             (await ColumnsAsync(before, "UserProfiles", cancellationToken)).Should().NotContain("ListenBrainzToken");
         }
@@ -2056,7 +2058,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("DeviceDefaultConfirmExit").And.Contain("DeviceDefaultSoundOnMove");
             await before.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultSoundOnMove\" = FALSE", cancellationToken);
         }
@@ -2115,7 +2117,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("DeviceDefaultAutoPlayTrailers").And.Contain("DeviceDefaultConfirmExit");
             await before.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultConfirmExit\" = FALSE", cancellationToken);
         }
@@ -2154,7 +2156,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().Contain("DeviceDefaultSeekStepSeconds")
                 .And.NotContain("DeviceDefaultSkipBackSeconds").And.NotContain("DeviceDefaultSkipForwardSeconds");
         }
@@ -2202,7 +2204,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "MusicResumePoints", cancellationToken)).Should().NotContain("PositionSeconds").And.NotContain("SourceName").And.Contain("TrackIndex");
             (await ColumnsAsync(before, "PodcastEpisodeProfileStates", cancellationToken)).Should().NotContain("HiddenFromContinueListening").And.Contain("PositionSeconds");
         }
@@ -2259,7 +2261,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "MediaItemMarkers", cancellationToken)).Should().NotContain("Origin").And.NotContain("SharedAt");
             (await ColumnsAsync(before, "MediaLibraries", cancellationToken)).Should().NotContain("MarkerSource").And.NotContain("FindMarkersOnPlayback");
             (await ColumnsAsync(before, "MediaItems", cancellationToken)).Should().NotContain("OnlineMarkersCheckedAt");
@@ -2306,7 +2308,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("DeviceDefaultContinueWatchingTiles").And.Contain("OnlineMarkersRefreshDays");
             await before.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultAutoPlayTrailers\" = FALSE", cancellationToken);
         }
@@ -2339,7 +2341,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("ServerId").And.NotContain("LanDiscoveryEnabled").And.Contain("DeviceDefaultContinueWatchingTiles");
         }
 
@@ -2379,7 +2381,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "MediaVideoTracks", cancellationToken)).Should().NotContain("CodecTag").And.Contain("DolbyVisionProfile");
         }
 
@@ -2410,7 +2412,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("AutomaticUpdatesEnabled")
                 .And.NotContain("AutomaticUpdateWindowStart").And.NotContain("AutomaticUpdateWindowEnd").And.Contain("LanDiscoveryEnabled");
         }
@@ -2452,7 +2454,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "Users", cancellationToken)).Should().NotContain("DisabledAt").And.Contain("HasPassword");
         }
 
@@ -2497,7 +2499,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await TablesAsync(before, cancellationToken)).Should().NotContain("AccessTemplates");
             (await ColumnsAsync(before, "Users", cancellationToken)).Should().NotContain("AccessTemplateId").And.Contain("DisabledAt");
             (await ColumnsAsync(before, "InvitationTickets", cancellationToken)).Should().NotContain("AccessTemplateId");
@@ -2545,7 +2547,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("ConvertDolbyVisionProfile7");
         }
 
@@ -2587,7 +2589,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await TablesAsync(before, cancellationToken)).Should().NotContain("ProgramReminders");
         }
 
@@ -2627,7 +2629,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("DeviceDefaultTitleLogos").And.Contain("DeviceDefaultAutoPlayTrailers");
             await before.Database.ExecuteSqlRawAsync("UPDATE \"ServerSettings\" SET \"DeviceDefaultAutoPlayTrailers\" = FALSE", cancellationToken);
         }
@@ -2675,7 +2677,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "Users", cancellationToken)).Should().Contain("AutoApproveRequests").And.NotContain("RequestApproval");
             (await ColumnsAsync(before, "MediaRequests", cancellationToken)).Should().NotContain("ApprovalReasons");
             (await ColumnsAsync(before, "ServerSettings", cancellationToken)).Should().NotContain("RequestApprovalMode");
@@ -2722,7 +2724,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "AuthRefreshTokens", cancellationToken)).Should().NotContain("ReplacedById");
         }
 
@@ -2752,7 +2754,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "Users", cancellationToken)).Should().NotContain("CanUseDiscover").And.NotContain("CanUseReleaseCalendar");
             (await ColumnsAsync(before, "AccessTemplates", cancellationToken)).Should().NotContain("CanUseDiscover").And.NotContain("CanUseReleaseCalendar");
             (await ColumnsAsync(before, "UserMediaStates", cancellationToken)).Should().NotContain("StateChangedAt");
@@ -2812,7 +2814,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "Users", cancellationToken)).Should().NotContain("CanSearchSubtitles").And.Contain("CanUseDiscover");
             (await ColumnsAsync(before, "AccessTemplates", cancellationToken)).Should().NotContain("CanSearchSubtitles").And.Contain("CanUseReleaseCalendar");
         }
@@ -2865,7 +2867,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await TablesAsync(before, cancellationToken)).Should().Contain("WebhookConfigs").And.NotContain("ApiKeys").And.NotContain("OutgoingWebhooks");
         }
 
@@ -2909,7 +2911,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "UserMediaStates", cancellationToken)).Should().NotContain("StateChangedAt");
             (await ColumnsAsync(before, "PreservedUserMediaData", cancellationToken)).Should().NotContain("StateChangedAt");
         }
@@ -2943,7 +2945,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
         await using (var before = legacy.NewContext())
         {
-            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingSettings);
+            (await before.Database.GetPendingMigrationsAsync(cancellationToken)).Should().Equal(MigrationHistoryTests.ChangesSinceInitial, MigrationHistoryTests.AddAudiobooks, MigrationHistoryTests.AddEbooks, MigrationHistoryTests.AddRequestDetails, MigrationHistoryTests.AddComics, MigrationHistoryTests.AddBooksToWatchlist, MigrationHistoryTests.AddCatalogDetails, MigrationHistoryTests.AddComicPageEdits, MigrationHistoryTests.AddFavorites, MigrationHistoryTests.AddReadAlong, MigrationHistoryTests.AddReadingRows, MigrationHistoryTests.AddReadingSettings);
             (await ColumnsAsync(before, "PreservedUserMediaData", cancellationToken)).Should().NotContain("StateChangedAt");
             (await ColumnsAsync(before, "UserMediaStates", cancellationToken)).Should().Contain("StateChangedAt");
         }

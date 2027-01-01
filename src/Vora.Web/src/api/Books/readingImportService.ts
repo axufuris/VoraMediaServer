@@ -1,6 +1,19 @@
 import { apiClient } from '../client';
 
-export type ReadingImportSource = 'Goodreads' | 'StoryGraph';
+export type ReadingImportSource = 'Goodreads' | 'StoryGraph' | 'Calibre';
+
+export interface ReadingServer {
+    id: string;
+    name: string;
+    whereToFindTheKey: string;
+}
+
+export interface ServerImportRequest {
+    key: string;
+    replaceRatings: boolean;
+    readAgain?: boolean;
+}
+
 export type ImportedShelf = 'Other' | 'ToRead' | 'Reading' | 'Read' | 'NotFinished';
 
 export interface MissingBook {
@@ -10,15 +23,18 @@ export interface MissingBook {
 }
 
 export interface ReadingImport {
-    source: ReadingImportSource;
+    source?: ReadingImportSource | null;
+    serverName?: string | null;
     isSaved: boolean;
     books: number;
+    comics: number;
     inLibrary: number;
     notInLibrary: number;
     newlyRead: number;
     alreadyRead: number;
     datesAdded: number;
     started: number;
+    placesAdded: number;
     ratingsAdded: number;
     ratingsKept: number;
     wantToRead: number;
@@ -35,4 +51,9 @@ const send = (path: string) => async (file: File, replaceRatings: boolean, serve
 export const readingImportService = {
     preview: send('/books/import/preview'),
     save: send('/books/import'),
+    getServers: async (serverId?: string): Promise<ReadingServer[]> => (await apiClient.get<ReadingServer[]>('/books/import/servers', { serverId })).data,
+    previewServer: async (id: string, request: ServerImportRequest, serverId?: string): Promise<ReadingImport> =>
+        (await apiClient.post<ReadingImport>(`/books/import/servers/${encodeURIComponent(id)}/preview`, request, { serverId })).data,
+    saveServer: async (id: string, request: ServerImportRequest, serverId?: string): Promise<ReadingImport> =>
+        (await apiClient.post<ReadingImport>(`/books/import/servers/${encodeURIComponent(id)}`, request, { serverId })).data,
 };

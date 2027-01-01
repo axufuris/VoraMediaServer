@@ -9,12 +9,12 @@ vi.mock('../../api/Media/libraryService', () => ({ libraryService: { getLibrarie
 vi.mock('../../api/Books/readingImportService', () => ({ readingImportService: { preview: mocks.preview, save: mocks.save } }));
 
 const result = (changes: Partial<ReadingImport> = {}): ReadingImport => ({
-    source: 'Goodreads', isSaved: false, books: 3, inLibrary: 2, notInLibrary: 1, newlyRead: 2, alreadyRead: 0, datesAdded: 1, started: 0,
+    source: 'Goodreads', isSaved: false, books: 3, comics: 0, placesAdded: 0, inLibrary: 2, notInLibrary: 1, newlyRead: 2, alreadyRead: 0, datesAdded: 1, started: 0,
     ratingsAdded: 0, ratingsKept: 1, wantToRead: 0, wantToReadAdded: 0, missing: [{ title: 'Stone', author: 'Bo Sample', shelf: 'Read' }], ...changes,
 });
 
 const file = new File(['Title'], 'export.csv', { type: 'text/csv' });
-const pick = async () => fireEvent.change(await screen.findByLabelText('Goodreads or StoryGraph export'), { target: { files: [file] } });
+const pick = async () => fireEvent.change(await screen.findByLabelText('Goodreads, StoryGraph or Calibre export'), { target: { files: [file] } });
 
 describe('ReadingImportPanel', () => {
     beforeEach(() => {
@@ -66,10 +66,10 @@ describe('ReadingImportPanel', () => {
     });
 
     it('says why a file was refused', async () => {
-        mocks.preview.mockRejectedValue(new Error('This isn’t a Goodreads or StoryGraph export.'));
+        mocks.preview.mockRejectedValue(new Error('This isn’t a Goodreads, StoryGraph or Calibre export.'));
         render(<ReadingImportPanel />);
         await pick();
 
-        expect(await screen.findByRole('alert')).toHaveTextContent('This isn’t a Goodreads or StoryGraph export.');
+        expect(await screen.findByRole('alert')).toHaveTextContent('This isn’t a Goodreads, StoryGraph or Calibre export.');
     });
 });

@@ -5,6 +5,7 @@ using Vora.Api.Extensions;
 using Vora.Application.Books;
 using Vora.Application.Books.Details;
 using Vora.Application.Books.ReadAlong;
+using Vora.Application.Books.Stats;
 using Vora.Application.Books.UpNext;
 using Vora.Application.Books.ViewModels;
 using Vora.Application.Media;
@@ -78,6 +79,7 @@ public static class BookEndpoints
         group.MapDelete("/{bookId:guid}/bookmarks/{bookmarkId:guid}", RemoveBookmarkAsync).WithName("RemoveBookBookmark").Produces(StatusCodes.Status204NoContent).Produces(StatusCodes.Status404NotFound);
 
         group.MapGet("/history", GetHistoryAsync).WithName("ListBookHistory").Produces<ReadingHistoryPageVM>(StatusCodes.Status200OK);
+        group.MapGet("/stats", GetStatsAsync).WithName("GetReadingStats").Produces<ReadingStatsVM>(StatusCodes.Status200OK);
         group.MapPost("/history/remove", RemoveHistoryAsync)
             .WithName("RemoveBookHistory")
             .Produces<RemovedHistoryVM>(StatusCodes.Status200OK)
@@ -261,6 +263,9 @@ public static class BookEndpoints
 
     private static Task<IResult> GetHistoryAsync([FromQuery] BookFormat? format, [FromQuery] int? skip, [FromQuery] int? take, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) =>
         WithProfileAsync(user, async profileId => Results.Ok(await manager.GetHistoryAsync(profileId, format, user.GetMediaAccessFilter(), CanRemoveHistory(user), skip ?? 0, take ?? 50, ct)));
+
+    private static Task<IResult> GetStatsAsync([FromQuery] int? year, [FromQuery] string? timeZone, ClaimsPrincipal user, IReadingStatsManager manager, CancellationToken ct) =>
+        WithProfileAsync(user, async profileId => Results.Ok(await manager.GetAsync(profileId, year, timeZone, user.GetMediaAccessFilter(), ct)));
 
     private static Task<IResult> RemoveHistoryAsync([FromBody] RemoveHistoryRequest body, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) =>
         WithProfileAsync(user, async profileId =>
