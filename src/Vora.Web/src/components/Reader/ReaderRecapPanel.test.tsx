@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BookRecap } from '../../api/Books/recapService';
+import type { BookCharacters, BookRecap } from '../../api/Books/recapService';
 import ReaderRecapPanel from './ReaderRecapPanel';
 import { useBookRecap } from './useBookRecap';
 
-const mocks = vi.hoisted(() => ({ get: vi.fn(), make: vi.fn(), setOn: vi.fn() }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), make: vi.fn(), getCharacters: vi.fn(), makeCharacters: vi.fn(), setOn: vi.fn() }));
 vi.mock('../../api/Books/recapService', () => ({ recapService: mocks }));
 
 const recap = (changes: Partial<BookRecap> = {}): BookRecap => ({
@@ -63,6 +63,29 @@ describe('ReaderRecapPanel', () => {
         await settle();
         expect(screen.getByText("The AI can't be reached right now.")).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    });
+
+    it('lists the characters in their own tab and finds one by another name', async () => {
+        const base = { isAvailable: true, isOn: true, isSentToOpenAi: true, done: 0, readTo: 0.4, hasReadOn: false };
+        const names = ['Mara', 'Tobin', 'Iris', 'Otto', 'Lena', 'Hugo', 'Nell', 'Piet', 'Saar'];
+        const list: BookCharacters = { ...base, state: 'Ready', characters: names.map(name => ({ name, alsoCalled: name === 'Mara' ? ['the keeper'] : [], about: `${name} lives by the harbour.`, firstSeen: name === 'Mara' ? 'The Lamp' : null })) };
+        mocks.get.mockResolvedValue(recap());
+        mocks.getCharacters.mockResolvedValue({ ...base, state: 'None', characters: [] });
+        mocks.makeCharacters.mockImplementation(async () => { mocks.getCharacters.mockResolvedValue(list); return list; });
+        render(<Panel />);
+        await settle();
+        await settle();
+        expect(mocks.getCharacters).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('tab', { name: 'Characters' }));
+        await settle();
+        fireEvent.click(screen.getByRole('button', { name: 'List the characters' }));
+        await settle();
+        expect(screen.getByText('First seen in The Lamp')).toBeInTheDocument();
+        expect(screen.getByText('Tobin')).toBeInTheDocument();
+        fireEvent.change(screen.getByRole('searchbox', { name: 'Find a character' }), { target: { value: 'keeper' } });
+        expect(screen.getByText('Mara')).toBeInTheDocument();
+        expect(screen.queryByText('Tobin')).not.toBeInTheDocument();
+        expect(mocks.make).not.toHaveBeenCalled();
     });
 
     it('turns recaps off again', async () => {

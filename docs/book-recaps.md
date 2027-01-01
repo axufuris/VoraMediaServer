@@ -1,12 +1,13 @@
 # Book recaps
 
-A recap of an e-book and a list of who is who, up to the page the reader is on. Opened from the web reader's top bar. Code: `Vora.Application/Books/Recaps`, `RecapEndpoints`, `ReaderRecapPanel`, `useBookRecap`.
+A recap of an e-book and a list of its characters, up to the page the reader is on. Both open from the web reader's top bar. Code: `Vora.Application/Books/Recaps`, `RecapEndpoints`, `ReaderRecapPanel`, `useWrittenFromBook`.
 
 ## No spoilers
 
 - **Text after the open page is never sent.** The saved place is turned into a sentence (`ReadAlongPlaces.SentenceAt`), and `RecapPassages.Before` stops in front of it. The web reader saves the first words on the page, so the page that is open is not sent either.
 - A finished book is sent to its end.
 - The prompts carry no title, author or series, and tell the model to add nothing it knows from elsewhere. A model can still recognise a famous book, so this lowers the chance and doesn't remove it. The panel says AI wrote it.
+- **A person whose name isn't in the pages read is dropped** (`RecapNames`), and so is one whose description uses such a name. Every capitalised word of the name has to be there, so a famous character who hasn't appeared yet can't slip in by name. This covers the kept notes, the recap's who is who and the character list. It can't catch a fact the model knows about someone already met.
 - `RecapWriterTests` checks every sentence of a made-up book on both sides of the place.
 
 ## How one is written
@@ -18,6 +19,12 @@ A recap of an e-book and a list of who is who, up to the page the reader is on. 
 Raise `RecapPrompts.Version` when a change should make kept notes be written again.
 
 A recap is made in the background (`RecapJobs`), one at a time per profile, and is kept in memory until the server restarts. Parts are sent side by side on OpenAI and one by one elsewhere (`GetParallelismAsync`), each in its own scope because the usage log shares the database context.
+
+## The character list
+
+Everyone named so far, the most important first, up to 60: name, other names, who they are, and the chapter they first appear in. It is made from the people in the same kept notes plus the last pages, so a reader who has a recap pays for one more request, and the other way round. Only one of the two writes notes for a book at a time (`IRecapNotes.WaitForTurnAsync`); the other waits and then finds them.
+
+The chapter comes from the book, not the AI: `CharacterPlaces` looks for the first read page with the name or another name on it. It is left out when several chapters share a page file, because the later one could give something away.
 
 ## Who can use it
 
@@ -32,7 +39,8 @@ What leaves the server is the book's text up to the page, and nothing about the 
 | --- | --- |
 | `GET /api/books/{id}/recap` | `isAvailable`, `isOn`, `isSentToOpenAi`, `state` (`None`, `Making`, `Ready`, `Failed`), `done` 0 to 1, `readTo`, `hasReadOn`, `problem`, `recap` (paragraphs), `people` (`name`, `about`). 404 when it isn't an e-book the profile can open. |
 | `POST /api/books/{id}/recap` | Starts one at the saved place and answers the same. Save the place first. |
-| `PUT /api/books/recaps` `{ isOn }` | The profile's own switch. |
+| `GET`, `POST /api/books/{id}/characters` | The same fields and rules as the recap, with `characters` (`name`, `alsoCalled`, `about`, `firstSeen`) in place of `recap` and `people`. |
+| `PUT /api/books/recaps` `{ isOn }` | The profile's own switch, for both. |
 
 Ask again every 2 seconds while `Making`.
 
