@@ -14,7 +14,7 @@ interface ApprovalRulesEditorProps {
 }
 
 type ReadingKey = 'autoApproveEBooks' | 'autoApproveAudiobooks' | 'autoApproveComics';
-type SwitchKey = 'autoApproveMovies' | 'autoApproveShows' | ReadingKey | 'includeSpecials' | 'countExistingEpisodes' | 'countQueuedEpisodes' | 'requireApprovalForIncompleteMetadata';
+type SwitchKey = 'autoApproveMovies' | 'autoApproveShows' | ReadingKey | 'approveNextInSeries' | 'approveKnownAuthors' | 'includeSpecials' | 'countExistingEpisodes' | 'countQueuedEpisodes' | 'requireApprovalForIncompleteMetadata';
 type LimitKey = 'maxMissingEpisodes' | 'maxMissingSeasons' | 'maxEpisodesPerSeason';
 
 const READING: { key: ReadingKey; label: string }[] = [
@@ -152,6 +152,24 @@ export default function ApprovalRulesEditor({ idPrefix, rules, settings, onChang
                     {READING.filter(({ key }) => recommended[key] !== undefined).map(({ key, label }) => <Fragment key={key}>{switchRow(key, label)}</Fragment>)}
                 </div>
             </Section>
+
+            {recommended.maxReadingRequestsPerWeek && (
+                <Section title="Books and comics" description="What to send even while its kind is switched off above, and how much one account may ask for.">
+                    <div className="space-y-3">
+                        {switchRow('approveNextInSeries', 'Approve the next book in a series being read')}
+                        {switchRow('approveKnownAuthors', 'Approve books by authors in the library')}
+                        <LimitField
+                            id={`${idPrefix}-maxReadingRequestsPerWeek`}
+                            label="Most books and comics per account in 7 days"
+                            unit="in 7 days"
+                            limit={rules.maxReadingRequestsPerWeek ?? recommended.maxReadingRequestsPerWeek}
+                            recommended={recommended.maxReadingRequestsPerWeek}
+                            reason={reasons.maxReadingRequestsPerWeek}
+                            onChange={value => set({ maxReadingRequestsPerWeek: value })}
+                        />
+                    </div>
+                </Section>
+            )}
 
             <Section title="Show size" description="A show over any limit you leave on waits for you. Counts are the episodes that would still need downloading.">
                 <div className="space-y-3">

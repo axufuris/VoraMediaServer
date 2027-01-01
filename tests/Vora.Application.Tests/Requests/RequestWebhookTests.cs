@@ -29,7 +29,7 @@ public class RequestWebhookTests
         _publisher.Wants(Arg.Any<string>()).Returns(true);
         var settings = Substitute.For<ISystemSettingsRepository>();
         settings.GetSettingsAsync().Returns(new ServerSetting());
-        var approval = new RequestApprovalManager(settings, _users, _requests, services, NullLogger<RequestApprovalManager>.Instance);
+        var approval = new RequestApprovalManager(settings, _users, _requests, Substitute.For<IReadingApprovalFacts>(), services, NullLogger<RequestApprovalManager>.Instance);
         _manager = new RequestManager(_requests, _media, _users, Substitute.For<IRequestNotificationService>(), Substitute.For<IClientNotifier>(),
             NullLogger<RequestManager>.Instance, services, approval, Substitute.For<IRequestedBookRepository>());
     }

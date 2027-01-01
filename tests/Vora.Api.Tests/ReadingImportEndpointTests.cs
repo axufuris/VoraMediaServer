@@ -27,7 +27,7 @@ public class ReadingImportEndpointTests(VoraApiTestFactory factory) : IClassFixt
     [InlineData("/api/books/import", false, true)]
     public async Task Only_the_import_saves_and_it_goes_into_the_signed_in_profile(string path, bool replaces, bool saves)
     {
-        _manager.RunAsync(default, string.Empty, default, default, MediaAccessFilter.Everything, default).ReturnsForAnyArgs(new ReadingImportVM());
+        _manager.RunAsync(default, string.Empty, default, default, MediaAccessFilter.Everything, Token).ReturnsForAnyArgs(new ReadingImportVM());
 
         using var response = await SendAsync(path);
 
