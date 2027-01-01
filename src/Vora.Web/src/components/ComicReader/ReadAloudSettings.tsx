@@ -4,6 +4,7 @@ import { SPEEDS, type ComicReaderSettings } from './comicReaderSettings';
 import { hasDeviceVoice, useDeviceVoices } from '../Voices/deviceVoice';
 import { DEVICE_VOICE, VORA_VOICE } from '../Voices/useSpeaker';
 import type { VoraVoices } from '../Voices/useVoraVoices';
+import { voiceLabel } from '../Voices/voiceLabel';
 import { Choices, Toggle } from './ReaderOptions';
 
 interface ReadAloudSettingsProps {
@@ -13,8 +14,6 @@ interface ReadAloudSettingsProps {
 }
 
 const SPEED_CHOICES = SPEEDS.map(speed => ({ value: String(speed), label: `${speed}×` }));
-
-const ACCENTS: Record<string, string> = { 'en-US': 'American', 'en-GB': 'British' };
 
 interface VoicePickerProps {
     label: string;
@@ -26,7 +25,7 @@ interface VoicePickerProps {
 
 function VoicePicker({ label, deviceVoices, voraVoices, value, onPick }: VoicePickerProps) {
     const id = useId();
-    const fromVora = voraVoices?.list.voices.map(voice => ({ value: VORA_VOICE + voice.id, label: `${voice.name} (${ACCENTS[voice.language] ?? voice.language})` })) ?? [];
+    const fromVora = voraVoices?.list.voices.map(voice => ({ value: VORA_VOICE + voice.id, label: voiceLabel(voice) })) ?? [];
     const fromDevice = [
         ...fromVora.length > 0 && hasDeviceVoice() ? [{ value: DEVICE_VOICE, label: "The device's usual voice" }] : [],
         ...deviceVoices.map(voice => ({ value: voice.voiceURI, label: voice.name })),
