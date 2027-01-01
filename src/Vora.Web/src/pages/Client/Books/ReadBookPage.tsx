@@ -11,6 +11,7 @@ import { useAloudSettings } from '../../../components/Reader/aloudSettings';
 import PageBookReader from '../../../components/Reader/PageBookReader';
 import { pageFor } from '../../../components/Reader/pagePlaces';
 import { useOwnNarration } from '../../../components/Reader/useOwnNarration';
+import { useBookRecap } from '../../../components/Reader/useBookRecap';
 import { useReaderNotes } from '../../../components/Reader/useReaderNotes';
 import { useReadingPlace } from '../../../components/Reader/useReadingPlace';
 import { spokenLanguage, useVoiceNarration } from '../../../components/Reader/useVoiceNarration';
@@ -143,6 +144,7 @@ function OpenReader({ open, serverId, onClose, onFailed, next }: OpenReaderProps
     const readingAlong = useReadingAlong();
     const renewals = useRef(0);
     const notes = useReaderNotes(book.id, book.title, serverId);
+    const recap = useBookRecap(book.id, serverId);
     const { dictionary } = useFeatureFlags();
     const lookUp = useCallback((word: string, language?: string) => dictionaryService.lookUp(word, language, serverId), [serverId]);
 
@@ -185,6 +187,7 @@ function OpenReader({ open, serverId, onClose, onFailed, next }: OpenReaderProps
             canSearch
             ending={next ? undefined : <FinishedEbook bookId={book.id} title={book.title} serverId={serverId} />}
             notes={notes}
+            recap={recap}
             readAlong={recorded ?? aloud}
             aloudOptions={!recorded && aloud ? <AloudOptions settings={aloudSettings} onChange={changeAloudSettings} voraVoices={voraVoices} language={language} /> : undefined}
             onNarration={setOwnNarration}

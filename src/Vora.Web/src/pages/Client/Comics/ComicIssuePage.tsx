@@ -95,7 +95,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
                 ratings={<ViewerRatings myRating={issue.myRating} serverAdminRating={issue.serverAdminRating} isAdmin={isAdmin} />}
                 actions={
                     <>
-                        <Button type="button" variant="primary" size="lg" onClick={() => actions.read(issue.id, versionId)}>
+                        <Button type="button" variant="primary" size="lg" className="max-md:basis-full" onClick={() => actions.read(issue.id, versionId)}>
                             {renderNavIcon('EBook', 'h-[1.125rem] w-[1.125rem]')}
                             {readLabel(issue)}
                         </Button>

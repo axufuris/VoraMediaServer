@@ -15,7 +15,19 @@ import IconButton from '../Client/Primitives/IconButton';
 
 const NO_LIVE_TV: TaggedLiveTvSearchResult[] = [];
 
-export default function SearchBar() {
+const searchHint = (libraryTypes: string[], liveTv: boolean): string => {
+    const kinds = [
+        'movies',
+        'shows',
+        (libraryTypes.includes('EBook') || libraryTypes.includes('Audiobook')) && 'books',
+        libraryTypes.includes('Comic') && 'comics',
+        'actors',
+        liveTv && 'channels',
+    ];
+    return `Search ${kinds.filter(Boolean).join(', ')}...`;
+};
+
+export default function SearchBar({ libraryTypes = [] }: { libraryTypes?: string[] }) {
     const { serverId } = useParams<{ serverId?: string }>();
     const navigate = useNavigate();
     const { discover, liveTv: liveTvOn } = useFeatureFlags();
@@ -149,7 +161,7 @@ export default function SearchBar() {
                     style={{
                         color: 'var(--vora-text-primary)',
                     }}
-                    placeholder={liveTvOn ? 'Search movies, shows, actors, channels...' : 'Search movies, shows, actors...'}
+                    placeholder={searchHint(libraryTypes, liveTvOn)}
                     value={query}
                     onChange={(e) => changeQuery(e.target.value)}
                     onFocus={(e) => {

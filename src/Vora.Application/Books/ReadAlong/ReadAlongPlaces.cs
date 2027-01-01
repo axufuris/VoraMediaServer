@@ -10,12 +10,21 @@ internal sealed record FoundSecond(double Seconds, bool IsExact);
 
 internal sealed record FoundPlace(string Locator, double Progress);
 
+internal sealed record SentencePlace(int Page, int Sentence);
+
 internal static class ReadAlongPlaces
 {
     private const int LongestSearch = 60;
     private const int LongestQuote = 200;
 
     private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    public static SentencePlace? SentenceAt(string locator, IReadOnlyList<BookPageSentences> pages)
+    {
+        if (Read(locator) is not { } place) return null;
+        var at = pages.ToList().FindIndex(page => page.Href == place.Href);
+        return at < 0 ? null : new SentencePlace(at, SentenceIn(pages[at], place).Index);
+    }
 
     public static FoundSecond? SecondOf(string locator, IReadOnlyList<BookPageSentences> pages, ReadAlongMap map)
     {
