@@ -69,6 +69,8 @@ export interface ReadingState {
     isFinished: boolean;
     timesFinished: number;
     playbackSpeed?: number | null;
+    locator?: string | null;
+    deviceName?: string | null;
     startedAt?: string | null;
     finishedAt?: string | null;
     lastListenedAt?: string | null;
@@ -82,6 +84,8 @@ export interface BookDetails extends BookListItem {
     asin?: string | null;
     ageRating?: string | null;
     isAbridged: boolean;
+    isProtected?: boolean;
+    fileFormats?: string[];
     people: BookPerson[];
     chapters: BookChapter[];
     otherEditions: BookEdition[];
@@ -116,6 +120,7 @@ export interface BookStream {
 export interface ReadingHistoryEntry {
     id: string;
     bookId: string;
+    format?: BookFormat;
     title: string;
     authors?: string | null;
     coverUrl?: string | null;
@@ -146,6 +151,36 @@ export interface ContinueListeningBook {
     lastListenedAt: string;
 }
 
+export interface ContinueReadingBook {
+    id: string;
+    title: string;
+    coverUrl?: string | null;
+    authors?: string | null;
+    seriesName?: string | null;
+    seriesPosition?: number | null;
+    progress: number;
+    lastReadAt: string;
+}
+
+export interface EbookAddress {
+    baseUrl: string;
+    expiresAt: string;
+}
+
+export interface ReadingPlace {
+    locator: string;
+    progress: number;
+    secondsAgo?: number;
+}
+
+export interface UnreadableFile {
+    id: string;
+    filePath: string;
+    reason: string;
+    sizeBytes: number;
+    foundAt: string;
+}
+
 export interface BookQuery {
     libraryId?: string;
     format?: BookFormat;
@@ -160,6 +195,7 @@ export interface BookQuery {
 }
 
 const PAGE_SIZE = 500;
+const FIRST_OPENING_MS = 90_000;
 
 const addressOf = (url: string, serverId?: string): string => {
     const server = serverId ? serverVault.getServer(serverId) : serverVault.getActiveServer();
@@ -205,6 +241,23 @@ export const bookService = {
     saveProgressWhileLeaving: (bookId: string, positionSeconds: number, playbackSpeed: number, serverId?: string): void =>
         sendWhileLeaving('POST', `/books/${bookId}/progress`, { positionSeconds, playbackSpeed }, serverId),
 
+    getEbookAddress: async (bookId: string, serverId?: string): Promise<EbookAddress> => {
+        const { data } = await apiClient.get<EbookAddress>(`/books/${bookId}/read-url`, { serverId, timeout: FIRST_OPENING_MS });
+        return { ...data, baseUrl: addressOf(data.baseUrl, serverId) };
+    },
+
+    getState: async (bookId: string, serverId?: string): Promise<ReadingState> =>
+        (await apiClient.get<ReadingState>(`/books/${bookId}/state`, { serverId })).data,
+
+    savePlace: async (bookId: string, place: ReadingPlace, serverId?: string): Promise<ReadingState> =>
+        (await apiClient.post<ReadingState>(`/books/${bookId}/progress`, place, { serverId })).data,
+
+    savePlaceWhileLeaving: (bookId: string, place: ReadingPlace, serverId?: string): void =>
+        sendWhileLeaving('POST', `/books/${bookId}/progress`, place, serverId),
+
+    getUnreadableFiles: async (libraryId: string, serverId?: string): Promise<UnreadableFile[]> =>
+        (await apiClient.get<UnreadableFile[]>('/books/unreadable-files', { params: { libraryId }, serverId })).data,
+
     markFinished: mark('finished'),
     markUnfinished: mark('unfinished'),
     startOver: mark('start-over'),
@@ -225,8 +278,8 @@ export const bookService = {
         await apiClient.delete(`/books/${bookId}/bookmarks/${bookmarkId}`, { serverId });
     },
 
-    getHistory: async (skip: number, take: number, serverId?: string): Promise<ReadingHistoryPage> =>
-        (await apiClient.get<ReadingHistoryPage>('/books/history', { params: { skip, take }, serverId })).data,
+    getHistory: async (format: BookFormat, skip: number, take: number, serverId?: string): Promise<ReadingHistoryPage> =>
+        (await apiClient.get<ReadingHistoryPage>('/books/history', { params: { format, skip, take }, serverId })).data,
 
     removeHistory: async (ids: string[], serverId?: string): Promise<RemovedHistoryVM> => {
         const { data } = await apiClient.post<{ removed: number }>('/books/history/remove', { ids }, { serverId });

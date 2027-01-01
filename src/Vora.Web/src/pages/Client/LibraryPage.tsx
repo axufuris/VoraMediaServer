@@ -38,6 +38,7 @@ import {
 import Chip from '../../components/Client/Primitives/Chip';
 import MenuItem from '../../components/Client/Primitives/MenuItem';
 import IconButton from '../../components/Client/Primitives/IconButton';
+import { libraryHoldsBooks } from '../../utils/libraryTypes';
 
 type LibraryTabKey = 'library' | 'collections' | 'recommendations';
 
@@ -381,7 +382,7 @@ export default function LibraryPage() {
     }, [id, serverId, key]);
 
     if (opened?.key !== key) return <LibrarySkeleton />;
-    if (opened.library?.type === 'Audiobook') return <BookLibraryPage key={key} library={opened.library} serverId={serverId} />;
+    if (opened.library && libraryHoldsBooks(opened.library.type)) return <BookLibraryPage key={key} library={opened.library} serverId={serverId} />;
     return <TitleLibraryPage />;
 }
 

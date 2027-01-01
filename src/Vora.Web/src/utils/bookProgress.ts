@@ -1,4 +1,4 @@
-import type { BookChapter, BookListItem } from '../api/Books/bookService';
+import type { BookChapter, BookFormat, BookListItem } from '../api/Books/bookService';
 import type { PosterCaptionItem } from './posterCaption';
 
 export const AGE_RATINGS = ['All Ages', 'Kids 7+', 'Kids 10+', 'Teen 13+', 'Mature 17+', 'Adult 18+'] as const;
@@ -18,13 +18,21 @@ export const speedLabel = (speed: number): string => `${Number(speed.toFixed(2))
 export const bookCaption = (book: Pick<BookListItem, 'title' | 'authors'>): PosterCaptionItem =>
     ({ type: 'Audiobook', title: book.title, authorName: book.authors });
 
-export const hasStarted = (book: Pick<BookListItem, 'positionSeconds' | 'isFinished'>): boolean => !book.isFinished && book.positionSeconds > 0;
+type Progress = Pick<BookListItem, 'positionSeconds' | 'isFinished'> & { progress?: number; format?: BookFormat };
 
-export const bookProgressPercent = (book: Pick<BookListItem, 'progress' | 'positionSeconds' | 'isFinished'>): number | undefined =>
-    hasStarted(book) ? Math.max(1, book.progress * 100) : undefined;
+export const isEbook = (book: { format?: BookFormat }): boolean => book.format === 'EBook';
 
-export const listenLabel = (book: Pick<BookListItem, 'positionSeconds' | 'isFinished'>): string =>
-    book.isFinished ? 'Listen again' : hasStarted(book) ? 'Continue' : 'Listen';
+export const coverShape = (format: BookFormat | undefined): 'poster' | 'square' => (format === 'EBook' ? 'poster' : 'square');
+
+export const hasStarted = (book: Progress): boolean => !book.isFinished && (book.positionSeconds > 0 || (book.progress ?? 0) > 0);
+
+export const bookProgressPercent = (book: Progress): number | undefined =>
+    hasStarted(book) ? Math.max(1, (book.progress ?? 0) * 100) : undefined;
+
+export function startLabel(book: Progress): string {
+    if (isEbook(book)) return book.isFinished ? 'Read again' : hasStarted(book) ? 'Continue reading' : 'Read';
+    return book.isFinished ? 'Listen again' : hasStarted(book) ? 'Continue' : 'Listen';
+}
 
 export function formatLength(seconds: number): string {
     const minutes = Math.max(0, Math.round(seconds / 60));

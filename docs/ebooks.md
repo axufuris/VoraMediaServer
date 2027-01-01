@@ -54,6 +54,13 @@ Apps that can open ebooks send `X-Vora-Capabilities: ebooks`. Without it the lib
 
 `AnnotationManager`, under `/api/books/{id}/annotations`. A highlight needs its text (4,000 characters at most) and is yellow unless a colour is picked: yellow, green, blue, pink or purple. Colours are names, and each app draws them from its theme. A profile only ever reaches its own.
 
+## In the web app
+
+- The library, book and history pages are the audiobook ones, told apart by the book's `format`: 2:3 covers (`coverShape`), no lengths or narrators, and the reading words of `startLabel`. An admin sees the files that couldn't be read above the books (`UnreadableFiles`).
+- `ReadBookPage` is `/read/:id`, also under `/server/:serverId`. It asks for the book and a fresh address each time, opens [`BookReader`](clients/book-reader.md) at the saved place (a finished book at its start), and asks for a new address when a page fails, at most twice in a row. The address is never stored.
+- `useReadingPlace` saves the place. A save that fails is tried again every 15 seconds with `secondsAgo`, so a later place from another device wins. When the page comes back to the front it reads the state before saving, and asks whether to go to a place another device has reached in another chapter.
+- A Continue Reading tile (`ContinueReadingTile`) opens the reader straight away.
+
 ## Tests
 
 `PostgresEbookTests` scans real files into a real database and saves places. `EbookPathNamesTests` holds the file names people use: add a line there when one is read wrongly.
