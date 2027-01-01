@@ -116,7 +116,7 @@ export default function BookRequestsPage() {
                                 serverId={serverId}
                                 onClose={() => setSelected(null)}
                                 onRequested={result => handleRequested(selected, result)}
-                                onOpenInLibrary={id => navigate(serverId ? `/server/${serverId}/book/${id}` : `/book/${id}`)}
+                                onOpenInLibrary={id => navigate(`${serverId ? `/server/${serverId}` : ''}/${activeType === 'Comic' ? 'comic-series' : 'book'}/${id}`)}
                             />
                         )}
                     </>

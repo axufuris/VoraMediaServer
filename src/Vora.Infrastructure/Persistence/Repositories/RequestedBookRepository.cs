@@ -33,6 +33,20 @@ public sealed class RequestedBookRepository(VoraDbContext context) : IRequestedB
             .ToListAsync(cancellationToken);
     }
 
+    public Task<Guid?> FindComicSeriesAsync(RequestedComic comic, CancellationToken cancellationToken = default)
+    {
+        var (id, key, year) = (comic.ComicVineId, comic.SeriesKey, comic.Year);
+        return context.ComicRuns.AsNoTracking()
+            .Where(run => run.Issues.Any(issue => issue.MissingSince == null))
+            .Where(run => run.ComicVineId == id
+                || run.ComicVineId == null && year != null && key != string.Empty && run.ComicSeries.SeriesKey == key
+                    && (run.StartYear ?? (run.VolumeNumber == null || run.VolumeNumber == 1 ? run.ComicSeries.StartYear : null)) == year)
+            .OrderBy(run => run.ComicVineId == id ? 0 : 1)
+            .ThenBy(run => run.Id)
+            .Select(run => (Guid?)run.ComicSeriesId)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     private static string? LongestWord(string title) => title
         .ToLowerInvariant()
         .Split(title.Where(character => !char.IsAsciiLetterOrDigit(character)).Distinct().ToArray(), StringSplitOptions.RemoveEmptyEntries)

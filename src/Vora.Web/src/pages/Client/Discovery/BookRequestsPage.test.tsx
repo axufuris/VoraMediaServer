@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({ getTypes: vi.fn(), search: vi.fn(), request: v
 
 vi.mock('../../../api/Discovery/readingRequestService', () => ({ readingRequestService: mocks }));
 
-const type = (name: 'EBook' | 'Audiobook', change: Partial<ReadingRequestType> = {}): ReadingRequestType => ({ type: name, letsPersonChoose: false, startsOnBoth: false, ...change });
+const type = (name: 'EBook' | 'Audiobook' | 'Comic', change: Partial<ReadingRequestType> = {}): ReadingRequestType => ({ type: name, letsPersonChoose: false, startsOnBoth: false, ...change });
 const title = (change: Partial<RequestableTitle> = {}): RequestableTitle => ({ externalId: 'hc:1', title: 'The Paper Lighthouse', author: 'Ada Example', year: 2026, hasBothFormats: true, ...change });
 
 const renderAt = (path: string) => render(
@@ -17,6 +17,7 @@ const renderAt = (path: string) => render(
             <Route path="/discovery/books" element={<BookRequestsPage />} />
             <Route path="/server/:serverId/discovery/books" element={<BookRequestsPage />} />
             <Route path="/server/:serverId/book/:id" element={<p>The book page</p>} />
+            <Route path="/comic-series/:id" element={<p>The series page</p>} />
         </Routes>
     </MemoryRouter>
 );
@@ -56,14 +57,15 @@ describe('requesting a book', () => {
         await waitFor(() => expect(mocks.request).toHaveBeenCalledWith('EBook', title(), true, undefined));
     });
 
-    it('says a comic is in the library, which has no page to open yet', async () => {
+    it('opens the series page of a comic that is already in the library', async () => {
         mocks.getTypes.mockResolvedValue([type('Comic')]);
         mocks.search.mockResolvedValue({ titles: [title({ mediaItemId: 'b1' })] });
         renderAt('/discovery/books?q=paper');
         await open();
 
-        expect(screen.getByText('In your library.')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Open in the library' })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Open in the library' }));
+
+        expect(await screen.findByText('The series page')).toBeInTheDocument();
     });
 
     it.each(['Audiobook', 'EBook'] as const)('opens a book of type %s that is already in the library', async format => {

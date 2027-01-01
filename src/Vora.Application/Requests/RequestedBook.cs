@@ -65,10 +65,26 @@ public sealed record RequestedBook(string Title, string? Author, string? Asin, s
         !string.IsNullOrEmpty(asked) && string.Equals(asked, shelved?.Split('/')[^1], StringComparison.OrdinalIgnoreCase);
 }
 
+public sealed record RequestedComic(string ComicVineId, string SeriesKey, int? Year)
+{
+    public static RequestedComic Of(string externalId, string title, int? year) => new(externalId, BookNames.TitleKey(title), year);
+}
+
 public interface IRequestedBookRepository
 {
     Task<List<BookOnShelf>> GetAsync(IReadOnlyCollection<Guid> bookIds, CancellationToken cancellationToken = default);
     Task<List<BookOnShelf>> FindCandidatesAsync(RequestedBook book, CancellationToken cancellationToken = default);
+    Task<Guid?> FindComicSeriesAsync(RequestedComic comic, CancellationToken cancellationToken = default);
+}
+
+public static class RequestedTitles
+{
+    public static async Task<Guid?> FindOnShelfAsync(this IRequestedBookRepository shelf, string type, string externalId, string title, ReadingRequestDetails details, CancellationToken cancellationToken = default)
+    {
+        if (!RequestTypes.IsBook(type)) return await shelf.FindComicSeriesAsync(RequestedComic.Of(externalId, title, details.Year), cancellationToken);
+        var wanted = RequestedBook.Of(externalId, title, type, details);
+        return wanted.FoundIn(await shelf.FindCandidatesAsync(wanted, cancellationToken))?.Id;
+    }
 }
 
 public interface IBookArrivals
