@@ -59,6 +59,7 @@ public class BackupCoverageTests : IClassFixture<VoraApiTestFactory>
         ["UserArtistRatings"] = "users.ratings",
         ["TrackLikes"] = "users.ratings",
         ["UserReadingStates"] = "users.reading",
+        ["ProfileFavorites"] = "users.reading",
         ["ReadingHistory"] = "users.reading",
         ["UserAnnotations"] = "users.reading",
         ["Playlists"] = "users.playlists",

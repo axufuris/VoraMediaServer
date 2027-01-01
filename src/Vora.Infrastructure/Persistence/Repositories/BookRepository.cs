@@ -20,6 +20,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
         if (query.Format is { } format) shelf = shelf.Where(b => b.Format == format);
         if (query.PersonId is { } personId) shelf = shelf.Where(b => b.Cast.Any(c => c.ActorId == personId));
         if (query.SeriesId is { } seriesId) shelf = shelf.Where(b => b.SeriesId == seriesId);
+        if (query.FavoritesOnly) shelf = shelf.Where(b => context.ProfileFavorites.Any(f => f.ProfileId == profileId && f.MediaItemId == b.Id));
 
         var books = OnePerWork(shelf);
         books = Matching(books, query.Search);
@@ -177,10 +178,10 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
         };
     }
 
-    public async Task<List<BookSeriesVM>> ListSeriesAsync(Guid? libraryId, BookFormat? format, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    public async Task<List<BookSeriesVM>> ListSeriesAsync(Guid? libraryId, BookFormat? format, MediaAccessFilter access, Guid? favoritesOf = null, CancellationToken cancellationToken = default)
     {
         var rows = await OnePerWork(OfFormat(InLibrary(Openable(access), libraryId), format))
-            .Where(b => b.SeriesId != null)
+            .Where(b => b.SeriesId != null && (favoritesOf == null || context.ProfileFavorites.Any(f => f.ProfileId == favoritesOf && f.BookSeriesId == b.SeriesId)))
             .Select(b => new { b.SeriesId, Name = b.Series == null ? string.Empty : b.Series.Name, b.SeriesPosition, b.Title, b.PosterUrl, b.Authors })
             .ToListAsync(cancellationToken);
 
@@ -202,13 +203,14 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
             .ToList();
     }
 
-    public async Task<List<BookPersonVM>> ListPeopleAsync(Guid? libraryId, BookPersonRole role, BookFormat? format, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    public async Task<List<BookPersonVM>> ListPeopleAsync(Guid? libraryId, BookPersonRole role, BookFormat? format, MediaAccessFilter access, Guid? favoritesOf = null, CancellationToken cancellationToken = default)
     {
         var wanted = role == BookPersonRole.Author ? MediaCastRole.Author : MediaCastRole.Narrator;
         var books = OnePerWork(OfFormat(InLibrary(Openable(access), libraryId), format), everyNarration: role == BookPersonRole.Narrator).Select(b => b.Id);
         var people = await context.MediaCastMembers
             .AsNoTracking()
             .Where(c => (c.Roles & wanted) != 0 && books.Contains(c.MediaItemId))
+            .Where(c => favoritesOf == null || context.ProfileFavorites.Any(f => f.ProfileId == favoritesOf && f.ActorId == c.ActorId))
             .GroupBy(c => new { c.ActorId, c.Actor.Name, c.Actor.ProfileImageUrl })
             .Select(g => new BookPersonVM { Id = g.Key.ActorId, Name = g.Key.Name, ImageUrl = g.Key.ProfileImageUrl, Books = g.Count() })
             .ToListAsync(cancellationToken);

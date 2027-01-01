@@ -10,4 +10,5 @@ export const toReaderPages = (pages: ComicPage[]): ComicReaderPage[] => pages.ma
     isDoublePage: page.isDoublePage,
     isCredits: page.isCredits,
     panelsAddress: page.panelsUrl ?? undefined,
+    textAddress: page.textUrl ?? undefined,
 }));

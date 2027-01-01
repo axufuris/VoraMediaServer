@@ -16,6 +16,8 @@
 | `OpenNarrationAudio(path)` | One of those files, to build the stream from. |
 | `Narration(lengths)` | `narration.json`. Give it the measured length in seconds of every file in `NarrationAudio`. `null` means the book has none. |
 
+When several chapters share one file, their contents entries in `manifest.json` carry `properties.progression`: how far into the file each one starts, 0 to 1 (`ContentsPlaces`). The reader uses it to name the chapter the page is in.
+
 Failures are a `BookFileException`: a protected book is `Protected`, a PDF or comic is `Unsupported`.
 
 The narration's `begin` and `end` are on one timeline made of the `NarrationAudio` files one after another. The stream must join them in the same order, or the highlighting drifts.

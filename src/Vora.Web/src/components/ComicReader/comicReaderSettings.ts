@@ -8,12 +8,17 @@ export interface ComicReaderSettings {
     fit: PageFit;
     wholePageFirst: boolean;
     tipsSeen: boolean;
+    speed: number;
+    readSounds: boolean;
+    narratorVoice: string;
+    dialogueVoice: string;
 }
 
 export const SETTINGS_KEY = 'comic_reader_settings';
 export const VIEWS: ComicView[] = ['single', 'spreads', 'webtoon'];
 const FITS: PageFit[] = ['page', 'width', 'height', 'original'];
-const DEFAULTS: ComicReaderSettings = { view: 'single', fit: 'page', wholePageFirst: true, tipsSeen: false };
+export const SPEEDS = [0.75, 1, 1.25, 1.5];
+const DEFAULTS: ComicReaderSettings = { view: 'single', fit: 'page', wholePageFirst: true, tipsSeen: false, speed: 1, readSounds: false, narratorVoice: '', dialogueVoice: '' };
 
 export function readSettings(): ComicReaderSettings {
     try {
@@ -23,6 +28,10 @@ export function readSettings(): ComicReaderSettings {
             fit: FITS.find(fit => fit === saved?.fit) ?? DEFAULTS.fit,
             wholePageFirst: saved?.wholePageFirst !== false,
             tipsSeen: saved?.tipsSeen === true,
+            speed: SPEEDS.find(speed => speed === saved?.speed) ?? DEFAULTS.speed,
+            readSounds: saved?.readSounds === true,
+            narratorVoice: typeof saved?.narratorVoice === 'string' ? saved.narratorVoice : '',
+            dialogueVoice: typeof saved?.dialogueVoice === 'string' ? saved.dialogueVoice : '',
         };
     } catch {
         return DEFAULTS;

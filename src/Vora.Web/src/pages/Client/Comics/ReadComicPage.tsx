@@ -128,6 +128,7 @@ function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenRea
     };
 
     const findPanels = useCallback((address: string, rightToLeft: boolean) => comicService.getPanels(address, rightToLeft, serverId), [serverId]);
+    const findText = useCallback((address: string, rightToLeft: boolean) => comicService.getText(address, rightToLeft, serverId), [serverId]);
 
     const isStrip = isStripComic(readerPages);
     const { next } = issue;
@@ -142,6 +143,7 @@ function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenRea
             onClose={onClose}
             onPageFailed={renewAddresses}
             findPanels={findPanels}
+            findText={findText}
             startsGuided={isGuided(issue.seriesId)}
             onGuidedChange={guided => rememberGuided(issue.seriesId, guided)}
             ownView={isStrip ? stripView(issue.seriesId) : undefined}

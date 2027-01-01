@@ -3,6 +3,7 @@ import type { Arrival, ReaderLook, ReaderMark, ReaderSelection, ReaderTap, Readi
 export interface ReaderEngineEvents {
     moved(locator: ReadingLocator, atEnd: boolean): void;
     tapped(tap: ReaderTap): void;
+    swiped(side: 'left' | 'right'): void;
     selected(selection: ReaderSelection | undefined): void;
     chapterFailed(place: ReadingLocator): void;
     linkOpened(address: string): void;
@@ -21,6 +22,7 @@ export interface ReaderEngine {
     place(): ReadingLocator | undefined;
     chapter(href: string): Promise<Document | undefined>;
     shows(href: string, fragment: string): boolean;
+    hasReached(fragment: string): boolean | undefined;
     close(): Promise<void>;
 }
 

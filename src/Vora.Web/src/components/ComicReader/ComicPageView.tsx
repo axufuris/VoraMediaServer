@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 import ComicPageImage from './ComicPageImage';
 import { sizeOf, type ComicReaderPage, type PageSize, type PageSizes } from './comicPages';
 import { fitPages, fitsInside, scrollForShare, shareAt, TAP_ZOOM, type PageFit } from './pageFit';
+import SpokenMark from './SpokenMark';
+import type { PlacedText } from './useReadAloud';
 import { usePageGestures, type TurnSide, type ViewPoint } from './usePageGestures';
 
 interface ComicPageViewProps {
@@ -18,6 +20,7 @@ interface ComicPageViewProps {
     onTap: () => void;
     onMeasured: (page: number, size: PageSize) => void;
     onFailed?: (page: number) => void;
+    spoken?: PlacedText | null;
 }
 
 interface Anchor {
@@ -32,7 +35,7 @@ interface Shown {
     view: PageSize;
 }
 
-export default function ComicPageView({ viewRef, view, pages, spread, measured, fit, rightToLeft, zoom, onZoom, onTurn, onTap, onMeasured, onFailed }: ComicPageViewProps) {
+export default function ComicPageView({ viewRef, view, pages, spread, measured, fit, rightToLeft, zoom, onZoom, onTurn, onTap, onMeasured, onFailed, spoken }: ComicPageViewProps) {
     const anchorRef = useRef<Anchor | null>(null);
     const pinchRef = useRef<Anchor | null>(null);
     const shownRef = useRef<Shown | null>(null);
@@ -109,7 +112,9 @@ export default function ComicPageView({ viewRef, view, pages, spread, measured, 
                         size={{ width: height * size.width / size.height, height }}
                         onMeasured={found => onMeasured(page, found)}
                         onFailed={onFailed}
-                    />
+                    >
+                        {spoken?.page === page && <SpokenMark place={spoken} />}
+                    </ComicPageImage>
                 );
             })}
         </div>

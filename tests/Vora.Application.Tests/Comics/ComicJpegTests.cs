@@ -64,7 +64,7 @@ public sealed class ComicJpegTests : IDisposable
         using var page = (await Reader().GetPageAsync(Comic(TestAvifs.Mark), 0, cancellationToken: Token))!;
 
         page.MediaType.Should().Be("image/avif");
-        await _avif.DidNotReceiveWithAnyArgs().ToPngAsync(default!, default, default);
+        await _avif.DidNotReceiveWithAnyArgs().ToPngAsync(default!, default, Token);
     }
 
     [Fact]

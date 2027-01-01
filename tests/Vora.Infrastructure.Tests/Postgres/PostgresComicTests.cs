@@ -298,7 +298,7 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         var arcs = await UseAsync((comics, _) => comics.ListTopicsAsync(ComicTopicKind.StoryArc, _libraryId, _everything, Token));
         var arc = arcs.Should().ContainSingle().Subject;
         (await UseAsync((comics, _) => comics.ListIssuesAsync(new ComicIssueQuery { TopicId = arc.Id }, _profileId, _everything, Token))).Total.Should().Be(1);
-        (await UseAsync((comics, _) => comics.ListPeopleAsync(_libraryId, _everything, Token))).Should().HaveCount(2);
+        (await UseAsync((comics, _) => comics.ListPeopleAsync(_libraryId, _everything, cancellationToken: Token))).Should().HaveCount(2);
         (await UseAsync((comics, _) => comics.ListPublishersAsync(_libraryId, _everything, Token))).Should().ContainSingle().Which.Series.Should().Be(1);
     }
 

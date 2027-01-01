@@ -24,6 +24,10 @@ The English Wiktionary explains words of many languages, in English. `Wiktionary
 - **Wikimedia allows a client without contact details 10 requests a minute**, and 200 with them in the `User-Agent` ([limits](https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits)). Cached words cost nothing. While Wiktionary says to wait, a look-up answers 503 straight away instead of holding the reader. A form whose root couldn't be fetched is answered without it and not kept.
 - An empty definition is a heading for the ones under it, and a heading with text repeats them on the next lines. Only its first line is used.
 
+## In the web reader
+
+`ReaderSelectionBar` has **Look up** when the flag is on and the selection is short enough (`canLookUp`). `ReaderDictionaryPanel` shows three definitions of each meaning at first, and takes the focus so Escape closes it instead of reaching the book's frame.
+
 ## Adding another
 
 Implement `IDictionaryProvider`. Providers are asked in turn until one has the word. Answer `NotFound` only when the source said so, and `Unavailable` when it couldn't be asked: a missing word is kept for a day.

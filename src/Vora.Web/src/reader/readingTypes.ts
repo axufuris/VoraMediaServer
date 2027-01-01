@@ -22,7 +22,7 @@ export interface ReadingLink {
     href: string;
     type?: string;
     title?: string;
-    properties?: { page?: 'left' | 'right' | 'center' };
+    properties?: { page?: 'left' | 'right' | 'center'; progression?: number };
     children?: ReadingLink[];
 }
 

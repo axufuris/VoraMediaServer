@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../../api/Books/bookService', () => ({
     bookService: { getBook: mocks.getBook, getEbookAddress: mocks.getEbookAddress, savePlace: mocks.savePlace, savePlaceWhileLeaving: mocks.savePlaceWhileLeaving, getState: mocks.getState },
 }));
+vi.mock('../../../api/Books/annotationService', () => ({ annotationService: { list: vi.fn(async () => []) } }));
 vi.mock('../../../dialogs', () => ({ useDialog: () => ({ confirm: mocks.confirm, alert: vi.fn() }) }));
 vi.mock('../../../components/Reader/BookReader', () => ({
     default: (props: ReaderProps) => {
@@ -105,7 +106,7 @@ describe('ReadBookPage', () => {
         act(() => setHidden(true));
         await act(async () => setHidden(false));
 
-        expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'You were at 70% on Living room.' }));
+        await waitFor(() => expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'You were at 70% on Living room.' })));
         expect(await screen.findByText(/Reading from .*c7/)).toBeInTheDocument();
         expect(mocks.savePlace).not.toHaveBeenCalled();
     });

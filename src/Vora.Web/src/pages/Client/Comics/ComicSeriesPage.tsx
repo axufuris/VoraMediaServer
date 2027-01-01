@@ -18,6 +18,7 @@ import MissingIssues from '../../../components/Comics/MissingIssues';
 import { publisherPath } from '../../../components/Comics/comicPaths';
 import { useComicActions } from '../../../components/Comics/useComicActions';
 import { useComicChanges } from '../../../components/Comics/useComicChanges';
+import HeroFavorite from '../../../components/Favorites/HeroFavorite';
 import { useDialog } from '../../../dialogs';
 import { renderNavIcon } from '../../../layouts/parts/navIcons';
 import { errorDetail, isMissingOrForbidden } from '../../../utils/apiError';
@@ -115,6 +116,7 @@ function LoadedSeries({ series, collected, serverId, version, onChanged }: OpenS
                         <HeroIconButton label={wantedLabel('Comic', isWanted)} active={isWanted} onClick={() => { void toggleWanted(); }}>
                             <BookmarkIcon size={20} filled={isWanted} />
                         </HeroIconButton>
+                        <HeroFavorite kind="titles" id={series.id} serverId={serverId} />
                         <HeroMoreButton title={series.title} entries={[...actions.seriesMarks(series), ...adminEntries]} />
                     </>
                 }
