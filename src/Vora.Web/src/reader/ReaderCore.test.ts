@@ -251,6 +251,9 @@ describe('where the reader is', () => {
         tell().swiped('left');
         await core.next();
         await vi.waitFor(() => expect(bookEnd.mock.calls.flat()).toEqual(['end', 'start', 'end']));
+        tell().swipedPastEnd();
+        expect(bookEnd.mock.calls.flat()).toEqual(['end', 'start', 'end', 'end']);
+        expect(engine.next).toHaveBeenCalledTimes(3);
     });
 
     it('finishes a book that opened on its last page when it is turned past, once', async () => {

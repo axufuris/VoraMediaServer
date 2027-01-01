@@ -14,7 +14,7 @@ namespace Vora.Infrastructure.Tests.Postgres;
 
 public sealed class PostgresReadingSearchTests(PostgresDatabase database) : IClassFixture<PostgresDatabase>
 {
-    private readonly string _tag = string.Concat(Guid.NewGuid().ToString("N")[..8].Select(c => char.IsDigit(c) ? (char)(c - '0' + 'g') : c));
+    private readonly string _tag = string.Concat(Guid.NewGuid().ToString("N")[..8].Select(c => "bcdfghjklmpqrvwx"[Convert.ToInt32(c.ToString(), 16)]));
     private readonly Guid _ebooks = Guid.NewGuid();
     private readonly Guid _audiobooks = Guid.NewGuid();
     private readonly Guid _comics = Guid.NewGuid();

@@ -5,6 +5,7 @@ export interface ReaderEngineEvents {
     tapped(tap: ReaderTap): void;
     dragged(): void;
     swiped(side: 'left' | 'right'): void;
+    swipedPastEnd(): void;
     selected(selection: ReaderSelection | undefined): void;
     chapterFailed(place: ReadingLocator): void;
     linkOpened(address: string): void;

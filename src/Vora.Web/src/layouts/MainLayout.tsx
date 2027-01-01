@@ -414,6 +414,7 @@ export default function MainLayout() {
                     homePath={homePath}
                     isProfileMenuOpen={isProfileMenuOpen}
                     isServerAdmin={isServerAdmin}
+                    libraryTypes={sidebarItems.items.flatMap(item => item.mediaType ?? [])}
                     isPhoneNavOpen={isPhoneNavOpen}
                     onOpenPhoneNav={() => setIsPhoneNavOpen(true)}
                     onToggleMenu={() => setIsProfileMenuOpen(!isProfileMenuOpen)}

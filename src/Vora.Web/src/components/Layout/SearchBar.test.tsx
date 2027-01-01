@@ -76,6 +76,13 @@ describe('SearchBar', () => {
         vi.spyOn(console, 'error').mockImplementation(() => undefined);
     });
 
+    it('names books and comics only when there are libraries of them', () => {
+        const { rerender } = renderBar();
+        expect(screen.getByPlaceholderText('Search movies, shows, actors...')).toBeInTheDocument();
+        rerender(<MemoryRouter><SearchBar libraryTypes={['Movie', 'Audiobook', 'Comic']} /></MemoryRouter>);
+        expect(screen.getByPlaceholderText('Search movies, shows, books, comics, actors...')).toBeInTheDocument();
+    });
+
     it('lists what the library has, then what Discover has beyond it', async () => {
         mocks.searchAllServers.mockResolvedValue(library('Blade Runner 2099'));
         mocks.discoverySearch.mockResolvedValue([discoveryHit('1', 'Blade Runner 2099'), discoveryHit('78', 'Blade Runner')]);

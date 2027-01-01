@@ -94,7 +94,7 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
     let look = firstLook;
     let navigator: EpubNavigator | undefined;
     let place: ReadingLocator | undefined;
-    let pressed: { x: number; y: number; target: Element | undefined; dismissing: boolean; at: number; held: boolean; fromX: number; fromY: number; dragged: boolean } | undefined;
+    let pressed: { x: number; y: number; target: Element | undefined; dismissing: boolean; at: number; held: boolean; fromX: number; fromY: number; dragged: boolean; onLastPage: boolean } | undefined;
     let selecting = 0;
     let mouseDown = false;
     let toldSelection = '';
@@ -168,11 +168,14 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
         if (spot === relaidSpot && place) return;
         relaidSpot = '';
         place = { ...at, text: view && !fixed ? firstShownQuote(view.document, view.innerWidth, view.innerHeight, rightToLeft) : undefined };
+        events.moved(place, showsLastPage());
+    };
+
+    const showsLastPage = (): boolean => {
         const last = book.manifest.readingOrder[book.manifest.readingOrder.length - 1];
-        const shownLast = fixed
-            ? navigator?.viewport.readingOrder.includes(last.href) === true
-            : at.href === last.href && !!view && shownPart(view).end >= 1;
-        events.moved(place, shownLast);
+        if (fixed) return navigator?.viewport.readingOrder.includes(last.href) === true;
+        const view = viewOf(shownFrame());
+        return current()?.href === last.href && !!view && shownPart(view).end >= 1;
     };
 
     const hrefOf = (view: FrameWindow): string | undefined => fixed
@@ -235,6 +238,9 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
     const settle = (): void => {
         window.clearTimeout(settling);
         settling = window.setTimeout(() => {
+            // A page pulled past the end of its chapter says it is at the chapter's start until it is back.
+            const view = viewOf(shownFrame());
+            if (!closed && !fixed && view && scrollerOf(view).getAttribute('style')?.includes('transform')) return settle();
             if (!closed && !arranging) notePlace();
             tellSelection();
         }, SETTLE_MS);
@@ -281,6 +287,9 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
             mouseDown = false;
             if (pressed && event.pointerType !== 'mouse') pressed.held = Date.now() - pressed.at >= LONG_PRESS_MS;
             noteSelection();
+            if (event.type !== 'pointerup' || event.pointerType === 'mouse' || !pressed?.dragged || !pressed.onLastPage) return;
+            const across = event.clientX - pressed.fromX;
+            if ((rightToLeft ? across : -across) > Math.abs(event.clientY - pressed.fromY)) events.swipedPastEnd();
         };
         view.addEventListener('pointerup', released, true);
         view.addEventListener('pointercancel', event => {
@@ -302,6 +311,7 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
                 fromX: event.clientX,
                 fromY: event.clientY,
                 dragged: false,
+                onLastPage: look.layout === 'pages' && !fixed && showsLastPage(),
             };
         }, true);
     };
