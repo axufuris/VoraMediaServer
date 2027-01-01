@@ -20,6 +20,7 @@ public class Book : MediaItem
     public int? PageCount { get; set; }
     public double? LengthSeconds { get; set; }
     public bool IsAbridged { get; set; }
+    public bool IsProtected { get; set; }
 
     public string? FolderPath { get; set; }
 

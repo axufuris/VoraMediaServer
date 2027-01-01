@@ -8,5 +8,6 @@ public enum SmartListSource
     NewPodcastEpisodes = 3,
     RecentlyAddedMusic = 4,
     RecentRecordings = 5,
-    ContinueListening = 6
+    ContinueListening = 6,
+    ContinueReading = 7
 }

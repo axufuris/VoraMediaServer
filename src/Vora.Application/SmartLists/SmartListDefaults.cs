@@ -34,6 +34,8 @@ public static class SmartListDefaults
     [
         new("continue-listening", Guid.Parse("b6d59416-23e5-40eb-9fff-925561301eff"), "Continue Listening",
             SmartListSource.ContinueListening, SmartListSortBy.DateAddedDesc, 10, 0, "{}"),
+        new("continue-reading", Guid.Parse("4f0b2a57-9c1e-4d7a-8a35-6e2f1d90c7b4"), "Continue Reading",
+            SmartListSource.ContinueReading, SmartListSortBy.DateAddedDesc, 10, 0, "{}"),
         new("recently-released-movies-episodes", Guid.Parse("73c33c2c-1fe6-4885-875e-481a1dac5462"), "Recently Released Movies & Episodes",
             SmartListSource.Library, SmartListSortBy.ReleaseDateDesc, 20, 1, "{\"mediaTypes\":[\"Movie\",\"Episode\"]}"),
         new("recently-added-movies-shows", Guid.Parse("17ddede2-2de0-42b8-9b33-32708b4d29b8"), "Recently Added Movies & Shows",

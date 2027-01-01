@@ -12,10 +12,10 @@ public class AudiobookIdentityTests
         return new AudiobookUnit(Root, AudiobookFolders.BookFolder(Root, paths[0]), paths);
     }
 
-    private static AudiobookPathDetails Path_(string file, string? pattern = null) =>
+    private static BookPathDetails Path_(string file, string? pattern = null) =>
         AudiobookPathNames.Read(Unit(file), standsAlone: false, pattern);
 
-    private static AudiobookIdentity Resolve(AudiobookTags tags, params string[] files)
+    private static BookIdentity Resolve(AudiobookTags tags, params string[] files)
     {
         var unit = Unit(files);
         return AudiobookIdentities.Resolve(unit, AudiobookPathNames.Read(unit, standsAlone: false), tags);

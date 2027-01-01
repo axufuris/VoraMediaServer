@@ -39,6 +39,8 @@ public class BookDetailsVM : BookListItemVM
     public string? Asin { get; set; }
     public string? AgeRating { get; set; }
     public bool IsAbridged { get; set; }
+    public bool IsProtected { get; set; }
+    public List<string> FileFormats { get; set; } = [];
     public List<BookPersonVM> People { get; set; } = [];
     public List<BookChapterVM> Chapters { get; set; } = [];
     public List<BookEditionVM> OtherEditions { get; set; } = [];
@@ -88,6 +90,8 @@ public class BookSeriesVM
 public class ReadingStateVM
 {
     public Guid BookId { get; set; }
+    public string? Locator { get; set; }
+    public string? DeviceName { get; set; }
     public double PositionSeconds { get; set; }
     public double Progress { get; set; }
     public bool IsFinished { get; set; }
@@ -111,6 +115,7 @@ public class ReadingHistoryVM
 {
     public Guid Id { get; set; }
     public Guid BookId { get; set; }
+    public BookFormat Format { get; set; }
     public string Title { get; set; } = string.Empty;
     public string? Authors { get; set; }
     public string? CoverUrl { get; set; }
@@ -141,6 +146,44 @@ public class ContinueListeningBookVM
     public double SecondsLeft { get; set; }
     public double Progress { get; set; }
     public DateTime LastListenedAt { get; set; }
+}
+
+public class ContinueReadingBookVM
+{
+    public Guid Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? CoverUrl { get; set; }
+    public string? Authors { get; set; }
+    public string? SeriesName { get; set; }
+    public decimal? SeriesPosition { get; set; }
+    public double Progress { get; set; }
+    public DateTime LastReadAt { get; set; }
+}
+
+public class BookAnnotationVM
+{
+    public Guid Id { get; set; }
+    public AnnotationKind Kind { get; set; }
+    public string? Locator { get; set; }
+    public string? QuotedText { get; set; }
+    public string? Note { get; set; }
+    public string? Color { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
+
+public class EbookAddressVM
+{
+    public string BaseUrl { get; set; } = string.Empty;
+    public DateTime ExpiresAt { get; set; }
+}
+
+public class UnreadableBookFileVM
+{
+    public string FilePath { get; set; } = string.Empty;
+    public long SizeBytes { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public DateTime FoundAt { get; set; }
 }
 
 public class BookStreamVM

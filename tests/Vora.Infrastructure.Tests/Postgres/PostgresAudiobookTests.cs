@@ -72,11 +72,11 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
-    private async Task<AudiobookScanResult> ScanAsync(string? only = null)
+    private async Task<BookScanResult> ScanAsync(string? only = null)
     {
         await using var db = database.NewContext();
         var media = new MediaRepository(NullLogger<MediaRepository>.Instance, db);
-        var reader = new AudiobookReader(_files, _files, Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "artwork") }), NullLogger<AudiobookReader>.Instance);
+        var reader = new AudiobookReader(_files, _files, new BookCoverStore(Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "artwork") }), NullLogger<BookCoverStore>.Instance), NullLogger<AudiobookReader>.Instance);
         var manager = new AudiobookScanManager(
             new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), new SystemSettingsRepository(db), new BookScanRepository(db, media, new ReferenceWriteGate()),
             media, NoSeriesCanvases.Instance, reader, _notifier, _arrivals, NullLogger<AudiobookScanManager>.Instance);
@@ -189,7 +189,7 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
 
         foreach (var role in new[] { BookPersonRole.Author, BookPersonRole.Narrator })
         {
-            var people = await ReadAsync((books, _) => books.ListPeopleAsync(_libraryId, role, MediaAccessFilter.Everything));
+            var people = await ReadAsync((books, _) => books.ListPeopleAsync(_libraryId, role, null, MediaAccessFilter.Everything));
             people.Should().HaveCount(role == BookPersonRole.Author ? 1 : 2);
         }
     }
@@ -222,7 +222,7 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
         again?.IsFinished.Should().BeFalse();
         again?.TimesFinished.Should().Be(1);
 
-        var history = await ReadAsync((_, reading) => reading.GetHistoryAsync(_profileId, MediaAccessFilter.Everything, true, 0, 50));
+        var history = await ReadAsync((_, reading) => reading.GetHistoryAsync(_profileId, null, MediaAccessFilter.Everything, true, 0, 50));
         history.Items.Select(h => h.FinishedAt != null).Should().BeEquivalentTo([true, false]);
         var removed = await ReadAsync((_, reading) => reading.RemoveHistoryAsync(_profileId, [history.Items[0].Id]));
         removed.Removed.Should().Be(1);
@@ -265,7 +265,7 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
             var page = await ReadAsync((books, _) => books.ListAsync(new BookListQuery { LibraryId = _libraryId, Sort = sort, Descending = descending, Status = status, Search = "a", Take = 1 }, _profileId, MediaAccessFilter.Everything));
             page.Total.Should().Be(status is null or ReadingStatus.NotStarted ? 2 : 0);
         }
-        var series = await ReadAsync((books, _) => books.ListSeriesAsync(_libraryId, MediaAccessFilter.Everything));
+        var series = await ReadAsync((books, _) => books.ListSeriesAsync(_libraryId, null, MediaAccessFilter.Everything));
         series.Should().ContainSingle().Which.Books.Should().Be(2);
     }
 
@@ -306,6 +306,6 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
         var details = await ReadAsync((books, _) => books.GetDetailsAsync(back.Id, _profileId, MediaAccessFilter.Everything));
         details?.State.PositionSeconds.Should().Be(1200);
         (await ReadAsync((_, reading) => reading.GetBookmarksAsync(_profileId, back.Id, MediaAccessFilter.Everything))).Should().ContainSingle();
-        (await ReadAsync((_, reading) => reading.GetHistoryAsync(_profileId, MediaAccessFilter.Everything, true, 0, 10))).Total.Should().Be(1);
+        (await ReadAsync((_, reading) => reading.GetHistoryAsync(_profileId, null, MediaAccessFilter.Everything, true, 0, 10))).Total.Should().Be(1);
     }
 }

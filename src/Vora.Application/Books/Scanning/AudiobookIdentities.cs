@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Vora.Application.Books.Scanning;
 
-public sealed record AudiobookIdentity(
+public sealed record BookIdentity(
     string Title,
     string? Subtitle,
     IReadOnlyList<string> Authors,
@@ -19,7 +19,7 @@ public static partial class AudiobookIdentities
 {
     private static readonly string[] UnknownPeople = ["unknown", "unknownauthor", "unknownartist", "various", "variousauthors", "variousartists", "audiobook", "audible", "na"];
 
-    public static AudiobookIdentity Resolve(AudiobookUnit unit, AudiobookPathDetails path, AudiobookTags tags)
+    public static BookIdentity Resolve(AudiobookUnit unit, BookPathDetails path, AudiobookTags tags)
     {
         var fromPath = SplitTitle(path.Title ?? unit.Label);
         var tagTitle = unit.Files.Count > 1 ? tags.Album : Usable(tags.Title, path.Title) ?? tags.Album;
@@ -30,7 +30,7 @@ public static partial class AudiobookIdentities
         var authors = Authors(path, tags, narrators);
         var series = CleanSeries(tags.Series) ?? CleanSeries(path.Series) ?? CleanSeries(fromTags?.Series) ?? CleanSeries(fromPath.Series);
 
-        return new AudiobookIdentity(
+        return new BookIdentity(
             chosen,
             tags.Subtitle,
             authors,
@@ -53,7 +53,7 @@ public static partial class AudiobookIdentities
     private static string MoreReadable(string tags, string path) =>
         path.Any(char.IsUpper) && (tags == tags.ToLowerInvariant() || tags == tags.ToUpperInvariant()) ? path : tags;
 
-    private static IReadOnlyList<string> Narrators(AudiobookPathDetails path, AudiobookTags tags)
+    private static IReadOnlyList<string> Narrators(BookPathDetails path, AudiobookTags tags)
     {
         if (Known(tags.Narrators) is { Count: > 0 } tagged) return tagged;
         if (Known(BookNames.SplitPeople(path.Narrator)) is { Count: > 0 } named) return named;
@@ -61,7 +61,7 @@ public static partial class AudiobookIdentities
         return Known(tags.Composers).Where(name => !authors.Contains(BookNames.Key(name))).ToList();
     }
 
-    private static IReadOnlyList<string> Authors(AudiobookPathDetails path, AudiobookTags tags, IReadOnlyList<string> narrators)
+    private static IReadOnlyList<string> Authors(BookPathDetails path, AudiobookTags tags, IReadOnlyList<string> narrators)
     {
         var reading = narrators.Select(BookNames.Key).ToHashSet();
         var tagged = Known(tags.Authors);
@@ -71,7 +71,7 @@ public static partial class AudiobookIdentities
         return named.Count > 0 ? named : tagged;
     }
 
-    private static List<string> Known(IEnumerable<string> people) =>
+    internal static List<string> Known(IEnumerable<string> people) =>
         people.Where(name => !UnknownPeople.Contains(BookNames.Key(name))).ToList();
 
     private static string? Usable(string? title, string? pathTitle)
@@ -103,7 +103,7 @@ public static partial class AudiobookIdentities
         return new SplitName(match.Groups["Title"].Value.Trim(' ', '-', ',', ':'), series, Number(match.Groups["Position"].Value), year);
     }
 
-    private static string? CleanSeries(string? series)
+    internal static string? CleanSeries(string? series)
     {
         if (string.IsNullOrWhiteSpace(series)) return null;
         var cleaned = SeriesWord().Replace(series.Trim(), string.Empty).Trim(' ', ',', '-', ':');

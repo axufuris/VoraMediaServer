@@ -14,8 +14,8 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20270101020134_AddRequestDetails")]
-    partial class AddRequestDetails
+    [Migration("20270101013953_AddEbooks")]
+    partial class AddEbooks
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -1316,6 +1316,41 @@ namespace Vora.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("MediaLibraries");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Library.UnreadableLibraryFile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FilePath")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("FoundAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("LibraryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ModifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LibraryId", "FilePath")
+                        .IsUnique();
+
+                    b.ToTable("UnreadableLibraryFiles");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Media.Album", b =>
@@ -3163,9 +3198,6 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("DetailsJson")
-                        .HasColumnType("text");
-
                     b.Property<DateOnly?>("ExpectedReleaseDate")
                         .HasColumnType("date");
 
@@ -3894,6 +3926,20 @@ namespace Vora.Infrastructure.Migrations
                             SortBy = 0,
                             Source = 6,
                             Title = "Continue Listening"
+                        },
+                        new
+                        {
+                            Id = new Guid("4f0b2a57-9c1e-4d7a-8a35-6e2f1d90c7b4"),
+                            DefaultKey = "continue-reading",
+                            DisplayOrder = 0,
+                            FilterRulesJson = "{}",
+                            LibraryIds = new List<Guid>(),
+                            MaxItems = 10,
+                            ShowOnHomepage = true,
+                            ShowToFriends = true,
+                            SortBy = 0,
+                            Source = 7,
+                            Title = "Continue Reading"
                         },
                         new
                         {
@@ -5618,6 +5664,10 @@ namespace Vora.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("DeviceName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
                     b.Property<DateTime?>("FinishedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -5743,6 +5793,9 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("character varying(16)");
 
                     b.Property<bool>("IsAbridged")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsProtected")
                         .HasColumnType("boolean");
 
                     b.Property<string>("Isbn")
@@ -6252,6 +6305,17 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("Channel");
 
                     b.Navigation("Profile");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Library.UnreadableLibraryFile", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Library.MediaLibrary", "Library")
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Library");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Media.Album", b =>

@@ -9,6 +9,7 @@ public enum UnusedFileKind
     OriginalArtworkCache,
     SubtitleCache,
     RemovedPlugins,
+    ConvertedBooks,
     UnfinishedFiles,
     Recordings
 }

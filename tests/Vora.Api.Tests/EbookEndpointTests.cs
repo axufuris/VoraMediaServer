@@ -1,0 +1,92 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using NSubstitute;
+using Vora.Api.Tests.Infra;
+using Vora.Application.Books;
+using Vora.Application.Books.Reading;
+using Vora.Application.Books.Scanning;
+using Vora.Application.Books.ViewModels;
+using Vora.Application.Media;
+using Vora.Domain.Enums;
+
+namespace Vora.Api.Tests;
+
+public class EbookEndpointTests : IClassFixture<VoraApiTestFactory>
+{
+    private readonly VoraApiTestFactory _factory;
+    private readonly IBookRepository _books = Substitute.For<IBookRepository>();
+    private readonly IEbookOpener _opener = Substitute.For<IEbookOpener>();
+    private readonly IAnnotationManager _annotations = Substitute.For<IAnnotationManager>();
+    private readonly IBookScanRepository _scans = Substitute.For<IBookScanRepository>();
+    private readonly Guid _book = Guid.NewGuid();
+
+    public EbookEndpointTests(VoraApiTestFactory factory)
+    {
+        _factory = factory;
+        _books.GetFactsAsync(_book, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(new BookFacts(_book, null, 0, null, BookFormat.EBook));
+        _scans.GetUnreadableFilesAsync(default, default).ReturnsForAnyArgs([]);
+    }
+
+    private HttpClient CreateClient(bool? isAdmin = false)
+    {
+        var client = _factory.SharedServer(stubs => stubs.Replace(_books).Replace(_opener).Replace(_annotations).Replace(_scans)).CreateClient();
+        if (isAdmin is { } admin) client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", JwtTestHelpers.IssueProfileToken(Guid.NewGuid(), Guid.NewGuid(), isAdmin: admin));
+        return client;
+    }
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_book_that_cannot_be_opened_says_why()
+    {
+        _opener.FindReadableFileAsync(_book, Arg.Any<CancellationToken>()).Returns(new EbookOpening(null, "This book is protected."));
+
+        using var response = await CreateClient().GetAsync($"/api/books/{_book}/read-url", Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await response.Content.ReadAsStringAsync(Token)).Should().Contain("This book is protected.");
+    }
+
+    [Fact]
+    public async Task A_reading_address_works_without_signing_in_and_only_for_the_file_it_names()
+    {
+        var file = Guid.NewGuid();
+        _opener.FindReadableFileAsync(_book, Arg.Any<CancellationToken>()).Returns(new EbookOpening(file, null));
+
+        var address = await CreateClient().GetFromJsonAsync<EbookAddressVM>($"/api/books/{_book}/read-url", Token);
+        var baseUrl = address?.BaseUrl ?? string.Empty;
+        baseUrl.Should().StartWith("/api/books/read/").And.EndWith("/");
+
+        using var page = await CreateClient(isAdmin: null).GetAsync(baseUrl + "manifest.json", Token);
+        page.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await _opener.Received(1).OpenAsync(_book, file, Arg.Any<CancellationToken>());
+
+        _opener.ClearReceivedCalls();
+        using var altered = await CreateClient(isAdmin: null).GetAsync("/api/books/read/x" + baseUrl["/api/books/read/".Length..] + "manifest.json", Token);
+        altered.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await _opener.DidNotReceiveWithAnyArgs().OpenAsync(default, default, Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData("{\"kind\":\"Highlight\",\"locator\":\"{}\"}")]
+    [InlineData("{\"kind\":\"Bookmark\"}")]
+    [InlineData("{\"kind\":\"Bookmark\",\"locator\":\"{}\",\"color\":\"Black\"}")]
+    public async Task An_annotation_that_makes_no_sense_is_refused(string body)
+    {
+        using var response = await CreateClient().PostAsync($"/api/books/{_book}/annotations", new StringContent(body, System.Text.Encoding.UTF8, "application/json"), Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        await _annotations.DidNotReceiveWithAnyArgs().AddAsync(default, default, null!, null!, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Only_an_admin_sees_the_files_that_could_not_be_read()
+    {
+        using var viewer = await CreateClient().GetAsync($"/api/books/unreadable-files?libraryId={Guid.NewGuid()}", Token);
+        using var admin = await CreateClient(isAdmin: true).GetAsync($"/api/books/unreadable-files?libraryId={Guid.NewGuid()}", Token);
+
+        viewer.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        admin.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+}

@@ -1,6 +1,6 @@
 # Audiobooks
 
-An Audiobook library (`LibraryType.Audiobook`) holds spoken books. It is the first of the book types: e-books and comics share the same tables and the `LibraryType.HoldsBooks()` rules, but `CanBeCreated()` leaves them out until their own part is built.
+An Audiobook library (`LibraryType.Audiobook`) holds spoken books. It is the first of the book types: [ebooks](ebooks.md) and comics share the same tables and the `LibraryType.HoldsBooks()` rules. `CanBeCreated()` leaves comics out until their own part is built.
 
 ## The data
 

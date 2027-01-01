@@ -59,6 +59,7 @@ Artwork and profile pictures are referenced by URL from many places — media it
 | `ActiveTranscodes` | the rest of the transcode folder (`TranscoderTempDirectory`, `/transcode` by default): the flat HLS files of streams playing now |
 | `DvrRecordings` | `StorageRoots.IptvDvr` with the `DvrStoragePath` setting, the folder the recorder writes to |
 | `Backups` | `IBackupManager.GetEffectiveDirectoryAsync` (the override if one is set) |
+| `ConvertedBooks` | `StorageRoots.ConvertedBooks`, Kindle books turned into EPUB for the reader |
 | `Logs`, `Plugins`, `GuideCache`, `AudioFingerprints`, `EncryptionKeys` | `StoragePaths:Logs`, `Plugins`, `EpgCache`, `AudioFingerprints` and `DataProtection` |
 | `Other` | anything else under the data folder (`StorageRoots.DataFolder`), such as an old `Metadata` folder or stray files |
 
