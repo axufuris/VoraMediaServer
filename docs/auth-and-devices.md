@@ -103,6 +103,7 @@ These are the canonical keys. Don't invent new ones in a vacuum.
 | `admin_nav_open_groups` | The groups an admin has open in the admin menu, a JSON array of their names. Nothing saved, or an unreadable value, opens Overview only; the open page's group is always open until it is closed. Device-local. | `SidebarV2` (`components/Admin/Shell/useOpenNavGroups.ts`) |
 | `admin_devices_grouped` | `"true"` when the admin Devices page groups devices under the account that used each last, `"false"` for the flat list. Nothing saved is the flat list. Device-local. | `AuthorizedDevicesPage` |
 | `desktop_mpv_notice_dismissed` | `"true"` once a Vora Desktop user on Linux dismissed the notice that mpv is missing and videos play in the built-in player. Device-local. | `MainLayout` (`components/Desktop/MpvMissingBanner.tsx`) |
+| `reader_settings` | How books look on this browser: JSON of theme, font, text size, bold, line and word spacing, margins, alignment, hyphens, pages or scroll, two pages, and `tipsSeen` once the reading tips were closed. Unknown values fall back to the defaults. Device-local. | `useReaderPreferences` (`components/Reader/readerPreferences.ts`) |
 | `Vora_servers_vault`, `Vora_active_server_id` | The connected servers (a JSON array, see Multi-server clients) and the active one's id. | `serverVault` (`utils/serverVault.ts`) |
 
 **`is_admin` is dead.** It is never written by any current code. If you find code reading `is_admin`, replace it with `is_server_admin`.

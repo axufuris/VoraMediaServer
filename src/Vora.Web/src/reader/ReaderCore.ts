@@ -1,0 +1,335 @@
+import { findWords } from './chapterText';
+import { contentsOf, currentEntry, pagesLeftInChapter, placeAtProgress, spokenAt, type ContentsEntry } from './bookMap';
+import type { ReaderEngine, ReaderEngineFactory } from './ReaderEngine';
+import type { Arrival, NarratedChapter, ReaderLook, ReaderMark, ReaderTap, ReadingBook, ReadingLocator, SpokenPart } from './readingTypes';
+import { withoutFragment } from './readingTypes';
+
+export const READER_FORMAT = 1;
+const SAVE_EVERY_MS = 5000;
+const READ_ALONG = 'read-along';
+const EDGE = 0.25;
+
+export interface ReaderPosition {
+    place: ReadingLocator;
+    contentsIndex: number;
+    chapterTitle: string | undefined;
+    progress: number;
+    page: number | undefined;
+    pages: number;
+    pagesLeftInChapter: number;
+    atEnd: boolean;
+}
+
+export interface ReaderMatch {
+    locator: ReadingLocator;
+    chapterTitle: string | undefined;
+}
+
+export interface ReaderOpened {
+    title: string;
+    contents: ContentsEntry[];
+    pages: number;
+    fixed: boolean;
+    rightToLeft: boolean;
+    canReadAlong: boolean;
+    arrival: Arrival;
+}
+
+export interface ReaderCoreEvents {
+    moved?(position: ReaderPosition): void;
+    savePlace?(place: ReadingLocator, progress: number): void;
+    menuTapped?(): void;
+    spokenChosen?(part: SpokenPart): void;
+    chapterFailed?(place: ReadingLocator): void;
+    followChanged?(following: boolean): void;
+    linkOpened?(address: string): void;
+    keyPressed?(event: KeyboardEvent): void;
+    pointerMoved?(): void;
+}
+
+interface ReaderCoreOptions {
+    container: HTMLElement;
+    book: ReadingBook;
+    look: ReaderLook;
+    place?: ReadingLocator;
+    events: ReaderCoreEvents;
+    createEngine: ReaderEngineFactory;
+}
+
+async function read<T>(address: string): Promise<T> {
+    const response = await fetch(address);
+    if (!response.ok) throw new Error(`The book could not be loaded (${response.status})`);
+    return await response.json() as T;
+}
+
+async function readNarration(address: string): Promise<SpokenPart[]> {
+    const response = await fetch(address);
+    if (response.status === 404) return [];
+    if (!response.ok) throw new Error(`The read-along times could not be loaded (${response.status})`);
+    const chapters = await response.json() as NarratedChapter[];
+    return chapters.reduce<SpokenPart[]>(
+        (all, { href, items }) => all.concat(items.map(item => ({ href, ...item }))), []);
+}
+
+export async function loadReadingBook(baseUrl: string): Promise<ReadingBook> {
+    const base = new URL(baseUrl, window.location.href).href;
+    const [manifest, positions, spoken] = await Promise.all([
+        read<ReadingBook['manifest']>(`${base}manifest.json`),
+        read<{ positions: ReadingLocator[] }>(`${base}positions.json`),
+        readNarration(`${base}narration.json`),
+    ]);
+    return { base, manifest, positions: positions.positions, spoken };
+}
+
+export class ReaderCore {
+    readonly contents: ContentsEntry[];
+    private readonly book: ReadingBook;
+    private readonly events: ReaderCoreEvents;
+    private readonly engine: ReaderEngine;
+    private readonly startPlace: ReadingLocator | undefined;
+    private look: ReaderLook;
+    private unsaved: { place: ReadingLocator; progress: number } | undefined;
+    private savedSpot = '';
+    private lastSave = 0;
+    private saveTimer = 0;
+    private moves = 0;
+    private speaking = -1;
+    private following = true;
+    private turningToSpoken = false;
+    private closed = false;
+
+    constructor({ container, book, look, place, events, createEngine }: ReaderCoreOptions) {
+        this.book = book;
+        this.look = look;
+        this.events = events;
+        this.startPlace = place;
+        this.contents = contentsOf(book);
+        this.engine = createEngine(container, book, look, {
+            moved: (locator, atEnd) => this.moved(locator, atEnd),
+            tapped: tap => this.tapped(tap),
+            linkOpened: address => events.linkOpened?.(address),
+            chapterFailed: failed => events.chapterFailed?.(failed),
+            keyPressed: event => events.keyPressed?.(event),
+            pointerMoved: () => events.pointerMoved?.(),
+        });
+    }
+
+    get rightToLeft(): boolean {
+        return this.book.manifest.metadata.readingProgression === 'rtl';
+    }
+
+    async open(): Promise<ReaderOpened> {
+        const arrival = await this.engine.open(this.startPlace);
+        return {
+            title: this.book.manifest.metadata.title,
+            contents: this.contents,
+            pages: this.book.positions.length,
+            fixed: this.book.manifest.metadata.layout === 'fixed',
+            rightToLeft: this.rightToLeft,
+            canReadAlong: this.book.spoken.length > 0,
+            arrival,
+        };
+    }
+
+    next(): Promise<boolean> {
+        return this.turn('next');
+    }
+
+    previous(): Promise<boolean> {
+        return this.turn('previous');
+    }
+
+    turnTowards(side: 'left' | 'right'): Promise<boolean> {
+        return (side === 'right') === this.rightToLeft ? this.previous() : this.next();
+    }
+
+    goTo(locator: ReadingLocator): Promise<Arrival> {
+        this.leaveSpoken();
+        return this.engine.goTo(locator);
+    }
+
+    goToEntry(entry: ContentsEntry): Promise<Arrival> {
+        return this.goTo({ href: entry.href, type: '', locations: {} });
+    }
+
+    async goToProgress(progress: number): Promise<Arrival> {
+        const place = placeAtProgress(this.book, progress);
+        return place ? this.goTo(place) : 'missing';
+    }
+
+    async turnChapter(step: 1 | -1): Promise<Arrival> {
+        const chapter = this.chapterOf(this.engine.place()) + step;
+        const link = this.book.manifest.readingOrder[chapter];
+        return link ? this.goTo({ href: link.href, type: link.type ?? '', locations: { progression: 0 } }) : 'missing';
+    }
+
+    async setLook(look: ReaderLook): Promise<void> {
+        const recolor = look.colors.highlight !== this.look.colors.highlight;
+        this.look = look;
+        await this.engine.setLook(look);
+        if (recolor) this.markSpoken();
+    }
+
+    goToStart(): Promise<Arrival> {
+        return this.goToProgress(0);
+    }
+
+    async *search(words: string): AsyncGenerator<ReaderMatch> {
+        if (!words.trim()) return;
+        for (const [chapter, link] of this.book.manifest.readingOrder.entries()) {
+            if (this.closed) return;
+            const document = await this.engine.chapter(link.href);
+            for (const text of document ? findWords(document, words.trim()) : []) {
+                yield {
+                    locator: { href: link.href, type: link.type ?? '', locations: {}, text },
+                    chapterTitle: currentEntry(this.contents, chapter)?.title,
+                };
+            }
+        }
+    }
+
+    setMarks(marks: ReaderMark[]): Promise<string[]> {
+        return this.engine.setMarks('marks', marks);
+    }
+
+    async speakAt(seconds: number): Promise<void> {
+        await this.speak(spokenAt(this.book.spoken, seconds));
+    }
+
+    stopSpeaking(): void {
+        this.speaking = -1;
+        void this.engine.setMarks(READ_ALONG, []);
+    }
+
+    async setFollowing(following: boolean): Promise<void> {
+        if (following !== this.following) {
+            this.following = following;
+            this.events.followChanged?.(following);
+        }
+        if (following) await this.showSpoken();
+    }
+
+    async moveSentence(step: 1 | -1): Promise<void> {
+        const { spoken } = this.book;
+        if (!spoken.length) return;
+        const from = this.speaking >= 0 ? this.speaking + step : this.firstSpokenHere();
+        const index = Math.max(0, Math.min(spoken.length - 1, from));
+        await this.setFollowing(true);
+        await this.speak(index);
+        this.events.spokenChosen?.(spoken[index]);
+    }
+
+    savePlaceNow(): void {
+        window.clearTimeout(this.saveTimer);
+        this.saveTimer = 0;
+        const next = this.unsaved;
+        this.unsaved = undefined;
+        if (!next) return;
+        this.lastSave = Date.now();
+        this.savedSpot = JSON.stringify(next.place);
+        this.events.savePlace?.(next.place, next.progress);
+    }
+
+    async close(): Promise<void> {
+        if (this.closed) return;
+        this.closed = true;
+        this.savePlaceNow();
+        await this.engine.close();
+    }
+
+    private async turn(direction: 'next' | 'previous'): Promise<boolean> {
+        this.leaveSpoken();
+        return this.engine[direction]();
+    }
+
+    private leaveSpoken(): void {
+        if (this.speaking >= 0) void this.setFollowing(false);
+    }
+
+    private chapterOf(place: ReadingLocator | undefined): number {
+        return this.book.manifest.readingOrder.findIndex(link => link.href === withoutFragment(place?.href ?? ''));
+    }
+
+    private firstSpokenHere(): number {
+        const { spoken } = this.book;
+        const shown = spoken.findIndex(part => this.engine.shows(part.href, part.fragment));
+        if (shown >= 0) return shown;
+        const chapter = this.chapterOf(this.engine.place());
+        return Math.max(0, spoken.findIndex(part => this.chapterOf({ href: part.href, type: '', locations: {} }) >= chapter));
+    }
+
+    private async speak(index: number): Promise<void> {
+        if (index === this.speaking) return;
+        this.speaking = index;
+        this.markSpoken();
+        if (this.following) await this.showSpoken();
+    }
+
+    private markSpoken(): void {
+        const part = this.book.spoken[this.speaking];
+        void this.engine.setMarks(READ_ALONG, part ? [{
+            id: 'spoken',
+            kind: 'highlight',
+            color: this.look.colors.highlight,
+            locator: { href: part.href, type: '', locations: { fragments: [part.fragment] } },
+        }] : []);
+    }
+
+    private async showSpoken(): Promise<void> {
+        if (this.turningToSpoken) return;
+        this.turningToSpoken = true;
+        try {
+            let turnedTo = -1;
+            while (this.following && !this.closed && this.speaking >= 0 && this.speaking !== turnedTo) {
+                turnedTo = this.speaking;
+                const { href, fragment } = this.book.spoken[turnedTo];
+                if (!this.engine.shows(href, fragment)) await this.engine.goTo({ href, type: '', locations: { fragments: [fragment] } });
+            }
+        } finally {
+            this.turningToSpoken = false;
+        }
+    }
+
+    private moved(place: ReadingLocator, atEnd: boolean): void {
+        if (this.closed) return;
+        const chapter = this.chapterOf(place);
+        const progress = atEnd ? 1 : place.locations.totalProgression ?? 0;
+        const entry = currentEntry(this.contents, chapter);
+        this.events.moved?.({
+            place,
+            contentsIndex: entry ? this.contents.indexOf(entry) : -1,
+            chapterTitle: entry?.title,
+            progress,
+            page: place.locations.position,
+            pages: this.book.positions.length,
+            pagesLeftInChapter: pagesLeftInChapter(this.book, this.contents, place, chapter),
+            atEnd,
+        });
+        this.moves++;
+        const spot = JSON.stringify(place);
+        if (this.moves === 1) {
+            this.savedSpot = spot;
+            return;
+        }
+        if (spot === this.savedSpot || !progress) {
+            this.unsaved = undefined;
+            return;
+        }
+        this.unsaved = { place, progress };
+        const wait = this.lastSave + SAVE_EVERY_MS - Date.now();
+        if (wait <= 0) this.savePlaceNow();
+        else if (!this.saveTimer) this.saveTimer = window.setTimeout(() => this.savePlaceNow(), wait);
+    }
+
+    private tapped(tap: ReaderTap): void {
+        if (this.look.layout === 'pages' && tap.x < EDGE) return void this.turnTowards('left');
+        if (this.look.layout === 'pages' && tap.x > 1 - EDGE) return void this.turnTowards('right');
+        const index = this.speaking >= 0
+            ? this.book.spoken.findIndex(part => tap.elementIds.includes(part.fragment) && part.href === this.engine.place()?.href)
+            : -1;
+        if (index < 0) return void this.events.menuTapped?.();
+        void this.setFollowing(true);
+        void this.speak(index);
+        this.events.spokenChosen?.(this.book.spoken[index]);
+    }
+}
