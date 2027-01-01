@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import MainLayout, { type NavItem } from './MainLayout';
@@ -10,6 +10,7 @@ import { clearApiClientCache } from '../api/client';
 const mocks = vi.hoisted(() => ({
     getNavPrefs: vi.fn(),
     getLibraries: vi.fn(),
+    events: new Map<string, (payload: unknown) => void>(),
     saveNavPrefs: vi.fn(),
     getPlaybackSettings: vi.fn(),
     playbackCapabilities: vi.fn(),
@@ -23,7 +24,10 @@ vi.mock('../api/Auth/authService', () => ({ authService: { logout: vi.fn() } }))
 vi.mock('../api/Streaming/streamingService', () => ({ streamingService: { measureConnection: () => Promise.resolve() } }));
 vi.mock('../api/Users/deviceService', () => ({ deviceService: { updateCapabilities: () => Promise.resolve() } }));
 vi.mock('../utils/desktopCapabilities', () => ({ playbackCapabilities: mocks.playbackCapabilities }));
-vi.mock('../hooks/useSignalREvent', () => ({ useSignalREvent: () => { }, disconnectSignalR: () => { } }));
+vi.mock('../hooks/useSignalREvent', () => ({
+    useSignalREvent: (name: string, callback: (payload: unknown) => void) => { mocks.events.set(name, callback); },
+    disconnectSignalR: () => { },
+}));
 vi.mock('../hooks/useScrollRestoration', () => ({ useScrollRestoration: () => () => { } }));
 vi.mock('../hooks/useFeatureFlags', () => ({
     useFeatureFlags: () => ({ discover: true, forYou: true, releaseCalendar: true, liveTv: true, dvr: true, internetRadio: true, podcasts: true }),
@@ -123,6 +127,69 @@ describe('MainLayout loading the sidebar', () => {
         renderAt('/');
 
         await waitFor(() => expect(mocks.getNavPrefs).toHaveBeenCalledWith('profile-1', 'device-1', undefined));
+    });
+});
+
+describe('MainLayout when the libraries change', () => {
+    const movies = { id: 'movies', name: 'Movies', type: 'Movie', isBeingWatched: false };
+    const books = { id: 'books', name: 'Audiobooks', type: 'Audiobook', isBeingWatched: false };
+    const changed = () => act(() => mocks.events.get('LibrariesChanged')?.(undefined));
+
+    beforeEach(() => serverVault.removeServer('second'));
+
+    it('shows a library added on the server without a reload', async () => {
+        mocks.getLibraries.mockResolvedValue([movies]);
+        renderAt('/');
+        await screen.findByRole('button', { name: 'Movies' });
+
+        mocks.getLibraries.mockResolvedValue([movies, books]);
+        changed();
+
+        expect(await screen.findByRole('button', { name: 'Audiobooks' })).toBeInTheDocument();
+    });
+
+    it('drops a library that was deleted', async () => {
+        mocks.getLibraries.mockResolvedValue([movies, books]);
+        renderAt('/');
+        await screen.findByRole('button', { name: 'Audiobooks' });
+
+        mocks.getLibraries.mockResolvedValue([movies]);
+        changed();
+
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Audiobooks' })).toBeNull());
+        expect(screen.getByRole('button', { name: 'Movies' })).toBeInTheDocument();
+    });
+
+    it('keeps the menu when reading it again fails', async () => {
+        vi.spyOn(console, 'error').mockImplementation(() => { });
+        mocks.getLibraries.mockResolvedValue([movies]);
+        renderAt('/');
+        await screen.findByRole('button', { name: 'Movies' });
+        const reads = mocks.getLibraries.mock.calls.length;
+
+        mocks.getLibraries.mockRejectedValue(new Error('offline'));
+        changed();
+
+        await waitFor(() => expect(mocks.getLibraries.mock.calls.length).toBeGreaterThan(reads));
+        await act(() => Promise.resolve());
+        expect(screen.getByRole('button', { name: 'Movies' })).toBeInTheDocument();
+    });
+
+    it('ignores an older answer that arrives after a newer one', async () => {
+        mocks.getLibraries.mockResolvedValue([movies]);
+        renderAt('/');
+        await screen.findByRole('button', { name: 'Movies' });
+
+        let answerLate: (libraries: unknown[]) => void = () => { };
+        mocks.getLibraries.mockReturnValueOnce(new Promise(resolve => { answerLate = resolve; }));
+        changed();
+        mocks.getLibraries.mockResolvedValue([movies, books]);
+        changed();
+        await screen.findByRole('button', { name: 'Audiobooks' });
+
+        await act(async () => answerLate([movies]));
+
+        expect(screen.getByRole('button', { name: 'Audiobooks' })).toBeInTheDocument();
     });
 });
 

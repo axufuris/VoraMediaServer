@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState, useCallback } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { libraryService } from '../api/Media/libraryService';
 import { authService } from '../api/Auth/authService';
@@ -138,6 +138,8 @@ export default function MainLayout() {
 
     const [navItems, setNavItems] = useState<NavItem[]>([]);
     const [navLoaded, setNavLoaded] = useState(false);
+    const navRead = useRef(0);
+    const librariesByServer = useRef(new Map<string, NavItem[]>());
     const [isEditingNav, setIsEditingNav] = useState(false);
 
     const [isServerManagerOpen, setIsServerManagerOpen] = useState(false);
@@ -180,6 +182,7 @@ export default function MainLayout() {
     }, [activeProfileId, navigate, dialog]));
 
     const loadNav = useCallback(async () => {
+        const read = ++navRead.current;
         // Defensive dedupe: legacy vault entries may include multiple rows pointing at
         // the same URL (one per login session before the dedupe fix). Without this,
         // every duplicate server contributes its libraries again.
@@ -198,7 +201,7 @@ export default function MainLayout() {
             const serverPromises = connectedServers.map(async (server) => {
                 try {
                     const libs = await libraryService.getLibraries(server.id);
-                    return libs
+                    const items: NavItem[] = libs
                         .filter(lib => lib.type !== 'Music')
                         .map(lib => ({
                             id: lib.id,
@@ -211,9 +214,11 @@ export default function MainLayout() {
                             isPinned: true,
                             order: 999
                         }));
+                    librariesByServer.current.set(server.id, items);
+                    return items;
                 } catch (error) {
                     console.error(`Failed to fetch libraries for server: ${server.name}`, error);
-                    return [];
+                    return librariesByServer.current.get(server.id) ?? [];
                 }
             });
 
@@ -231,6 +236,7 @@ export default function MainLayout() {
             };
 
             const [results, fetchedPrefsJson] = await Promise.all([Promise.all(serverPromises), fetchPrefs()]);
+            if (read !== navRead.current) return;
             const allLibraries = results.flat();
             let savedPrefsJson = fetchedPrefsJson;
 
@@ -269,13 +275,17 @@ export default function MainLayout() {
         } catch (error) {
             console.error("Critical error loading cross-server navigation", error);
         } finally {
-            setNavLoaded(true);
+            if (read === navRead.current) setNavLoaded(true);
         }
     }, [activeProfileId, serverId]);
 
     useEffect(() => {
         if (activeProfileId) void loadNav();
     }, [activeProfileId, loadNav]);
+
+    useSignalREvent('LibrariesChanged', useCallback(() => {
+        if (activeProfileId) void loadNav();
+    }, [activeProfileId, loadNav]));
 
     usePlaybackPrefsSync(activeProfileId, serverId);
 

@@ -476,6 +476,7 @@ public sealed class BackupManager : IBackupManager
             if (notifier != null)
             {
                 await notifier.NotifyBackupRestoredAsync(fileName, selected.Select(s => s.Key).ToList());
+                if (selected.Any(s => s.Key == LibraryDefinitionsKey)) await notifier.NotifyLibrariesChangedAsync();
             }
         }
 
