@@ -110,7 +110,9 @@ public partial class ComicScanRepository(VoraDbContext context, IMediaRepository
             ApplyDetails(issue, record, catalogDetails);
             await ApplyPeopleAsync(issue, record.Info, catalogDetails, cancellationToken);
             await ApplyTopicsAsync(issue, record.Info, catalogDetails, cancellationToken);
+            if (!issue.IsLocked(nameof(ComicIssue.Keywords)) && FileGenres.Clean(record.Info?.Genres ?? []) is { Count: > 0 } genres) issue.Keywords = genres;
         }
+        issue.Keywords ??= [];
 
         if (match == null) await media.AddMediaItemAsync(issue);
         else await context.SaveChangesAsync(cancellationToken);

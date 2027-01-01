@@ -1,6 +1,8 @@
 ﻿using System.Linq.Expressions;
 using Vora.Application.Libraries.ViewModels;
 using Vora.Application.Media;
+using Vora.Domain.Entities.Books;
+using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Entities.Playlists;
@@ -49,13 +51,11 @@ public class CollectionDetailsVM
 
     public static Expression<Func<Collection, CollectionDetailsVM>> ProjectionFor(Guid? profileId, IQueryable<UserMediaState> states, MediaAccessFilter access)
     {
-        if (!access.IsRestricted()) return ProjectionFor(profileId, states);
-
-        var visible = MediaAccessRules.Visible(access);
+        var shown = MediaAccessRules.InCollections(access);
         var items = WatchedItemProjection(profileId, states);
         return ProjectionWith(items)
-            .Assign(vm => vm.ItemCount, c => c.Items.AsQueryable().Count(visible))
-            .Assign(vm => vm.Items, c => c.Items.AsQueryable().Where(visible).Select(items).ToList());
+            .Assign(vm => vm.ItemCount, c => c.Items.AsQueryable().Count(shown))
+            .Assign(vm => vm.Items, c => c.Items.AsQueryable().Where(shown).Select(items).ToList());
     }
 
     private static Expression<Func<MediaItem, CollectionDetailsLibraryItemVM>> WatchedItemProjection(Guid? profileId, IQueryable<UserMediaState> states) =>
@@ -108,6 +108,9 @@ public class CollectionDetailsVM
                 : item is TvShow ? "TvShow"
                 : item is Season ? "Season"
                 : item is Episode ? "Episode"
+                : item is Book ? (((Book)item).Format == BookFormat.Audiobook ? "Audiobook" : "Book")
+                : item is ComicSeries ? "ComicSeries"
+                : item is ComicIssue ? "ComicIssue"
                 : "Unknown",
             NumberOfSeasons = item is TvShow ? ((TvShow)item).Seasons.Count(s => s.MissingSince == null) : (int?)null,
             TvShowTitle = item is Season ? ((Season)item).TvShow.Title

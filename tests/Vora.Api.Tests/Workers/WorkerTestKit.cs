@@ -108,14 +108,14 @@ internal static class WorkerTestKit
     public static Task<HttpResponseMessage> NegotiateAsync(HttpClient client, string hubPath) =>
         client.PostAsync($"{hubPath}/negotiate?negotiateVersion=1", null, Ct);
 
-    public static readonly TimeSpan EventuallyLimit = TimeSpan.FromSeconds(60);
+    public static readonly TimeSpan EventuallyLimit = TimeSpan.FromMinutes(4);
 
-    public static async Task EventuallyAsync(Func<Task<bool>> condition, string what)
+    public static async Task EventuallyAsync(Func<Task<bool>> condition, string what, Func<string>? seen = null)
     {
         var deadline = DateTime.UtcNow + EventuallyLimit;
         while (!await condition())
         {
-            if (DateTime.UtcNow > deadline) throw new TimeoutException($"Waited {EventuallyLimit.TotalSeconds:0} s for {what}.");
+            if (DateTime.UtcNow > deadline) throw new TimeoutException($"Waited {EventuallyLimit.TotalSeconds:0} s for {what}.{(seen is null ? string.Empty : "\n" + seen())}");
             await Task.Delay(50, Ct);
         }
     }

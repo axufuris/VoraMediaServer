@@ -30,6 +30,7 @@ public sealed class ComicScanManager(
     ComicPageCache pages,
     IClientNotifier notifier,
     IBookArrivals arrivals,
+    IFileGenreFiller genres,
     ILogger<ComicScanManager> logger) : IComicScanManager
 {
     private const int FilesReadAtOnce = 4;
@@ -48,7 +49,9 @@ public sealed class ComicScanManager(
             .SelectMany(root => ComicsIn(root, ResilientDirectory.EnumerateFiles(root, (skipped, ex) => logger.LogWarning(ex, "Could not read {Folder} in comic library {Library}; skipping it.", skipped, target.Name)), target))
             .DistinctBy(file => file.Path)
             .ToList();
-        return await ScanAsync(libraryId, target, files, path => folders.Any(folder => LibraryFolders.Contains(folder, path)), force, progress, cancellationToken);
+        var result = await ScanAsync(libraryId, target, files, path => folders.Any(folder => LibraryFolders.Contains(folder, path)), force, progress, cancellationToken);
+        await genres.FillAsync(libraryId, reader.ReadGenresAsync, progress, cancellationToken);
+        return result;
     }
 
     public async Task<BookScanResult> ScanFolderOfAsync(Guid libraryId, string filePath, CancellationToken cancellationToken = default)

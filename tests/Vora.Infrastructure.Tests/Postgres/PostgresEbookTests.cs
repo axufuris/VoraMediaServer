@@ -12,6 +12,8 @@ using Vora.Application.Books.Scanning;
 using Vora.Application.Media;
 using Vora.Application.Metadata;
 using Vora.Application.Posters;
+using Vora.Application.ReaderApps;
+using Vora.Application.ReaderApps.Opds;
 using Vora.Application.Requests;
 using Vora.Application.Settings;
 using Vora.Application.Watchlist;
@@ -99,7 +101,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         var covers = new BookCoverStore(Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "artwork") }), NullLogger<BookCoverStore>.Instance);
         var manager = new EbookScanManager(
             new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), new SystemSettingsRepository(db), new BookScanRepository(db, media, new ReferenceWriteGate()),
-            media, NoSeriesCanvases.Instance, new EbookReader(covers), _notifier, _arrivals, NullLogger<EbookScanManager>.Instance);
+            media, NoSeriesCanvases.Instance, new EbookReader(covers), _notifier, _arrivals, new FileGenreFiller(new FileGenreRepository(db), NullLogger<FileGenreFiller>.Instance), NullLogger<EbookScanManager>.Instance);
         return only == null
             ? await manager.ScanLibraryAsync(_libraryId, false, Substitute.For<ITaskProgressReporter>(), Token)
             : await manager.ScanFolderOfAsync(_libraryId, only, Token);
@@ -142,6 +144,137 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
 
     private async Task<bool> ToggleAsync(Guid bookId) => await ListAsync(async list =>
         await list.ToggleAsync(_profileId, await list.GetTitleAsync(bookId, Token) ?? throw new InvalidOperationException("No such book."), Token));
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Subjects_in_the_file_become_genres_and_a_normal_scan_fills_in_books_scanned_before()
+    {
+        await SeedAsync();
+        AddEpub($"{Author}/Salt.epub", "Salt", extra: "<dc:subject>FICTION / Sea Stories / General</dc:subject><dc:subject>FIC047000</dc:subject>");
+        AddEpub($"{Author}/Stone.epub", "Stone");
+        await ScanAsync();
+        (await BooksAsync()).Select(b => b.GenreNames).Should().BeEquivalentTo([new List<string> { "Fiction", "Sea Stories" }, []], o => o.WithStrictOrdering());
+
+        await using (var db = database.NewContext())
+        {
+            await db.Books.Where(b => b.LibraryId == _libraryId).ExecuteUpdateAsync(set => set.SetProperty(b => b.GenreNames, (List<string>?)null), Token);
+        }
+        _arrivals.ClearReceivedCalls();
+        var again = await ScanAsync();
+
+        again.ChangedAnything.Should().BeFalse("the files themselves are not read again");
+        (await BooksAsync()).Select(b => b.GenreNames?.Count).Should().Equal(2, 0);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_reading_app_and_Vora_keep_one_place()
+    {
+        await SeedAsync();
+        var path = AddEpub($"{Author}/Salt.epub", "Salt");
+        await ScanAsync();
+        var salt = (await BooksAsync()).Single();
+        var document = await ReaderAppFiles.FingerprintAsync(path, Token);
+        var push = new KoreaderPlaceDto { Document = document.ToUpperInvariant(), Progress = "/body/DocFragment[1]/body/p/text().4", Percentage = 0.8, Device = "Kobo", DeviceId = "AB" };
+
+        await SyncAsync(sync => sync.SavePlaceAsync(_profileId, push, _everything, Token));
+        (await StateAsync(salt.Id))?.Locator.Should().BeNull("the file isn't recognized yet");
+        (await SyncAsync(sync => sync.GetPlaceAsync(_profileId, document, _everything, Token))).Progress.Should().Be(push.Progress);
+
+        await RecogniseAsync();
+        await SyncAsync(sync => sync.SavePlaceAsync(_profileId, push, _everything, Token));
+        var state = await StateAsync(salt.Id);
+        (state?.Progress, state?.DeviceName).Should().Be((0.8, "Kobo"));
+        var echoed = await SyncAsync(sync => sync.GetPlaceAsync(_profileId, document, _everything, Token));
+        (echoed.Progress, echoed.DeviceId).Should().Be((push.Progress, "AB"));
+
+        await SaveAsync(salt.Id, 0.4);
+        var moved = await SyncAsync(sync => sync.GetPlaceAsync(_profileId, document, _everything, Token));
+        (moved.Progress, moved.Percentage, moved.Device).Should().Be(("/body/DocFragment[1]/body/p.0", 0.4, "Tablet"));
+        moved.Timestamp.Should().BeGreaterThanOrEqualTo(echoed.Timestamp ?? 0);
+
+        var byName = await SyncAsync(sync => sync.GetPlaceAsync(_profileId, ReaderAppFiles.NameFingerprint(path), _everything, Token));
+        byName.Percentage.Should().Be(0.4);
+        (await SyncAsync(sync => sync.GetPlaceAsync(_profileId, ReaderAppFiles.NameFingerprint(path), new MediaAccessFilter { AllowedBookRatings = ["Kids"], BlockUnratedContent = true }, Token)))
+            .Should().BeEquivalentTo(new KoreaderPlaceVM());
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task The_catalog_shows_a_profile_only_what_it_may_open()
+    {
+        await SeedAsync();
+        AddEpub($"{Author}/Salt.epub", "Salt");
+        AddEpub($"{Author}/Locked.epub", "Locked", isProtected: true);
+        await ScanAsync();
+        var salt = (await BooksAsync()).Single(b => b.Title == "Salt");
+        await SaveAsync(salt.Id, 0.4);
+        var libraryOnly = new MediaAccessFilter { HasAllLibraryAccess = false, AllowedLibraryIds = [_libraryId] };
+        var kidsOnly = new MediaAccessFilter { HasAllLibraryAccess = false, AllowedLibraryIds = [_libraryId], AllowedBookRatings = ["Kids"], BlockUnratedContent = true };
+
+        Task<T> Browse<T>(MediaAccessFilter access, Func<OpdsCatalog, OpdsReader, Task<T>> read, bool canDownload = true) =>
+            ReaderAppsAsync((repository, books, db) => read(
+                new OpdsCatalog(books, new ComicRepository(db, new Vora.Application.Books.Details.CatalogCredits([], [])), repository, TimeProvider.System),
+                new OpdsReader(_profileId, access, canDownload)));
+
+        var shelf = await Browse(libraryOnly, (catalog, reader) => catalog.BooksAsync(reader, false, 1, Token));
+        shelf.Publications.Select(p => (p.Title, p.Files.Count)).Should().Equal(("Locked", 0), ("Salt", 1));
+        shelf.Publications[1].Files[0].MediaType.Should().Be("application/epub+zip");
+        (await Browse(kidsOnly, (catalog, reader) => catalog.BooksAsync(reader, false, 1, Token))).Publications.Should().BeEmpty();
+        (await Browse(libraryOnly, (catalog, reader) => catalog.BooksAsync(reader, false, 1, Token), canDownload: false)).Publications.Should().BeEmpty();
+        (await Browse(libraryOnly, (catalog, reader) => catalog.HomeAsync(reader, Token))).Doors.Select(d => d.Path).Should().Equal("continue", "books/new", "books", "authors", "series");
+        (await Browse(libraryOnly, (catalog, reader) => catalog.ContinueAsync(reader, Token))).Publications.Should().ContainSingle().Which.Id.Should().Be(salt.Id);
+        (await Browse(libraryOnly, (catalog, reader) => catalog.SearchAsync(reader, "sal", 1, Token))).Publications.Should().ContainSingle();
+        var author = (await Browse(libraryOnly, (catalog, reader) => catalog.AuthorsAsync(reader, 1, Token))).Doors.Should().ContainSingle().Which;
+        (await Browse(libraryOnly, (catalog, reader) => catalog.AuthorAsync(reader, Guid.Parse(author.Path["authors/".Length..]), 1, Token)))?.Publications.Should().HaveCount(2);
+
+        var part = salt.MediaParts.Single().Id;
+        (await ReaderAppsAsync((repository, _, _) => repository.GetFileAsync(salt.Id, part, libraryOnly, Token))).Should().NotBeNull();
+        (await ReaderAppsAsync((repository, _, _) => repository.GetFileAsync(salt.Id, part, kidsOnly, Token))).Should().BeNull();
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_key_is_found_with_its_account_and_removed_only_by_its_profile()
+    {
+        await SeedAsync();
+        var key = new Vora.Domain.Entities.ReaderApps.ReaderAppKey { ProfileId = _profileId, Name = "Kobo", Prefix = "abcde", KeyHash = Guid.NewGuid().ToString("N") };
+        await ReaderAppsAsync(async (repository, _, _) =>
+        {
+            await repository.AddKeyAsync(key, Token);
+            await repository.MarkKeyUsedAsync(key.Id, DateTime.UtcNow, "127.0.0.1", Token);
+            return true;
+        });
+
+        var found = await ReaderAppsAsync((repository, _, _) => repository.GetKeyByHashAsync(key.KeyHash, Token));
+        (found?.Profile?.User?.Email, found?.LastUsedFrom).Should().Be((_tag + "@example.com", "127.0.0.1"));
+        (await ReaderAppsAsync((repository, _, _) => repository.RemoveKeyAsync(Guid.NewGuid(), key.Id, Token))).Should().BeFalse();
+        (await ReaderAppsAsync((repository, _, _) => repository.RemoveKeyAsync(_profileId, key.Id, Token))).Should().BeTrue();
+    }
+
+    private async Task<T> ReaderAppsAsync<T>(Func<ReaderAppRepository, BookRepository, VoraDbContext, Task<T>> act)
+    {
+        await using var db = database.NewContext();
+        return await act(new ReaderAppRepository(db), new BookRepository(db, new Vora.Application.Books.Details.CatalogCredits([], [])), db);
+    }
+
+    private ReaderAppFiles FilesOf(ReaderAppRepository repository) =>
+        new(repository, Substitute.For<Application.Tasks.ITaskQueueManager>(), new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()), NullLogger<ReaderAppFiles>.Instance);
+
+    private Task<bool> RecogniseAsync() => ReaderAppsAsync(async (repository, _, _) =>
+    {
+        var files = FilesOf(repository);
+        foreach (var file in (await repository.GetFilesToRecogniseAsync(Token)).Where(f => f.Path.StartsWith(Shelf, StringComparison.Ordinal))) await files.RecogniseAsync(file.FileId, file.Path, Token);
+        (await repository.GetFilesToRecogniseAsync(Token)).Should().NotContain(f => f.Path.StartsWith(Shelf));
+        return true;
+    });
+
+    private Task<Application.Books.ViewModels.ReadingStateVM?> StateAsync(Guid book) => UseAsync((_, reading) => reading.GetStateAsync(_profileId, book, _everything, Token));
+
+    private Task<T> SyncAsync<T>(Func<KoreaderSyncManager, Task<T>> act) => ReaderAppsAsync((repository, books, db) =>
+    {
+        var states = new ReadingStateRepository(db);
+        var comics = new ComicRepository(db, new Vora.Application.Books.Details.CatalogCredits([], []));
+        return act(new KoreaderSyncManager(
+            repository, FilesOf(repository), new ReadingManager(books, states, Watchlist(db), _notifier), new Application.Comics.ComicReadingManager(comics, states, Watchlist(db), _notifier),
+            new EbookShelf(), Options.Create(new StoragePathsOptions { ConvertedBooks = Path.Combine(_root, "converted") }), TimeProvider.System, NullLogger<KoreaderSyncManager>.Instance));
+    });
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task Want_to_Read_holds_several_library_books_and_starting_one_takes_it_off()

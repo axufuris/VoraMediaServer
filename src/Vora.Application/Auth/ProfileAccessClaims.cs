@@ -39,7 +39,8 @@ public static class ProfileAccessClaims
             new("canUseDiscover", (account.IsAdmin || account.CanUseDiscover).ToString()),
             new("canUseReleaseCalendar", (account.IsAdmin || account.CanUseReleaseCalendar).ToString()),
             new("canSearchSubtitles", (account.IsAdmin || account.CanSearchSubtitles).ToString()),
-            new("canUseReadAlong", (account.IsAdmin || account.CanUseReadAlong).ToString())
+            new("canUseReadAlong", (account.IsAdmin || account.CanUseReadAlong).ToString()),
+            new("canDownloadBookFiles", (account.IsAdmin || account.CanDownloadBookFiles).ToString())
         };
 
         if (!hasAllAccess)

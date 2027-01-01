@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Vora.Application.Integrations;
 using Vora.Application.Media;
 using Vora.Application.Media.SmartPlaylists;
+using Vora.Domain.Enums;
 
 namespace Vora.Api.Extensions;
 
@@ -105,8 +106,9 @@ public static class AuthExtensions
         BlockUnratedContent = user.BlockUnratedContent()
     };
 
-    public static MediaAccessFilter GetMediaAccessFilter(this ClaimsPrincipal user) => new()
+    public static MediaAccessFilter GetMediaAccessFilter(this ClaimsPrincipal user, IReadOnlyCollection<LibraryType>? collectedReading = null) => new()
     {
+        CollectedReading = collectedReading ?? [],
         AllowedBookRatings = user.GetAllowedBookRatings(),
         AllowedComicRatings = user.GetAllowedComicRatings(),
         HasAllLibraryAccess = user.HasAllLibraryAccess(),
@@ -162,6 +164,9 @@ public static class AuthExtensions
     public static bool CanSearchSubtitles(this ClaimsPrincipal user) => !DeniedBy(user, "canSearchSubtitles");
 
     public static bool CanUseReadAlong(this ClaimsPrincipal user) => !DeniedBy(user, "canUseReadAlong");
+
+    public static bool CanDownloadBookFiles(this ClaimsPrincipal user) =>
+        user.FindFirst("canDownloadBookFiles") is { } claim && bool.TryParse(claim.Value, out var value) && value;
 
     private static bool DeniedBy(ClaimsPrincipal user, string claimType) =>
         user.FindFirst(claimType) is { } claim && bool.TryParse(claim.Value, out var value) && !value;

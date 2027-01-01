@@ -35,6 +35,7 @@ public class CollectionWriteEndpointTests : IClassFixture<VoraApiTestFactory>
         { "PUT", $"/api/collections/{CollectionId}/items/reorder", $"{{\"mediaItemIds\":[\"{MediaId}\"]}}" },
         { "PUT", $"/api/collections/{CollectionId}/items/{MediaId}/chronology", "{\"inUniverseYear\":1954,\"locked\":true}" },
         { "POST", $"/api/collections/{CollectionId}/sync-chronology", null },
+        { "GET", $"/api/collections/holding/{MediaId}", null },
     };
 
     private static HttpRequestMessage Request(string method, string path, string? body) =>
