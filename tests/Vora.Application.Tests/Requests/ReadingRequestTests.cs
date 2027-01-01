@@ -1,0 +1,308 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using System.Linq.Expressions;
+using Vora.Application.Analysis;
+using Vora.Application.Libraries;
+using Vora.Application.Media;
+using Vora.Application.Notifications;
+using Vora.Application.Requests;
+using Vora.Application.Requests.Approval;
+using Vora.Application.Requests.Dtos;
+using Vora.Application.Requests.ViewModels;
+using Vora.Application.Settings;
+using Vora.Application.Users;
+using Vora.Domain.Entities.Library;
+using Vora.Domain.Entities.Requests;
+using Vora.Domain.Entities.Settings;
+using Vora.Domain.Entities.Users;
+using Vora.Domain.Enums;
+using Vora.Plugins.Dtos;
+using Vora.Plugins.Interfaces;
+using BookFormat = Vora.Domain.Enums.BookFormat;
+using Asked = Vora.Plugins.Dtos.BookFormat;
+
+namespace Vora.Application.Tests.Requests;
+
+public class ReadingRequestTests
+{
+    private const string Title = "The Paper Lighthouse";
+    private const string Author = "Ada Example";
+    private readonly IRequestRepository _requests = Substitute.For<IRequestRepository>();
+    private readonly IRequestedBookRepository _books = Substitute.For<IRequestedBookRepository>();
+    private readonly IUserRepository _users = Substitute.For<IUserRepository>();
+    private readonly ILibraryRepository _libraries = Substitute.For<ILibraryRepository>();
+    private readonly IRequestNotificationService _email = Substitute.For<IRequestNotificationService>();
+    private readonly IAdminNotificationManager _notices = Substitute.For<IAdminNotificationManager>();
+    private readonly IReadingRequestProvider _plugin = Substitute.For<IReadingRequestProvider>();
+    private readonly ServerSetting _settings = new() { RequestApprovalMode = RequestApprovalMode.Automatic };
+    private readonly User _account = new() { Email = "sam@example.com", DisplayName = "Sam", CanRequestMedia = true, HasAllLibraryAccess = true };
+    private readonly UserProfile _profile;
+    private readonly List<MediaRequest> _saved = [];
+    private readonly RequestServerVM _server;
+    private readonly RequestManager _manager;
+    private readonly ReadingRequestManager _reading;
+
+    public ReadingRequestTests()
+    {
+        _profile = new UserProfile { Name = "Sam", UserId = _account.Id, HasAllLibraryAccess = true };
+        _server = Server("Book");
+        _plugin.Id.Returns("made_up_books");
+        _plugin.SupportedMediaTypes.Returns(["Book", "EBook", "Audiobook"]);
+        Accepts();
+        _users.GetProfileByIdAsync(_profile.Id).Returns(_profile);
+        _users.GetUserByIdAsync(_account.Id).Returns(_account);
+        _requests.GetAllServersAsync().Returns(_ => [_server]);
+        _requests.GetServerAsync(Arg.Any<Guid?>(), Arg.Any<string>()).Returns(_ => _server);
+        _requests.GetRequestAsync(Arg.Any<string>(), Arg.Any<string>()).Returns(call => _saved.FirstOrDefault(r => r.ExternalId == call.ArgAt<string>(0) && r.Type == call.ArgAt<string>(1)));
+        _requests.GetRequestByIdAsync(Arg.Any<Guid>()).Returns(call => _saved.FirstOrDefault(r => r.Id == call.Arg<Guid>()));
+        _requests.GetRequestsAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<string>()).Returns(call => _saved.Where(r => r.Type == call.Arg<string>()).ToDictionary(r => r.ExternalId));
+        _requests.GetOpenRequestsAsync().Returns(_ => _saved.Where(r => r.Status is RequestStatus.Pending or RequestStatus.Processing).ToList());
+        _requests.When(r => r.AddRequestAsync(Arg.Any<MediaRequest>())).Do(call => _saved.Add(call.Arg<MediaRequest>()));
+        _books.FindCandidatesAsync(Arg.Any<RequestedBook>(), Arg.Any<CancellationToken>()).Returns([]);
+        _libraries.GetAllProjectedAsync(Arg.Any<Expression<Func<MediaLibrary, LibraryType>>>()).Returns([LibraryType.EBook, LibraryType.Audiobook]);
+
+        var settings = Substitute.For<ISystemSettingsRepository>();
+        settings.GetSettingsAsync().Returns(_ => _settings);
+        var services = Substitute.For<IServiceProvider>();
+        services.GetService(typeof(IEnumerable<IVoraPlugin>)).Returns(new IVoraPlugin[] { _plugin });
+        services.GetService(typeof(IAdminNotificationManager)).Returns(_notices);
+        var approval = new RequestApprovalManager(settings, _users, _requests, services, NullLogger<RequestApprovalManager>.Instance);
+        _manager = new RequestManager(_requests, Substitute.For<IMediaRepository>(), _users, _email, Substitute.For<IClientNotifier>(), NullLogger<RequestManager>.Instance, services, approval, _books);
+        _reading = new ReadingRequestManager(_manager, _requests, _books, _users, _libraries, approval, [_plugin]);
+    }
+
+    private static RequestServerVM Server(string type, string settings = "{}") => new()
+    {
+        Id = Guid.NewGuid(), Name = "Made-up books", ProviderId = "made_up_books", MediaType = type, Hostname = "books.test", Port = 1234, ApiKey = "k",
+        UrlBase = "", IsEnabled = true, IsDefault = true, ProviderSettingsJson = settings
+    };
+
+    private void Accepts() => _plugin.RequestAsync(Arg.Any<RequestServerConnection>(), Arg.Any<ReadingRequest>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        .Returns(call => call.Arg<ReadingRequest>().Formats.Select(format => new RequestPartResult { Format = format }).ToList());
+
+    private void Refuses(string reason) => _plugin.RequestAsync(Arg.Any<RequestServerConnection>(), Arg.Any<ReadingRequest>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        .Returns([new RequestPartResult { Problem = RequestProblem.Refused, Message = reason }]);
+
+    private void OnShelf(params BookOnShelf[] shelf)
+    {
+        _books.FindCandidatesAsync(Arg.Any<RequestedBook>(), Arg.Any<CancellationToken>()).Returns(shelf.ToList());
+        _books.GetAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns(call => shelf.Where(b => call.Arg<IReadOnlyCollection<Guid>>().Contains(b.Id)).ToList());
+    }
+
+    private static BookOnShelf Shelved(BookFormat format, string title = Title, string authors = Author, string? asin = null) => new(Guid.NewGuid(), format, title, authors, asin, null);
+
+    private static CreateReadingRequestDto Ask(string type, bool both = false, string id = "hc:501") => new() { Type = type, ExternalId = id, Title = Title, Author = Author, BothFormats = both };
+
+    private Task<WatchlistRequestVM?> RequestAsync(CreateReadingRequestDto ask) => _reading.RequestAsync(_profile.Id, ask, TestContext.Current.CancellationToken);
+
+    private async Task SentFormatsAsync(params Asked[] formats) => await _plugin.Received(1).RequestAsync(
+        Arg.Any<RequestServerConnection>(), Arg.Is<ReadingRequest>(r => r.Formats.SequenceEqual(formats)), Arg.Any<string>(), Arg.Any<CancellationToken>());
+
+    [Theory]
+    [InlineData("EBook", Asked.EBook)]
+    [InlineData("audiobook", Asked.Audiobook)]
+    public async Task A_book_request_goes_to_the_book_server_in_its_own_format(string type, Asked format)
+    {
+        var outcome = await RequestAsync(Ask(type));
+
+        outcome!.RequestStatus.Should().Be(RequestStatus.Processing);
+        outcome.CouldNotSend.Should().BeFalse();
+        _saved.Should().ContainSingle().Which.Type.Should().Be(format.ToString());
+        await SentFormatsAsync(format);
+    }
+
+    [Fact]
+    public async Task A_refused_request_keeps_the_reason_and_tells_the_admins_and_a_later_success_clears_it()
+    {
+        Refuses("Pick a root folder first.");
+
+        var outcome = await RequestAsync(Ask("EBook"));
+
+        outcome!.CouldNotSend.Should().BeTrue();
+        outcome.RequestStatus.Should().Be(RequestStatus.Pending);
+        var request = _saved.Single();
+        request.ApprovalReasons.Should().Equal(RequestApprovalReasons.CouldNotSend);
+        request.ApprovalNotes.Should().Equal("Pick a root folder first.");
+        await _notices.Received(1).RaiseAsync(AdminNotificationSeverity.Warning, Arg.Any<string>(), Arg.Is<string>(text => text.Contains(Title) && text.Contains("root folder")), Arg.Any<string>(), true);
+
+        Accepts();
+        (await _manager.SendRequestAsync(request.Id, cancellationToken: TestContext.Current.CancellationToken)).IsSent.Should().BeTrue();
+        request.ApprovalReasons.Should().BeEmpty();
+        request.ApprovalNotes.Should().BeEmpty();
+        request.Status.Should().Be(RequestStatus.Processing);
+    }
+
+    [Fact]
+    public async Task Both_formats_are_one_request_only_when_the_server_lets_the_person_choose()
+    {
+        await RequestAsync(Ask("EBook", both: true));
+        await SentFormatsAsync(Asked.EBook);
+
+        _saved.Clear();
+        _server.ProviderSettingsJson = """{"letPersonChoose":true}""";
+        await RequestAsync(Ask("EBook", both: true));
+
+        _saved.Should().ContainSingle();
+        await SentFormatsAsync(Asked.EBook, Asked.Audiobook);
+    }
+
+    [Fact]
+    public async Task A_format_already_on_the_shelf_is_not_asked_for_again()
+    {
+        _server.ProviderSettingsJson = """{"letPersonChoose":true}""";
+        OnShelf(Shelved(BookFormat.EBook));
+
+        (await RequestAsync(Ask("EBook")))!.RequestStatus.Should().Be(RequestStatus.Available);
+        _saved.Should().BeEmpty();
+
+        await RequestAsync(Ask("EBook", both: true));
+        _saved.Should().ContainSingle().Which.Type.Should().Be("Audiobook");
+        await SentFormatsAsync(Asked.Audiobook);
+    }
+
+    public static TheoryData<string> Limits => ["libraries", "account libraries", "book ratings", "film ratings", "unrated"];
+
+    [Theory]
+    [MemberData(nameof(Limits))]
+    public async Task A_limited_account_can_neither_search_nor_request(string limit)
+    {
+        switch (limit)
+        {
+            case "libraries": _profile.HasAllLibraryAccess = false; break;
+            case "account libraries": _account.HasAllLibraryAccess = false; break;
+            case "book ratings": _profile.AllowedBookRatings = ["Everyone"]; break;
+            case "film ratings": _profile.AllowedMovieRatings = ["PG"]; break;
+            default: _profile.BlockUnratedContent = true; break;
+        }
+
+        (await _reading.GetTypesAsync(_profile.Id)).Should().BeEmpty();
+        (await _reading.SearchAsync(_profile.Id, "EBook", "paper", TestContext.Current.CancellationToken)).Should().BeNull();
+        (await RequestAsync(Ask("EBook"))).Should().BeNull();
+        (await _manager.ProcessWatchlistAdditionAsync("hc:501", "made_up_books", Title, "EBook", "", _profile.Id, null)).Should().BeNull();
+        _saved.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Only_types_with_a_library_and_a_server_are_offered()
+    {
+        _libraries.GetAllProjectedAsync(Arg.Any<Expression<Func<MediaLibrary, LibraryType>>>()).Returns([LibraryType.Movie, LibraryType.Audiobook, LibraryType.Comic]);
+
+        (await _reading.GetTypesAsync(_profile.Id)).Select(type => type.Type).Should().Equal("Audiobook");
+
+        _settings.RequestApprovalMode = RequestApprovalMode.Disabled;
+        (await _reading.GetTypesAsync(_profile.Id)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task A_search_marks_what_is_requested_and_passes_on_why_it_failed()
+    {
+        _plugin.FindTitlesAsync(Arg.Any<RequestServerConnection>(), "paper", Arg.Any<CancellationToken>()).Returns(RequestAnswer<IReadOnlyList<RequestTitle>>.Of([
+            new RequestTitle { Id = "hc:501", Title = Title, Creator = Author, Formats = [Asked.EBook, Asked.Audiobook] },
+            new RequestTitle { Id = "hc:502", Title = "Only To Hear", Creator = Author, Formats = [Asked.Audiobook] }]));
+        await RequestAsync(Ask("EBook"));
+
+        var found = await _reading.SearchAsync(_profile.Id, "EBook", " paper ", TestContext.Current.CancellationToken);
+
+        var title = found!.Titles.Should().ContainSingle().Subject;
+        title.RequestStatus.Should().Be(RequestStatus.Processing);
+        title.HasBothFormats.Should().BeTrue();
+
+        _plugin.FindTitlesAsync(Arg.Any<RequestServerConnection>(), "down", Arg.Any<CancellationToken>()).Returns(RequestAnswer<IReadOnlyList<RequestTitle>>.Failed(RequestProblem.Unreachable, "It didn't answer."));
+        (await _reading.SearchAsync(_profile.Id, "EBook", "down", TestContext.Current.CancellationToken))!.Message.Should().Be("It didn't answer.");
+    }
+
+    [Fact]
+    public async Task A_book_that_arrives_closes_its_request_and_tells_the_requester()
+    {
+        await RequestAsync(Ask("Audiobook"));
+        var (wrongFormat, other, right) = (Shelved(BookFormat.EBook), Shelved(BookFormat.Audiobook, authors: "Someone Else"), Shelved(BookFormat.Audiobook, "The Paper Lighthouse: A Novel", "Ada Example; Bo Sample"));
+        OnShelf(wrongFormat, other, right);
+
+        await _manager.ArrivedAsync(Guid.NewGuid(), [wrongFormat.Id, other.Id], TestContext.Current.CancellationToken);
+        _saved.Single().Status.Should().Be(RequestStatus.Processing);
+
+        await _manager.ArrivedAsync(Guid.NewGuid(), [right.Id], TestContext.Current.CancellationToken);
+        _saved.Single().Status.Should().Be(RequestStatus.Available);
+        await _email.Received(1).NotifyRequestAvailableAsync(_saved.Single(), right.Id, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_request_for_both_formats_waits_for_both()
+    {
+        _server.ProviderSettingsJson = """{"letPersonChoose":true}""";
+        await RequestAsync(Ask("EBook", both: true));
+        var (book, recording) = (Shelved(BookFormat.EBook), Shelved(BookFormat.Audiobook));
+
+        OnShelf(book);
+        await _manager.ArrivedAsync(Guid.NewGuid(), [book.Id], TestContext.Current.CancellationToken);
+        _saved.Single().Status.Should().Be(RequestStatus.Processing);
+
+        OnShelf(book, recording);
+        await _manager.ArrivedAsync(Guid.NewGuid(), [recording.Id], TestContext.Current.CancellationToken);
+        _saved.Single().Status.Should().Be(RequestStatus.Available);
+    }
+
+    [Fact]
+    public async Task A_failure_while_matching_never_reaches_the_scan()
+    {
+        _requests.GetOpenRequestsAsync().Returns<List<MediaRequest>>(_ => throw new InvalidOperationException("down"));
+
+        var act = () => _manager.ArrivedAsync(Guid.NewGuid(), [Guid.NewGuid()], TestContext.Current.CancellationToken);
+
+        await act.Should().NotThrowAsync();
+    }
+
+    [Fact]
+    public async Task Progress_comes_from_the_server_the_request_was_sent_to()
+    {
+        await RequestAsync(Ask("EBook"));
+        _plugin.GetStateAsync(Arg.Any<RequestServerConnection>(), Arg.Any<ReadingRequest>(), Arg.Any<CancellationToken>())
+            .Returns(RequestAnswer<IReadOnlyList<RequestPartState>>.Of([new RequestPartState { Stage = RequestStage.Downloading, Percent = 40 }]));
+
+        var progress = await _manager.GetProgressAsync(_saved.Single().Id, TestContext.Current.CancellationToken);
+
+        progress!.Stage.Should().Be(RequestStage.Downloading);
+        progress.Percent.Should().Be(40);
+    }
+
+    [Theory]
+    [InlineData("The Paper Lighthouse", "Ada Example", true)]
+    [InlineData("Paper Lighthouse", "ada example", true)]
+    [InlineData("The Paper Lighthouse: A Novel", "Ada Example", true)]
+    [InlineData("The Paper Lighthouse 2", "Ada Example", false)]
+    [InlineData("The Paper Lighthouse", "Bo Sample", false)]
+    [InlineData("The Paper Lighthouse", "", false)]
+    public void Without_a_shared_id_the_title_and_an_author_have_to_agree(string title, string authors, bool isIt)
+    {
+        RequestedBook.Of("hc:501", Title, "EBook", new ReadingRequestDetails { Author = Author }).Is(Shelved(BookFormat.EBook, title, authors)).Should().Be(isIt);
+    }
+
+    [Fact]
+    public void A_shared_id_is_enough_on_its_own()
+    {
+        var wanted = RequestedBook.Of("az:B0ABCDEFGH", "Another Name", "Audiobook", new ReadingRequestDetails());
+
+        wanted.Is(Shelved(BookFormat.Audiobook, asin: "B0ABCDEFGH")).Should().BeTrue();
+        wanted.Is(Shelved(BookFormat.EBook, asin: "B0ABCDEFGH")).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("EBook", true)]
+    [InlineData("Audiobook", true)]
+    [InlineData("Comic", false)]
+    public void The_recommended_rules_send_books_and_hold_comics(string type, bool approves)
+    {
+        var decision = RequestApprovalPolicy.Decide(RequestApprovalMode.Conditional, RequestApprovalRules.Recommended(), RequestedTitle.Of(type));
+
+        decision.Approve.Should().Be(approves);
+        decision.Reasons.Should().Equal(approves ? [] : [RequestApprovalReasons.ComicsRequireApproval]);
+    }
+
+    [Theory]
+    [InlineData("Book", "EBook", true)]
+    [InlineData("Book", "Audiobook", true)]
+    [InlineData("Book", "Comic", false)]
+    [InlineData("EBook", "Audiobook", false)]
+    [InlineData("movie", "Movie", true)]
+    public void A_book_server_takes_both_book_formats(string server, string request, bool serves) =>
+        RequestTypes.Serves(server, request).Should().Be(serves);
+}

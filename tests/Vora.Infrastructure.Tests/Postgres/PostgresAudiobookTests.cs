@@ -8,6 +8,7 @@ using Vora.Application.Books.Scanning;
 using Vora.Application.Media;
 using Vora.Application.Metadata;
 using Vora.Application.Posters;
+using Vora.Application.Requests;
 using Vora.Application.Settings;
 using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Library;
@@ -28,6 +29,7 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
     private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
     private readonly Files _files = new();
     private readonly IClientNotifier _notifier = Substitute.For<IClientNotifier>();
+    private readonly IBookArrivals _arrivals = Substitute.For<IBookArrivals>();
 
     private string Shelf => Path.Combine(_root, "books");
     private string Author => "Ada Example " + _tag;
@@ -77,7 +79,7 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
         var reader = new AudiobookReader(_files, _files, Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "artwork") }), NullLogger<AudiobookReader>.Instance);
         var manager = new AudiobookScanManager(
             new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), new SystemSettingsRepository(db), new BookScanRepository(db, media, new ReferenceWriteGate()),
-            media, NoSeriesCanvases.Instance, reader, _notifier, NullLogger<AudiobookScanManager>.Instance);
+            media, NoSeriesCanvases.Instance, reader, _notifier, _arrivals, NullLogger<AudiobookScanManager>.Instance);
         return only == null
             ? await manager.ScanLibraryAsync(_libraryId, false, Substitute.For<ITaskProgressReporter>(), TestContext.Current.CancellationToken)
             : await manager.ScanFolderOfAsync(_libraryId, only, TestContext.Current.CancellationToken);

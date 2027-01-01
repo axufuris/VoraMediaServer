@@ -6,6 +6,7 @@ public class ProviderOptionDto
 {
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    public string[]? MediaTypes { get; set; }
 }
 
 public interface IRequestProvider : IVoraPlugin

@@ -53,10 +53,9 @@ public abstract class ReadingCalendarProviderBase : ICalendarProvider
     {
         Id = $"{Id}_{release.Id}",
         ExternalId = release.TitleId,
-        ExternalProviderId = _requests.Id,
         Title = release.Title,
         SubTitle = release.SubTitle,
-        MediaType = _requests.SupportedMediaTypes[0],
+        MediaType = release.Format?.ToString() ?? _requests.SupportedMediaTypes[0],
         ReleaseDate = release.Date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
         ReleaseType = release.Format switch
         {

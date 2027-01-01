@@ -1,0 +1,177 @@
+using System.Text.Json;
+using Vora.Application.Libraries;
+using Vora.Application.Requests.Approval;
+using Vora.Application.Requests.Dtos;
+using Vora.Application.Requests.ViewModels;
+using Vora.Application.Users;
+using Vora.Domain.Enums;
+using Vora.Plugins.Dtos;
+using Vora.Plugins.Interfaces;
+
+namespace Vora.Application.Requests;
+
+public interface IReadingRequestManager
+{
+    Task<IReadOnlyList<ReadingRequestTypeVM>> GetTypesAsync(Guid profileId);
+    Task<RequestableTitlesVM?> SearchAsync(Guid profileId, string type, string query, CancellationToken cancellationToken = default);
+    Task<WatchlistRequestVM?> RequestAsync(Guid profileId, CreateReadingRequestDto dto, CancellationToken cancellationToken = default);
+}
+
+public sealed class ReadingRequestManager(
+    IRequestManager requests,
+    IRequestRepository repository,
+    IRequestedBookRepository books,
+    IUserRepository users,
+    ILibraryRepository libraries,
+    IRequestApprovalManager approval,
+    IEnumerable<IVoraPlugin> plugins) : IReadingRequestManager
+{
+    private const int LongestId = 64;
+    private const int LongestTitle = 500;
+    private const int LongestAddress = 1024;
+    private static readonly string[] Types = [RequestTypes.EBook, RequestTypes.Audiobook, RequestTypes.Comic];
+
+    private sealed record Taker(string Type, RequestServerVM Server, IReadingRequestProvider Plugin);
+
+    public async Task<IReadOnlyList<ReadingRequestTypeVM>> GetTypesAsync(Guid profileId) =>
+        (await TakersAsync(profileId)).Select(taker => new ReadingRequestTypeVM
+        {
+            Type = taker.Type,
+            LetsPersonChoose = RequestTypes.IsBook(taker.Type) && Setting(taker.Server, "letPersonChoose"),
+            StartsOnBoth = Setting(taker.Server, taker.Type == RequestTypes.EBook ? "ebookRequestAddsAudiobook" : "audiobookRequestAddsEbook")
+        }).ToList();
+
+    public async Task<RequestableTitlesVM?> SearchAsync(Guid profileId, string type, string query, CancellationToken cancellationToken = default)
+    {
+        if (await TakerAsync(profileId, type) is not { } taker) return null;
+        if (string.IsNullOrWhiteSpace(query)) return new RequestableTitlesVM();
+
+        var answer = await taker.Plugin.FindTitlesAsync(Connection(taker.Server), query.Trim(), cancellationToken);
+        if (answer.Value == null) return new RequestableTitlesVM { Message = answer.Message };
+
+        var formats = RequestTypes.Formats(taker.Type);
+        var titles = answer.Value
+            .Where(title => title.Id.Length <= LongestId && (formats.Count == 0 || title.Formats.Contains(formats[0])))
+            .ToList();
+        var requested = await repository.GetRequestsAsync(titles.Select(title => title.Id), taker.Type);
+
+        var found = new List<RequestableTitleVM>();
+        foreach (var title in titles)
+        {
+            found.Add(new RequestableTitleVM
+            {
+                ExternalId = title.Id,
+                Title = title.Title,
+                Author = title.Creator,
+                Year = title.Year,
+                Publisher = title.Publisher,
+                Description = title.Description,
+                IssueCount = title.IssueCount,
+                CoverUrl = title.CoverUrl,
+                HasBothFormats = title.Formats.Distinct().Count() > 1,
+                MediaItemId = await OnShelfAsync(taker.Type, title.Id, title.Title, title.Creator, cancellationToken),
+                RequestStatus = requested.TryGetValue(title.Id, out var request) ? request.Status : null
+            });
+        }
+        return new RequestableTitlesVM { Titles = found };
+    }
+
+    public async Task<WatchlistRequestVM?> RequestAsync(Guid profileId, CreateReadingRequestDto dto, CancellationToken cancellationToken = default)
+    {
+        if (await TakerAsync(profileId, dto.Type) is not { } taker) return null;
+        if (string.IsNullOrWhiteSpace(dto.ExternalId) || dto.ExternalId.Length > LongestId || string.IsNullOrWhiteSpace(dto.Title)) return null;
+
+        var chooses = RequestTypes.IsBook(taker.Type) && Setting(taker.Server, "letPersonChoose");
+        var other = taker.Type == RequestTypes.EBook ? RequestTypes.Audiobook : RequestTypes.EBook;
+        var wanted = chooses && dto.BothFormats ? new[] { taker.Type, other } : [taker.Type];
+
+        var missing = new List<string>();
+        foreach (var type in wanted)
+        {
+            if (await OnShelfAsync(type, dto.ExternalId, dto.Title, dto.Author, cancellationToken) == null) missing.Add(type);
+        }
+        if (missing.Count == 0) return new WatchlistRequestVM { RequestStatus = RequestStatus.Available };
+
+        var separate = missing.Count < 2;
+        foreach (var type in missing)
+        {
+            separate |= await repository.GetRequestAsync(dto.ExternalId, type) != null;
+        }
+        if (!separate) return await SendAsync(profileId, dto, taker, taker.Type, bothFormats: true, chooses);
+
+        WatchlistRequestVM? outcome = null;
+        foreach (var type in missing)
+        {
+            var sent = await SendAsync(profileId, dto, taker, type, bothFormats: false, chooses);
+            if (outcome == null || sent?.CouldNotSend == true) outcome = sent;
+        }
+        return outcome;
+    }
+
+    private Task<WatchlistRequestVM?> SendAsync(Guid profileId, CreateReadingRequestDto dto, Taker taker, string type, bool bothFormats, bool onlyAskedFormats) =>
+        requests.ProcessWatchlistAdditionAsync(
+            dto.ExternalId.Trim(),
+            taker.Server.ProviderId,
+            Shorten(dto.Title.Trim(), LongestTitle),
+            type,
+            WebAddress(dto.CoverUrl),
+            profileId,
+            null,
+            new ReadingRequestDetails
+            {
+                Author = string.IsNullOrWhiteSpace(dto.Author) ? null : Shorten(dto.Author.Trim(), LongestTitle),
+                BothFormats = bothFormats,
+                OnlyAskedFormats = onlyAskedFormats
+            });
+
+    private async Task<Guid?> OnShelfAsync(string type, string externalId, string title, string? author, CancellationToken cancellationToken)
+    {
+        if (!RequestTypes.IsBook(type)) return null;
+        var wanted = RequestedBook.Of(externalId, title, type, new ReadingRequestDetails { Author = author });
+        return wanted.FoundIn(await books.FindCandidatesAsync(wanted, cancellationToken))?.Id;
+    }
+
+    private async Task<Taker?> TakerAsync(Guid profileId, string type) =>
+        (await TakersAsync(profileId)).FirstOrDefault(taker => taker.Type == RequestTypes.Canonical(type));
+
+    private async Task<IReadOnlyList<Taker>> TakersAsync(Guid profileId)
+    {
+        if (await users.GetProfileByIdAsync(profileId) is not { } profile || await users.GetUserByIdAsync(profile.UserId) is not { CanRequestMedia: true } account) return [];
+        if (!ReadingRequestLimits.MayRequest(account, profile)) return [];
+        if ((await approval.ForAccountAsync(account)).Mode == RequestApprovalMode.Disabled) return [];
+
+        var kept = (await libraries.GetAllProjectedAsync(library => library.Type)).Select(type => type.ToString()).ToHashSet(StringComparer.Ordinal);
+        var servers = await repository.GetAllServersAsync();
+        var readers = plugins.OfType<IReadingRequestProvider>().ToList();
+        return Types
+            .Where(kept.Contains)
+            .Select(type => RequestTypes.ServersFor(servers, type).FirstOrDefault(server => server.IsDefault) is { } server
+                && readers.FirstOrDefault(plugin => plugin.Id == server.ProviderId) is { } plugin
+                    ? new Taker(type, server, plugin)
+                    : null)
+            .OfType<Taker>()
+            .ToList();
+    }
+
+    private static RequestServerConnection Connection(RequestServerVM server) =>
+        RequestServerConnection.To(server.Hostname, server.Port, server.UseSsl, server.UrlBase, server.ApiKey);
+
+    private static bool Setting(RequestServerVM server, string name)
+    {
+        try
+        {
+            using var settings = JsonDocument.Parse(string.IsNullOrWhiteSpace(server.ProviderSettingsJson) ? "{}" : server.ProviderSettingsJson);
+            return settings.RootElement.ValueKind == JsonValueKind.Object
+                && settings.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static string WebAddress(string? address) =>
+        address is { Length: <= LongestAddress } && Uri.TryCreate(address, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) ? address : string.Empty;
+
+    private static string Shorten(string text, int longest) => text.Length > longest ? text[..longest] : text;
+}

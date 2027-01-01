@@ -21,7 +21,7 @@ public sealed class ReadingCalendarProviderTests
 
         var events = await provider.GetEventsAsync(new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(2026, 3, 31, 0, 0, 0, DateTimeKind.Utc), TestContext.Current.CancellationToken);
 
-        events.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Id = "chaptarr_calendar_hc:77_audiobook", ExternalId = "hc:77", ExternalProviderId = "chaptarr_requester", Title = "The Paper Lighthouse", SubTitle = "Ada Example", MediaType = "Book", ReleaseType = "Audiobook", ReleaseDate = new DateTime(2026, 3, 5, 0, 0, 0, DateTimeKind.Utc), IsInLibrary = true });
+        events.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Id = "chaptarr_calendar_hc:77_audiobook", ExternalId = "hc:77", Title = "The Paper Lighthouse", SubTitle = "Ada Example", MediaType = "Audiobook", ReleaseType = "Audiobook", ReleaseDate = new DateTime(2026, 3, 5, 0, 0, 0, DateTimeKind.Utc), IsInLibrary = true });
         host.Sent.Should().HaveCount(3);
         host.Warnings.Should().ContainSingle().Which.Should().Contain("Three").And.NotContain("key-three");
     }

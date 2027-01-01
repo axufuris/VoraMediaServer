@@ -5,7 +5,6 @@ using Vora.Plugins.Providers.RequestServers;
 
 namespace Vora.Plugins.Providers.Chaptarr;
 
-[NotOffered]
 public sealed class ChaptarrCalendarProvider(IHttpClientFactory clients, IServiceScopeFactory scopeFactory, ILogger<ChaptarrCalendarProvider> logger, ILogger<ChaptarrRequestProvider> requestLogger)
     : ReadingCalendarProviderBase(new ChaptarrRequestProvider(clients, requestLogger), scopeFactory, logger)
 {

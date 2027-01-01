@@ -5,7 +5,10 @@ namespace Vora.Application.Requests.Approval;
 
 public sealed record RequestedTitle(bool IsShow, SeriesFactsDto? Facts, IReadOnlyList<SeasonHoldingDto> Holdings)
 {
+    public string Type { get; private init; } = "Movie";
+
     public static RequestedTitle Movie() => new(false, null, []);
+    public static RequestedTitle Of(string type) => new(false, null, []) { Type = RequestTypes.Canonical(type) };
     public static RequestedTitle Show(SeriesFactsDto? facts, IReadOnlyList<SeasonHoldingDto>? holdings = null) => new(true, facts, holdings ?? []);
 }
 
@@ -73,6 +76,12 @@ public static class RequestApprovalPolicy
 
         decision.Pass(ApprovalModeRule, "Conditional", "Requests that pass every rule are sent");
 
+        if (RequestTypes.IsReading(title.Type))
+        {
+            CheckReading(decision, rules, title.Type);
+            return decision;
+        }
+
         if (!title.IsShow)
         {
             if (rules.AutoApproveMovies) decision.Pass("Movies", "A movie", "Sent automatically");
@@ -100,6 +109,18 @@ public static class RequestApprovalPolicy
         return decision;
     }
 
+
+    private static void CheckReading(RequestApprovalDecision decision, RequestApprovalRules rules, string type)
+    {
+        var (approves, rule, found, reason, message) = type switch
+        {
+            RequestTypes.EBook => (rules.AutoApproveEBooks, "E-books", "An e-book", RequestApprovalReasons.EBooksRequireApproval, "E-book requests wait for an administrator."),
+            RequestTypes.Audiobook => (rules.AutoApproveAudiobooks, "Audiobooks", "An audiobook", RequestApprovalReasons.AudiobooksRequireApproval, "Audiobook requests wait for an administrator."),
+            _ => (rules.AutoApproveComics, "Comics", "A comic", RequestApprovalReasons.ComicsRequireApproval, "Comic requests wait for an administrator.")
+        };
+        if (approves) decision.Pass(rule, found, "Sent automatically");
+        else decision.Fail(rule, found, "Wait for approval", reason, message);
+    }
 
     private static void CheckMetadata(RequestApprovalDecision decision, RequestApprovalRules rules, SeriesFactsDto facts)
     {
