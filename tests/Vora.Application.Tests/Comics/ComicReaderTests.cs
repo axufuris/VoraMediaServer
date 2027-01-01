@@ -23,7 +23,7 @@ public sealed class ComicReaderTests : IDisposable
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     private ComicReader Reader(ComicLimits? limits = null, IPdfPages? pdf = null) =>
-        new(new ComicPageCache(CacheFolder, 100_000_000, NullLogger<ComicPageCache>.Instance), pdf ?? _pdf, limits);
+        new(new ComicPageCache(CacheFolder, 100_000_000, NullLogger<ComicPageCache>.Instance), pdf ?? _pdf, Substitute.For<IAvifDecoder>(), limits);
 
     private string Save(string name, byte[] content)
     {
@@ -67,12 +67,12 @@ public sealed class ComicReaderTests : IDisposable
         pages.Select(page => page.IsDoublePage).Should().Equal(false, true, false);
         for (var i = 0; i < 3; i++)
         {
-            using var page = (await reader.GetPageAsync(path, i, null, Token))!;
+            using var page = (await reader.GetPageAsync(path, i, null, cancellationToken: Token))!;
             page.MediaType.Should().Be("image/png");
             (await Image.IdentifyAsync(page.Content, Token)).Width.Should().Be(pages[i].Width);
         }
-        (await reader.GetPageAsync(path, 3, null, Token)).Should().BeNull();
-        (await reader.GetPageAsync(path, -1, null, Token)).Should().BeNull();
+        (await reader.GetPageAsync(path, 3, null, cancellationToken: Token)).Should().BeNull();
+        (await reader.GetPageAsync(path, -1, null, cancellationToken: Token)).Should().BeNull();
     }
 
     [Theory]
@@ -104,7 +104,7 @@ public sealed class ComicReaderTests : IDisposable
             {
                 foreach (var page in await reader.GetPagesAsync(path, Token))
                 {
-                    using var image = await reader.GetPageAsync(path, page.Index, 240, Token);
+                    using var image = await reader.GetPageAsync(path, page.Index, 240, cancellationToken: Token);
                 }
             }
             catch (BookFileException)
@@ -119,8 +119,8 @@ public sealed class ComicReaderTests : IDisposable
         var path = Save("a.cbz", TestComics.Zip(("1.jpg", TestPictures.Jpeg(1000, 1500))));
         var reader = Reader();
 
-        using var first = (await reader.GetPageAsync(path, 0, 300, Token))!;
-        using var second = (await reader.GetPageAsync(path, 0, 400, Token))!;
+        using var first = (await reader.GetPageAsync(path, 0, 300, cancellationToken: Token))!;
+        using var second = (await reader.GetPageAsync(path, 0, 400, cancellationToken: Token))!;
 
         first.MediaType.Should().Be("image/jpeg");
         (await Image.IdentifyAsync(first.Content, Token)).Size.Should().Be(new Size(480, 720));
@@ -134,7 +134,7 @@ public sealed class ComicReaderTests : IDisposable
         var picture = TestPictures.Jpeg(600, 900);
         var path = Save("a.cbz", TestComics.Zip(("1.jpg", picture)));
 
-        using var page = (await Reader().GetPageAsync(path, 0, 2000, Token))!;
+        using var page = (await Reader().GetPageAsync(path, 0, 2000, cancellationToken: Token))!;
 
         using var content = new MemoryStream();
         await page.Content.CopyToAsync(content, Token);
@@ -153,7 +153,7 @@ public sealed class ComicReaderTests : IDisposable
         var reader = Reader();
 
         (await reader.GetPagesAsync(path, Token))[0].Should().BeEquivalentTo(new { Width = 600, Height = 900, IsDoublePage = false });
-        using var page = (await reader.GetPageAsync(path, 0, 240, Token))!;
+        using var page = (await reader.GetPageAsync(path, 0, 240, cancellationToken: Token))!;
         (await Image.IdentifyAsync(page.Content, Token)).Size.Should().Be(new Size(240, 360));
     }
 
@@ -164,7 +164,7 @@ public sealed class ComicReaderTests : IDisposable
         var reader = Reader();
 
         (await reader.ReadAsync(path, Token)).CoverIndex.Should().Be(1);
-        using var cover = await reader.GetCoverAsync(path, null, Token);
+        using var cover = await reader.GetCoverAsync(path, null, cancellationToken: Token);
         (await Image.IdentifyAsync(cover.Content, Token)).Width.Should().Be(70);
     }
 
@@ -185,12 +185,12 @@ public sealed class ComicReaderTests : IDisposable
     {
         var path = Save("a.cbz", TestComics.Zip(("1.jpg", TestPictures.Jpeg(1000, 1500))));
         var reader = Reader();
-        (await reader.GetPageAsync(path, 0, 240, Token))!.Dispose();
+        (await reader.GetPageAsync(path, 0, 240, cancellationToken: Token))!.Dispose();
 
         Save("a.cbz", TestComics.Zip(("1.jpg", TestPictures.Jpeg(1000, 1000)), ("2.jpg", TestPictures.Jpeg())));
 
         (await reader.ReadAsync(path, Token)).PageCount.Should().Be(2);
-        using var page = (await reader.GetPageAsync(path, 0, 240, Token))!;
+        using var page = (await reader.GetPageAsync(path, 0, 240, cancellationToken: Token))!;
         (await Image.IdentifyAsync(page.Content, Token)).Height.Should().Be(240);
     }
 
@@ -238,7 +238,7 @@ public sealed class ComicReaderTests : IDisposable
     {
         var path = Save("a.cbz", TestComics.Zip(("1.png", TestPictures.PngClaiming(60_000, 60_000))));
 
-        (await ProblemOf(() => Reader().GetPageAsync(path, 0, 240, Token))).Should().Be(BookFileProblem.TooLarge);
+        (await ProblemOf(() => Reader().GetPageAsync(path, 0, 240, cancellationToken: Token))).Should().Be(BookFileProblem.TooLarge);
     }
 
     [Fact]
@@ -248,8 +248,8 @@ public sealed class ComicReaderTests : IDisposable
         var reader = Reader();
 
         (await reader.GetPagesAsync(path, Token))[0].IsReadable.Should().BeFalse();
-        (await ProblemOf(() => reader.GetPageAsync(path, 0, 240, Token))).Should().Be(BookFileProblem.Unsupported);
-        (await ProblemOf(() => reader.GetPageAsync(path, 1, 240, Token))).Should().Be(BookFileProblem.Damaged);
+        (await ProblemOf(() => reader.GetPageAsync(path, 0, 240, cancellationToken: Token))).Should().Be(BookFileProblem.Unsupported);
+        (await ProblemOf(() => reader.GetPageAsync(path, 1, 240, cancellationToken: Token))).Should().Be(BookFileProblem.Damaged);
     }
 
     [Fact]
@@ -280,7 +280,7 @@ public sealed class ComicReaderTests : IDisposable
 
         await Task.WhenAll(Enumerable.Range(0, 30).Select(async i =>
         {
-            using var page = (await reader.GetPageAsync(path, i % 3, i % 2 == 0 ? 240 : null, Token))!;
+            using var page = (await reader.GetPageAsync(path, i % 3, i % 2 == 0 ? 240 : null, cancellationToken: Token))!;
             page.Content.Length.Should().BePositive();
         }));
     }
@@ -289,10 +289,10 @@ public sealed class ComicReaderTests : IDisposable
     public async Task A_solid_archive_still_reads_when_the_cache_is_far_too_small()
     {
         var path = Save("a.cb7", TestComics.SolidSevenZip);
-        var reader = new ComicReader(new ComicPageCache(CacheFolder, 1, NullLogger<ComicPageCache>.Instance), _pdf);
+        var reader = new ComicReader(new ComicPageCache(CacheFolder, 1, NullLogger<ComicPageCache>.Instance), _pdf, Substitute.For<IAvifDecoder>());
 
         (await reader.GetPagesAsync(path, Token)).Should().OnlyContain(page => page.IsReadable);
-        for (var i = 0; i < 3; i++) (await reader.GetPageAsync(path, i, 240, Token))!.Dispose();
+        for (var i = 0; i < 3; i++) (await reader.GetPageAsync(path, i, 240, cancellationToken: Token))!.Dispose();
     }
 
     [Fact]
@@ -304,8 +304,8 @@ public sealed class ComicReaderTests : IDisposable
         var reader = Reader();
 
         var pages = await reader.GetPagesAsync(path, Token);
-        (await reader.GetPageAsync(path, 1, 700, Token))!.Dispose();
-        (await reader.GetPageAsync(path, 1, 800, Token))!.Dispose();
+        (await reader.GetPageAsync(path, 1, 700, cancellationToken: Token))!.Dispose();
+        (await reader.GetPageAsync(path, 1, 800, cancellationToken: Token))!.Dispose();
 
         pages.Select(page => page.IsDoublePage).Should().Equal(false, true, false);
         pages[0].Should().BeEquivalentTo(new { Width = 1700, Height = 2200 });
@@ -319,7 +319,7 @@ public sealed class ComicReaderTests : IDisposable
         var reader = Reader(pdf: new PdfPageProcess(PdfPageHostEntry.Options()));
 
         (await reader.GetPagesAsync(path, Token)).Should().HaveCount(2);
-        using var page = (await reader.GetPageAsync(path, 0, 480, Token))!;
+        using var page = (await reader.GetPageAsync(path, 0, 480, cancellationToken: Token))!;
         using var picture = await Image.LoadAsync<Rgb24>(page.Content, Token);
         picture.Size.Should().Be(new Size(480, 640));
         picture[100, 300].R.Should().BeGreaterThan(240);

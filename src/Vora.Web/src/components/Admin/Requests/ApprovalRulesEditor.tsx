@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import type { ApprovalChoice, ApprovalLimit, RequestApprovalRules, RequestApprovalSettings } from '../../../api/Discovery/requestApprovalService';
 import ConnectionSwitch from '../ExternalConnections/ConnectionSwitch';
 import HealthBadge from '../Primitives/HealthBadge';
@@ -12,8 +13,15 @@ interface ApprovalRulesEditorProps {
     onChange: (rules: RequestApprovalRules) => void;
 }
 
-type SwitchKey = 'autoApproveMovies' | 'autoApproveShows' | 'includeSpecials' | 'countExistingEpisodes' | 'countQueuedEpisodes' | 'requireApprovalForIncompleteMetadata';
+type ReadingKey = 'autoApproveEBooks' | 'autoApproveAudiobooks' | 'autoApproveComics';
+type SwitchKey = 'autoApproveMovies' | 'autoApproveShows' | ReadingKey | 'approveNextInSeries' | 'approveKnownAuthors' | 'includeSpecials' | 'countExistingEpisodes' | 'countQueuedEpisodes' | 'requireApprovalForIncompleteMetadata';
 type LimitKey = 'maxMissingEpisodes' | 'maxMissingSeasons' | 'maxEpisodesPerSeason';
+
+const READING: { key: ReadingKey; label: string }[] = [
+    { key: 'autoApproveEBooks', label: 'Approve e-books automatically' },
+    { key: 'autoApproveAudiobooks', label: 'Approve audiobooks automatically' },
+    { key: 'autoApproveComics', label: 'Approve comics automatically' },
+];
 
 const LIMITS: { key: LimitKey; label: string; unit: string }[] = [
     { key: 'maxMissingEpisodes', label: 'Most missing episodes', unit: 'episodes' },
@@ -127,8 +135,8 @@ export default function ApprovalRulesEditor({ idPrefix, rules, settings, onChang
         <ConnectionSwitch
             id={`${idPrefix}-${key}`}
             label={label}
-            description={recommendedHint(rules[key] === recommended[key], onOff(recommended[key]), reasons[key])}
-            checked={rules[key]}
+            description={recommendedHint(rules[key] === recommended[key], onOff(recommended[key] ?? false), reasons[key])}
+            checked={rules[key] ?? false}
             onChange={value => set({ [key]: value })}
         />
     );
@@ -141,8 +149,27 @@ export default function ApprovalRulesEditor({ idPrefix, rules, settings, onChang
                 <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1">
                     {switchRow('autoApproveMovies', 'Approve movies automatically')}
                     {switchRow('autoApproveShows', 'Approve TV shows automatically')}
+                    {READING.filter(({ key }) => recommended[key] !== undefined).map(({ key, label }) => <Fragment key={key}>{switchRow(key, label)}</Fragment>)}
                 </div>
             </Section>
+
+            {recommended.maxReadingRequestsPerWeek && (
+                <Section title="Books and comics" description="What to send even while its kind is switched off above, and how much one account may ask for.">
+                    <div className="space-y-3">
+                        {switchRow('approveNextInSeries', 'Approve the next book in a series being read')}
+                        {switchRow('approveKnownAuthors', 'Approve books by authors in the library')}
+                        <LimitField
+                            id={`${idPrefix}-maxReadingRequestsPerWeek`}
+                            label="Most books and comics per account in 7 days"
+                            unit="in 7 days"
+                            limit={rules.maxReadingRequestsPerWeek ?? recommended.maxReadingRequestsPerWeek}
+                            recommended={recommended.maxReadingRequestsPerWeek}
+                            reason={reasons.maxReadingRequestsPerWeek}
+                            onChange={value => set({ maxReadingRequestsPerWeek: value })}
+                        />
+                    </div>
+                </Section>
+            )}
 
             <Section title="Show size" description="A show over any limit you leave on waits for you. Counts are the episodes that would still need downloading.">
                 <div className="space-y-3">

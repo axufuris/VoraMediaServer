@@ -100,6 +100,8 @@ The Request Servers tab lists the apps from `GET /api/requests/servers/providers
 
 **The sidebar's Requests entry carries a red count of the requests waiting for a decision**, both kinds together (`GET /api/requests/pending-count`, admin only, `RequestStatus.Pending` only), capped at `99+` and not drawn at zero. `usePendingRequestCount` reads it on mount and again on `RequestQueueChanged`, which `RequestManager` sends to the admins group (`docs/realtime.md`) when a request is created, approved or deleted, so a new request shows up without a refresh. `SidebarV2` shows it on the Requests entry, or on the Overview heading while that group is closed.
 
+A server set up for `Book` gives the queue an E-books and an Audiobooks tab (`requestTypesOf`), and a request goes to a server for its own type before one for every book (`serverForRequest`). Book requests and their server settings: `docs/book-requests.md`.
+
 **Approve says it worked.** `useActionToast` (`components/Admin/Primitives/ActionToast.tsx`) returns a `toast` element to render at the end of the page and a `showToast(message)`; it is a polite live region, bottom right, gone after a few seconds. Approving shows `Approved "Title" and sent to Radarr.` (the default server for the request's type, or just `and sent.` when none is named). A failure keeps its alert and shows no toast.
 
 ## Dynamic-range pills

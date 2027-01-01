@@ -189,8 +189,8 @@ describe('ExternalConnectionsPage, Outgoing Webhooks tab', () => {
             isEnabled: true
         }, undefined));
 
-        const shown = within(await screen.findByRole('dialog'));
-        expect(shown.getByRole('heading', { name: 'Webhook added' })).toBeInTheDocument();
+        await screen.findByRole('heading', { name: 'Webhook added' });
+        const shown = within(screen.getByRole('dialog'));
         expect(shown.getByDisplayValue(SECRET)).toBeInTheDocument();
         expect(shown.getByText(/You won't see this signing secret again/)).toBeInTheDocument();
         fireEvent.click(shown.getByRole('button', { name: 'Copy signing secret' }));

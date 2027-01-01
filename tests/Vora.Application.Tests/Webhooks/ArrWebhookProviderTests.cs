@@ -2,6 +2,7 @@ using System.Text.Json;
 using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
 using Vora.Plugins.Providers.Arr;
+using Vora.Plugins.Providers.Chaptarr;
 using Vora.Plugins.Providers.Lidarr;
 using Vora.Plugins.Providers.Radarr;
 using Vora.Plugins.Providers.Sonarr;
@@ -204,6 +205,51 @@ public class ArrWebhookProviderTests
 
         _lidarr.Parse("{\"eventType\":\"Retag\",\"trackFile\":{\"path\":\"/music/Artist/Album/01.flac\"}}").Changes
             .Should().Equal(Added("/music/Artist/Album/01.flac"));
+    }
+
+    [Fact]
+    public void Chaptarr_import_upgrade_rename_and_retag_name_book_files()
+    {
+        var chaptarr = new ChaptarrWebhookProvider();
+
+        chaptarr.Parse("""
+            {"eventType":"Download","instanceName":"Chaptarr","author":{"name":"Writer","path":"/books/Writer"},
+             "bookFiles":[{"path":"/books/Writer/Harbour/Harbour.epub"}],"deletedFiles":[{"path":"/books/Writer/Harbour/Old.mobi"}],"isUpgrade":true}
+            """, new Dictionary<string, string>()).Changes.Should().Equal(
+            new MediaWebhookChange(MediaWebhookChangeKind.Added, "/books/Writer/Harbour/Harbour.epub"),
+            new MediaWebhookChange(MediaWebhookChangeKind.Removed, "/books/Writer/Harbour/Old.mobi"));
+
+        chaptarr.Parse("""
+            {"eventType":"Rename","renamedBookFiles":[{"path":"/books/Writer/New.m4b","previousPath":"/books/Writer/Old.m4b"}]}
+            """, new Dictionary<string, string>()).Changes.Should().Equal(
+            new MediaWebhookChange(MediaWebhookChangeKind.Added, "/books/Writer/New.m4b"),
+            new MediaWebhookChange(MediaWebhookChangeKind.Removed, "/books/Writer/Old.m4b"));
+
+        chaptarr.Parse("{\"eventType\":\"Retag\",\"bookFile\":{\"path\":\"/books/Writer/New.m4b\"}}", new Dictionary<string, string>()).Changes
+            .Should().Equal(new MediaWebhookChange(MediaWebhookChangeKind.Added, "/books/Writer/New.m4b"));
+        chaptarr.Parse("{\"eventType\":\"Grab\"}", new Dictionary<string, string>()).Changes.Should().BeEmpty();
+        chaptarr.Parse("{\"eventType\":\"Test\"}", new Dictionary<string, string>()).IsTest.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("{\"eventType\":\"BookFileDelete\",\"bookFile\":{\"path\":\"/books/Writer/A.epub\"}}", MediaWebhookChangeKind.Removed, "/books/Writer/A.epub")]
+    [InlineData("{\"eventType\":\"BookDelete\",\"deletedFiles\":true,\"author\":{\"path\":\"/books/Writer\"}}", MediaWebhookChangeKind.FolderRemoved, "/books/Writer")]
+    [InlineData("{\"eventType\":\"AuthorDelete\",\"deletedFiles\":true,\"author\":{\"path\":\"/books/Writer\"}}", MediaWebhookChangeKind.FolderRemoved, "/books/Writer")]
+    public void Chaptarr_deletes_name_what_to_check(string body, MediaWebhookChangeKind kind, string path) =>
+        new ChaptarrWebhookProvider().Parse(body, new Dictionary<string, string>()).Changes.Should().Equal(new MediaWebhookChange(kind, path));
+
+    [Fact]
+    public void Chaptarr_deletes_that_kept_the_files_do_nothing() =>
+        new ChaptarrWebhookProvider().Parse("{\"eventType\":\"BookDelete\",\"deletedFiles\":false,\"author\":{\"path\":\"/books/Writer\"}}", new Dictionary<string, string>()).Changes.Should().BeEmpty();
+
+    [Fact]
+    public void Chaptarr_serves_both_kinds_of_book_library()
+    {
+        var chaptarr = new ChaptarrWebhookProvider();
+
+        chaptarr.ResolveLibraryKinds(new Dictionary<string, string>()).Should().Equal(LibraryKind.EBook, LibraryKind.Audiobook);
+        chaptarr.RequestServerProviderId.Should().Be(ChaptarrRequestProvider.PluginId);
+        chaptarr.RootFolderApiPath.Should().Be("api/v1/rootfolder");
     }
 
     [Fact]

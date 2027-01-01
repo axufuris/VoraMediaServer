@@ -5,6 +5,7 @@ import type { MediaLibrary } from '../../../api/Media/libraryService';
 import BookLibraryMenu from '../../../components/Books/BookLibraryMenu';
 import BookGrid from '../../../components/Books/BookGrid';
 import UnreadableFiles from '../../../components/Books/UnreadableFiles';
+import BookPersonHeader from '../../../components/Books/BookPersonHeader';
 import HistoryButton from '../../../components/Books/HistoryButton';
 import BookPersonHeader from '../../../components/Books/BookPersonHeader';
 import BookToolbar from '../../../components/Books/BookToolbar';

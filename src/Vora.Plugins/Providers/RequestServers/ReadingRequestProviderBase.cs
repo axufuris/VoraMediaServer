@@ -53,5 +53,5 @@ public abstract class ReadingRequestProviderBase(ILogger logger) : IReadingReque
     private static T Required<T>(RequestAnswer<T> answer) where T : class => answer.Value ?? throw new InvalidOperationException(answer.Message);
 
     private static IEnumerable<ProviderOptionDto> Options(IEnumerable<RequestServerChoice> choices) =>
-        choices.Select(choice => new ProviderOptionDto { Id = choice.Id, Name = choice.Formats.Count == 1 ? $"{choice.Name} ({(choice.Formats[0] == BookFormat.EBook ? "e-books" : "audiobooks")})" : choice.Name });
+        choices.Select(choice => new ProviderOptionDto { Id = choice.Id, Name = choice.Name, MediaTypes = choice.Formats.Count == 0 ? null : choice.Formats.Select(format => format.ToString()).ToArray() });
 }

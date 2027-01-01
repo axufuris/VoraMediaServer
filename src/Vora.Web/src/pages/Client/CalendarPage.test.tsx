@@ -38,6 +38,27 @@ beforeEach(() => {
     mocks.getEvents.mockResolvedValue([]);
 });
 
+describe('books on the calendar', () => {
+    it('keeps a book on the day it names, whatever the time zone', async () => {
+        const today = new Date();
+        const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+        mocks.getEvents.mockResolvedValue([{ ...episodeOn(today), releaseDate: `${day}T00:00:00Z`, title: 'Salt and Clockwork', mediaType: 'EBook', releaseType: 'EBook' }]);
+        renderPage();
+        fireEvent.click(await screen.findByRole('button', { name: 'Day' }));
+
+        expect((await screen.findAllByText('Salt and Clockwork')).length).toBeGreaterThan(0);
+    });
+
+    it('names the format and explains the colour only when there are books', async () => {
+        mocks.getEvents.mockResolvedValue([{ ...episodeOn(middayToday()), title: 'The Paper Lighthouse', subTitle: 'Ada Example', mediaType: 'Audiobook', releaseType: 'Audiobook' }]);
+        renderPage();
+
+        expect((await screen.findAllByText('The Paper Lighthouse')).length).toBeGreaterThan(0);
+        expect(screen.getAllByText('Audiobook').length).toBeGreaterThan(0);
+        expect(screen.getByText('Books and comics')).toBeInTheDocument();
+    });
+});
+
 describe('CalendarPage view mode', () => {
 
     it('opens on Week when nothing is saved', async () => {

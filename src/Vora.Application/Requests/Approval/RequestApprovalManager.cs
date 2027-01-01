@@ -19,7 +19,7 @@ public interface IRequestApprovalManager
     Task<AccountRequestApprovalVM?> GetAccountAsync(Guid userId);
     Task<AccountRequestApprovalVM?> SaveAccountAsync(Guid userId, SaveAccountRequestApprovalRequest request);
     Task<ApprovalPolicyChoice> ForAccountAsync(User user);
-    Task<RequestApprovalDecision> DecideAsync(ApprovalPolicyChoice policy, string externalId, string providerId, string type, CancellationToken cancellationToken = default);
+    Task<RequestApprovalDecision> DecideAsync(ApprovalPolicyChoice policy, string externalId, string providerId, string type, Guid? userId = null, Guid? profileId = null, CancellationToken cancellationToken = default);
     Task<RequestDecisionVM?> CheckAsync(CheckRequestApprovalRequest request, CancellationToken cancellationToken = default);
 }
 
@@ -27,6 +27,7 @@ public sealed class RequestApprovalManager(
     ISystemSettingsRepository settingsRepository,
     IUserRepository userRepository,
     IRequestRepository requestRepository,
+    IReadingApprovalFacts readingFacts,
     IServiceProvider serviceProvider,
     ILogger<RequestApprovalManager> logger) : IRequestApprovalManager
 {
@@ -37,6 +38,12 @@ public sealed class RequestApprovalManager(
         ["autoApproveShows"] = "Most shows are a sensible size; the limits below catch the rest.",
         ["maxMissingEpisodes"] = "Around 100 episodes covers most finished dramas without filling a disk.",
         ["maxMissingSeasons"] = "Ten seasons lets long favourites through but stops decades-long runs.",
+        ["autoApproveEBooks"] = "An e-book is one small file.",
+        ["autoApproveAudiobooks"] = "An audiobook is one title, about the size of a movie at most.",
+        ["autoApproveComics"] = "Asking for a comic series can fetch hundreds of issues.",
+        ["approveNextInSeries"] = "The next book of a series someone is reading is a safe bet.",
+        ["approveKnownAuthors"] = "You already keep books by this author.",
+        ["maxReadingRequestsPerWeek"] = "Ten a week is plenty for most readers, and stops a whole shelf being asked for at once.",
         ["maxEpisodesPerSeason"] = "Drama seasons rarely pass 40 episodes; daily shows do.",
         ["includeSpecials"] = "Specials are often extras, so they shouldn't push a show over a limit.",
         ["countExistingEpisodes"] = "Episodes you already have won't be downloaded again.",
@@ -104,15 +111,24 @@ public sealed class RequestApprovalManager(
             _ => server
         };
 
-    public async Task<RequestApprovalDecision> DecideAsync(ApprovalPolicyChoice policy, string externalId, string providerId, string type, CancellationToken cancellationToken = default)
+    public async Task<RequestApprovalDecision> DecideAsync(ApprovalPolicyChoice policy, string externalId, string providerId, string type, Guid? userId = null, Guid? profileId = null, CancellationToken cancellationToken = default)
     {
+        if (RequestTypes.IsReading(type))
+        {
+            var canonical = RequestTypes.Canonical(type);
+            var facts = policy.Mode == RequestApprovalMode.Conditional
+                ? await readingFacts.GatherAsync(policy.Rules, new ReadingAsk(externalId, canonical, userId, profileId), cancellationToken)
+                : null;
+            return RequestApprovalPolicy.Decide(policy.Mode, policy.Rules, RequestedTitle.Of(canonical, facts));
+        }
+
         var isShow = type.Equals("TvShow", StringComparison.OrdinalIgnoreCase);
         if (!isShow || policy.Mode is RequestApprovalMode.Automatic or RequestApprovalMode.Disabled)
-            return RequestApprovalPolicy.Decide(policy.Mode, policy.Rules, isShow ? RequestedTitle.Show(null) : RequestedTitle.Movie());
+            return RequestApprovalPolicy.Decide(policy.Mode, policy.Rules, isShow ? RequestedTitle.Show(null) : RequestedTitle.Of(type));
 
-        var facts = await SeriesFactsAsync(externalId, providerId, cancellationToken);
-        var holdings = facts is null ? [] : await SeasonHoldingsAsync(externalId, cancellationToken);
-        return RequestApprovalPolicy.Decide(policy.Mode, policy.Rules, RequestedTitle.Show(facts, holdings));
+        var seriesFacts = await SeriesFactsAsync(externalId, providerId, cancellationToken);
+        var holdings = seriesFacts is null ? [] : await SeasonHoldingsAsync(externalId, cancellationToken);
+        return RequestApprovalPolicy.Decide(policy.Mode, policy.Rules, RequestedTitle.Show(seriesFacts, holdings));
     }
 
     public async Task<RequestDecisionVM?> CheckAsync(CheckRequestApprovalRequest request, CancellationToken cancellationToken = default)
@@ -142,7 +158,7 @@ public sealed class RequestApprovalManager(
             };
         }
 
-        var decision = await DecideAsync(policy, request.ExternalId, request.ProviderId ?? string.Empty, request.Type, cancellationToken);
+        var decision = await DecideAsync(policy, request.ExternalId, request.ProviderId ?? string.Empty, request.Type, request.UserId, cancellationToken: cancellationToken);
         return DecisionView(policy.Mode, decision);
     }
 

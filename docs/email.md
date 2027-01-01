@@ -54,7 +54,7 @@ The `EmailTemplate` entity stores per-key admin overrides (`SubjectOverride`, `H
 
 ### Variables
 
-`{{variableName}}` substitution. Variables per template are declared in `EmailTemplateVariables.cs` (the catalog feeds both the renderer and the admin editor's sidebar). HTML bodies get HTML-encoded values; text bodies pass through verbatim; subjects strip CR/LF and clamp to 256 chars.
+`{{variableName}}` substitution. Variables per template are declared in `EmailTemplateVariables.cs` (the catalog feeds both the renderer and the admin editor's sidebar). HTML bodies get HTML-encoded values; text bodies pass through verbatim; subjects strip CR/LF and clamp to 256 chars. `RequestAvailable` has `{{mediaAction}}` (Watch, Read or Listen) for its button; a book's link opens `/book/{id}`.
 
 ### Adding a new template
 
