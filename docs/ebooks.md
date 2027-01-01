@@ -50,6 +50,10 @@ An e-book and an audiobook of the same book can be read together: [`read-along.m
 - A book is finished at 97% (`FinishedFrom`), because few people turn the pages after the last chapter. Opening a finished book keeps it finished until the reader is past 2% (`ReadingAgainFrom`).
 - A locator is at most 8,000 characters and has to be a JSON object.
 
+`POST /api/books/series/{id}/finished` (`finished`, `format`, `throughBookId`) marks a whole series, or the books up to and including one, for ebooks and audiobooks alike. Books that already carry the mark are left as they were, and only one `ReadingStateChanged` is sent.
+
+Books, comic issues and comic series take star ratings through the same `PUT /api/media/{id}/rating` as films; their details carry `myRating` and `serverAdminRating`, and the web draws them with `HeroRate` and `ViewerRatings`.
+
 `ReadingStateChanged` tells the profile's other devices when a book is started, finished or started again, not at every page.
 
 **Continue Reading** is a row of its own on Home (`SmartListSource.ContinueReading`), also at `GET /api/books/continue-reading`. Audiobooks stay in Continue Listening.

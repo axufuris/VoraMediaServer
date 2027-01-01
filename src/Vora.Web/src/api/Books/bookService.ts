@@ -85,6 +85,8 @@ export interface BookDetails extends BookListItem {
     isbn?: string | null;
     asin?: string | null;
     ageRating?: string | null;
+    myRating?: number | null;
+    serverAdminRating?: number | null;
     isAbridged: boolean;
     isProtected?: boolean;
     fileFormats?: string[];
@@ -303,6 +305,10 @@ export const bookService = {
 
     getUnreadableFiles: async (libraryId: string, serverId?: string): Promise<UnreadableFile[]> =>
         (await apiClient.get<UnreadableFile[]>('/books/unreadable-files', { params: { libraryId }, serverId })).data,
+
+    markSeries: async (seriesId: string, finished: boolean, which: { format?: BookFormat; throughBookId?: string }, serverId?: string): Promise<void> => {
+        await apiClient.post(`/books/series/${seriesId}/finished`, { finished, ...which }, { serverId });
+    },
 
     markFinished: mark('finished'),
     markUnfinished: mark('unfinished'),

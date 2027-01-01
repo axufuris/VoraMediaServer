@@ -142,7 +142,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         var extra = await context.ComicSeries
             .AsNoTracking()
             .Where(s => s.Id == seriesId)
-            .Select(s => new { s.Overview, s.Direction, Rating = s.ContentRating ?? s.Library.DefaultAgeRating })
+            .Select(s => new { s.Overview, s.Direction, Rating = s.ContentRating ?? s.Library.DefaultAgeRating, s.ServerAdminRating, MyRating = context.UserMediaRatings.Where(r => r.ProfileId == profileId && r.MediaItemId == s.Id).Select(r => (decimal?)r.Rating).FirstOrDefault() })
             .FirstAsync(cancellationToken);
         var own = issues.Where(i => i.ComicSeriesId == seriesId);
 
@@ -161,6 +161,8 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             LastReadAt = item.LastReadAt,
             Overview = extra.Overview,
             AgeRating = extra.Rating,
+            MyRating = extra.MyRating,
+            ServerAdminRating = extra.ServerAdminRating,
             Direction = extra.Direction ?? ComicDirection.LeftToRight,
             Runs = await GetRunsAsync(own, profileId, cancellationToken),
             People = await GetPeopleAsync(own, cancellationToken),
@@ -217,6 +219,8 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
                 i.Publisher,
                 Direction = i.Direction ?? i.ComicSeries.Direction,
                 Rating = i.ContentRating ?? i.ComicSeries.ContentRating ?? i.Library.DefaultAgeRating,
+                i.ServerAdminRating,
+                MyRating = context.UserMediaRatings.Where(r => r.ProfileId == profileId && r.MediaItemId == i.Id).Select(r => (decimal?)r.Rating).FirstOrDefault(),
                 Versions = i.MediaParts.OrderBy(p => p.PartNumber).Select(p => new ComicVersionVM { Id = p.Id, Format = p.Container, SizeBytes = p.FileSizeBytes ?? 0 }).ToList()
             })
             .FirstAsync(cancellationToken);
@@ -250,6 +254,8 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             Overview = extra.Overview,
             Publisher = extra.Publisher,
             AgeRating = extra.Rating,
+            MyRating = extra.MyRating,
+            ServerAdminRating = extra.ServerAdminRating,
             Direction = extra.Direction ?? ComicDirection.LeftToRight,
             Versions = extra.Versions,
             People = await GetPeopleAsync(own, cancellationToken),

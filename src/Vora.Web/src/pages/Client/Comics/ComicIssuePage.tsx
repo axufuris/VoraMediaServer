@@ -13,6 +13,8 @@ import { useComicActions } from '../../../components/Comics/useComicActions';
 import { useComicChanges } from '../../../components/Comics/useComicChanges';
 import { useOpenedMenu } from '../../../components/Comics/useOpenedMenu';
 import HeroFavorite from '../../../components/Favorites/HeroFavorite';
+import HeroRate from '../../../components/Media/HeroRate';
+import ViewerRatings from '../../../components/Media/ViewerRatings';
 import { renderNavIcon } from '../../../layouts/parts/navIcons';
 import { errorDetail, isMissingOrForbidden } from '../../../utils/apiError';
 import { issueStarted, pagePlace, readLabel } from '../../../utils/comicLabels';
@@ -52,6 +54,7 @@ export default function ComicIssuePage() {
 
 function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails; serverId?: string; onChanged: () => void }) {
     const actions = useComicActions(serverId, onChanged);
+    const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const { openMenu, menu } = useOpenedMenu();
     const [versionId, setVersionId] = useState<string | undefined>();
     const beside = [
@@ -65,7 +68,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
         () => setVersionId(each.id),
         formatBytes(each.sizeBytes),
     )))] : [];
-    const adminEntries = localStorage.getItem(StorageKeys.isServerAdmin) === 'true'
+    const adminEntries = isAdmin
         ? [menuSeparator('admin'), menuAction('edit-panels', 'Edit panels', () => actions.editPanels(issue.id, versionId))]
         : [];
 
@@ -88,6 +91,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
                         {issue.isFinished && <HeroChip tone="accent">Finished</HeroChip>}
                     </>
                 }
+                ratings={<ViewerRatings myRating={issue.myRating} serverAdminRating={issue.serverAdminRating} isAdmin={isAdmin} />}
                 actions={
                     <>
                         <Button type="button" variant="primary" size="lg" onClick={() => actions.read(issue.id, versionId)}>
@@ -101,6 +105,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
                         >
                             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                         </HeroIconButton>
+                        <HeroRate id={issue.id} title={issue.title} myRating={issue.myRating} serverId={serverId} onChanged={onChanged} />
                         <HeroFavorite kind="titles" id={issue.id} serverId={serverId} />
                         <HeroMoreButton title={issue.title} entries={[...actions.issueMarks(issue), ...versions, ...adminEntries]} />
                     </>
