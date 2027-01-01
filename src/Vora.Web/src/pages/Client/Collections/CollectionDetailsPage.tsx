@@ -7,6 +7,8 @@ import EditCollectionModal from '../../../components/Collections/EditCollectionM
 import CloneCollectionDialog, { type CloneTarget } from '../../../components/Collections/CloneCollectionDialog';
 import CreateCollectionModal from '../../../components/Collections/CreateCollectionModal';
 import ReorderCollectionModal from '../../../components/Collections/ReorderCollectionModal';
+import BookTile from '../../../components/Books/BookTile';
+import ComicTile from '../../../components/Comics/ComicTile';
 import MediaCard from '../../../components/Client/Primitives/MediaCard';
 import MediaGrid from '../../../components/Client/Primitives/MediaGrid';
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
@@ -162,6 +164,9 @@ export default function CollectionDetailsPage() {
         }
     };
 
+    const reload = () => fetchCollection(true);
+    const removal = (itemId: string) => (isAdmin && !collection?.systemGenerated ? (e: React.MouseEvent) => { void handleRemoveItem(e, itemId); } : undefined);
+
     if (loading) return <div className="p-12 text-center text-[var(--vora-text-muted)] mt-16">Loading collection...</div>;
     if (!collection) return <div className="p-12 text-center text-[var(--vora-danger-500)] mt-16">Collection not found.</div>;
 
@@ -307,7 +312,11 @@ export default function CollectionDetailsPage() {
                     </div>
 
                     <MediaGrid>
-                        {collection.items?.map(item => (
+                        {collection.items?.map(item => item.book ? (
+                            <BookTile key={item.id} book={item.book} serverId={serverId} onChanged={reload} onRemove={removal(item.id)} fill />
+                        ) : item.comicSeries || item.comicIssue ? (
+                            <ComicTile key={item.id} series={item.comicSeries} issue={item.comicIssue} serverId={serverId} onChanged={reload} onRemove={removal(item.id)} fill />
+                        ) : (
                             <MediaCard
                                 key={item.id}
                                 item={item}
@@ -315,8 +324,8 @@ export default function CollectionDetailsPage() {
                                 isPlayed={item.isPlayed}
                                 unplayedCount={item.unplayedItemCount}
                                 onClick={() => navigate(serverId ? `/server/${serverId}/media/${item.id}` : `/media/${item.id}`)}
-                                menu={mediaMenuTarget(item, serverId, { onChanged: () => fetchCollection(true) })}
-                                onRemove={isAdmin && !collection.systemGenerated ? (e) => handleRemoveItem(e, item.id) : undefined}
+                                menu={mediaMenuTarget(item, serverId, { onChanged: reload })}
+                                onRemove={removal(item.id)}
                                 fill
                             />
                         ))}

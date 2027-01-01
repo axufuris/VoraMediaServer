@@ -8,6 +8,7 @@ import { bookPlayable, type PlayableBook } from '../../utils/playables';
 import { hasStarted, isEbook, startLabel } from '../../utils/bookProgress';
 import { PLAYLIST_PARAM } from '../../hooks/useNextInPlaylist';
 import { menuAction, menuSeparator, type MenuEntry } from '../Client/Primitives/menuEntries';
+import { collectionEntry, useAddToCollection } from '../Collections/addToCollection';
 import { bookPlaylistKind, useAddToPlaylist } from '../Collections/addToPlaylist';
 
 export interface ActionableBook extends PlayableBook {
@@ -16,6 +17,7 @@ export interface ActionableBook extends PlayableBook {
     progress?: number;
     format?: BookFormat;
     isProtected?: boolean;
+    libraryId?: string;
     seriesId?: string | null;
     seriesPosition?: number | null;
 }
@@ -45,6 +47,7 @@ export function useBookActions(serverId?: string, onChanged?: () => void, list?:
     const dialog = useDialog();
     const { menuFor: favoriteEntries } = useFavorites(serverId);
     const addToPlaylist = useAddToPlaylist();
+    const addToCollection = useAddToCollection();
     const playlistId = list?.playlistId;
     const onListen = list?.onListen;
     const { currentMedia, isPlaying, playMedia, seek, setMinimized, togglePlayPause } = usePlayer();
@@ -119,10 +122,11 @@ export function useBookActions(serverId?: string, onChanged?: () => void, list?:
                     ...(seriesId && (book.seriesPosition ?? 0) > 1 ? [menuAction('through', 'Mark this and earlier as read', () => markSeries(seriesId, true, { throughBookId: book.id }))] : []),
                     ...(started && !book.isProtected ? [menuAction('start-over', 'Start over', () => { void actions.startOver(book); })] : []),
                     ...(addToPlaylist ? [menuAction('playlist', 'Add to playlist…', () => addToPlaylist({ id: book.id, kind: bookPlaylistKind(book.format), serverId }))] : []),
+                    ...(addToCollection && book.libraryId ? [collectionEntry(addToCollection, { id: book.id, libraryId: book.libraryId, serverId })] : []),
                     ...(options?.onBookPage ? [] : favoriteEntries('titles', book.id)),
                 ];
             },
         };
         return actions;
-    }, [addToPlaylist, attempt, favoriteEntries, listen, open, serverId, start]);
+    }, [addToCollection, addToPlaylist, attempt, favoriteEntries, listen, open, serverId, start]);
 }

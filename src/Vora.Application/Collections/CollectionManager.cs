@@ -1,7 +1,9 @@
 ﻿using Vora.Application.Analysis;
+using Vora.Application.Books;
 using Vora.Application.Collections.Dtos;
 using Vora.Application.Collections.Requests;
 using Vora.Application.Collections.ViewModels;
+using Vora.Application.Comics;
 using Vora.Application.Media;
 using Vora.Application.Settings;
 using Vora.Application.Tasks;
@@ -15,6 +17,7 @@ public interface ICollectionManager
     Task<List<CollectionScheduleDto>> GetContentSyncCollectionsAsync();
     Task<List<CollectionScheduleDto>> GetAutoSyncCollectionsAsync();
     Task<CollectionDetailsVM?> GetCollectionDetailsAsync(Guid id, Guid? profileId, MediaAccessFilter access, CollectionSortOrder? sortOverride = null);
+    Task<IReadOnlyCollection<Guid>> GetCollectionsHoldingAsync(Guid mediaItemId);
     Task<Guid> CreateCollectionAsync(CreateCollectionRequest request);
     Task AddMediaToCollectionAsync(Guid collectionId, Guid mediaItemId);
     Task<IEnumerable<CollectionSummaryVM>> GetLibraryCollectionsAsync(Guid libraryId, MediaAccessFilter access, bool includeHidden = false);
@@ -36,13 +39,17 @@ public class CollectionManager : ICollectionManager
     private readonly ITaskQueueManager _taskQueueManager;
     private readonly IClientNotifier _notifier;
     private readonly IServerCalendar _calendar;
+    private readonly IBookRepository _books;
+    private readonly IComicRepository _comics;
 
-    public CollectionManager(ICollectionRepository repository, ITaskQueueManager taskQueueManager, IClientNotifier notifier, IServerCalendar calendar)
+    public CollectionManager(ICollectionRepository repository, ITaskQueueManager taskQueueManager, IClientNotifier notifier, IServerCalendar calendar, IBookRepository books, IComicRepository comics)
     {
         _repository = repository;
         _taskQueueManager = taskQueueManager;
         _notifier = notifier;
         _calendar = calendar;
+        _books = books;
+        _comics = comics;
     }
 
     public async Task<List<CollectionScheduleDto>> GetContentSyncCollectionsAsync()
@@ -59,7 +66,9 @@ public class CollectionManager : ICollectionManager
     {
         var collection = await _repository.GetDetailsAsync(id, profileId, access);
         if (collection == null) return null;
-        if (access.IsRestricted() && collection.Items.Count == 0) return null;
+        if (access.LimitsAnyTitle() && collection.Items.Count == 0) return null;
+
+        await AttachReadingAsync(collection, profileId, access);
 
         var effectiveSort = sortOverride ?? collection.DefaultSort;
 
@@ -98,6 +107,44 @@ public class CollectionManager : ICollectionManager
 
         return collection;
     }
+
+    private async Task AttachReadingAsync(CollectionDetailsVM collection, Guid? profileId, MediaAccessFilter access)
+    {
+        List<Guid> IdsOf(params string[] types) => collection.Items.Where(i => types.Contains(i.Type)).Select(i => i.Id).ToList();
+        var bookIds = IdsOf("Book", "Audiobook");
+        var seriesIds = IdsOf("ComicSeries");
+        var issueIds = IdsOf("ComicIssue");
+        if (bookIds.Count + seriesIds.Count + issueIds.Count == 0) return;
+
+        var books = bookIds.Count == 0 ? [] : (await _books.GetItemsAsync(bookIds, profileId, access)).ToDictionary(b => b.Id);
+        var series = seriesIds.Count == 0 ? [] : (await _comics.GetSeriesItemsAsync(seriesIds, profileId, access)).ToDictionary(s => s.Id);
+        var issues = issueIds.Count == 0 ? [] : (await _comics.GetIssueItemsAsync(issueIds, profileId, access)).ToDictionary(i => i.Id);
+
+        foreach (var item in collection.Items)
+        {
+            if (books.TryGetValue(item.Id, out var book))
+            {
+                item.Book = book;
+                item.PosterUrl = book.CoverUrl;
+                item.IsPlayed = book.IsFinished;
+            }
+            else if (series.TryGetValue(item.Id, out var comic))
+            {
+                item.ComicSeries = comic;
+                item.PosterUrl = comic.CoverUrl;
+                item.IsPlayed = comic.Issues > 0 && comic.Unread == 0;
+                item.UnplayedItemCount = comic.Unread;
+            }
+            else if (issues.TryGetValue(item.Id, out var issue))
+            {
+                item.ComicIssue = issue;
+                item.PosterUrl = issue.CoverUrl;
+                item.IsPlayed = issue.IsFinished;
+            }
+        }
+    }
+
+    public Task<IReadOnlyCollection<Guid>> GetCollectionsHoldingAsync(Guid mediaItemId) => _repository.GetCollectionsHoldingAsync(mediaItemId);
 
     public async Task<Guid> CreateCollectionAsync(CreateCollectionRequest request)
     {
@@ -264,7 +311,7 @@ public class CollectionManager : ICollectionManager
     public async Task<IEnumerable<CollectionSummaryVM>> GetAllCollectionsAsync(MediaAccessFilter access)
     {
         var collections = await _repository.GetAllProjectedAsync(CollectionSummaryVM.StandardProjectionFor(access), null, false, access.HasAllLibraryAccess, access.AllowedLibraryIds);
-        return InListOrder(collections.Where(c => !access.IsRestricted() || c.ItemCount > 0));
+        return InListOrder(collections.Where(c => !c.HasNothingForThisViewer && (!access.LimitsAnyTitle() || c.ItemCount > 0)));
     }
 
     public async Task<IEnumerable<CollectionSummaryVM>> GetGlobalCollectionsAsync(MediaAccessFilter access, bool includeHidden = false)
@@ -274,7 +321,7 @@ public class CollectionManager : ICollectionManager
         foreach (var collection in collections)
         {
             collection.HiddenReason = collection.Hidden ? CollectionHiddenReason.Hidden
-                : access.IsRestricted() && collection.ItemCount == 0 ? CollectionHiddenReason.Empty
+                : collection.HasNothingForThisViewer || (access.LimitsAnyTitle() && collection.ItemCount == 0) ? CollectionHiddenReason.Empty
                 : InSeason(collection, today) ? null
                 : CollectionHiddenReason.OutOfSeason;
         }

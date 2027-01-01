@@ -19,6 +19,15 @@ interface AddToCollectionModalProps {
     serverId?: string;
 }
 
+const librariesAndGlobal = async (libraryId: string, serverId?: string): Promise<CollectionSummary[]> => {
+    const [own, global] = await Promise.all([
+        collectionService.getLibraryCollections(libraryId, serverId, true),
+        collectionService.getGlobalCollections(serverId, true),
+    ]);
+    const listed = new Set(own.map(collection => collection.id));
+    return [...own, ...global.filter(collection => !listed.has(collection.id))].sort((a, b) => a.title.localeCompare(b.title));
+};
+
 export default function AddToCollectionModal({
     isOpen, onClose, mediaId, libraryId, mediaType, initialCollectionIds, onSaved, serverId: serverIdProp }: AddToCollectionModalProps) {
     const dialog = useDialog();
@@ -36,7 +45,9 @@ export default function AddToCollectionModal({
         if (isOpen) {
             const fetchCollections = () => {
                 setLoading(true);
-                const fetchPromise = mediaType === 'Episode' || !libraryId
+                const fetchPromise = mediaType === 'Reading'
+                    ? librariesAndGlobal(libraryId, serverId)
+                    : mediaType === 'Episode' || !libraryId
                     ? collectionService.getGlobalCollections(serverId, true)
                     : collectionService.getLibraryCollections(libraryId, serverId, true);
 

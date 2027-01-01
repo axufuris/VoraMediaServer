@@ -1,3 +1,5 @@
+using Vora.Application.Books;
+using Vora.Application.Comics;
 using Vora.Application.Analysis;
 using Vora.Application.Collections;
 using Vora.Application.Collections.Dtos;
@@ -12,7 +14,7 @@ public class CollectionManagerChronologySyncTests
     private readonly ITaskQueueManager _queue = Substitute.For<ITaskQueueManager>();
 
     private CollectionManager Manager() =>
-        new(_repo, _queue, Substitute.For<IClientNotifier>(), Substitute.For<IServerCalendar>());
+        new(_repo, _queue, Substitute.For<IClientNotifier>(), Substitute.For<IServerCalendar>(), Substitute.For<IBookRepository>(), Substitute.For<IComicRepository>());
 
     [Fact]
     public async Task Sync_timeline_queues_a_forced_task_and_returns_at_once()
