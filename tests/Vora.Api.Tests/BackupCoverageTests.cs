@@ -41,6 +41,7 @@ public class BackupCoverageTests : IClassFixture<VoraApiTestFactory>
         ["IptvRecordingSchedules"] = "iptv.recording-schedules",
         ["IptvRecordingSessions"] = "iptv.recordings",
         ["MediaLibraries"] = "library.definitions",
+        ["ComicPageEdits"] = "library.comic-pages",
         ["MediaItems"] = "library.media-edits",
         ["Albums"] = "library.media-edits",
         ["Artists"] = "library.media-edits",

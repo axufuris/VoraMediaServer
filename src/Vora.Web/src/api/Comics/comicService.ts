@@ -296,6 +296,15 @@ export const comicService = {
 
     getPanels: async (panelsUrl: string, rightToLeft: boolean, serverId?: string): Promise<ComicPanel[]> =>
         (await apiClient.get<{ panels: ComicPanel[] }>(panelsUrl.replace(/^\/api|\?.*$/g, ''), { params: { rightToLeft }, serverId })).data.panels,
+
+    savePanels: async (issueId: string, versionId: string, index: number, panels: ComicPanel[] | null, serverId?: string): Promise<void> => {
+        await apiClient.put(`/comics/issues/${issueId}/versions/${versionId}/pages/${index}/panels`, { panels }, { serverId });
+    },
+
+    saveCredits: async (issueId: string, versionId: string, index: number, isCredits: boolean, serverId?: string): Promise<void> => {
+        await apiClient.put(`/comics/issues/${issueId}/versions/${versionId}/pages/${index}/credits`, { isCredits }, { serverId });
+    },
+
     getHistory: async (skip: number, take: number, serverId?: string): Promise<ComicHistoryPage> =>
         (await apiClient.get<ComicHistoryPage>('/comics/history', { params: { skip, take }, serverId })).data,
 };

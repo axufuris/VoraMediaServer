@@ -32,3 +32,11 @@ The button in the reader's bar, **G**, or View options turns it on, and `guidedS
 ## Addresses that run out
 
 Page addresses run out after a day. When a picture fails, `ReadComicPage` asks for new addresses, once for each page.
+
+## The panel editor
+
+`ComicPanelEditor` (`/edit-panels/:id`, admins only, "Edit panels" in the issue's More menu) corrects the panels of a page, as [`comics.md`](comics.md) describes.
+
+- Each change is saved at once, one request after the other (`useSaving`). A change that a newer one replaced is skipped, and a failed one stays until Try again or Undo.
+- `panelBoxes` holds the arithmetic: nothing leaves the page and no panel turns inside out.
+- Undo belongs to the page and lasts while the editor is open.
