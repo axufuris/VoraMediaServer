@@ -57,6 +57,24 @@ beforeEach(() => {
 
 afterEach(() => { vi.useRealTimers(); });
 
+describe('a comic of tall strips', () => {
+    it('opens as a webtoon until another view is picked for its series', async () => {
+        const tall = pagesOf('one');
+        mocks.getPages.mockResolvedValue({ ...tall, pages: tall.pages.map(page => ({ ...page, height: 9000 })) });
+        show();
+        await screen.findByText(/from page 1/);
+        expect(mocks.reader.current.ownView).toBe('webtoon');
+        act(() => mocks.reader.current.onOwnView('single'));
+        expect(localStorage.getItem('comic_strip_views')).toContain('single');
+    });
+
+    it('leaves an ordinary comic to the usual view', async () => {
+        show();
+        await screen.findByText(/from page 1/);
+        expect(mocks.reader.current.ownView).toBeUndefined();
+    });
+});
+
 describe('saving the page', () => {
     it('opens where the server says and saves at most every five seconds', async () => {
         mocks.getPages.mockResolvedValue(pagesOf('one', 1));
@@ -97,6 +115,21 @@ describe('saving the page', () => {
         act(() => setHidden(true));
 
         expect(mocks.savePlaceWhileLeaving).toHaveBeenCalledWith('i1', { pageIndex: 1 }, undefined);
+    });
+
+    it('sends the page once when another address is loaded, even during a save', async () => {
+        show();
+        await screen.findByText(/from page 1/);
+        await later(0);
+        mocks.savePlace.mockReturnValue(new Promise(() => undefined));
+        act(() => mocks.reader.current.onProgress(1, 0.6));
+        await later(10);
+        act(() => mocks.reader.current.onProgress(2, 0.9));
+
+        act(() => { window.dispatchEvent(new Event('pagehide')); });
+        act(() => setHidden(true));
+
+        expect(mocks.savePlaceWhileLeaving.mock.calls).toEqual([['i1', { pageIndex: 2 }, undefined]]);
     });
 
     it('tries again with the age of the page when a save fails', async () => {

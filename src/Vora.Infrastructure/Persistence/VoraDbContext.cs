@@ -54,6 +54,7 @@ public class VoraDbContext : DbContext
     public DbSet<ComicIssueTopic> ComicIssueTopics { get; set; }
     public DbSet<ComicPageEdit> ComicPageEdits { get; set; }
     public DbSet<BookWork> BookWorks { get; set; }
+    public DbSet<CatalogLink> CatalogLinks { get; set; }
     public DbSet<UnreadableLibraryFile> UnreadableLibraryFiles { get; set; }
     public DbSet<MediaItemChapter> MediaChapters { get; set; }
     public DbSet<Artist> Artists { get; set; }
@@ -967,6 +968,22 @@ public class VoraDbContext : DbContext
                   .WithMany(w => w.Editions)
                   .HasForeignKey(e => e.WorkId)
                   .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<CatalogLink>(entity =>
+        {
+            entity.Property(e => e.ProviderId).HasMaxLength(64);
+            entity.Property(e => e.ExternalId).HasMaxLength(64);
+            entity.Property(e => e.Region).HasMaxLength(16);
+            entity.Property(e => e.PageUrl).HasMaxLength(1024);
+
+            entity.HasIndex(e => new { e.MediaItemId, e.ProviderId }).IsUnique();
+            entity.HasIndex(e => new { e.ComicRunId, e.ProviderId }).IsUnique();
+            entity.HasIndex(e => new { e.ActorId, e.ProviderId }).IsUnique();
+
+            entity.HasOne(e => e.MediaItem).WithMany().HasForeignKey(e => e.MediaItemId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.ComicRun).WithMany().HasForeignKey(e => e.ComicRunId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Actor).WithMany().HasForeignKey(e => e.ActorId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<UnreadableLibraryFile>(entity =>

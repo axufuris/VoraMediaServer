@@ -1,4 +1,6 @@
-﻿namespace Vora.Plugins.Dtos;
+﻿using System.Text.Json.Serialization;
+
+namespace Vora.Plugins.Dtos;
 
 public class CalendarEventDto
 {
@@ -23,4 +25,8 @@ public class CalendarEventDto
 
     public bool IsInLibrary { get; set; }
     public bool IsWatchlisted { get; set; }
+    public bool IsFollowed { get; set; }
+
+    [JsonIgnore]
+    public IReadOnlyList<string> SeriesNames { get; set; } = [];
 }

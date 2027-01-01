@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.Books;
+using Vora.Application.Books.Details;
 using Vora.Application.Books.ViewModels;
 using Vora.Application.Media;
 using Vora.Domain.Entities.Actors;
@@ -10,7 +11,7 @@ using Vora.Domain.Enums;
 
 namespace Vora.Infrastructure.Persistence.Repositories;
 
-public class BookRepository(VoraDbContext context) : IBookRepository
+public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IBookRepository
 {
     public async Task<BookPageVM> ListAsync(BookListQuery query, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
     {
@@ -21,14 +22,7 @@ public class BookRepository(VoraDbContext context) : IBookRepository
         if (query.SeriesId is { } seriesId) shelf = shelf.Where(b => b.SeriesId == seriesId);
 
         var books = OnePerWork(shelf);
-        foreach (var word in (query.Search ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries))
-        {
-            var pattern = $"%{word.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
-            books = books.Where(b => EF.Functions.ILike(b.Title, pattern)
-                || (b.Authors != null && EF.Functions.ILike(b.Authors, pattern))
-                || (b.Narrators != null && EF.Functions.ILike(b.Narrators, pattern))
-                || (b.Series != null && EF.Functions.ILike(b.Series.Name, pattern)));
-        }
+        books = Matching(books, query.Search);
 
         var states = context.UserReadingStates.Where(s => s.ProfileId == profileId);
         books = query.Status switch
@@ -50,6 +44,48 @@ public class BookRepository(VoraDbContext context) : IBookRepository
         };
     }
 
+    public async Task<List<BookListItemVM>> SearchAsync(string text, BookFormat format, Guid? profileId, MediaAccessFilter access, int limit, CancellationToken cancellationToken = default)
+    {
+        var shelf = OfFormat(Openable(access), format);
+        var isbn = BookIdentifiers.Isbn13(text);
+        var asin = BookIdentifiers.Asin(text);
+        if (isbn != null || asin != null)
+        {
+            var numbered = await shelf
+                .Where(b => (isbn != null && b.Isbn == isbn) || (asin != null && b.Asin == asin))
+                .OrderBy(b => b.SortTitle ?? b.Title)
+                .ThenBy(b => b.Id)
+                .Take(limit)
+                .Select(ListItem(profileId))
+                .ToListAsync(cancellationToken);
+            if (numbered.Count > 0) return numbered;
+        }
+
+        var start = LikePattern.StartingWith(text.Trim());
+        var phrase = LikePattern.Containing(text.Trim());
+        return await Matching(OnePerWork(shelf), text)
+            .OrderBy(b => EF.Functions.ILike(b.Title, start) ? 0 : EF.Functions.ILike(b.Title, phrase) ? 1 : 2)
+            .ThenBy(b => b.Series == null ? null : b.Series.Name)
+            .ThenBy(b => b.SeriesPosition)
+            .ThenBy(b => b.SortTitle ?? b.Title)
+            .ThenBy(b => b.Id)
+            .Take(limit)
+            .Select(ListItem(profileId))
+            .ToListAsync(cancellationToken);
+    }
+
+    private static IQueryable<Book> Matching(IQueryable<Book> books, string? text)
+    {
+        foreach (var pattern in LikePattern.Words(text))
+        {
+            books = books.Where(b => EF.Functions.ILike(b.Title, pattern)
+                || (b.Authors != null && EF.Functions.ILike(b.Authors, pattern))
+                || (b.Narrators != null && EF.Functions.ILike(b.Narrators, pattern))
+                || (b.Series != null && EF.Functions.ILike(b.Series.Name, pattern)));
+        }
+        return books;
+    }
+
     public async Task<BookDetailsVM?> GetDetailsAsync(Guid bookId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
     {
         var item = await Openable(access).Where(b => b.Id == bookId).Select(ListItem(profileId)).FirstOrDefaultAsync(cancellationToken);
@@ -58,7 +94,7 @@ public class BookRepository(VoraDbContext context) : IBookRepository
         var extra = await context.Books
             .AsNoTracking()
             .Where(b => b.Id == bookId)
-            .Select(b => new { b.Overview, b.Publisher, b.Language, b.Isbn, b.Asin, b.IsAbridged, b.IsProtected, Files = b.MediaParts.OrderBy(p => p.PartNumber).Select(p => p.Container).ToList(), b.WorkId, Rating = b.ContentRating ?? b.Library.DefaultAgeRating })
+            .Select(b => new { b.Overview, b.Publisher, b.GenreNames, b.ThirdPartyRating1, b.ThirdPartyRating1Name, b.Language, b.Isbn, b.Asin, b.IsAbridged, b.IsProtected, Files = b.MediaParts.OrderBy(p => p.PartNumber).Select(p => p.Container).ToList(), b.WorkId, Rating = b.ContentRating ?? b.Library.DefaultAgeRating })
             .FirstAsync(cancellationToken);
         var state = profileId == null
             ? null
@@ -86,6 +122,15 @@ public class BookRepository(VoraDbContext context) : IBookRepository
             AddedAt = item.AddedAt,
             Overview = extra.Overview,
             Publisher = extra.Publisher,
+            Genres = extra.GenreNames ?? [],
+            Rating = extra.ThirdPartyRating1,
+            RatingSource = extra.ThirdPartyRating1Name,
+            Credits = credits.For(await context.CatalogLinks
+                .AsNoTracking()
+                .Where(l => l.MediaItemId == bookId && l.Supplied.Count > 0)
+                .OrderBy(l => l.ProviderId)
+                .Select(l => new CreditedSource(l.ProviderId, l.PageUrl, l.TextSources))
+                .ToListAsync(cancellationToken)),
             Language = extra.Language,
             Isbn = extra.Isbn,
             Asin = extra.Asin,
@@ -174,6 +219,31 @@ public class BookRepository(VoraDbContext context) : IBookRepository
             person.IsNarrator = role == BookPersonRole.Narrator;
         }
         return people.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    public async Task<BookPersonDetailsVM?> GetPersonAsync(Guid personId, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var books = Openable(access).Select(b => b.Id);
+        var roles = await context.MediaCastMembers.AsNoTracking().Where(c => c.ActorId == personId && books.Contains(c.MediaItemId)).Select(c => c.Roles).ToListAsync(cancellationToken);
+        if (roles.Count == 0) return null;
+
+        var person = await context.Actors.AsNoTracking().Where(a => a.Id == personId).Select(a => new { a.Name, a.ProfileImageUrl, a.Biography }).FirstAsync(cancellationToken);
+        return new BookPersonDetailsVM
+        {
+            Id = personId,
+            Name = person.Name,
+            ImageUrl = person.ProfileImageUrl,
+            Biography = person.Biography,
+            IsAuthor = roles.Any(r => r.HasFlag(MediaCastRole.Author)),
+            IsNarrator = roles.Any(r => r.HasFlag(MediaCastRole.Narrator)),
+            Books = roles.Count,
+            Credits = credits.For(await context.CatalogLinks
+                .AsNoTracking()
+                .Where(l => l.ActorId == personId && l.Supplied.Count > 0)
+                .OrderBy(l => l.ProviderId)
+                .Select(l => new CreditedSource(l.ProviderId, l.PageUrl, l.TextSources))
+                .ToListAsync(cancellationToken))
+        };
     }
 
     public async Task<List<ContinueListeningBookVM>> GetUnfinishedAsync(Guid profileId, MediaAccessFilter access, int limit, CancellationToken cancellationToken = default)

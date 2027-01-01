@@ -36,6 +36,7 @@ function setUp(events: ReaderCoreEvents = {}, changed: Partial<ReadingBook> = {}
         goTo: vi.fn(async () => 'exact' as const),
         setLook: vi.fn(async () => undefined),
         setMarks: vi.fn(async () => []),
+        clearSelection: vi.fn(),
         place: vi.fn(() => at('one', 0, 0.1, 2)),
         chapter: vi.fn(async () => new DOMParser().parseFromString('<p>a whale, a Whale</p>', 'text/html')),
         shows: vi.fn((_: string, fragment: string) => shown.has(fragment)),

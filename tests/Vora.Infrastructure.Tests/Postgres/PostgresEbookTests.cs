@@ -115,7 +115,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
     private async Task<T> UseAsync<T>(Func<BookRepository, ReadingManager, Task<T>> act)
     {
         await using var db = database.NewContext();
-        var books = new BookRepository(db);
+        var books = new BookRepository(db, new Vora.Application.Books.Details.CatalogCredits([], []));
         return await act(books, new ReadingManager(books, new ReadingStateRepository(db), Watchlist(db), _notifier));
     }
 
@@ -270,7 +270,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         book.IsProtected.Should().BeTrue();
 
         await using var db = database.NewContext();
-        var opener = new EbookOpener(new BookRepository(db), new EbookShelf(), Options.Create(new StoragePathsOptions { ConvertedBooks = Path.Combine(_root, "converted") }), NullLogger<EbookOpener>.Instance);
+        var opener = new EbookOpener(new BookRepository(db, new Vora.Application.Books.Details.CatalogCredits([], [])), new EbookShelf(), Options.Create(new StoragePathsOptions { ConvertedBooks = Path.Combine(_root, "converted") }), NullLogger<EbookOpener>.Instance);
         var opening = await opener.FindReadableFileAsync(book.Id, Token);
 
         opening.FileId.Should().BeNull();
@@ -286,7 +286,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         var id = (await BooksAsync()).Single().Id;
 
         await using var db = database.NewContext();
-        var opener = new EbookOpener(new BookRepository(db), new EbookShelf(), Options.Create(new StoragePathsOptions { ConvertedBooks = Path.Combine(_root, "converted") }), NullLogger<EbookOpener>.Instance);
+        var opener = new EbookOpener(new BookRepository(db, new Vora.Application.Books.Details.CatalogCredits([], [])), new EbookShelf(), Options.Create(new StoragePathsOptions { ConvertedBooks = Path.Combine(_root, "converted") }), NullLogger<EbookOpener>.Instance);
         var book = await opener.OpenAsync(id, (await opener.FindReadableFileAsync(id, Token)).FileId ?? Guid.Empty, Token) ?? throw new InvalidOperationException("The book did not open.");
 
         var document = await opener.ReadDocumentAsync(book, "one.xhtml", Token);
@@ -385,7 +385,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         await ScanAsync();
         var id = (await BooksAsync()).Single().Id;
         await using var db = database.NewContext();
-        var manager = new AnnotationManager(new BookRepository(db), new AnnotationRepository(db));
+        var manager = new AnnotationManager(new BookRepository(db, new Vora.Application.Books.Details.CatalogCredits([], [])), new AnnotationRepository(db));
 
         var made = await manager.AddAsync(_profileId, id, new NewAnnotation(AnnotationKind.Highlight, Place, " Words ", null, null), _everything, Token);
 

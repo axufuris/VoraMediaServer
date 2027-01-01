@@ -1,9 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.Books;
+using Vora.Application.Books.Details;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Media;
 using Vora.Application.Metadata;
-using Vora.Domain.Entities.Actors;
 using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
@@ -13,9 +13,10 @@ namespace Vora.Infrastructure.Persistence.Repositories;
 
 public class BookScanRepository(VoraDbContext context, IMediaRepository media, ReferenceWriteGate gate) : IBookScanRepository
 {
-    private const int LongestTitle = 500;
-    private const int LongestPeople = 1000;
+    private const int LongestTitle = BookReferences.LongestTitle;
     private const MediaCastRole ScannedRoles = MediaCastRole.Author | MediaCastRole.Narrator;
+
+    private readonly BookReferences _references = new(context);
 
     public Task<List<KnownBookFile>> GetKnownFilesAsync(Guid libraryId) =>
         context.Books
@@ -48,7 +49,7 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
         }
         known.SizeBytes = file.SizeBytes;
         known.ModifiedAt = file.ModifiedAt;
-        known.Reason = Limit(file.Reason, LongestTitle);
+        known.Reason = BookReferences.Limit(file.Reason, LongestTitle);
         known.FoundAt = file.FoundAt;
         await context.SaveChangesAsync(cancellationToken);
     }
@@ -86,7 +87,7 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
         await ApplyPeopleAsync(book, record.Identity, cancellationToken);
         await ApplyFilesAsync(book, record, cancellationToken);
         await StoreAsync(book, existing == null, cancellationToken);
-        await ReplaceChaptersAsync(book.Id, record.Chapters, cancellationToken);
+        await ReplaceChaptersAsync(book.Id, book.LengthSeconds ?? 0, record.Chapters, cancellationToken);
         return new SavedBook(book.Id, existing == null);
     }
 
@@ -143,7 +144,7 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
             .Select(b => new { b.Id, b.WorkId, b.Language, Files = b.MediaParts.Select(p => new { p.FilePath, p.Container }).ToList() })
             .ToListAsync(cancellationToken);
 
-        var language = Limited(record.Language, 16);
+        var language = BookReferences.Limited(record.Language, 16);
         foreach (var candidate in candidates.Where(c => language == null || c.Language == null || c.Language == language))
         {
             var present = candidate.Files.Where(f => File.Exists(f.FilePath)).ToList();
@@ -191,16 +192,17 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
     private async Task ApplyAsync(Book book, BookScanRecord record, BookWork work, CancellationToken cancellationToken)
     {
         var identity = record.Identity;
+        await TakeBackFromCatalogsAsync(book, record, cancellationToken);
         if (!book.IsLocked(nameof(Book.Title)))
         {
-            book.Title = Limit(identity.Title, LongestTitle);
+            book.Title = BookReferences.Limit(identity.Title, LongestTitle);
             if (!book.IsLocked(nameof(Book.SortTitle))) book.SortTitle = BookNames.SortTitle(book.Title);
         }
-        if (!book.IsLocked(nameof(Book.Subtitle))) book.Subtitle = Limited(identity.Subtitle, LongestTitle) ?? book.Subtitle;
+        if (!book.IsLocked(nameof(Book.Subtitle))) book.Subtitle = BookReferences.Limited(identity.Subtitle, LongestTitle) ?? book.Subtitle;
         if (!book.IsLocked(nameof(Book.Overview))) book.Overview = record.Overview ?? book.Overview;
         if (!book.IsLocked(nameof(Book.ReleaseDate)) && identity.Year is > 0 and < 3000 and { } year && book.ReleaseDate?.Year != year) book.ReleaseDate = new DateOnly(year, 1, 1);
-        if (!book.IsLocked(nameof(Book.Publisher))) book.Publisher = Limited(record.Publisher, 256) ?? book.Publisher;
-        if (!book.IsLocked(nameof(Book.Language))) book.Language = Limited(record.Language, 16) ?? book.Language;
+        if (!book.IsLocked(nameof(Book.Publisher))) book.Publisher = BookReferences.Limited(record.Publisher, 256) ?? book.Publisher;
+        if (!book.IsLocked(nameof(Book.Language))) book.Language = BookReferences.Limited(record.Language, 16) ?? book.Language;
         if (!book.IsLocked(nameof(Book.PosterUrl)) && record.CoverUrl != null)
         {
             book.PosterUrl = record.CoverUrl;
@@ -208,13 +210,13 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
         }
         if (!book.IsLocked(nameof(Book.Series)))
         {
-            if (identity.Series != null) book.SeriesId = (await EnsureSeriesAsync(identity.Series, identity.Authors.FirstOrDefault(), cancellationToken)).Id;
+            if (identity.Series != null) book.SeriesId = (await _references.EnsureSeriesAsync(identity.Series, identity.Authors.FirstOrDefault(), cancellationToken)).Id;
             book.SeriesPosition = identity.SeriesPosition is { } position ? Math.Round(position, 2) : book.SeriesPosition;
         }
 
         book.Asin = identity.Asin ?? book.Asin;
         book.Isbn = identity.Isbn ?? book.Isbn;
-        book.FolderPath = Limited(record.FolderPath, 1024);
+        book.FolderPath = BookReferences.Limited(record.FolderPath, 1024);
         book.MissingSince = null;
         if (book.WorkId == null || book.WorkLinkSource is BookWorkLinkSource.None or BookWorkLinkSource.TitleAndAuthor)
         {
@@ -227,35 +229,41 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
     {
         if (book.IsLocked(nameof(Book.Cast))) return;
 
-        var wanted = new Dictionary<Guid, MediaCastMember>();
-        var order = 0;
-        foreach (var (name, role) in identity.Authors.Select(n => (n, MediaCastRole.Author)).Concat(identity.Narrators.Select(n => (n, MediaCastRole.Narrator))))
-        {
-            var person = await EnsurePersonAsync(name, cancellationToken);
-            if (wanted.TryGetValue(person.Id, out var known)) known.Roles |= role;
-            else wanted[person.Id] = new MediaCastMember { ActorId = person.Id, MediaItemId = book.Id, Roles = role, Order = order++ };
-        }
+        var replaced = ScannedRoles;
+        if (identity.Authors.Count == 0 && await IsSuppliedAsync(book, BookDetail.Authors, cancellationToken)) replaced &= ~MediaCastRole.Author;
+        if (identity.Narrators.Count == 0 && await IsSuppliedAsync(book, BookDetail.Narrators, cancellationToken)) replaced &= ~MediaCastRole.Narrator;
+        await _references.SetPeopleAsync(book, identity.Authors, identity.Narrators, replaced, cancellationToken);
+    }
 
-        foreach (var member in book.Cast.ToList())
-        {
-            if (wanted.Remove(member.ActorId, out var match))
-            {
-                member.Roles = (member.Roles & ~ScannedRoles) | match.Roles;
-                member.Order = match.Order;
-            }
-            else if ((member.Roles & ~ScannedRoles) == 0)
-            {
-                book.Cast.Remove(member);
-            }
-            else
-            {
-                member.Roles &= ~ScannedRoles;
-            }
-        }
-        foreach (var member in wanted.Values) book.Cast.Add(member);
+    private Task<bool> IsSuppliedAsync(Book book, string detail, CancellationToken cancellationToken) =>
+        context.CatalogLinks.AnyAsync(l => l.MediaItemId == book.Id && l.Supplied.Contains(detail), cancellationToken);
 
-        book.Authors = People(identity.Authors);
-        book.Narrators = People(identity.Narrators);
+    private async Task TakeBackFromCatalogsAsync(Book book, BookScanRecord record, CancellationToken cancellationToken)
+    {
+        var identity = record.Identity;
+        string?[] own =
+        [
+            identity.Subtitle == null ? null : BookDetail.Subtitle,
+            record.Overview == null ? null : BookDetail.Overview,
+            identity.Year == null ? null : BookDetail.ReleaseDate,
+            record.Publisher == null ? null : BookDetail.Publisher,
+            record.Language == null ? null : BookDetail.Language,
+            record.CoverUrl == null ? null : BookDetail.Cover,
+            identity.Series == null ? null : BookDetail.Series,
+            identity.Authors.Count == 0 ? null : BookDetail.Authors,
+            identity.Narrators.Count == 0 ? null : BookDetail.Narrators
+        ];
+        var links = await context.CatalogLinks.Where(l => l.MediaItemId == book.Id).ToListAsync(cancellationToken);
+        var isAnotherBook = links.Count > 0 && !book.IsLocked(nameof(Book.Title)) && BookNames.TitleKey(book.Title) != BookNames.TitleKey(identity.Title);
+        if (isAnotherBook)
+        {
+            foreach (var detail in links.SelectMany(l => l.Supplied).Distinct().ToList()) await _references.ClearAsync(book, detail, cancellationToken);
+        }
+        foreach (var link in links)
+        {
+            if (isAnotherBook || link.ExternalId == null) context.CatalogLinks.Remove(link);
+            else link.Supplied = link.Supplied.Where(detail => !own.Contains(detail)).ToList();
+        }
     }
 
     private async Task ApplyFilesAsync(Book book, AudiobookScanRecord record, CancellationToken cancellationToken)
@@ -303,9 +311,13 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
         }
     }
 
-    private async Task ReplaceChaptersAsync(Guid bookId, IReadOnlyList<TimelineChapter> chapters, CancellationToken cancellationToken)
+    private async Task ReplaceChaptersAsync(Guid bookId, double lengthSeconds, IReadOnlyList<TimelineChapter> chapters, CancellationToken cancellationToken)
     {
-        context.MediaChapters.RemoveRange(await context.MediaChapters.Where(c => c.MediaItemId == bookId).ToListAsync(cancellationToken));
+        var known = await context.MediaChapters.Where(c => c.MediaItemId == bookId).ToListAsync(cancellationToken);
+        var sameLength = known.Count > 1 && known.TrueForAll(c => c.Source == ChapterSource.Provider) && Math.Abs(known.Max(c => c.EndSeconds) - lengthSeconds) < 1;
+        if (chapters.Count <= 1 && sameLength) return;
+
+        context.MediaChapters.RemoveRange(known);
         context.MediaChapters.AddRange(chapters.Select((c, i) => new MediaItemChapter
         {
             MediaItemId = bookId,
@@ -323,42 +335,9 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
         var key = BookNames.WorkKey(identity.Title, identity.Authors.FirstOrDefault());
         if (await context.BookWorks.FirstOrDefaultAsync(w => w.MatchKey == key, cancellationToken) is { } known) return known;
 
-        var work = new BookWork { Title = Limit(identity.Title, LongestTitle), MatchKey = key };
+        var work = new BookWork { Title = BookReferences.Limit(identity.Title, LongestTitle), MatchKey = key };
         context.BookWorks.Add(work);
         await context.SaveChangesAsync(cancellationToken);
         return work;
     }
-
-    private async Task<BookSeries> EnsureSeriesAsync(string name, string? author, CancellationToken cancellationToken)
-    {
-        var key = BookNames.SeriesKey(name, author);
-        if (await context.BookSeries.FirstOrDefaultAsync(s => s.MatchKey == key, cancellationToken) is { } known) return known;
-
-        var series = new BookSeries { Name = Limit(name, LongestTitle), MatchKey = key };
-        context.BookSeries.Add(series);
-        await context.SaveChangesAsync(cancellationToken);
-        return series;
-    }
-
-    private async Task<Actor> EnsurePersonAsync(string name, CancellationToken cancellationToken)
-    {
-        var lowered = name.ToLowerInvariant();
-        var matches = await context.Actors
-            .Where(a => a.Name.ToLower() == lowered)
-            .Select(a => new { Person = a, WorksOnBooks = a.Roles.Any(r => r.MediaItem is Book) })
-            .ToListAsync(cancellationToken);
-        var match = matches.Count == 1 ? matches[0] : matches.FirstOrDefault(m => m.WorksOnBooks);
-        if (match != null) return match.Person;
-
-        var person = new Actor { Name = name, IsCustom = true };
-        context.Actors.Add(person);
-        await context.SaveChangesAsync(cancellationToken);
-        return person;
-    }
-
-    private static string? People(IReadOnlyList<string> names) => names.Count == 0 ? null : Limit(string.Join(", ", names), LongestPeople);
-
-    private static string? Limited(string? text, int length) => text == null ? null : Limit(text, length);
-
-    private static string Limit(string text, int length) => text.Length > length ? text[..length] : text;
 }

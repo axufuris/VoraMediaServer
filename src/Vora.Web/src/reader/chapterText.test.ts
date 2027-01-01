@@ -1,4 +1,4 @@
-import { findQuote, findWords, quoteFrom, quoteOfElement } from './chapterText';
+import { findQuote, findWords, quoteFrom, quoteOfElement, quoteOfRange, shortened } from './chapterText';
 
 const chapter = (body: string) => new DOMParser().parseFromString(`<html><body>${body}</body></html>`, 'text/html');
 
@@ -29,6 +29,38 @@ describe('findQuote', () => {
     it('does not settle for similar words', () => {
         expect(findQuote(chapter('<p>Who cared for you?</p>'), { highlight: 'Who cares for you' })).toBeUndefined();
         expect(findQuote(chapter('<p>text</p>'), undefined)).toBeUndefined();
+    });
+});
+
+describe('a selected passage', () => {
+    const select = (page: Document, from: [Node, number], to: [Node, number]) => {
+        const range = page.createRange();
+        range.setStart(...from);
+        range.setEnd(...to);
+        return range;
+    };
+
+    it('keeps the words around it and finds itself again', () => {
+        const page = chapter('<p>one fish</p><p>two <b>fish</b> red fish</p>');
+        const [, second] = page.querySelectorAll('p');
+        const quote = quoteOfRange(page, select(page, [second.childNodes[0], 3], [second.childNodes[2], 4]));
+        expect(quote).toEqual({ before: 'one fishtwo ', highlight: 'fish red', after: ' fish' });
+        expect(findQuote(page, quote)?.startContainer).toBe(second.querySelector('b')?.firstChild);
+    });
+
+    it('takes only the elements a selection covers', () => {
+        const page = chapter('<p>one</p><p>two</p><p>three</p>');
+        expect(quoteOfRange(page, select(page, [page.body, 1], [page.body, 2]))?.highlight).toBe('two');
+        expect(quoteOfRange(page, select(page, [page.body, 0], [page.body, 0]))).toBeUndefined();
+    });
+
+    it('stops at a whole word within 4,000 characters', () => {
+        const page = chapter(`<p>${'whale '.repeat(1000)}</p>`);
+        const quote = quoteOfRange(page, select(page, [page.body, 0], [page.body, 1]));
+        expect(quote?.highlight).toBe('whale '.repeat(666).trim());
+        expect(shortened(` ${'whale '.repeat(1000)}`)).toBe(quote?.highlight);
+        expect(shortened('a'.repeat(3999) + '\u{1F40B}'.repeat(9))).toBe('a'.repeat(3999));
+        expect(shortened(' rab\u00ADbit ')).toBe('rabbit');
     });
 });
 

@@ -90,6 +90,41 @@ export interface BookDetails extends BookListItem {
     chapters: BookChapter[];
     otherEditions: BookEdition[];
     state: ReadingState;
+    genres?: string[];
+    rating?: number | null;
+    ratingSource?: string | null;
+    credits?: CatalogCredit[];
+}
+
+export interface CatalogCredit {
+    text: string;
+    url: string;
+}
+
+export interface BookPersonDetails extends BookPerson {
+    biography?: string | null;
+    credits?: CatalogCredit[];
+}
+
+export interface BookMatch {
+    providerId: string;
+    providerName: string;
+    externalId: string;
+    region?: string | null;
+    title: string;
+    subtitle?: string | null;
+    authors?: string | null;
+    narrators?: string | null;
+    year?: number | null;
+    lengthSeconds?: number | null;
+    coverUrl?: string | null;
+}
+
+export interface BookMatches {
+    title: string;
+    author?: string | null;
+    matches: BookMatch[];
+    unavailable: string[];
 }
 
 export interface BookSeries {
@@ -223,6 +258,20 @@ export const bookService = {
 
     getPeople: async (libraryId: string, role: BookRole, serverId?: string): Promise<BookPerson[]> =>
         (await apiClient.get<BookPerson[]>('/books/people', { params: { libraryId, role }, serverId })).data,
+
+    getPerson: async (personId: string, serverId?: string): Promise<BookPersonDetails> =>
+        (await apiClient.get<BookPersonDetails>(`/books/people/${personId}`, { serverId })).data,
+
+    findMatches: async (bookId: string, title: string, author: string, serverId?: string): Promise<BookMatches> =>
+        (await apiClient.get<BookMatches>(`/books/${bookId}/matches`, { params: { title: title || undefined, author: author || undefined }, serverId })).data,
+
+    chooseMatch: async (bookId: string, match: BookMatch, serverId?: string): Promise<void> => {
+        await apiClient.post(`/books/${bookId}/match`, { providerId: match.providerId, externalId: match.externalId, region: match.region }, { serverId });
+    },
+
+    refreshDetails: async (bookId: string, serverId?: string): Promise<void> => {
+        await apiClient.post(`/books/${bookId}/refresh-details`, undefined, { serverId });
+    },
 
     getStream: async (bookId: string, quality: BookStreamQuality | undefined, serverId?: string): Promise<BookStream> => {
         const { data } = await apiClient.get<BookStream>(`/books/${bookId}/stream-url`, { params: quality ? { quality } : {}, serverId });

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Vora.Plugins.Providers.Catalog;
 
@@ -10,7 +11,7 @@ internal enum TitleMatch
     Whole
 }
 
-internal static class CatalogNames
+internal static partial class CatalogNames
 {
     private static readonly HashSet<string> Articles = ["the", "a", "an"];
     private static readonly HashSet<string> NameSuffixes = ["jr", "sr", "ii", "iii", "iv", "phd", "md"];
@@ -34,12 +35,15 @@ internal static class CatalogNames
         return end > 0 ? title![..end].Trim() : null;
     }
 
+    private static string? FirstOfTwoTitles(string? title) =>
+        title != null && SecondTitle().Match(title) is { Success: true, Index: > 0 } second ? title[..second.Index] : null;
+
     public static TitleMatch Match(string? wanted, string? title, string? subtitle = null)
     {
         var wantedKey = Key(wanted);
         var titleKey = Key(title);
         if (wantedKey.Length == 0 || titleKey.Length == 0) return TitleMatch.None;
-        if (wantedKey == titleKey || (subtitle != null && wantedKey == Key($"{title} {subtitle}"))) return TitleMatch.Whole;
+        if (wantedKey == titleKey || wantedKey == Key(FirstOfTwoTitles(title)) || titleKey == Key(FirstOfTwoTitles(wanted)) || (subtitle != null && wantedKey == Key($"{title} {subtitle}"))) return TitleMatch.Whole;
         if (MainTitle(title) is { } main && Key(main) == wantedKey) return TitleMatch.MainTitle;
         if (subtitle == null && MainTitle(title) == null && MainTitle(wanted) is { } wantedMain && Key(wantedMain) == titleKey) return TitleMatch.MainTitle;
         return TitleMatch.None;
@@ -99,4 +103,7 @@ internal static class CatalogNames
         }
         return plain.ToString().Normalize(NormalizationForm.FormC).Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
     }
+
+    [GeneratedRegex(@"[;,]?\s+or,\s+|;\s+or\s+", RegexOptions.IgnoreCase)]
+    private static partial Regex SecondTitle();
 }
