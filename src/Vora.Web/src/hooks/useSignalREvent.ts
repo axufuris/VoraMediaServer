@@ -47,6 +47,7 @@ export const VORA_EVENTS = {
     MusicAlbumUpdated: 'MusicAlbumUpdated',
     MusicMixesUpdated: 'MusicMixesUpdated',
     ReadingStateChanged: 'ReadingStateChanged',
+    FavoritesChanged: 'FavoritesChanged',
     MusicHistoryUpdated: 'MusicHistoryUpdated',
     ServerPlaybackUpdated: 'ServerPlaybackUpdated',
     AdminAlert: 'AdminAlert',

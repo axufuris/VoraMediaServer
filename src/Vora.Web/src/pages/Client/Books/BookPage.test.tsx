@@ -7,9 +7,11 @@ import BookPage from './BookPage';
 
 const mocks = vi.hoisted(() => ({ getBook: vi.fn(), getBooks: vi.fn(), getBookmarks: vi.fn() }));
 const watchlist = vi.hoisted(() => ({ check: vi.fn(), toggle: vi.fn() }));
+const favorites = vi.hoisted(() => ({ getFavorites: vi.fn(), addFavorite: vi.fn(), removeFavorite: vi.fn() }));
 
 vi.mock('../../../api/Books/bookService', () => ({ bookService: mocks }));
 vi.mock('../../../api/Watchlist/watchlistService', () => ({ watchlistService: watchlist }));
+vi.mock('../../../api/Favorites/favoriteService', () => ({ favoriteService: favorites }));
 vi.mock('../../../hooks/useSignalREvent', () => ({ useSignalREvent: () => undefined }));
 vi.mock('../../../contexts/usePlayer', () => ({
     usePlayer: () => ({ currentMedia: null, isPlaying: false, playMedia: vi.fn(), seek: vi.fn(), setMinimized: vi.fn(), togglePlayPause: vi.fn() }),
@@ -36,6 +38,8 @@ beforeEach(() => {
     watchlist.check.mockResolvedValue(false);
     watchlist.toggle.mockResolvedValue(true);
     mocks.getBookmarks.mockResolvedValue([]);
+    favorites.getFavorites.mockResolvedValue({ titles: [], series: [], people: [] });
+    favorites.addFavorite.mockResolvedValue(undefined);
     mocks.getBook.mockResolvedValue({
         id: 'b1', libraryId: 'lib', format: 'Audiobook', title: 'Night Train', lengthSeconds: 1200, editions: 1, positionSeconds: 0, progress: 0, isFinished: false,
         addedAt: '2026-12-01T00:00:00Z', isAbridged: false, people: [], otherEditions: [], chapters: [], state,
@@ -119,5 +123,14 @@ describe('BookPage', () => {
         expect(screen.getByText('Fix match')).toBeInTheDocument();
         expect(screen.getByText('Refresh details')).toBeInTheDocument();
         localStorage.removeItem('is_server_admin');
+    });
+
+    it('marks a favorite with the heart', async () => {
+        renderPage();
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Add to favorites' }));
+
+        expect(await screen.findByRole('button', { name: 'Remove from favorites' })).toBeInTheDocument();
+        expect(favorites.addFavorite).toHaveBeenCalledWith('titles', 'b1', 's1');
     });
 });
