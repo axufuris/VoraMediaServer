@@ -25,6 +25,7 @@ public class MigrationHistoryTests
     public const string AddOtherReadingNames = "20270101164016_AddOtherReadingNames";
     public const string AddEReaderAddress = "20270101181045_AddEReaderAddress";
     public const string AddProtectedBookSetting = "20270101185618_AddProtectedBookSetting";
+    public const string AddScheduleTimeZones = "20270101194747_AddScheduleTimeZones";
 
     [Fact]
     public void The_history_is_initial_then_changes_since_then_plain_migrations()
@@ -33,6 +34,6 @@ public class MigrationHistoryTests
             .UseNpgsql("Host=unused", npgsql => npgsql.UseVector())
             .Options);
 
-        db.Database.GetMigrations().Should().Equal(Initial, ChangesSinceInitial, AddAudiobooks, AddEbooks, AddRequestDetails, AddComics, AddBooksToWatchlist, AddCatalogDetails, AddComicPageEdits, AddFavorites, AddReadAlong, AddReadingRows, AddReadingForYouRows, AddReadingVoices, AddReaderApps, AddReadingSettings, AddBookRecaps, AddOtherReadingNames, AddEReaderAddress, AddProtectedBookSetting);
+        db.Database.GetMigrations().Should().Equal(Initial, ChangesSinceInitial, AddAudiobooks, AddEbooks, AddRequestDetails, AddComics, AddBooksToWatchlist, AddCatalogDetails, AddComicPageEdits, AddFavorites, AddReadAlong, AddReadingRows, AddReadingForYouRows, AddReadingVoices, AddReaderApps, AddReadingSettings, AddBookRecaps, AddOtherReadingNames, AddEReaderAddress, AddProtectedBookSetting, AddScheduleTimeZones);
     }
 }
