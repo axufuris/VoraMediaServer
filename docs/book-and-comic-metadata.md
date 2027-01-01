@@ -1,0 +1,64 @@
+# Book and comic metadata
+
+Where the details of audiobooks, ebooks and comics come from: four built-in plugins behind two interfaces. Nothing outside `Vora.Plugins` talks to these services.
+
+## The plugins
+
+| Plugin id | Class | Library kinds | Gives | Needs |
+| --- | --- | --- | --- | --- |
+| `openlibrary_books` | `OpenLibraryBookProvider` | EBook, Audiobook | title, authors, series, description, publisher, year, ISBNs, subjects, rating, cover, author photo and biography | nothing |
+| `audnexus_books` | `AudnexusBookProvider` | Audiobook | all of that for Audible's audiobooks, plus narrators, length, abridged or not, and chapters | nothing; `region` picks the Audible store (default `us`) |
+| `metron_comics` | `MetronComicProvider` | Comic | series, issues, creators, characters, teams, story arcs, age ratings, covers | `api_token` |
+| `comicvine_comics` | `ComicVineComicProvider` | Comic | the same, without age ratings | `api_key` |
+
+All four are system plugins and on by default. Metron and Comic Vine stay idle until they have a credential (`IsConfiguredAsync`).
+
+## The interfaces
+
+`IBookMetadataProvider`: `FindBookAsync` (one sure match), `SearchBooksAsync` (a list for a person to choose from), `GetAuthorAsync`, `GetChaptersAsync` (by ASIN; NotFound unless the provider has chapters).
+
+`IComicMetadataProvider`: `FindSeriesAsync`, `SearchSeriesAsync`, `GetSeriesIssuesAsync` (every issue of a run, a page of 100 per request), `FindIssueAsync`.
+
+Every call answers a `CatalogAnswer<T>`:
+
+- **Found**, with `Value`.
+- **NotFound**: the service answered and has no sure match. It can be stored, so the title is not asked about again soon.
+- **Unavailable**, with a `Problem` and, for a rate limit or an outage, `RetryAtUtc`. Never store it as "no match". A caller that works through a library stops asking that provider until `RetryAtUtc`.
+
+`Credit` is the line and link to show wherever a provider's data is shown. Metron also sends `TextSources` with a record whose text came from elsewhere; show those next to the description.
+
+## Matching
+
+`BookMatcher` and `ComicMatcher` choose, and answer nothing when two candidates are equally good.
+
+- **Books**: an id the file carries comes first (provider id, ASIN, ISBN). An ISBN's book must still share the file's title, because files carry wrong ISBNs. By name, the title must match and so must an author; with no author, the year must match. Audiobooks then go by narrator, then by the nearest length.
+- **Comics**: a stored id, then a Comic Vine id (ComicInfo.xml carries one; Metron looks it up too), then the name with the start year, which may be one year out. With no year, only a single candidate is accepted. A collected edition is told from the single issues of the same name.
+- **Names** (`CatalogNames`): case, accents, punctuation, `&` and a leading article don't count, a subtitle may be missing on either side, and "Last, First" and initials match the full name.
+
+## Being a good guest
+
+Every request passes the plugin's `CatalogGate`, shared by the whole server:
+
+| Service | Its limit | What Vora does |
+| --- | --- | --- |
+| Open Library | 1 request a second without a contact address in the User-Agent | spaces requests a second apart |
+| Audnexus | 300 a minute, per its headers | spaces requests and reads the headers |
+| Metron | 20 a minute and 5,000 a day per account | spaces requests and stops when a header says a limit is spent |
+| Comic Vine | 200 an hour for each kind of lookup, and it blocks bursts | counts each kind, and spaces requests over a second apart |
+
+A pause of up to two minutes is waited out inside the call; a longer one answers Unavailable at once. Five failures in a row pause the plugin for 15 minutes. A refused credential is not sent again until it changes or Test Connection passes. The plugin switch stops every request, and the providers check it themselves.
+
+The HTTP clients have no retry handler: a retry outside the gate would not be counted.
+
+Requests carry the User-Agent `Vora/<version>` and the title, author, ISBN or id being looked up. They never carry who runs the server. Metron's token goes in the `Authorization` header. Comic Vine accepts its key only in the address, so addresses are never logged.
+
+## Terms
+
+- **Open Library** asks for no bulk downloads and a link back.
+- **Audnexus** calls this API its legacy one and keeps it running for existing apps.
+- **Metron**'s data is CC BY-SA 4.0: show the credit and the record's own sources.
+- **Comic Vine**'s keys are personal and for non-commercial use, and a page that shows its data links back to it.
+
+## Tests
+
+`tests/Vora.Application.Tests/Plugins/Catalog/` runs every provider against faked answers (`CatalogTestHost`, with a clock that waits instantly). No test calls a service.
