@@ -4,7 +4,7 @@ namespace Vora.Infrastructure.Comics;
 
 internal static class LetterSpots
 {
-    private const float Present = 0.35f;
+    private const float Present = 0.5f;
     private const double LeastSure = 0.45;
     private const double Grow = 1.4;
     private const int SmallestSide = 3;
