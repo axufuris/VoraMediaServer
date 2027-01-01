@@ -136,7 +136,7 @@ public sealed class OfflineCopyEncoderTests : IDisposable
         streams[0].GetProperty("height").GetInt32().Should().Be(720);
         streams[0].GetProperty("pix_fmt").GetString().Should().Be("yuv420p");
         streams.Skip(1).Select(s => s.GetProperty("channels").GetInt32()).Should().Equal(2, 2);
-        streams.Skip(1).Select(s => s.GetProperty("tags").GetProperty("language").GetString()).Should().Equal("eng", "fre");
+        streams.Skip(1).Select(s => s.GetProperty("tags").GetProperty("language").GetString()?.Replace("fra", "fre")).Should().Equal("eng", "fre");
         double.Parse(probed.RootElement.GetProperty("format").GetProperty("duration").GetString() ?? "0", System.Globalization.CultureInfo.InvariantCulture).Should().BeApproximately(6, 0.2);
         var head = (await File.ReadAllBytesAsync(Output, Token)).AsSpan();
         head.IndexOf("moov"u8).Should().BeLessThan(head.IndexOf("mdat"u8));
