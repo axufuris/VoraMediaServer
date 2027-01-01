@@ -85,10 +85,10 @@ export default function PanelCanvas({ page, size, panels, selected, canDraw, onS
                         <div
                             key={at}
                             data-panel={at}
-                            className={`absolute cursor-move border-2 border-[var(--vora-accent)] ${isSelected ? 'z-10 bg-[var(--vora-accent-soft-hover)]' : 'bg-[var(--vora-accent-soft)]'}`}
+                            className={`absolute cursor-move border-2 border-[var(--vora-accent-500)] ${isSelected ? 'z-10 bg-[var(--vora-accent-soft-hover)]' : 'bg-[var(--vora-accent-soft)]'}`}
                             style={place(gesture?.at === at && gesture.now ? gesture.now : panel)}
                         >
-                            <span className="pointer-events-none absolute left-1 top-1 flex h-7 min-w-7 items-center justify-center rounded-full bg-[var(--vora-accent)] px-1.5 text-sm font-bold tabular-nums text-[var(--vora-accent-contrast)]">{at + 1}</span>
+                            <span className="pointer-events-none absolute left-1 top-1 flex h-7 min-w-7 items-center justify-center rounded-full bg-[var(--vora-accent-500)] px-1.5 text-sm font-bold tabular-nums text-[var(--vora-accent-contrast)]">{at + 1}</span>
                             {isSelected && HANDLES.map(handle => (
                                 <span
                                     key={handle}
@@ -96,13 +96,13 @@ export default function PanelCanvas({ page, size, panels, selected, canDraw, onS
                                     className="absolute -ml-3 -mt-3 flex h-6 w-6 items-center justify-center"
                                     style={{ cursor: CURSORS[handle], left: handle.includes('w') ? '0%' : handle.includes('e') ? '100%' : '50%', top: handle.includes('n') ? '0%' : handle.includes('s') ? '100%' : '50%' }}
                                 >
-                                    <span className="h-3 w-3 rounded-sm border border-[var(--vora-accent-contrast)] bg-[var(--vora-accent)]" />
+                                    <span className="h-3 w-3 rounded-sm border border-[var(--vora-accent-contrast)] bg-[var(--vora-accent-500)]" />
                                 </span>
                             ))}
                         </div>
                     );
                 })}
-                {gesture?.at === null && gesture.now && <div className="pointer-events-none absolute border-2 border-dashed border-[var(--vora-accent)] bg-[var(--vora-accent-soft)]" style={place(gesture.now)} />}
+                {gesture?.at === null && gesture.now && <div className="pointer-events-none absolute border-2 border-dashed border-[var(--vora-accent-500)] bg-[var(--vora-accent-soft)]" style={place(gesture.now)} />}
             </div>
         </div>
     );
