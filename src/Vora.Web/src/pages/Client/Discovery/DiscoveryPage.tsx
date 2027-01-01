@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { discoveryService, type DiscoveryRowConfig, type DiscoveryItem } from '../../../api/Discovery/discoveryService';
 import { watchlistService } from '../../../api/Watchlist/watchlistService';
 import { useWatchlistUpdated } from '../../../hooks/useWatchlistUpdated';
@@ -9,14 +9,20 @@ import ClientDiscoveryCustomizeModal, { type ClientLayoutItem } from '../../../c
 import PageHeader from '../../../components/Client/Primitives/PageHeader';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import MediaRow, { MediaRowItem } from '../../../components/Client/Primitives/MediaRow';
-import MediaCard from '../../../components/Client/Primitives/MediaCard';
-import { discoveryBadge } from '../../../components/Discovery/discoveryBadge';
-import { StorageKeys } from '../../../utils/storageKeys';
+import { TabStrip } from '../../../components/Client/Primitives/Tabs';
+import DiscoveryCard from '../../../components/Discovery/DiscoveryCard';
+import ReadingSearch from '../../../components/Discovery/ReadingSearch';
+import { SessionKeys, StorageKeys } from '../../../utils/storageKeys';
 import { profileIdForServer } from '../../../api/client';
-import { discoveryTarget } from '../../../utils/discoveryNavigation';
 import { watchlistKey } from '../../../utils/watchlistKey';
 import { readingRequestService } from '../../../api/Discovery/readingRequestService';
 import Button from '../../../components/Client/Primitives/Button';
+import { SECTION_NAMES, isReadingType, sectionOf, type DiscoverSection } from '../../../utils/readingType';
+
+const SECTIONS: DiscoverSection[] = ['Screen', 'EBook', 'Audiobook', 'Comic'];
+
+// The server's own rows come from what the profile has read, so a new reader has none yet.
+const OWN_ROWS = 'vora_reading';
 
 interface DiscoveryPageProps {
     embedded?: boolean;
@@ -37,6 +43,7 @@ export default function DiscoveryPage({ embedded = false }: DiscoveryPageProps =
     const [isLoading, setIsLoading] = useState(true);
     const [canRequestBooks, setCanRequestBooks] = useState(false);
     const navigate = useNavigate();
+    const [params, setParams] = useSearchParams();
     const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
 
     const activeProfileId = profileIdForServer(serverId) ?? '';
@@ -92,7 +99,9 @@ export default function DiscoveryPage({ embedded = false }: DiscoveryPageProps =
         fetchData();
     }, [serverId, activeProfileId, deviceId]);
 
-    const handleSaveLayout = async (newLayout: ClientLayoutItem[]) => {
+    const handleSaveLayout = async (sectionLayout: ClientLayoutItem[]) => {
+        const changed = new Set(sectionLayout.map(item => item.uniqueId));
+        const newLayout = [...clientLayout.filter(item => !changed.has(item.uniqueId)), ...sectionLayout];
         const layoutJson = JSON.stringify(newLayout);
         setClientLayout(newLayout);
         setIsCustomizeOpen(false);
@@ -106,7 +115,24 @@ export default function DiscoveryPage({ embedded = false }: DiscoveryPageProps =
         }
     };
 
-    const displayConfigs = [...configs].map(config => {
+    const sections = SECTIONS.filter(known => configs.some(config => sectionOf(config) === known));
+    const keptSection = params.get('kind') ?? sessionStorage.getItem(SessionKeys.discoverSection);
+    const section = sections.find(known => known === keptSection) ?? sections[0] ?? 'Screen';
+    const query = params.get('q') ?? '';
+
+    const showIn = (kind: DiscoverSection, search: string, replace: boolean) => {
+        sessionStorage.setItem(SessionKeys.discoverSection, kind);
+        setParams(current => {
+            const next = new URLSearchParams(current);
+            next.set('kind', kind);
+            if (search) next.set('q', search);
+            else next.delete('q');
+            return next;
+        }, { replace });
+    };
+
+    const sectionConfigs = configs.filter(config => sectionOf(config) === section);
+    const displayConfigs = sectionConfigs.map(config => {
         const layoutPref = clientLayout.find(l => l.uniqueId === config.uniqueId);
         if (layoutPref) {
             return { ...config, isEnabled: layoutPref.isEnabled, orderIndex: layoutPref.orderIndex };
@@ -144,7 +170,7 @@ export default function DiscoveryPage({ embedded = false }: DiscoveryPageProps =
             <ClientDiscoveryCustomizeModal
                 isOpen={isCustomizeOpen}
                 onClose={() => setIsCustomizeOpen(false)}
-                configs={configs}
+                configs={sectionConfigs}
                 savedLayout={clientLayout}
                 onSave={handleSaveLayout}
             />
@@ -157,12 +183,24 @@ export default function DiscoveryPage({ embedded = false }: DiscoveryPageProps =
                 ) : (
                     <PageHeader
                         title="Discover"
-                        subtitle="What's out there — trending, popular, and curated picks from external sources."
+                        subtitle="What's out there: trending, popular and picked titles from outside your library."
                         actions={customizeAction}
                     />
                 )}
 
-                <div className="space-y-10 pt-2">
+                {!isLoading && sections.length > 1 && (
+                    <div className="px-8 max-md:px-4 pb-6 pt-2">
+                        <TabStrip tabs={sections.map(key => ({ key, label: SECTION_NAMES[key] }))} active={section} onChange={key => showIn(key, '', true)} />
+                    </div>
+                )}
+
+                {!isLoading && isReadingType(section) && (
+                    <div className="pb-8">
+                        <ReadingSearch type={section} query={query} serverId={serverId} watchlistIds={watchlistIds} onSearch={typed => showIn(section, typed, false)} />
+                    </div>
+                )}
+
+                {!(isReadingType(section) && query) && <div className="space-y-10 pt-2">
                     {isLoading ? (
                         <>
                             {[1, 2, 3].map(i => (
@@ -195,7 +233,7 @@ export default function DiscoveryPage({ embedded = false }: DiscoveryPageProps =
                             />
                         ))
                     )}
-                </div>
+                </div>}
             </div>
         </>
     );
@@ -252,6 +290,7 @@ function DiscoveryRow({ config, serverId, watchlistIds }: { config: DiscoveryRow
             </div>
         );
     }
+    if (items.length === 0 && config.providerId === OWN_ROWS) return null;
     if (items.length === 0) {
         return (
             <div className="px-8 max-md:px-4">
@@ -275,13 +314,7 @@ function DiscoveryRow({ config, serverId, watchlistIds }: { config: DiscoveryRow
                 const inWatchlist = watchlistIds.has(watchlistKey(item.providerId, item.externalId));
                 return (
                     <MediaRowItem key={item.externalId}>
-                        <MediaCard
-                            imageUrl={item.posterUrl}
-                            title={item.title}
-                            captionLines={item.year ? [item.year.toString()] : []}
-                            badge={discoveryBadge(item, inWatchlist)}
-                            onClick={() => navigate(discoveryTarget({ ...item, providerId: config.providerId }, serverId))}
-                        />
+                        <DiscoveryCard item={item} serverId={serverId} onWatchlist={inWatchlist} />
                     </MediaRowItem>
                 );
             })}

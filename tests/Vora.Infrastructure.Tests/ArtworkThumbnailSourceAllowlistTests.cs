@@ -63,6 +63,9 @@ public class ArtworkThumbnailSourceAllowlistTests : IDisposable
     [InlineData("https://r2.theaudiodb.com/images/media/artist/thumb/band.jpg")]
     // Album covers, when neither Fanart nor an embedded tag had one.
     [InlineData("https://coverartarchive.org/release-group/abc/front-500.jpg")]
+    [InlineData("https://covers.openlibrary.org/b/id/5-L.jpg")]
+    [InlineData("https://archive.org/services/img/harbour_librivox")]
+    [InlineData("https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/7.jpg")]
     public async Task An_artwork_providers_host_is_fetched(string source)
     {
         await _service.GetOrCreateThumbnailAsync(source, 360, "poster", TestContext.Current.CancellationToken);

@@ -83,7 +83,7 @@ public sealed class ReadingDiscoveryProviderTests : IDisposable
     [Fact]
     public async Task A_row_lists_one_recording_of_each_book_without_its_version_note()
     {
-        _host.Answer("advancedsearch.php", """{"response":{"docs":[{"identifier":"harbour_librivox","title":"Harbour (version 2)","creator":["Ada Example","Bo Sample"]},{"identifier":"harbour_2","title":"Harbour (version 3)","creator":["Ada Example"]},{"identifier":"bad/../id","title":"Bad"}]}}""");
+        _host.Answer("advancedsearch.php", """{"response":{"docs":[{"identifier":"harbour_librivox","title":"Harbour (version 2)","creator":["Ada Example","Bo Sample"]},{"identifier":"harbour_2","title":"Harbour, by Ada Example (version 3)","creator":["Ada Example"]},{"identifier":"bad/../id","title":"Bad"}]}}""");
 
         var book = (await Recordings().GetRowItemsAsync("librivox_mystery", 1, Token)).Should().ContainSingle().Subject;
 

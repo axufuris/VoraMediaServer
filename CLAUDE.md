@@ -102,6 +102,7 @@ Read the doc that matches what you're doing. Each file is kept short (≤200 lin
 - [`docs/comic-files.md`](docs/comic-files.md) — reading comics (`Vora.Application/Comics`): pages from CBZ, CBR, CB7, CBT and PDF, the sized page cache, PDFs drawn by PDFium in another process, `ComicInfo.xml`, series and issue from file names
 - [`docs/ebook-reading.md`](docs/ebook-reading.md) — serving ebooks to the reader (`Vora.Application/Books/Reading`): `IEbookShelf` and its caches, the Readium manifest and positions, narration on one timeline, and the page, style and address cleaning that has to be complete without a content security policy
 - [`docs/reading-documents.md`](docs/reading-documents.md) — an ebook page as JSON for Apple TV and Roku, which can't show HTML (`Ebook.ReadDocument`, `Reading/Documents`): blocks, numbered sentences, runs, notes, anchors, and how links, narration and saved places find their spot
+- [`docs/book-discover.md`](docs/book-discover.md) — books, audiobooks and comics in Discover: sections, who sees them (`reading-discovery`, an unlimited profile), the Open Library, LibriVox and AniList rows and the server's own, how a title is matched to the library, the web's tabs and title page
 - [`docs/marketing/directory-listings.md`](docs/marketing/directory-listings.md) — where Vora is listed (search engines, directories, communities) and listing follow-ups with their unlock dates; the awesome-selfhosted entry is Andy's to write by hand (the list bans LLM-written submissions)
 
 ## Golden rules — apply on every change

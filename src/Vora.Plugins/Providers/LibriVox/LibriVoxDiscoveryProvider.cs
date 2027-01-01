@@ -135,7 +135,7 @@ public sealed partial class LibriVoxDiscoveryProvider : IDiscoveryProvider
             ExternalId = id,
             ProviderId = Id,
             Type = DiscoverySections.Audiobook,
-            Title = CleanTitle(title),
+            Title = CleanTitle(title, Creators(recording)),
             PosterUrl = $"{BaseUrl}services/img/{id}",
             Authors = Creators(recording)
         };
@@ -152,7 +152,7 @@ public sealed partial class LibriVoxDiscoveryProvider : IDiscoveryProvider
             ExternalId = id,
             ProviderId = Id,
             Type = DiscoverySections.Audiobook,
-            Title = CleanTitle(title),
+            Title = CleanTitle(title, Creators(metadata)),
             PosterUrl = cover == null ? $"{BaseUrl}services/img/{id}" : $"{BaseUrl}download/{id}/{Uri.EscapeDataString(cover)}",
             Authors = Creators(metadata),
             Overview = Blurb(metadata),
@@ -193,8 +193,15 @@ public sealed partial class LibriVoxDiscoveryProvider : IDiscoveryProvider
         return CatalogText.Tidy(end.Success ? text[..end.Index] : text);
     }
 
-    private static string CleanTitle(string title) =>
-        TitleNote().Replace(title, string.Empty).Trim() is { Length: > 0 } clean ? clean : title;
+    private static string CleanTitle(string title, IEnumerable<DiscoveryCreatorDto> creators)
+    {
+        var clean = TitleNote().Replace(title, string.Empty).Trim();
+        var byline = creators
+            .SelectMany(creator => new[] { $", by {creator.Name}", $" by {creator.Name}" })
+            .FirstOrDefault(ending => clean.EndsWith(ending, StringComparison.OrdinalIgnoreCase));
+        if (byline != null) clean = clean[..^byline.Length].Trim();
+        return clean.Length > 0 ? clean : title;
+    }
 
     private static int? Minutes(string? runtime)
     {
