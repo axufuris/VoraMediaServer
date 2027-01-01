@@ -6,7 +6,6 @@ export const LIBRARY_INFO = {
     rating2: 'A second score shown next to the first. Pick a different source, or None to show only one.',
     artworkProvider: 'Where posters, backdrops and logos are looked up. It can be a different source from the one used for titles and descriptions.',
     folderPaths: 'The folders Vora scans for this library, as the server sees them. In Docker that is the path inside the container, not the one on the host.',
-    defaultAgeRating: 'The age rating given to every book in this library that has none of its own. Profiles limited by age see those books only when this rating is allowed for them. Pick None to leave them unrated.',
     readAlong: 'When a book is here as an e-book and as an audiobook, the server works out when each sentence is spoken, so people can follow the words while they listen. It only runs when Read-Along is turned on for the server, and both libraries have to allow it.',
     readAlongBesideBooks: 'Also keeps each book’s timings in a small file next to the e-book, so they survive a new server. Vora needs permission to write in the folders. Turned off, they are kept in Vora’s own data folder only.',
     watching: 'Vora notices new, changed and removed files in these folders by itself, usually within a minute or so. Turned off, they are picked up by the nightly scan, a manual scan or a webhook from Radarr or Sonarr.',
@@ -20,3 +19,36 @@ export const LIBRARY_INFO = {
     episodeSorting: 'The order episodes are listed in on a show or season page. Play and the next episode always go in the order they are meant to be watched.',
     seasons: 'Show offers a button for each season and a Seasons row on the show’s page. Hide for single-season series leaves those out when a show has only one. Hide leaves them out everywhere, and a show’s page lists every episode together, with specials last.',
 } as const;
+
+interface LibraryTexts {
+    watching: string;
+    defaultAgeRating: string;
+    nameExample: string;
+    folderExample: string;
+}
+
+const ageRatingFor = (item: string) => `The age rating given to every ${item} in this library that has none of its own. Profiles limited by age see those ${item}s only when this rating is allowed for them. Pick None to leave them unrated.`;
+const WATCHING = 'Vora notices new, changed and removed files in these folders by itself, usually within a minute or so. Turned off, they are picked up by';
+
+const BOOK_TEXTS: Record<string, LibraryTexts> = {
+    ebook: {
+        watching: `${WATCHING} the nightly scan, a manual scan or a webhook from Chaptarr.`,
+        defaultAgeRating: ageRatingFor('book'),
+        nameExample: 'e.g. Books, Kids Books',
+        folderExample: '/media/books',
+    },
+    audiobook: {
+        watching: `${WATCHING} the nightly scan, a manual scan or a webhook from Chaptarr.`,
+        defaultAgeRating: ageRatingFor('audiobook'),
+        nameExample: 'e.g. Audiobooks, Kids Audiobooks',
+        folderExample: '/media/audiobooks',
+    },
+    comic: {
+        watching: `${WATCHING} the nightly scan or a manual scan.`,
+        defaultAgeRating: ageRatingFor('comic'),
+        nameExample: 'e.g. Comics, Manga',
+        folderExample: '/media/comics',
+    },
+};
+
+export const bookLibraryTexts = (typeName: string | undefined): LibraryTexts | undefined => BOOK_TEXTS[typeName?.toLowerCase() ?? ''];
