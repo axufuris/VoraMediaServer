@@ -30,7 +30,7 @@ export function TabStrip<TKey extends string>({ tabs, active, onChange, size = '
         const listBox = list.getBoundingClientRect();
         const tabBox = tab.getBoundingClientRect();
         list.scrollLeft += tabBox.left - listBox.left - (listBox.width - tabBox.width) / 2;
-    }, [active]);
+    }, [active, tabs.length]);
 
     // A mouse can't swipe to the tabs past the edge, so they go on a second line. A phone swipes.
     return (

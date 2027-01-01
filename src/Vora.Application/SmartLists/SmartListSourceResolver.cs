@@ -8,6 +8,7 @@ using Vora.Application.Iptv.ViewModels;
 using Vora.Application.Media;
 using Vora.Application.Media.SmartPlaylists;
 using Vora.Application.Podcasts;
+using Vora.Application.Recommendations.Reading;
 using Vora.Application.SmartLists.Dtos;
 using Vora.Application.SmartLists.ViewModels;
 using Vora.Application.Users;
@@ -31,6 +32,7 @@ public class SmartListSourceResolver(
     IBookRepository books,
     IComicRepository comics,
     IReadingShelfRepository readingShelf,
+    IReadingRecommendationManager readingForYou,
     IIptvRepository iptvRepository,
     ILogger<SmartListSourceResolver> logger) : ISmartListSourceResolver
 {
@@ -50,6 +52,7 @@ public class SmartListSourceResolver(
         SmartListSource.NextInSeries => ResolveNextInSeriesAsync(ShelfQuery(list, rules, viewer), viewer),
         SmartListSource.FavoriteReading => ResolveShelfAsync(ShelfQuery(list, rules, viewer) with { Scope = ReadingShelfScope.Favorites }, viewer),
         SmartListSource.NewFromFavorites => ResolveShelfAsync(ShelfQuery(list, rules, viewer) with { Scope = ReadingShelfScope.FromFavorites, UnreadOnly = true }, viewer),
+        SmartListSource.ReadingForYou => ResolveReadingForYouAsync(ShelfQuery(list, rules, viewer), viewer),
         _ => Task.FromResult(new List<SmartListEntryVM>())
     };
 
@@ -245,6 +248,11 @@ public class SmartListSourceResolver(
             ? await EntriesAsync(await readingShelf.PickAsync(query, viewer.ProfileId, access), viewer.ProfileId, access)
             : [];
 
+    private async Task<List<SmartListEntryVM>> ResolveReadingForYouAsync(ReadingShelfQuery query, SmartListViewer viewer) =>
+        viewer.ProfileId is { } profileId && ReadingAccess(viewer) is { } access
+            ? await EntriesAsync(await readingForYou.GetPicksAsync(profileId, query, access), profileId, access)
+            : [];
+
     private async Task<List<SmartListEntryVM>> ResolveNextInSeriesAsync(ReadingShelfQuery query, SmartListViewer viewer)
     {
         if (viewer.ProfileId is not { } profileId || ReadingAccess(viewer) is not { } access)
@@ -262,7 +270,7 @@ public class SmartListSourceResolver(
         return books
             .Concat(issues
                 .Where(c => c.Kind == ComicUpNextKind.Next && !query.ExcludedLibraryIds.Contains(c.Issue.LibraryId) && (query.LibraryIds.Count == 0 || query.LibraryIds.Contains(c.Issue.LibraryId)))
-                .Select(c => Entry(c.Issue)))
+                .Select(c => ReadingEntries.Entry(c.Issue)))
             .Take(query.Limit)
             .ToList();
     }
@@ -270,51 +278,8 @@ public class SmartListSourceResolver(
     private static MediaAccessFilter? ReadingAccess(SmartListViewer viewer) =>
         viewer.EbookAccess ?? viewer.AudiobookAccess ?? viewer.ComicAccess;
 
-    private async Task<List<SmartListEntryVM>> EntriesAsync(List<ReadingShelfPick> picks, Guid? profileId, MediaAccessFilter access)
-    {
-        var bookIds = Ids(ReadingShelfKind.Book, ReadingShelfKind.Audiobook);
-        var seriesIds = Ids(ReadingShelfKind.ComicSeries);
-        var issueIds = Ids(ReadingShelfKind.ComicIssue);
-
-        var entries = new Dictionary<Guid, SmartListEntryVM>();
-        if (bookIds.Count > 0) foreach (var book in await books.GetItemsAsync(bookIds, profileId, access)) entries[book.Id] = Entry(book);
-        if (seriesIds.Count > 0) foreach (var series in await comics.GetSeriesItemsAsync(seriesIds, profileId, access)) entries[series.Id] = Entry(series);
-        if (issueIds.Count > 0) foreach (var issue in await comics.GetIssueItemsAsync(issueIds, profileId, access)) entries[issue.Id] = Entry(issue);
-
-        return picks.Where(p => entries.ContainsKey(p.Id)).Select(p => entries[p.Id]).ToList();
-
-        List<Guid> Ids(params ReadingShelfKind[] kinds) => picks.Where(p => kinds.Contains(p.Kind)).Select(p => p.Id).ToList();
-    }
-
-    private static SmartListEntryVM Entry(BookListItemVM book) => new()
-    {
-        Kind = SmartListEntryKind.Book,
-        Id = book.Id,
-        Title = book.Title,
-        Subtitle = book.Authors,
-        ImageUrl = book.CoverUrl,
-        Book = book
-    };
-
-    private static SmartListEntryVM Entry(ComicSeriesListItemVM series) => new()
-    {
-        Kind = SmartListEntryKind.ComicSeries,
-        Id = series.Id,
-        Title = series.Title,
-        Subtitle = series.Publisher,
-        ImageUrl = series.CoverUrl,
-        ComicSeries = series
-    };
-
-    private static SmartListEntryVM Entry(ComicIssueListItemVM issue) => new()
-    {
-        Kind = SmartListEntryKind.ComicIssue,
-        Id = issue.Id,
-        Title = issue.Title,
-        Subtitle = issue.StoryTitle,
-        ImageUrl = issue.CoverUrl,
-        ComicIssue = issue
-    };
+    private Task<List<SmartListEntryVM>> EntriesAsync(List<ReadingShelfPick> picks, Guid? profileId, MediaAccessFilter access) =>
+        ReadingEntries.LoadAsync(books, comics, picks, profileId, access);
 
     private async Task<List<SmartListEntryVM>> ResolveContinueReadingAsync(SmartList list, SmartListViewer viewer)
     {
