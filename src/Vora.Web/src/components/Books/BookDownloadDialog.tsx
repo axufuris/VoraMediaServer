@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { bookDownloadService, type BookDownloadFile, type BookDownloads } from '../../api/Books/bookDownloadService';
 import { errorDetail } from '../../utils/apiError';
 import { formatBytes } from '../../utils/formatBytes';
+import { startDownload } from '../../utils/startDownload';
 import { Modal, ModalHeader } from '../Common/Modal';
 import Button from '../Client/Primitives/Button';
 import { TextField } from '../Client/Primitives/Field';
@@ -41,12 +42,7 @@ export default function BookDownloadDialog({ itemId, title, serverId, onClose }:
     };
 
     const download = (file: BookDownloadFile, asEpub: boolean) => attempt(`${file.id}-${asEpub ? 'epub' : 'file'}`, "Couldn't download the file", async () => {
-        const link = document.createElement('a');
-        link.href = await bookDownloadService.getUrl(itemId, file.id, asEpub, serverId);
-        link.download = '';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
+        startDownload(await bookDownloadService.getUrl(itemId, file.id, asEpub, serverId));
         return 'The download has started.';
     });
 
