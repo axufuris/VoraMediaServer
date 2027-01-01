@@ -10,15 +10,22 @@ namespace Vora.Api.Endpoints;
 
 public static class OfflineEndpoints
 {
+    public const string ProfileRequired = "profile_required";
+
     public static IEndpointRouteBuilder MapOfflineEndpoints(this IEndpointRouteBuilder routes)
     {
         var group = routes.MapGroup("/api/downloads").WithTags("Downloads").RequireAuthorization();
-        group.MapPost("/check", CheckAsync).OpenOutsideHours().WithName("CheckDownloads").Produces<OfflineCheckVM>().ProducesProblem(StatusCodes.Status400BadRequest);
-        group.MapPost("/prepare", PrepareAsync).WithName("PrepareDownloads").Produces<OfflinePreparedVM>().ProducesProblem(StatusCodes.Status400BadRequest).Produces(StatusCodes.Status403Forbidden);
-        group.MapPost("/progress", SaveProgressAsync).OpenOutsideHours().WithName("SaveOfflineProgress").Produces<OfflineProgressVM>().ProducesProblem(StatusCodes.Status400BadRequest);
+        group.MapPost("/check", CheckAsync).AddEndpointFilter(NeedsProfileAsync).OpenOutsideHours().WithName("CheckDownloads").Produces<OfflineCheckVM>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status400BadRequest);
+        group.MapPost("/prepare", PrepareAsync).AddEndpointFilter(NeedsProfileAsync).WithName("PrepareDownloads").Produces<OfflinePreparedVM>().ProducesProblem(StatusCodes.Status400BadRequest).ProducesProblem(StatusCodes.Status403Forbidden);
+        group.MapPost("/progress", SaveProgressAsync).AddEndpointFilter(NeedsProfileAsync).OpenOutsideHours().WithName("SaveOfflineProgress").Produces<OfflineProgressVM>().ProducesProblem(StatusCodes.Status403Forbidden).ProducesProblem(StatusCodes.Status400BadRequest);
         group.MapGet("/file/{token}", GetFileAsync).WithName("GetDownloadFile").AllowAnonymous().Produces(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
         return routes;
     }
+
+    private static async ValueTask<object?> NeedsProfileAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next) =>
+        context.HttpContext.User.IsAccountWithoutProfile()
+            ? Results.Problem("Choose a profile first. Downloads belong to a profile.", statusCode: StatusCodes.Status403Forbidden, title: "No profile chosen", extensions: new Dictionary<string, object?> { ["code"] = ProfileRequired })
+            : await next(context);
 
     private static async Task<IResult> CheckAsync([FromBody] OfflineCheckRequest body, ClaimsPrincipal user, HttpRequest http, IOfflineManager manager, CancellationToken ct)
     {
