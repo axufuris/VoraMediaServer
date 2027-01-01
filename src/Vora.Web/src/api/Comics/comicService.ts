@@ -1,4 +1,5 @@
 import { apiClient, sendWhileLeaving } from '../client';
+import type { CatalogCredit } from '../Books/bookService';
 import { serverAddress } from '../../utils/serverAddress';
 
 export type ComicStatus = 'NotStarted' | 'InProgress' | 'Finished';
@@ -103,6 +104,7 @@ export interface ComicSeriesDetails extends ComicSeriesItem {
     people: ComicPerson[];
     topics: ComicTopic[];
     upNext?: ComicUpNext | null;
+    credits?: CatalogCredit[];
 }
 
 export interface ComicVersion {
@@ -134,6 +136,26 @@ export interface ComicIssueDetails extends ComicIssueItem {
     previous?: ComicIssueItem | null;
     next?: ComicIssueItem | null;
     state: ComicReadingState;
+    credits?: CatalogCredit[];
+}
+
+export interface ComicMatch {
+    providerId: string;
+    providerName: string;
+    externalId: string;
+    name: string;
+    startYear?: number | null;
+    publisher?: string | null;
+    seriesType?: string | null;
+    issues?: number | null;
+    coverUrl?: string | null;
+}
+
+export interface ComicMatches {
+    name: string;
+    year?: number | null;
+    matches: ComicMatch[];
+    unavailable: string[];
 }
 
 export interface ComicPage {
@@ -283,6 +305,17 @@ export const comicService = {
 
     markSeries: async (seriesId: string, finished: boolean, throughIssueId?: string, serverId?: string): Promise<void> => {
         await apiClient.post(`/comics/series/${seriesId}/finished`, { finished, throughIssueId }, { serverId });
+    },
+
+    findMatches: async (runId: string, name: string, year: string, serverId?: string): Promise<ComicMatches> =>
+        (await apiClient.get<ComicMatches>(`/comics/runs/${runId}/matches`, { params: { name: name || undefined, year: year || undefined }, serverId })).data,
+
+    chooseMatch: async (runId: string, match: ComicMatch, serverId?: string): Promise<void> => {
+        await apiClient.post(`/comics/runs/${runId}/match`, { providerId: match.providerId, externalId: match.externalId }, { serverId });
+    },
+
+    refreshDetails: async (seriesId: string, serverId?: string): Promise<void> => {
+        await apiClient.post(`/comics/series/${seriesId}/refresh-details`, undefined, { serverId });
     },
 
     getHistory: async (skip: number, take: number, serverId?: string): Promise<ComicHistoryPage> =>

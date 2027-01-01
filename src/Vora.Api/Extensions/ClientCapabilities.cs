@@ -7,11 +7,13 @@ public static class ClientCapabilities
     public const string Header = "X-Vora-Capabilities";
     public const string Audiobooks = "audiobooks";
     public const string Ebooks = "ebooks";
+    public const string Comics = "comics";
 
     public static bool ClientShowsLibrary(this HttpRequest request, string libraryType) => libraryType switch
     {
         nameof(LibraryType.Audiobook) => request.ClientShows(Audiobooks),
         nameof(LibraryType.EBook) => request.ClientShows(Ebooks),
+        nameof(LibraryType.Comic) => request.ClientShows(Comics),
         _ => true
     };
 

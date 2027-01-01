@@ -23,6 +23,7 @@ public class LibrarySummaryVM
                 : l.Type == LibraryType.LiveTv ? "LiveTv"
                 : l.Type == LibraryType.Audiobook ? "Audiobook"
                 : l.Type == LibraryType.EBook ? "EBook"
+                : l.Type == LibraryType.Comic ? "Comic"
                 : "Unknown"
         };
 }

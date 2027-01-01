@@ -1,4 +1,6 @@
 using System.Linq.Expressions;
+using Vora.Domain.Entities.Books;
+using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Media;
 
 namespace Vora.Application.Media.ViewModels;
@@ -25,11 +27,14 @@ public class TrashMediaItemVM
                 : item is TvShow ? "TvShow"
                 : item is Season ? "Season"
                 : item is Episode ? "Episode"
+                : item is Book ? "Book"
+                : item is ComicIssue ? "ComicIssue"
                 : "Unknown",
             PosterUrl = item.PosterUrl,
             LibraryName = item.Library.Name,
             SeriesTitle = item is Episode ? ((Episode)item).Season.TvShow.Title
                 : item is Season ? ((Season)item).TvShow.Title
+                : item is ComicIssue ? ((ComicIssue)item).ComicSeries.Title
                 : null,
             SeasonNumber = item is Episode ? ((Episode)item).Season.SeasonNumber
                 : item is Season ? ((Season)item).SeasonNumber

@@ -1,0 +1,504 @@
+using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore;
+using Vora.Application.Books;
+using Vora.Application.Books.Details;
+using Vora.Application.Books.ViewModels;
+using Vora.Application.Comics;
+using Vora.Application.Comics.ViewModels;
+using Vora.Application.Media;
+using Vora.Domain.Entities.Comics;
+using Vora.Domain.Entities.Media;
+using Vora.Domain.Enums;
+
+namespace Vora.Infrastructure.Persistence.Repositories;
+
+public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : IComicRepository
+{
+    private const int RecentlyReadIssues = 500;
+    private const int TopicsShown = 60;
+
+    private static readonly (MediaCastRole Role, string Name)[] Crafts =
+    [
+        (MediaCastRole.Writer, "Writer"), (MediaCastRole.Penciller, "Penciller"), (MediaCastRole.Inker, "Inker"), (MediaCastRole.Colorist, "Colorist"),
+        (MediaCastRole.Letterer, "Letterer"), (MediaCastRole.CoverArtist, "Cover artist"), (MediaCastRole.Editor, "Editor"), (MediaCastRole.Translator, "Translator")
+    ];
+
+    public async Task<ComicSeriesPageVM> ListSeriesAsync(ComicSeriesQuery query, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var issues = Issues(access);
+        var shelf = Series(access);
+        if (query.LibraryId is { } libraryId) shelf = shelf.Where(s => s.LibraryId == libraryId);
+        if (query.Publisher is { } publisher) shelf = shelf.Where(s => s.Publisher == publisher);
+        if (query.PersonId is { } personId) shelf = shelf.Where(s => issues.Any(i => i.ComicSeriesId == s.Id && i.Cast.Any(c => c.ActorId == personId)));
+        if (query.TopicId is { } topicId) shelf = shelf.Where(s => issues.Any(i => i.ComicSeriesId == s.Id && i.Topics.Any(t => t.ComicTopicId == topicId)));
+
+        foreach (var word in (query.Search ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pattern = $"%{word.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+            shelf = shelf.Where(s => EF.Functions.ILike(s.Title, pattern)
+                || (s.Publisher != null && EF.Functions.ILike(s.Publisher, pattern))
+                || issues.Any(i => i.ComicSeriesId == s.Id && ((i.StoryTitle != null && EF.Functions.ILike(i.StoryTitle, pattern)) || (i.Writers != null && EF.Functions.ILike(i.Writers, pattern)))));
+        }
+
+        var states = context.UserReadingStates.Where(s => s.ProfileId == profileId);
+        var finished = issues.Where(i => !i.IsCollected && states.Any(r => r.MediaItemId == i.Id && r.IsFinished));
+        var started = issues.Where(i => !i.IsCollected && states.Any(r => r.MediaItemId == i.Id && (r.IsFinished || r.PageIndex > 0)));
+        var unread = issues.Where(i => !i.IsCollected && !states.Any(r => r.MediaItemId == i.Id && r.IsFinished));
+        shelf = query.Status switch
+        {
+            ReadingStatus.Finished => shelf.Where(s => finished.Any(i => i.ComicSeriesId == s.Id) && !unread.Any(i => i.ComicSeriesId == s.Id)),
+            ReadingStatus.InProgress => shelf.Where(s => started.Any(i => i.ComicSeriesId == s.Id) && unread.Any(i => i.ComicSeriesId == s.Id)),
+            ReadingStatus.NotStarted => shelf.Where(s => !started.Any(i => i.ComicSeriesId == s.Id)),
+            _ => shelf
+        };
+
+        return new ComicSeriesPageVM
+        {
+            Total = await shelf.CountAsync(cancellationToken),
+            Items = await Sorted(shelf, query, profileId)
+                .Skip(Math.Max(0, query.Skip))
+                .Take(Math.Clamp(query.Take, 1, ComicSeriesQuery.LargestPage))
+                .Select(SeriesItem(profileId, issues))
+                .ToListAsync(cancellationToken)
+        };
+    }
+
+    public async Task<ComicSeriesDetailsVM?> GetSeriesAsync(Guid seriesId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var issues = Issues(access);
+        var item = await Series(access).Where(s => s.Id == seriesId).Select(SeriesItem(profileId, issues)).FirstOrDefaultAsync(cancellationToken);
+        if (item == null) return null;
+
+        var extra = await context.ComicSeries
+            .AsNoTracking()
+            .Where(s => s.Id == seriesId)
+            .Select(s => new { s.Overview, s.Direction, Rating = s.ContentRating ?? s.Library.DefaultAgeRating })
+            .FirstAsync(cancellationToken);
+        var own = issues.Where(i => i.ComicSeriesId == seriesId);
+
+        return new ComicSeriesDetailsVM
+        {
+            Id = item.Id,
+            LibraryId = item.LibraryId,
+            Title = item.Title,
+            CoverUrl = item.CoverUrl,
+            StartYear = item.StartYear,
+            Publisher = item.Publisher,
+            Issues = item.Issues,
+            CollectedEditions = item.CollectedEditions,
+            Unread = item.Unread,
+            AddedAt = item.AddedAt,
+            LastReadAt = item.LastReadAt,
+            Overview = extra.Overview,
+            AgeRating = extra.Rating,
+            Direction = extra.Direction ?? ComicDirection.LeftToRight,
+            Runs = await GetRunsAsync(own, profileId, cancellationToken),
+            People = await GetPeopleAsync(own, cancellationToken),
+            Topics = await GetTopicsAsync(own, TopicsShown, cancellationToken),
+            UpNext = await GetUpNextAsync(own, profileId, cancellationToken),
+            Credits = await GetCreditsAsync(l => l.ExternalId != null && own.Any(i => i.ComicRunId == l.ComicRunId), cancellationToken)
+        };
+    }
+
+    public async Task<ComicIssuePageVM> ListIssuesAsync(ComicIssueQuery query, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var issues = Issues(access);
+        if (query.SeriesId is { } seriesId) issues = issues.Where(i => i.ComicSeriesId == seriesId);
+        if (query.RunId is { } runId) issues = issues.Where(i => i.ComicRunId == runId);
+        if (query.PersonId is { } personId) issues = issues.Where(i => i.Cast.Any(c => c.ActorId == personId));
+        if (query.TopicId is { } topicId) issues = issues.Where(i => i.Topics.Any(t => t.ComicTopicId == topicId));
+        if (query.Collected is { } collected) issues = issues.Where(i => i.IsCollected == collected);
+
+        var ordered = query.SeriesId != null || query.RunId != null
+            ? issues.OrderBy(i => i.ReadingOrder)
+            : issues
+                .OrderBy(i => i.Topics.Where(t => t.ComicTopicId == query.TopicId).Select(t => t.Position).FirstOrDefault() == null)
+                .ThenBy(i => i.Topics.Where(t => t.ComicTopicId == query.TopicId).Select(t => t.Position).FirstOrDefault())
+                .ThenBy(i => i.ReleaseDate == null)
+                .ThenBy(i => i.ReleaseDate)
+                .ThenBy(i => i.SortTitle ?? i.Title);
+
+        return new ComicIssuePageVM
+        {
+            Total = await issues.CountAsync(cancellationToken),
+            Items = await ordered
+                .ThenBy(i => i.Id)
+                .Skip(Math.Max(0, query.Skip))
+                .Take(Math.Clamp(query.Take, 1, ComicSeriesQuery.LargestPage))
+                .Select(IssueItem(profileId))
+                .ToListAsync(cancellationToken)
+        };
+    }
+
+    public async Task<ComicIssueDetailsVM?> GetIssueAsync(Guid issueId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var issues = Issues(access);
+        var item = await issues.Where(i => i.Id == issueId).Select(IssueItem(profileId)).FirstOrDefaultAsync(cancellationToken);
+        if (item == null) return null;
+
+        var extra = await context.ComicIssues
+            .AsNoTracking()
+            .Where(i => i.Id == issueId)
+            .Select(i => new
+            {
+                i.Overview,
+                i.Publisher,
+                Direction = i.Direction ?? i.ComicSeries.Direction,
+                Rating = i.ContentRating ?? i.ComicSeries.ContentRating ?? i.Library.DefaultAgeRating,
+                Versions = i.MediaParts.OrderBy(p => p.PartNumber).Select(p => new ComicVersionVM { Id = p.Id, Format = p.Container, SizeBytes = p.FileSizeBytes ?? 0 }).ToList()
+            })
+            .FirstAsync(cancellationToken);
+        var own = issues.Where(i => i.Id == issueId);
+        var beside = issues.Where(i => i.ComicSeriesId == item.SeriesId && i.IsCollected == item.IsCollected);
+        var state = await context.UserReadingStates.AsNoTracking().FirstOrDefaultAsync(s => s.ProfileId == profileId && s.MediaItemId == issueId, cancellationToken);
+
+        return new ComicIssueDetailsVM
+        {
+            Id = item.Id,
+            LibraryId = item.LibraryId,
+            SeriesId = item.SeriesId,
+            SeriesTitle = item.SeriesTitle,
+            RunId = item.RunId,
+            Kind = item.Kind,
+            IsCollected = item.IsCollected,
+            Title = item.Title,
+            Number = item.Number,
+            NumberEnd = item.NumberEnd,
+            VolumeNumber = item.VolumeNumber,
+            VolumeNumberEnd = item.VolumeNumberEnd,
+            StoryTitle = item.StoryTitle,
+            CoverUrl = item.CoverUrl,
+            ReleaseDate = item.ReleaseDate,
+            ReadingOrder = item.ReadingOrder,
+            PageCount = item.PageCount,
+            PageIndex = item.PageIndex,
+            Progress = item.Progress,
+            IsFinished = item.IsFinished,
+            AddedAt = item.AddedAt,
+            Overview = extra.Overview,
+            Publisher = extra.Publisher,
+            AgeRating = extra.Rating,
+            Direction = extra.Direction ?? ComicDirection.LeftToRight,
+            Versions = extra.Versions,
+            People = await GetPeopleAsync(own, cancellationToken),
+            Topics = await GetTopicsAsync(own, TopicsShown, cancellationToken),
+            Previous = await beside.Where(i => i.ReadingOrder < item.ReadingOrder).OrderByDescending(i => i.ReadingOrder).Select(IssueItem(profileId)).FirstOrDefaultAsync(cancellationToken),
+            Next = await beside.Where(i => i.ReadingOrder > item.ReadingOrder).OrderBy(i => i.ReadingOrder).Select(IssueItem(profileId)).FirstOrDefaultAsync(cancellationToken),
+            State = ComicReadingRules.Describe(issueId, state),
+            Credits = await GetCreditsAsync(l => l.MediaItemId == issueId && l.Supplied.Count > 0, cancellationToken)
+        };
+    }
+
+    private async Task<List<CatalogCreditVM>> GetCreditsAsync(Expression<Func<CatalogLink, bool>> which, CancellationToken cancellationToken) =>
+        credits.For(await context.CatalogLinks
+            .AsNoTracking()
+            .Where(which)
+            .OrderBy(l => l.ProviderId)
+            .ThenBy(l => l.PageUrl)
+            .Select(l => new CreditedSource(l.ProviderId, l.PageUrl, l.TextSources))
+            .ToListAsync(cancellationToken));
+
+    public async Task<List<ComicTopicVM>> ListTopicsAsync(ComicTopicKind kind, Guid? libraryId, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
+        (await TopicCounts(InLibrary(Issues(access), libraryId)).Where(t => t.Kind == kind).ToListAsync(cancellationToken))
+            .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+    public async Task<List<ComicPersonVM>> ListPeopleAsync(Guid? libraryId, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
+        (await GetPeopleAsync(InLibrary(Issues(access), libraryId), cancellationToken))
+            .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+    public async Task<List<ComicPublisherVM>> ListPublishersAsync(Guid? libraryId, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var rows = await Series(access)
+            .Where(s => s.Publisher != null && (libraryId == null || s.LibraryId == libraryId))
+            .OrderBy(s => s.SortTitle ?? s.Title)
+            .Select(s => new { s.Publisher, s.PosterUrl })
+            .ToListAsync(cancellationToken);
+        return rows
+            .GroupBy(r => r.Publisher ?? string.Empty)
+            .Select(g => new ComicPublisherVM { Name = g.Key, Series = g.Count(), CoverUrl = g.Select(r => r.PosterUrl).FirstOrDefault(url => url != null) })
+            .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    public async Task<List<ContinueReadingComicVM>> GetContinueReadingAsync(Guid profileId, MediaAccessFilter access, int limit, CancellationToken cancellationToken = default)
+    {
+        var issues = Issues(access);
+        var recent = await context.UserReadingStates
+            .AsNoTracking()
+            .Where(s => s.ProfileId == profileId && s.LastReadAt != null && (s.IsFinished || s.PageIndex > 0))
+            .Join(issues, s => s.MediaItemId, i => i.Id, (s, i) => new { i.Id, i.ComicSeriesId, i.ReadingOrder, i.IsCollected, s.IsFinished, s.IsHiddenFromContinue, s.LastReadAt })
+            .OrderByDescending(r => r.LastReadAt)
+            .Take(RecentlyReadIssues)
+            .ToListAsync(cancellationToken);
+
+        var rows = new List<ContinueReadingComicVM>();
+        foreach (var last in recent.DistinctBy(r => r.ComicSeriesId).Where(r => !r.IsHiddenFromContinue))
+        {
+            if (rows.Count == limit) break;
+            var wanted = last.IsFinished
+                ? Unread(issues, profileId).Where(i => i.ComicSeriesId == last.ComicSeriesId && i.IsCollected == last.IsCollected && i.ReadingOrder > last.ReadingOrder).OrderBy(i => i.ReadingOrder)
+                : issues.Where(i => i.Id == last.Id);
+            if (await wanted.Select(IssueItem(profileId)).FirstOrDefaultAsync(cancellationToken) is not { } issue) continue;
+            rows.Add(new ContinueReadingComicVM { Kind = last.IsFinished ? ComicUpNextKind.Next : ComicUpNextKind.Continue, Issue = issue, LastReadAt = last.LastReadAt ?? DateTime.MinValue });
+        }
+        return rows;
+    }
+
+    public async Task<ComicHistoryPageVM> GetHistoryAsync(Guid profileId, MediaAccessFilter access, int skip, int take, CancellationToken cancellationToken = default)
+    {
+        var rows = context.ReadingHistory
+            .AsNoTracking()
+            .Where(h => h.ProfileId == profileId)
+            .Join(Issues(access), h => h.MediaItemId, i => i.Id, (h, i) => new { Entry = h, Issue = i });
+        return new ComicHistoryPageVM
+        {
+            Total = await rows.CountAsync(cancellationToken),
+            Items = await rows
+                .OrderByDescending(r => r.Entry.LastReadAt)
+                .ThenBy(r => r.Entry.Id)
+                .Skip(Math.Max(0, skip))
+                .Take(Math.Clamp(take, 1, ComicSeriesQuery.LargestPage))
+                .Select(r => new ComicHistoryVM
+                {
+                    Id = r.Entry.Id,
+                    IssueId = r.Issue.Id,
+                    SeriesId = r.Issue.ComicSeriesId,
+                    SeriesTitle = r.Issue.ComicSeries.Title,
+                    Title = r.Issue.Title,
+                    CoverUrl = r.Issue.PosterUrl,
+                    StartedAt = r.Entry.StartedAt,
+                    LastReadAt = r.Entry.LastReadAt,
+                    FinishedAt = r.Entry.FinishedAt,
+                    Progress = r.Entry.Progress,
+                    DeviceName = r.Entry.DeviceName
+                })
+                .ToListAsync(cancellationToken)
+        };
+    }
+
+    public Task<ComicFacts?> GetFactsAsync(Guid issueId, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
+        Issues(access)
+            .Where(i => i.Id == issueId)
+            .Select(i => new ComicFacts(i.Id, i.ComicSeriesId, i.PageCount ?? 0, i.Direction ?? i.ComicSeries.Direction ?? ComicDirection.LeftToRight))
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public Task<Guid?> GetLastReadIssueAsync(Guid profileId, Guid seriesId, CancellationToken cancellationToken = default) =>
+        context.UserReadingStates
+            .Where(s => s.ProfileId == profileId && s.LastReadAt != null && (s.IsFinished || s.PageIndex > 0))
+            .Join(context.ComicIssues.Where(i => i.ComicSeriesId == seriesId && i.MissingSince == null), s => s.MediaItemId, i => i.Id, (s, i) => s)
+            .OrderByDescending(s => s.LastReadAt)
+            .Select(s => (Guid?)s.MediaItemId)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<List<Guid>?> GetIssueIdsAsync(Guid seriesId, Guid? throughIssueId, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        if (!await Series(access).AnyAsync(s => s.Id == seriesId, cancellationToken)) return null;
+
+        var issues = Issues(access).Where(i => i.ComicSeriesId == seriesId);
+        if (throughIssueId is { } lastId)
+        {
+            var last = await issues.Where(i => i.Id == lastId).Select(i => new { i.ReadingOrder, i.IsCollected }).FirstOrDefaultAsync(cancellationToken);
+            if (last == null) return null;
+            issues = issues.Where(i => i.IsCollected == last.IsCollected && i.ReadingOrder <= last.ReadingOrder);
+        }
+        return await issues.OrderBy(i => i.ReadingOrder).Select(i => i.Id).ToListAsync(cancellationToken);
+    }
+
+    public Task<List<ComicFile>> GetFilesAsync(Guid issueId, CancellationToken cancellationToken = default) =>
+        context.ComicIssues
+            .AsNoTracking()
+            .Where(i => i.Id == issueId)
+            .SelectMany(i => i.MediaParts)
+            .OrderBy(p => p.PartNumber)
+            .Select(p => new ComicFile(p.Id, p.FilePath))
+            .ToListAsync(cancellationToken);
+
+    private IQueryable<ComicSeries> Series(MediaAccessFilter access)
+    {
+        var issues = Issues(access);
+        return context.MediaItems.AsNoTracking().Where(MediaAccessRules.Openable(access)).OfType<ComicSeries>().Where(s => issues.Any(i => i.ComicSeriesId == s.Id));
+    }
+
+    private IQueryable<ComicIssue> Issues(MediaAccessFilter access) =>
+        context.MediaItems.AsNoTracking().Where(MediaAccessRules.Openable(access)).OfType<ComicIssue>();
+
+    private static IQueryable<ComicIssue> InLibrary(IQueryable<ComicIssue> issues, Guid? libraryId) =>
+        libraryId is { } id ? issues.Where(i => i.LibraryId == id) : issues;
+
+    private IQueryable<ComicIssue> Unread(IQueryable<ComicIssue> issues, Guid? profileId) =>
+        issues.Where(i => !context.UserReadingStates.Any(s => s.ProfileId == profileId && s.MediaItemId == i.Id && s.IsFinished));
+
+    private async Task<List<ComicRunVM>> GetRunsAsync(IQueryable<ComicIssue> issues, Guid? profileId, CancellationToken cancellationToken)
+    {
+        var rows = await issues
+            .Where(i => !i.IsCollected)
+            .Select(i => new
+            {
+                i.ComicRunId,
+                i.ComicRun.VolumeNumber,
+                i.ComicRun.StartYear,
+                i.ComicRun.Publisher,
+                i.ReadingOrder,
+                Finished = context.UserReadingStates.Any(s => s.ProfileId == profileId && s.MediaItemId == i.Id && s.IsFinished)
+            })
+            .ToListAsync(cancellationToken);
+        return rows
+            .GroupBy(r => r.ComicRunId)
+            .OrderBy(g => g.Min(r => r.ReadingOrder))
+            .Select(g => g.First() is var run ? new ComicRunVM
+            {
+                Id = g.Key,
+                Title = RunTitle(run.VolumeNumber, run.StartYear),
+                VolumeNumber = run.VolumeNumber,
+                StartYear = run.StartYear,
+                Publisher = run.Publisher,
+                Issues = g.Count(),
+                Unread = g.Count(r => !r.Finished)
+            } : new ComicRunVM())
+            .ToList();
+    }
+
+    private static string RunTitle(int? volume, int? year) => (volume, year) switch
+    {
+        ({ } number, { } started) => $"Vol. {number} ({started})",
+        ({ } number, _) => $"Vol. {number}",
+        (_, { } started) => started.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        _ => "Issues"
+    };
+
+    private async Task<ComicUpNextVM?> GetUpNextAsync(IQueryable<ComicIssue> issues, Guid? profileId, CancellationToken cancellationToken)
+    {
+        var last = await context.UserReadingStates
+            .AsNoTracking()
+            .Where(s => s.ProfileId == profileId && (s.IsFinished || s.PageIndex > 0))
+            .Join(issues, s => s.MediaItemId, i => i.Id, (s, i) => new { i.Id, i.ReadingOrder, i.IsCollected, s.IsFinished, s.LastReadAt })
+            .OrderByDescending(r => r.LastReadAt ?? DateTime.MinValue)
+            .ThenByDescending(r => r.ReadingOrder)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (last is { IsFinished: false })
+        {
+            return await UpNextAsync(issues.Where(i => i.Id == last.Id), ComicUpNextKind.Continue);
+        }
+
+        var unread = Unread(issues, profileId).OrderBy(i => i.IsCollected).ThenBy(i => i.ReadingOrder);
+        var after = last == null
+            ? null
+            : await UpNextAsync(unread.Where(i => i.ReadingOrder > last.ReadingOrder && i.IsCollected == last.IsCollected), ComicUpNextKind.Next);
+        return after
+            ?? await UpNextAsync(unread.Where(i => !i.IsCollected), last == null ? ComicUpNextKind.Start : ComicUpNextKind.Next)
+            ?? await UpNextAsync(issues.OrderBy(i => i.IsCollected).ThenBy(i => i.ReadingOrder), last == null ? ComicUpNextKind.Start : ComicUpNextKind.ReadAgain);
+
+        async Task<ComicUpNextVM?> UpNextAsync(IQueryable<ComicIssue> wanted, ComicUpNextKind kind) =>
+            await wanted.Select(IssueItem(profileId)).FirstOrDefaultAsync(cancellationToken) is { } issue ? new ComicUpNextVM { Kind = kind, Issue = issue } : null;
+    }
+
+    private async Task<List<ComicPersonVM>> GetPeopleAsync(IQueryable<ComicIssue> issues, CancellationToken cancellationToken)
+    {
+        var rows = await issues
+            .SelectMany(i => i.Cast, (i, c) => new { i.ComicSeriesId, c.ActorId, c.Actor.Name, c.Actor.ProfileImageUrl, c.Roles })
+            .GroupBy(r => new { r.ActorId, r.Name, r.ProfileImageUrl, r.Roles, r.ComicSeriesId })
+            .Select(g => new { g.Key.ActorId, g.Key.Name, g.Key.ProfileImageUrl, g.Key.Roles, g.Key.ComicSeriesId, Issues = g.Count() })
+            .ToListAsync(cancellationToken);
+        return rows
+            .GroupBy(r => r.ActorId)
+            .Select(g =>
+            {
+                var roles = g.Aggregate(MediaCastRole.None, (known, r) => known | r.Roles);
+                return new ComicPersonVM
+                {
+                    Id = g.Key,
+                    Name = g.First().Name,
+                    ImageUrl = g.First().ProfileImageUrl,
+                    Roles = Crafts.Where(c => (roles & c.Role) != 0).Select(c => c.Name).ToList(),
+                    Issues = g.Sum(r => r.Issues),
+                    Series = g.Select(r => r.ComicSeriesId).Distinct().Count()
+                };
+            })
+            .OrderBy(p => p.Roles.Count == 0 ? Crafts.Length : Array.FindIndex(Crafts, c => c.Name == p.Roles[0]))
+            .ThenByDescending(p => p.Issues)
+            .ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    private Task<List<ComicTopicVM>> GetTopicsAsync(IQueryable<ComicIssue> issues, int limit, CancellationToken cancellationToken) =>
+        TopicCounts(issues).OrderByDescending(t => t.Issues).ThenBy(t => t.Name).Take(limit).ToListAsync(cancellationToken);
+
+    private IQueryable<ComicTopicVM> TopicCounts(IQueryable<ComicIssue> issues) =>
+        context.ComicTopics
+            .AsNoTracking()
+            .Select(t => new ComicTopicVM
+            {
+                Id = t.Id,
+                Kind = t.Kind,
+                Name = t.Name,
+                ImageUrl = t.ImageUrl,
+                Issues = issues.Count(i => i.Topics.Any(l => l.ComicTopicId == t.Id)),
+                Series = issues.Where(i => i.Topics.Any(l => l.ComicTopicId == t.Id)).Select(i => i.ComicSeriesId).Distinct().Count()
+            })
+            .Where(t => t.Issues > 0);
+
+    private IOrderedQueryable<ComicSeries> Sorted(IQueryable<ComicSeries> series, ComicSeriesQuery query, Guid? profileId)
+    {
+        var down = query.Descending;
+        var ordered = query.Sort switch
+        {
+            ComicSeriesSort.StartYear => By(series.OrderBy(s => s.StartYear == null), s => s.StartYear, down),
+            ComicSeriesSort.RecentlyAdded => By(series, s => s.LastContentAddedAt ?? s.AddedAt, !down),
+            ComicSeriesSort.RecentlyRead => By(series, s => context.UserReadingStates
+                .Where(r => r.ProfileId == profileId && context.ComicIssues.Any(i => i.Id == r.MediaItemId && i.ComicSeriesId == s.Id))
+                .Max(r => r.LastReadAt) ?? DateTime.MinValue, !down),
+            _ => By(series, s => s.SortTitle ?? s.Title, down)
+        };
+        return ordered.ThenBy(s => s.SortTitle ?? s.Title).ThenBy(s => s.Id);
+    }
+
+    private static IOrderedQueryable<ComicSeries> By<TKey>(IQueryable<ComicSeries> series, Expression<Func<ComicSeries, TKey>> key, bool descending) =>
+        descending ? series.OrderByDescending(key) : series.OrderBy(key);
+
+    private static IOrderedQueryable<ComicSeries> By<TKey>(IOrderedQueryable<ComicSeries> series, Expression<Func<ComicSeries, TKey>> key, bool descending) =>
+        descending ? series.ThenByDescending(key) : series.ThenBy(key);
+
+    private Expression<Func<ComicSeries, ComicSeriesListItemVM>> SeriesItem(Guid? profileId, IQueryable<ComicIssue> issues) => s => new ComicSeriesListItemVM
+    {
+        Id = s.Id,
+        LibraryId = s.LibraryId,
+        Title = s.Title,
+        CoverUrl = s.PosterUrl,
+        StartYear = s.StartYear,
+        Publisher = s.Publisher,
+        Issues = issues.Count(i => i.ComicSeriesId == s.Id && !i.IsCollected),
+        CollectedEditions = issues.Count(i => i.ComicSeriesId == s.Id && i.IsCollected),
+        Unread = issues.Count(i => i.ComicSeriesId == s.Id && !i.IsCollected && !context.UserReadingStates.Any(r => r.ProfileId == profileId && r.MediaItemId == i.Id && r.IsFinished)),
+        AddedAt = s.AddedAt,
+        LastReadAt = context.UserReadingStates
+            .Where(r => r.ProfileId == profileId && context.ComicIssues.Any(i => i.Id == r.MediaItemId && i.ComicSeriesId == s.Id))
+            .Max(r => r.LastReadAt)
+    };
+
+    private Expression<Func<ComicIssue, ComicIssueListItemVM>> IssueItem(Guid? profileId) => i => new ComicIssueListItemVM
+    {
+        Id = i.Id,
+        LibraryId = i.LibraryId,
+        SeriesId = i.ComicSeriesId,
+        SeriesTitle = i.ComicSeries.Title,
+        RunId = i.ComicRunId,
+        Kind = i.Kind,
+        IsCollected = i.IsCollected,
+        Title = i.Title,
+        Number = i.Number,
+        NumberEnd = i.NumberEnd,
+        VolumeNumber = i.VolumeNumber,
+        VolumeNumberEnd = i.VolumeNumberEnd,
+        StoryTitle = i.StoryTitle,
+        CoverUrl = i.PosterUrl,
+        ReleaseDate = i.ReleaseDate,
+        ReadingOrder = i.ReadingOrder,
+        PageCount = i.PageCount ?? 0,
+        PageIndex = context.UserReadingStates.Where(s => s.ProfileId == profileId && s.MediaItemId == i.Id).Select(s => s.PageIndex).FirstOrDefault() ?? 0,
+        Progress = context.UserReadingStates.Where(s => s.ProfileId == profileId && s.MediaItemId == i.Id).Select(s => s.Progress).FirstOrDefault(),
+        IsFinished = context.UserReadingStates.Any(s => s.ProfileId == profileId && s.MediaItemId == i.Id && s.IsFinished),
+        AddedAt = i.AddedAt
+    };
+}
