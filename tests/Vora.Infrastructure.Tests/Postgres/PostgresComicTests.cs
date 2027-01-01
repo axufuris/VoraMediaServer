@@ -254,7 +254,7 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
     public async Task A_requested_run_is_found_by_its_id_or_else_by_name_and_year()
     {
         await SeedAsync();
-        var (name, known) = ("Quiet Harbor " + _tag, "cv" + _tag);
+        var (name, known) = ("Quiet Harbor h" + _tag, "cv" + _tag);
         Add($"{name}/Volume 1 (2016)/{name} (2016) Volume 1 Issue 001.cbz");
         Add($"{name}/Volume 2 (2020)/{name} (2020) Volume 2 Issue 001.cbz");
         await ScanAsync();
@@ -313,7 +313,7 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
 
         await ScanAsync();
 
-        var people = await UseAsync((comics, _) => comics.ListPeopleAsync(_libraryId, _everything, Token));
+        var people = await UseAsync((comics, _) => comics.ListPeopleAsync(_libraryId, _everything, null, Token));
         people.Select(p => (p.Name.ToLowerInvariant(), p.Issues)).Should().BeEquivalentTo([($"ada {_tag}", 2), ($"cleo_ {_tag}", 2), ($"twin {_tag}", 2)]);
         people.Single(p => p.Name.StartsWith("Ada", StringComparison.OrdinalIgnoreCase)).Roles.Should().Equal("Writer", "Penciller");
         (await EditAsync(db => db.Actors.CountAsync(a => a.Name.EndsWith(_tag), Token))).Should().Be(6);
