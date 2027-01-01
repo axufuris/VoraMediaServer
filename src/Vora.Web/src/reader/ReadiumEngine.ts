@@ -171,14 +171,29 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
         }, SETTLE_MS);
     };
 
+    const openWebLink = (address: string): true => {
+        if (/^https?:\/\//i.test(address)) events.linkOpened(address);
+        return true;
+    };
+
     const prepareFrame = (frame: HTMLIFrameElement): void => {
         const view = viewOf(frame);
         if (!view?.document.body || prepared.has(view) || view.location.href === 'about:blank') return;
         prepared.add(view);
+        const linkStyle = view.document.createElement('style');
+        linkStyle.textContent = '[data-vora-link] { color: var(--USER__linkColor); text-decoration: underline; cursor: pointer; }';
+        view.document.head.appendChild(linkStyle);
         void addReaderFont(view, look.font).catch(() => undefined);
         view.addEventListener('keydown', event => events.keyPressed(event));
         view.addEventListener('mousemove', () => events.pointerMoved());
         view.addEventListener('scroll', () => settle(), { passive: true });
+        view.addEventListener('click', event => {
+            const webLink = (event.target as Element).closest('[data-vora-link]')?.getAttribute('data-vora-link');
+            if (!webLink) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            openWebLink(webLink);
+        }, true);
         view.addEventListener('pointerdown', event => {
             const box = frame.getBoundingClientRect();
             const outer = container.getBoundingClientRect();
@@ -219,10 +234,7 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
         miscPointer: () => { tapped(); },
         scroll: () => settle(),
         customEvent: () => undefined,
-        handleLocator: locator => {
-            if (/^(https?|mailto):/i.test(locator.href)) events.linkOpened(locator.href);
-            return true;
-        },
+        handleLocator: locator => openWebLink(locator.href),
         textSelected: () => undefined,
         contentProtection: () => undefined,
         contextMenu: () => undefined,

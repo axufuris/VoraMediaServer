@@ -1,16 +1,18 @@
-import { Modal, ModalHeader } from '../../Common/Modal';
-import Button from '../Primitives/Button';
+import { Modal, ModalHeader } from '../Common/Modal';
+import Button from '../Client/Primitives/Button';
 
 const KEYS: [string, string][] = [
     ['← → Page Up, Page Down or Space', 'Turn the page'],
     ['Click or tap the edge of the page', 'Turn the page'],
-    ['Click or tap the middle, or Esc', 'Show or hide the controls'],
-    ['Ctrl + F', 'Search this book'],
+    ['Click or tap the middle', 'Show or hide the controls'],
     ['F', 'Full screen'],
+    ['Esc', 'Close the book'],
 ];
 
-export default function ReaderTips({ canReadAlong, onClose }: { canReadAlong: boolean; onClose: () => void }) {
-    const rows: [string, string][] = canReadAlong ? [...KEYS, ['Shift + Space', 'Play or pause read-along']] : KEYS;
+export default function ReaderTips({ canReadAlong, canSearch, onClose }: { canReadAlong: boolean; canSearch: boolean; onClose: () => void }) {
+    const rows: [string, string][] = [...KEYS];
+    if (canSearch) rows.push(['Ctrl + F', 'Search this book']);
+    if (canReadAlong) rows.push(['Shift + Space', 'Play or pause read-along']);
     return (
         <Modal isOpen onClose={onClose} zIndex="z-[210]" label="Reading tips" closeOnBackdropClick>
             <ModalHeader title="Reading tips" onClose={onClose} />

@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { useFullscreen } from '../../Player/Controls/useFullscreen';
-import { topModalCard } from '../../../hooks/useModalEscape';
-import { createReadiumEngine } from '../../../reader/ReadiumEngine';
-import { loadReadingBook, ReaderCore, type ReaderOpened, type ReaderPosition } from '../../../reader/ReaderCore';
-import type { ReaderLook, ReadingLocator } from '../../../reader/readingTypes';
-import { PauseIcon, PlayIcon } from '../Primitives/ActionIcons';
-import Button from '../Primitives/Button';
-import CloseButton from '../Primitives/CloseButton';
-import IconButton from '../Primitives/IconButton';
+import { useFullscreen } from '../Player/Controls/useFullscreen';
+import { topModalCard } from '../../hooks/useModalEscape';
+import { createReadiumEngine } from '../../reader/ReadiumEngine';
+import { loadReadingBook, ReaderCore, type ReaderOpened, type ReaderPosition } from '../../reader/ReaderCore';
+import type { ReaderLook, ReadingLocator } from '../../reader/readingTypes';
+import { PauseIcon, PlayIcon } from '../Client/Primitives/ActionIcons';
+import Button from '../Client/Primitives/Button';
+import CloseButton from '../Client/Primitives/CloseButton';
+import IconButton from '../Client/Primitives/IconButton';
 import { ContentsIcon, FullScreenIcon, HelpIcon, LeftIcon, LookIcon, RightIcon, SearchIcon } from './ReaderIcons';
 import ReaderContentsPanel from './ReaderContentsPanel';
 import ReaderLookPanel from './ReaderLookPanel';
 import ReaderSearchPanel from './ReaderSearchPanel';
 import ReaderTips from './ReaderTips';
-import { colorsFor, rememberTipsSeen, tipsSeen, useReaderPreferences } from './readerPreferences';
+import ReaderWebLink from './ReaderWebLink';
+import { colorsFor, useReaderPreferences } from './readerPreferences';
 
 export interface ReadAlongPlayer {
     seconds: number;
@@ -23,10 +24,14 @@ export interface ReadAlongPlayer {
 }
 
 interface BookReaderProps {
-    getBaseUrl: () => Promise<string>;
-    place?: ReadingLocator;
-    onSavePlace: (place: ReadingLocator, progress: number) => void;
+    title: string;
+    baseUrl: string;
+    startLocator: string | null;
+    onProgress: (locator: string, progress: number) => void;
     onClose: () => void;
+    onRetry?: () => void;
+    chapter?: string;
+    canSearch?: boolean;
     readAlong?: ReadAlongPlayer;
 }
 
@@ -36,11 +41,20 @@ const HIDE_AFTER_MS = 3000;
 const NOTICE_MS = 6000;
 const CHANGED_FILE = "This book's file has changed, so this is the closest place we could find.";
 
-export default function BookReader({ getBaseUrl, place, onSavePlace, onClose, readAlong }: BookReaderProps) {
+function savedPlace(locator: string | null): ReadingLocator | undefined {
+    try {
+        const place = JSON.parse(locator ?? 'null') as ReadingLocator | null;
+        return place?.href ? { ...place, locations: place.locations ?? {} } : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong }: BookReaderProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const pageRef = useRef<HTMLDivElement>(null);
     const coreRef = useRef<ReaderCore | null>(null);
-    const placeRef = useRef(place);
+    const placeRef = useRef(savedPlace(startLocator));
     const hideTimer = useRef(0);
     const [preferences, changePreferences] = useReaderPreferences();
     const [opened, setOpened] = useState<ReaderOpened | null>(null);
@@ -49,13 +63,14 @@ export default function BookReader({ getBaseUrl, place, onSavePlace, onClose, re
     const [attempt, setAttempt] = useState(0);
     const [panel, setPanel] = useState<Panel | null>(null);
     const [tips, setTips] = useState(false);
+    const [webLink, setWebLink] = useState<string | null>(null);
     const [barsShown, setBarsShown] = useState(true);
     const [following, setFollowing] = useState(true);
     const [notice, setNotice] = useState<string | null>(null);
     const [dragged, setDragged] = useState<number | null>(null);
     const toggleFullscreen = useFullscreen(rootRef);
 
-    const busy = panel !== null || tips || failure !== null || !opened;
+    const busy = panel !== null || tips || webLink !== null || failure !== null || !opened;
     const barsVisible = barsShown || busy;
 
     const showBars = useCallback(() => {
@@ -82,9 +97,9 @@ export default function BookReader({ getBaseUrl, place, onSavePlace, onClose, re
             event.stopPropagation();
             work();
         };
-        if ((event.ctrlKey || event.metaKey) && key === 'f') return act(() => setPanel('search'));
+        if ((event.ctrlKey || event.metaKey) && key === 'f') return canSearch ? act(() => setPanel('search')) : undefined;
         if (event.ctrlKey || event.metaKey || event.altKey) return;
-        if (key === 'escape') return act(toggleBars);
+        if (key === 'escape') return act(onClose);
         if (onControl && ['arrowleft', 'arrowright', ' ', 'enter'].includes(key) && event.target instanceof HTMLInputElement) return;
         if (onControl && [' ', 'enter'].includes(key)) return;
         const turn = (work: () => Promise<boolean> | undefined) => act(() => {
@@ -99,9 +114,9 @@ export default function BookReader({ getBaseUrl, place, onSavePlace, onClose, re
         else if (key === 'f') act(() => void toggleFullscreen());
     };
 
-    const handlers = useRef({ onKey, onSavePlace, readAlong, preferences });
+    const handlers = useRef({ onKey, onProgress, readAlong, preferences });
     useLayoutEffect(() => {
-        handlers.current = { onKey, onSavePlace, readAlong, preferences };
+        handlers.current = { onKey, onProgress, readAlong, preferences };
     });
 
     const lookFor = useCallback((): ReaderLook => {
@@ -115,7 +130,7 @@ export default function BookReader({ getBaseUrl, place, onSavePlace, onClose, re
         let gone = false;
         let core: ReaderCore | undefined;
         const start = async () => {
-            const book = await loadReadingBook(await getBaseUrl());
+            const book = await loadReadingBook(baseUrl);
             if (gone) return;
             core = new ReaderCore({
                 container, book, place: placeRef.current, look: lookFor(), createEngine: createReadiumEngine,
@@ -125,7 +140,7 @@ export default function BookReader({ getBaseUrl, place, onSavePlace, onClose, re
                         setPosition(at);
                         setDragged(null);
                     },
-                    savePlace: (at, progress) => handlers.current.onSavePlace(at, progress),
+                    savePlace: (at, progress) => handlers.current.onProgress(JSON.stringify(at), progress),
                     menuTapped: toggleBars,
                     spokenChosen: part => handlers.current.readAlong?.onSeek(part.begin),
                     followChanged: setFollowing,
@@ -133,7 +148,7 @@ export default function BookReader({ getBaseUrl, place, onSavePlace, onClose, re
                         placeRef.current = failed;
                         setFailure('page');
                     },
-                    linkOpened: address => window.open(address, '_blank', 'noopener,noreferrer'),
+                    linkOpened: setWebLink,
                     keyPressed: event => handlers.current.onKey(event),
                     pointerMoved: showBars,
                 },
@@ -143,7 +158,7 @@ export default function BookReader({ getBaseUrl, place, onSavePlace, onClose, re
             if (gone) return;
             setOpened(result);
             if (result.arrival === 'near') setNotice(CHANGED_FILE);
-            if (!tipsSeen()) setTips(true);
+            if (!handlers.current.preferences.tipsSeen) setTips(true);
             showBars();
         };
         start().catch((error: Error) => {
@@ -158,7 +173,7 @@ export default function BookReader({ getBaseUrl, place, onSavePlace, onClose, re
             coreRef.current = null;
             void core?.close();
         };
-    }, [attempt, getBaseUrl, lookFor, showBars, toggleBars]);
+    }, [attempt, baseUrl, lookFor, showBars, toggleBars]);
 
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => handlers.current.onKey(event);
@@ -166,9 +181,17 @@ export default function BookReader({ getBaseUrl, place, onSavePlace, onClose, re
         return () => window.removeEventListener('keydown', onKeyDown, true);
     }, []);
 
+    const lookKey = JSON.stringify({ ...preferences, tipsSeen: true });
     useEffect(() => {
         void coreRef.current?.setLook(lookFor());
-    }, [preferences, lookFor]);
+    }, [lookKey, lookFor]);
+
+    const shownChapter = useRef(chapter);
+    useEffect(() => {
+        if (!opened || !chapter || chapter === shownChapter.current) return;
+        shownChapter.current = chapter;
+        void coreRef.current?.goTo({ href: chapter, type: '', locations: {} });
+    }, [chapter, opened]);
 
     const spokenSeconds = readAlong?.playing ? readAlong.seconds : undefined;
     useEffect(() => {
@@ -185,6 +208,7 @@ export default function BookReader({ getBaseUrl, place, onSavePlace, onClose, re
         setFailure(null);
         setOpened(null);
         setAttempt(count => count + 1);
+        onRetry?.();
     };
     const closePanel = () => setPanel(null);
     const travel = (work: (core: ReaderCore) => Promise<string>) => {
@@ -223,7 +247,7 @@ export default function BookReader({ getBaseUrl, place, onSavePlace, onClose, re
             <header data-reader-bar="" inert={!barsVisible} className={`${bar} top-0 h-14 border-b ${barsVisible ? '' : 'pointer-events-none opacity-0'}`}>
                 <CloseButton type="button" aria-label="Close book" onClick={onClose} />
                 <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{opened?.title}</p>
+                    <p className="truncate text-sm font-semibold">{title}</p>
                     <p className="truncate text-xs text-[var(--vora-text-muted)]">{position?.chapterTitle}</p>
                 </div>
                 {readAlong && opened?.canReadAlong && (
@@ -232,7 +256,7 @@ export default function BookReader({ getBaseUrl, place, onSavePlace, onClose, re
                     </Button>
                 )}
                 <IconButton type="button" className="h-10 w-10" aria-label="Contents" title="Contents" disabled={!opened} onClick={() => setPanel('contents')}><ContentsIcon /></IconButton>
-                <IconButton type="button" className="h-10 w-10" aria-label="Search this book" title="Search this book" disabled={!opened} onClick={() => setPanel('search')}><SearchIcon /></IconButton>
+                {canSearch && <IconButton type="button" className="h-10 w-10" aria-label="Search this book" title="Search this book" disabled={!opened} onClick={() => setPanel('search')}><SearchIcon /></IconButton>}
                 <IconButton type="button" className="h-10 w-10" aria-label="Text and pages" title="Text and pages" disabled={!opened} onClick={() => setPanel('look')}><LookIcon /></IconButton>
                 <IconButton type="button" className="h-10 w-10 max-md:hidden" aria-label="Full screen" title="Full screen" onClick={() => void toggleFullscreen()}><FullScreenIcon /></IconButton>
                 <IconButton type="button" className="h-10 w-10" aria-label="Reading tips" title="Reading tips" onClick={() => setTips(true)}><HelpIcon /></IconButton>
@@ -294,7 +318,8 @@ export default function BookReader({ getBaseUrl, place, onSavePlace, onClose, re
                 />
             )}
             {panel === 'look' && opened && <ReaderLookPanel preferences={preferences} onChange={changePreferences} fixed={opened.fixed} onClose={closePanel} />}
-            {tips && <ReaderTips canReadAlong={opened?.canReadAlong === true && readAlong !== undefined} onClose={() => { rememberTipsSeen(); setTips(false); }} />}
+            {tips && <ReaderTips canReadAlong={opened?.canReadAlong === true && readAlong !== undefined} canSearch={canSearch} onClose={() => { changePreferences({ tipsSeen: true }); setTips(false); }} />}
+            {webLink && <ReaderWebLink address={webLink} onClose={() => setWebLink(null)} />}
         </div>
     );
 }

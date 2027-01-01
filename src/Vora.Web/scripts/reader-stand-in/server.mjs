@@ -12,6 +12,22 @@ if (booksFolder)
     for (const file of readdirSync(booksFolder).filter(name => name.endsWith('.epub')))
         books.set(file.replace('.epub', ''), openEpub(readZip(path.join(booksFolder, file))))
 
+const servedFolder = process.env.SERVED
+const readJson = file => JSON.parse(readFileSync(file, 'utf8'))
+if (servedFolder)
+    for (const id of readdirSync(servedFolder).filter(name => existsSync(path.join(servedFolder, name, 'types.json')))) {
+        const folder = path.join(servedFolder, id)
+        const narration = path.join(folder, 'narration.json')
+        const files = Object.entries(readJson(path.join(folder, 'types.json'))).map(([name, file]) => [name.slice('content/'.length), file.split('|')])
+        books.set(id, {
+            manifest: readJson(path.join(folder, 'manifest.json')),
+            positions: readJson(path.join(folder, 'positions.json')),
+            narration: existsSync(narration) ? readJson(narration) : [],
+            entries: new Map(files.map(([name, [, file]]) => [name, readFileSync(path.join(folder, file))])),
+            types: new Map(files.map(([name, [type]]) => [name, type])),
+        })
+    }
+
 const asked = []
 const saved = []
 
@@ -50,7 +66,7 @@ createServer((request, response) => {
         if (name === 'positions.json') return json(book.positions)
         if (name === 'narration.json') return book.narration.length ? json(book.narration) : missing()
         const body = name.startsWith('content/') && book.entries.get(name.slice('content/'.length))
-        return body ? send(200, typeOf(name), body) : missing()
+        return body ? send(200, book.types?.get(name.slice('content/'.length)) ?? typeOf(name), body) : missing()
     }
 
     const file = path.join(built, path.normalize(url.pathname.slice(1) || 'reader.html'))

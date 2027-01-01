@@ -12,15 +12,18 @@ serves books.
 | The engine: Readium's ts-toolkit | `src/reader/ReadiumEngine.ts` |
 | Saved place, chapters, search, read-along | `src/reader/ReaderCore.ts`, `bookMap.ts`, `chapterText.ts` |
 | Themes and fonts | `src/reader/readerThemes.ts`, `readerFonts.ts` |
-| The web screen | `src/components/Client/Reader/BookReader.tsx` |
+| The web screen | `src/components/Reader/BookReader.tsx` |
 | The page the apps load | `reader.html`, `src/reader/native/`, `vite.reader.config.ts` |
 
 Only `ReadiumEngine.ts` imports Readium. A screen that opens books loads `BookReader` with `lazyPage`, so nobody else
-downloads the reader. `getBaseUrl` must keep the same identity between renders; a new one opens the book again.
+downloads the reader. `startLocator` and the first argument of `onProgress` are the locator as JSON text, as the server
+stores it. A new `baseUrl` opens the book again at the same place, so `onRetry` can ask for a fresh address. A new
+`chapter` (an href from the manifest) jumps there. `canSearch` and `readAlong` turn on search and read-along; both are
+off without them.
 
 ## What the server gives
 
-`GET /api/books/{id}/read-url` answers `{baseUrl, expiresAt}`. Under `baseUrl`: `manifest.json` (Readium web publication
+The files are described in [`ebook-reading.md`](../ebook-reading.md). `GET /api/books/{id}/read-url` answers `{baseUrl, expiresAt}`. Under `baseUrl`: `manifest.json` (Readium web publication
 manifest), `positions.json`, `content/<path>` and `narration.json` (404 without read-along). Every href is relative to
 `baseUrl` and encoded the same way in all four, because they are matched as text. When a chapter does not load, the
 reader reports `chapterFailed` with the place. Ask for a new address and open the book again there.
@@ -35,8 +38,8 @@ reader reports `chapterFailed` with the place. Ask for a new address and open th
 - **Progress** is where the page starts, and 1 on the last page of the book.
 - **Read-along**: the app plays the sound and calls `speakAt(seconds)`. The core lights the sentence and turns the page.
   Turning a page by hand stops following until `setFollowing(true)`. Tapping a sentence reports `spokenChosen`.
-- **Nothing in a book runs**: chapters are cleaned again on arrival (`cleanChapter.ts`), and links out are reported to
-  the app, never followed.
+- **Nothing in a book runs**: chapters are cleaned again on arrival (`cleanChapter.ts`), and links to
+  websites (`data-vora-link`, http and https only) are reported to the app, which asks before opening one.
 - At most two pages side by side, however wide the window.
 
 ## What Readium gets wrong, and where it is fixed
@@ -79,5 +82,7 @@ npx vite --port 5190
 ```
 
 Open `http://localhost:5190/reader-preview.html?book=<file name>&template=cinema|aurora|light` for the web screen, or
-`http://localhost:18190/reader.html` for the app page. The stand-in server adds a book that tries to run scripts
+`http://localhost:18190/reader.html` for the app page. `SERVED=<folder>` serves
+books already prepared by `EbookShelf` instead: one folder per book with `manifest.json`, `positions.json` and a
+`types.json` that maps each `content/` name to `<type>|<file>`. The stand-in server adds a book that tries to run scripts
 (`hostile`); `/leaks` lists anything it managed to ask for. Neither page is part of the web build.

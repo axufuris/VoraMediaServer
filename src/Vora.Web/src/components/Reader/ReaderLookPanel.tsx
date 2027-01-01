@@ -1,10 +1,10 @@
 import type { CSSProperties, ReactNode } from 'react';
-import { FONT_FAMILIES } from '../../../reader/readerFonts';
-import { READER_THEMES } from '../../../reader/readerThemes';
-import type { ReaderFont } from '../../../reader/readingTypes';
-import Button from '../Primitives/Button';
-import Chip from '../Primitives/Chip';
-import Switch from '../Primitives/Switch';
+import { FONT_FAMILIES } from '../../reader/readerFonts';
+import { READER_THEMES } from '../../reader/readerThemes';
+import type { ReaderFont } from '../../reader/readingTypes';
+import Button from '../Client/Primitives/Button';
+import Chip from '../Client/Primitives/Chip';
+import Switch from '../Client/Primitives/Switch';
 import { DEFAULT_PREFERENCES, TEXT_SCALES, type ReaderPreferences, type ReaderThemeChoice } from './readerPreferences';
 import ReaderPanel from './ReaderPanel';
 

@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from 'react';
-import { useModalEscape } from '../../../hooks/useModalEscape';
-import { useFocusTrap } from '../../../hooks/useModalFocus';
-import CloseButton from '../Primitives/CloseButton';
+import { useModalEscape } from '../../hooks/useModalEscape';
+import { useFocusTrap } from '../../hooks/useModalFocus';
+import CloseButton from '../Client/Primitives/CloseButton';
 
 interface ReaderPanelProps {
     title: string;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import type { ReaderMatch } from '../../../reader/ReaderCore';
-import Button from '../Primitives/Button';
-import { TextField } from '../Primitives/Field';
+import type { ReaderMatch } from '../../reader/ReaderCore';
+import Button from '../Client/Primitives/Button';
+import { TextField } from '../Client/Primitives/Field';
 import ReaderPanel from './ReaderPanel';
 
 interface ReaderSearchPanelProps {

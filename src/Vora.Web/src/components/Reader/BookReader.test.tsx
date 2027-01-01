@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { ReaderEngine, ReaderEngineEvents, ReaderEngineFactory } from '../../../reader/ReaderEngine';
-import type { ReaderLook, ReadingLocator } from '../../../reader/readingTypes';
+import type { ReaderEngine, ReaderEngineEvents, ReaderEngineFactory } from '../../reader/ReaderEngine';
+import type { ReaderLook, ReadingLocator } from '../../reader/readingTypes';
 import BookReader from './BookReader';
 
 const at = (position: number): ReadingLocator =>
@@ -12,7 +12,7 @@ const state = vi.hoisted(() => ({
     openedAt: [] as (ReadingLocator | undefined)[],
 }));
 
-vi.mock('../../../reader/ReadiumEngine', () => ({
+vi.mock('../../reader/ReadiumEngine', () => ({
     createReadiumEngine: ((_container, _book, _look, events) => {
         state.events = events;
         state.engine = {
@@ -34,12 +34,11 @@ const answers: Record<string, object> = {
     'narration.json': [{ href: 'one', items: [{ fragment: 's1', begin: 0, end: 4 }] }],
 };
 
-const getBaseUrl = async () => '/api/books/read/t/';
-const props = { getBaseUrl, onSavePlace: vi.fn(), onClose: vi.fn() };
+const props = { title: 'Moby-Dick', baseUrl: '/api/books/read/t/', startLocator: null, onProgress: vi.fn(), onClose: vi.fn() };
 
 async function openBook(extra: Partial<Parameters<typeof BookReader>[0]> = {}) {
     const view = render(<BookReader {...props} {...extra} />);
-    await screen.findByText('Moby-Dick');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Contents' })).toBeEnabled());
     act(() => state.events!.moved(at(1), false));
     return view;
 }
@@ -47,7 +46,7 @@ async function openBook(extra: Partial<Parameters<typeof BookReader>[0]> = {}) {
 describe('BookReader', () => {
     beforeEach(() => {
         localStorage.clear();
-        localStorage.setItem('reader_tips_seen', 'true');
+        localStorage.setItem('reader_settings', '{"tipsSeen":true}');
         state.openedAt = [];
         vi.clearAllMocks();
         vi.stubGlobal('fetch', vi.fn(async (address: string) => Response.json(answers[address.split('/').pop() ?? ''])));
@@ -91,12 +90,41 @@ describe('BookReader', () => {
     });
 
     it('saves the place, also when the book is closed', async () => {
-        const onSavePlace = vi.fn();
-        const { unmount } = await openBook({ onSavePlace });
+        const onProgress = vi.fn();
+        const { unmount } = await openBook({ onProgress });
         act(() => state.events!.moved(at(2), false));
         act(() => state.events!.moved(at(3), false));
         unmount();
-        expect(onSavePlace.mock.calls.map(call => (call[0] as ReadingLocator).locations.position)).toEqual([2, 3]);
+        expect(onProgress.mock.calls.map(call => (JSON.parse(call[0] as string) as ReadingLocator).locations.position)).toEqual([2, 3]);
+    });
+
+    it('starts at the saved place, and at the start when it cannot be read', async () => {
+        const { unmount } = await openBook({ startLocator: JSON.stringify(at(4)) });
+        unmount();
+        await openBook({ startLocator: 'not a place' });
+        expect(state.openedAt).toEqual([at(4), undefined]);
+    });
+
+    it('goes to a chapter picked outside the reader', async () => {
+        const { rerender } = await openBook();
+        rerender(<BookReader {...props} chapter="two" />);
+        await waitFor(() => expect(state.engine!.goTo).toHaveBeenCalledWith(expect.objectContaining({ href: 'two' })));
+    });
+
+    it('asks before opening a website, and Escape closes the question before the book', async () => {
+        const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+        const onClose = vi.fn();
+        await openBook({ onClose });
+        act(() => state.events!.linkOpened('https://example.com/'));
+        expect(opened).not.toHaveBeenCalled();
+        fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(onClose).not.toHaveBeenCalled();
+        act(() => state.events!.linkOpened('https://example.com/'));
+        fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+        expect(opened).toHaveBeenCalledWith('https://example.com/', '_blank', 'noopener,noreferrer');
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(onClose).toHaveBeenCalledTimes(1);
     });
 
     it('opens again at the chapter that would not load', async () => {

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import type { ContentsEntry } from '../../../reader/bookMap';
-import MenuItem from '../Primitives/MenuItem';
+import type { ContentsEntry } from '../../reader/bookMap';
+import MenuItem from '../Client/Primitives/MenuItem';
 import ReaderPanel from './ReaderPanel';
 
 interface ReaderContentsPanelProps {
