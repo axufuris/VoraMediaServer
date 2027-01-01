@@ -72,7 +72,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
         () => setVersionId(each.id),
         formatBytes(each.sizeBytes),
     )))] : [];
-    const download = bookDownloadService.isAllowed(serverId) ? [menuAction('download', 'Download', () => setDownloading(true))] : [];
+    const download = bookDownloadService.isAllowed(serverId) ? [menuAction('save-file', 'Save file', () => setDownloading(true))] : [];
     const adminEntries = isAdmin
         ? [menuSeparator('admin'), menuAction('edit-panels', 'Edit panels', () => actions.editPanels(issue.id, versionId))]
         : [];

@@ -132,7 +132,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
     };
     const menuEntries = () => [
         ...actions.menuFor(book, { onBookPage: true }),
-        ...(isEbook(book) && !book.isProtected && bookDownloadService.isAllowed(serverId) ? [menuAction('download', 'Download', () => setDownloading(true))] : []),
+        ...(isEbook(book) && !book.isProtected && bookDownloadService.isAllowed(serverId) ? [menuAction('save-file', 'Save file', () => setDownloading(true))] : []),
         ...(isAdmin ? [
             menuSeparator('admin'),
             menuAction('fix-match', 'Fix match', () => setMatching(true)),

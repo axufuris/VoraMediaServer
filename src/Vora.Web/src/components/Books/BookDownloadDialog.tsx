@@ -41,7 +41,7 @@ export default function BookDownloadDialog({ itemId, title, serverId, onClose }:
         }
     };
 
-    const download = (file: BookDownloadFile, asEpub: boolean) => attempt(`${file.id}-${asEpub ? 'epub' : 'file'}`, "Couldn't download the file", async () => {
+    const download = (file: BookDownloadFile, asEpub: boolean) => attempt(`${file.id}-${asEpub ? 'epub' : 'file'}`, "Couldn't save the file", async () => {
         startDownload(await bookDownloadService.getUrl(itemId, file.id, asEpub, serverId));
         return 'The download has started.';
     });
@@ -62,9 +62,9 @@ export default function BookDownloadDialog({ itemId, title, serverId, onClose }:
 
     return (
         <Modal isOpen onClose={onClose} size="md" zIndex="z-[200]" cardClassName="p-6">
-            <ModalHeader title={`Download ${title}`} onClose={onClose} bordered={false} />
+            <ModalHeader title="Save file" subtitle={title} onClose={onClose} bordered={false} />
             {!downloads && !problem && <p className="text-sm text-[var(--vora-text-muted)]">Loading…</p>}
-            {downloads?.files.length === 0 && <p className="text-sm text-[var(--vora-text-muted)]">There is no file to download.</p>}
+            {downloads?.files.length === 0 && <p className="text-sm text-[var(--vora-text-muted)]">There is no file to save.</p>}
             {downloads && downloads.files.length > 0 && (
                 <ul aria-label="Files" className="m-0 list-none space-y-2 p-0">
                     {downloads.files.map(file => {
@@ -77,8 +77,8 @@ export default function BookDownloadDialog({ itemId, title, serverId, onClose }:
                                     <span className="ml-2 text-[var(--vora-text-muted)]">{formatBytes(file.sizeBytes)}</span>
                                 </span>
                                 <span className="flex flex-wrap gap-2">
-                                    <Button type="button" size="sm" disabled={working !== null} onClick={() => { void download(file, false); }}>Download {name}</Button>
-                                    {file.hasEpubCopy && <Button type="button" size="sm" disabled={working !== null} onClick={() => { void download(file, true); }}>{working === `${file.id}-epub` ? 'Preparing…' : 'Download as EPUB'}</Button>}
+                                    <Button type="button" size="sm" disabled={working !== null} onClick={() => { void download(file, false); }}>Save {name}</Button>
+                                    {file.hasEpubCopy && <Button type="button" size="sm" disabled={working !== null} onClick={() => { void download(file, true); }}>{working === `${file.id}-epub` ? 'Preparing…' : 'Save as EPUB'}</Button>}
                                     {address && <Button type="button" size="sm" disabled={working !== null} onClick={() => { void send(file, address); }}>{working === `${file.id}-send` ? 'Sending…' : 'Send to e-reader'}</Button>}
                                 </span>
                             </li>

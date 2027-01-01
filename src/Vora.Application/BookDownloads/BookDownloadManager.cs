@@ -41,7 +41,7 @@ public sealed class BookDownloadManager(
     public const string NoAddress = "Save your e-reader's email address first.";
     public const string NoEmail = "This server isn't set up to send email.";
     public const string NotSendable = "E-readers take EPUB and PDF files by email, and this file is neither.";
-    public const string TooLarge = "This file is larger than 50 MB, which is more than an e-reader takes by email. Download it instead.";
+    public const string TooLarge = "This file is larger than 50 MB, which is more than an e-reader takes by email. Save the file instead.";
     public const string NotSent = "The email couldn't be sent. Your email provider may not allow files this large. An admin can see the reason in the email delivery log.";
     public const string BadAddress = "Enter a full email address, such as name@kindle.com.";
 

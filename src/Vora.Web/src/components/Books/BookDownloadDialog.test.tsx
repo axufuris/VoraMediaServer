@@ -28,7 +28,7 @@ describe('BookDownloadDialog', () => {
     it('offers an EPUB copy of a Kindle book, and sending only for what an e-reader takes', async () => {
         const [kindle, comic] = await show();
 
-        expect(within(kindle).getAllByRole('button').map(button => button.textContent)).toEqual(['Download AZW3', 'Download as EPUB', 'Send to e-reader']);
+        expect(within(kindle).getAllByRole('button').map(button => button.textContent)).toEqual(['Save AZW3', 'Save as EPUB', 'Send to e-reader']);
         expect(within(comic).getAllByRole('button').map(button => button.textContent)).toEqual(['Download CBZ']);
     });
 
@@ -37,7 +37,7 @@ describe('BookDownloadDialog', () => {
         service.getUrl.mockResolvedValue('http://home.test/file');
         await show();
 
-        fireEvent.click(screen.getByRole('button', { name: 'Download as EPUB' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Save as EPUB' }));
 
         expect(await screen.findByRole('status')).toHaveTextContent('The download has started.');
         expect(service.getUrl).toHaveBeenCalledWith('book', 'kindle', true, 'home');

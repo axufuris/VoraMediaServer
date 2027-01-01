@@ -190,7 +190,7 @@ describe('BookPage', () => {
             downloads.isAllowed.mockReturnValue(allowed);
             renderPage();
             fireEvent.click(await screen.findByRole('button', { name: /^More/ }));
-            return screen.queryByRole('menuitem', { name: 'Download' });
+            return screen.queryByRole('menuitem', { name: 'Save file' });
         };
         downloads.get.mockResolvedValue({ title: 'Night Train', files: [], eReader: { isEmailReady: false, address: null, sentFrom: null } });
 

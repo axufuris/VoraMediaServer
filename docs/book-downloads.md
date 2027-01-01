@@ -1,6 +1,6 @@
 # Downloading books and sending them to an e-reader
 
-The *Download* entry in the "more" menu of an e-book's or comic's page. Code: `Vora.Application/BookDownloads`, `BookDownloadEndpoints`, `BookDownloadDialog` on the web.
+The *Save file* entry in the "more" menu of an e-book's or comic's page: a copy for use outside Vora. *Download* in the same menu is for offline reading in the apps. Code: `Vora.Application/BookDownloads`, `BookDownloadEndpoints`, `BookDownloadDialog` on the web.
 
 ## Who may
 
