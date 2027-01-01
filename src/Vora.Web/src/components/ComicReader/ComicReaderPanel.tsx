@@ -8,6 +8,7 @@ import type { VoraVoices } from '../Voices/useVoraVoices';
 import { Choices, Setting, Toggle, type Choice } from './ReaderOptions';
 import ReadAloudSettings from './ReadAloudSettings';
 import { ZoomInIcon, ZoomOutIcon } from './ComicReaderIcons';
+import type { ReadingKind } from './comicPages';
 import type { ComicReaderSettings, ComicView } from './comicReaderSettings';
 import type { PageFit } from './pageFit';
 
@@ -20,6 +21,7 @@ interface ComicReaderPanelProps {
     onGuided: (guided: boolean) => void;
     canReadAloud: boolean;
     voraVoices?: VoraVoices;
+    kind: ReadingKind;
     zoom: number;
     onZoomStep: (direction: 1 | -1) => void;
     onZoomReset: () => void;
@@ -27,11 +29,12 @@ interface ComicReaderPanelProps {
 }
 
 const VIEWS: Choice<ComicView>[] = [{ value: 'single', label: 'One page' }, { value: 'spreads', label: 'Two pages' }, { value: 'webtoon', label: 'Webtoon' }];
+const BOOK_VIEWS = VIEWS.map(view => (view.value === 'webtoon' ? { ...view, label: 'Scroll' } : view));
 const FITS: Choice<PageFit>[] = [
     { value: 'page', label: 'Whole page' }, { value: 'width', label: 'Width' }, { value: 'height', label: 'Height' }, { value: 'original', label: 'Original size' },
 ];
 
-export default function ComicReaderPanel({ settings, onChange, rightToLeft, onRightToLeft, guided, onGuided, canReadAloud, voraVoices, zoom, onZoomStep, onZoomReset, onClose }: ComicReaderPanelProps) {
+export default function ComicReaderPanel({ settings, onChange, rightToLeft, onRightToLeft, guided, onGuided, canReadAloud, voraVoices, kind, zoom, onZoomStep, onZoomReset, onClose }: ComicReaderPanelProps) {
     const cardRef = useRef<HTMLElement>(null);
     useModalEscape(cardRef, true, onClose);
     useFocusTrap(cardRef, true);
@@ -54,7 +57,7 @@ export default function ComicReaderPanel({ settings, onChange, rightToLeft, onRi
                     <CloseButton type="button" onClick={onClose} />
                 </header>
                 <div className="flex flex-col gap-5 overflow-y-auto px-5 pb-5 pt-2">
-                    <Choices label="Pages" options={VIEWS} value={settings.view} onPick={view => onChange({ view })} />
+                    <Choices label="Pages" options={kind === 'book' ? BOOK_VIEWS : VIEWS} value={settings.view} onPick={view => onChange({ view })} />
                     {settings.view === 'spreads' && !byPanel && <p className="-mt-3 text-xs text-[var(--vora-text-muted)]">An upright screen shows one page at a time.</p>}
                     {guided !== undefined && !scrolls && <Toggle label="Guided View" hint="Moves from panel to panel." checked={guided} onChange={onGuided} />}
                     {byPanel && <Toggle label="Show the whole page first" checked={settings.wholePageFirst} onChange={wholePageFirst => onChange({ wholePageFirst })} />}

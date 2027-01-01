@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { dictionaryService } from '../../../api/Books/dictionaryService';
-import { bookService, type BookDetails, type ReadingState } from '../../../api/Books/bookService';
+import { bookService, type BookDetails, type BookPages, type ReadingState } from '../../../api/Books/bookService';
 import { readingActivityService } from '../../../api/Books/readingActivityService';
 import FinishedEbook from '../../../components/Reader/FinishedEbook';
 import Button from '../../../components/Client/Primitives/Button';
@@ -9,6 +9,8 @@ import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import BookReader, { type NextBook } from '../../../components/Reader/BookReader';
 import AloudOptions from '../../../components/Reader/AloudOptions';
 import { useAloudSettings } from '../../../components/Reader/aloudSettings';
+import PageBookReader from '../../../components/Reader/PageBookReader';
+import { pageFor } from '../../../components/Reader/pagePlaces';
 import { useOwnNarration } from '../../../components/Reader/useOwnNarration';
 import { useBookRecap } from '../../../components/Reader/useBookRecap';
 import { useReaderNotes } from '../../../components/Reader/useReaderNotes';
@@ -29,6 +31,12 @@ const FAILED = "The server couldn't open this book";
 
 interface ReturnState {
     cameFromVora?: boolean;
+}
+
+interface OpenPages {
+    book: BookDetails;
+    pages: BookPages;
+    startPage: number;
 }
 
 interface OpenBook {
@@ -65,19 +73,22 @@ function ReadBook({ bookId, serverId }: { bookId: string; serverId?: string }) {
     const { currentMedia, isPlaying } = usePlayer();
     const listeningTo = useRef(isPlaying && currentMedia?.playbackContextType === 'Audiobook' ? currentMedia.id : undefined);
     const { playlistId, next } = useNextInPlaylist(bookId, serverId);
-    const [open, setOpen] = useState<OpenBook | null>(null);
+    const [open, setOpen] = useState<OpenBook | OpenPages | null>(null);
     const [failure, setFailure] = useState<string | null>(null);
 
     useEffect(() => {
         let current = true;
         const load = async () => {
             const book = await bookService.getBook(bookId, serverId);
-            const address = await openAddress(book, serverId, audiobookId ?? listeningTo.current);
-            const already = address.narration !== undefined && address.narration.audiobook.id === listeningTo.current;
+            const pages = book.opensAsPages ? await bookService.getPages(bookId, serverId) : null;
+            const address = pages ? null : await openAddress(book, serverId, audiobookId ?? listeningTo.current);
+            const already = address?.narration !== undefined && address.narration.audiobook.id === listeningTo.current;
             const elsewhere = already ? null : await placeElsewhere(book, serverId);
             if (!current) return;
             const moves = elsewhere !== null && await dialog.confirm(placeQuestion(book, elsewhere));
             if (!current) return;
+            if (pages) setOpen({ book, pages, startPage: moves ? pageFor(elsewhere.locator, elsewhere.progress, pages.pages.length) : pages.startPage });
+            if (!address) return;
             const saved = book.isFinished ? null : book.state.locator ?? null;
             setOpen({ book, ...address, startLocator: moves ? elsewhere.locator ?? null : saved, startReadingAlong: audiobookId !== undefined });
         };
@@ -101,7 +112,9 @@ function ReadBook({ bookId, serverId }: { bookId: string; serverId?: string }) {
 
     if (failure) return <EmptyState title="This book can't be opened" description={failure} action={<Button type="button" onClick={toBook}>Go to book</Button>} />;
     if (!open) return <p role="status" className="p-12 text-center text-sm text-[var(--vora-text-muted)]">Opening the book…</p>;
-    return <OpenReader open={open} serverId={serverId} onClose={close} onFailed={setFailure} next={next ? { title: next.title, onRead: () => readNext(next.id) } : undefined} />;
+    const nextBook = next ? { title: next.title, onRead: () => readNext(next.id) } : undefined;
+    if ('pages' in open) return <PageBookReader book={open.book} opened={open.pages} startPage={open.startPage} serverId={serverId} onClose={close} next={nextBook} />;
+    return <OpenReader open={open} serverId={serverId} onClose={close} onFailed={setFailure} next={nextBook} />;
 }
 
 interface OpenReaderProps {

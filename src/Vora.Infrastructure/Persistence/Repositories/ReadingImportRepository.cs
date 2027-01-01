@@ -27,7 +27,7 @@ public sealed class ReadingImportRepository(VoraDbContext context) : IReadingImp
             .Where(MediaAccessRules.Openable(access))
             .OfType<ComicIssue>()
             .OrderBy(i => i.Id)
-            .Select(i => new ShelfComic(i.Id, i.ComicSeriesId, i.ComicSeries.SeriesKey, i.ComicSeries.StartYear, i.ComicRun.StartYear, i.IssueKey, i.Number, i.VolumeNumber, i.ComicVineId, i.PageCount))
+            .Select(i => new ShelfComic(i.Id, i.ComicSeriesId, i.ComicSeries.SeriesKey, i.ComicSeries.StartYear, i.ComicRun.StartYear, i.IssueKey, i.Number, i.VolumeNumber, i.ComicVineId, i.PageCount) { OtherSeriesKeys = i.ComicSeries.OtherNames.Select(name => name.SeriesKey).ToList() })
             .ToListAsync(cancellationToken);
 
     public Task<List<ShelfFile>> GetFilesAsync(CancellationToken cancellationToken = default) =>

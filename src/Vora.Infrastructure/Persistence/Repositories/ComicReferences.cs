@@ -11,7 +11,6 @@ namespace Vora.Infrastructure.Persistence.Repositories;
 internal sealed class ComicReferences(VoraDbContext context)
 {
     private const int LongestKey = 300;
-    private const int LongestPeople = 1000;
     private const MediaCastRole ComicRoles = MediaCastRole.Writer | MediaCastRole.Penciller | MediaCastRole.Inker | MediaCastRole.Colorist
         | MediaCastRole.Letterer | MediaCastRole.CoverArtist | MediaCastRole.Editor | MediaCastRole.Translator;
 
@@ -40,7 +39,7 @@ internal sealed class ComicReferences(VoraDbContext context)
             else member.Roles &= ~ComicRoles;
         }
         foreach (var member in wanted.Values) issue.Cast.Add(member);
-        issue.Writers = writers.Count == 0 ? null : BookReferences.Limit(string.Join(", ", writers), LongestPeople);
+        issue.Writers = KnownPeople.Credited(writers, people);
     }
 
     public async Task SetTopicsAsync(ComicIssue issue, IEnumerable<(ComicTopicKind Kind, string Name, decimal? Position)> topics, CancellationToken cancellationToken)

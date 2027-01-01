@@ -112,7 +112,7 @@ public sealed class EbookScanManager(
                 progress.Report($"Reading {Path.GetFileName(file.Path)}… ({Volatile.Read(ref done) + 1}/{due.Count})");
                 try
                 {
-                    var reading = reader.Read(libraryId, file, target.Pattern);
+                    var reading = await reader.ReadAsync(libraryId, file, target.Pattern, ct);
                     await saving.WaitAsync(ct);
                     try
                     {

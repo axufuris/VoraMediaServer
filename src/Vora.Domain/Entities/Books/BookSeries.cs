@@ -8,4 +8,5 @@ public class BookSeries
     public string? Overview { get; set; }
 
     public virtual ICollection<Book> Books { get; set; } = new List<Book>();
+    public virtual ICollection<BookSeriesName> OtherNames { get; set; } = new List<BookSeriesName>();
 }

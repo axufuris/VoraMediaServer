@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Globalization;
 using System.Xml.Linq;
+using Vora.Application.Books.Files;
 using Vora.Application.Books.Files.Epub;
 using Vora.Application.Books.Reading.Documents;
 
@@ -8,7 +9,10 @@ namespace Vora.Application.Books.ReadAlong;
 
 internal sealed record PageSentence(string Id, string Text);
 
-internal sealed record BookPageSentences(string Href, IReadOnlyList<PageSentence> Sentences);
+internal sealed record BookPageSentences(string Href, IReadOnlyList<PageSentence> Sentences)
+{
+    public IReadOnlyDictionary<string, int> Anchors { get; init; } = FrozenDictionary<string, int>.Empty;
+}
 
 internal static class SentenceMarker
 {
@@ -24,6 +28,29 @@ internal static class SentenceMarker
         var sentences = new List<PageSentence>();
         foreach (var body in page.Elements(Xhtml.Name("body"))) MarkInside(body, sentences, cancellationToken);
         return sentences;
+    }
+
+    public static IReadOnlyDictionary<string, int> Anchors(XElement markedPage, IReadOnlySet<string> wanted)
+    {
+        var anchors = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (wanted.Count == 0) return anchors;
+        var passed = 0;
+        foreach (var element in markedPage.Descendants())
+        {
+            var id = element.Attr("id");
+            if (id is not null && id.StartsWith(IdPrefix, StringComparison.Ordinal))
+            {
+                passed++;
+                continue;
+            }
+            foreach (var name in new[] { id, element.Attr("name") })
+            {
+                if (name is null || !wanted.Contains(name)) continue;
+                var isInside = element.Ancestors().Any(parent => parent.Attr("id") is { } sentence && sentence.StartsWith(IdPrefix, StringComparison.Ordinal));
+                anchors.TryAdd(name, isInside ? passed - 1 : passed);
+            }
+        }
+        return anchors;
     }
 
     private static void MarkInside(XElement block, List<PageSentence> sentences, CancellationToken cancellationToken)

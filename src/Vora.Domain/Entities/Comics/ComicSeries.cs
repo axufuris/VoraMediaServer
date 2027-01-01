@@ -13,4 +13,5 @@ public class ComicSeries : MediaItem
 
     public virtual ICollection<ComicRun> Runs { get; set; } = new List<ComicRun>();
     public virtual ICollection<ComicIssue> Issues { get; set; } = new List<ComicIssue>();
+    public virtual ICollection<ComicSeriesName> OtherNames { get; set; } = new List<ComicSeriesName>();
 }

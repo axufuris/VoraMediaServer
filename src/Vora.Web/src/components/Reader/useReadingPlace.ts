@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef } from 'react';
 import { bookService, type ReadingState } from '../../api/Books/bookService';
 import { parseServerDate } from '../../utils/serverTime';
 import { announceSavedPlace } from '../Books/savedPlace';
+import { pageOfPlace } from './pagePlaces';
+import { savedPlace } from './readerNotes';
 
 const RETRY_MS = 15_000;
 
@@ -18,13 +20,7 @@ interface ReadingPlaceOptions {
     onMovedElsewhere: (state: ReadingState) => Promise<boolean>;
 }
 
-const hrefOf = (locator: string | null | undefined): string | undefined => {
-    try {
-        return (JSON.parse(locator ?? 'null') as { href?: string } | null)?.href;
-    } catch {
-        return undefined;
-    }
-};
+const chapterOrPage = (locator: string | null | undefined): string | number | undefined => pageOfPlace(locator) ?? savedPlace(locator)?.href;
 
 const timeOf = (state: ReadingState): number => (state.lastListenedAt ? parseServerDate(state.lastListenedAt)?.getTime() : undefined) ?? 0;
 
@@ -73,7 +69,7 @@ export function useReadingPlace({ bookId, serverId, opened, onMovedElsewhere }: 
                 const state = await bookService.getState(bookId, serverId);
                 const changedElsewhere = timeOf(state) > savedAt.current && state.locator != null && state.locator !== here.current;
                 savedAt.current = Math.max(savedAt.current, timeOf(state));
-                if (changedElsewhere && hrefOf(state.locator) !== hrefOf(here.current) && await moved.current(state)) {
+                if (changedElsewhere && chapterOrPage(state.locator) !== chapterOrPage(here.current) && await moved.current(state)) {
                     unsaved.current = null;
                     here.current = state.locator ?? null;
                 }

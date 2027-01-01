@@ -33,7 +33,7 @@ SharpCompress loops forever on some cut short RAR files. `LoopGuardStream` sits 
 
 PDFium is native code reading untrusted files, so `PdfPageProcess` starts this same program again with `--vora-pdf-pages` and stops it when it takes too long or too much memory. `Program.cs` has to hand that switch to `PdfPageHost` before anything else runs, or the child would start a second server.
 
-The `bblanchon.PDFium` packages only bring native files. `Vora.Application.csproj` copies the three Vora ships to `pdfium/<system>-<processor>/`. On other systems PDF comics are refused as unsupported.
+The `bblanchon.PDFium` packages only bring native files. `Vora.Application.csproj` copies the three Vora ships to `pdfium/<system>-<processor>/`. On other systems PDFs are refused as unsupported. The same process draws PDF ebooks and reads their title, author and contents (`GetFactsAsync`).
 
 ## Names
 

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using System.Text;
+using System.Text.Json;
 using Vora.Application.Books.Files;
 
 namespace Vora.Application.Comics.Pdf;
@@ -23,8 +24,13 @@ public sealed record PdfPageProcessOptions(string FileName, IReadOnlyList<string
     }
 }
 
+public sealed record PdfContentsEntry(string Title, int Page, int Depth);
+
+public sealed record PdfFacts(string? Title, string? Author, int PageCount, IReadOnlyList<PdfContentsEntry> Contents);
+
 public interface IPdfPages
 {
+    Task<PdfFacts> GetFactsAsync(string path, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<(double Width, double Height)>> GetSizesAsync(string path, CancellationToken cancellationToken = default);
     Task<byte[]> DrawAsync(string path, int index, int width, CancellationToken cancellationToken = default);
 }
@@ -45,6 +51,10 @@ public sealed class PdfPageProcess(PdfPageProcessOptions options) : IPdfPages
             .Select(sides => (Side(sides[0]), Side(sides[1])))
             .ToList();
     }
+
+    public async Task<PdfFacts> GetFactsAsync(string path, CancellationToken cancellationToken = default) =>
+        JsonSerializer.Deserialize<PdfFacts>(await RunAsync([PdfPageHost.FactsCommand, path], cancellationToken))
+            ?? throw new BookFileException(BookFileProblem.Damaged, "The PDF is damaged and can't be read.");
 
     public Task<byte[]> DrawAsync(string path, int index, int width, CancellationToken cancellationToken = default) =>
         RunAsync([PdfPageHost.DrawCommand, path, index.ToString(CultureInfo.InvariantCulture), width.ToString(CultureInfo.InvariantCulture)], cancellationToken);

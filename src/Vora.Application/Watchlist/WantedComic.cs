@@ -9,7 +9,12 @@ namespace Vora.Application.Watchlist;
 public sealed record ComicRunOnShelf(string? ComicVineId, int? StartYear);
 
 public sealed record ComicOnWatchlist(Guid Id, string Title, string SeriesKey, string? CoverUrl, IReadOnlyList<ComicRunOnShelf> Runs)
-    : TitleOnWatchlist(Id, RequestTypes.Comic, Title, null, CoverUrl);
+    : TitleOnWatchlist(Id, RequestTypes.Comic, Title, null, CoverUrl)
+{
+    public IReadOnlyList<string> OtherKeys { get; init; } = [];
+
+    public bool IsNamed(string key) => key == SeriesKey || OtherKeys.Contains(key);
+}
 
 public static class WantedComic
 {
@@ -35,7 +40,7 @@ public static class WantedComic
 
     private static bool IsNamed(ComicOnWatchlist series, UserWatchlistItem entry)
     {
-        if (BookNames.TitleKey(entry.Title) is not { Length: > 0 } key || key != series.SeriesKey) return false;
+        if (BookNames.TitleKey(entry.Title) is not { Length: > 0 } key || !series.IsNamed(key)) return false;
         return entry.ReleaseDate is not { } starts || series.Runs.Any(run => run.StartYear == starts.Year && (run.ComicVineId == null || ComicVineId(entry) == null));
     }
 }

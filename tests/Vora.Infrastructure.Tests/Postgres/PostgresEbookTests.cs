@@ -10,6 +10,7 @@ using Vora.Application.Books;
 using Vora.Application.Books.Import;
 using Vora.Application.Books.Reading;
 using Vora.Application.Books.Scanning;
+using Vora.Application.Comics.Pdf;
 using Vora.Application.Logging;
 using Vora.Application.Media;
 using Vora.Application.Metadata;
@@ -40,6 +41,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
     private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
     private readonly IClientNotifier _notifier = Substitute.For<IClientNotifier>();
     private readonly IBookArrivals _arrivals = Substitute.For<IBookArrivals>();
+    private static readonly IPdfPages Pdf = FakePdf();
     private readonly MediaAccessFilter _everything = MediaAccessFilter.Everything;
 
     private string Shelf => Path.Combine(_root, "books");
@@ -85,6 +87,17 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         return output.ToArray();
     }
 
+    private static IPdfPages FakePdf()
+    {
+        var pdf = Substitute.For<IPdfPages>();
+        pdf.GetFactsAsync(default!, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(new PdfFacts("Microsoft Word - draft", "office", 11, []));
+        using var page = new SixLabors.ImageSharp.Image<SixLabors.ImageSharp.PixelFormats.Rgb24>(60, 80);
+        using var output = new MemoryStream();
+        SixLabors.ImageSharp.ImageExtensions.SaveAsPng(page, output);
+        pdf.DrawAsync(default!, default, default, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(output.ToArray());
+        return pdf;
+    }
+
     private async Task SeedAsync()
     {
         Directory.CreateDirectory(Shelf);
@@ -104,7 +117,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         var covers = new BookCoverStore(Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "artwork") }), NullLogger<BookCoverStore>.Instance);
         var manager = new EbookScanManager(
             new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), new SystemSettingsRepository(db), new BookScanRepository(db, media, new ReferenceWriteGate()),
-            media, NoSeriesCanvases.Instance, new EbookReader(covers), _notifier, _arrivals, new FileGenreFiller(new FileGenreRepository(db), NullLogger<FileGenreFiller>.Instance), logger ?? NullLogger<EbookScanManager>.Instance);
+            media, NoSeriesCanvases.Instance, new EbookReader(covers, Pdf), _notifier, _arrivals, new FileGenreFiller(new FileGenreRepository(db), NullLogger<FileGenreFiller>.Instance), logger ?? NullLogger<EbookScanManager>.Instance);
         return only == null
             ? await manager.ScanLibraryAsync(_libraryId, false, Substitute.For<ITaskProgressReporter>(), Token)
             : await manager.ScanFolderOfAsync(_libraryId, only, Token);
@@ -237,6 +250,32 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         byName.Percentage.Should().Be(0.4);
         (await SyncAsync(sync => sync.GetPlaceAsync(_profileId, ReaderAppFiles.NameFingerprint(path), new MediaAccessFilter { AllowedBookRatings = ["Kids"], BlockUnratedContent = true }, Token)))
             .Should().BeEquivalentTo(new KoreaderPlaceVM());
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_pdf_is_a_book_of_pages_and_a_reading_app_names_its_page()
+    {
+        await SeedAsync();
+        var path = Write($"{Author}/Salt/Salt.pdf", "%PDF-1.4"u8.ToArray());
+        AddEpub($"{Author}/Stone/Stone.epub", "Stone");
+        Write($"{Author}/Stone/Stone.pdf", "%PDF-1.5"u8.ToArray());
+        await ScanAsync();
+        var books = await BooksAsync();
+        books.Select(b => b.Title).Should().Equal("Salt", "Stone");
+        books[0].PosterUrl.Should().NotBeNullOrEmpty("the first page is the cover");
+
+        var shown = await Task.WhenAll(books.Select(b => UseAsync((repository, _) => repository.GetDetailsAsync(b.Id, _profileId, _everything, Token))));
+        shown.Select(b => b?.OpensAsPages).Should().Equal(true, false);
+        shown[1]?.FileFormats.Should().Equal("epub", "pdf");
+
+        await RecogniseAsync();
+        var document = await ReaderAppFiles.FingerprintAsync(path, Token);
+        await SyncAsync(sync => sync.SavePlaceAsync(_profileId, new KoreaderPlaceDto { Document = document, Progress = "5", Percentage = 0.4, Device = "Kobo", DeviceId = "AB" }, _everything, Token));
+        var state = await StateAsync(books[0].Id);
+        (BookPagePlaces.PageIn(state?.Locator), state?.Progress).Should().Be((4, 0.4));
+
+        await UseAsync((_, reading) => reading.SavePlaceAsync(_profileId, books[0].Id, new ReadingUpdate(BookPagePlaces.LocatorFor(7, 0.7), 0.7, "Tablet"), _everything, Token));
+        (await SyncAsync(sync => sync.GetPlaceAsync(_profileId, document, _everything, Token))).Progress.Should().Be("8");
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]

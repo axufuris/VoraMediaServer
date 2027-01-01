@@ -11,11 +11,12 @@ namespace Vora.Infrastructure.Persistence.Repositories;
 internal sealed class BookReferences(VoraDbContext context)
 {
     public const int LongestTitle = 500;
-    private const int LongestPeople = 1000;
 
     public async Task<BookSeries> EnsureSeriesAsync(string name, string? author, CancellationToken cancellationToken)
     {
         var key = BookNames.SeriesKey(name, author);
+        var renamed = await context.BookSeriesNames.Where(n => n.MatchKey == key).Select(n => n.BookSeries).FirstOrDefaultAsync(cancellationToken);
+        if (renamed != null) return renamed;
         if (await context.BookSeries.FirstOrDefaultAsync(s => s.MatchKey == key, cancellationToken) is { } known) return known;
 
         var series = new BookSeries { Name = Limit(name, LongestTitle), MatchKey = key };
@@ -55,8 +56,8 @@ internal sealed class BookReferences(VoraDbContext context)
         }
         foreach (var member in wanted.Values) book.Cast.Add(member);
 
-        if (replaced.HasFlag(MediaCastRole.Author)) book.Authors = People(authors);
-        if (replaced.HasFlag(MediaCastRole.Narrator)) book.Narrators = People(narrators);
+        if (replaced.HasFlag(MediaCastRole.Author)) book.Authors = KnownPeople.Credited(authors, people);
+        if (replaced.HasFlag(MediaCastRole.Narrator)) book.Narrators = KnownPeople.Credited(narrators, people);
     }
 
     public async Task ClearAsync(Book book, string detail, CancellationToken cancellationToken)
@@ -80,6 +81,4 @@ internal sealed class BookReferences(VoraDbContext context)
     public static string? Limited(string? text, int length) => text == null ? null : Limit(text, length);
 
     public static string Limit(string text, int length) => text.Length > length ? text[..length] : text;
-
-    private static string? People(IReadOnlyList<string> names) => names.Count == 0 ? null : Limit(string.Join(", ", names), LongestPeople);
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useLatestCallback } from '../../hooks/useLatestCallback';
 import { topModalCard } from '../../hooks/useModalEscape';
@@ -14,10 +14,13 @@ import { FullScreenIcon, GuidedIcon, HelpIcon, LeftIcon, PagesIcon, ReadAloudIco
 import ComicReaderPanel from './ComicReaderPanel';
 import ComicReaderTips from './ComicReaderTips';
 import ComicScrollView, { type PageJump } from './ComicScrollView';
-import { addressesAround, buildSpreads, sizeOf, spreadHolding, type ComicReaderPage, type PageSize, type PageSizes } from './comicPages';
+import { addressesAround, buildSpreads, sizeOf, spreadHolding, type ComicReaderPage, type ReadingKind, type PageSize, type PageSizes } from './comicPages';
 import { useComicReaderSettings, type ComicView } from './comicReaderSettings';
 import { guidedSteps, stepAt, type ComicPanel, type GuidedStep } from './guidedView';
 import { steppedZoom } from './pageFit';
+import type { ContentsEntry } from '../../reader/bookMap';
+import ReaderContentsPanel from '../Reader/ReaderContentsPanel';
+import { BookmarkIcon, ContentsIcon, NotesIcon } from '../Reader/ReaderIcons';
 import { hasDeviceVoice } from '../Voices/deviceVoice';
 import { useSpeaker, voiceNameFor } from '../Voices/useSpeaker';
 import type { VoraVoices } from '../Voices/useVoraVoices';
@@ -46,6 +49,16 @@ interface ComicReaderProps {
     onGuidedChange?: (guided: boolean) => void;
     ownView?: ComicView;
     onOwnView?: (view: ComicView) => void;
+    kind?: ReadingKind;
+    bookTools?: BookTools;
+    endingContent?: ReactNode;
+}
+
+export interface BookTools {
+    contents: ContentsEntry[];
+    isBookmarked: (page: number) => boolean;
+    onBookmark: (page: number) => void;
+    notesPanel: (page: number, goTo: (page: number) => void, onClose: () => void) => ReactNode;
 }
 
 const SCREEN_STEP = 0.85;
@@ -54,7 +67,7 @@ const QUIET_PAGE_MS = 2500;
 const QUIET_PANEL_MS = 1200;
 const NO_PAGES: string[] = [];
 
-export default function ComicReader({ title, pages, startPage = 0, rightToLeft: startsRightToLeft = false, onProgress, onClose, onPageFailed, onAloudChange, next, findPanels, findText, voraVoices, startsGuided = false, onGuidedChange, ownView, onOwnView }: ComicReaderProps) {
+export default function ComicReader({ title, pages, startPage = 0, rightToLeft: startsRightToLeft = false, onProgress, onClose, onPageFailed, onAloudChange, next, findPanels, findText, voraVoices, startsGuided = false, onGuidedChange, ownView, onOwnView, kind = 'comic', bookTools, endingContent }: ComicReaderProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<HTMLDivElement>(null);
     const view = useViewSize(viewRef);
@@ -71,6 +84,7 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
     const [zoom, setZoom] = useState(1);
     const [measured, setMeasured] = useState<PageSizes>({});
     const [panelOpen, setPanelOpen] = useState(false);
+    const [bookPanel, setBookPanel] = useState<'contents' | 'notes' | null>(null);
     const [tipsOpen, setTipsOpen] = useState(!settings.tipsSeen);
     const bars = useReaderBars(rootRef);
     const toggleFullscreen = useFullscreen(rootRef);
@@ -84,7 +98,7 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
     const spreads = useMemo(() => buildSpreads(pages, inPairs, measured), [pages, inPairs, measured]);
     const at = spreadHolding(spreads, page);
     const spread = scrolls ? [page] : spreads[at] ?? NO_SPREAD;
-    const barsShown = bars.shown || panelOpen || tipsOpen || pages.length === 0;
+    const barsShown = bars.shown || panelOpen || tipsOpen || bookPanel !== null || pages.length === 0;
     const pagesRead = scrolls ? seen : ended ? pages.length : spread[spread.length - 1] + 1;
 
     usePagesAhead(scrolls || pages.length === 0 ? NO_PAGES : addressesAround(pages, spread));
@@ -149,6 +163,9 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
     const reportAloud = useLatestCallback((name: string | null) => onAloudChange?.(name));
     useEffect(() => reportAloud(aloudVoice), [aloudVoice, reportAloud]);
 
+    const pageIndex = pages[spread[0]]?.index ?? 0;
+    const isBookmarked = bookTools?.isBookmarked(pageIndex) === true;
+    const goToIndex = (index: number) => goTo(Math.max(0, pages.findIndex(each => each.index === index)));
     const reportProgress = useLatestCallback(onProgress);
     const shownPage = pages[pagesRead === pages.length ? pages.length - 1 : spread[spread.length - 1]]?.index;
     useEffect(() => {
@@ -239,6 +256,8 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
             case 'G': return findPanels && !scrolls ? act(() => changeGuided(!guided)) : undefined;
             case 'r':
             case 'R': return canReadAloud && !ended ? act(() => changeAloud(!aloudOn)) : undefined;
+            case 'b':
+            case 'B': return bookTools && !ended ? act(() => bookTools.onBookmark(pageIndex)) : undefined;
             case 'f':
             case 'F': return act(fullscreen);
         }
@@ -263,7 +282,7 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
 
     const numbers = spread.map(each => (pages[each]?.index ?? 0) + 1).join('–');
     const where = pages.length === 0 ? '' : ended ? 'The end' : `Page ${numbers} of ${pages.length}${panel ? ` · Panel ${stepNow - (settings.wholePageFirst ? 1 : 0) + 1} of ${steps.length - (settings.wholePageFirst ? 1 : 0)}` : ''}`;
-    const ending = <ComicEnding title={title} onBack={scrolls ? undefined : () => setEnded(false)} next={next} onClose={onClose} />;
+    const ending = <ComicEnding title={title} onBack={scrolls ? undefined : () => setEnded(false)} next={next} onClose={onClose} kind={kind}>{endingContent}</ComicEnding>;
     const atStart = (page === 0 || at === 0) && !(guided && stepNow > 0);
     const bar = `absolute inset-x-0 z-10 flex items-center gap-2 border-[var(--vora-border-subtle)] bg-[var(--vora-bg-raised)] px-4 text-[var(--vora-text-primary)] transition-opacity duration-200 motion-reduce:transition-none max-md:px-2 ${barsShown ? '' : 'pointer-events-none opacity-0'}`;
 
@@ -278,7 +297,7 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
             className="fixed inset-0 z-[200] overflow-hidden bg-[var(--vora-bg-canvas)] outline-none!"
         >
             <div ref={viewRef} data-comic-view="" className="absolute inset-0 touch-pan-x touch-pan-y overflow-auto overscroll-contain [scrollbar-width:none]">
-                {pages.length === 0 && <p className="flex h-full items-center justify-center text-sm text-[var(--vora-text-muted)]">This comic has no pages.</p>}
+                {pages.length === 0 && <p className="flex h-full items-center justify-center text-sm text-[var(--vora-text-muted)]">This {kind} has no pages.</p>}
                 {pages.length > 0 && scrolls && (
                     <ComicScrollView viewRef={viewRef} view={view} pages={pages} measured={measured} jump={jump} zoom={zoom} onZoom={setZoom} onTap={bars.toggle} onPlace={onPlace} onMeasured={onMeasured} onFailed={onPageFailed} ending={ending} spoken={spoken} />
                 )}
@@ -305,13 +324,16 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
             )}
 
             <header data-reader-bar="" inert={!barsShown} className={`${bar} top-0 h-14 border-b`}>
-                <CloseButton type="button" aria-label="Close comic" onClick={onClose} />
+                <CloseButton type="button" aria-label={`Close ${kind}`} onClick={onClose} />
                 <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{title}</p>
                     <p className="truncate text-xs text-[var(--vora-text-muted)]">{where}{zoom > 1 && ` · ${Math.round(zoom * 100)}%`}</p>
                 </div>
                 {findPanels && !scrolls && <IconButton type="button" className="h-10 w-10" surface={guided ? 'accent' : 'plain'} aria-pressed={guided} aria-label="Guided View" title="Guided View" onClick={() => changeGuided(!guided)}><GuidedIcon /></IconButton>}
                 {canReadAloud && <IconButton type="button" className="h-10 w-10" surface={aloudOn ? 'accent' : 'plain'} aria-pressed={aloudOn} disabled={ended} aria-label="Read aloud" title="Read aloud" onClick={() => changeAloud(!aloudOn)}><ReadAloudIcon /></IconButton>}
+                {bookTools && bookTools.contents.length > 0 && <IconButton type="button" className="h-10 w-10" aria-label="Contents" title="Contents" onClick={() => setBookPanel('contents')}><ContentsIcon /></IconButton>}
+                {bookTools && <IconButton type="button" className="h-10 w-10" aria-pressed={isBookmarked} disabled={ended} aria-label={isBookmarked ? 'Remove the bookmark from this page' : 'Bookmark this page'} title={isBookmarked ? 'Remove the bookmark from this page' : 'Bookmark this page'} onClick={() => bookTools.onBookmark(pageIndex)}><BookmarkIcon filled={isBookmarked} /></IconButton>}
+                {bookTools && <IconButton type="button" className="h-10 w-10" aria-label="Notes and bookmarks" title="Notes and bookmarks" onClick={() => setBookPanel('notes')}><NotesIcon /></IconButton>}
                 <IconButton type="button" className="h-10 w-10" aria-label="View options" title="View options" onClick={() => setPanelOpen(true)}><PagesIcon /></IconButton>
                 <IconButton type="button" className="h-10 w-10 max-md:hidden" aria-label="Full screen" title="Full screen" onClick={fullscreen}><FullScreenIcon /></IconButton>
                 <IconButton type="button" className="h-10 w-10" aria-label="Reading tips" title="Reading tips" onClick={() => setTipsOpen(true)}><HelpIcon /></IconButton>
@@ -329,11 +351,18 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
                 <ComicReaderPanel
                     settings={settings} onChange={changeView} rightToLeft={rightToLeft} onRightToLeft={setRightToLeft}
                     guided={findPanels && guidedOn} onGuided={changeGuided}
-                    canReadAloud={canReadAloud} voraVoices={voraVoices}
+                    canReadAloud={canReadAloud} voraVoices={voraVoices} kind={kind}
                     zoom={zoom} onZoomStep={zoomStep} onZoomReset={() => setZoom(1)} onClose={() => setPanelOpen(false)}
                 />
             )}
-            {tipsOpen && <ComicReaderTips scrolls={scrolls} guided={findPanels && guided} canReadAloud={canReadAloud} onClose={() => { changeSettings({ tipsSeen: true }); setTipsOpen(false); }} />}
+            {bookPanel === 'contents' && bookTools && (
+                <ReaderContentsPanel
+                    contents={bookTools.contents} current={bookTools.contents.findLastIndex(entry => entry.start <= pageIndex)}
+                    onPick={entry => { goToIndex(entry.start); setBookPanel(null); }} onStart={() => { goTo(0); setBookPanel(null); }} onClose={() => setBookPanel(null)}
+                />
+            )}
+            {bookPanel === 'notes' && bookTools?.notesPanel(pageIndex, index => { goToIndex(index); setBookPanel(null); }, () => setBookPanel(null))}
+            {tipsOpen && <ComicReaderTips scrolls={scrolls} guided={findPanels && guided} canReadAloud={canReadAloud} canBookmark={bookTools !== undefined} kind={kind} onClose={() => { changeSettings({ tipsSeen: true }); setTipsOpen(false); }} />}
         </div>
     );
 }

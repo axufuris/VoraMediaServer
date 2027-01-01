@@ -27,6 +27,7 @@ public sealed class EbookOpener(
     private static readonly JsonSerializerOptions SpokenJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     public const string FileIsGone = "The book's file can't be found. It may have been moved or its drive may be offline.";
+    public const string OpensAsPages = "This book is a PDF, and this app can't show PDFs yet. Updating the app may help.";
     public const string CouldNotBeRead = "The book's file could not be read.";
 
     public async Task<EbookOpening> FindReadableFileAsync(Guid bookId, CancellationToken cancellationToken = default)
@@ -35,6 +36,11 @@ public sealed class EbookOpener(
         foreach (var file in await books.GetFilesAsync(bookId, cancellationToken))
         {
             if (!File.Exists(file.Path)) continue;
+            if (BookPageManager.IsPdf(file))
+            {
+                whyNot ??= OpensAsPages;
+                continue;
+            }
             using var inBook = logger.BeginScope(About(bookId, file.Path));
             try
             {
@@ -96,7 +102,7 @@ public sealed class EbookOpener(
         }
     }
 
-    private static LogSubject About(Guid bookId, string path) => new() { Item = Path.GetFileName(path), ItemId = bookId, Job = ReadingJobs.Reading };
+    internal static LogSubject About(Guid bookId, string path) => new() { Item = Path.GetFileName(path), ItemId = bookId, Job = ReadingJobs.Reading };
 
     private Task<Ebook> OpenFileAsync(string path, CancellationToken cancellationToken) =>
         Task.Run(() => shelf.Open(path, StorageRoots.ConvertedBooks(paths.Value), cancellationToken), cancellationToken);

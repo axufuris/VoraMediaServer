@@ -55,7 +55,7 @@ public sealed class RequestedBookRepository(VoraDbContext context) : IRequestedB
         var runs = context.ComicRuns.AsNoTracking()
             .Where(run => run.Issues.Any(issue => issue.MissingSince == null))
             .Where(run => run.ComicVineId == id
-                || run.ComicVineId == null && year != null && key != string.Empty && run.ComicSeries.SeriesKey == key
+                || run.ComicVineId == null && year != null && key != string.Empty && (run.ComicSeries.SeriesKey == key || run.ComicSeries.OtherNames.Any(name => name.SeriesKey == key))
                     && (run.StartYear ?? (run.VolumeNumber == null || run.VolumeNumber == 1 ? run.ComicSeries.StartYear : null)) == year)
             .OrderBy(run => run.ComicVineId == id ? 0 : 1)
             .ThenBy(run => run.Id);
