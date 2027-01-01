@@ -37,7 +37,7 @@ Every call answers a `CatalogAnswer<T>`:
 
 ## Filling in a library
 
-`BookDetailsManager` and `ComicDetailsManager` ask the sources for what the files lack. The task is **Looking up details** (`QueueLookUpBookDetails`, one for all three library types). It is queued after a book scan that left something to ask, by **Refresh Metadata** on a book library (asks about everything again), and by `ScheduledJobWorker` when a source that had to be left is free again (`ICatalogRetries`).
+`BookDetailsManager` and `ComicDetailsManager` ask the sources for what the files lack. The task is **Looking up details** (`QueueLookUpBookDetails`, one for all three library types). It is queued after a book scan that left something to ask, by **Refresh Metadata** on a book library (reads ebook and audiobook files again, then asks about everything again), and by `ScheduledJobWorker` when a source that had to be left is free again (`ICatalogRetries`).
 
 - **What is known** is one `CatalogLink` per book, comic run, comic issue or author and source: the source's id, or none for "no match" (asked again after 30 days), when it was asked, and `Supplied`, the details that came from it.
 - **The file wins.** A source fills only what is empty, and may later change only what it supplied. A locked field is never touched. A scan that finds a detail in the file takes it back from the source. A file that turns out to be another title loses everything that was supplied.
@@ -45,7 +45,8 @@ Every call answers a `CatalogAnswer<T>`:
 - **Doubled records.** Open Library often holds a book several times. "X; or, Y" counts as X, and of records that fit equally well the one with the most ratings wins, before the nearest year. A rating from fewer than 5 people is not shown.
 - **Books** take details from every source, the audiobook one first. Chapters are taken only when the lengths agree to 5 seconds.
 - **Comics** use one source per run: the second is asked only when the first has no match. Issues are matched by number in that run, and only issues that lack details are asked about, one request each. Annuals, specials, ranges and collected editions of a run of issues are left to their files.
-- **An unavailable source** is left for the rest of the run. What was found stays, and nothing is stored as "no match".
+- **A wrong ISBN.** When the book an ISBN gives has another title, the title and author are searched first, and the ISBN's book is kept only when that finds nothing. A refresh does the same with a stored match that has another title.
+- **One failed request** skips that title, and the library is asked about again after an hour. **An unavailable source** is left for the rest of the run. What was found stays, and nothing is stored as "no match".
 
 An admin can pick the match: `GET /api/books/{id}/matches` and `POST /api/books/{id}/match`, `GET /api/comics/runs/{id}/matches` and `POST /api/comics/runs/{id}/match`. It replaces everything supplied before. `POST .../refresh-details` asks again. In the web app these are **Fix match** and **Refresh details** in a book's menu (`BookMatchModal` on the shared `CatalogMatchModal`).
 

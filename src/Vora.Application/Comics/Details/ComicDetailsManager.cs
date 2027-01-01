@@ -45,10 +45,10 @@ public sealed class ComicDetailsManager(
         public bool IsDue(KnownCatalogLink? link) =>
             link == null || link.CheckedAt < refreshedBefore || (link.ExternalId == null && link.CheckedAt < askAgainBefore);
 
-        public void Leave(IComicMetadataProvider provider, DateTime? retryAt)
+        public void Leave<T>(IComicMetadataProvider provider, CatalogAnswer<T> answer) where T : class
         {
-            Asked.Remove(provider);
-            var until = retryAt ?? DateTime.UtcNow + CatalogTimes.WaitWithoutATime;
+            if (!answer.IsOneFailure) Asked.Remove(provider);
+            var until = answer.RetryAtUtc ?? DateTime.UtcNow + CatalogTimes.WaitWithoutATime;
             RetryAt = RetryAt < until ? RetryAt : until;
         }
     }
@@ -145,7 +145,7 @@ public sealed class ComicDetailsManager(
                 var answer = await FindSeriesAsync(provider, comic, link, cancellationToken);
                 if (answer.Status == CatalogStatus.Unavailable)
                 {
-                    run.Leave(provider, answer.RetryAtUtc);
+                    run.Leave(provider, answer);
                     if (seriesId != null) return false;
                     continue;
                 }
@@ -165,7 +165,7 @@ public sealed class ComicDetailsManager(
         var listed = await provider.GetSeriesIssuesAsync(seriesId, cancellationToken);
         if (listed.Status == CatalogStatus.Unavailable)
         {
-            run.Leave(provider, listed.RetryAtUtc);
+            run.Leave(provider, listed);
             return false;
         }
 
@@ -185,7 +185,7 @@ public sealed class ComicDetailsManager(
             var answer = await provider.FindIssueAsync(new IssueQuery { ProviderId = named[0].ProviderId }, cancellationToken);
             if (answer.Status == CatalogStatus.Unavailable)
             {
-                run.Leave(provider, answer.RetryAtUtc);
+                run.Leave(provider, answer);
                 break;
             }
             await comics.SaveIssueAsync(issue.Id, provider.Id, answer.Value, cancellationToken);
