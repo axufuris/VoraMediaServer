@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.Books.Import;
 using Vora.Application.Media;
+using Vora.Application.Requests;
 using Vora.Domain.Entities.Books;
+using Vora.Domain.Entities.Discovery;
 using Vora.Domain.Entities.Users;
 
 namespace Vora.Infrastructure.Persistence.Repositories;
@@ -29,11 +31,18 @@ public sealed class ReadingImportRepository(VoraDbContext context) : IReadingImp
     public Task<List<UserMediaRating>> GetRatingsAsync(Guid profileId, IReadOnlyCollection<Guid> bookIds, CancellationToken cancellationToken = default) =>
         context.UserMediaRatings.Where(r => r.ProfileId == profileId && bookIds.Contains(r.MediaItemId)).ToListAsync(cancellationToken);
 
+    public Task<List<UserWatchlistItem>> GetWantedAsync(Guid profileId, CancellationToken cancellationToken = default) =>
+        context.UserWatchlistItems.Where(w => w.ProfileId == profileId && (w.Type == RequestTypes.EBook || w.Type == RequestTypes.Audiobook)).ToListAsync(cancellationToken);
+
     public void Add(UserReadingState state) => context.UserReadingStates.Add(state);
 
     public void Add(ReadingHistoryEntry entry) => context.ReadingHistory.Add(entry);
 
     public void Add(UserMediaRating rating) => context.UserMediaRatings.Add(rating);
+
+    public void Add(UserWatchlistItem entry) => context.UserWatchlistItems.Add(entry);
+
+    public void Remove(UserWatchlistItem entry) => context.UserWatchlistItems.Remove(entry);
 
     public void Discard() => context.ChangeTracker.Clear();
 

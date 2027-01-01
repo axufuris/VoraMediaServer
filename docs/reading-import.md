@@ -28,7 +28,8 @@ A profile imports only into itself, and only books it can open are matched.
 - **Reading now:** the book joins Continue Reading or Continue Listening at its start, but only when Vora knows nothing about it yet.
 - **Ratings** already in Vora stay, unless **Replace my ratings** is on.
 - **Did not finish:** only the rating.
-- Nothing is ever marked unread. Reviews and the to-read shelf are not imported; the result says how many books are on that shelf.
+- **To read:** the book goes on the watchlist, in the library or not (`docs/reading-watchlist.md`), unless the profile has already started or finished it.
+- Nothing is ever marked unread. Reviews are not imported.
 
 ## Tests
 

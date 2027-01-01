@@ -18,6 +18,7 @@ export interface ActionableBook extends PlayableBook {
 type StartableBook = PlayableBook & { format?: BookFormat };
 
 export interface BookActions {
+    serverId?: string;
     start: (book: StartableBook) => void;
     listen: (book: PlayableBook, atSeconds?: number) => void;
     open: (bookId: string) => void;
@@ -66,6 +67,7 @@ export function useBookActions(serverId?: string, onChanged?: () => void): BookA
 
     return useMemo<BookActions>(() => {
         const actions: BookActions = {
+            serverId,
             start,
             listen,
             open,
@@ -93,5 +95,5 @@ export function useBookActions(serverId?: string, onChanged?: () => void): BookA
             },
         };
         return actions;
-    }, [listen, open, send, start]);
+    }, [listen, open, send, serverId, start]);
 }

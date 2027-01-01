@@ -10,6 +10,7 @@ using Vora.Application.Requests.Dtos;
 using Vora.Application.Requests.ViewModels;
 using Vora.Application.Settings;
 using Vora.Application.Users;
+using Vora.Application.Watchlist;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Requests;
 using Vora.Domain.Entities.Settings;
@@ -33,6 +34,7 @@ public class ReadingRequestTests
     private readonly IRequestNotificationService _email = Substitute.For<IRequestNotificationService>();
     private readonly IAdminNotificationManager _notices = Substitute.For<IAdminNotificationManager>();
     private readonly IReadingRequestProvider _plugin = Substitute.For<IReadingRequestProvider>();
+    private readonly IReadingWatchlist _watchlist = Substitute.For<IReadingWatchlist>();
     private readonly ServerSetting _settings = new() { RequestApprovalMode = RequestApprovalMode.Automatic };
     private readonly User _account = new() { Email = "sam@example.com", DisplayName = "Sam", CanRequestMedia = true, HasAllLibraryAccess = true };
     private readonly UserProfile _profile;
@@ -70,7 +72,7 @@ public class ReadingRequestTests
         _manager = new RequestManager(_requests, Substitute.For<IMediaRepository>(), _users, _email, Substitute.For<IClientNotifier>(), NullLogger<RequestManager>.Instance, services, approval, _books);
         _shelf.GetAuthorsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([]);
         _shelf.GetSeriesBeingReadAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([]);
-        _reading = new ReadingRequestManager(_manager, _requests, _books, _users, _libraries, approval, [_plugin]);
+        _reading = new ReadingRequestManager(_manager, _requests, _books, _users, _libraries, approval, _watchlist, [_plugin]);
     }
 
     private void AsksConditionally(Action<RequestApprovalRules>? change = null, params SeriesPlace[] series)
@@ -177,6 +179,7 @@ public class ReadingRequestTests
         outcome.CouldNotSend.Should().BeFalse();
         _saved.Should().ContainSingle().Which.Type.Should().Be(format.ToString());
         await SentFormatsAsync(format);
+        await _watchlist.Received(1).AddAsync(_profile.Id, Arg.Is<WatchlistRequest>(w => w.ExternalId == "hc:501" && w.ProviderId == "made_up_books" && w.Type == format.ToString() && w.Author == Author), Arg.Any<CancellationToken>());
     }
 
     [Fact]

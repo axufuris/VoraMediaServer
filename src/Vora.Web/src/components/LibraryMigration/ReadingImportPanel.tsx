@@ -65,7 +65,7 @@ export default function ReadingImportPanel({ serverId }: ReadingImportPanelProps
         <section className="space-y-4 rounded-lg border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-surface)] p-6 shadow-[var(--vora-shadow-lg)]">
             <h2 className="m-0 border-b border-[var(--vora-border-subtle)] pb-2 text-xl font-bold" style={{ color: 'var(--vora-text-primary)' }}>Import from Goodreads or StoryGraph</h2>
             <div className="flex flex-col gap-3 text-sm" style={{ color: 'var(--vora-text-secondary)' }}>
-                <p className="m-0">Bring over the books you have read, when you read them, and your star ratings. Reviews are not imported.</p>
+                <p className="m-0">Bring over the books you have read, when you read them, your star ratings, and the books you want to read. Reviews are not imported.</p>
                 <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
                     <li>Goodreads: My Books, then Import and export, then Export library.</li>
                     <li>StoryGraph: Manage account, then Export StoryGraph library.</li>
