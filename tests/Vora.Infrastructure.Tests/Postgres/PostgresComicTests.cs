@@ -100,11 +100,7 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         var covers = new BookCoverStore(Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "artwork") }), NullLogger<BookCoverStore>.Instance);
         var manager = new ComicScanManager(
             new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), new SystemSettingsRepository(db), new ComicScanRepository(db, media, gate), new BookScanRepository(db, media, gate),
-<<<<<<< 9c7ba760
-            media, NoSeriesCanvases.Instance, new ComicFileReader(new ComicReader(cache, Substitute.For<IPdfPages>()), covers), cache, _notifier, NullLogger<ComicScanManager>.Instance);
-=======
             media, NoSeriesCanvases.Instance, new ComicFileReader(new ComicReader(cache, Substitute.For<IPdfPages>(), Substitute.For<IAvifDecoder>()), covers), cache, _notifier, NullLogger<ComicScanManager>.Instance);
->>>>>>> origin/books-metadata
         return only == null
             ? await manager.ScanLibraryAsync(_libraryId, false, Substitute.For<ITaskProgressReporter>(), Token)
             : await manager.ScanFolderOfAsync(_libraryId, only, Token);

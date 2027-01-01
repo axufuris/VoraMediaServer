@@ -51,10 +51,7 @@ public sealed class ReadingManager(IBookRepository books, IReadingStateRepositor
             var ended = ListeningRules.IsAtTheEnd(book, position);
             var wasFinished = state?.IsFinished ?? false;
             var joinsContinueListening = state is null or { IsHiddenFromContinue: true } || wasFinished;
-<<<<<<< 9c7ba760
-=======
             starts = state?.StartedAt == null;
->>>>>>> origin/books-metadata
             state ??= log.NewState(profileId, bookId);
 
             state.PositionSeconds = position;
@@ -92,10 +89,7 @@ public sealed class ReadingManager(IBookRepository books, IReadingStateRepositor
             if (update.SecondsAgo > 0 && state?.LastReadAt > now) return (state, false);
 
             var startsReading = state is null or { IsHiddenFromContinue: true } or { Locator: null } || wasFinished;
-<<<<<<< 9c7ba760
-=======
             starts = state?.StartedAt == null;
->>>>>>> origin/books-metadata
             state ??= log.NewState(profileId, bookId);
             state.Locator = update.Locator;
             state.DeviceName = ReadingLog.DeviceName(update.DeviceName) ?? state.DeviceName;

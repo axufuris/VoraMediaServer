@@ -116,9 +116,6 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
     {
         await using var db = database.NewContext();
         var books = new BookRepository(db, new Vora.Application.Books.Details.CatalogCredits([], []));
-<<<<<<< 9c7ba760
-        return await act(books, new ReadingManager(books, new ReadingStateRepository(db), _notifier));
-=======
         return await act(books, new ReadingManager(books, new ReadingStateRepository(db), Watchlist(db), _notifier));
     }
 
@@ -193,7 +190,6 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
 
         await SaveAsync(salt.Id, 0.2);
         (await WantedAsync()).Should().ContainSingle().Which.Title.Should().Be("Stone");
->>>>>>> origin/books-metadata
     }
 
     private Task<Application.Books.ViewModels.ReadingStateVM?> SaveAsync(Guid book, double progress, double? secondsAgo = null, string device = "Tablet") =>
