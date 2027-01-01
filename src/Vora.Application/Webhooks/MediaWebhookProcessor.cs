@@ -76,13 +76,13 @@ public sealed class MediaWebhookProcessor : BackgroundService, IMediaWebhookQueu
             var taskQueue = services.GetRequiredService<ITaskQueueManager>();
 
             MediaWebhookPathResolver? resolver = null;
-            if (work.LibraryType is { } type)
+            if (work.LibraryTypes.Count > 0)
             {
                 resolver = await MediaWebhookResolvers.CreateAsync(
                     libraryRepo,
                     services.GetRequiredService<ISystemSettingsRepository>(),
                     services.GetRequiredService<IMediaRepository>(),
-                    type,
+                    work.LibraryTypes,
                     work.PathMappings);
             }
 

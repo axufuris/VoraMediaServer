@@ -74,7 +74,7 @@ public class WebhookConnectionInfrastructureTests
         });
         var client = new ArrRootFolderClient(new HttpClient(handler));
 
-        var folders = await client.GetRootFoldersAsync("http://radarr.lan:7878/radarr/", "the-key", TestContext.Current.CancellationToken);
+        var folders = await client.GetRootFoldersAsync("http://radarr.lan:7878/radarr/", "api/v3/rootfolder", "the-key", TestContext.Current.CancellationToken);
 
         folders.Should().Equal("/data/movies", "/data/4k");
         handler.Requests.Single().RequestUri!.ToString().Should().Be("http://radarr.lan:7878/radarr/api/v3/rootfolder");
@@ -87,8 +87,8 @@ public class WebhookConnectionInfrastructureTests
         var refused = new ArrRootFolderClient(new HttpClient(new Handler(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized))));
         var notAList = new ArrRootFolderClient(new HttpClient(new Handler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}") })));
 
-        var first = () => refused.GetRootFoldersAsync("http://x", "k", TestContext.Current.CancellationToken);
-        var second = () => notAList.GetRootFoldersAsync("http://x", "k", TestContext.Current.CancellationToken);
+        var first = () => refused.GetRootFoldersAsync("http://x", "api/v3/rootfolder", "k", TestContext.Current.CancellationToken);
+        var second = () => notAList.GetRootFoldersAsync("http://x", "api/v3/rootfolder", "k", TestContext.Current.CancellationToken);
 
         await first.Should().ThrowAsync<HttpRequestException>();
         await second.Should().ThrowAsync<InvalidOperationException>();
