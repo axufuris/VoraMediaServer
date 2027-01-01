@@ -33,6 +33,9 @@ public class SetupGuideSettingsTests
         guide.InternetRadio.Should().BeFalse();
         guide.Podcasts.Should().BeFalse();
         guide.HomeVideos.Should().BeFalse();
+        guide.Ebooks.Should().BeFalse();
+        guide.Audiobooks.Should().BeFalse();
+        guide.Comics.Should().BeFalse();
     }
 
     [Fact]
@@ -45,15 +48,20 @@ public class SetupGuideSettingsTests
             MoviesAndShows = true,
             LiveTv = true,
             Podcasts = true,
-            HomeVideos = true
+            HomeVideos = true,
+            Ebooks = true,
+            Comics = true
         });
 
         _settings.SetupGuideStatus.Should().Be(SetupGuideStatus.InProgress);
         _settings.SetupGuideStep.Should().Be("artwork");
-        _settings.SetupGuideContent.Should().Be(SetupGuideContent.MoviesAndShows | SetupGuideContent.LiveTv | SetupGuideContent.Podcasts | SetupGuideContent.HomeVideos);
+        _settings.SetupGuideContent.Should().Be(SetupGuideContent.MoviesAndShows | SetupGuideContent.LiveTv | SetupGuideContent.Podcasts | SetupGuideContent.HomeVideos | SetupGuideContent.Ebooks | SetupGuideContent.Comics);
         saved.Music.Should().BeFalse();
         saved.LiveTv.Should().BeTrue();
         saved.HomeVideos.Should().BeTrue();
+        saved.Ebooks.Should().BeTrue();
+        saved.Audiobooks.Should().BeFalse();
+        saved.Comics.Should().BeTrue();
         await _repo.Received(1).SaveChangesAsync();
     }
 

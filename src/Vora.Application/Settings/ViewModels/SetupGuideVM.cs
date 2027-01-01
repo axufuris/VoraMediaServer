@@ -14,6 +14,9 @@ public class SetupGuideVM
     public bool InternetRadio { get; set; }
     public bool Podcasts { get; set; }
     public bool HomeVideos { get; set; }
+    public bool Ebooks { get; set; }
+    public bool Audiobooks { get; set; }
+    public bool Comics { get; set; }
 
     public static SetupGuideVM From(SetupGuideStatus status, string? step, SetupGuideContent content) => new()
     {
@@ -24,7 +27,10 @@ public class SetupGuideVM
         LiveTv = content.HasFlag(SetupGuideContent.LiveTv),
         InternetRadio = content.HasFlag(SetupGuideContent.InternetRadio),
         Podcasts = content.HasFlag(SetupGuideContent.Podcasts),
-        HomeVideos = content.HasFlag(SetupGuideContent.HomeVideos)
+        HomeVideos = content.HasFlag(SetupGuideContent.HomeVideos),
+        Ebooks = content.HasFlag(SetupGuideContent.Ebooks),
+        Audiobooks = content.HasFlag(SetupGuideContent.Audiobooks),
+        Comics = content.HasFlag(SetupGuideContent.Comics)
     };
 
     public SetupGuideContent ToContent() =>
@@ -33,5 +39,8 @@ public class SetupGuideVM
         | (LiveTv ? SetupGuideContent.LiveTv : SetupGuideContent.None)
         | (InternetRadio ? SetupGuideContent.InternetRadio : SetupGuideContent.None)
         | (Podcasts ? SetupGuideContent.Podcasts : SetupGuideContent.None)
-        | (HomeVideos ? SetupGuideContent.HomeVideos : SetupGuideContent.None);
+        | (HomeVideos ? SetupGuideContent.HomeVideos : SetupGuideContent.None)
+        | (Ebooks ? SetupGuideContent.Ebooks : SetupGuideContent.None)
+        | (Audiobooks ? SetupGuideContent.Audiobooks : SetupGuideContent.None)
+        | (Comics ? SetupGuideContent.Comics : SetupGuideContent.None);
 }
