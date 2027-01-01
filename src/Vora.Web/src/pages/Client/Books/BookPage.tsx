@@ -11,7 +11,7 @@ import { onSavedPlace } from '../../../components/Books/savedPlace';
 import { useBookmarks } from '../../../components/Books/useBookmarks';
 import { useWantedBook } from '../../../components/Books/useWantedBook';
 import { wantedLabel } from '../../../components/Books/wantedBook';
-import { BookmarkIcon } from '../../../components/Client/Primitives/ActionIcons';
+import { BookmarkIcon, HeartIcon } from '../../../components/Client/Primitives/ActionIcons';
 import Button from '../../../components/Client/Primitives/Button';
 import DetailHero, { HeroChip, HeroCredits, HeroIconButton, HeroMoreButton, HeroProgress } from '../../../components/Client/Primitives/DetailHero';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
@@ -20,6 +20,7 @@ import MediaRow, { MediaRowItem } from '../../../components/Client/Primitives/Me
 import { menuAction, menuSeparator } from '../../../components/Client/Primitives/menuEntries';
 import SectionHeader from '../../../components/Client/Primitives/SectionHeader';
 import { useDialog } from '../../../dialogs';
+import { useFavorites } from '../../../hooks/useFavorites';
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
 import { errorDetail, isMissingOrForbidden } from '../../../utils/apiError';
 import { chapterAt, coverShape, formatLength, hasStarted, isEbook, startLabel, timeLeftLabel } from '../../../utils/bookProgress';
@@ -77,6 +78,8 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
     const actions = useBookActions(serverId, onChanged);
     const { isWanted, toggle: toggleWanted } = useWantedBook(book, serverId);
     const bookmarks = useBookmarks(book.id, serverId);
+    const { favorites, isFavorite, toggle } = useFavorites(serverId);
+    const favorite = isFavorite('titles', book.id);
     const [matching, setMatching] = useState(false);
     const dialog = useDialog();
     const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
@@ -178,6 +181,11 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                         <HeroIconButton label={wantedLabel(book.format, isWanted)} active={isWanted} onClick={() => { void toggleWanted(); }}>
                             <BookmarkIcon size={20} filled={isWanted} />
                         </HeroIconButton>
+                        {favorites && (
+                            <HeroIconButton label={favorite ? 'Remove from favorites' : 'Add to favorites'} active={favorite} onClick={() => { void toggle('titles', book.id); }}>
+                                <HeartIcon size={20} filled={favorite} />
+                            </HeroIconButton>
+                        )}
                         <HeroMoreButton title={book.title} entries={[...actions.menuFor(book, { onBookPage: true }), ...adminEntries]} />
                     </>
                 }

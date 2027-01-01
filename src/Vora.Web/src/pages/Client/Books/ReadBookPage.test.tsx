@@ -105,7 +105,7 @@ describe('ReadBookPage', () => {
         act(() => setHidden(true));
         await act(async () => setHidden(false));
 
-        expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'You were at 70% on Living room.' }));
+        await waitFor(() => expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ message: 'You were at 70% on Living room.' })));
         expect(await screen.findByText(/Reading from .*c7/)).toBeInTheDocument();
         expect(mocks.savePlace).not.toHaveBeenCalled();
     });
