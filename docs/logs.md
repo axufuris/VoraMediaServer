@@ -13,11 +13,25 @@ All in `Vora.Application/Logging/`:
 
 The framework filter for `VoraLoggerProvider` is forced to `Trace` so the override layer does the real gating — otherwise the global `Logging:LogLevel` would block Debug/Trace before our provider sees them.
 
+## What a line is about
+
+A line about a book or comic carries a `LogSubject` (`Vora.Application/Logging/LogSubject.cs`): library, library id, item, item id and job. Open one around the work, and every line written inside carries it, also lines from the classes it calls:
+
+```csharp
+using var subject = _logger.BeginScope(new LogSubject { Item = book.Title, ItemId = book.Id, Job = ReadingJobs.Reading });
+```
+
+Inner scopes add to outer ones; an inner scope that names another item or library replaces that pair whole, so a name never stands beside another item's id. `VoraLoggerProvider` keeps only scopes of this type, so the web server's own scopes stay out. The file and the `.txt` export write it after the message as `{library: …, item: …, item id: …, job: …}`. It is set by the scans of books and comics, genres and details, read-along, opening and narrating an e-book, comic pages, panels and text, audiobook segments and KOReader sync. A new job on books or comics opens one too. Never put text of a book, a note, a highlight or a comic's balloons in a line; file paths are fine.
+
+## Problems the readers report
+
+`POST /api/reading/errors` (any signed-in profile) writes one **warning** under `Vora.Clients.Reading` with the app, its version, the device, the title and the place: `ReaderErrorManager` (`Vora.Application/Books/Activity/`). The body is `kind` (`chapter`, `page`, `narration`, `audio`, `reader`, `open`), `message`, `itemId`, `position` and `version`; device and app come from the usual device headers. A locator sent as `position` is cut down to its file and percentage, because it quotes the book. A title the profile may not open is not named. At most 6 a minute from a device and 30 from a profile are written (`ReaderErrorLimiter`), the rest get a 429 the app ignores. The answer is 204 with no body. An app sends it when a reader shows the person an error, never for one it got over by itself, and never waits for the answer.
+
 ## Query + control
 
 `Vora.Application/Logging/LogManager.cs` exposes:
 
-- `Query(LogQueryRequest)` — filter by level set, category prefix (case-insensitive), free-text (over message + exception), since/until, `beforeId` paging.
+- `Query(LogQueryRequest)` — filter by level set, category prefix (case-insensitive), free-text (over message, exception and what the line is about), item id, library id, since/until, `beforeId` paging.
 - `Export(request, "txt" | "json")` — full filtered set as a download stream, named `vora-logs-<UTC yyyyMMdd-HHmmss>.txt|json` (invariant culture).
 - `GetLevelState()` / `SetLevel(category, level)` / `ClearOverride(category)` — manage runtime overrides.
 - `GetKnownCategories()` — the distinct categories currently in the buffer (for the UI's autocomplete).
@@ -30,7 +44,7 @@ Endpoints (`Vora.Api/Endpoints/LogEndpoints.cs`) live under `/api/admin/logs` an
 
 ## Admin Logs page
 
-`Vora.Web/src/pages/Admin/LogsPage.tsx`. Sticky `PageHeader` with action buttons (Pause/Follow, Export `.txt` / `.json`, Log Levels drawer). Sticky filter bar: level chips (multi-select), category input, search input, time range presets (5m / 1h / 24h / Custom). Each row is a single line; rows with exceptions are expandable and reveal the formatted stack trace.
+`Vora.Web/src/pages/Admin/LogsPage.tsx`. Sticky `PageHeader` with action buttons (Pause/Follow, Export `.txt` / `.json`, Log Levels drawer). Sticky filter bar: level chips (multi-select), category input, search input, time range presets (5m / 1h / 24h / Custom). A row about a book or comic shows its title; expanded, it offers chips that narrow the page to that item or library. **View log** on a book's, issue's or series' admin menu, on a failed read-along and on a file that couldn't be read opens the page that way (`components/Admin/logLinks.ts`, `?itemId=&item=` or `?search=`) over all time. Each row is a single line; rows with exceptions are expandable and reveal the formatted stack trace.
 
 Follow mode auto-scrolls when new entries arrive. If the admin scrolls up or hits Pause, a floating "N new entries below ↓" pill appears.
 

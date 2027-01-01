@@ -19,7 +19,7 @@ import { useComicReaderSettings, type ComicView } from './comicReaderSettings';
 import { guidedSteps, stepAt, type ComicPanel, type GuidedStep } from './guidedView';
 import { steppedZoom } from './pageFit';
 import { hasDeviceVoice } from '../Voices/deviceVoice';
-import { useSpeaker } from '../Voices/useSpeaker';
+import { useSpeaker, voiceNameFor } from '../Voices/useSpeaker';
 import type { VoraVoices } from '../Voices/useVoraVoices';
 import { languageOf, type ComicTextRegion } from './spokenText';
 import { usePageFinds, type FindOnPage } from './usePageFinds';
@@ -37,6 +37,7 @@ interface ComicReaderProps {
     onProgress: (page: number, progress: number) => void;
     onClose: () => void;
     onPageFailed?: (page: number) => void;
+    onAloudChange?: (voice: string | null) => void;
     next?: NextComic;
     findPanels?: FindOnPage<ComicPanel>;
     findText?: FindOnPage<ComicTextRegion>;
@@ -53,7 +54,7 @@ const QUIET_PAGE_MS = 2500;
 const QUIET_PANEL_MS = 1200;
 const NO_PAGES: string[] = [];
 
-export default function ComicReader({ title, pages, startPage = 0, rightToLeft: startsRightToLeft = false, onProgress, onClose, onPageFailed, next, findPanels, findText, voraVoices, startsGuided = false, onGuidedChange, ownView, onOwnView }: ComicReaderProps) {
+export default function ComicReader({ title, pages, startPage = 0, rightToLeft: startsRightToLeft = false, onProgress, onClose, onPageFailed, onAloudChange, next, findPanels, findText, voraVoices, startsGuided = false, onGuidedChange, ownView, onOwnView }: ComicReaderProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<HTMLDivElement>(null);
     const view = useViewSize(viewRef);
@@ -143,6 +144,10 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
         setAloudOn(on);
         if (on) bars.hide();
     };
+
+    const aloudVoice = aloud ? voiceNameFor({ voice: settings.dialogueVoice, isNarrator: false }, voraVoices) : null;
+    const reportAloud = useLatestCallback((name: string | null) => onAloudChange?.(name));
+    useEffect(() => reportAloud(aloudVoice), [aloudVoice, reportAloud]);
 
     const reportProgress = useLatestCallback(onProgress);
     const shownPage = pages[pagesRead === pages.length ? pages.length - 1 : spread[spread.length - 1]]?.index;

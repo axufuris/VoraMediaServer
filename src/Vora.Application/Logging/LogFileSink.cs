@@ -80,6 +80,7 @@ public sealed class LogFileSink : IHostedService, IDisposable
                   .Append(' ').Append('[').Append(entry.Level.ToString().ToUpperInvariant()).Append(']')
                   .Append(' ').Append(entry.Category)
                   .Append(": ").Append(entry.Message);
+                if (entry.Scope is { } scope) sb.Append(" {").Append(scope).Append('}');
 
                 if (!string.IsNullOrEmpty(entry.Exception))
                 {

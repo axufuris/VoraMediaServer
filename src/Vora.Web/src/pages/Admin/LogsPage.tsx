@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import {
     logsService,
     ALL_LOG_LEVELS,
     type LogEntryVM,
     type LogLevel,
     type LogLevelStateVM,
-    type LogQueryParams
+    type LogQueryParams,
+    type LogScope
 } from '../../api/System/logsService';
 import { useSignalREvent } from '../../hooks/useSignalREvent';
 import { useDialog } from '../../dialogs';
@@ -16,6 +17,14 @@ import Button from '../../components/Client/Primitives/Button';
 import Chip from '../../components/Client/Primitives/Chip';
 import CloseButton from '../../components/Client/Primitives/CloseButton';
 import { SelectField, TextField } from '../../components/Client/Primitives/Field';
+
+interface ScopeFilter {
+    itemId?: string;
+    libraryId?: string;
+    name: string;
+}
+
+const scopeText = (scope: LogScope): string => [scope.library, scope.item, scope.job].filter(Boolean).join(' ');
 
 type TimePreset = '5m' | '1h' | '24h' | 'all';
 
@@ -72,8 +81,13 @@ export default function LogsPage() {
 
     const [activeLevels, setActiveLevels] = useState<LogLevel[]>(['Information', 'Warning', 'Error', 'Critical']);
     const [categoryFilter, setCategoryFilter] = useState('');
-    const [searchTerm, setSearchTerm] = useState('');
-    const [timePreset, setTimePreset] = useState<TimePreset>('1h');
+    const [params] = useSearchParams();
+    const [searchTerm, setSearchTerm] = useState(() => params.get('search') ?? '');
+    const [scopeFilter, setScopeFilter] = useState<ScopeFilter | null>(() => {
+        const itemId = params.get('itemId');
+        return itemId ? { itemId, name: params.get('item') ?? itemId } : null;
+    });
+    const [timePreset, setTimePreset] = useState<TimePreset>(() => params.has('itemId') || params.has('search') ? 'all' : '1h');
     const [customSince, setCustomSince] = useState('');
     const [customUntil, setCustomUntil] = useState('');
     const [useCustomRange, setUseCustomRange] = useState(false);
@@ -97,20 +111,25 @@ export default function LogsPage() {
             levels: activeLevels.length === ALL_LOG_LEVELS.length ? undefined : activeLevels,
             category: categoryFilter.trim() || undefined,
             search: searchTerm.trim() || undefined,
+            itemId: scopeFilter?.itemId,
+            libraryId: scopeFilter?.libraryId,
             sinceUtc,
             untilUtc,
             limit: PAGE_SIZE
         };
-    }, [activeLevels, categoryFilter, searchTerm, timePreset, useCustomRange, customSince, customUntil]);
+    }, [activeLevels, categoryFilter, searchTerm, scopeFilter, timePreset, useCustomRange, customSince, customUntil]);
 
     const matchesFilters = useCallback((entry: LogEntryVM): boolean => {
         if (queryParams.levels && !queryParams.levels.includes(entry.level)) return false;
         if (queryParams.category && !entry.category.toLowerCase().startsWith(queryParams.category.toLowerCase())) return false;
+        if (queryParams.itemId && entry.scope?.itemId !== queryParams.itemId) return false;
+        if (queryParams.libraryId && entry.scope?.libraryId !== queryParams.libraryId) return false;
         if (queryParams.search) {
             const needle = queryParams.search.toLowerCase();
             const inMessage = entry.message.toLowerCase().includes(needle);
             const inException = entry.exception ? entry.exception.toLowerCase().includes(needle) : false;
-            if (!inMessage && !inException) return false;
+            const inScope = entry.scope ? scopeText(entry.scope).toLowerCase().includes(needle) : false;
+            if (!inMessage && !inException && !inScope) return false;
         }
         if (queryParams.sinceUtc && entry.timestampUtc < queryParams.sinceUtc) return false;
         if (queryParams.untilUtc && entry.timestampUtc > queryParams.untilUtc) return false;
@@ -264,6 +283,8 @@ export default function LogsPage() {
                 onToggleLevel={toggleLevel}
                 categoryFilter={categoryFilter}
                 onCategoryChange={setCategoryFilter}
+                scopeFilter={scopeFilter}
+                onClearScope={() => setScopeFilter(null)}
                 searchTerm={searchTerm}
                 onSearchChange={setSearchTerm}
                 timePreset={timePreset}
@@ -303,7 +324,7 @@ export default function LogsPage() {
                     >
                         {entries.length === 0 && !loading && (
                             <div className="p-10 text-center text-[var(--vora-text-muted)] text-sm font-sans">
-                                No matching log entries.
+                                {scopeFilter ? `Nothing about ${scopeFilter.name} in the lines kept here. Older lines are in the log files.` : 'No matching log entries.'}
                             </div>
                         )}
                         {entries.map(entry => (
@@ -311,6 +332,7 @@ export default function LogsPage() {
                                 key={entry.id}
                                 entry={entry}
                                 isExpanded={!!expanded[entry.id]}
+                                onPickScope={setScopeFilter}
                                 onToggleExpand={() =>
                                     setExpanded(prev => ({ ...prev, [entry.id]: !prev[entry.id] }))
                                 }
@@ -345,6 +367,8 @@ interface FilterBarProps {
     onToggleLevel: (level: LogLevel) => void;
     categoryFilter: string;
     onCategoryChange: (value: string) => void;
+    scopeFilter: ScopeFilter | null;
+    onClearScope: () => void;
     searchTerm: string;
     onSearchChange: (value: string) => void;
     timePreset: TimePreset;
@@ -412,6 +436,16 @@ function FilterBar(props: FilterBarProps) {
                     </Button>
                 </div>
 
+                {props.scopeFilter && (
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide mr-1">About</span>
+                        <Chip type="button" size="sm" selected onClick={props.onClearScope} aria-label={`Stop showing only ${props.scopeFilter.name}`}>
+                            <span className="max-w-[60vw] truncate">{props.scopeFilter.name}</span>
+                            <span aria-hidden="true">✕</span>
+                        </Chip>
+                    </div>
+                )}
+
                 <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide mr-1">Time</span>
                     {(['5m', '1h', '24h', 'all'] as TimePreset[]).map(preset => {
@@ -457,8 +491,9 @@ function FilterBar(props: FilterBarProps) {
     );
 }
 
-function LogRow({ entry, isExpanded, onToggleExpand }: { entry: LogEntryVM; isExpanded: boolean; onToggleExpand: () => void }) {
+function LogRow({ entry, isExpanded, onToggleExpand, onPickScope }: { entry: LogEntryVM; isExpanded: boolean; onToggleExpand: () => void; onPickScope: (scope: ScopeFilter) => void }) {
     const tone = levelTone(entry.level);
+    const { scope } = entry;
     // Every entry is expandable — click to see the full timestamp, category and
     // message (and the stack trace when there is one), not just exception rows.
     return (
@@ -477,6 +512,11 @@ function LogRow({ entry, isExpanded, onToggleExpand }: { entry: LogEntryVM; isEx
                 <span className="shrink-0 text-[var(--vora-text-secondary)] max-w-[280px] truncate" title={entry.category}>
                     {entry.category}
                 </span>
+                {scope?.item && !isExpanded && (
+                    <span className="shrink-0 max-w-[200px] truncate text-[var(--vora-text-secondary)] max-md:hidden" title={scopeText(scope)}>
+                        {scope.item}
+                    </span>
+                )}
                 <span className={`flex-1 min-w-0 text-[var(--vora-text-primary)] break-words ${isExpanded ? 'whitespace-pre-wrap' : 'truncate'}`}>
                     {entry.message}
                 </span>
@@ -490,6 +530,14 @@ function LogRow({ entry, isExpanded, onToggleExpand }: { entry: LogEntryVM; isEx
                         <span className="tabular-nums">{new Date(entry.timestampUtc).toISOString()}</span>
                         {' · '}<span>{entry.category}</span>
                     </div>
+                    {scope && (
+                        <div className="flex flex-wrap items-center gap-2 font-sans">
+                            {scope.itemId && <ScopeChip label="Item" name={scope.item ?? scope.itemId} onPick={name => onPickScope({ itemId: scope.itemId ?? undefined, name })} />}
+                            {!scope.itemId && scope.item && <span className="text-[var(--vora-text-secondary)]">Item: {scope.item}</span>}
+                            {scope.libraryId && <ScopeChip label="Library" name={scope.library ?? scope.libraryId} onPick={name => onPickScope({ libraryId: scope.libraryId ?? undefined, name })} />}
+                            {scope.job && <span className="text-[var(--vora-text-secondary)]">Job: {scope.job}</span>}
+                        </div>
+                    )}
                     <pre className="text-[var(--vora-text-primary)] whitespace-pre-wrap break-words">{entry.message}</pre>
                     {entry.exception && (
                         <pre className="text-[var(--vora-danger-text)] bg-[var(--vora-danger-soft)]/30 whitespace-pre-wrap break-words p-2 rounded">
@@ -499,6 +547,14 @@ function LogRow({ entry, isExpanded, onToggleExpand }: { entry: LogEntryVM; isEx
                 </div>
             )}
         </div>
+    );
+}
+
+function ScopeChip({ label, name, onPick }: { label: string; name: string; onPick: (name: string) => void }) {
+    return (
+        <Chip type="button" size="sm" onClick={() => onPick(name)} title={`Show only lines about ${name}`}>
+            {label}: <span className="max-w-[50vw] truncate">{name}</span>
+        </Chip>
     );
 }
 

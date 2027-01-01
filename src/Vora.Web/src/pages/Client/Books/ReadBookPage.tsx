@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { dictionaryService } from '../../../api/Books/dictionaryService';
 import { bookService, type BookDetails, type ReadingState } from '../../../api/Books/bookService';
+import { readingActivityService } from '../../../api/Books/readingActivityService';
 import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import BookReader, { type NextBook } from '../../../components/Reader/BookReader';
@@ -111,7 +112,10 @@ function OpenReader({ open, serverId, onClose, onFailed, next }: OpenReaderProps
     const [baseUrl, setBaseUrl] = useState(open.baseUrl);
     const [start, setStart] = useState({ locator: open.startLocator, opening: 0 });
     const [ownNarration, setOwnNarration] = useState<string | null>(null);
-    const ownSound = useOwnNarration(ownNarration, () => void dialog.alert("This book's recording can't be played."));
+    const ownSound = useOwnNarration(ownNarration, () => {
+        readingActivityService.report({ kind: 'narration', message: "The book's own recording could not be played.", itemId: book.id }, serverId);
+        void dialog.alert("This book's recording can't be played.");
+    });
     const readAlong = useReadAlong(open.narration, serverId) ?? ownSound;
     const { currentMedia, isMinimized } = usePlayer();
     const readingAlong = useReadingAlong();
@@ -160,6 +164,7 @@ function OpenReader({ open, serverId, onClose, onFailed, next }: OpenReaderProps
             notes={notes}
             readAlong={readAlong}
             onNarration={setOwnNarration}
+            onProblem={(kind, message, position) => readingActivityService.report({ kind, message, itemId: book.id, position }, serverId)}
             startReadingAlong={open.startReadingAlong}
             abovePlayer={currentMedia !== null && isMinimized && currentMedia.id !== readingAlong}
             onLookUp={dictionary ? lookUp : undefined}

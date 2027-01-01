@@ -4,6 +4,7 @@ using Vora.Application.Books.Files;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Books.ViewModels;
 using Vora.Application.Libraries;
+using Vora.Application.Logging;
 using Vora.Application.Media;
 using Vora.Application.Net;
 using Vora.Domain.Enums;
@@ -46,6 +47,7 @@ public sealed class BookDetailsManager(
 
     public async Task LookUpLibraryAsync(Guid libraryId, DateTime? refreshedBefore, ITaskProgressReporter progress, CancellationToken cancellationToken = default)
     {
+        using var inLibrary = logger.BeginScope(new LogSubject { LibraryId = libraryId, Job = ReadingJobs.Details });
         var asked = (await GetProvidersAsync(libraryId, cancellationToken)).ToList();
         if (asked.Count == 0) return;
 
@@ -59,6 +61,7 @@ public sealed class BookDetailsManager(
             if (asked.Count == 0) break;
             progress.Report($"Looking up details ({++done}/{due.Count})");
             if (await books.GetAsync(id, cancellationToken) is not { } book) continue;
+            using var inBook = logger.BeginScope(About(book));
 
             var answer = await AskAsync(book, asked, link => IsDue(link, askAgainBefore, refreshedBefore), (provider, until) =>
             {
@@ -76,6 +79,7 @@ public sealed class BookDetailsManager(
     public async Task<CatalogLookupOutcome> LookUpBookAsync(Guid bookId, CancellationToken cancellationToken = default)
     {
         if (await books.GetAsync(bookId, cancellationToken) is not { } book) return CatalogLookupOutcome.NotInLibrary;
+        using var inBook = logger.BeginScope(About(book));
 
         var asked = await GetProvidersAsync(book.LibraryId, cancellationToken);
         var answer = await AskAsync(book, asked, _ => true, (_, _) => { }, cancellationToken);
@@ -90,6 +94,7 @@ public sealed class BookDetailsManager(
     public async Task<BookMatchesVM?> SearchAsync(Guid bookId, string? title, string? author, CancellationToken cancellationToken = default)
     {
         if (await books.GetAsync(bookId, cancellationToken) is not { } book) return null;
+        using var inBook = logger.BeginScope(About(book));
 
         var query = new BookQuery { Format = Kind(book.Format), Title = Or(title, book.Title), Author = title == null ? Or(author, book.Author) : Or(author, null) };
         var answers = await Task.WhenAll((await GetProvidersAsync(book.LibraryId, cancellationToken)).Select(async provider =>
@@ -106,6 +111,7 @@ public sealed class BookDetailsManager(
     public async Task<CatalogLookupOutcome> ChooseAsync(Guid bookId, string providerId, string externalId, string? region, CancellationToken cancellationToken = default)
     {
         if (await books.GetAsync(bookId, cancellationToken) is not { } book) return CatalogLookupOutcome.NotInLibrary;
+        using var inBook = logger.BeginScope(About(book));
         if ((await GetProvidersAsync(book.LibraryId, cancellationToken)).FirstOrDefault(p => p.Id == providerId) is not { } provider) return CatalogLookupOutcome.NoMatch;
 
         var answer = await provider.FindBookAsync(new BookQuery { Format = Kind(book.Format), ProviderId = externalId, Region = region }, cancellationToken);
@@ -116,6 +122,8 @@ public sealed class BookDetailsManager(
         await notifier.NotifyLibraryUpdatedAsync(book.LibraryId);
         return CatalogLookupOutcome.Done;
     }
+
+    private static LogSubject About(BookToLookUp book) => new() { LibraryId = book.LibraryId, Item = book.Title, ItemId = book.Id, Job = ReadingJobs.Details };
 
     private async Task<Answered> AskAsync(
         BookToLookUp book, IReadOnlyCollection<IBookMetadataProvider> asked, Func<KnownCatalogLink?, bool> isDue, Action<IBookMetadataProvider, DateTime> onUnavailable, CancellationToken cancellationToken)

@@ -18,4 +18,4 @@ public sealed record LogEntry(
     int EventId,
     string Message,
     string? Exception,
-    string? Scope);
+    LogSubject? Scope);

@@ -11,13 +11,18 @@ export interface Speaker {
     stop: () => void;
 }
 
-function voraVoiceFor({ voice, language, isNarrator }: Utterance, vora?: VoraVoices): string | null {
+function voraVoiceFor({ voice, language, isNarrator }: Omit<Utterance, 'text' | 'speed'>, vora?: VoraVoices): string | null {
     if (!vora || language) return null;
     const known = (id: string) => vora.list.voices.some(each => each.id === id);
     if (voice.startsWith(VORA_VOICE)) return known(voice.slice(VORA_VOICE.length)) ? voice.slice(VORA_VOICE.length) : vora.list.defaultVoice;
     if (voice !== '') return null;
     const inUse = isNarrator ? vora.list.inUse?.comicNarrator : vora.list.inUse?.comic;
     return inUse && known(inUse) ? inUse : vora.list.defaultVoice;
+}
+
+export function voiceNameFor(utterance: Omit<Utterance, 'text' | 'speed'>, vora?: VoraVoices): string {
+    const voice = voraVoiceFor(utterance, vora);
+    return vora?.list.voices.find(each => each.id === voice)?.name ?? "the device's voice";
 }
 
 export function useSpeaker(vora?: VoraVoices): Speaker {

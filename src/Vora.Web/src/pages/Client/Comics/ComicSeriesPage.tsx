@@ -8,6 +8,7 @@ import { BookmarkIcon } from '../../../components/Client/Primitives/ActionIcons'
 import Button from '../../../components/Client/Primitives/Button';
 import DetailHero, { HeroChip, HeroIconButton, HeroMoreButton, HeroProgress } from '../../../components/Client/Primitives/DetailHero';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
+import { logPath } from '../../../components/Admin/logLinks';
 import { menuAction, menuSeparator } from '../../../components/Client/Primitives/menuEntries';
 import PillNav from '../../../components/Client/Primitives/PillNav';
 import SectionHeader from '../../../components/Client/Primitives/SectionHeader';
@@ -90,6 +91,7 @@ function LoadedSeries({ series, collected, serverId, version, onChanged }: OpenS
         menuSeparator('admin'),
         ...(run ? [menuAction('fix-match', runs.length > 1 ? `Fix match for ${run.title}` : 'Fix match', () => setMatching(true))] : []),
         menuAction('refresh-details', 'Refresh details', () => { void refreshDetails(); }),
+        menuAction('view-log', 'View log', () => { void navigate(logPath({ itemId: series.id, item: series.title }, serverId)); }),
     ] : [];
 
     return (

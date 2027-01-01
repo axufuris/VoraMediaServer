@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { bookService, type UnreadableFile } from '../../api/Books/bookService';
 import Button from '../Client/Primitives/Button';
+import { logPath } from '../Admin/logLinks';
 import { Modal, ModalBody, ModalHeader } from '../Common/Modal';
 
 interface UnreadableFilesProps {
@@ -37,7 +39,7 @@ export default function UnreadableFiles({ libraryId, serverId, version }: Unread
                     {files.map(file => (
                         <li key={file.id} className="text-sm">
                             <span className="block break-all text-[var(--vora-text-primary)]">{file.filePath}</span>
-                            <span className="block text-[var(--vora-text-muted)]">{file.reason}</span>
+                            <span className="block text-[var(--vora-text-muted)]">{file.reason} <Link to={logPath({ search: file.filePath.split(/[\\/]/).pop() ?? file.filePath }, serverId)} className="font-semibold text-[var(--vora-text-secondary)] underline">View log</Link></span>
                         </li>
                     ))}
                 </ul>

@@ -1,3 +1,4 @@
+using Vora.Application.Books.Activity;
 using Vora.Application.Devices;
 
 namespace Vora.Api.Extensions;
@@ -17,6 +18,8 @@ public static class DeviceHeaderExtensions
         Header(request, DeviceNameHeader),
         Header(request, DeviceTypeHeader),
         Header(request, OperatingSystemHeader));
+
+    public static ReadingDevice ReadReadingDevice(this HttpRequest request) => ReadingDevice.Of(request.ReadDeviceId(), request.ReadDeviceIdentity());
 
     private static string? Header(HttpRequest request, string name) =>
         request.Headers[name].FirstOrDefault() is { Length: > 0 } value ? value : null;
