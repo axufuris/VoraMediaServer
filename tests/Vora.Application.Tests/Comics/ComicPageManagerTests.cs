@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using SixLabors.ImageSharp;
@@ -8,14 +9,17 @@ using Vora.Domain.Entities.Comics;
 using Vora.Application.Comics.Pdf;
 using Vora.Application.Comics.Text;
 using Vora.Application.Comics.ViewModels;
+using Vora.Application.Logging;
 using Vora.Application.Media;
 using Vora.Application.Streaming;
+using Vora.Application.Tests.Logging;
 using Vora.Domain.Enums;
 
 namespace Vora.Application.Tests.Comics;
 
 public sealed class ComicPageManagerTests : IDisposable
 {
+    private readonly LogTap _log = new();
     private readonly string _root = Directory.CreateTempSubdirectory("vora-pages-").FullName;
     private readonly IComicRepository _comics = Substitute.For<IComicRepository>();
     private readonly Guid _issue = Guid.NewGuid();
@@ -35,10 +39,14 @@ public sealed class ComicPageManagerTests : IDisposable
         _comics.GetFactsAsync(_issue, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(new ComicFacts(_issue, Guid.NewGuid(), 3, ComicDirection.LeftToRight));
         var edits = Substitute.For<IComicPageEditRepository>();
         edits.ListAsync(_issue, Arg.Any<CancellationToken>()).Returns(_edits);
-        _manager = new ComicPageManager(_comics, reader, new ComicPanels(reader, _finder, cache, NullLogger<ComicPanels>.Instance), _texts, edits, signer, NullLogger<ComicPageManager>.Instance);
+        _manager = new ComicPageManager(_comics, reader, new ComicPanels(reader, _finder, cache, NullLogger<ComicPanels>.Instance), _texts, edits, signer, _log.Factory.CreateLogger<ComicPageManager>());
     }
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose()
+    {
+        _log.Dispose();
+        Directory.Delete(_root, recursive: true);
+    }
 
     private static byte[] Png(int width, int height)
     {
@@ -66,6 +74,18 @@ public sealed class ComicPageManagerTests : IDisposable
         if (page == null) return default;
         using var image = await Image.LoadAsync(page.Content, Token);
         return (image.Width, image.Height);
+    }
+
+    [Fact]
+    public async Task A_comic_that_cannot_be_opened_is_named_in_the_log()
+    {
+        File.WriteAllText(Keep(), "not an archive");
+
+        (await _manager.GetPagesAsync(_issue, null, null, 0, MediaAccessFilter.Everything, false, Token)).Pages.Should().BeNull();
+
+        var line = _log.Lines.Should().ContainSingle().Subject;
+        line.Level.Should().Be(VoraLogLevel.Warning);
+        line.Scope.Should().Be(new LogSubject { Item = "a.cbz", ItemId = _issue, Job = ReadingJobs.Reading });
     }
 
     [Fact]

@@ -8,6 +8,7 @@ import { BOOK_ERROR, useAudiobookPlayback } from './useAudiobookPlayback';
 const mocks = vi.hoisted(() => ({
     getBook: vi.fn(),
     getStream: vi.fn(),
+    report: vi.fn(),
     saveProgress: vi.fn(),
     saveProgressWhileLeaving: vi.fn(),
     playIfWanted: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock('../../../api/Books/bookService', () => ({
     bookService: { getBook: mocks.getBook, getStream: mocks.getStream, saveProgress: mocks.saveProgress, saveProgressWhileLeaving: mocks.saveProgressWhileLeaving },
 }));
 vi.mock('../../../contexts/usePlaybackTransport', () => ({ usePlaybackTransportHost: () => ({ attachTimeline: mocks.attachTimeline }) }));
+vi.mock('../../../api/Books/readingActivityService', () => ({ readingActivityService: { report: mocks.report } }));
 vi.mock('./useVoiceProcessing', () => ({ useVoiceProcessing: () => undefined }));
 vi.mock('../../../contexts/useSleepTimer', () => ({ useSleepTimer: () => ({ sleepTimer: mocks.sleepTimer.current, cancelSleepTimer: mocks.cancelSleepTimer }) }));
 vi.mock('../../../contexts/usePlayer', () => {
@@ -256,9 +258,11 @@ describe('useAudiobookPlayback', () => {
         fire('error');
         await waitFor(() => expect(mocks.getStream).toHaveBeenCalledTimes(2));
         expect(view.result.current.error).toBeNull();
+        expect(mocks.report).not.toHaveBeenCalled();
         fire('error');
 
         await waitFor(() => expect(view.result.current.error).toBe(BOOK_ERROR));
+        expect(mocks.report).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'audio', itemId: 'book', position: '0 seconds' }), undefined);
         expect(mocks.hold.giveUp).toHaveBeenCalled();
     });
 });

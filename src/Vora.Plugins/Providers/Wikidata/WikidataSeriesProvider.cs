@@ -32,7 +32,7 @@ public sealed class WikidataSeriesProvider : IBookSeriesProvider, IPluginConnect
     public string Id => PluginId;
     public string Name => "Wikidata";
     public string Version => "1.0.0";
-    public string Description => "Knows which book series follows another, so Vora can offer the next series after the last book of one. Asks Wikidata by the series' name and its author. No account or key.";
+    public string Description => "Knows which book series follows another, so Vora can offer the next series after the last book of one. Asks Wikidata by the series' name and its author, and sends the contact below. No account or key.";
     public bool IsSystemPlugin => true;
     public string Type => "BookSeries";
     public string DeveloperName => "Andy Xufuris";
@@ -50,17 +50,17 @@ public sealed class WikidataSeriesProvider : IBookSeriesProvider, IPluginConnect
         _client = new CatalogClient(PluginId, Name, HttpClientName, httpClientFactory, scopeFactory, logger, gate);
     }
 
-    public IEnumerable<PluginSettingDefinitionDto> GetSettingDefinitions() => [];
+    public IEnumerable<PluginSettingDefinitionDto> GetSettingDefinitions() => [WikimediaContact.Setting(Name)];
 
     public Task<PluginConnectionTestResult> TestConnectionAsync(IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken = default) =>
-        _client.TestAsync(new CatalogRequest(SearchAddress("The Lord of the Rings"), HttpClientName), cancellationToken);
+        _client.TestWithContactAsync(new CatalogRequest(SearchAddress("The Lord of the Rings"), HttpClientName), settings, cancellationToken);
 
     public async Task<CatalogAnswer<BookSeriesFacts>> FindSeriesAsync(string name, string author, CancellationToken cancellationToken = default)
     {
         var wanted = SeriesKey(name);
         if (wanted.Length == 0 || string.IsNullOrWhiteSpace(author)) return CatalogAnswer<BookSeriesFacts>.NotFound();
 
-        var found = await _client.GetAsync(new CatalogRequest(SearchAddress(name), HttpClientName), cancellationToken);
+        var found = await AskAsync(SearchAddress(name), cancellationToken);
         if (found.Value == null) return found.Without<CatalogJson, BookSeriesFacts>();
         var ids = found.Value.Root.Items("search").Select(hit => hit.Text("id")).OfType<string>().ToList();
         if (ids.Count == 0) return CatalogAnswer<BookSeriesFacts>.NotFound();
@@ -85,10 +85,13 @@ public sealed class WikidataSeriesProvider : IBookSeriesProvider, IPluginConnect
         string? NameOf(string id) => names.GetValueOrDefault(id)?.Names.FirstOrDefault();
     }
 
+    private async Task<CatalogAnswer<CatalogJson>> AskAsync(string address, CancellationToken cancellationToken) =>
+        await _client.GetAsync(await _client.WithContactAsync(new CatalogRequest(address, HttpClientName)), cancellationToken);
+
     private async Task<(List<Item>? Items, CatalogAnswer<BookSeriesFacts> Missed)> GetItemsAsync(IReadOnlyCollection<string> ids, string props, CancellationToken cancellationToken)
     {
         var address = $"{BaseUrl}w/api.php?action=wbgetentities&format=json&languages={Language}&props={Uri.EscapeDataString(props)}&ids={Uri.EscapeDataString(string.Join('|', ids))}";
-        var answer = await _client.GetAsync(new CatalogRequest(address, HttpClientName), cancellationToken);
+        var answer = await AskAsync(address, cancellationToken);
         if (answer.Value?.Root.Child("entities") is not { ValueKind: JsonValueKind.Object } entities) return (null, answer.Without<CatalogJson, BookSeriesFacts>());
 
         var items = entities.EnumerateObject().ToDictionary(entity => entity.Name, entity => new Item(entity.Name, NamesOf(entity.Value), entity.Value));

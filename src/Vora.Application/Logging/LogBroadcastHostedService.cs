@@ -45,16 +45,7 @@ public sealed class LogBroadcastHostedService : IHostedService, IDisposable
         if (!_running) return;
         lock (_lock)
         {
-            _pending.Add(new LogEntryVM
-            {
-                Id = entry.Id,
-                TimestampUtc = entry.TimestampUtc,
-                Level = entry.Level,
-                Category = entry.Category,
-                EventId = entry.EventId,
-                Message = entry.Message,
-                Exception = entry.Exception
-            });
+            _pending.Add(LogEntryVM.From(entry));
             if (_pending.Count >= MaxBatchSize)
             {
                 _ = FlushAsync();

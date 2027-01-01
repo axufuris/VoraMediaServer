@@ -317,7 +317,7 @@ describe('Collapsing the sidebar', () => {
         for (const name of ['Home', 'Music', 'Movies', 'Shows']) {
             const link = screen.getByRole('link', { name });
             expect(link).toHaveAttribute('title', name);
-            expect(link.querySelector('.md\\:sr-only')).not.toBeNull();
+            expect(link.querySelector('.md\\:opacity-0')).not.toBeNull();
         }
         expect(screen.getByRole('button', { name: 'Edit Navigation' })).toHaveAttribute('title', 'Edit Navigation');
         expect(screen.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false');
@@ -537,4 +537,37 @@ describe('MainLayoutSidebar with downloads', () => {
         expect(screen.queryByText('Home')).toBeNull();
         expect(screen.queryByText('Edit Navigation')).toBeNull();
     });
+});
+
+describe('The name of a library', () => {
+    const library = (serverId: string, serverName: string, title = 'Movies'): NavItem => ({ id: `${serverId}-${title}`, serverId, serverName, title, path: `/server/${serverId}/library/${title}`, type: 'library', mediaType: 'Movie', isPinned: true, order: 1 });
+    const renderLibraries = (libraries: NavItem[]) => render(
+        <MemoryRouter>
+            <MainLayoutSidebar navItems={libraries} pinnedItems={libraries} isEditingNav={false} onToggleEditNav={vi.fn()} onMoveItem={vi.fn()} onTogglePin={vi.fn()} collapsed={false} onToggleCollapsed={vi.fn()} />
+        </MemoryRouter>,
+    );
+
+    it('leaves the server out', () => {
+        renderLibraries([library('a', 'Den'), library('b', 'Attic', 'Shows')]);
+        expect(screen.getByRole('link', { name: 'Movies' })).toBeInTheDocument();
+        expect(screen.queryByText(/Den|Attic/)).toBeNull();
+    });
+
+    it('has the server beside it where another server has a library of that name', () => {
+        renderLibraries([library('a', 'Den'), library('b', 'Attic', 'movies'), library('b', 'Attic', 'Shows')]);
+        expect(screen.getByRole('link', { name: 'Movies · Den' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'movies · Attic' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Shows' })).toBeInTheDocument();
+    });
+});
+
+it('keeps the top of an installed app\'s menu as tall while it peeks', () => {
+    const { panel, slot } = renderInstalled({ collapsed: true });
+    const top = panel.firstElementChild!;
+    const folded = top.className;
+
+    fireEvent.pointerEnter(slot, { pointerType: 'mouse' });
+
+    expect(panel.className).not.toContain('md:w-[4.5rem]');
+    expect(top.className).toBe(folded);
 });

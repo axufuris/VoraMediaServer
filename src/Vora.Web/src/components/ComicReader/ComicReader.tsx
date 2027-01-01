@@ -22,7 +22,7 @@ import type { ContentsEntry } from '../../reader/bookMap';
 import ReaderContentsPanel from '../Reader/ReaderContentsPanel';
 import { BookmarkIcon, ContentsIcon, NotesIcon } from '../Reader/ReaderIcons';
 import { hasDeviceVoice } from '../Voices/deviceVoice';
-import { useSpeaker } from '../Voices/useSpeaker';
+import { useSpeaker, voiceNameFor } from '../Voices/useSpeaker';
 import type { VoraVoices } from '../Voices/useVoraVoices';
 import { languageOf, type ComicTextRegion } from './spokenText';
 import { usePageFinds, type FindOnPage } from './usePageFinds';
@@ -40,6 +40,7 @@ interface ComicReaderProps {
     onProgress: (page: number, progress: number) => void;
     onClose: () => void;
     onPageFailed?: (page: number) => void;
+    onAloudChange?: (voice: string | null) => void;
     next?: NextComic;
     findPanels?: FindOnPage<ComicPanel>;
     findText?: FindOnPage<ComicTextRegion>;
@@ -66,7 +67,7 @@ const QUIET_PAGE_MS = 2500;
 const QUIET_PANEL_MS = 1200;
 const NO_PAGES: string[] = [];
 
-export default function ComicReader({ title, pages, startPage = 0, rightToLeft: startsRightToLeft = false, onProgress, onClose, onPageFailed, next, findPanels, findText, voraVoices, startsGuided = false, onGuidedChange, ownView, onOwnView, kind = 'comic', bookTools, endingContent }: ComicReaderProps) {
+export default function ComicReader({ title, pages, startPage = 0, rightToLeft: startsRightToLeft = false, onProgress, onClose, onPageFailed, onAloudChange, next, findPanels, findText, voraVoices, startsGuided = false, onGuidedChange, ownView, onOwnView, kind = 'comic', bookTools, endingContent }: ComicReaderProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<HTMLDivElement>(null);
     const view = useViewSize(viewRef);
@@ -157,6 +158,10 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
         setAloudOn(on);
         if (on) bars.hide();
     };
+
+    const aloudVoice = aloud ? voiceNameFor({ voice: settings.dialogueVoice, isNarrator: false }, voraVoices) : null;
+    const reportAloud = useLatestCallback((name: string | null) => onAloudChange?.(name));
+    useEffect(() => reportAloud(aloudVoice), [aloudVoice, reportAloud]);
 
     const pageIndex = pages[spread[0]]?.index ?? 0;
     const isBookmarked = bookTools?.isBookmarked(pageIndex) === true;
