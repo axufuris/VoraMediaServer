@@ -20,6 +20,7 @@ public class EbookEndpointTests : IClassFixture<VoraApiTestFactory>
     private readonly IEbookNarrationSound _narration = Substitute.For<IEbookNarrationSound>();
     private readonly IAnnotationManager _annotations = Substitute.For<IAnnotationManager>();
     private readonly IBookScanRepository _scans = Substitute.For<IBookScanRepository>();
+    private readonly IReadingManager _reading = Substitute.For<IReadingManager>();
     private readonly Guid _book = Guid.NewGuid();
 
     public EbookEndpointTests(VoraApiTestFactory factory)
@@ -31,7 +32,7 @@ public class EbookEndpointTests : IClassFixture<VoraApiTestFactory>
 
     private HttpClient CreateClient(bool? isAdmin = false)
     {
-        var client = _factory.SharedServer(stubs => stubs.Replace(_books).Replace(_opener).Replace(_narration).Replace(_annotations).Replace(_scans)).CreateClient();
+        var client = _factory.SharedServer(stubs => stubs.Replace(_books).Replace(_opener).Replace(_narration).Replace(_annotations).Replace(_scans).Replace(_reading)).CreateClient();
         if (isAdmin is { } admin) client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", JwtTestHelpers.IssueProfileToken(Guid.NewGuid(), Guid.NewGuid(), isAdmin: admin));
         return client;
     }
@@ -129,5 +130,21 @@ public class EbookEndpointTests : IClassFixture<VoraApiTestFactory>
         response.Content.Headers.ContentDisposition!.FileNameStar.Should().Be("Café - notes.md");
         (await response.Content.ReadAsStringAsync(Token)).Should().Be("# Café");
         (await CreateClient().GetAsync($"/api/books/{Guid.NewGuid()}/annotations/markdown", Token)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task A_series_is_marked_as_read_up_to_a_book()
+    {
+        var series = Guid.NewGuid();
+        var book = Guid.NewGuid();
+        _reading.SetSeriesFinishedAsync(default, series, true, default, book, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).ReturnsForAnyArgs(true, false);
+
+        using var done = await CreateClient().PostAsJsonAsync($"/api/books/series/{series}/finished", new { throughBookId = book }, Token);
+        using var unknown = await CreateClient().PostAsJsonAsync($"/api/books/series/{series}/finished", new { finished = false, format = "EBook" }, Token);
+
+        done.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        unknown.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await _reading.Received(1).SetSeriesFinishedAsync(Arg.Any<Guid>(), series, true, null, book, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>());
+        await _reading.Received(1).SetSeriesFinishedAsync(Arg.Any<Guid>(), series, false, BookFormat.EBook, null, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>());
     }
 }

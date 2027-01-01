@@ -1,15 +1,17 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { announceSavedPlace } from '../../../components/Books/savedPlace';
 import { DialogProvider } from '../../../dialogs';
 import BookPage from './BookPage';
 
-const mocks = vi.hoisted(() => ({ getBook: vi.fn(), getBooks: vi.fn(), getBookmarks: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getBook: vi.fn(), getBooks: vi.fn(), getBookmarks: vi.fn(), markSeries: vi.fn() }));
+const media = vi.hoisted(() => ({ setRating: vi.fn() }));
 const watchlist = vi.hoisted(() => ({ check: vi.fn(), toggle: vi.fn() }));
 const favorites = vi.hoisted(() => ({ getFavorites: vi.fn(), addFavorite: vi.fn(), removeFavorite: vi.fn() }));
 
 vi.mock('../../../api/Books/bookService', () => ({ bookService: mocks }));
+vi.mock('../../../api/Media/mediaService', () => ({ mediaService: media }));
 vi.mock('../../../api/Watchlist/watchlistService', () => ({ watchlistService: watchlist }));
 vi.mock('../../../api/Favorites/favoriteService', () => ({ favoriteService: favorites }));
 vi.mock('../../../hooks/useSignalREvent', () => ({ useSignalREvent: () => undefined }));
@@ -34,6 +36,7 @@ const renderPage = () => render(
 );
 
 beforeEach(() => {
+    vi.clearAllMocks();
     vi.stubGlobal('ResizeObserver', NoopResizeObserver);
     watchlist.check.mockResolvedValue(false);
     watchlist.toggle.mockResolvedValue(true);
@@ -132,5 +135,30 @@ describe('BookPage', () => {
 
         expect(await screen.findByRole('button', { name: 'Remove from favorites' })).toBeInTheDocument();
         expect(favorites.addFavorite).toHaveBeenCalledWith('titles', 'b1', 's1');
+    });
+
+    it('keeps your own rating on the page and lets you change it', async () => {
+        mocks.getBook.mockResolvedValue({ ...ebook, myRating: 8, serverAdminRating: 6 });
+        renderPage();
+
+        expect(await screen.findByLabelText(/Your rating/)).toBeInTheDocument();
+        expect(screen.getByLabelText(/Server admin's rating/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Change your rating' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Rate 10 of 10' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+        await waitFor(() => expect(media.setRating).toHaveBeenCalledWith('b1', 10, 's1'));
+        await waitFor(() => expect(mocks.getBook).toHaveBeenCalledTimes(2));
+    });
+
+    it('marks a book and the ones before it in its series', async () => {
+        mocks.getBooks.mockResolvedValue({ total: 0, items: [] });
+        mocks.getBook.mockResolvedValue({ ...ebook, seriesId: 's-1', seriesName: 'Harbour Lights', seriesPosition: 3 });
+        renderPage();
+
+        fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark this and earlier as read' }));
+
+        await waitFor(() => expect(mocks.markSeries).toHaveBeenCalledWith('s-1', true, { throughBookId: 'b1' }, 's1'));
     });
 });

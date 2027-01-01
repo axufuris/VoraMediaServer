@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
     getBooks: vi.fn(),
     getAllBooks: vi.fn(),
     getSeries: vi.fn(),
-    getPeople: vi.fn(),
+    getPeople: vi.fn(), markSeries: vi.fn(),
     playMedia: vi.fn(),
     getFavorites: vi.fn(),
     addFavorite: vi.fn(),
@@ -22,7 +22,7 @@ vi.mock('../../../api/Media/libraryService', () => ({
     libraryService: { getLibraryById: mocks.getLibraryById, getLibraryMedia: mocks.getLibraryMedia },
 }));
 vi.mock('../../../api/Books/bookService', () => ({
-    bookService: { getBooks: mocks.getBooks, getAllBooks: mocks.getAllBooks, getSeries: mocks.getSeries, getPeople: mocks.getPeople },
+    bookService: { getBooks: mocks.getBooks, getAllBooks: mocks.getAllBooks, getSeries: mocks.getSeries, getPeople: mocks.getPeople, markSeries: mocks.markSeries },
 }));
 vi.mock('../../../api/Favorites/favoriteService', () => ({
     favoriteService: { getFavorites: mocks.getFavorites, addFavorite: mocks.addFavorite, removeFavorite: mocks.removeFavorite },
@@ -83,6 +83,9 @@ describe('BookLibraryPage', () => {
 
         await waitFor(() => expect(lastQuery()).toMatchObject({ seriesId: 's-1', sort: 'Series' }));
         expect(await screen.findByRole('heading', { name: 'Rails' })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'More' }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark all as read' }));
+        await waitFor(() => expect(mocks.markSeries).toHaveBeenCalledWith('s-1', true, { format: 'Audiobook' }, undefined));
         fireEvent.click(screen.getByRole('button', { name: 'Show all books' }));
         await waitFor(() => expect(lastQuery()?.seriesId).toBeUndefined());
     });

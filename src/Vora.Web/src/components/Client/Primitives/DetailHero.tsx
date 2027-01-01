@@ -315,7 +315,7 @@ export default function DetailHero({
 
                         {(chips || steady) && <div data-testid="hero-facts" className={`mt-4 flex flex-wrap items-center gap-2 ${isSquare ? 'max-md:justify-center' : ''} ${steady ? 'min-h-[calc(1.5rem+2px)]' : ''}`}>{chips}</div>}
 
-                        {ratings && <div data-testid="hero-ratings" className={`mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 ${steady ? 'min-h-7' : ''}`}>{ratings}</div>}
+                        {ratings && <div data-testid="hero-ratings" className={`mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 ${isSquare ? 'max-md:justify-center' : ''} ${steady ? 'min-h-7' : 'empty:hidden'}`}>{ratings}</div>}
 
                         {credits}
 

@@ -99,6 +99,8 @@ export interface ComicUpNext {
 export interface ComicSeriesDetails extends ComicSeriesItem {
     overview?: string | null;
     ageRating?: string | null;
+    myRating?: number | null;
+    serverAdminRating?: number | null;
     direction: ComicDirection;
     runs: ComicRun[];
     people: ComicPerson[];
@@ -129,6 +131,8 @@ export interface ComicIssueDetails extends ComicIssueItem {
     overview?: string | null;
     publisher?: string | null;
     ageRating?: string | null;
+    myRating?: number | null;
+    serverAdminRating?: number | null;
     direction: ComicDirection;
     people: ComicPerson[];
     topics: ComicTopic[];
