@@ -32,8 +32,6 @@ namespace Vora.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.Sql("DELETE FROM \"UserWatchlistItems\" WHERE \"Type\" IN ('EBook', 'Audiobook');");
-
             migrationBuilder.DropIndex(
                 name: "IX_UserWatchlistItems_ProfileId_Type_ExternalId_ProviderId",
                 table: "UserWatchlistItems");
