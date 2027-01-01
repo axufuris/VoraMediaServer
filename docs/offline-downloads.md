@@ -52,7 +52,7 @@ Covers and backdrops are the title's artwork address, which can be on another si
 
 ## Allowed hours
 
-Outside a profile's allowed hours the check and the progress still answer (`OpenOutsideHours`), so an app never takes the hours for a lost permission and removes its downloads. `openTimes` in the check lists when the profile is open in the coming days, in UTC (as long as downloads open without the server, 90 days at most; `null` for a profile without hours), so an app can hold to the hours while it has no connection. Preparing is refused, and the file addresses stop a minute after the hours end like every signed address.
+Outside a profile's allowed hours the check and the progress still answer (`OpenOutsideHours`), so an app never takes the hours for a lost permission and removes its downloads. `openTimes` in the check lists when the profile is open in the coming days, in UTC (as long as downloads open without the server, 90 days at most; `null` for a profile without hours), so an app can hold to the hours while it has no connection. Preparing is refused, and the file addresses stop a minute after the hours end like every signed address. A smaller copy that was asked for in time is still made, and waits its seven days to be collected.
 
 ## Progress
 
