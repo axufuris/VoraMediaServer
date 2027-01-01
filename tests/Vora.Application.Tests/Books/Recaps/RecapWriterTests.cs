@@ -16,11 +16,13 @@ public sealed class RecapWriterTests : IDisposable
 {
     private const int Sentences = 1000;
     private const string Notes = """{"happens":"The keeper lit the lamp.","people":[{"name":"Mara","about":"Keeps the light."}]}""";
-    private const string Recap = """{"recap":["The lamp is lit."],"people":[{"name":"Mara","about":"Keeps the light."},{"name":"","about":"x"}]}""";
+    private const string Recap = """{"recap":["The lamp is lit."],"people":[{"name":"Mara","about":"Keeps the light."},{"name":"Tobin","about":"Comes later."},{"name":"","about":"x"}]}""";
+    private const string Characters = """{"characters":[{"name":"Mara","also":["the keeper","Lady Tobin"],"about":"Keeps the light."},{"name":"Tobin","about":"Drowns the light."},{"name":"Mara's brother","about":"Is Tobin."},{"name":"Voldemar","about":"Knows Mara."},{"name":"the narrator","about":"Tells it."}]}""";
 
     private readonly string _folder = Directory.CreateTempSubdirectory("vora-recap-").FullName;
     private readonly IEbookOpener _opener = Substitute.For<IEbookOpener>();
     private readonly Ai _ai = new();
+    private readonly RecapNotes _notes = new();
     private readonly Guid _book = Guid.NewGuid();
     private readonly Guid _profile = Guid.NewGuid();
     private readonly StoragePathsOptions _paths;
@@ -43,16 +45,19 @@ public sealed class RecapWriterTests : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    private static string Sentence(int number) => $"Sentence number {number:0000} is about the lamp, the harbour and the tide.";
+    private static string Sentence(int number) => $"Sentence number {number:0000} is about the lamp, the harbour and {(number < 500 ? "Mara" : "Tobin")}.";
 
     private static string At(int number) => JsonSerializer.Serialize(new { href = "content/OPS/text/one.xhtml", locations = new { progression = number / (double)Sentences }, text = new { highlight = Sentence(number) } });
 
-    private Task<FinishedRecap> Write(string? locator, IProgress<double>? progress = null)
+    private RecapWriter Writer()
     {
         var services = new ServiceCollection().AddScoped<IOpenAiClient>(_ => _ai).BuildServiceProvider();
-        return new RecapWriter(_opener, services.GetRequiredService<IServiceScopeFactory>(), new RecapNotes(), Options.Create(_paths))
-            .WriteAsync(_profile, _book, locator, progress ?? new Progress<double>(), TestContext.Current.CancellationToken);
+        return new RecapWriter(_opener, services.GetRequiredService<IServiceScopeFactory>(), _notes, Options.Create(_paths));
     }
+
+    private Task<FinishedRecap> Write(string? locator) => Writer().WriteAsync(_profile, _book, locator, new Progress<double>(), TestContext.Current.CancellationToken);
+
+    private Task<IReadOnlyList<BookCharacter>> List(string? locator) => Writer().ListCharactersAsync(_profile, _book, locator, new Progress<double>(), TestContext.Current.CancellationToken);
 
     [Theory]
     [InlineData(100)]
@@ -66,7 +71,7 @@ public sealed class RecapWriterTests : IDisposable
         foreach (var number in Enumerable.Range(0, reading)) sent.Should().Contain(Sentence(number));
         foreach (var number in Enumerable.Range(reading, Sentences - reading)) sent.Should().NotContain(Sentence(number));
         recap.Paragraphs.Should().Equal("The lamp is lit.");
-        recap.People.Should().Equal(new RecapPerson("Mara", "Keeps the light."));
+        recap.People[0].Should().Be(new RecapPerson("Mara", "Keeps the light."));
     }
 
     [Fact]
@@ -132,10 +137,60 @@ public sealed class RecapWriterTests : IDisposable
         _ai.Asked.Should().OnlyContain(prompt => prompt.Length < RecapPassages.PartLength + 12_000);
     }
 
+    [Theory]
+    [InlineData(100)]
+    [InlineData(700)]
+    public async Task The_character_list_is_made_from_the_pages_read_only(int reading)
+    {
+        var list = await List(At(reading));
+
+        var sent = string.Join('\n', _ai.Asked);
+        sent.Should().Contain(Sentence(reading - 1));
+        foreach (var number in Enumerable.Range(reading, Sentences - reading)) sent.Should().NotContain(Sentence(number));
+        list.Should().ContainSingle(one => one.Name == "Mara").Which.Should().BeEquivalentTo(new BookCharacter("Mara", ["the keeper"], "Keeps the light.", null));
+    }
+
+    [Fact]
+    public async Task Someone_who_has_not_appeared_yet_is_dropped_however_the_ai_knows_them()
+    {
+        (await List(At(300))).Select(one => one.Name).Should().Equal("Mara", "the narrator");
+        (await List(At(700))).Select(one => one.Name).Should().Equal("Mara", "Tobin", "Mara's brother", "the narrator");
+        (await Write(At(300))).People.Select(person => person.Name).Should().Equal("Mara");
+    }
+
+    [Fact]
+    public async Task The_recap_and_the_list_share_their_notes()
+    {
+        await Write(At(700));
+        _ai.Asked.Clear();
+
+        await List(At(700));
+        await Task.WhenAll(List(null), Write(null));
+
+        _ai.Asked.Count(prompt => prompt.StartsWith("Take short notes", StringComparison.Ordinal)).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task More_people_than_fit_one_request_are_joined_in_steps()
+    {
+        _ai.NotesFor = prompt => JsonSerializer.Serialize(new { happens = "", people = Enumerable.Range(0, 40).Select(number => new { name = "Mara", about = new string('x', 390) }) });
+        _ai.List = _ => JsonSerializer.Serialize(new { characters = Enumerable.Range(0, 60).Select(number => new { name = "Mara" + new string(' ', number) + ".", about = new string('y', 390) }) });
+        var folder = RecapWriter.FolderIn(_paths);
+        var print = Vora.Application.Books.ReadAlong.BookFingerprint.Of(Path.Combine(_folder, "book.epub"));
+        await Write(null);
+        var note = _notes.Find(folder, print)[0];
+        note.People.Should().HaveCount(40);
+
+        await List(null);
+
+        _ai.Asked.Should().OnlyContain(prompt => prompt.Length < 2 * RecapPassages.PartLength + 12_000);
+    }
+
     private sealed class Ai : IOpenAiClient
     {
         public ConcurrentBag<string> Asked { get; } = [];
         public Func<string, string> NotesFor { get; set; } = _ => Notes;
+        public Func<string, string> List { get; set; } = _ => Characters;
 
         public Task<bool> IsConfiguredAsync() => Task.FromResult(true);
         public Task<string?> GetEmbeddingModelAsync() => Task.FromResult<string?>(null);
@@ -145,7 +200,7 @@ public sealed class RecapWriterTests : IDisposable
         public Task<string?> CompleteJsonAsync(string pluginId, string prompt, CancellationToken cancellationToken = default, double? temperature = null, string? modelSettingKey = null, Guid? profileId = null)
         {
             Asked.Add(prompt);
-            return Task.FromResult<string?>(prompt.StartsWith("Take short notes", StringComparison.Ordinal) ? NotesFor(prompt) : Recap);
+            return Task.FromResult<string?>(prompt.StartsWith("Take short notes", StringComparison.Ordinal) ? NotesFor(prompt) : prompt.StartsWith("List the characters", StringComparison.Ordinal) ? List(prompt) : Recap);
         }
     }
 }

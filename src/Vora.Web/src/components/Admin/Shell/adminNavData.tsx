@@ -82,7 +82,7 @@ export const ADMIN_NAV: AdminNavEntry[] = [
     { label: 'Client Templates', pathTemplate: '/admin/client-templates', section: 'Appearance', icon: 'image', keywords: ['client', 'template', 'theme', 'schedule', 'thanksgiving', 'holiday', 'seasonal', 'look'] },
     { label: 'Admin Themes', pathTemplate: '/admin/appearance', section: 'Appearance', icon: 'palette', keywords: ['appearance', 'theme', 'colors', 'look', 'admin appearance'] },
     { label: 'Settings', pathTemplate: '/admin/settings', section: 'Server', icon: 'settings', keywords: ['system settings', 'core', 'update', 'version'] },
-    { label: 'AI', pathTemplate: '/admin/ai', section: 'Server', icon: 'layers', keywords: ['ai settings', 'openai', 'ollama', 'book recaps', 'who is who'] },
+    { label: 'AI', pathTemplate: '/admin/ai', section: 'Server', icon: 'layers', keywords: ['ai settings', 'openai', 'ollama', 'book recaps', 'who is who', 'characters'] },
     { label: 'Plugins', pathTemplate: '/admin/plugins', section: 'Server', icon: 'plugins', keywords: ['extensions', 'tmdb', 'tvdb', 'last.fm', 'trakt', 'opensubtitles'] },
     { label: 'Webhooks & API Keys', pathTemplate: '/admin/external-connections', section: 'Server', icon: 'key', keywords: ['external connections', 'external', 'connection', 'webhook', 'lidarr', 'chaptarr', 'notify', 'import', 'integration', 'events', 'discord', 'home assistant', 'api'] },
     { label: 'Tasks & Logs', pathTemplate: '/admin/tasks', section: 'Server', icon: 'logs', keywords: ['background tasks', 'jobs', 'queue', 'worker'] },
