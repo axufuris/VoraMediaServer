@@ -540,6 +540,8 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Books.IBookRepository, BookRepository>();
         services.AddScoped<Vora.Application.Books.IReadingStateRepository, ReadingStateRepository>();
         services.AddScoped<Vora.Application.Books.IAnnotationRepository, AnnotationRepository>();
+        services.AddScoped<Vora.Application.Books.IEditionRepository, EditionRepository>();
+        services.AddScoped<Vora.Application.Books.ReadAlong.IReadAlongRepository, ReadAlongRepository>();
         services.AddScoped<Vora.Application.Maintenance.IStorageReferenceRepository, StorageReferenceRepository>();
         services.AddScoped<Vora.Application.Maintenance.IDatabaseSizeReader, DatabaseSizeReader>();
         services.AddScoped<IMusicRepository, MusicRepository>();
@@ -642,6 +644,9 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Books.ReadAlong.ISpeechModelStore, Vora.Application.Books.ReadAlong.SpeechModelStore>();
         services.AddSingleton<Vora.Application.Books.ReadAlong.IReadAlongStore, Vora.Application.Books.ReadAlong.ReadAlongStore>();
         services.AddSingleton<Vora.Application.Books.ReadAlong.IReadAlongMaker, Vora.Application.Books.ReadAlong.ReadAlongMaker>();
+        services.AddSingleton<Vora.Application.Books.ReadAlong.IReadAlongMeter, Vora.Application.Books.ReadAlong.ReadAlongMeter>();
+        services.AddScoped<Vora.Application.Books.ReadAlong.IReadAlongManager, Vora.Application.Books.ReadAlong.ReadAlongManager>();
+        services.AddScoped<Vora.Application.Books.IEditionManager, Vora.Application.Books.EditionManager>();
         services.AddHttpClient(Vora.Application.Books.ReadAlong.SpeechModelStore.ClientName);
         services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookTagReader, Vora.Application.Books.Scanning.AudiobookTagReader>();
         services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookProbe, Vora.Infrastructure.Books.FFprobeAudiobookProbe>();

@@ -1,4 +1,6 @@
-﻿namespace Vora.Application.Tasks.ViewModels;
+﻿using System.Text.Json.Serialization;
+
+namespace Vora.Application.Tasks.ViewModels;
 
 public class QueuedTaskVM
 {
@@ -8,4 +10,7 @@ public class QueuedTaskVM
     public string Status { get; set; } = "Pending";
 
     public string? Progress { get; set; }
+
+    [JsonIgnore]
+    public bool GoesOnAfterRestart { get; set; }
 }

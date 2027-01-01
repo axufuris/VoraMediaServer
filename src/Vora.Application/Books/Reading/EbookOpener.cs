@@ -10,7 +10,7 @@ public sealed record EbookOpening(Guid? FileId, string? WhyNot);
 public interface IEbookOpener
 {
     Task<EbookOpening> FindReadableFileAsync(Guid bookId, CancellationToken cancellationToken = default);
-    Task<EbookContent?> ReadAsync(Ebook book, string pathInBook, CancellationToken cancellationToken = default);
+    Task<EbookContent?> ReadAsync(Ebook book, string pathInBook, bool withSentences = false, CancellationToken cancellationToken = default);
     Task<Ebook?> OpenAsync(Guid bookId, Guid fileId, CancellationToken cancellationToken = default);
 }
 
@@ -59,11 +59,11 @@ public sealed class EbookOpener(
         }
     }
 
-    public async Task<EbookContent?> ReadAsync(Ebook book, string pathInBook, CancellationToken cancellationToken = default)
+    public async Task<EbookContent?> ReadAsync(Ebook book, string pathInBook, bool withSentences = false, CancellationToken cancellationToken = default)
     {
         try
         {
-            return await Task.Run(() => book.Read(pathInBook, cancellationToken), cancellationToken);
+            return await Task.Run(() => withSentences ? book.ReadWithSentences(pathInBook, cancellationToken) : book.Read(pathInBook, cancellationToken), cancellationToken);
         }
         catch (Exception ex) when (ex is BookFileException or IOException or UnauthorizedAccessException)
         {

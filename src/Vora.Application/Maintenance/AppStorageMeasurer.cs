@@ -61,6 +61,8 @@ public sealed class AppStorageMeasurer : IAppStorageMeasurer
         (AppStorageKind.GuideCache, folders.EpgCache),
         (AppStorageKind.AudioFingerprints, folders.AudioFingerprints),
         (AppStorageKind.ConvertedBooks, folders.ConvertedBooks),
+        (AppStorageKind.ReadAlong, folders.ReadAlong),
+        (AppStorageKind.SpeechModels, folders.Models),
         (AppStorageKind.EncryptionKeys, folders.DataProtection),
         (AppStorageKind.Other, folders.DataFolder)
     ];

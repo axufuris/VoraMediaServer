@@ -27,6 +27,8 @@ public class PostgresSetupGuideMigrationTests(PostgresDatabase database) : IClas
         var settings = await after.Set<ServerSetting>().AsNoTracking().SingleAsync(cancellationToken);
         settings.SetupGuideStatus.Should().Be(SetupGuideStatus.Skipped);
         settings.SetupGuideContent.Should().Be(SetupGuideContent.MoviesAndShows | SetupGuideContent.Music);
+        settings.EnableReadAlong.Should().BeFalse();
+        (await after.Set<User>().AsNoTracking().SingleAsync(cancellationToken)).CanUseReadAlong.Should().BeTrue();
     }
 
     [Fact]

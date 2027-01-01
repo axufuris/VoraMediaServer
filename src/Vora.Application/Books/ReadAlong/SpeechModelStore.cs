@@ -9,6 +9,7 @@ namespace Vora.Application.Books.ReadAlong;
 public interface ISpeechModelStore
 {
     bool IsReady(SpeechModel model, string folder);
+    bool Remove(SpeechModel model, string folder);
     Task<string> GetAsync(SpeechModel model, string folder, IProgress<double>? progress = null, CancellationToken cancellationToken = default);
 }
 
@@ -31,6 +32,17 @@ public sealed class SpeechModelStore(IHttpClientFactory clients, ILogger<SpeechM
     {
         var path = Path.Combine(folder, model.FileName);
         return File.Exists(path) && new FileInfo(path).Length == model.SizeBytes;
+    }
+
+    public bool Remove(SpeechModel model, string folder)
+    {
+        var path = Path.Combine(folder, model.FileName);
+        var wasThere = File.Exists(path);
+        foreach (var file in new[] { path, path + CheckedEnding, path + UnfinishedEnding })
+        {
+            if (File.Exists(file)) File.Delete(file);
+        }
+        return wasThere;
     }
 
     public async Task<string> GetAsync(SpeechModel model, string folder, IProgress<double>? progress = null, CancellationToken cancellationToken = default)

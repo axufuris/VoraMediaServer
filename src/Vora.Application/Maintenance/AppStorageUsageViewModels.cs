@@ -20,6 +20,8 @@ public enum AppStorageKind
     GuideCache,
     AudioFingerprints,
     ConvertedBooks,
+    ReadAlong,
+    SpeechModels,
     EncryptionKeys,
     Other
 }

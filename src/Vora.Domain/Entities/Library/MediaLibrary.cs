@@ -24,6 +24,9 @@ public class MediaLibrary
     public LocalMetadataMode LocalMetadataMode { get; set; } = LocalMetadataMode.Off;
     public bool PreferLocalArtwork { get; set; }
 
+    public bool EnableReadAlong { get; set; } = true;
+    public bool SaveReadAlongBesideBooks { get; set; }
+
     public string? DefaultAgeRating { get; set; }
 
     public bool EnableRealTimeWatching { get; set; } = true;

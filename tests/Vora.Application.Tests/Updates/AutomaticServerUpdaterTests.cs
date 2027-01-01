@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
 using Vora.Application.Backups;
 using Vora.Application.Backups.ViewModels;
+using Vora.Application.Books;
 using Vora.Application.Iptv;
 using Vora.Application.Maintenance;
 using Vora.Application.Settings;
@@ -28,6 +29,7 @@ public sealed class AutomaticServerUpdaterTests : IDisposable
     private readonly IIptvRepository _iptv = Substitute.For<IIptvRepository>();
     private readonly ITaskQueueManager _tasks = Substitute.For<ITaskQueueManager>();
     private readonly ITimeshiftCoordinator _live = Substitute.For<ITimeshiftCoordinator>();
+    private readonly IReadingStateRepository _reading = Substitute.For<IReadingStateRepository>();
     private readonly ISystemSettingsRepository _settings = Substitute.For<ISystemSettingsRepository>();
     private readonly IClientNotifier _notifier = Substitute.For<IClientNotifier>();
     private readonly ServerSetting _saved = new() { AutomaticUpdatesEnabled = true, ScheduleTimeZone = Chicago };
@@ -50,7 +52,7 @@ public sealed class AutomaticServerUpdaterTests : IDisposable
             .AddSingleton(size)
             .AddSingleton(backups)
             .AddSingleton(_settings)
-            .AddSingleton<IServerActivity>(new ServerActivity(_streams, _iptv, _tasks, _live, _kit.Clock))
+            .AddSingleton<IServerActivity>(new ServerActivity(_streams, _iptv, _tasks, _live, _reading, _kit.Clock))
             .BuildServiceProvider();
         var scopes = _services.GetRequiredService<IServiceScopeFactory>();
         _runner = new ServerUpdateRunner(

@@ -10,6 +10,7 @@ public enum UnusedFileKind
     SubtitleCache,
     RemovedPlugins,
     ConvertedBooks,
+    ReadAlong,
     UnfinishedFiles,
     Recordings
 }

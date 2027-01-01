@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
 using Vora.Application.Books;
+using Vora.Application.Books.ReadAlong;
 using Vora.Application.Books.Reading;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Books.ViewModels;
@@ -68,9 +69,11 @@ public static class EbookEndpoints
     private static async Task<IResult> GetStateAsync(Guid bookId, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) =>
         user.GetProfileId() is { } profileId ? OrNotFound(await manager.GetStateAsync(profileId, bookId, user.GetMediaAccessFilter(), ct)) : Results.Forbid();
 
-    private static async Task<IResult> GetReadUrlAsync(Guid bookId, ClaimsPrincipal user, IBookRepository books, IEbookOpener opener, IStreamingTokenSigner signer, CancellationToken ct)
+    private static async Task<IResult> GetReadUrlAsync(Guid bookId, [FromQuery] Guid? audiobookId, ClaimsPrincipal user, IBookRepository books, IEbookOpener opener, IReadAlongManager readAlong, IStreamingTokenSigner signer, CancellationToken ct)
     {
-        if (await books.GetFactsAsync(bookId, user.GetMediaAccessFilter(), ct) is not { Format: BookFormat.EBook }) return Results.NotFound();
+        var access = user.GetMediaAccessFilter();
+        if (await books.GetFactsAsync(bookId, access, ct) is not { Format: BookFormat.EBook }) return Results.NotFound();
+        if (audiobookId is { } wanted && (!user.CanUseReadAlong() || await books.GetFactsAsync(wanted, access, ct) is not { Format: BookFormat.Audiobook })) return Results.NotFound();
 
         var opening = await opener.FindReadableFileAsync(bookId, ct);
         if (opening.FileId is not { } fileId)
@@ -78,18 +81,24 @@ public static class EbookEndpoints
             return Results.Problem(opening.WhyNot, statusCode: StatusCodes.Status409Conflict, title: "This book can't be opened");
         }
 
+        if (audiobookId is { } audiobook && await readAlong.FindMapAsync(bookId, fileId, audiobook, ct) == null)
+        {
+            return Results.Problem("Read-along isn't ready for this audiobook.", statusCode: StatusCodes.Status409Conflict, title: "This book can't be read along");
+        }
+
+        var payload = audiobookId is { } spoken ? $"{bookId:N}|{fileId:N}|{spoken:N}" : $"{bookId:N}|{fileId:N}";
         return Results.Ok(new EbookAddressVM
         {
-            BaseUrl = $"/api/books/read/{signer.Sign(ReadScope, $"{bookId:N}|{fileId:N}", ReadTtl)}/",
+            BaseUrl = $"/api/books/read/{signer.Sign(ReadScope, payload, ReadTtl)}/",
             ExpiresAt = DateTime.UtcNow.Add(ReadTtl)
         });
     }
 
-    private static async Task<IResult> ReadAsync(string token, string? path, HttpContext http, IEbookOpener opener, IStreamingTokenSigner signer, CancellationToken ct)
+    private static async Task<IResult> ReadAsync(string token, string? path, HttpContext http, IEbookOpener opener, IReadAlongManager readAlong, IStreamingTokenSigner signer, CancellationToken ct)
     {
         if (path == null
             || !signer.TryVerify(token, ReadScope, out var payload)
-            || payload.Split('|') is not [var book, var file]
+            || payload.Split('|') is not [var book, var file, .. var spoken]
             || !Guid.TryParse(book, out var bookId)
             || !Guid.TryParse(file, out var fileId)
             || await opener.OpenAsync(bookId, fileId, ct) is not { } ebook)
@@ -102,8 +111,14 @@ public static class EbookEndpoints
         if (path == "manifest.json") return Results.Json(ebook.Manifest, contentType: EbookManifest.MediaType);
         if (path == "positions.json") return Results.Json(ebook.Positions, contentType: EbookPositions.MediaType);
 
+        Guid? audiobookId = spoken is [var audiobook] && Guid.TryParse(audiobook, out var parsed) ? parsed : null;
+        if (path == "narration.json")
+        {
+            return audiobookId is { } narrator && await readAlong.FindMapAsync(bookId, fileId, narrator, ct) is { } map ? Results.Json(map.Pages) : Results.NotFound();
+        }
+
         const string contentFolder = "content/";
-        return path.StartsWith(contentFolder, StringComparison.Ordinal) && await opener.ReadAsync(ebook, path[contentFolder.Length..], ct) is { } content
+        return path.StartsWith(contentFolder, StringComparison.Ordinal) && await opener.ReadAsync(ebook, path[contentFolder.Length..], audiobookId != null, ct) is { } content
             ? Results.Bytes(content.Content, content.ContentType, enableRangeProcessing: true)
             : Results.NotFound();
     }

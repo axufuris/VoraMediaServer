@@ -88,6 +88,12 @@ public static class TaskRecipes
             case nameof(ITaskQueueManager.QueueScanAudiobookFolder):
                 queue.QueueScanAudiobookFolder(r.Guid("libraryId"), r.Text("filePath") ?? string.Empty);
                 return true;
+            case nameof(ITaskQueueManager.QueueFindReadAlong):
+                queue.QueueFindReadAlong();
+                return true;
+            case nameof(ITaskQueueManager.QueueMakeReadAlong):
+                queue.QueueMakeReadAlong(r.Guid("ebookId"), r.Guid("audiobookId"), r.Text("title"));
+                return true;
             case nameof(ITaskQueueManager.QueueRemoveOrphanedMedia):
                 queue.QueueRemoveOrphanedMedia(r.Text("filePath") ?? string.Empty, r.OptionalGuid("libraryId"));
                 return true;

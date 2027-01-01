@@ -85,6 +85,7 @@ public class BackupCoverageTests : IClassFixture<VoraApiTestFactory>
         ["BookSeries"] = Scanned,
         ["UnreadableLibraryFiles"] = Scanned,
         ["BookWorks"] = Scanned,
+        ["ReadAlongAssets"] = Scanned,
         ["MediaAudioTracks"] = Scanned,
         ["MediaVideoTracks"] = Scanned,
         ["MediaCastMembers"] = Scanned,

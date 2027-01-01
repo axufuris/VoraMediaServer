@@ -103,6 +103,15 @@ public sealed class StorageReferenceRepository : IStorageReferenceRepository
             .SelectMany(b => b.MediaParts.Select(p => p.FilePath))
             .ToListAsync(cancellationToken);
 
+    public async Task<HashSet<string>> GetReadAlongFingerprintsAsync(CancellationToken cancellationToken = default) =>
+        (await _context.ReadAlongAssets
+            .AsNoTracking()
+            .Select(a => new { a.BookFingerprint, a.AudioFingerprint })
+            .ToListAsync(cancellationToken))
+        .SelectMany(a => new[] { a.BookFingerprint, a.AudioFingerprint })
+        .OfType<string>()
+        .ToHashSet(StringComparer.Ordinal);
+
     public Task<List<string>> GetRecordingFilePathsAsync(CancellationToken cancellationToken = default) =>
         _context.IptvRecordingSessions
             .AsNoTracking()

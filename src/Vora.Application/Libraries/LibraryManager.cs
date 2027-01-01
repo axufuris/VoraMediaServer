@@ -83,6 +83,8 @@ public class LibraryManager : ILibraryManager
             ArtworkProviderId = request.ArtworkProviderId,
             LocalMetadataMode = LocalMetadataSettings.Mode(request.LocalMetadataMode, request.Type),
             PreferLocalArtwork = LocalMetadataSettings.PreferArtwork(request.PreferLocalArtwork, request.Type),
+            EnableReadAlong = request.EnableReadAlong,
+            SaveReadAlongBesideBooks = request.SaveReadAlongBesideBooks && request.Type == LibraryType.EBook,
 
             FindExtras = request.FindExtras,
             OnlyShowTrailers = request.OnlyShowTrailers,
@@ -244,6 +246,10 @@ public class LibraryManager : ILibraryManager
         library.ArtworkProviderId = request.ArtworkProviderId;
         library.LocalMetadataMode = localMetadataMode;
         library.PreferLocalArtwork = preferLocalArtwork;
+        var readAlongWidened = library.Type is LibraryType.EBook or LibraryType.Audiobook
+            && ((request.EnableReadAlong == true && !library.EnableReadAlong) || (request.SaveReadAlongBesideBooks == true && !library.SaveReadAlongBesideBooks));
+        library.EnableReadAlong = request.EnableReadAlong ?? library.EnableReadAlong;
+        library.SaveReadAlongBesideBooks = (request.SaveReadAlongBesideBooks ?? library.SaveReadAlongBesideBooks) && library.Type == LibraryType.EBook;
 
         library.EnableRealTimeWatching = request.EnableRealTimeWatching;
         library.ScannerRegex = ResolveScannerRegex(library.Type, request.ScannerRegex);
@@ -309,6 +315,8 @@ public class LibraryManager : ILibraryManager
         {
             _taskQueueManager.QueueLocalMetadataSync(library.Id, library.Name);
         }
+
+        if (readAlongWidened) _taskQueueManager.QueueFindReadAlong();
 
         if (thumbnailsTurnedOff)
         {

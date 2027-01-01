@@ -21,7 +21,9 @@ internal sealed record ServerLayout(string AppFolder, string DataRoot)
         ("AudioFingerprints", "audiofingerprints"),
         ("Templates", "templates"),
         ("Themes", "themes"),
-        ("ConvertedBooks", @"bookcache\converted")
+        ("ConvertedBooks", @"bookcache\converted"),
+        ("ReadAlong", "readalong"),
+        ("Models", "models")
     ];
 
     public static string DefaultDataRoot =>

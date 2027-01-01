@@ -28,6 +28,8 @@ public class MediaLibraryVM
     public string? ArtworkProviderId { get; set; }
     public int LocalMetadataMode { get; set; }
     public bool PreferLocalArtwork { get; set; }
+    public bool EnableReadAlong { get; set; }
+    public bool SaveReadAlongBesideBooks { get; set; }
 
     public int EpisodeSorting { get; set; }
     public int EpisodeOrder { get; set; }
@@ -73,6 +75,8 @@ public class MediaLibraryVM
             ArtworkProviderId = l.ArtworkProviderId,
             LocalMetadataMode = (int)l.LocalMetadataMode,
             PreferLocalArtwork = l.PreferLocalArtwork,
+            EnableReadAlong = l.EnableReadAlong,
+            SaveReadAlongBesideBooks = l.SaveReadAlongBesideBooks,
             EnableRealTimeWatching = l.EnableRealTimeWatching
         };
 }

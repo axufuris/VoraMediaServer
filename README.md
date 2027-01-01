@@ -134,6 +134,8 @@ docker run -d \
   -e StoragePaths__Templates=/app/data/templates \
   -e StoragePaths__Themes=/app/data/themes \
   -e StoragePaths__ConvertedBooks=/app/data/bookcache/converted \
+  -e StoragePaths__ReadAlong=/app/data/readalong \
+  -e StoragePaths__Models=/app/data/models \
   -e StoragePaths__DataProtection=/app/data/dp-keys \
   -v /srv/vora/data:/app/data \
   -v /mnt/media/movies:/media/movies:ro \
@@ -262,6 +264,8 @@ services:
       StoragePaths__Templates: /app/data/templates
       StoragePaths__Themes: /app/data/themes
       StoragePaths__ConvertedBooks: /app/data/bookcache/converted
+      StoragePaths__ReadAlong: /app/data/readalong
+      StoragePaths__Models: /app/data/models
       StoragePaths__DataProtection: /app/data/dp-keys
     volumes:
       - /srv/vora/data:/app/data
@@ -695,6 +699,8 @@ Apply, then wait for the container to go green in the Docker tab.
 | Variable: `StoragePaths__Templates` | `/app/data/templates` |
 | Variable: `StoragePaths__Themes` | `/app/data/themes` |
 | Variable: `StoragePaths__ConvertedBooks` | `/app/data/bookcache/converted` |
+| Variable: `StoragePaths__ReadAlong` | `/app/data/readalong` |
+| Variable: `StoragePaths__Models` | `/app/data/models` |
 | Variable: `StoragePaths__DataProtection` | `/app/data/dp-keys` |
 | Path: `/transcode` | `/mnt/user/appdata/vora-transcode` (or a fast scratch disk) |
 
@@ -929,6 +935,8 @@ provider keys:
       StoragePaths__Templates: /app/data/templates
       StoragePaths__Themes: /app/data/themes
       StoragePaths__ConvertedBooks: /app/data/bookcache/converted
+      StoragePaths__ReadAlong: /app/data/readalong
+      StoragePaths__Models: /app/data/models
       StoragePaths__DataProtection: /app/data/dp-keys
 
       # Metadata + artwork

@@ -47,6 +47,7 @@ public class VoraDbContext : DbContext
     public DbSet<Book> Books { get; set; }
     public DbSet<BookSeries> BookSeries { get; set; }
     public DbSet<BookWork> BookWorks { get; set; }
+    public DbSet<ReadAlongAsset> ReadAlongAssets { get; set; }
     public DbSet<UnreadableLibraryFile> UnreadableLibraryFiles { get; set; }
     public DbSet<MediaItemChapter> MediaChapters { get; set; }
     public DbSet<Artist> Artists { get; set; }
@@ -983,6 +984,26 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.Title).IsRequired().HasMaxLength(500);
             entity.Property(e => e.MatchKey).IsRequired().HasMaxLength(500);
             entity.HasIndex(e => e.MatchKey).IsUnique();
+        });
+
+        modelBuilder.Entity<ReadAlongAsset>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Status).HasConversion<string>().HasMaxLength(16);
+            entity.Property(e => e.Model).HasMaxLength(32);
+            entity.Property(e => e.BookFingerprint).HasMaxLength(64);
+            entity.Property(e => e.AudioFingerprint).HasMaxLength(64);
+            entity.Property(e => e.LastError).HasMaxLength(500);
+            entity.HasIndex(e => new { e.EbookId, e.AudiobookId }).IsUnique();
+
+            entity.HasOne(e => e.Ebook)
+                  .WithMany()
+                  .HasForeignKey(e => e.EbookId)
+                  .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Audiobook)
+                  .WithMany()
+                  .HasForeignKey(e => e.AudiobookId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<MediaItemChapter>(entity =>
