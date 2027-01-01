@@ -96,7 +96,7 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
     private async Task<T> ReadAsync<T>(Func<BookRepository, ReadingManager, Task<T>> act)
     {
         await using var db = database.NewContext();
-        var books = new BookRepository(db);
+        var books = new BookRepository(db, new Vora.Application.Books.Details.CatalogCredits([], []));
         return await act(books, new ReadingManager(books, new ReadingStateRepository(db), Substitute.For<Vora.Application.Watchlist.IReadingWatchlist>(), _notifier));
     }
 

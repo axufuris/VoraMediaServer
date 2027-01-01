@@ -9,4 +9,5 @@ public class DiscoveryRowConfigVM
     public int OrderIndex { get; set; }
     public bool IsEnabled { get; set; } = true;
     public string ProviderName { get; set; } = string.Empty;
+    public string Section { get; set; } = string.Empty;
 }

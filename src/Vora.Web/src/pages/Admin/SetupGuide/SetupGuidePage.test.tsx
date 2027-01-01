@@ -230,6 +230,15 @@ describe('SetupGuidePage', () => {
         expect(await screen.findByRole('heading', { name: 'Artwork' })).toBeInTheDocument();
     });
 
+    it('leaves Discover out when only books have rows', async () => {
+        mocks.getAdminConfigs.mockResolvedValue([{ id: '1', rowId: 'new', providerId: 'openlibrary_discovery', name: 'New books', orderIndex: 0, isEnabled: true, section: 'EBook' }]);
+        mocks.getGuide.mockResolvedValue(guide({ step: 'discover' }));
+        renderGuide();
+
+        await screen.findAllByRole('button', { name: /continue/i });
+        expect(screen.queryByRole('heading', { name: 'Discover' })).not.toBeInTheDocument();
+    });
+
     it('adds Discover once a plugin offers rows', async () => {
         const rows: DiscoveryRowConfig[] = [{ id: '1', rowId: 'movie_popular', providerId: 'tmdb_discovery', name: 'Popular Movies', providerName: 'TMDB', orderIndex: 0, isEnabled: false }];
         mocks.getAdminConfigs.mockResolvedValue(rows);

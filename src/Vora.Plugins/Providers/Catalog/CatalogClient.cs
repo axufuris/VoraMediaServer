@@ -117,6 +117,8 @@ internal sealed class CatalogClient(
         }
     }
 
+    public async Task<bool> IsSwitchedOnAsync() => await SettingAsync(SwitchSetting) != SwitchedOff;
+
     public async Task<string?> SettingAsync(string key)
     {
         using var scope = scopeFactory.CreateScope();

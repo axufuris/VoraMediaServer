@@ -1,11 +1,12 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.Books;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Comics;
+using Vora.Application.Comics.Details;
 using Vora.Application.Comics.Scanning;
 using Vora.Application.Media;
 using Vora.Application.Metadata;
-using Vora.Domain.Entities.Actors;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
@@ -13,13 +14,12 @@ using Vora.Domain.Enums;
 
 namespace Vora.Infrastructure.Persistence.Repositories;
 
-public class ComicScanRepository(VoraDbContext context, IMediaRepository media, ReferenceWriteGate gate) : IComicScanRepository
+public partial class ComicScanRepository(VoraDbContext context, IMediaRepository media, ReferenceWriteGate gate) : IComicScanRepository
 {
     private const int LongestTitle = 500;
     private const int LongestKey = 300;
-    private const int LongestPeople = 1000;
-    private const MediaCastRole ScannedRoles = MediaCastRole.Writer | MediaCastRole.Penciller | MediaCastRole.Inker | MediaCastRole.Colorist
-        | MediaCastRole.Letterer | MediaCastRole.CoverArtist | MediaCastRole.Editor | MediaCastRole.Translator;
+
+    private readonly ComicReferences _references = new(context);
 
     public Task<List<KnownBookFile>> GetKnownFilesAsync(Guid libraryId) =>
         context.ComicIssues
@@ -95,6 +95,7 @@ public class ComicScanRepository(VoraDbContext context, IMediaRepository media, 
         var issue = match ?? new ComicIssue { Title = identity.Title, IssueKey = key, LibraryId = record.LibraryId, ComicSeriesId = series.Id, ComicRunId = run.Id };
         var part = TakePart(record, issue, owner, isNew: match == null);
 
+        var isAnotherIssue = issue.ComicRunId != run.Id || issue.IssueKey != key;
         issue.ComicSeriesId = series.Id;
         issue.ComicRunId = run.Id;
         issue.IssueKey = key;
@@ -103,9 +104,10 @@ public class ComicScanRepository(VoraDbContext context, IMediaRepository media, 
         if (isPreferred) ApplyFile(issue, record);
         if (isPreferred || (record.Info != null && !HasDetails(issue)))
         {
-            ApplyDetails(issue, record);
-            await ApplyPeopleAsync(issue, record.Info, cancellationToken);
-            await ApplyTopicsAsync(issue, record.Info, cancellationToken);
+            var catalogDetails = match == null ? [] : await TakeBackFromCatalogsAsync(issue, record, isAnotherIssue, cancellationToken);
+            ApplyDetails(issue, record, catalogDetails);
+            await ApplyPeopleAsync(issue, record.Info, catalogDetails, cancellationToken);
+            await ApplyTopicsAsync(issue, record.Info, catalogDetails, cancellationToken);
         }
 
         if (match == null) await media.AddMediaItemAsync(issue);
@@ -160,7 +162,7 @@ public class ComicScanRepository(VoraDbContext context, IMediaRepository media, 
         issue.OriginalPosterUrl = record.CoverUrl;
     }
 
-    private static void ApplyDetails(ComicIssue issue, ComicScanRecord record)
+    private static void ApplyDetails(ComicIssue issue, ComicScanRecord record, List<string> catalogDetails)
     {
         var identity = record.Identity;
         var info = record.Info;
@@ -169,6 +171,7 @@ public class ComicScanRepository(VoraDbContext context, IMediaRepository media, 
             issue.Title = Limit(identity.Title, LongestTitle);
             if (!issue.IsLocked(nameof(ComicIssue.SortTitle))) issue.SortTitle = BookNames.SortTitle(issue.Title);
         }
+        issue.ComicVineId = ComicVineIssue(info) ?? issue.ComicVineId;
         issue.Kind = identity.Kind;
         issue.Number = identity.Number;
         issue.NumberEnd = identity.NumberEnd;
@@ -188,7 +191,7 @@ public class ComicScanRepository(VoraDbContext context, IMediaRepository media, 
         if (!issue.IsLocked(nameof(ComicIssue.ReleaseDate)))
         {
             if (info?.Date is { } date) issue.ReleaseDate = date;
-            else if (identity.Year is > 0 and < 10000 and { } year && issue.ReleaseDate?.Year != year) issue.ReleaseDate = new DateOnly(year, 1, 1);
+            else if (!catalogDetails.Contains(ComicDetail.ReleaseDate) && identity.Year is > 0 and < 10000 and { } year && issue.ReleaseDate?.Year != year) issue.ReleaseDate = new DateOnly(year, 1, 1);
         }
     }
 
@@ -224,7 +227,7 @@ public class ComicScanRepository(VoraDbContext context, IMediaRepository media, 
 
     private static bool Agrees(int? one, int? other) => one == null || other == null || one == other;
 
-    private async Task ApplyPeopleAsync(ComicIssue issue, ComicInfo? info, CancellationToken cancellationToken)
+    private async Task ApplyPeopleAsync(ComicIssue issue, ComicInfo? info, List<string> catalogDetails, CancellationToken cancellationToken)
     {
         if (info == null || issue.IsLocked(nameof(ComicIssue.Cast))) return;
 
@@ -232,78 +235,55 @@ public class ComicScanRepository(VoraDbContext context, IMediaRepository media, 
         {
             (info.Writers, MediaCastRole.Writer), (info.Pencillers, MediaCastRole.Penciller), (info.Inkers, MediaCastRole.Inker), (info.Colorists, MediaCastRole.Colorist),
             (info.Letterers, MediaCastRole.Letterer), (info.CoverArtists, MediaCastRole.CoverArtist), (info.Editors, MediaCastRole.Editor), (info.Translators, MediaCastRole.Translator)
-        };
-        var wanted = new Dictionary<Guid, MediaCastMember>();
-        foreach (var (name, role) in credits.SelectMany(c => c.Names.Select(name => (name, c.Role))))
-        {
-            var person = await EnsurePersonAsync(name, cancellationToken);
-            if (wanted.TryGetValue(person.Id, out var known)) known.Roles |= role;
-            else wanted[person.Id] = new MediaCastMember { ActorId = person.Id, MediaItemId = issue.Id, Roles = role, Order = wanted.Count };
-        }
-
-        foreach (var member in issue.Cast.ToList())
-        {
-            if (wanted.Remove(member.ActorId, out var match))
-            {
-                member.Roles = (member.Roles & ~ScannedRoles) | match.Roles;
-                member.Order = match.Order;
-            }
-            else if ((member.Roles & ~ScannedRoles) == 0) issue.Cast.Remove(member);
-            else member.Roles &= ~ScannedRoles;
-        }
-        foreach (var member in wanted.Values) issue.Cast.Add(member);
-        issue.Writers = info.Writers.Count == 0 ? null : Limit(string.Join(", ", info.Writers), LongestPeople);
+        }.SelectMany(c => c.Names.Select(name => (name, c.Role))).ToList();
+        if (credits.Count > 0 || !catalogDetails.Contains(ComicDetail.People)) await _references.SetPeopleAsync(issue, credits, cancellationToken);
     }
 
-    private async Task<Actor> EnsurePersonAsync(string name, CancellationToken cancellationToken)
-    {
-        var lowered = name.ToLowerInvariant();
-        var matches = await context.Actors
-            .Where(a => a.Name.ToLower() == lowered)
-            .Select(a => new { Person = a, MakesComics = a.Roles.Any(r => r.MediaItem is ComicIssue) })
-            .ToListAsync(cancellationToken);
-        var match = matches.Count == 1 ? matches[0] : matches.FirstOrDefault(m => m.MakesComics);
-        if (match != null) return match.Person;
-
-        var person = new Actor { Name = name, IsCustom = true };
-        context.Actors.Add(person);
-        await context.SaveChangesAsync(cancellationToken);
-        return person;
-    }
-
-    private async Task ApplyTopicsAsync(ComicIssue issue, ComicInfo? info, CancellationToken cancellationToken)
+    private async Task ApplyTopicsAsync(ComicIssue issue, ComicInfo? info, List<string> catalogDetails, CancellationToken cancellationToken)
     {
         if (info == null) return;
 
-        var wanted = new Dictionary<Guid, decimal?>();
-        foreach (var name in info.Characters) wanted.TryAdd((await EnsureTopicAsync(ComicTopicKind.Character, name, cancellationToken)).Id, null);
-        foreach (var name in info.Teams) wanted.TryAdd((await EnsureTopicAsync(ComicTopicKind.Team, name, cancellationToken)).Id, null);
-        for (var i = 0; i < info.StoryArcs.Count; i++)
-        {
-            var place = info.StoryArcNumbers.Count == info.StoryArcs.Count && decimal.TryParse(info.StoryArcNumbers[i], System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var number) && number < 100_000
-                ? Math.Round(number, 2)
-                : (decimal?)null;
-            wanted.TryAdd((await EnsureTopicAsync(ComicTopicKind.StoryArc, info.StoryArcs[i], cancellationToken)).Id, place);
-        }
-
-        foreach (var topic in issue.Topics.ToList())
-        {
-            if (wanted.Remove(topic.ComicTopicId, out var place)) topic.Position = place;
-            else issue.Topics.Remove(topic);
-        }
-        foreach (var (topicId, place) in wanted) issue.Topics.Add(new ComicIssueTopic { ComicIssueId = issue.Id, ComicTopicId = topicId, Position = place });
+        var topics = info.Characters.Select(name => (ComicTopicKind.Character, name, (decimal?)null))
+            .Concat(info.Teams.Select(name => (ComicTopicKind.Team, name, (decimal?)null)))
+            .Concat(info.StoryArcs.Select((name, i) => (ComicTopicKind.StoryArc, name, PlaceInArc(info, i))))
+            .ToList();
+        if (topics.Count > 0 || !catalogDetails.Contains(ComicDetail.Topics)) await _references.SetTopicsAsync(issue, topics, cancellationToken);
     }
 
-    private async Task<ComicTopic> EnsureTopicAsync(ComicTopicKind kind, string name, CancellationToken cancellationToken)
+    private static decimal? PlaceInArc(ComicInfo info, int arc) =>
+        info.StoryArcNumbers.Count == info.StoryArcs.Count
+        && decimal.TryParse(info.StoryArcNumbers[arc], System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var number)
+        && number < 100_000
+            ? Math.Round(number, 2)
+            : null;
+
+    private async Task<List<string>> TakeBackFromCatalogsAsync(ComicIssue issue, ComicScanRecord record, bool isAnotherIssue, CancellationToken cancellationToken)
     {
-        var key = BookNames.Key(name) is { Length: > 0 } letters ? letters : Limit(name.ToLowerInvariant(), LongestKey);
-        if (await context.ComicTopics.FirstOrDefaultAsync(t => t.Kind == kind && t.MatchKey == key, cancellationToken) is { } known) return known;
-
-        var topic = new ComicTopic { Kind = kind, Name = Limit(name, LongestKey), MatchKey = key };
-        context.ComicTopics.Add(topic);
-        await context.SaveChangesAsync(cancellationToken);
-        return topic;
+        var info = record.Info;
+        string?[] own =
+        [
+            record.Identity.StoryTitle == null ? null : ComicDetail.StoryTitle,
+            BookText.Plain(info?.Summary) == null ? null : ComicDetail.Overview,
+            info?.Date == null ? null : ComicDetail.ReleaseDate,
+            ComicAgeRatings.FromComicInfo(info?.AgeRating) == null ? null : ComicDetail.AgeRating,
+            info == null || info.Writers.Count + info.Pencillers.Count + info.Inkers.Count + info.Colorists.Count + info.Letterers.Count + info.CoverArtists.Count + info.Editors.Count + info.Translators.Count == 0 ? null : ComicDetail.People,
+            info == null || info.Characters.Count + info.Teams.Count + info.StoryArcs.Count == 0 ? null : ComicDetail.Topics
+        ];
+        var links = await context.CatalogLinks.Where(l => l.MediaItemId == issue.Id).ToListAsync(cancellationToken);
+        if (isAnotherIssue) await _references.ClearAsync(issue, links.SelectMany(l => l.Supplied).Distinct().ToList(), cancellationToken);
+        foreach (var link in links)
+        {
+            if (isAnotherIssue || link.ExternalId == null) context.CatalogLinks.Remove(link);
+            else (link.Supplied, link.CheckedAt) = (link.Supplied.Where(detail => !own.Contains(detail)).ToList(), DateTime.UnixEpoch);
+        }
+        return isAnotherIssue ? [] : links.SelectMany(l => l.Supplied).Distinct().ToList();
     }
+
+    private static string? ComicVineIssue(ComicInfo? info) =>
+        info?.WebLinks.Select(link => ComicVineIssueLink().Match(link)).FirstOrDefault(match => match.Success)?.Groups["Id"].Value;
+
+    [GeneratedRegex(@"comicvine\.(?:gamespot\.)?com/.*?\b4000-(?<Id>\d{1,12})\b", RegexOptions.IgnoreCase)]
+    private static partial Regex ComicVineIssueLink();
 
     private static string? MostCommon(IEnumerable<string?> names) =>
         names.OfType<string>().GroupBy(name => name).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();

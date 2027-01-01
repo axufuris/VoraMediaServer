@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Vora.Application.Books;
 using Vora.Application.Libraries;
 using Vora.Application.Requests.Approval;
 using Vora.Application.Requests.Dtos;
@@ -16,6 +17,7 @@ public interface IReadingRequestManager
 {
     Task<IReadOnlyList<ReadingRequestTypeVM>> GetTypesAsync(Guid profileId);
     Task<RequestableTitlesVM?> SearchAsync(Guid profileId, string type, string query, CancellationToken cancellationToken = default);
+    Task<RequestableMatchVM?> MatchAsync(Guid profileId, string type, string title, string? author, CancellationToken cancellationToken = default);
     Task<WatchlistRequestVM?> RequestAsync(Guid profileId, CreateReadingRequestDto dto, CancellationToken cancellationToken = default);
 }
 
@@ -83,6 +85,28 @@ public sealed class ReadingRequestManager(
             });
         }
         return new RequestableTitlesVM { Titles = found };
+    }
+
+    public async Task<RequestableMatchVM?> MatchAsync(Guid profileId, string type, string title, string? author, CancellationToken cancellationToken = default)
+    {
+        string[] queries = string.IsNullOrWhiteSpace(author) ? [title] : [$"{title} {author}", title];
+        RequestableTitlesVM? found = null;
+        foreach (var query in queries)
+        {
+            found = await SearchAsync(profileId, type, query, cancellationToken);
+            if (found == null) return null;
+            if (found.Message != null) break;
+            if (found.Titles.FirstOrDefault(candidate => IsSameTitle(type, title, author, candidate)) is { } match) return new RequestableMatchVM { Title = match };
+        }
+        return new RequestableMatchVM { Message = found?.Message };
+    }
+
+    private static bool IsSameTitle(string type, string title, string? author, RequestableTitleVM candidate)
+    {
+        if (!RequestTypes.IsBook(type)) return BookNames.TitleKey(title) is { Length: > 0 } key && key == BookNames.TitleKey(candidate.Title);
+        var format = RequestTypes.Canonical(type) == RequestTypes.EBook ? Vora.Domain.Enums.BookFormat.EBook : Vora.Domain.Enums.BookFormat.Audiobook;
+        return RequestedBook.Of(string.Empty, title, type, new ReadingRequestDetails { Author = author })
+            .Is(new BookOnShelf(Guid.Empty, format, candidate.Title, candidate.Author, null, null));
     }
 
     public async Task<WatchlistRequestVM?> RequestAsync(Guid profileId, CreateReadingRequestDto dto, CancellationToken cancellationToken = default)

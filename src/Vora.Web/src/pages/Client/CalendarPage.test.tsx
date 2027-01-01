@@ -1,15 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { DialogProvider } from '../../dialogs';
 import CalendarPage from './CalendarPage';
 
-const mocks = vi.hoisted(() => ({ getEvents: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getEvents: vi.fn(), toggle: vi.fn() }));
 
 vi.mock('../../api/Discovery/calendarService', () => ({
     calendarService: { getEvents: mocks.getEvents },
 }));
 
-const renderPage = () => render(<MemoryRouter><CalendarPage /></MemoryRouter>);
+vi.mock('../../api/Watchlist/watchlistService', () => ({ watchlistService: { toggle: mocks.toggle } }));
+
+const renderPage = () => render(<MemoryRouter><DialogProvider><CalendarPage /></DialogProvider></MemoryRouter>);
 
 const activeView = () => screen.getAllByRole('button').find(b => b.getAttribute('aria-pressed') === 'true')?.textContent;
 
@@ -56,6 +59,60 @@ describe('books on the calendar', () => {
         expect((await screen.findAllByText('The Paper Lighthouse')).length).toBeGreaterThan(0);
         expect(screen.getAllByText('Audiobook').length).toBeGreaterThan(0);
         expect(screen.getByText('Books and comics')).toBeInTheDocument();
+    });
+});
+
+describe('the calendar filter', () => {
+    const show = (day: Date) => [
+        { ...episodeOn(day), isFollowed: true },
+        { ...episodeOn(day), id: 'ev-2', title: 'The Paper Lighthouse', subTitle: 'Ada Example', mediaType: 'EBook', isInLibrary: false, externalId: 'hc:77', externalProviderId: 'chaptarr_requester' },
+    ];
+    const openDay = async () => {
+        mocks.getEvents.mockResolvedValue(show(middayToday()));
+        const page = renderPage();
+        fireEvent.click(await screen.findByRole('button', { name: 'Day' }));
+        await screen.findByText('Severance');
+        return page;
+    };
+
+    it('narrows to the kinds picked and keeps them across a reload', async () => {
+        const { unmount } = await openDay();
+        fireEvent.click(screen.getByRole('button', { name: 'Books' }));
+        expect(screen.queryByText('Severance')).not.toBeInTheDocument();
+        expect(screen.getByText('The Paper Lighthouse')).toBeInTheDocument();
+        unmount();
+
+        renderPage();
+        expect(screen.getByRole('button', { name: 'Books' })).toHaveAttribute('aria-pressed', 'true');
+        fireEvent.click(screen.getByRole('button', { name: 'All' }));
+        expect((await screen.findAllByText('Severance')).length).toBeGreaterThan(0);
+    });
+
+    it('shows only what the profile follows', async () => {
+        await openDay();
+        fireEvent.click(screen.getByRole('button', { name: 'Only what I follow' }));
+
+        expect(screen.getByText('Severance')).toBeInTheDocument();
+        expect(screen.queryByText('The Paper Lighthouse')).not.toBeInTheDocument();
+    });
+
+    it('offers only the kinds the server has', async () => {
+        renderPage();
+
+        expect(await screen.findByRole('button', { name: 'TV Shows' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Comics' })).not.toBeInTheDocument();
+    });
+
+    it('puts a coming book on Want to Read from its entry', async () => {
+        mocks.toggle.mockResolvedValue(true);
+        await openDay();
+        fireEvent.click(screen.getByText('The Paper Lighthouse'));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Add to Want to Read' }));
+
+        await waitFor(() => expect(mocks.toggle).toHaveBeenCalledWith(
+            { externalId: 'hc:77', providerId: 'chaptarr_requester' },
+            expect.objectContaining({ type: 'EBook', title: 'The Paper Lighthouse', author: 'Ada Example' }), undefined));
+        await waitFor(() => expect(mocks.getEvents.mock.calls.length).toBeGreaterThan(2));
     });
 });
 
