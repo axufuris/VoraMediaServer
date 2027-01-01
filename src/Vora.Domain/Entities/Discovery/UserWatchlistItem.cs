@@ -5,6 +5,7 @@ public class UserWatchlistItem
     public Guid Id { get; set; }
 
     public string Title { get; set; } = string.Empty;
+    public string? Author { get; set; }
     public string? PosterUrl { get; set; }
 
     // An entry is keyed by its external provider identity when it has one, so a

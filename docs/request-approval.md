@@ -23,6 +23,12 @@ An account's `Users.RequestApproval` (`AccountRequestApproval`) is **ServerDefau
 | --- | --- |
 | Approve movies automatically | on |
 | Approve TV shows automatically | on |
+| Approve e-books automatically | on |
+| Approve audiobooks automatically | on |
+| Approve comics automatically | off |
+| Approve the next book in a series being read | on |
+| Approve books by authors in the library | on |
+| Most books and comics per account in 7 days | 10 (can be switched off) |
 | Most missing episodes | 100 (can be switched off) |
 | Most missing seasons | 10 (can be switched off) |
 | Most episodes in a season | 40 (can be switched off) |
@@ -33,6 +39,8 @@ An account's `Users.RequestApproval` (`AccountRequestApproval`) is **ServerDefau
 | Programme types needing approval | News, Talk Show, Video, Unknown |
 | Genres needing approval | News (10763), Soap (10766), Talk (10767) |
 | Statuses needing approval | none (advanced) |
+
+The two *Approve* rules for a series and an author only matter while their format is switched off: they send the book anyway. The weekly limit holds a request whatever else it passes.
 
 Limits range 1-10000; `Normalized()` clamps saved values and drops unknown types, genres and statuses (`RequestApprovalCatalog`).
 
@@ -45,9 +53,11 @@ Limits range 1-10000; `Normalized()` clamps saved values and drops unknown types
 
 What TMDB returns was checked on 2026-12-18 against 104 popular, top-rated and on-air shows: every one had `type`, `status`, `genres` and an `episode_count` for each season, and `number_of_seasons` always matched the seasons listed. `number_of_episodes` differed from the sum of the seasons on 28 of them, all long-running (soaps, talk and game shows), usually by a handful and usually below the sum, because the seasons already list announced episodes. So the size comes from the seasons, and the two episode totals are never compared.
 
+- **Books and comics** (`ReadingApprovalFacts`, Conditional only): the titles the account asked for in the last 7 days, refused ones left out and both formats of a book counted once. When its format is switched off, the request server is asked about the book by its id, because the author and series an app sends with a request can't be trusted. The next book in a series is one the server places at most one after the last book of it in the library, in a series (same name and author) the profile has started or finished a book of. Chaptarr's place in a series is read from `seriesLabels`, else `seriesTitle` (`Name #3`, checked in its source); a book without one, or with a range such as `#1-3`, waits.
+
 Missing episodes per season are its episodes, less those downloaded unless *Count episodes already downloaded* is on, less those queued unless *Count episodes Sonarr is fetching* is on. Every failed check adds a reason code and an English sentence:
 
-`REQUESTS_DISABLED`, `MANUAL_APPROVAL_MODE`, `MOVIES_REQUIRE_APPROVAL`, `SHOWS_REQUIRE_APPROVAL`, `METADATA_UNAVAILABLE` (no answer from TMDB), `METADATA_INCOMPLETE` (no type, status, genres, seasons or episode counts), `METADATA_INCONSISTENT` (`number_of_seasons` differs from the regular seasons listed), `SERIES_TYPE_REQUIRES_APPROVAL`, `GENRE_REQUIRES_APPROVAL`, `STATUS_REQUIRES_APPROVAL`, `EPISODE_LIMIT_EXCEEDED`, `SEASON_LIMIT_EXCEEDED`, `EPISODES_PER_SEASON_LIMIT_EXCEEDED`.
+`REQUESTS_DISABLED`, `MANUAL_APPROVAL_MODE`, `MOVIES_REQUIRE_APPROVAL`, `SHOWS_REQUIRE_APPROVAL`, `EBOOKS_REQUIRE_APPROVAL`, `AUDIOBOOKS_REQUIRE_APPROVAL`, `COMICS_REQUIRE_APPROVAL`, `WEEKLY_LIMIT_REACHED`, `COULD_NOT_SEND` (a book request the server refused, `docs/book-requests.md`), `METADATA_UNAVAILABLE` (no answer from TMDB), `METADATA_INCOMPLETE` (no type, status, genres, seasons or episode counts), `METADATA_INCONSISTENT` (`number_of_seasons` differs from the regular seasons listed), `SERIES_TYPE_REQUIRES_APPROVAL`, `GENRE_REQUIRES_APPROVAL`, `STATUS_REQUIRES_APPROVAL`, `EPISODE_LIMIT_EXCEEDED`, `SEASON_LIMIT_EXCEEDED`, `EPISODES_PER_SEASON_LIMIT_EXCEEDED`.
 
 The decision is saved on the request (`MediaRequests.AutoApproved`, `ApprovalReasons`, `ApprovalNotes`, `MissingEpisodes`, `MissingSeasons`) and shown on the queue's pending cards. A request already held is decided again when another account asks for the same title; if that account passes, it is sent.
 

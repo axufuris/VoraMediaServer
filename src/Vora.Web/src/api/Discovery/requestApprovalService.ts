@@ -11,6 +11,13 @@ export interface ApprovalLimit {
 export interface RequestApprovalRules {
     autoApproveMovies: boolean;
     autoApproveShows: boolean;
+    // Left out by a server from before these could be requested.
+    autoApproveEBooks?: boolean;
+    autoApproveAudiobooks?: boolean;
+    autoApproveComics?: boolean;
+    approveNextInSeries?: boolean;
+    approveKnownAuthors?: boolean;
+    maxReadingRequestsPerWeek?: ApprovalLimit;
     maxMissingEpisodes: ApprovalLimit;
     maxMissingSeasons: ApprovalLimit;
     maxEpisodesPerSeason: ApprovalLimit;

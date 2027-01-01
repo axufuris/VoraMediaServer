@@ -243,6 +243,25 @@ public class CalendarManagerTests
         result.Select(e => e.Title).Should().Equal("Adult");
     }
 
+    [Fact]
+    public async Task Books_show_only_when_asked_for_and_both_formats_of_one_day_are_kept()
+    {
+        var p = MakeProvider("p", new[]
+        {
+            Event("b1_ebook", "The Paper Lighthouse", new DateTime(2026, 5, 10), mediaType: "EBook", subtitle: "Ada Example"),
+            Event("b1_audiobook", "The Paper Lighthouse", new DateTime(2026, 5, 10), mediaType: "Audiobook", subtitle: "Ada Example"),
+            Event("e1", "A Film", new DateTime(2026, 5, 10), mediaType: "Movie")
+        });
+        var (start, end) = Window();
+        var manager = Build(p);
+
+        var older = await manager.GetCalendarEventsAsync(start, end, true, [], All(), All(), false, TestContext.Current.CancellationToken);
+        var reading = await manager.GetCalendarEventsAsync(start, end, true, [], All(), All(), false, TestContext.Current.CancellationToken, showReading: true);
+
+        older.Select(e => e.MediaType).Should().Equal("Movie");
+        reading.Select(e => e.MediaType).Should().BeEquivalentTo(["EBook", "Audiobook", "Movie"]);
+    }
+
     // ---------- Library access gate ----------
 
     [Fact]

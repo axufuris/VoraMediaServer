@@ -80,9 +80,16 @@ public class RequestRepository(VoraDbContext context) : IRequestRepository
     public Task<RequestServerVM?> GetServerAsync(Guid? serverId, string mediaType)
     {
         var query = context.RequestServers.AsNoTracking();
-        return serverId.HasValue
-            ? query.Where(s => s.Id == serverId.Value).Select(RequestServerVM.Projection).FirstOrDefaultAsync()
-            : query.Where(s => s.MediaType == mediaType && s.IsDefault).Select(RequestServerVM.Projection).FirstOrDefaultAsync();
+        if (serverId.HasValue) return query.Where(s => s.Id == serverId.Value).Select(RequestServerVM.Projection).FirstOrDefaultAsync();
+        if (!RequestTypes.IsBook(mediaType)) return query.Where(s => s.MediaType == mediaType && s.IsDefault).Select(RequestServerVM.Projection).FirstOrDefaultAsync();
+
+        return query
+            .Where(s => s.IsDefault && (s.MediaType == mediaType || s.MediaType == RequestTypes.AnyBook))
+            .OrderByDescending(s => s.IsEnabled)
+            .ThenByDescending(s => s.MediaType == mediaType)
+            .ThenBy(s => s.Id)
+            .Select(RequestServerVM.Projection)
+            .FirstOrDefaultAsync();
     }
 
     public Task<List<RequestServerVM>> GetAllServersAsync() =>

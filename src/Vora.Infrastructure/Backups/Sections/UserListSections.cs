@@ -162,7 +162,7 @@ public sealed class WatchlistsBackupSection : EntityTableBackupSection<UserWatch
             restorable.Add(row);
         }
 
-        return BackupTableSync.KeepOnePer(restorable, r => (r.ProfileId, r.ExternalId, r.ProviderId), r => r.AddedAt, tally, Noun);
+        return BackupTableSync.KeepOnePer(restorable, r => (r.ProfileId, r.Type, r.ExternalId, r.ProviderId, string.IsNullOrWhiteSpace(r.ExternalId) ? r.MediaItemId : null), r => r.AddedAt, tally, Noun);
     }
 
     private static BackupItemReferences References(List<UserWatchlistItem> rows) =>

@@ -23,6 +23,11 @@ const REASON_LABELS: Record<string, string> = {
     MANUAL_APPROVAL_MODE: 'Manual approval',
     MOVIES_REQUIRE_APPROVAL: 'Movies need approval',
     SHOWS_REQUIRE_APPROVAL: 'Shows need approval',
+    EBOOKS_REQUIRE_APPROVAL: 'E-books need approval',
+    AUDIOBOOKS_REQUIRE_APPROVAL: 'Audiobooks need approval',
+    COMICS_REQUIRE_APPROVAL: 'Comics need approval',
+    WEEKLY_LIMIT_REACHED: 'Weekly limit',
+    COULD_NOT_SEND: 'Couldn’t be sent',
     METADATA_UNAVAILABLE: 'No TMDB details',
     METADATA_INCOMPLETE: 'Incomplete details',
     METADATA_INCONSISTENT: 'Details disagree',
@@ -57,6 +62,10 @@ export function sameLimit(a: ApprovalLimit, b: ApprovalLimit): boolean {
     return a.enabled === b.enabled && a.value === b.value;
 }
 
+function sameOptionalLimit(a: ApprovalLimit | undefined, b: ApprovalLimit | undefined): boolean {
+    return a && b ? sameLimit(a, b) : a === b;
+}
+
 function sameSet<T>(a: T[], b: T[]): boolean {
     return a.length === b.length && a.every(x => b.includes(x));
 }
@@ -64,6 +73,12 @@ function sameSet<T>(a: T[], b: T[]): boolean {
 export function sameRules(a: RequestApprovalRules, b: RequestApprovalRules): boolean {
     return a.autoApproveMovies === b.autoApproveMovies
         && a.autoApproveShows === b.autoApproveShows
+        && a.autoApproveEBooks === b.autoApproveEBooks
+        && a.autoApproveAudiobooks === b.autoApproveAudiobooks
+        && a.autoApproveComics === b.autoApproveComics
+        && a.approveNextInSeries === b.approveNextInSeries
+        && a.approveKnownAuthors === b.approveKnownAuthors
+        && sameOptionalLimit(a.maxReadingRequestsPerWeek, b.maxReadingRequestsPerWeek)
         && sameLimit(a.maxMissingEpisodes, b.maxMissingEpisodes)
         && sameLimit(a.maxMissingSeasons, b.maxMissingSeasons)
         && sameLimit(a.maxEpisodesPerSeason, b.maxEpisodesPerSeason)
@@ -79,6 +94,7 @@ export function sameRules(a: RequestApprovalRules, b: RequestApprovalRules): boo
 export function copyRules(rules: RequestApprovalRules): RequestApprovalRules {
     return {
         ...rules,
+        ...(rules.maxReadingRequestsPerWeek && { maxReadingRequestsPerWeek: { ...rules.maxReadingRequestsPerWeek } }),
         maxMissingEpisodes: { ...rules.maxMissingEpisodes },
         maxMissingSeasons: { ...rules.maxMissingSeasons },
         maxEpisodesPerSeason: { ...rules.maxEpisodesPerSeason },
