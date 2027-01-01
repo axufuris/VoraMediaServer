@@ -4,6 +4,7 @@ import { issueDetail, issueLabel, issueProgressPercent, readLabel } from '../../
 import MediaCard from '../Client/Primitives/MediaCard';
 import type { MenuPoint } from '../Client/Primitives/menuEntries';
 import type { ComicActions } from './useComicActions';
+import { hiddenCoverIcon } from '../Books/spoilers';
 
 interface ComicIssueCardProps {
     issue: ComicIssueItem;
@@ -23,6 +24,7 @@ export default function ComicIssueCard({ issue, actions, onMenu, namesSeries, no
             title={namesSeries ? issue.seriesTitle : issueLabel(issue)}
             captionLines={[note, namesSeries && issueLabel(issue), detail].filter((line): line is string => !!line)}
             imageUrl={issue.coverUrl}
+            placeholderIcon={issue.hidesSpoilers ? hiddenCoverIcon : undefined}
             size={size}
             fill={fill}
             isPlayed={issue.isFinished}

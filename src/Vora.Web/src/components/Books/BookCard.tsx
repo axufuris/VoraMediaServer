@@ -3,6 +3,7 @@ import type { BookListItem } from '../../api/Books/bookService';
 import { bookCaption, bookProgressPercent, coverShape, isEbook } from '../../utils/bookProgress';
 import MediaCard from '../Client/Primitives/MediaCard';
 import type { MenuPoint } from '../Client/Primitives/menuEntries';
+import { hiddenCoverIcon } from './spoilers';
 
 interface BookCardProps {
     book: BookListItem;
@@ -23,6 +24,7 @@ export default function BookCard({ book, onOpen, onMenu, onStart, size = 'sm', f
             item={bookCaption(book)}
             captionLines={captionLines ?? numbered}
             imageUrl={book.coverUrl}
+            placeholderIcon={book.hidesSpoilers ? hiddenCoverIcon : undefined}
             shape={coverShape(book.format)}
             size={size}
             fill={fill}

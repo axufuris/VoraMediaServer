@@ -100,16 +100,24 @@ export interface SaveTrackPreferencesRequest {
     preferHearingImpairedSubtitles: boolean;
 }
 
+export interface ReadingPreferencesVM {
+    spoilerGuard: boolean;
+    linkedEditionsShareMarks: boolean;
+    autoPlayNextBook: boolean;
+}
+
 export interface ClientSettingsVM {
     playback: PlaybackPreferencesVM;
     tracks: TrackPreferencesVM;
     librarySort: LibrarySortVM;
+    reading: ReadingPreferencesVM;
 }
 
 export interface SaveClientSettingsRequest {
     playback?: PlaybackPreferencesVM;
     tracks?: SaveTrackPreferencesRequest;
     librarySort?: LibrarySortVM;
+    reading?: ReadingPreferencesVM;
 }
 
 export type ContinueWatchingTiles = 'Posters' | 'Wide';
@@ -245,6 +253,12 @@ export const profileService = {
         );
         return response.data;
     },
+
+    getMyReadingPreferences: async (serverId?: string): Promise<ReadingPreferencesVM> =>
+        (await apiClient.get<ReadingPreferencesVM>('/users/profiles/me/reading-preferences', { serverId })).data,
+
+    saveMyReadingPreferences: async (preferences: ReadingPreferencesVM, serverId?: string): Promise<ReadingPreferencesVM> =>
+        (await apiClient.put<ReadingPreferencesVM, ReadingPreferencesVM>('/users/profiles/me/reading-preferences', preferences, { serverId })).data,
 
     getMyLibrarySort: async (serverId?: string): Promise<LibrarySortVM> => {
         const response = await apiClient.get<LibrarySortVM>('/users/profiles/me/library-sort', { serverId });

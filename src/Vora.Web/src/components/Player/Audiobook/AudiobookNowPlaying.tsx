@@ -5,6 +5,7 @@ import { usePlayerKeySteps } from '../../../hooks/usePlayerKeySteps';
 import { AUDIOBOOK_QUALITIES, audiobookSettingsStore, useAudiobookSettings } from '../../../utils/audiobookSettings';
 import { MAX_SPEED, MIN_SPEED, SPEED_CHOICES, SPEED_STEP, speedLabel, timeLeftLabel } from '../../../utils/bookProgress';
 import BookmarkList from '../../Books/BookmarkList';
+import FinishedBook from '../../Books/FinishedBook';
 import ChapterList from '../../Books/ChapterList';
 import { useBookmarks } from '../../Books/useBookmarks';
 import Button from '../../Client/Primitives/Button';
@@ -17,6 +18,7 @@ import { NowPlayingIconButton, NowPlayingPill, NowPlayingPlayButton, NowPlayingS
 import { NowPlayingShell } from '../NowPlaying/NowPlayingShell';
 import SleepTimerPicker from '../NowPlaying/SleepTimerPicker';
 import { bookIcon } from './bookIcon';
+import type { NextBook } from './useNextBook';
 import type { AudiobookPlayback } from './useAudiobookPlayback';
 
 type SidePanel = 'chapters' | 'bookmarks';
@@ -41,6 +43,7 @@ interface AudiobookNowPlayingProps {
     media: PlayableMedia;
     posterUrl?: string;
     playback: AudiobookPlayback;
+    nextBook: NextBook;
     isPlaying: boolean;
     volume: number;
     onVolumeChange: (value: number) => void;
@@ -49,7 +52,7 @@ interface AudiobookNowPlayingProps {
     onClose: () => void;
 }
 
-export default function AudiobookNowPlaying({ media, posterUrl, playback, isPlaying, volume, onVolumeChange, onTogglePlay, onMinimize, onClose }: AudiobookNowPlayingProps) {
+export default function AudiobookNowPlaying({ media, posterUrl, playback, nextBook, isPlaying, volume, onVolumeChange, onTogglePlay, onMinimize, onClose }: AudiobookNowPlayingProps) {
     const playButtonRef = useRef<HTMLButtonElement>(null);
     const skips = usePlayerKeySteps(media.serverId);
     const bookmarks = useBookmarks(media.id, media.serverId);
@@ -93,7 +96,7 @@ export default function AudiobookNowPlaying({ media, posterUrl, playback, isPlay
                         serverId={media.serverId}
                     />
                     <p className="m-0 mb-2 text-center text-xs tabular-nums" style={{ color: 'var(--vora-text-muted)' }}>
-                        {length > 0 ? `${timeLeftLabel((length - position) / speed)} in the book` : '\u00a0'}
+                        {length > 0 && !playback.hasEnded ? `${timeLeftLabel((length - position) / speed)} in the book` : '\u00a0'}
                     </p>
                     <div className="flex items-center justify-center gap-6 max-md:gap-3">
                         <NowPlayingIconButton label="Previous chapter" onClick={playback.previousChapter} disabled={chapters.length === 0} emphasis="primary">
@@ -133,18 +136,26 @@ export default function AudiobookNowPlaying({ media, posterUrl, playback, isPlay
             }
         >
             <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center px-8 pb-4 max-md:px-4">
-                <NowPlayingArtwork
-                    artworkKey={media.id}
-                    posterUrl={posterUrl}
-                    title={media.title}
-                    subtitle={media.subtitle}
-                    meta={error ? (
-                        <p className="mx-auto mt-3 max-w-md text-sm" style={{ color: 'var(--vora-text-secondary)' }} role="alert">{error}</p>
-                    ) : (
-                        <p className="m-0 mt-1.5 truncate text-sm" style={{ color: 'var(--vora-text-muted)' }}>{chapter?.title ?? '\u00a0'}</p>
-                    )}
-                    fallbackIcon={bookIcon(96)}
-                />
+                {playback.hasEnded && !error ? (
+                    <div className="flex min-h-0 w-full flex-1 overflow-y-auto">
+                        <div className="m-auto">
+                            <FinishedBook title={media.title} upNext={nextBook.upNext} serverId={media.serverId} secondsLeft={nextBook.secondsLeft} onStay={nextBook.cancel} onLeaving={() => { nextBook.cancel(); onMinimize(); }} />
+                        </div>
+                    </div>
+                ) : (
+                    <NowPlayingArtwork
+                        artworkKey={media.id}
+                        posterUrl={posterUrl}
+                        title={media.title}
+                        subtitle={media.subtitle}
+                        meta={error ? (
+                            <p className="mx-auto mt-3 max-w-md text-sm" style={{ color: 'var(--vora-text-secondary)' }} role="alert">{error}</p>
+                        ) : (
+                            <p className="m-0 mt-1.5 truncate text-sm" style={{ color: 'var(--vora-text-muted)' }}>{chapter?.title ?? '\u00a0'}</p>
+                        )}
+                        fallbackIcon={bookIcon(96)}
+                    />
+                )}
             </div>
             {side === 'chapters' && (
                 <PlayerSidePanel title="Chapters" onClose={() => setSide(null)}>
