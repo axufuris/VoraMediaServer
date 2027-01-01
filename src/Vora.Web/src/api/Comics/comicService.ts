@@ -144,6 +144,15 @@ export interface ComicPage {
     smallUrl: string;
     mediumUrl: string;
     largeUrl: string;
+    isCredits: boolean;
+    panelsUrl?: string | null;
+}
+
+export interface ComicPanel {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
 }
 
 export interface ComicPages {
@@ -283,6 +292,17 @@ export const comicService = {
 
     markSeries: async (seriesId: string, finished: boolean, throughIssueId?: string, serverId?: string): Promise<void> => {
         await apiClient.post(`/comics/series/${seriesId}/finished`, { finished, throughIssueId }, { serverId });
+    },
+
+    getPanels: async (panelsUrl: string, rightToLeft: boolean, serverId?: string): Promise<ComicPanel[]> =>
+        (await apiClient.get<{ panels: ComicPanel[] }>(panelsUrl.replace(/^\/api|\?.*$/g, ''), { params: { rightToLeft }, serverId })).data.panels,
+
+    savePanels: async (issueId: string, versionId: string, index: number, panels: ComicPanel[] | null, serverId?: string): Promise<void> => {
+        await apiClient.put(`/comics/issues/${issueId}/versions/${versionId}/pages/${index}/panels`, { panels }, { serverId });
+    },
+
+    saveCredits: async (issueId: string, versionId: string, index: number, isCredits: boolean, serverId?: string): Promise<void> => {
+        await apiClient.put(`/comics/issues/${issueId}/versions/${versionId}/pages/${index}/credits`, { isCredits }, { serverId });
     },
 
     getHistory: async (skip: number, take: number, serverId?: string): Promise<ComicHistoryPage> =>

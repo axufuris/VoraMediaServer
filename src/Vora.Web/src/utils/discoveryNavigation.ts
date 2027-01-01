@@ -7,6 +7,9 @@
 //
 // One helper because the rule was already implemented correctly in one place and
 // wrongly in three; a shared function is what stops that happening again.
+import type { ReadingType } from '../api/Discovery/readingRequestService';
+import { isReadingType } from './readingType';
+
 export interface DiscoveryNavigable {
     mediaItemId?: string | null;
     providerId: string;
@@ -14,10 +17,17 @@ export interface DiscoveryNavigable {
     externalId: string;
 }
 
+/** The library's own page for a book, an audiobook or a comic series. */
+export function readingPath(type: ReadingType, id: string, serverId?: string): string {
+    return `${serverId ? `/server/${serverId}` : ''}/${type === 'Comic' ? 'comic-series' : 'book'}/${id}`;
+}
+
 export function discoveryTarget(item: DiscoveryNavigable, serverId?: string): string {
     const prefix = serverId ? `/server/${serverId}` : '';
 
+    if (item.mediaItemId && isReadingType(item.type)) return readingPath(item.type, item.mediaItemId, serverId);
+
     return item.mediaItemId
         ? `${prefix}/media/${item.mediaItemId}`
-        : `${prefix}/discovery/${item.providerId}/${item.type}/${item.externalId}`;
+        : `${prefix}/discovery/${item.providerId}/${item.type}/${encodeURIComponent(item.externalId)}`;
 }

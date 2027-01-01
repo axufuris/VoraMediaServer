@@ -106,8 +106,8 @@ public class RequestManager : IRequestManager
     public async Task<WatchlistRequestVM?> ProcessWatchlistAdditionAsync(string externalId, string providerId, string title, string type, string posterUrl, Guid profileId, DateOnly? expectedReleaseDate, ReadingRequestDetails? details = null)
     {
         type = RequestTypes.Canonical(type);
-        var alreadyInLibrary = RequestTypes.IsBook(type)
-            ? await FindArrivedAsync(RequestedBook.Of(externalId, title, type, details ?? new ReadingRequestDetails())) != null
+        var alreadyInLibrary = RequestTypes.IsReading(type)
+            ? await FindArrivedAsync(type, externalId, title, details ?? new ReadingRequestDetails()) != null
             : await _mediaRepo.MediaExistsByExternalIdAsync(externalId, type);
         if (alreadyInLibrary) return null;
 
@@ -209,33 +209,33 @@ public class RequestManager : IRequestManager
 
     private async Task<(bool IsThere, Guid? MediaItemId)> ArrivedAsync(MediaRequest request, CancellationToken cancellationToken)
     {
-        if (RequestedBook.Of(request) is { } wanted)
+        if (RequestTypes.IsReading(request.Type))
         {
-            var found = await FindArrivedAsync(wanted, cancellationToken);
-            return (found != null, found?.Id);
+            var found = await FindArrivedAsync(request, cancellationToken);
+            return (found != null, found);
         }
         return (await _mediaRepo.MediaExistsByExternalIdAsync(request.ExternalId, request.Type), null);
     }
 
-    private async Task<BookOnShelf?> FindArrivedAsync(RequestedBook wanted, CancellationToken cancellationToken = default) =>
-        wanted.FoundIn(await _books.FindCandidatesAsync(wanted, cancellationToken));
+    private Task<Guid?> FindArrivedAsync(MediaRequest request, CancellationToken cancellationToken) =>
+        FindArrivedAsync(request.Type, request.ExternalId, request.Title, ReadingRequestDetails.Read(request.DetailsJson), cancellationToken);
+
+    private Task<Guid?> FindArrivedAsync(string type, string externalId, string title, ReadingRequestDetails details, CancellationToken cancellationToken = default) =>
+        _books.FindOnShelfAsync(type, externalId, title, details, cancellationToken);
 
     public async Task ArrivedAsync(Guid libraryId, IReadOnlyCollection<Guid> bookIds, CancellationToken cancellationToken = default)
     {
         if (bookIds.Count == 0) return;
         try
         {
-            var open = (await _requestRepo.GetOpenRequestsAsync())
-                .Select(request => (Request: request, Wanted: RequestedBook.Of(request)))
-                .Where(row => row.Wanted != null)
-                .ToList();
+            var open = (await _requestRepo.GetOpenRequestsAsync()).Where(request => RequestTypes.IsReading(request.Type)).ToList();
             if (open.Count == 0) return;
 
             var arrived = await _books.GetAsync(bookIds, cancellationToken);
-            foreach (var (request, wanted) in open)
+            foreach (var request in open)
             {
-                if (wanted == null || !arrived.Any(wanted.Is)) continue;
-                if (await FindArrivedAsync(wanted, cancellationToken) is { } book) await MarkAvailableAsync(request, book.Id, notifyRequesters: true);
+                var mayBeDone = arrived.Count == 0 ? !RequestTypes.IsBook(request.Type) : RequestedBook.Of(request) is { } wanted && arrived.Any(wanted.Is);
+                if (mayBeDone && await FindArrivedAsync(request, cancellationToken) is { } found) await MarkAvailableAsync(request, found, notifyRequesters: true);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

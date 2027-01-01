@@ -43,6 +43,7 @@ public sealed class RequestApprovalManager(
         ["autoApproveComics"] = "Asking for a comic series can fetch hundreds of issues.",
         ["approveNextInSeries"] = "The next book of a series someone is reading is a safe bet.",
         ["approveKnownAuthors"] = "You already keep books by this author.",
+        ["approveKnownComics"] = "You already keep this comic, so more of it is no surprise.",
         ["maxReadingRequestsPerWeek"] = "Ten a week is plenty for most readers, and stops a whole shelf being asked for at once.",
         ["maxEpisodesPerSeason"] = "Drama seasons rarely pass 40 episodes; daily shows do.",
         ["includeSpecials"] = "Specials are often extras, so they shouldn't push a show over a limit.",

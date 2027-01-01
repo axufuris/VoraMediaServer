@@ -28,6 +28,7 @@ An account's `Users.RequestApproval` (`AccountRequestApproval`) is **ServerDefau
 | Approve comics automatically | off |
 | Approve the next book in a series being read | on |
 | Approve books by authors in the library | on |
+| Approve more of a comic in the library (another run of a series by that name) | on |
 | Most books and comics per account in 7 days | 10 (can be switched off) |
 | Most missing episodes | 100 (can be switched off) |
 | Most missing seasons | 10 (can be switched off) |

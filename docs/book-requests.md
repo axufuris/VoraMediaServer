@@ -2,7 +2,7 @@
 
 How Vora asks Chaptarr for e-books and audiobooks and Kapowarr for comics. Both are request providers like Radarr and Sonarr, with more to say than those need.
 
-**Chaptarr is offered; Kapowarr isn't yet.** Kapowarr's two classes carry `[NotOffered]`, so `PluginLoaderExtensions` skips them: they are on no admin page and nothing calls them.
+A book is asked for by title. A comic is asked for by *run*: one Comic Vine volume, such as the 2016 series and not the 2020 one.
 
 ## The queue
 
@@ -10,11 +10,15 @@ How Vora asks Chaptarr for e-books and audiobooks and Kapowarr for comics. Both 
 - **What can be asked for** (`ReadingRequestManager`): a type with a default request server that is on and a library of that type on this server. An account or profile limited by age ratings or to some libraries (`ReadingRequestLimits`) can request none of them, because the apps give no rating to judge by. `GET /api/requests/reading/types`, `GET /search?type=&q=` and `POST` answer 404 to anyone who may not.
 - **Both formats.** With `letPersonChoose` on, a person may ask for both (when both libraries are there) and gets only what they picked. An open request for both counts as the request for either format. Off, the two *adds* settings decide. The author and the choice are kept in `MediaRequests.DetailsJson` (`ReadingRequestDetails`).
 - **Sending.** A request that couldn't be sent waits with the reason `COULD_NOT_SEND` and the app's own words, and admins get a notice. `PUT /api/requests/{id}/approve` answers 400 with `{ message }`. `GET /api/requests/{id}/progress` asks the app how far it has got; for both formats it answers with the one furthest behind, which is also how a format the app refused shows up.
-- **Arrival.** `AudiobookScanManager` and `EbookScanManager` tell `IBookArrivals.ArrivedAsync` which books a scan added or changed. `RequestedBook` matches by ASIN or Open Library id, else by title **and** an author; a request for both formats is done when both are there.
+- **Arrival.** `AudiobookScanManager` and `EbookScanManager` tell `IBookArrivals.ArrivedAsync` which books a scan added or changed. `RequestedBook` matches by ASIN or Open Library id, else by title **and** an author; a request for both formats is done when both are there. `ComicScanManager` tells it too: a comic request is done when the first issue of that run is in a library. `RequestedComic` matches the run's Comic Vine id, and a run without one by series name **and** start year. The hourly reconcile catches an id filled in after the scan.
 
 ## On the web
 
-`pages/Client/Discovery/BookRequestsPage.tsx` at `/discovery/books`, opened by *Request a book* on Discover when something can be requested. The queue card shows the author, the formats and the progress; the server form is `components/Admin/Settings/ReadingServerFields.tsx`. On the calendar a book stays on the day it names, whatever the viewer's time zone, and opens only when it is in the library.
+`pages/Client/Discovery/BookRequestsPage.tsx` at `/discovery/books`, opened by *Request a book* on Discover when something can be requested. The queue card shows the author, the formats and the progress; the server form is `components/Admin/Settings/ReadingServerFields.tsx`. On the calendar a book stays on the day it names, whatever the viewer's time zone. It opens when it is in the library; otherwise, and on a right-click or long press, its menu offers *Want to Read* or *Want to Listen*.
+
+## What a profile follows on the calendar
+
+`GET /api/calendar` sends `isFollowed` on every entry, for *Only what I follow*. `CalendarFollows` sets it for the asking profile: a title on its own watchlist (`isWatchlisted` on a film or episode is anyone's), a show it has watched some of, a book of a series it has started (the series as Chaptarr names it, with a shared author), or an issue of a comic series it has started (by Comic Vine id). It also links a coming book to the copy on the shelf in the same format, and sets a book's `isWatchlisted` for this profile alone.
 
 ## The pieces
 
@@ -89,5 +93,5 @@ Since then the whole path (search, request, approve, refusal, progress, arrival)
 
 ## Still to do
 
-- Comics: the server side of the queue knows them, but `KapowarrRequestProvider` and its calendar stay `[NotOffered]` until comic libraries are there and a series can be matched by its Comic Vine id.
+- Comics: the path from search to arrival is covered by tests with made-up servers only. Asking for single missing issues is built in the provider (`ReadingRequest.IssueIds`) but nothing in Vora offers it yet.
 - The search and request page on the phone and TV apps, and the book types on their calendars. An app that shows them sends `reading-calendar` in `X-Vora-Capabilities`.

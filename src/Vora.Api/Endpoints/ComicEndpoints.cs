@@ -2,9 +2,14 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
 using Vora.Application.Books;
+using Vora.Application.Books.Details;
 using Vora.Application.Comics;
+using Vora.Application.Comics.Details;
+using Vora.Application.Comics.Panels;
 using Vora.Application.Comics.ViewModels;
 using Vora.Application.Media;
+using Vora.Application.Tasks;
+using Vora.Domain.Entities.Comics;
 using Vora.Domain.Enums;
 
 namespace Vora.Api.Endpoints;
@@ -21,6 +26,22 @@ public class SetComicSeriesFinishedDto
     public Guid? ThroughIssueId { get; set; }
 }
 
+public class SaveComicPanelsDto
+{
+    public List<ComicPanelVM>? Panels { get; set; }
+}
+
+public class SaveComicCreditsPageDto
+{
+    public bool IsCredits { get; set; }
+}
+
+public class ChooseComicMatchDto
+{
+    public string ProviderId { get; set; } = string.Empty;
+    public string ExternalId { get; set; } = string.Empty;
+}
+
 public static class ComicEndpoints
 {
     public static IEndpointRouteBuilder MapComicEndpoints(this IEndpointRouteBuilder routes)
@@ -30,6 +51,9 @@ public static class ComicEndpoints
         group.MapGet("/series", ListSeriesAsync).WithName("ListComicSeries").Produces<ComicSeriesPageVM>(StatusCodes.Status200OK);
         group.MapGet("/series/{seriesId:guid}", GetSeriesAsync).WithName("GetComicSeries").Produces<ComicSeriesDetailsVM>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
         group.MapPost("/series/{seriesId:guid}/finished", SetSeriesFinishedAsync).WithName("SetComicSeriesFinished").Produces(StatusCodes.Status204NoContent).Produces(StatusCodes.Status404NotFound);
+        group.MapPost("/series/{seriesId:guid}/refresh-details", RefreshDetailsAsync).WithName("RefreshComicDetails").RequireAuthorization("AdminOnly").Produces(StatusCodes.Status202Accepted).Produces(StatusCodes.Status404NotFound);
+        group.MapGet("/runs/{runId:guid}/matches", FindMatchesAsync).WithName("FindComicMatches").RequireAuthorization("AdminOnly").Produces<ComicMatchesVM>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
+        BookEndpoints.MapLookup(group.MapPost("/runs/{runId:guid}/match", ChooseMatchAsync), "ChooseComicMatch");
         group.MapGet("/issues", ListIssuesAsync).WithName("ListComicIssues").Produces<ComicIssuePageVM>(StatusCodes.Status200OK);
         group.MapGet("/issues/{issueId:guid}", GetIssueAsync).WithName("GetComicIssue").Produces<ComicIssueDetailsVM>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
         group.MapGet("/issues/{issueId:guid}/pages", GetPagesAsync)
@@ -37,6 +61,9 @@ public static class ComicEndpoints
             .Produces<ComicPagesVM>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
+
+        MapPageEdit(group.MapPut("/issues/{issueId:guid}/versions/{versionId:guid}/pages/{index:int}/panels", SavePanelsAsync), "SaveComicPagePanels");
+        MapPageEdit(group.MapPut("/issues/{issueId:guid}/versions/{versionId:guid}/pages/{index:int}/credits", SaveCreditsAsync), "SaveComicCreditsPage");
 
         group.MapGet("/topics", ListTopicsAsync).WithName("ListComicTopics").Produces<List<ComicTopicVM>>(StatusCodes.Status200OK);
         group.MapGet("/people", ListPeopleAsync).WithName("ListComicPeople").Produces<List<ComicPersonVM>>(StatusCodes.Status200OK);
@@ -51,6 +78,13 @@ public static class ComicEndpoints
         MapState(group.MapPost("/issues/{issueId:guid}/start-over", StartOverAsync), "StartComicOver");
         MapState(group.MapPost("/issues/{issueId:guid}/hide", HideAsync), "HideComicFromContinueReading");
 
+        routes.MapGet("/api/comics/pages/{token}/{index:int}/panels", GetPanelsAsync)
+            .WithTags("Comics")
+            .WithName("GetComicPagePanels")
+            .AllowAnonymous()
+            .Produces<ComicPanelsVM>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
+
         routes.MapGet("/api/comics/pages/{token}/{index:int}", ReadPageAsync)
             .WithTags("Comics")
             .WithName("ReadComicPage")
@@ -63,6 +97,31 @@ public static class ComicEndpoints
 
     private static void MapState(RouteHandlerBuilder route, string name) =>
         route.WithName(name).Produces<ComicReadingStateVM>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
+
+    private static void MapPageEdit(RouteHandlerBuilder route, string name) =>
+        route
+            .WithName(name)
+            .RequireAuthorization("AdminOnly")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
+
+    private static async Task<IResult> RefreshDetailsAsync(Guid seriesId, IComicDetailsManager details, ITaskQueueManager tasks, CancellationToken ct)
+    {
+        if (await details.AskAgainAsync(seriesId, ct) is not { } libraryId) return Results.NotFound();
+        tasks.QueueLookUpBookDetails(libraryId);
+        return Results.Accepted();
+    }
+
+    private static async Task<IResult> FindMatchesAsync(Guid runId, [FromQuery] string? name, [FromQuery] int? year, IComicDetailsManager details, CancellationToken ct) =>
+        await details.SearchAsync(runId, name, year, ct) is { } matches ? Results.Ok(matches) : Results.NotFound();
+
+    private static async Task<IResult> ChooseMatchAsync(Guid runId, [FromBody] ChooseComicMatchDto body, IComicDetailsManager details, ITaskQueueManager tasks, CancellationToken ct)
+    {
+        var chosen = await details.ChooseAsync(runId, body.ProviderId, body.ExternalId, ct);
+        if (chosen.Outcome == CatalogLookupOutcome.Done) tasks.QueueLookUpBookDetails(chosen.LibraryId);
+        return BookEndpoints.Describe(chosen.Outcome);
+    }
 
     private static async Task<IResult> ListSeriesAsync(
         [FromQuery] Guid? libraryId, [FromQuery] Guid? personId, [FromQuery] Guid? topicId, [FromQuery] string? publisher, [FromQuery] string? search,
@@ -124,6 +183,28 @@ public static class ComicEndpoints
         http.Response.Headers.XContentTypeOptions = "nosniff";
         return Results.Stream(page.Content, page.MediaType);
     }
+
+    private static async Task<IResult> GetPanelsAsync(string token, int index, [FromQuery] bool? rightToLeft, IComicPageManager pages, CancellationToken ct) =>
+        OrNotFound(await pages.GetPanelsAsync(token, index, rightToLeft ?? false, ct));
+
+    private static async Task<IResult> SavePanelsAsync(
+        Guid issueId, Guid versionId, int index, [FromBody] SaveComicPanelsDto body, ClaimsPrincipal user, IComicPageEditor editor, CancellationToken ct)
+    {
+        var panels = body.Panels?.Select(panel => new ComicPanel(panel.Left, panel.Top, panel.Width, panel.Height)).ToList();
+        return Describe(await editor.SavePanelsAsync(issueId, versionId, index, panels, user.GetMediaAccessFilter(), ct));
+    }
+
+    private static async Task<IResult> SaveCreditsAsync(
+        Guid issueId, Guid versionId, int index, [FromBody] SaveComicCreditsPageDto body, ClaimsPrincipal user, IComicPageEditor editor, CancellationToken ct) =>
+        Describe(await editor.SaveCreditsAsync(issueId, versionId, index, body.IsCredits, user.GetMediaAccessFilter(), ct));
+
+    private static IResult Describe(ComicPageEditOutcome outcome) =>
+        outcome switch
+        {
+            ComicPageEditOutcome.Saved => Results.NoContent(),
+            ComicPageEditOutcome.BadPanels => Results.Problem($"A page can have up to {ComicPageEditor.MostPanels} panels, and each must lie on the page.", statusCode: StatusCodes.Status400BadRequest, title: "These panels can't be saved"),
+            _ => Results.NotFound()
+        };
 
     private static async Task<IResult> ListTopicsAsync([FromQuery] ComicTopicKind? kind, [FromQuery] Guid? libraryId, ClaimsPrincipal user, IComicRepository comics, CancellationToken ct) =>
         Results.Ok(await comics.ListTopicsAsync(kind ?? ComicTopicKind.StoryArc, libraryId, user.GetMediaAccessFilter(), ct));

@@ -1,7 +1,7 @@
 import { findWords } from './chapterText';
 import { contentsOf, currentEntry, pagesLeftInChapter, placeAtProgress, spokenAt, type ContentsEntry } from './bookMap';
 import type { ReaderEngine, ReaderEngineFactory } from './ReaderEngine';
-import type { Arrival, NarratedChapter, ReaderLook, ReaderMark, ReaderTap, ReadingBook, ReadingLocator, SpokenPart } from './readingTypes';
+import type { Arrival, NarratedChapter, ReaderLook, ReaderMark, ReaderSelection, ReaderTap, ReadingBook, ReadingLocator, SpokenPart } from './readingTypes';
 import { withoutFragment } from './readingTypes';
 
 export const READER_FORMAT = 1;
@@ -39,6 +39,7 @@ export interface ReaderCoreEvents {
     moved?(position: ReaderPosition): void;
     savePlace?(place: ReadingLocator, progress: number): void;
     menuTapped?(): void;
+    selected?(selection: ReaderSelection | undefined): void;
     spokenChosen?(part: SpokenPart): void;
     chapterFailed?(place: ReadingLocator): void;
     followChanged?(following: boolean): void;
@@ -112,6 +113,7 @@ export class ReaderCore {
         this.engine = createEngine(container, book, look, {
             moved: (locator, atEnd) => this.moved(locator, atEnd),
             tapped: tap => this.tapped(tap),
+            selected: selection => events.selected?.(selection),
             linkOpened: address => events.linkOpened?.(address),
             chapterFailed: failed => events.chapterFailed?.(failed),
             keyPressed: event => events.keyPressed?.(event),
@@ -209,6 +211,10 @@ export class ReaderCore {
 
     setMarks(marks: ReaderMark[]): Promise<string[]> {
         return this.engine.setMarks('marks', marks);
+    }
+
+    clearSelection(): void {
+        this.engine.clearSelection();
     }
 
     async speakAt(seconds: number): Promise<void> {

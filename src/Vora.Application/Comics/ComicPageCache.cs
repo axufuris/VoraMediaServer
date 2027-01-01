@@ -30,9 +30,12 @@ public sealed class ComicPageCache(string folder, long maxBytes, ILogger<ComicPa
         }
     }
 
-    internal FileStream? Open(ComicFileStamp comic, int page, int? width)
+    internal FileStream? Open(ComicFileStamp comic, int page, int? width) => Open(PathFor(comic, page, NameOf(width)));
+
+    internal FileStream? OpenNote(ComicFileStamp comic, int page, string note) => Open(PathFor(comic, page, note));
+
+    private FileStream? Open(string path)
     {
-        var path = PathFor(comic, page, width);
         try
         {
             var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
@@ -45,11 +48,14 @@ public sealed class ComicPageCache(string folder, long maxBytes, ILogger<ComicPa
         }
     }
 
-    internal bool Contains(ComicFileStamp comic, int page, int? width) => File.Exists(PathFor(comic, page, width));
+    internal bool Contains(ComicFileStamp comic, int page, int? width) => File.Exists(PathFor(comic, page, NameOf(width)));
 
-    internal void Add(ComicFileStamp comic, int page, int? width, byte[] content)
+    internal void Add(ComicFileStamp comic, int page, int? width, byte[] content) => Add(PathFor(comic, page, NameOf(width)), content);
+
+    internal void AddNote(ComicFileStamp comic, int page, string note, byte[] content) => Add(PathFor(comic, page, note), content);
+
+    private void Add(string path, byte[] content)
     {
-        var path = PathFor(comic, page, width);
         var unfinished = $"{path}.{Guid.NewGuid():N}{UnfinishedExtension}";
         try
         {
@@ -139,10 +145,12 @@ public sealed class ComicPageCache(string folder, long maxBytes, ILogger<ComicPa
         }
     }
 
-    private string PathFor(ComicFileStamp comic, int page, int? width) => Path.Combine(
+    private static string NameOf(int? width) => width?.ToString(CultureInfo.InvariantCulture) ?? "original";
+
+    private string PathFor(ComicFileStamp comic, int page, string name) => Path.Combine(
         folder,
         FolderNameFor(comic.Path),
-        $"{comic.Version}-{page.ToString("D5", CultureInfo.InvariantCulture)}-{width?.ToString(CultureInfo.InvariantCulture) ?? "original"}{PageExtension}");
+        $"{comic.Version}-{page.ToString("D5", CultureInfo.InvariantCulture)}-{name}{PageExtension}");
 
     internal static string Hash(string text) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..32];
 

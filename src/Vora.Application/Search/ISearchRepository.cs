@@ -16,5 +16,6 @@ public interface ISearchRepository
         bool blockUnrated);
 
     Task<IEnumerable<ActorSearchResultVM>> SearchActorsAsync(string query, int limit);
+    Task<List<BookPersonSearchResultVM>> SearchBookPeopleAsync(string query, int limit, ReadingSearchViewer viewer, CancellationToken cancellationToken = default);
     Task<IEnumerable<CollectionSearchResultVM>> SearchCollectionsAsync(string query, int limit, MediaAccessFilter access, DateOnly today);
 }

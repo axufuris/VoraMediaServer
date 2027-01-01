@@ -43,6 +43,12 @@ public static class SearchEndpoints
             user.GetAllowedMusicRatings(),
             user.BlockUnratedContent(),
             liveTvViewer: LiveTvViewer(user, httpContext),
+            readingViewer: new ReadingSearchViewer(
+                user.GetProfileId(),
+                user.GetMediaAccessFilter(),
+                httpContext.Request.ClientShows(ClientCapabilities.Ebooks),
+                httpContext.Request.ClientShows(ClientCapabilities.Audiobooks),
+                httpContext.Request.ClientShows(ClientCapabilities.Comics)),
             cancellationToken: cancellationToken);
 
         return Results.Ok(results);

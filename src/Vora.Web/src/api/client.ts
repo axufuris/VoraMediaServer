@@ -72,7 +72,7 @@ function clientIdentity(): ClientIdentity {
 
 // The kinds of library this build can open. The server leaves every kind a
 // client doesn't name out of its answers.
-const SUPPORTED_MEDIA = 'audiobooks,ebooks,comics,reading-calendar,reading-watchlist';
+const SUPPORTED_MEDIA = 'audiobooks,ebooks,comics,reading-calendar,reading-watchlist,reading-discovery';
 
 function deviceHeaders(): Record<string, string> {
     const deviceId = localStorage.getItem(StorageKeys.deviceId);

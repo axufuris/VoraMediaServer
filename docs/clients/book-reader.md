@@ -43,6 +43,13 @@ reader reports `chapterFailed` with the place. Ask for a new address and open th
   sentences are known. Play that HLS address and call `speakAt` with its time.
 - **Nothing in a book runs**: chapters are cleaned again on arrival (`cleanChapter.ts`), and links to
   websites (`data-vora-link`, http and https only) are reported to the app, which asks before opening one.
+- **Selecting text** (long press or mouse) reports `selected` with `text` (at most 4,000 characters, cut at a whole word),
+  `locator` and `box`, and again whenever one of them changes. `box` is in CSS pixels from the top left of the web view:
+  points on iPhone, dp on Android. Show the highlight button beside it. Save `text` as `quotedText` and `locator` as it
+  is, then call `setMarks` and `clearSelection()`. `selectionCleared` comes when nothing is selected any more, or when it
+  is off the screen. Turning the page clears the selection; the tap that ends one does nothing else.
+- **A note about a page** has no selection: save it with the place from `moved`, without `quotedText`, and leave it out of
+  `setMarks`. The text in that place is the page's first words, so they would be underlined.
 - At most two pages side by side, however wide the window.
 
 ## What Readium gets wrong, and where it is fixed

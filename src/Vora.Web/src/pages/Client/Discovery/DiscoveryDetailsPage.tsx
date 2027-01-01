@@ -17,6 +17,8 @@ import { profileIdForServer } from '../../../api/client';
 import { formatRuntime } from '../../../utils/formatRuntime';
 import { formatDate } from '../../../utils/serverTime';
 import Button from '../../../components/Client/Primitives/Button';
+import ReadingDetails from '../../../components/Discovery/ReadingDetails';
+import { isReadingType } from '../../../utils/readingType';
 
 function addedMessage(request: WatchlistRequestOutcome): string {
     if (request.requestStatus === 'Pending') return 'Added to watchlist · Awaiting administrator approval';
@@ -26,6 +28,11 @@ function addedMessage(request: WatchlistRequestOutcome): string {
 }
 
 export default function DiscoveryDetailsPage() {
+    const { type } = useParams<{ type: string }>();
+    return isReadingType(type) ? <ReadingDetails type={type} /> : <ScreenDetailsPage />;
+}
+
+function ScreenDetailsPage() {
     const dialog = useDialog();
     const { toast, showToast } = useActionToast();
     const { serverId, providerId, type, externalId } = useParams<{ serverId?: string, providerId: string, type: string, externalId: string }>();

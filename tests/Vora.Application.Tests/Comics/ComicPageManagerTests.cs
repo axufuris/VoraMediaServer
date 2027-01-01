@@ -3,7 +3,10 @@ using NSubstitute;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Vora.Application.Comics;
+using Vora.Application.Comics.Panels;
+using Vora.Domain.Entities.Comics;
 using Vora.Application.Comics.Pdf;
+using Vora.Application.Comics.ViewModels;
 using Vora.Application.Media;
 using Vora.Application.Streaming;
 using Vora.Domain.Enums;
@@ -16,6 +19,8 @@ public sealed class ComicPageManagerTests : IDisposable
     private readonly IComicRepository _comics = Substitute.For<IComicRepository>();
     private readonly Guid _issue = Guid.NewGuid();
     private readonly Guid _file = Guid.NewGuid();
+    private readonly IComicPanelFinder _finder = Substitute.For<IComicPanelFinder>();
+    private readonly List<ComicPageEdit> _edits = [];
     private readonly ComicPageManager _manager;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -23,9 +28,12 @@ public sealed class ComicPageManagerTests : IDisposable
     public ComicPageManagerTests()
     {
         var signer = new StreamingTokenSigner(Microsoft.Extensions.Options.Options.Create(new Application.Auth.JwtOptions { SecretKey = new string('k', 64) }), NullLogger<StreamingTokenSigner>.Instance);
-        var reader = new ComicReader(new ComicPageCache(Path.Combine(_root, "cache"), 100_000_000, NullLogger<ComicPageCache>.Instance), Substitute.For<IPdfPages>(), Substitute.For<IAvifDecoder>());
+        var cache = new ComicPageCache(Path.Combine(_root, "cache"), 100_000_000, NullLogger<ComicPageCache>.Instance);
+        var reader = new ComicReader(cache, Substitute.For<IPdfPages>(), Substitute.For<IAvifDecoder>());
         _comics.GetFactsAsync(_issue, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(new ComicFacts(_issue, Guid.NewGuid(), 3, ComicDirection.LeftToRight));
-        _manager = new ComicPageManager(_comics, reader, signer, NullLogger<ComicPageManager>.Instance);
+        var edits = Substitute.For<IComicPageEditRepository>();
+        edits.ListAsync(_issue, Arg.Any<CancellationToken>()).Returns(_edits);
+        _manager = new ComicPageManager(_comics, reader, new ComicPanels(reader, _finder, cache, NullLogger<ComicPanels>.Instance), edits, signer, NullLogger<ComicPageManager>.Instance);
     }
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
@@ -107,6 +115,70 @@ public sealed class ComicPageManagerTests : IDisposable
         }
     }
 
+    private async Task<List<ComicPanelVM>?> PanelsAsync(string? url)
+    {
+        var parts = (url ?? "").Split('/', '?', '=');
+        return (await _manager.GetPanelsAsync(parts[4], int.Parse(parts[5]), bool.Parse(parts[^1]), Token))?.Panels;
+    }
+
+    [Fact]
+    public async Task Panels_come_in_reading_order_and_are_found_once()
+    {
+        Keep(("1.png", Png(600, 900)));
+        _finder.Find(Arg.Any<Stream>()).Returns([new ComicPanel(0.5, 0, 0.5, 1), new ComicPanel(0, 0, 0.5, 1)]);
+        var url = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).Pages?.Pages[0].PanelsUrl;
+
+        (await PanelsAsync(url))?.Select(panel => panel.Left).Should().Equal(0, 0.5);
+        (await PanelsAsync(url?.Replace("false", "true")))?.Select(panel => panel.Left).Should().Equal(0.5, 0);
+        _finder.Received(1).Find(Arg.Any<Stream>());
+    }
+
+    [Fact]
+    public async Task Manga_asks_for_its_panels_from_right_to_left()
+    {
+        Keep(("1.png", Png(600, 900)));
+        _comics.GetFactsAsync(_issue, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(new ComicFacts(_issue, Guid.NewGuid(), 1, ComicDirection.RightToLeft));
+
+        (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).Pages?.Pages[0].PanelsUrl.Should().EndWith("rightToLeft=true");
+    }
+
+    [Fact]
+    public async Task A_page_whose_panels_cannot_be_found_is_shown_whole()
+    {
+        Keep(("1.png", Png(600, 900)));
+        _finder.Find(Arg.Any<Stream>()).Returns(_ => throw new InvalidImageContentException("broken"));
+        var url = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).Pages?.Pages[0].PanelsUrl;
+
+        (await PanelsAsync(url)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Panels_set_by_hand_win_keep_their_order_and_can_be_none()
+    {
+        Keep(("1.png", Png(300, 400)), ("2.png", Png(300, 400)), ("3.png", Png(300, 400)), ("4.png", Png(300, 400)));
+        _finder.Find(Arg.Any<Stream>()).Returns([new ComicPanel(0, 0, 1, 0.5), new ComicPanel(0, 0.5, 1, 0.5)]);
+        ComicPageEdit Edit(string name, List<ComicPanel>? panels, int width = 300) => new() { ComicIssueId = _issue, PageName = name, PageWidth = width, PageHeight = 400, Panels = panels };
+        _edits.AddRange([Edit("1.png", [new ComicPanel(0.5, 0, 0.5, 1), new ComicPanel(0, 0, 0.5, 1)]), Edit("2.png", []), Edit("3.png", [new ComicPanel(0, 0, 1, 1)], width: 999)]);
+
+        var pages = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).Pages?.Pages ?? [];
+
+        pages.Select(page => page.IsEdited).Should().Equal(true, true, false, false);
+        pages[1].PanelsUrl.Should().BeNull();
+        (await PanelsAsync(pages[0].PanelsUrl))?.Select(panel => panel.Left).Should().Equal(0.5, 0);
+        (await PanelsAsync(pages[2].PanelsUrl)).Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task Covers_strips_and_credits_have_no_panels()
+    {
+        Keep(("p1.png", Png(600, 900)), ("p2.png", Png(200, 900)), ("p3.png", Png(600, 900)), ("p4.png", Png(600, 900)), ("zz-thanks.png", Png(600, 900)));
+
+        var pages = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).Pages?.Pages ?? [];
+
+        pages.Select(page => page.PanelsUrl != null).Should().Equal(false, false, true, true, false);
+        pages.Select(page => page.IsCredits).Should().Equal(false, false, false, false, true);
+    }
+
     [Fact]
     public async Task A_changed_address_opens_nothing()
     {
@@ -116,6 +188,8 @@ public sealed class ComicPageManagerTests : IDisposable
 
         (await _manager.OpenPageAsync(token, 0, 240, null, Token)).Should().NotBeNull();
         (await _manager.OpenPageAsync("x" + token, 0, 240, null, Token)).Should().BeNull();
+        (await _manager.GetPanelsAsync("x" + token, 0, false, Token)).Should().BeNull();
+        (await _manager.GetPanelsAsync(token, 5, false, Token)).Should().BeNull();
         (await _manager.OpenPageAsync(token, 5, 240, null, Token)).Should().BeNull();
         (await _manager.OpenPageAsync(token, -1, 240, null, Token)).Should().BeNull();
         (await _manager.OpenPageAsync(token, 0, 240, new ComicPiece(3, 2), Token)).Should().BeNull();

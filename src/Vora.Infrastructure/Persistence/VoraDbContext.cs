@@ -52,7 +52,9 @@ public class VoraDbContext : DbContext
     public DbSet<ComicIssue> ComicIssues { get; set; }
     public DbSet<ComicTopic> ComicTopics { get; set; }
     public DbSet<ComicIssueTopic> ComicIssueTopics { get; set; }
+    public DbSet<ComicPageEdit> ComicPageEdits { get; set; }
     public DbSet<BookWork> BookWorks { get; set; }
+    public DbSet<CatalogLink> CatalogLinks { get; set; }
     public DbSet<UnreadableLibraryFile> UnreadableLibraryFiles { get; set; }
     public DbSet<MediaItemChapter> MediaChapters { get; set; }
     public DbSet<Artist> Artists { get; set; }
@@ -968,6 +970,22 @@ public class VoraDbContext : DbContext
                   .OnDelete(DeleteBehavior.SetNull);
         });
 
+        modelBuilder.Entity<CatalogLink>(entity =>
+        {
+            entity.Property(e => e.ProviderId).HasMaxLength(64);
+            entity.Property(e => e.ExternalId).HasMaxLength(64);
+            entity.Property(e => e.Region).HasMaxLength(16);
+            entity.Property(e => e.PageUrl).HasMaxLength(1024);
+
+            entity.HasIndex(e => new { e.MediaItemId, e.ProviderId }).IsUnique();
+            entity.HasIndex(e => new { e.ComicRunId, e.ProviderId }).IsUnique();
+            entity.HasIndex(e => new { e.ActorId, e.ProviderId }).IsUnique();
+
+            entity.HasOne(e => e.MediaItem).WithMany().HasForeignKey(e => e.MediaItemId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.ComicRun).WithMany().HasForeignKey(e => e.ComicRunId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Actor).WithMany().HasForeignKey(e => e.ActorId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<UnreadableLibraryFile>(entity =>
         {
             entity.Property(e => e.Reason).HasMaxLength(500);
@@ -1088,6 +1106,28 @@ public class VoraDbContext : DbContext
             entity.HasOne(e => e.ComicTopic)
                   .WithMany(t => t.Issues)
                   .HasForeignKey(e => e.ComicTopicId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ComicPageEdit>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.PageName).IsRequired().HasMaxLength(1000);
+            entity.Property(e => e.Panels)
+                  .HasColumnType("jsonb")
+                  .HasConversion(
+                      new ValueConverter<List<ComicPanel>?, string>(
+                          v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                          v => JsonSerializer.Deserialize<List<ComicPanel>>(v, (JsonSerializerOptions?)null)),
+                      new ValueComparer<List<ComicPanel>?>(
+                          (a, b) => a == null ? b == null : b != null && a.SequenceEqual(b),
+                          panels => panels == null ? 0 : panels.Aggregate(1, (hash, panel) => HashCode.Combine(hash, panel.GetHashCode())),
+                          panels => panels == null ? null : panels.ToList()));
+            entity.HasIndex(e => new { e.ComicIssueId, e.PageName, e.PageWidth, e.PageHeight }).IsUnique();
+
+            entity.HasOne(e => e.ComicIssue)
+                  .WithMany()
+                  .HasForeignKey(e => e.ComicIssueId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
     }

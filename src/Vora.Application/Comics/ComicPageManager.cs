@@ -1,9 +1,12 @@
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Books.Files;
+using Vora.Application.Comics.Panels;
 using Vora.Application.Comics.ViewModels;
 using Vora.Application.Media;
 using Vora.Application.Streaming;
+using Vora.Domain.Entities.Comics;
+using Vora.Domain.Enums;
 
 namespace Vora.Application.Comics;
 
@@ -14,10 +17,11 @@ public sealed record ComicPiece(int Index, int Of);
 public interface IComicPageManager
 {
     Task<ComicPagesAnswer> GetPagesAsync(Guid issueId, Guid? versionId, int? largestSide, int startPage, MediaAccessFilter access, CancellationToken cancellationToken = default);
+    Task<ComicPanelsVM?> GetPanelsAsync(string token, int index, bool rightToLeft, CancellationToken cancellationToken = default);
     Task<ComicPageImage?> OpenPageAsync(string token, int index, int? width, ComicPiece? piece, CancellationToken cancellationToken = default);
 }
 
-public sealed class ComicPageManager(IComicRepository comics, IComicReader reader, IStreamingTokenSigner signer, ILogger<ComicPageManager> logger) : IComicPageManager
+public sealed class ComicPageManager(IComicRepository comics, IComicReader reader, IComicPanels panels, IComicPageEditRepository edits, IStreamingTokenSigner signer, ILogger<ComicPageManager> logger) : IComicPageManager
 {
     public const string FileIsGone = "The comic's file can't be found. It may have been moved or its drive may be offline.";
     public const string CouldNotBeRead = "The comic's file could not be read.";
@@ -43,6 +47,9 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
             try
             {
                 var pages = await reader.GetPagesAsync(file.Path, cancellationToken);
+                var credits = ComicCreditsPage.IndexIn(pages);
+                var corrected = await edits.ListAsync(issueId, cancellationToken);
+                var rightToLeft = comic.Direction == ComicDirection.RightToLeft;
                 var side = largestSide is { } limit ? Math.Max(limit, SmallestSide) : int.MaxValue;
                 var root = $"/api/comics/pages/{signer.Sign(Scope, $"{issueId:N}|{file.Id:N}", Ttl)}";
                 return new ComicPagesAnswer(new ComicPagesVM
@@ -52,7 +59,7 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
                     Direction = comic.Direction,
                     StartPage = Math.Clamp(startPage, 0, Math.Max(0, pages.Count - 1)),
                     ExpiresAt = DateTime.UtcNow.Add(Ttl),
-                    Pages = pages.Select(page => Describe(page, root, side)).ToList()
+                    Pages = pages.Select(page => Describe(page, root, side, page.Index == credits, page.Index == 0 && pages.Count > 1, rightToLeft, ComicPageEditor.For(page, corrected))).ToList()
                 }, null);
             }
             catch (BookFileException ex)
@@ -71,16 +78,8 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
 
     public async Task<ComicPageImage?> OpenPageAsync(string token, int index, int? width, ComicPiece? piece, CancellationToken cancellationToken = default)
     {
-        if (index < 0
-            || piece is { } wanted && (wanted.Of is < 1 or > MostPieces || wanted.Index < 0 || wanted.Index >= wanted.Of)
-            || !signer.TryVerify(token, Scope, out var payload)
-            || payload.Split('|') is not [var issue, var file]
-            || !Guid.TryParse(issue, out var issueId)
-            || !Guid.TryParse(file, out var fileId)
-            || (await comics.GetFilesAsync(issueId, cancellationToken)).FirstOrDefault(f => f.Id == fileId) is not { } part)
-        {
-            return null;
-        }
+        if (piece is { } wanted && (wanted.Of is < 1 or > MostPieces || wanted.Index < 0 || wanted.Index >= wanted.Of)) return null;
+        if (await FileForAsync(token, index, cancellationToken) is not { } part) return null;
 
         try
         {
@@ -94,6 +93,41 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
         }
     }
 
+    public async Task<ComicPanelsVM?> GetPanelsAsync(string token, int index, bool rightToLeft, CancellationToken cancellationToken = default)
+    {
+        if (await FileForAsync(token, index, cancellationToken) is not { } part) return null;
+
+        try
+        {
+            if ((await reader.GetPagesAsync(part.Path, cancellationToken)).ElementAtOrDefault(index) is not { } page) return null;
+            var byHand = ComicPageEditor.For(page, await edits.ListAsync(part.IssueId, cancellationToken))?.Panels;
+            var shown = byHand ?? ComicPanelOrder.Sort(IsStrip(page) ? [] : await panels.FindAsync(part.Path, index, cancellationToken), rightToLeft, page.IsDoublePage);
+            return new ComicPanelsVM
+            {
+                Panels = shown.Select(panel => new ComicPanelVM { Left = panel.Left, Top = panel.Top, Width = panel.Width, Height = panel.Height }).ToList(),
+                IsEdited = byHand != null
+            };
+        }
+        catch (Exception ex) when (ex is BookFileException or IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning("Could not find the panels on page {Page} of {FilePath}: {Reason}", index + 1, part.Path, ex.Message);
+            return null;
+        }
+    }
+
+    private async Task<(Guid IssueId, string Path)?> FileForAsync(string token, int index, CancellationToken cancellationToken)
+    {
+        if (index < 0
+            || !signer.TryVerify(token, Scope, out var payload)
+            || payload.Split('|') is not [var issue, var file]
+            || !Guid.TryParse(issue, out var issueId)
+            || !Guid.TryParse(file, out var fileId))
+        {
+            return null;
+        }
+        return (await comics.GetFilesAsync(issueId, cancellationToken)).FirstOrDefault(f => f.Id == fileId) is { } part ? (issueId, part.Path) : null;
+    }
+
     private static async Task<ComicPageImage> CutAsync(ComicPageImage page, ComicPiece piece, CancellationToken cancellationToken)
     {
         if (!ComicPicture.CanDecode(page.MediaType)) return page;
@@ -105,10 +139,12 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
         }
     }
 
-    private static ComicPageVM Describe(ComicPage page, string root, int largestSide)
+    private static bool IsStrip(ComicPage page) => page.IsReadable && page.Height >= page.Width * StripShape;
+
+    private static ComicPageVM Describe(ComicPage page, string root, int largestSide, bool isCredits, bool isCover, bool rightToLeft, ComicPageEdit? edit)
     {
-        var known = page is { Width: > 0, Height: > 0 };
-        var isStrip = known && page.Height >= page.Width * StripShape;
+        var known = page.IsReadable;
+        var isStrip = IsStrip(page);
         var medium = !known || isStrip ? StepWithin(page, StripWidth, largestSide, fitsHeight: false) : StepWithin(page, page.Width * MediumHeight / page.Height, largestSide);
         var large = isStrip ? StepWithin(page, StripWidth, largestSide, fitsHeight: false) : StepWithin(page, page.IsDoublePage ? LargeWidth * 2 : LargeWidth, largestSide);
         var pieces = isStrip && largestSide < int.MaxValue ? PiecesFor(page, large, largestSide) : 1;
@@ -121,7 +157,10 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
             SmallUrl = Address(root, page.Index, SmallWidth),
             MediumUrl = Address(root, page.Index, medium),
             LargeUrl = Address(root, page.Index, large),
-            PieceUrls = pieces == 1 ? [] : Enumerable.Range(0, pieces).Select(i => $"{Address(root, page.Index, large)}&piece={i}&of={pieces}").ToList()
+            PieceUrls = pieces == 1 ? [] : Enumerable.Range(0, pieces).Select(i => $"{Address(root, page.Index, large)}&piece={i}&of={pieces}").ToList(),
+            IsCredits = edit?.IsCredits ?? isCredits,
+            IsEdited = edit != null,
+            PanelsUrl = (edit?.Panels is { } panels ? panels.Count == 0 : isStrip || (edit?.IsCredits ?? isCredits) || isCover) ? null : string.Create(CultureInfo.InvariantCulture, $"{root}/{page.Index}/panels?rightToLeft={(rightToLeft ? "true" : "false")}")
         };
     }
 

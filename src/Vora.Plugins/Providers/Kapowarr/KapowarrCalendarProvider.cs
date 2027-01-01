@@ -5,7 +5,6 @@ using Vora.Plugins.Providers.RequestServers;
 
 namespace Vora.Plugins.Providers.Kapowarr;
 
-[NotOffered]
 public sealed class KapowarrCalendarProvider(IHttpClientFactory clients, IServiceScopeFactory scopeFactory, ILogger<KapowarrCalendarProvider> logger, ILogger<KapowarrRequestProvider> requestLogger)
     : ReadingCalendarProviderBase(new KapowarrRequestProvider(clients, requestLogger), scopeFactory, logger)
 {

@@ -30,6 +30,7 @@ public class DiscoveryManagerRowEnrichmentTests
             _discoveryRepo,
             _mediaRepo,
             _requestRepo,
+            Substitute.For<IReadingDiscovery>(),
             NullLogger<DiscoveryManager>.Instance);
     }
 

@@ -27,6 +27,14 @@ describe('discovery navigation target', () => {
         expect(discoveryTarget(external, 'srv1')).toBe('/server/srv1/discovery/tmdb_discovery/Movie/1368337');
     });
 
+    it.each([['EBook', '/book/b1'], ['Audiobook', '/book/b1'], ['Comic', '/comic-series/b1']])('opens a held %s on its own kind of page', (type, page) => {
+        expect(discoveryTarget({ ...external, type, mediaItemId: 'b1' })).toBe(page);
+    });
+
+    it('encodes an id that is a name', () => {
+        expect(discoveryTarget({ providerId: 'librivox_discovery', type: 'Audiobook', externalId: 'a b/c' })).toBe('/discovery/librivox_discovery/Audiobook/a%20b%2Fc');
+    });
+
     // The field is optional on the wire, and an absent one has to read the same
     // as a null rather than producing "/media/undefined".
     it.each([null, undefined, ''])('treats %s as not held', mediaItemId => {

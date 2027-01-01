@@ -15,6 +15,8 @@ interface ComicReaderPanelProps {
     onChange: (change: Partial<ComicReaderSettings>) => void;
     rightToLeft: boolean;
     onRightToLeft: (rightToLeft: boolean) => void;
+    guided?: boolean;
+    onGuided: (guided: boolean) => void;
     zoom: number;
     onZoomStep: (direction: 1 | -1) => void;
     onZoomReset: () => void;
@@ -50,12 +52,25 @@ function Choices<T extends string>({ label, options, value, onPick }: { label: s
     );
 }
 
-export default function ComicReaderPanel({ settings, onChange, rightToLeft, onRightToLeft, zoom, onZoomStep, onZoomReset, onClose }: ComicReaderPanelProps) {
+function Toggle({ label, hint, checked, onChange }: { label: string; hint?: string; checked: boolean; onChange: (checked: boolean) => void }) {
+    return (
+        <div className="flex items-center justify-between gap-4 text-sm">
+            <span>
+                {label}
+                {hint && <span className="block text-xs text-[var(--vora-text-muted)]">{hint}</span>}
+            </span>
+            <Switch aria-label={label} checked={checked} onChange={onChange} />
+        </div>
+    );
+}
+
+export default function ComicReaderPanel({ settings, onChange, rightToLeft, onRightToLeft, guided, onGuided, zoom, onZoomStep, onZoomReset, onClose }: ComicReaderPanelProps) {
     const cardRef = useRef<HTMLElement>(null);
     useModalEscape(cardRef, true, onClose);
     useFocusTrap(cardRef, true);
     useFocusReturn(true);
     const scrolls = settings.view === 'webtoon';
+    const byPanel = guided === true && !scrolls;
 
     return (
         <div className="absolute inset-0 z-20" onClick={onClose}>
@@ -73,20 +88,17 @@ export default function ComicReaderPanel({ settings, onChange, rightToLeft, onRi
                 </header>
                 <div className="flex flex-col gap-5 overflow-y-auto px-5 pb-5 pt-2">
                     <Choices label="Pages" options={VIEWS} value={settings.view} onPick={view => onChange({ view })} />
-                    {settings.view === 'spreads' && <p className="-mt-3 text-xs text-[var(--vora-text-muted)]">An upright screen shows one page at a time.</p>}
-                    {!scrolls && <Choices label="Fit" options={FITS} value={settings.fit} onPick={fit => onChange({ fit })} />}
-                    <Setting label="Zoom">
+                    {settings.view === 'spreads' && !byPanel && <p className="-mt-3 text-xs text-[var(--vora-text-muted)]">An upright screen shows one page at a time.</p>}
+                    {guided !== undefined && !scrolls && <Toggle label="Guided View" hint="Moves from panel to panel." checked={guided} onChange={onGuided} />}
+                    {byPanel && <Toggle label="Show the whole page first" checked={settings.wholePageFirst} onChange={wholePageFirst => onChange({ wholePageFirst })} />}
+                    {!scrolls && !byPanel && <Choices label="Fit" options={FITS} value={settings.fit} onPick={fit => onChange({ fit })} />}
+                    {!byPanel && <Setting label="Zoom">
                         <IconButton type="button" surface="raised" className="h-9 w-9" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => onZoomStep(-1)}><ZoomOutIcon /></IconButton>
                         <span className="w-14 text-center text-sm tabular-nums">{Math.round(zoom * 100)}%</span>
                         <IconButton type="button" surface="raised" className="h-9 w-9" aria-label="Zoom in" onClick={() => onZoomStep(1)}><ZoomInIcon /></IconButton>
                         <Button type="button" variant="ghost" size="sm" disabled={zoom === 1} onClick={onZoomReset}>Reset</Button>
-                    </Setting>
-                    {!scrolls && (
-                        <div className="flex items-center justify-between gap-4 text-sm">
-                            <span>Read right to left</span>
-                            <Switch aria-label="Read right to left" checked={rightToLeft} onChange={onRightToLeft} />
-                        </div>
-                    )}
+                    </Setting>}
+                    {!scrolls && <Toggle label="Read right to left" checked={rightToLeft} onChange={onRightToLeft} />}
                 </div>
             </section>
         </div>

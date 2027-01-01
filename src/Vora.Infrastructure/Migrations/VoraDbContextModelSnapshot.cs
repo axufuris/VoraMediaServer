@@ -429,6 +429,43 @@ namespace Vora.Infrastructure.Migrations
                     b.ToTable("ComicIssueTopics");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicPageEdit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ComicIssueId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool?>("IsCredits")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("PageHeight")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PageName")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("PageWidth")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Panels")
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ComicIssueId", "PageName", "PageWidth", "PageHeight")
+                        .IsUnique();
+
+                    b.ToTable("ComicPageEdits");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicRun", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1664,6 +1701,63 @@ namespace Vora.Infrastructure.Migrations
                     b.HasIndex("Tag");
 
                     b.ToTable("ArtistTags");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Media.CatalogLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CheckedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ComicRunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid?>("MediaItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PageUrl")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
+                    b.Property<string>("ProviderId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Region")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.PrimitiveCollection<List<string>>("Supplied")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.PrimitiveCollection<List<string>>("TextSources")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId", "ProviderId")
+                        .IsUnique();
+
+                    b.HasIndex("ComicRunId", "ProviderId")
+                        .IsUnique();
+
+                    b.HasIndex("MediaItemId", "ProviderId")
+                        .IsUnique();
+
+                    b.ToTable("CatalogLinks");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Media.Company", b =>
@@ -5878,6 +5972,9 @@ namespace Vora.Infrastructure.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
 
+                    b.PrimitiveCollection<List<string>>("GenreNames")
+                        .HasColumnType("text[]");
+
                     b.Property<bool>("IsAbridged")
                         .HasColumnType("boolean");
 
@@ -6435,6 +6532,17 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("ComicTopic");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicPageEdit", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Comics.ComicIssue", "ComicIssue")
+                        .WithMany()
+                        .HasForeignKey("ComicIssueId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ComicIssue");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicRun", b =>
                 {
                     b.HasOne("Vora.Domain.Entities.Comics.ComicSeries", "ComicSeries")
@@ -6594,6 +6702,30 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Library");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Media.CatalogLink", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Actors.Actor", "Actor")
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Vora.Domain.Entities.Comics.ComicRun", "ComicRun")
+                        .WithMany()
+                        .HasForeignKey("ComicRunId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Vora.Domain.Entities.Media.MediaItem", "MediaItem")
+                        .WithMany()
+                        .HasForeignKey("MediaItemId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Actor");
+
+                    b.Navigation("ComicRun");
+
+                    b.Navigation("MediaItem");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Media.GeneratedMix", b =>

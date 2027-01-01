@@ -117,4 +117,17 @@ public class EbookEndpointTests : IClassFixture<VoraApiTestFactory>
         viewer.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         admin.StatusCode.Should().Be(HttpStatusCode.OK);
     }
+
+    [Fact]
+    public async Task Notes_are_answered_as_a_markdown_file()
+    {
+        _annotations.ExportAsync(Arg.Any<Guid>(), _book, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(new NotesFile("Café - notes.md", "# Café"));
+
+        using var response = await CreateClient().GetAsync($"/api/books/{_book}/annotations/markdown", Token);
+
+        response.Content.Headers.ContentType!.ToString().Should().Be("text/markdown; charset=utf-8");
+        response.Content.Headers.ContentDisposition!.FileNameStar.Should().Be("Café - notes.md");
+        (await response.Content.ReadAsStringAsync(Token)).Should().Be("# Café");
+        (await CreateClient().GetAsync($"/api/books/{Guid.NewGuid()}/annotations/markdown", Token)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
 }

@@ -20,6 +20,8 @@ Failures are a `BookFileException`: a protected book is `Protected`, a PDF or co
 
 The narration's `begin` and `end` are on one timeline made of the `NarrationAudio` files one after another. The stream must join them in the same order, or the highlighting drifts.
 
+A book without narration can be read along with an audiobook instead: [`read-along.md`](read-along.md).
+
 ## A book's own narration
 
 Some EPUBs bring a recording and the time of each sentence (media overlays). `manifest.json` then has two more `links`, and the routes under the book's `baseUrl` answer them:

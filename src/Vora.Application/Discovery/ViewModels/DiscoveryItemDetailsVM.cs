@@ -1,3 +1,4 @@
+using Vora.Domain.Enums;
 using Vora.Plugins.Dtos;
 
 namespace Vora.Application.Discovery.ViewModels;
@@ -36,6 +37,25 @@ public class DiscoveryItemDetailsVM
     public List<DiscoveryCastMemberVM> Cast { get; set; } = new();
     public List<DiscoveryTrailerVM> Trailers { get; set; } = new();
     public bool InLibrary { get; set; }
+    public Guid? MediaItemId { get; set; }
+    public Guid? OtherEditionId { get; set; }
+    public RequestStatus? RequestStatus { get; set; }
+    public List<DiscoveryCreatorVM> Authors { get; set; } = new();
+    public List<string> Narrators { get; set; } = new();
+    public string? SeriesName { get; set; }
+    public string? SeriesNumber { get; set; }
+    public int? PageCount { get; set; }
+    public string? SourceName { get; set; }
+    public string? SourceUrl { get; set; }
+
+    public static DiscoveryItemDetailsVM FromDto(DiscoveryItemDetailsDto dto, LocalCopy local)
+    {
+        var details = FromDto(dto, local.MediaItemId != null);
+        details.MediaItemId = local.MediaItemId;
+        details.OtherEditionId = local.OtherEditionId;
+        details.RequestStatus = local.RequestStatus;
+        return details;
+    }
 
     public static DiscoveryItemDetailsVM FromDto(DiscoveryItemDetailsDto dto, bool inLibrary) => new()
     {
@@ -55,6 +75,13 @@ public class DiscoveryItemDetailsVM
         Genres = dto.Genres,
         Studios = dto.Studios,
         InLibrary = inLibrary,
+        Authors = DiscoveryCreatorVM.ListFrom(dto.Authors),
+        Narrators = dto.Narrators,
+        SeriesName = dto.SeriesName,
+        SeriesNumber = dto.SeriesNumber,
+        PageCount = dto.PageCount,
+        SourceName = dto.SourceName,
+        SourceUrl = dto.SourceUrl,
         Cast = dto.Cast.Select(c => new DiscoveryCastMemberVM
         {
             ExternalId = c.ExternalId,

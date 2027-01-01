@@ -39,6 +39,27 @@ Comics stay out of every generic list (`MediaAccessRules.Visible`), as books do.
 - The server goes through the versions and opens the first that works. When none does, the answer is a 409 that says why.
 - Resized pages are kept in `StoragePaths:ComicPages` (`ComicPageCache`), which can be emptied at any time.
 
+## Guided View
+
+Guided View moves from panel to panel. Each page carries a `panelsUrl`, signed like the picture's address. It answers `panels` in reading order: `left`, `top`, `width` and `height` as shares of the page, from 0 to 1. Add `rightToLeft=true` or `false` to ask for the other order.
+
+- No panels, or no `panelsUrl`, means: show the page whole. That happens for the cover, a single picture, a strip, and a page the finder is unsure about.
+- `GutterPanelFinder` follows the colour at the edge of the page between the panels, then cuts what is left along straight gutters. It tries a wider range of shades only on light paper, for old scans. The result counts only when the panels hold nearly all of the picture, hardly overlap, and have gutter along most of their sides.
+- `ComicPanelOrder` sorts rows first, then columns. A double page is read one half at a time, unless a panel crosses the fold.
+- `ComicPanels` finds the panels when a page is first asked for and keeps them beside the resized pages in `ComicPageCache`. **Change its `Note` when the finder changes**, or the old panels stay.
+- `isCredits` marks a last page whose name doesn't follow the others (`ComicCreditsPage`). Guided View leaves it out.
+
+### Panels set by hand
+
+An admin corrects a page in the panel editor of the web app. Under `/api/comics/issues/{id}/versions/{versionId}/pages/{index}`, `PUT …/panels` saves the boxes and `PUT …/credits` says whether the page is a credits page. An empty list means the page is shown whole, and `panels: null` goes back to what Vora finds.
+
+- `ComicPageEdit` belongs to the issue and to one picture: the page's name and size. So another version, or a better file under the same issue, doesn't take over boxes drawn on a different picture. Nothing a scan does touches it.
+- Panels set by hand are shown in the order the admin gave them, whichever direction is asked for. They also work on covers and strips.
+- They are backed up as `library.comic-pages`. Found panels aren't: they only live in the page cache.
+- They go when the Media Trash is emptied of their issue.
+
+The log category `Vora.Application.Comics.Panels` says at Debug how many panels each page has.
+
 ## The place
 
 `ComicReadingRules` holds the rules, `ComicReadingManager` applies them.
