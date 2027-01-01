@@ -37,7 +37,7 @@ One book at a time is enough: whisper.cpp uses half the processor, eight threads
 ## How the times are found
 
 1. **Sentences** (`SentenceMarker`, and the `SentenceSplitter` reading documents use): each page is split into sentences, numbered from the top. Note marks, hidden text and contents lists aren't read aloud, so they get none. A sentence longer than 220 characters is split at a pause.
-2. **Words** (`WhisperSpeechReader`): ffmpeg makes a 16 kHz mono file of each part, and whisper.cpp writes down the words with their times. Parts overlap by ten seconds so no word is cut in two.
+2. **Words** (`WhisperSpeechReader`): ffmpeg makes a 16 kHz mono file of each part, and whisper.cpp writes down the words with their times. Those come out about 0.15 seconds late, which is taken off. Parts overlap by ten seconds so no word is cut in two.
 3. **Matching** (`WordMatcher`): both sides are reduced to plain words (`SpokenText`: case, accents, apostrophes, short forms and small numbers). Phrases that occur once on both sides tie the two together, in order, and the words between them are then matched one by one, with room for misheard ones.
 4. **Times** (`SentenceTimer`): a sentence gets its first and last matched word. One that was misheard as a whole gets its share of the gap between its neighbours. Text that isn't in the audio, and audio that isn't in the text, such as a publisher's introduction, is left out.
 
@@ -55,7 +55,7 @@ One book at a time is enough: whisper.cpp uses half the processor, eight threads
 | Id | Download | Speed |
 | --- | --- | --- |
 | `base` (default) | 60 MB | about 10 times as fast as the audio on 4 threads, 20 times on 8 |
-| `small` | 190 MB | about 6 times |
-| `large-v3-turbo` | 574 MB | TURBO |
+| `small` | 190 MB | about 6 times on 8 threads |
+| `large-v3-turbo` | 574 MB | about as fast as the audio on 4 threads |
 
-Accuracy matters less than for subtitles, because the words themselves come from the book. 
+Accuracy matters less than for subtitles, because the words themselves come from the book. On a public domain recording of *Alice in Wonderland* (3 h 10 min) the default model timed all but 5 of the sentences in its chapters, half of them within 0.06 seconds of where the reader starts the sentence and 98 % within one second.

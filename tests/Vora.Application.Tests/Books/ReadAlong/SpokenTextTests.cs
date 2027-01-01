@@ -43,7 +43,7 @@ public class SpokenTextTests
             """;
 
         WhisperOutput.Words(Encoding.UTF8.GetBytes(json), 600).Should().Equal(
-            new SpokenWord("rabbit", 600.12, 600.5), new SpokenWord("hole", 600.5, 600.95), new SpokenWord("down", 600.5, 602.5));
+            new SpokenWord("rabbit", 600, 600.5), new SpokenWord("hole", 600.5, 600.8), new SpokenWord("down", 600.5, 602.5));
     }
 
     [Fact]
