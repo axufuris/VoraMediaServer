@@ -215,10 +215,13 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
             pausedAtRef.current = null;
             if (pausedAt === null || !rewindsRef.current || !readyRef.current) return;
             const target = resumeAfterPause(video.currentTime, Date.now() - pausedAt, book.chapters);
-            if (video.currentTime - target > 0.5) video.currentTime = target;
+            if (video.currentTime - target <= 0.5) return;
+            positionRef.current = target;
+            video.currentTime = target;
         };
         const onSeeked = () => {
             onTime();
+            if (video.paused) pausedAtRef.current = null;
             save();
         };
         const onEnded = () => {

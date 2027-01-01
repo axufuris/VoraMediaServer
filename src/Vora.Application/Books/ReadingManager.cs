@@ -48,6 +48,12 @@ public sealed class ReadingManager(IBookRepository books, IReadingStateRepositor
                 return (state, false);
             }
 
+            if (state != null && ListeningRules.IsStillThere(state, position))
+            {
+                state.PlaybackSpeed = ListeningRules.Speed(update.PlaybackSpeed) ?? state.PlaybackSpeed;
+                return (state, false);
+            }
+
             var now = DateTime.UtcNow;
             var ended = ListeningRules.IsAtTheEnd(book, position);
             var wasFinished = state?.IsFinished ?? false;

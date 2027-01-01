@@ -10,6 +10,7 @@ using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using Vora.Application.Artwork;
+using Vora.Application.Artwork.Drawn;
 using Vora.Application.FileSystem;
 using Vora.Application.Maintenance;
 using Vora.Application.Net;
@@ -77,6 +78,7 @@ public class ArtworkThumbnailService : IArtworkThumbnailService
     private readonly IRemoteImageRegistry _remoteImages;
     private readonly ILocalArtworkLocator _localArtwork;
     private readonly IVoraPosterCatalog _posters;
+    private readonly IDrawnCovers _drawnCovers;
     private readonly ILogger<ArtworkThumbnailService> _logger;
     private readonly string _customArtworkPath;
     private readonly string _cacheRoot;
@@ -88,12 +90,14 @@ public class ArtworkThumbnailService : IArtworkThumbnailService
         ILogger<ArtworkThumbnailService> logger,
         ILocalArtworkLocator localArtwork,
         IVoraPosterCatalog posters,
+        IDrawnCovers drawnCovers,
         TimeProvider? time = null)
     {
         _downloader = downloader;
         _remoteImages = remoteImages;
         _localArtwork = localArtwork;
         _posters = posters;
+        _drawnCovers = drawnCovers;
         _logger = logger;
         _time = time ?? TimeProvider.System;
 
@@ -112,7 +116,10 @@ public class ArtworkThumbnailService : IArtworkThumbnailService
 
         var kindDir = Path.Combine(_cacheRoot, ResolveKindFolder(kind));
         var keepAlpha = IsTransparentKind(kind);
-        var cacheFile = Path.Combine(kindDir, CacheKey(src, width) + CacheExtension(kind));
+        var drawnCover = DrawnCoverAddress.Is(src) ? await _drawnCovers.FindAsync(src, cancellationToken) : null;
+        if (drawnCover == null && DrawnCoverAddress.Is(src)) return null;
+
+        var cacheFile = Path.Combine(kindDir, CacheKey(drawnCover?.CacheKey ?? src, width) + CacheExtension(kind));
         if (File.Exists(cacheFile)) return cacheFile;
 
         var fromThirdPartyHost = _remoteImages.IsKnown(src);
@@ -121,7 +128,8 @@ public class ArtworkThumbnailService : IArtworkThumbnailService
         byte[]? sourceBytes;
         try
         {
-            sourceBytes = fromThirdPartyHost
+            sourceBytes = drawnCover != null ? DrawnCoverArtist.Draw(drawnCover)
+                : fromThirdPartyHost
                 ? await LoadThirdPartyImageAsync(src, cancellationToken)
                 : await LoadSourceAsync(ResolveDownloadSource(src, width), cancellationToken);
         }

@@ -16,7 +16,7 @@ An Audiobook library (`LibraryType.Audiobook`) holds spoken books. [Ebooks](eboo
 - **Grouping** (`AudiobookFolders`). A folder is a book, with `CD 1`, `Disc 2` and `Part 3` folders folded into it. A folder whose files carry different names, and every file at the top of the library, is split by name instead. An `.m4b` beside a folder of MP3s is a version of its own. Files sort the way people count (`NaturalNameComparer`).
 - **Names** (`AudiobookIdentities`). Tags win when they hold a real title; `Track 01`, `Chapter 3` and a title cut short do not. The folder layout fills the rest: `Author/Title`, `Author/Series/3 - Title`, `Author/2019 - Title {Narrator}`, `Author/Title - Narrator`, `Author/Title (2019)` and the like (`LocalAudiobookPatterns`). A library can have its own pattern, tried first, which needs a `Title` group.
 - **Chapters** (`AudiobookTimeline`) come from the file's own chapters, then a `.cue` file, then one per file.
-- **Cover** is the picture inside the file.
+- **Cover** is the picture inside the file. A book without one gets [a cover Vora draws](drawn-covers.md).
 - Details from online sources are filled in after the scan by `BookDetailsManager` ([`book-and-comic-metadata.md`](book-and-comic-metadata.md)), not by the film and show lookup, which `LooksUpMetadataOnline` keeps away from books.
 
 Books whose files vanish go to the Media Trash like videos. A purge keeps reading places, history and bookmarks in `PreservedUserMediaData.ReadingJson`, and a book that returns gets them back.
@@ -45,6 +45,24 @@ Books whose files vanish go to the Media Trash like videos. A purge keeps readin
 
 `ListeningRules` holds the rules: a book never started is not saved before 30 seconds; it is finished in its last 30 seconds or once its closing credits chapter begins; starting again after that opens a new history row. `ReadingManager` sends `ReadingStateChanged` to the profile's other devices.
 
+### Going back a little after a break
+
+A listener who comes back after a break hears the last words again. **Every player follows this table**, in the web app `rewindAfterPause` (`utils/bookProgress.ts`):
+
+| Away for | Goes back |
+| --- | --- |
+| under 10 seconds | 0 |
+| under 5 minutes | 3 seconds |
+| under 1 hour | 10 seconds |
+| under 24 hours | 20 seconds |
+| 24 hours or more | 30 seconds |
+
+- In book time, whatever the speed, and never past the start of the chapter.
+- It applies to Play after a pause (away since the pause) and to opening a book at its saved place (away since `lastListenedAt`).
+- It does not apply to a place the listener chose: a chapter, a bookmark, a sentence, the seek bar or a skip, also when chosen during the pause. Nor to a finished book, which starts at 0.
+- **Rewind after a pause** switches it off, per device, on by default.
+- A save that doesn't move the place (`ListeningRules.IsStillThere`, half a second) keeps `lastListenedAt`. A player that stays paused all night and saves again when it closes would otherwise say the listener was just there.
+
 History can be removed by any profile without a rating limit, the same rule as viewing history. The server decides and says so in `canRemove`.
 
 ## In the web app
@@ -52,7 +70,7 @@ History can be removed by any profile without a rating limit, the same rule as v
 - `LibraryPage` opens `BookLibraryPage` for an Audiobook library (tabs Books, Series, Authors, Narrators). The tab, series and person are in the address, so Back works. `BookPage` is `/book/:id`, `BookHistoryPage` is `/listening-history` (and `/reading-history` for e-books); both also live under `/server/:serverId`.
 - A book is played by `AudiobookPlayer` (`playbackContextType` `Audiobook`), not by the music player. `useAudiobookPlayback` opens the book, asks for a stream address, and saves the place every 15 seconds and on pause, seek, a new chapter, the end and leaving the page. When a stream breaks it asks once for a new address and goes on from the same place.
 - The seek bar is the current chapter. The time left in the whole book is under it.
-- **Going back a little after a pause** (`resumeAfterPause`): 3 to 30 seconds, more the longer the pause, never past the start of the chapter. It can be switched off in the player's Audio panel, beside quality, skip silence and boost voices. These are per device; speed is per book and follows the listener.
+- **Going back a little after a pause** (`resumeAfterPause`): see above. It can be switched off in the player's Audio panel, beside quality, skip silence and boost voices. These are per device; speed is per book and follows the listener.
 - `useBookActions` holds what a book's menu, page and Home tile can do. Add an action there.
 - Smart lists have sources of their own for books and comics ([`smart-lists.md`](smart-lists.md)).
 
