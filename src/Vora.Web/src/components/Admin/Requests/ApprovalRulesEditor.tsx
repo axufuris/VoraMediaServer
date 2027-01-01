@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import type { ApprovalChoice, ApprovalLimit, RequestApprovalRules, RequestApprovalSettings } from '../../../api/Discovery/requestApprovalService';
 import ConnectionSwitch from '../ExternalConnections/ConnectionSwitch';
 import HealthBadge from '../Primitives/HealthBadge';
@@ -12,8 +13,15 @@ interface ApprovalRulesEditorProps {
     onChange: (rules: RequestApprovalRules) => void;
 }
 
-type SwitchKey = 'autoApproveMovies' | 'autoApproveShows' | 'includeSpecials' | 'countExistingEpisodes' | 'countQueuedEpisodes' | 'requireApprovalForIncompleteMetadata';
+type ReadingKey = 'autoApproveEBooks' | 'autoApproveAudiobooks' | 'autoApproveComics';
+type SwitchKey = 'autoApproveMovies' | 'autoApproveShows' | ReadingKey | 'includeSpecials' | 'countExistingEpisodes' | 'countQueuedEpisodes' | 'requireApprovalForIncompleteMetadata';
 type LimitKey = 'maxMissingEpisodes' | 'maxMissingSeasons' | 'maxEpisodesPerSeason';
+
+const READING: { key: ReadingKey; label: string }[] = [
+    { key: 'autoApproveEBooks', label: 'Approve e-books automatically' },
+    { key: 'autoApproveAudiobooks', label: 'Approve audiobooks automatically' },
+    { key: 'autoApproveComics', label: 'Approve comics automatically' },
+];
 
 const LIMITS: { key: LimitKey; label: string; unit: string }[] = [
     { key: 'maxMissingEpisodes', label: 'Most missing episodes', unit: 'episodes' },
@@ -127,8 +135,8 @@ export default function ApprovalRulesEditor({ idPrefix, rules, settings, onChang
         <ConnectionSwitch
             id={`${idPrefix}-${key}`}
             label={label}
-            description={recommendedHint(rules[key] === recommended[key], onOff(recommended[key]), reasons[key])}
-            checked={rules[key]}
+            description={recommendedHint(rules[key] === recommended[key], onOff(recommended[key] ?? false), reasons[key])}
+            checked={rules[key] ?? false}
             onChange={value => set({ [key]: value })}
         />
     );
@@ -141,6 +149,7 @@ export default function ApprovalRulesEditor({ idPrefix, rules, settings, onChang
                 <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1">
                     {switchRow('autoApproveMovies', 'Approve movies automatically')}
                     {switchRow('autoApproveShows', 'Approve TV shows automatically')}
+                    {READING.filter(({ key }) => recommended[key] !== undefined).map(({ key, label }) => <Fragment key={key}>{switchRow(key, label)}</Fragment>)}
                 </div>
             </Section>
 

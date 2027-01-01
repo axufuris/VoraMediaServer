@@ -23,6 +23,7 @@ vi.mock('../../../api/Discovery/discoveryService', () => ({
         getTheaterAutoLoad: () => Promise.resolve(false),
     },
 }));
+vi.mock('../../../api/Discovery/readingRequestService', () => ({ readingRequestService: { getTypes: () => Promise.resolve([]) } }));
 vi.mock('../../../api/Watchlist/watchlistService', () => ({ watchlistService: { getWatchlist: mocks.getWatchlist, check: mocks.check } }));
 vi.mock('../../../api/Users/profileDeviceSettingsService', () => ({ profileDeviceSettingsService: { getDiscoveryLayout: mocks.getDiscoveryLayout } }));
 vi.mock('../../../api/client', async importOriginal => ({ ...await importOriginal<object>(), profileIdForServer: () => 'profile-1' }));

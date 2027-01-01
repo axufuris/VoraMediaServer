@@ -30,6 +30,9 @@ public sealed class RequestApprovalRules
 
     public bool AutoApproveMovies { get; set; } = true;
     public bool AutoApproveShows { get; set; } = true;
+    public bool AutoApproveEBooks { get; set; } = true;
+    public bool AutoApproveAudiobooks { get; set; } = true;
+    public bool AutoApproveComics { get; set; }
     public ApprovalLimit MaxMissingEpisodes { get; set; } = new(true, 100);
     public ApprovalLimit MaxMissingSeasons { get; set; } = new(true, 10);
     public ApprovalLimit MaxEpisodesPerSeason { get; set; } = new(true, 40);
@@ -50,6 +53,9 @@ public sealed class RequestApprovalRules
         {
             AutoApproveMovies = AutoApproveMovies,
             AutoApproveShows = AutoApproveShows,
+            AutoApproveEBooks = AutoApproveEBooks,
+            AutoApproveAudiobooks = AutoApproveAudiobooks,
+            AutoApproveComics = AutoApproveComics,
             MaxMissingEpisodes = (MaxMissingEpisodes ?? recommended.MaxMissingEpisodes).Normalized(recommended.MaxMissingEpisodes),
             MaxMissingSeasons = (MaxMissingSeasons ?? recommended.MaxMissingSeasons).Normalized(recommended.MaxMissingSeasons),
             MaxEpisodesPerSeason = (MaxEpisodesPerSeason ?? recommended.MaxEpisodesPerSeason).Normalized(recommended.MaxEpisodesPerSeason),

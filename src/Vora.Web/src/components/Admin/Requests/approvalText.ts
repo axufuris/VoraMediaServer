@@ -23,6 +23,10 @@ const REASON_LABELS: Record<string, string> = {
     MANUAL_APPROVAL_MODE: 'Manual approval',
     MOVIES_REQUIRE_APPROVAL: 'Movies need approval',
     SHOWS_REQUIRE_APPROVAL: 'Shows need approval',
+    EBOOKS_REQUIRE_APPROVAL: 'E-books need approval',
+    AUDIOBOOKS_REQUIRE_APPROVAL: 'Audiobooks need approval',
+    COMICS_REQUIRE_APPROVAL: 'Comics need approval',
+    COULD_NOT_SEND: 'Couldn’t be sent',
     METADATA_UNAVAILABLE: 'No TMDB details',
     METADATA_INCOMPLETE: 'Incomplete details',
     METADATA_INCONSISTENT: 'Details disagree',
@@ -64,6 +68,9 @@ function sameSet<T>(a: T[], b: T[]): boolean {
 export function sameRules(a: RequestApprovalRules, b: RequestApprovalRules): boolean {
     return a.autoApproveMovies === b.autoApproveMovies
         && a.autoApproveShows === b.autoApproveShows
+        && a.autoApproveEBooks === b.autoApproveEBooks
+        && a.autoApproveAudiobooks === b.autoApproveAudiobooks
+        && a.autoApproveComics === b.autoApproveComics
         && sameLimit(a.maxMissingEpisodes, b.maxMissingEpisodes)
         && sameLimit(a.maxMissingSeasons, b.maxMissingSeasons)
         && sameLimit(a.maxEpisodesPerSeason, b.maxEpisodesPerSeason)

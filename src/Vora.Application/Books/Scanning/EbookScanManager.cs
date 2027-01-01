@@ -4,6 +4,7 @@ using Vora.Application.Analysis;
 using Vora.Application.Libraries;
 using Vora.Application.Media;
 using Vora.Application.Posters;
+using Vora.Application.Requests;
 using Vora.Application.Settings;
 using Vora.Domain.Enums;
 using Vora.Plugins;
@@ -25,6 +26,7 @@ public sealed class EbookScanManager(
     ISeriesMultiAudioCanvases canvases,
     IEbookReader reader,
     IClientNotifier notifier,
+    IBookArrivals arrivals,
     ILogger<EbookScanManager> logger) : IEbookScanManager
 {
     private const int FilesReadAtOnce = 4;
@@ -143,6 +145,7 @@ public sealed class EbookScanManager(
 
         var result = new BookScanResult(added, updated, missing, failed, changed.Distinct().ToList());
         if (result.ChangedAnything) await notifier.NotifyLibraryUpdatedAsync(libraryId);
+        await arrivals.ArrivedAsync(libraryId, result.ChangedBookIds, cancellationToken);
 
         logger.LogInformation(
             "Scanned ebook library {Library}: {Files} files on disk, {Added} books added, {Updated} files updated, {Missing} files gone, {Failed} could not be read.",

@@ -1,4 +1,5 @@
 ﻿using System.Linq.Expressions;
+using System.Text.Json.Serialization;
 using Vora.Domain.Entities.Requests;
 
 namespace Vora.Application.Requests.ViewModels;
@@ -10,6 +11,12 @@ public class MediaRequestVM
     public string Type { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string? PosterUrl { get; set; }
+    public string? Author => ReadingRequestDetails.Read(DetailsJson).Author;
+    public bool BothFormats => ReadingRequestDetails.Read(DetailsJson).BothFormats;
+
+    [JsonIgnore]
+    public string? DetailsJson { get; set; }
+
     public string ProviderId { get; set; } = string.Empty;
     public int Status { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -29,6 +36,7 @@ public class MediaRequestVM
             Type = r.Type,
             Title = r.Title,
             PosterUrl = r.PosterUrl,
+            DetailsJson = r.DetailsJson,
             Status = (int)r.Status,
             ProviderId = r.ProviderId,
             CreatedAt = r.CreatedAt,
