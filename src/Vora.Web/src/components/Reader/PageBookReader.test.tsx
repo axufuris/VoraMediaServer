@@ -5,7 +5,8 @@ import { SETTINGS_KEY } from '../ComicReader/comicReaderSettings';
 import PageBookReader from './PageBookReader';
 import { placeOfPage } from './pagePlaces';
 
-const mocks = vi.hoisted(() => ({ savePlace: vi.fn(), getPages: vi.fn(), add: vi.fn(), remove: vi.fn(), prompt: vi.fn() }));
+const mocks = vi.hoisted(() => ({ savePlace: vi.fn(), getPages: vi.fn(), add: vi.fn(), remove: vi.fn(), prompt: vi.fn(), report: vi.fn() }));
+vi.mock('../../api/Books/readingActivityService', () => ({ readingActivityService: { report: mocks.report } }));
 vi.mock('../../api/Books/bookService', () => ({ bookService: { savePlace: mocks.savePlace, getPages: mocks.getPages } }));
 vi.mock('../../api/Books/annotationService', () => ({ annotationService: { list: vi.fn(async () => []), add: mocks.add, remove: mocks.remove } }));
 const dialog = { confirm: vi.fn(), alert: vi.fn(), prompt: mocks.prompt };
@@ -67,5 +68,9 @@ describe('a PDF book', () => {
         show();
         fireEvent.error(screen.getByRole('img', { name: 'Page 1' }));
         await waitFor(() => expect(screen.getByRole('img', { name: 'Page 1' })).toHaveAttribute('src', '/fresh/0'));
+        expect(mocks.report).not.toHaveBeenCalled();
+
+        fireEvent.error(screen.getByRole('img', { name: 'Page 1' }));
+        await waitFor(() => expect(mocks.report).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ kind: 'page', position: 'page 1' }), undefined));
     });
 });

@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Books;
+using Vora.Application.Logging;
 using Vora.Application.Maintenance;
 using Vora.Plugins;
 using Vora.Transcoding;
@@ -47,6 +48,7 @@ public sealed class FFmpegAudiobookSegments(ILogger<FFmpegAudiobookSegments> log
     /// </summary>
     public async Task<string?> GetAsync(Guid bookId, IReadOnlyList<BookFile> files, AudiobookOutput output, int index, string transcodeFolder, CancellationToken cancellationToken = default)
     {
+        using var inBook = logger.BeginScope(new LogSubject { Item = files.Count > 0 ? Path.GetFileName(files[0].Path) : null, ItemId = bookId, Job = ReadingJobs.Audio });
         var folder = Path.Combine(transcodeFolder, AppStorageFolders.AudioCacheFolderName, FolderPrefix + Fingerprint(bookId, files, output));
         var deadline = DateTime.UtcNow + SlowestSegment;
         var starts = 0;

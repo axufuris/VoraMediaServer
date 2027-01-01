@@ -153,6 +153,7 @@ public static class WebApplicationExtensions
         app.MapBookEndpoints();
         app.MapReadingEditEndpoints();
         app.MapReadingImportEndpoints();
+        app.MapReadingActivityEndpoints();
         app.MapFavoriteEndpoints();
         app.MapEbookEndpoints();
         app.MapDictionaryEndpoints();

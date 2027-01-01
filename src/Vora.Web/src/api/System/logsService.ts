@@ -4,6 +4,14 @@ export type LogLevel = 'Trace' | 'Debug' | 'Information' | 'Warning' | 'Error' |
 
 export const ALL_LOG_LEVELS: LogLevel[] = ['Trace', 'Debug', 'Information', 'Warning', 'Error', 'Critical'];
 
+export interface LogScope {
+    library?: string | null;
+    libraryId?: string | null;
+    item?: string | null;
+    itemId?: string | null;
+    job?: string | null;
+}
+
 export interface LogEntryVM {
     id: number;
     timestampUtc: string;
@@ -13,6 +21,7 @@ export interface LogEntryVM {
     message: string;
     exception?: string | null;
     hasException: boolean;
+    scope?: LogScope | null;
 }
 
 export interface LogQueryResultVM {
@@ -39,6 +48,8 @@ export interface LogQueryParams {
     levels?: LogLevel[];
     category?: string;
     search?: string;
+    itemId?: string;
+    libraryId?: string;
     sinceUtc?: string;
     untilUtc?: string;
     beforeId?: number;
@@ -50,6 +61,8 @@ function toQuery(params: LogQueryParams): Record<string, string> {
     if (params.levels && params.levels.length > 0) q.levels = params.levels.join(',');
     if (params.category) q.category = params.category;
     if (params.search) q.search = params.search;
+    if (params.itemId) q.itemId = params.itemId;
+    if (params.libraryId) q.libraryId = params.libraryId;
     if (params.sinceUtc) q.sinceUtc = params.sinceUtc;
     if (params.untilUtc) q.untilUtc = params.untilUtc;
     if (typeof params.beforeId === 'number') q.beforeId = String(params.beforeId);
