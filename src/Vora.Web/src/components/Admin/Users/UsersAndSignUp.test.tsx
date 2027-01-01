@@ -53,6 +53,7 @@ const template = (id: string, name: string, isDefault = false): AccessTemplateVM
     canUseReleaseCalendar: true,
     canSearchSubtitles: true,
     canUseReadAlong: true,
+    canDownloadBookFiles: false,
 });
 
 const family = template('t-family', 'Family', true);

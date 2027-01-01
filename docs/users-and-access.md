@@ -115,6 +115,10 @@ A profile can have *Allowed Access Times* (the **Schedule** tab of the profile e
 
 *Allow read-along* (`Users.CanUseReadAlong`, on by default, the editor's Libraries tab) works the same way, through the profile token's `canUseReadAlong`. Off, a book's details say nothing about read-along and `read-url?audiobookId=` answers 404 ([`read-along.md`](read-along.md)).
 
+## Book downloads
+
+*Allow book downloads* (`Users.CanDownloadBookFiles`, **off** by default, the editor's Libraries tab) lets reading apps download an account's e-book and comic files (`docs/reader-apps.md`). Copied by templates; an admin always may. It reaches the server's checks through the `canDownloadBookFiles` claim. Reading inside Vora's apps doesn't depend on it.
+
 ## Recording Live TV
 
 *Record Live TV* is set on the account and on each profile, and both count: a profile records only when its account may (or is the server admin) and it is the main profile or has the switch itself (`LiveTvPermissions.CanRecord`). A profile that may not record sees no DVR tab and no Record action on any client. See `docs/iptv-and-dvr.md` → Series recording vs single.
