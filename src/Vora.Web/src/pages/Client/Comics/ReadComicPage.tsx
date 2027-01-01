@@ -1,0 +1,149 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { comicService, type ComicIssueDetails, type ComicPages, type ComicReadingState } from '../../../api/Comics/comicService';
+import Button from '../../../components/Client/Primitives/Button';
+import EmptyState from '../../../components/Client/Primitives/EmptyState';
+import ComicReader from '../../../components/ComicReader/ComicReader';
+import type { ComicReaderPage } from '../../../components/ComicReader/comicPages';
+import { useComicPlace } from '../../../components/Comics/useComicPlace';
+import { useDialog } from '../../../dialogs';
+import { errorDetail } from '../../../utils/apiError';
+import { issueStarted } from '../../../utils/comicLabels';
+
+const FAILED = "The server couldn't open this comic";
+const FAR_IN = 5;
+const ADDRESSES_KEPT_MS = 60 * 60_000;
+
+interface OpenComic {
+    issue: ComicIssueDetails;
+    pages: ComicPages;
+}
+
+interface ReturnState {
+    cameFromVora?: boolean;
+}
+
+export default function ReadComicPage() {
+    const { serverId, id } = useParams<{ serverId?: string; id: string }>();
+    return id ? <ReadComic key={`${serverId}/${id}`} issueId={id} serverId={serverId} /> : null;
+}
+
+async function earlierUnread(issue: ComicIssueDetails, serverId?: string): Promise<{ throughIssueId: string; question: string } | null> {
+    const { previous } = issue;
+    if (!previous || issue.isCollected || issue.isFinished || issueStarted(issue)) return null;
+    const { upNext } = await comicService.getSeries(issue.seriesId, serverId);
+    if (upNext?.kind !== 'Start' || upNext.issue.isCollected) return null;
+    const first = upNext.issue;
+    const earlier = issue.readingOrder - first.readingOrder;
+    if (earlier < FAR_IN) return null;
+    const numbered = first.runId === previous.runId && first.kind === previous.kind && first.number && previous.number;
+    return { throughIssueId: previous.id, question: numbered ? `Mark issues ${first.number}–${previous.number} as read?` : `Mark the ${earlier} before this one as read?` };
+}
+
+function ReadComic({ issueId, serverId }: { issueId: string; serverId?: string }) {
+    const navigate = useNavigate();
+    const dialog = useDialog();
+    const location = useLocation();
+    const cameFromVora = (location.state as ReturnState | null)?.cameFromVora ?? location.key !== 'default';
+    const versionId = useSearchParams()[0].get('version') ?? undefined;
+    const [open, setOpen] = useState<OpenComic | null>(null);
+    const [failure, setFailure] = useState<string | null>(null);
+    const root = serverId ? `/server/${serverId}` : '';
+
+    useEffect(() => {
+        let current = true;
+        const load = async () => {
+            const [issue, pages] = await Promise.all([comicService.getIssue(issueId, serverId), comicService.getPages(issueId, versionId, serverId)]);
+            const earlier = await earlierUnread(issue, serverId).catch(error => {
+                console.warn('Failed to check the earlier issues', error);
+                return null;
+            });
+            if (!current) return;
+            if (earlier && await dialog.confirm({ title: earlier.question, message: `You are starting ${issue.title}.`, confirmText: 'Mark as read', cancelText: 'Not now' })) {
+                await comicService.markSeries(issue.seriesId, true, earlier.throughIssueId, serverId).catch(error => console.warn('Failed to mark the earlier issues', error));
+            }
+            if (current) setOpen({ issue, pages });
+        };
+        load().catch(error => { if (current) setFailure(errorDetail(error, FAILED)); });
+        return () => { current = false; };
+    }, [dialog, issueId, serverId, versionId]);
+
+    const toIssue = useCallback(() => { void navigate(`${root}/comic/${issueId}`, { replace: true }); }, [issueId, navigate, root]);
+    const close = useCallback(() => {
+        if (cameFromVora) void navigate(-1);
+        else toIssue();
+    }, [cameFromVora, navigate, toIssue]);
+    const readNext = useCallback((nextId: string) => {
+        const state: ReturnState = { cameFromVora };
+        void navigate(`${root}/read-comic/${nextId}`, { replace: true, state });
+    }, [cameFromVora, navigate, root]);
+
+    if (failure) return <EmptyState title="This comic can't be opened" description={failure} action={<Button type="button" onClick={toIssue}>Go to issue</Button>} />;
+    if (!open) return <p role="status" className="p-12 text-center text-sm text-[var(--vora-text-muted)]">Opening the comic…</p>;
+    return <OpenReader {...open} serverId={serverId} onClose={close} onNext={readNext} />;
+}
+
+interface OpenReaderProps extends OpenComic {
+    serverId?: string;
+    onClose: () => void;
+    onNext: (issueId: string) => void;
+}
+
+function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenReaderProps) {
+    const dialog = useDialog();
+    const [pages, setPages] = useState(opened.pages);
+    const [start, setStart] = useState({ page: opened.startPage, opening: 0 });
+    const renewal = useRef<{ busy: boolean; at: number; failed: Set<number> }>({ busy: false, at: 0, failed: new Set() });
+
+    const readerPages = useMemo<ComicReaderPage[]>(() => pages.map(page => ({
+        index: page.index,
+        address: page.largeUrl,
+        thumbnailAddress: page.smallUrl,
+        width: page.width,
+        height: page.height,
+        isDoublePage: page.isDoublePage,
+    })), [pages]);
+
+    const askToMove = useCallback(async (state: ComicReadingState) => {
+        const goes = await dialog.confirm({
+            title: 'Keep reading from there?',
+            message: `You were on page ${state.pageIndex + 1} ${state.deviceName ? `on ${state.deviceName}` : 'on another device'}.`,
+            confirmText: 'Go there',
+            cancelText: 'Stay here',
+        });
+        if (goes) setStart(before => ({ page: state.pageIndex, opening: before.opening + 1 }));
+        return goes;
+    }, [dialog]);
+    const savePage = useComicPlace({ issueId: issue.id, serverId, opened: issue.state, onMovedElsewhere: askToMove });
+
+    const renewAddresses = (page: number) => {
+        const last = renewal.current;
+        if (last.busy) return;
+        if (Date.now() - last.at > ADDRESSES_KEPT_MS) last.failed.clear();
+        if (last.failed.has(page)) return;
+        last.failed.add(page);
+        last.busy = true;
+        comicService.getPages(issue.id, opened.versionId, serverId)
+            .then(fresh => {
+                last.at = Date.now();
+                setPages(fresh.pages);
+            })
+            .catch(error => console.warn('Failed to renew the page addresses', error))
+            .finally(() => { last.busy = false; });
+    };
+
+    const { next } = issue;
+    return (
+        <ComicReader
+            key={start.opening}
+            title={issue.title}
+            pages={readerPages}
+            startPage={start.page}
+            rightToLeft={opened.direction === 'RightToLeft'}
+            onProgress={savePage}
+            onClose={onClose}
+            onPageFailed={renewAddresses}
+            next={next ? { title: next.title, detail: next.storyTitle, coverUrl: next.coverUrl, onRead: () => onNext(next.id) } : undefined}
+        />
+    );
+}

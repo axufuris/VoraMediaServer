@@ -1,10 +1,12 @@
 import type { BookFormat, BookSort, BookStatus } from '../../api/Books/bookService';
 
-export interface BookView {
-    sort: BookSort;
+export interface LibraryView<S extends string> {
+    sort: S;
     descending: boolean;
     status: BookStatus | 'All';
 }
+
+export type BookView = LibraryView<BookSort>;
 
 export const SORTS: readonly { value: BookSort; label: string }[] = [
     { value: 'Title', label: 'Title' },
@@ -28,20 +30,21 @@ export const STATUSES: readonly { value: BookView['status']; label: string }[] =
     { value: 'Finished', label: 'Finished' },
 ];
 
-export const DEFAULT_BOOK_VIEW: BookView = { sort: 'Title', descending: false, status: 'All' };
-
 export const startsDescending = (sort: BookSort): boolean => sort === 'RecentlyAdded' || sort === 'RecentlyListened';
 
-export function readBookView(saved: string | null): BookView {
-    if (!saved) return DEFAULT_BOOK_VIEW;
+export function readLibraryView<S extends string>(saved: string | null, sorts: readonly { value: S }[]): LibraryView<S> {
+    const first: LibraryView<S> = { sort: sorts[0].value, descending: false, status: 'All' };
+    if (!saved) return first;
     try {
-        const view = JSON.parse(saved) as Partial<BookView> | null;
+        const view = JSON.parse(saved) as Partial<LibraryView<S>> | null;
         return {
-            sort: SORTS.find(option => option.value === view?.sort)?.value ?? DEFAULT_BOOK_VIEW.sort,
+            sort: sorts.find(option => option.value === view?.sort)?.value ?? first.sort,
             descending: view?.descending === true,
-            status: STATUSES.find(option => option.value === view?.status)?.value ?? DEFAULT_BOOK_VIEW.status,
+            status: STATUSES.find(option => option.value === view?.status)?.value ?? first.status,
         };
     } catch {
-        return DEFAULT_BOOK_VIEW;
+        return first;
     }
 }
+
+export const readBookView = (saved: string | null): BookView => readLibraryView(saved, SORTS);

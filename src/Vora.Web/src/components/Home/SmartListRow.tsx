@@ -17,6 +17,7 @@ import { episodeProgressPercent } from '../../utils/podcastProgress';
 import MediaCard from '../Client/Primitives/MediaCard';
 import MediaRow, { MediaRowItem } from '../Client/Primitives/MediaRow';
 import ContinueReadingTile from '../Books/ContinueReadingTile';
+import ContinueReadingComicTile from '../Comics/ContinueReadingComicTile';
 import ContinueListeningTile from '../Music/ContinueListeningTile';
 import { mediaMenuTarget } from '../Media/ItemMenu/mediaItemMenu';
 
@@ -100,6 +101,10 @@ export default function SmartListRow({ list, serverId, excludeLibraryIds }: Smar
 
         if (entry.kind === 'Ebook' && entry.ebook) {
             return <ContinueReadingTile book={entry.ebook} serverId={serverId} onChanged={refresh} />;
+        }
+
+        if (entry.kind === 'Comic' && entry.comic) {
+            return <ContinueReadingComicTile comic={entry.comic} serverId={serverId} onChanged={refresh} />;
         }
 
         if (entry.kind === 'Media' && entry.media) {

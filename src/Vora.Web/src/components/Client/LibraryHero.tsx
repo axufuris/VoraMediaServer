@@ -11,10 +11,11 @@ interface LibraryHeroProps {
     totalCollections: number;
     samplePosters: string[];
     itemName?: string;
+    itemsName?: string;
     actions?: ReactNode;
 }
 
-export default function LibraryHero({ library, totalItems, totalCollections, samplePosters, itemName = 'item', actions }: LibraryHeroProps) {
+export default function LibraryHero({ library, totalItems, totalCollections, samplePosters, itemName = 'item', itemsName = `${itemName}s`, actions }: LibraryHeroProps) {
     return (
         <header className="relative" style={{ minHeight: 280 }}>
             {/* Backdrop and gradient layers are wrapped in their own overflow-hidden box so
@@ -55,7 +56,7 @@ export default function LibraryHero({ library, totalItems, totalCollections, sam
                     {actions}
                 </div>
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm" style={{ color: 'var(--vora-text-secondary)' }}>
-                    <span>{totalItems.toLocaleString()} {totalItems === 1 ? itemName : `${itemName}s`}</span>
+                    <span>{totalItems.toLocaleString()} {totalItems === 1 ? itemName : itemsName}</span>
                     {totalCollections > 0 && <span>·</span>}
                     {totalCollections > 0 && <span>{totalCollections} {totalCollections === 1 ? 'collection' : 'collections'}</span>}
                 </div>
