@@ -5,6 +5,7 @@ import BookmarkList from '../../../components/Books/BookmarkList';
 import BookRow from '../../../components/Books/BookRow';
 import ChapterList from '../../../components/Books/ChapterList';
 import { useBookActions } from '../../../components/Books/useBookActions';
+import { onSavedPlace } from '../../../components/Books/savedPlace';
 import { useBookmarks } from '../../../components/Books/useBookmarks';
 import ActionMenu from '../../../components/Client/Primitives/ActionMenu';
 import Button from '../../../components/Client/Primitives/Button';
@@ -17,6 +18,7 @@ import SectionHeader from '../../../components/Client/Primitives/SectionHeader';
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
 import { errorDetail, isMissingOrForbidden } from '../../../utils/apiError';
 import { chapterAt, formatLength, hasStarted, listenLabel, timeLeftLabel } from '../../../utils/bookProgress';
+import { serverVault } from '../../../utils/serverVault';
 
 const CHAPTERS_SHOWN = 12;
 
@@ -30,6 +32,11 @@ export default function BookPage() {
     useSignalREvent('ReadingStateChanged', useCallback((bookId: string) => {
         if (bookId.toLowerCase() === id?.toLowerCase()) reload();
     }, [id, reload]));
+
+    useEffect(() => onSavedPlace(({ state, serverId: savedOn }) => {
+        if (state.bookId !== id || savedOn !== (serverId ?? serverVault.getActiveServer()?.id)) return;
+        setBook(shown => shown && { ...shown, positionSeconds: state.positionSeconds, progress: state.progress, isFinished: state.isFinished, state });
+    }), [id, serverId]);
 
     useEffect(() => {
         if (!id) return;
@@ -71,7 +78,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
             .then(page => { if (current) setInSeries(page.items); })
             .catch(error => console.error('Failed to load the series', error));
         return () => { current = false; };
-    }, [libraryId, seriesId, serverId, book.state]);
+    }, [libraryId, seriesId, serverId, book.isFinished]);
 
     const libraryPath = `${serverId ? `/server/${serverId}` : ''}/library/${libraryId}`;
     const openPerson = (person: { id: string; name: string }) => navigate(`${libraryPath}?${new URLSearchParams({ person: person.id, name: person.name })}`);

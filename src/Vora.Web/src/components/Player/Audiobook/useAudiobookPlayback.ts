@@ -7,6 +7,7 @@ import { streamQualityOf, useAudiobookSettings } from '../../../utils/audiobookS
 import { chapterAt, clampSpeed, resumeAfterPause } from '../../../utils/bookProgress';
 import { loadHls } from '../../../utils/loadHls';
 import { parseServerDate } from '../../../utils/serverTime';
+import { announceSavedPlace } from '../../Books/savedPlace';
 import { useVoiceProcessing } from './useVoiceProcessing';
 
 const SAVE_EVERY_MS = 15_000;
@@ -75,6 +76,7 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
             return;
         }
         bookService.saveProgress(bookId, position, speedRef.current, serverId)
+            .then(state => announceSavedPlace({ state, serverId }))
             .catch(failure => {
                 savedRef.current = saved;
                 console.warn('Failed to save the place in the book', failure);
