@@ -19,7 +19,7 @@ An Ebook library (`LibraryType.EBook`) holds books to read. It shares its tables
 - **Names** (`EbookReader`, `EbookIdentities`). Calibre's `metadata.opf` beside the file wins, then the file's own details, then its path. In a folder with several books, `metadata.opf` counts only for the book whose title it names. A title a program left behind (`Microsoft Word - draft.doc`, `Unknown`) is not used. A one-word title that matches the file name is used unless it looks like a file name (`tpl_v2`, `lighthouse`).
 - **Paths** (`LocalEbookPatterns`): `Author/Title (12)/file`, `Author/Series/02 - Title`, `Author/Title`, `Author - Title`, `Author - [Series 03] - Title` and the like. A library's own pattern is tried first and needs a `Title` or `FileTitle` group.
 - **Details come from the preferred file only**, so a MOBI with poor details does not overwrite the EPUB's.
-- **Cover**: the picture inside the file, then `cover.jpg` or `folder.jpg` in a folder that holds only this book. Covers are saved by content as `book_cover_<hash>` with the custom artwork.
+- **Cover**: the picture inside the file, then `cover.jpg` or `folder.jpg` in a folder that holds only this book. Covers are saved by content as `book_cover_<hash>` with the custom artwork. A book without one gets [a cover Vora draws](drawn-covers.md).
 - **A file that can't be read** is listed for the admin (`GET /api/books/unreadable-files`) and left alone until its size or date changes.
 - **PDF files are not taken in** yet.
 

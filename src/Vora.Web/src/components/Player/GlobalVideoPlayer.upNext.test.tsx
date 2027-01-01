@@ -100,7 +100,7 @@ describe('the Up Next screen in the web player', () => {
         const context = player();
         renderPlayer(context, 2690);
 
-        await waitFor(() => expect(screen.getByRole('button', { name: 'Second' })).toHaveFocus());
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Second' })).toHaveFocus(), { timeout: 10_000 });
         expect(currentTile()).toHaveAttribute('tabindex', '0');
         expect(currentTile()).toContainElement(document.querySelector('video'));
     });

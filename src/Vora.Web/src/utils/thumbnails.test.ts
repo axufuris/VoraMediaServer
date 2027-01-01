@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { thumbUrl } from './thumbnails';
+import { isDrawnCover, thumbUrl } from './thumbnails';
 
 describe('thumbUrl', () => {
     it('asks the server for a small copy of an image read from a title’s media folder', () => {
@@ -19,6 +19,14 @@ describe('thumbUrl', () => {
         const poster = '/api/artwork/vora/holidays/halloween.jpg?v=0123456789ab';
 
         expect(thumbUrl(poster, 360)).toBe(`/api/artwork/thumb?w=360&kind=poster&src=${encodeURIComponent(poster)}`);
+    });
+
+    it('asks for a small copy of a cover the server draws, and knows it from a real one', () => {
+        const drawn = '/api/artwork/vora/drawn/7f1c1a52-6d0f-4d0b-9c58-0c6a6f0b4c11.jpg?v=0123456789ab';
+
+        expect(thumbUrl(drawn, 200)).toBe(`/api/artwork/thumb?w=200&kind=poster&src=${encodeURIComponent(drawn)}`);
+        expect(isDrawnCover(drawn)).toBe(true);
+        expect(isDrawnCover('/api/artwork/custom/book_cover_abc.jpg')).toBe(false);
     });
 
     it('does the same for uploads and for provider images', () => {

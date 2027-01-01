@@ -35,6 +35,7 @@ import { errorDetail } from '../../../utils/apiError';
 import { issueCount, seriesCount } from '../../../utils/comicLabels';
 import { LIBRARY_TYPE_LABELS } from '../../../utils/libraryTypes';
 import { StorageKeys } from '../../../utils/storageKeys';
+import { isDrawnCover } from '../../../utils/thumbnails';
 
 type TileTab = 'arcs' | 'characters' | 'publishers' | 'creators';
 type ComicTab = 'series' | 'collections' | 'favorites' | 'for-you' | TileTab;
@@ -142,7 +143,7 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
         comicService.getSeriesList({ libraryId: library.id, sort: 'RecentlyAdded', descending: true, take: 24 }, serverId)
             .then(page => {
                 if (!current) return;
-                setSamples({ total: page.total, covers: page.items.flatMap(series => (series.coverUrl ? [series.coverUrl] : [])).slice(0, SAMPLE_COVERS) });
+                setSamples({ total: page.total, covers: page.items.flatMap(series => (series.coverUrl && !isDrawnCover(series.coverUrl) ? [series.coverUrl] : [])).slice(0, SAMPLE_COVERS) });
             })
             .catch(error => console.error('Failed to load the library covers', error));
         return () => { current = false; };

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using NSubstitute;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
+using Vora.Application.Artwork.Drawn;
 using Vora.Application.Artwork;
 using Vora.Application.Net;
 using Vora.Application.Settings;
@@ -32,7 +33,7 @@ public class FaviconLogoThumbnailTests : IDisposable
             Options.Create(new StoragePathsOptions { CustomArtwork = _root }),
             NullLogger<ArtworkThumbnailService>.Instance,
             Substitute.For<ILocalArtworkLocator>(),
-            Substitute.For<IVoraPosterCatalog>());
+            Substitute.For<IVoraPosterCatalog>(), Substitute.For<IDrawnCovers>());
     }
 
     public void Dispose()

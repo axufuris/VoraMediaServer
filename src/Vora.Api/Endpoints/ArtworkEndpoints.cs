@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using Vora.Application.Artwork;
+using Vora.Application.Artwork.Drawn;
 using Vora.Application.FileSystem;
 using Vora.Application.Media;
 using Vora.Application.Settings;
@@ -14,6 +15,9 @@ public static partial class ArtworkEndpoints
 {
     [GeneratedRegex(@"^[A-Za-z0-9._-]+\.(png|jpg|jpeg|webp)$", RegexOptions.IgnoreCase)]
     private static partial Regex CustomArtworkFileNameRegex();
+
+    private const int LargestDrawnCover = 780;
+    private const string DrawnCoverCaching = "public, max-age=86400";
 
     public static RouteGroupBuilder MapArtworkEndpoints(this IEndpointRouteBuilder routes)
     {
@@ -32,6 +36,9 @@ public static partial class ArtworkEndpoints
             .AllowAnonymous();
 
         group.MapGet("/artwork/vora/{category}/{fileName}", ServeVoraPoster)
+            .AllowAnonymous();
+
+        group.MapGet("/artwork/vora/drawn/{mediaItemId:guid}.jpg", ServeDrawnCoverAsync)
             .AllowAnonymous();
 
         var authGroup = group.MapGroup("").RequireAuthorization();
@@ -127,6 +134,18 @@ public static partial class ArtworkEndpoints
         return Results.File(poster.FilePath, "image/jpeg");
     }
 
+    private static async Task<IResult> ServeDrawnCoverAsync(Guid mediaItemId, IArtworkThumbnailService thumbnails, HttpContext httpContext, CancellationToken cancellationToken)
+    {
+        var path = await thumbnails.GetOrCreateThumbnailAsync(DrawnCoverAddress.For(mediaItemId, string.Empty), LargestDrawnCover, "poster", cancellationToken);
+        if (path == null || !File.Exists(path))
+        {
+            return Results.NotFound();
+        }
+
+        httpContext.Response.Headers.CacheControl = DrawnCoverCaching;
+        return Results.File(path, "image/jpeg");
+    }
+
     private static IResult GetVoraPosters(IVoraPosterCatalog posters) =>
         Results.Ok(VoraPosterCatalogVM.From(posters));
 
@@ -157,7 +176,7 @@ public static partial class ArtworkEndpoints
             return Results.NotFound();
         }
 
-        httpContext.Response.Headers.CacheControl = "public, max-age=2592000, immutable";
+        httpContext.Response.Headers.CacheControl = DrawnCoverAddress.Is(src) ? DrawnCoverCaching : "public, max-age=2592000, immutable";
         return Results.File(path, ThumbnailContentType(path));
     }
 
