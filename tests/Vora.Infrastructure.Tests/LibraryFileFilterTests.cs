@@ -43,4 +43,16 @@ public class LibraryFileFilterTests
     {
         LibraryFileFilter.IsExcluded(path, null).Should().Be(excluded);
     }
+
+    [Theory]
+    [InlineData("/music/Audiobooks/Ada Example/01.mp3", true)]
+    [InlineData("/music/audiobooks/01.mp3", true)]
+    [InlineData("/music/Audiobooks Live/01.mp3", false)]
+    [InlineData("/other/music/Audiobooks/01.mp3", false)]
+    public void A_filter_that_is_a_folder_leaves_out_only_that_folder(string path, bool excluded) =>
+        LibraryFileFilter.IsExcluded(path, ["/music/Audiobooks/"]).Should().Be(excluded);
+
+    [Fact]
+    public void A_folder_filter_works_with_windows_paths() =>
+        LibraryFileFilter.IsExcluded(@"\\nas\music\Audiobooks\01.mp3", [@"\\nas\music\Audiobooks"]).Should().BeTrue();
 }

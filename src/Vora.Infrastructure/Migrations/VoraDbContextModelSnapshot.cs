@@ -1540,6 +1540,9 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("HideProtectedBooks")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("LocalMetadataMode")
                         .HasColumnType("integer");
 

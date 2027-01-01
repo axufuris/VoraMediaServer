@@ -136,7 +136,7 @@ public static class ComicEndpoints
 
     private static async Task<IResult> ListSeriesAsync(
         [FromQuery] Guid? libraryId, [FromQuery] Guid? personId, [FromQuery] Guid? topicId, [FromQuery] string? publisher, [FromQuery] string? search,
-        [FromQuery] ReadingStatus? status, [FromQuery] bool? favorite, [FromQuery] ComicSeriesSort? sort, [FromQuery] bool? descending, [FromQuery] int? skip, [FromQuery] int? take,
+        [FromQuery] ReadingStatus? status, [FromQuery] bool? favorite, [FromQuery] bool? unmatched, [FromQuery] ComicSeriesSort? sort, [FromQuery] bool? descending, [FromQuery] int? skip, [FromQuery] int? take,
         ClaimsPrincipal user, IComicRepository comics, CancellationToken ct) =>
         Results.Ok(await comics.ListSeriesAsync(new ComicSeriesQuery
         {
@@ -147,6 +147,7 @@ public static class ComicEndpoints
             Search = search,
             Status = status,
             FavoritesOnly = favorite ?? false,
+            UnmatchedOnly = unmatched == true && user.IsAdmin(),
             Sort = sort ?? ComicSeriesSort.Title,
             Descending = descending ?? false,
             Skip = skip ?? 0,

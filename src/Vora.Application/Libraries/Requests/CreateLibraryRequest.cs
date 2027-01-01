@@ -16,6 +16,7 @@ public class CreateLibraryRequest
     public bool EnablePreviewDetection { get; set; }
     public int? MinimumCollectionSize { get; set; }
     public string? DefaultAgeRating { get; set; }
+    public bool HideProtectedBooks { get; set; }
 
     public string MetadataProviderId { get; set; } = string.Empty;
     public string? ThirdPartyRating1ProviderId { get; set; }

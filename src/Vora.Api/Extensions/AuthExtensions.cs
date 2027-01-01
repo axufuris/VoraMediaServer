@@ -109,6 +109,7 @@ public static class AuthExtensions
     public static MediaAccessFilter GetMediaAccessFilter(this ClaimsPrincipal user, IReadOnlyCollection<LibraryType>? collectedReading = null) => new()
     {
         CollectedReading = collectedReading ?? [],
+        HidesProtectedBooks = !user.IsAdmin(),
         AllowedBookRatings = user.GetAllowedBookRatings(),
         AllowedComicRatings = user.GetAllowedComicRatings(),
         HasAllLibraryAccess = user.HasAllLibraryAccess(),

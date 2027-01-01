@@ -621,6 +621,21 @@ public class LibraryManagerTests
         await check.Should().ThrowAsync<ArgumentException>();
     }
 
+    [Theory]
+    [InlineData(new string[0], new[] { "/media/tv/old" }, true, false)]
+    [InlineData(new[] { "/media/tv/old" }, new string[0], false, true)]
+    [InlineData(new[] { "/media/tv/old" }, new[] { "/media/tv/old", ".part" }, false, false)]
+    public async Task Leaving_a_folder_out_cleans_up_and_taking_it_back_scans(string[] before, string[] after, bool cleansUp, bool scans)
+    {
+        var library = new Domain.Entities.Library.MediaLibrary { Id = Guid.NewGuid(), Name = "Shows", Type = LibraryType.TvShow, FolderPaths = LibraryFolders.Normalize(["/media/tv"]), ExcludeFilters = [.. before] };
+        _repo.GetForUpdateAsync(library.Id).Returns(library);
+
+        await _manager.UpdateLibraryAsync(library.Id, new UpdateLibraryRequest { Name = "Shows", FolderPaths = ["/media/tv"], ExcludeFilters = [.. after] });
+
+        await _repo.Received(cleansUp ? 1 : 0).CleanUpOrphanedMediaAsync(library.Id);
+        _queue.Received(scans ? 1 : 0).QueueLibraryUpdated(library.Id, "Shows");
+    }
+
     [Fact]
     public async Task A_tv_librarys_own_pattern_is_kept()
     {
