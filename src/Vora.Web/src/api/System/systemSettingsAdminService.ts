@@ -97,6 +97,7 @@ export interface ServerSettings {
     // playlist for..." box, with its own switch and a per-profile daily limit.
     enableAiMusicPlaylists: boolean;
     enableAiPlaylistRequests: boolean;
+    enableBookRecaps: boolean;
     aiPlaylistRequestsPerDay: number;
     // How much further than a request's close matches a song may be and still
     // count. Lower is stricter: shorter playlists that stay closer to what was asked.

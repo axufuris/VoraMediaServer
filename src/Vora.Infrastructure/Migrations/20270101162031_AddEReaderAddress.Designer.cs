@@ -14,7 +14,7 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20270101154452_AddEReaderAddress")]
+    [Migration("20270101162031_AddEReaderAddress")]
     partial class AddEReaderAddress
     {
         /// <inheritdoc />
@@ -3893,6 +3893,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("EnableAiPlaylistRequests")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("EnableBookRecaps")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("EnableDailyMixes")
                         .HasColumnType("boolean");
 
@@ -6098,6 +6101,9 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("BlockUnratedContent")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("BookRecapsEnabled")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanAddCustomPodcastFeeds")

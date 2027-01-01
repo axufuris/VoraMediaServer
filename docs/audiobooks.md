@@ -1,6 +1,6 @@
 # Audiobooks
 
-An Audiobook library (`LibraryType.Audiobook`) holds spoken books. It is the first of the book types: [ebooks](ebooks.md) and comics share the same tables and the `LibraryType.HoldsBooks()` rules. `CanBeCreated()` leaves comics out until their own part is built.
+An Audiobook library (`LibraryType.Audiobook`) holds spoken books. [Ebooks](ebooks.md) share its tables, and comics ([`comics.md`](comics.md)) share the `LibraryType.HoldsBooks()` rules, reading state and history.
 
 ## The data
 
@@ -17,7 +17,7 @@ An Audiobook library (`LibraryType.Audiobook`) holds spoken books. It is the fir
 - **Names** (`AudiobookIdentities`). Tags win when they hold a real title; `Track 01`, `Chapter 3` and a title cut short do not. The folder layout fills the rest: `Author/Title`, `Author/Series/3 - Title`, `Author/2019 - Title {Narrator}`, `Author/Title - Narrator`, `Author/Title (2019)` and the like (`LocalAudiobookPatterns`). A library can have its own pattern, tried first, which needs a `Title` group.
 - **Chapters** (`AudiobookTimeline`) come from the file's own chapters, then a `.cue` file, then one per file.
 - **Cover** is the picture inside the file.
-- Nothing is looked up online yet (`LooksUpMetadataOnline`).
+- Details from online sources are filled in after the scan by `BookDetailsManager` ([`book-and-comic-metadata.md`](book-and-comic-metadata.md)), not by the film and show lookup, which `LooksUpMetadataOnline` keeps away from books.
 
 Books whose files vanish go to the Media Trash like videos. A purge keeps reading places, history and bookmarks in `PreservedUserMediaData.ReadingJson`, and a book that returns gets them back.
 
@@ -54,7 +54,7 @@ History can be removed by any profile without a rating limit, the same rule as v
 - The seek bar is the current chapter. The time left in the whole book is under it.
 - **Going back a little after a pause** (`resumeAfterPause`): 3 to 30 seconds, more the longer the pause, never past the start of the chapter. It can be switched off in the player's Audio panel, beside quality, skip silence and boost voices. These are per device; speed is per book and follows the listener.
 - `useBookActions` holds what a book's menu, page and Home tile can do. Add an action there.
-- Smart lists and collections do not offer book libraries (`libraryHoldsBooks`).
+- Smart lists have sources of their own for books and comics ([`smart-lists.md`](smart-lists.md)).
 
 ## Tests
 

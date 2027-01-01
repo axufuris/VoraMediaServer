@@ -44,6 +44,8 @@ public class UserProfile
     // one can Blend with it.
     public bool AiMusicPlaylistsEnabled { get; set; } = true;
 
+    public bool BookRecapsEnabled { get; set; }
+
     public string? RadioPrefsJson { get; set; }
 
     public bool AutoSkipIntro { get; set; }
