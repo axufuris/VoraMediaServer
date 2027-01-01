@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import type { ReadingType } from '../../api/Discovery/readingRequestService';
 import { watchlistService, type WatchlistItem } from '../../api/Watchlist/watchlistService';
 import WantedBooks from '../../components/Books/WantedBooks';
-import { isBookEntry } from '../../components/Books/wantedBook';
+import { isReadingEntry } from '../../components/Books/wantedBook';
 import Chip from '../../components/Client/Primitives/Chip';
 import PageHeader from '../../components/Client/Primitives/PageHeader';
 import EmptyState from '../../components/Client/Primitives/EmptyState';
@@ -16,10 +17,10 @@ import { groupWatchlist, isShowEntry } from '../../utils/watchlistGroups';
 import { posterCaption } from '../../utils/posterCaption';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 
-type Tab = 'video' | 'EBook' | 'Audiobook';
+type Tab = 'video' | ReadingType;
 
-const TAB_NAMES: Record<Tab, string> = { video: 'Movies & Shows', EBook: 'E-books', Audiobook: 'Audiobooks' };
-const TABS: Tab[] = ['video', 'EBook', 'Audiobook'];
+const TAB_NAMES: Record<Tab, string> = { video: 'Movies & Shows', EBook: 'E-books', Audiobook: 'Audiobooks', Comic: 'Comics' };
+const TABS: Tab[] = ['video', 'EBook', 'Audiobook', 'Comic'];
 
 // Kept for the browser session, so Back from a book returns to its tab.
 const TAB_STORAGE_KEY = 'watchlist_active_tab';
@@ -32,7 +33,7 @@ const readSavedTab = (): Tab => {
     }
 };
 
-const isIn = (tab: Tab, item: WatchlistItem) => (tab === 'video' ? !isBookEntry(item) : item.type === tab);
+const isIn = (tab: Tab, item: WatchlistItem) => (tab === 'video' ? !isReadingEntry(item) : item.type === tab);
 
 interface WatchlistPageProps {
     embedded?: boolean;

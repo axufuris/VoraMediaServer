@@ -170,11 +170,24 @@ public class ReadingRequestTests
     }
 
     [Fact]
+    public async Task An_id_from_another_service_is_never_sent_to_the_request_app()
+    {
+        TakesComics();
+        var ask = AskForComic();
+        ask.ProviderId = "anilist_discovery";
+
+        (await RequestAsync(ask)).Should().BeNull();
+
+        _saved.Should().BeEmpty();
+        await _watchlist.DidNotReceiveWithAnyArgs().AddAsync(default, new WatchlistRequest(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task A_comic_request_is_sent_and_closed_when_an_issue_of_that_run_arrives()
     {
         TakesComics();
         (await RequestAsync(AskForComic()))?.RequestStatus.Should().Be(RequestStatus.Processing);
-        await _watchlist.DidNotReceiveWithAnyArgs().AddAsync(default, new WatchlistRequest { ExternalId = "", ProviderId = "", Type = "", Title = "" }, Arg.Any<CancellationToken>());
+        await _watchlist.Received(1).AddAsync(_profile.Id, Arg.Is<WatchlistRequest>(w => w.ExternalId == "18166" && w.Type == "Comic" && w.Year == 2016), Arg.Any<CancellationToken>());
 
         await _manager.ArrivedAsync(Guid.NewGuid(), [Guid.NewGuid()], TestContext.Current.CancellationToken);
         _saved.Single().Status.Should().Be(RequestStatus.Processing);

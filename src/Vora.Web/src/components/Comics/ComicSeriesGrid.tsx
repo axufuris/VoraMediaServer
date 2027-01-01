@@ -4,7 +4,7 @@ import { seriesFacts } from '../../utils/comicLabels';
 import MediaCard from '../Client/Primitives/MediaCard';
 import MediaGrid from '../Client/Primitives/MediaGrid';
 import { useComicActions } from './useComicActions';
-import { useOpenedMenu } from './useOpenedMenu';
+import { useComicSeriesMenu } from './useComicSeriesMenu';
 
 interface ComicSeriesGridProps {
     series: ComicSeriesItem[];
@@ -14,7 +14,7 @@ interface ComicSeriesGridProps {
 
 export default function ComicSeriesGrid({ series, serverId, onChanged }: ComicSeriesGridProps) {
     const actions = useComicActions(serverId, onChanged);
-    const { openMenu, menu } = useOpenedMenu();
+    const { openMenu, menu } = useComicSeriesMenu(actions, serverId);
     const shown = useCardsInSteps(series.length, 80);
     return (
         <>
@@ -31,7 +31,7 @@ export default function ComicSeriesGrid({ series, serverId, onChanged }: ComicSe
                         isPlayed={entry.issues > 0 && entry.unread === 0}
                         navId={entry.id}
                         onClick={() => actions.openSeries(entry.id)}
-                        onMenu={at => openMenu(entry.title, actions.seriesMenu(entry), at)}
+                        onMenu={at => openMenu(entry, at)}
                         onPlay={() => { void actions.readSeries(entry.id); }}
                         playLabel={`Read ${entry.title}`}
                     />
