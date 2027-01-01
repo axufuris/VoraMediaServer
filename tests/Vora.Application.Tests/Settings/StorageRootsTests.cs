@@ -157,7 +157,7 @@ public class StorageRootsTests
         var folders = StorageRoots.All(ReadmeCompose(), null, App);
 
         folders.Select(f => f.Setting).Should().OnlyHaveUniqueItems();
-        folders.Should().HaveCount(14);
+        folders.Should().HaveCount(15);
     }
 
     [Fact]
