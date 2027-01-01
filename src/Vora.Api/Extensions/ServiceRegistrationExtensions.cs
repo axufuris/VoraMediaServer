@@ -681,9 +681,12 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Comics.Details.IComicDetailsManager, Vora.Application.Comics.Details.ComicDetailsManager>();
         services.AddScoped<Vora.Application.Comics.IComicReadingManager, Vora.Application.Comics.ComicReadingManager>();
         services.AddScoped<Vora.Application.Comics.IComicPageManager, Vora.Application.Comics.ComicPageManager>();
+        services.AddSingleton<Vora.Application.Dictionary.DictionaryCache>();
+        services.AddScoped<Vora.Application.Dictionary.IDictionaryManager, Vora.Application.Dictionary.DictionaryManager>();
         services.AddScoped<Vora.Application.Comics.Panels.IComicPageEditor, Vora.Application.Comics.Panels.ComicPageEditor>();
         services.AddSingleton<Vora.Application.Books.Scanning.IEbookReader, Vora.Application.Books.Scanning.EbookReader>();
         services.AddScoped<Vora.Application.Books.Scanning.IEbookScanManager, Vora.Application.Books.Scanning.EbookScanManager>();
+        services.AddSingleton<Vora.Application.Books.Reading.IEbookNarrationSound, Vora.Application.Books.Reading.EbookNarrationSound>();
         services.AddScoped<Vora.Application.Books.Scanning.IAudiobookScanManager, Vora.Application.Books.Scanning.AudiobookScanManager>();
         services.AddSingleton<Vora.Application.Comics.IAvifDecoder, Vora.Infrastructure.Comics.FFmpegAvifDecoder>();
         services.AddScoped<ILibraryMigrationManager, LibraryMigrationManager>();
@@ -1038,16 +1041,18 @@ public static class ServiceRegistrationExtensions
             Vora.Plugins.Providers.Audnexus.AudnexusBookProvider.HttpClientName,
             Vora.Plugins.Providers.Metron.MetronComicProvider.HttpClientName,
             Vora.Plugins.Providers.ComicVine.ComicVineComicProvider.HttpClientName,
+            Vora.Plugins.Providers.Wiktionary.WiktionaryDictionaryProvider.HttpClientName,
             Vora.Plugins.Providers.LibriVox.LibriVoxDiscoveryProvider.HttpClientName,
             Vora.Plugins.Providers.AniList.AniListDiscoveryProvider.HttpClientName,
         })
         {
-            services.AddHttpClient(catalogue, client =>
+            var catalogueClient = services.AddHttpClient(catalogue, client =>
             {
                 client.Timeout = TimeSpan.FromSeconds(30);
                 client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", $"Vora/{ServerVersion.Read(typeof(WorkerHub).Assembly).Version}");
                 client.DefaultRequestHeaders.Add("Accept", "application/json");
             });
+            if (catalogue == Vora.Plugins.Providers.Wiktionary.WiktionaryDictionaryProvider.HttpClientName) catalogueClient.RemoveAllLoggers();
         }
         services.AddHttpClient(Vora.Plugins.Providers.RequestServers.ReadingRequestProviderBase.HttpClientName, client =>
         {

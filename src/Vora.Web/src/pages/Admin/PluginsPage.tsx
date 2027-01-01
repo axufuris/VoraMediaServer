@@ -27,6 +27,7 @@ const TYPE_LABELS: Record<string, string> = {
     Chronology: 'Story order',
     Collection_Sync: 'Collections',
     ComicMetadata: 'Comic details',
+    Dictionary: 'Dictionary',
     Discovery: 'Discover',
     FolderWatcher: 'Watching folders',
     Library_Sync: 'Import from another server',

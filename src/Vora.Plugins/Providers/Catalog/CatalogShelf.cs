@@ -6,21 +6,26 @@ namespace Vora.Plugins.Providers.Catalog;
 internal sealed class CatalogShelf(string pluginId, string serviceName, IMemoryCache cache)
 {
     public static readonly TimeSpan KeptFor = TimeSpan.FromHours(24);
+    private static readonly TimeSpan LongestLoad = TimeSpan.FromMinutes(3);
     private const long BytesPerItem = 1024;
 
     private readonly SemaphoreSlim _loading = new(1, 1);
 
-    public async Task<T?> GetAsync<T>(string key, Func<Task<CatalogAnswer<T>>> load, CancellationToken cancellationToken) where T : class
+    public async Task<T?> GetAsync<T>(string key, Func<CancellationToken, Task<CatalogAnswer<T>>> load, CancellationToken cancellationToken) where T : class
     {
         var name = $"{pluginId}:{key}";
-        if (cache.TryGetValue(name, out T? kept)) return kept;
+        return cache.TryGetValue(name, out T? kept) ? kept : await LoadForEveryoneAsync(name, load).WaitAsync(cancellationToken);
+    }
 
-        await _loading.WaitAsync(cancellationToken);
+    private async Task<T?> LoadForEveryoneAsync<T>(string name, Func<CancellationToken, Task<CatalogAnswer<T>>> load) where T : class
+    {
+        using var givenUp = new CancellationTokenSource(LongestLoad);
+        await _loading.WaitAsync(givenUp.Token);
         try
         {
-            if (cache.TryGetValue(name, out kept)) return kept;
+            if (cache.TryGetValue(name, out T? kept)) return kept;
 
-            var answer = await load();
+            var answer = await load(givenUp.Token);
             if (answer.Status == CatalogStatus.Unavailable) throw new HttpRequestException(Explain(answer.Problem));
 
             cache.Set(name, answer.Value, new MemoryCacheEntryOptions

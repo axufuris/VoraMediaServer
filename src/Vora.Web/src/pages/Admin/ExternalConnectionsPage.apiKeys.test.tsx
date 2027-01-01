@@ -220,7 +220,8 @@ describe('ExternalConnectionsPage, API Keys tab', () => {
             expiresAt: null
         }, undefined));
 
-        const shown = within(await screen.findByRole('dialog'));
+        await screen.findByRole('heading', { name: 'API key created' });
+        const shown = within(screen.getByRole('dialog'));
         expect(shown.getByRole('heading', { name: 'API key created' })).toBeInTheDocument();
         expect(shown.getByDisplayValue(SECRET)).toBeInTheDocument();
         expect(shown.getByText(/You won't see this API key again/)).toBeInTheDocument();
@@ -437,7 +438,8 @@ describe('ExternalConnectionsPage, API Keys tab', () => {
         expect(new Date(expiresAt ?? '').getFullYear()).toBe(2099);
         expect(mocks.confirm).not.toHaveBeenCalled();
         expect(mocks.updateApiKey).not.toHaveBeenCalled();
-        const shown = within(await screen.findByRole('dialog'));
+        await screen.findByRole('heading', { name: 'API key replaced' });
+        const shown = within(screen.getByRole('dialog'));
         expect(shown.getByRole('heading', { name: 'API key replaced' })).toBeInTheDocument();
         expect(shown.getByDisplayValue(SECRET)).toBeInTheDocument();
     });

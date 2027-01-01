@@ -28,13 +28,13 @@ export function useComicPlace({ issueId, serverId, opened, onMovedElsewhere }: C
     const moved = useRef(onMovedElsewhere);
     useEffect(() => { moved.current = onMovedElsewhere; }, [onMovedElsewhere]);
 
-    const send = useCallback(async function sendPage(): Promise<void> {
+    const send = useCallback(async function sendPage(leaving = document.hidden): Promise<void> {
         window.clearTimeout(timer.current);
         const page = unsaved.current;
-        if (!page || (busy.current && !document.hidden)) return;
+        if (!page || (busy.current && !leaving)) return;
         const secondsAgo = Math.round((Date.now() - page.readAt) / 1000);
         const body = { pageIndex: page.pageIndex, ...(secondsAgo > 1 ? { secondsAgo } : {}) };
-        if (document.hidden) {
+        if (leaving) {
             unsaved.current = null;
             comicService.savePlaceWhileLeaving(issueId, body, serverId);
             return;
@@ -81,8 +81,13 @@ export function useComicPlace({ issueId, serverId, opened, onMovedElsewhere }: C
             }
         };
         const listener = () => { void onVisibility(); };
+        const onLeaving = () => { void send(true); };
         document.addEventListener('visibilitychange', listener);
-        return () => document.removeEventListener('visibilitychange', listener);
+        window.addEventListener('pagehide', onLeaving);
+        return () => {
+            document.removeEventListener('visibilitychange', listener);
+            window.removeEventListener('pagehide', onLeaving);
+        };
     }, [issueId, send, serverId]);
 
     useEffect(() => () => { void send(); }, [send]);

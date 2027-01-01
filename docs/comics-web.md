@@ -17,6 +17,9 @@ Each one also works under `/server/:serverId`.
 - **What "Read" opens** is decided by the server (`upNext`), never by the web app.
 - **Menus** come from `useComicActions`, so a tile, a page and Home offer the same things.
 
+- **Admins** find Fix match and Refresh details in the series' More menu. A match belongs to one run, so with two or more runs the entry names the one on show. The dialog is the one books use (`CatalogMatchModal`).
+- **Credits** of the sources stand at the foot of the series and the issue page (`CatalogCredits`). The licences ask for them.
+
 ## The place
 
 `useComicPlace` saves the page at most every 5 seconds, again after 15 seconds when a save fails, and with a keepalive request when the tab is hidden. With two pages side by side it saves the later one. When you come back to the tab and another device has read on, it asks before it moves.
@@ -28,6 +31,10 @@ Starting an issue at least five into a series nobody has started asks once wheth
 ## Guided View
 
 The button in the reader's bar, **G**, or View options turns it on, and `guidedSeries.ts` remembers it for the series. "Show the whole page first" is one choice for every comic. `ComicGuidedView` moves the page under a fixed screen (`cameraOn` in `guidedView.ts`) and never enlarges the picture until it is blurred. Reduced motion turns the movement off. A webtoon has no Guided View. The panels of the pages before and after are fetched ahead, and reaching the end finishes the issue even when the credits page was left out.
+
+## Comics made of tall strips
+
+When more than half of the pages with a known size are at least three times as tall as wide, the comic opens in Webtoon (`stripViews.ts`). Picking another view there is remembered for that series only and never changes the view of ordinary comics.
 
 ## Addresses that run out
 

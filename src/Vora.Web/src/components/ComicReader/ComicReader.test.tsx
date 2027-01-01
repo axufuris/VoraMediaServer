@@ -181,6 +181,16 @@ describe('views', () => {
         expect(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '')).toEqual({ view: 'spreads', fit: 'width', wholePageFirst: true, tipsSeen: true });
     });
 
+    it('keeps the view of a strip comic apart from the others', () => {
+        const onOwnView = vi.fn();
+        open({ ownView: 'webtoon', onOwnView });
+        fireEvent.click(screen.getByRole('button', { name: 'View options' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Two pages' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Width' }));
+        expect(onOwnView.mock.calls).toEqual([['spreads']]);
+        expect(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '')).toMatchObject({ view: 'single', fit: 'width' });
+    });
+
     it('opens with its usual choices when the saved ones cannot be read', () => {
         localStorage.setItem(SETTINGS_KEY, '{"view":"cube","fit":3');
         open();
