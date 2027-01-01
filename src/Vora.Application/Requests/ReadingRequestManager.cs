@@ -33,13 +33,16 @@ public sealed class ReadingRequestManager(
 
     private sealed record Taker(string Type, RequestServerVM Server, IReadingRequestProvider Plugin);
 
-    public async Task<IReadOnlyList<ReadingRequestTypeVM>> GetTypesAsync(Guid profileId) =>
-        (await TakersAsync(profileId)).Select(taker => new ReadingRequestTypeVM
+    public async Task<IReadOnlyList<ReadingRequestTypeVM>> GetTypesAsync(Guid profileId)
+    {
+        var takers = await TakersAsync(profileId);
+        return takers.Select(taker => new ReadingRequestTypeVM
         {
             Type = taker.Type,
-            LetsPersonChoose = RequestTypes.IsBook(taker.Type) && Setting(taker.Server, "letPersonChoose"),
+            LetsPersonChoose = LetsPersonChoose(taker) && TakesBoth(takers, taker),
             StartsOnBoth = Setting(taker.Server, taker.Type == RequestTypes.EBook ? "ebookRequestAddsAudiobook" : "audiobookRequestAddsEbook")
         }).ToList();
+    }
 
     public async Task<RequestableTitlesVM?> SearchAsync(Guid profileId, string type, string query, CancellationToken cancellationToken = default)
     {
@@ -78,12 +81,12 @@ public sealed class ReadingRequestManager(
 
     public async Task<WatchlistRequestVM?> RequestAsync(Guid profileId, CreateReadingRequestDto dto, CancellationToken cancellationToken = default)
     {
-        if (await TakerAsync(profileId, dto.Type) is not { } taker) return null;
+        var takers = await TakersAsync(profileId);
+        if (takers.FirstOrDefault(known => known.Type == RequestTypes.Canonical(dto.Type)) is not { } taker) return null;
         if (string.IsNullOrWhiteSpace(dto.ExternalId) || dto.ExternalId.Length > LongestId || string.IsNullOrWhiteSpace(dto.Title)) return null;
 
-        var chooses = RequestTypes.IsBook(taker.Type) && Setting(taker.Server, "letPersonChoose");
-        var other = taker.Type == RequestTypes.EBook ? RequestTypes.Audiobook : RequestTypes.EBook;
-        var wanted = chooses && dto.BothFormats ? new[] { taker.Type, other } : [taker.Type];
+        var chooses = LetsPersonChoose(taker);
+        var wanted = chooses && dto.BothFormats && TakesBoth(takers, taker) ? new[] { taker.Type, OtherFormat(taker.Type) } : [taker.Type];
 
         var missing = new List<string>();
         foreach (var type in wanted)
@@ -107,6 +110,13 @@ public sealed class ReadingRequestManager(
         }
         return outcome;
     }
+
+    private static bool LetsPersonChoose(Taker taker) => RequestTypes.IsBook(taker.Type) && Setting(taker.Server, "letPersonChoose");
+
+    private static bool TakesBoth(IReadOnlyList<Taker> takers, Taker taker) =>
+        takers.Any(other => other.Type == OtherFormat(taker.Type) && other.Server.Id == taker.Server.Id);
+
+    private static string OtherFormat(string type) => type == RequestTypes.EBook ? RequestTypes.Audiobook : RequestTypes.EBook;
 
     private Task<WatchlistRequestVM?> SendAsync(Guid profileId, CreateReadingRequestDto dto, Taker taker, string type, bool bothFormats, bool onlyAskedFormats) =>
         requests.ProcessWatchlistAdditionAsync(

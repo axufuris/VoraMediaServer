@@ -4,33 +4,37 @@ import { SelectField } from '../../Client/Primitives/Field';
 import IconButton from '../../Client/Primitives/IconButton';
 import HealthBadge from '../Primitives/HealthBadge';
 import InfoTip from '../Primitives/InfoTip';
+import RequestProgress from './RequestProgress';
+import { isReadingType } from './requestTypes';
+import { secureImageUrl } from '../../../utils/secureImageUrl';
 import { reasonLabel, sizeSummary } from './approvalText';
 
 interface RequestCardProps {
     request: MediaRequestVM;
+    serverId?: string;
     profiles: ProviderOptionDto[];
     selectedProfile?: number;
     onSelectProfile: (profileId: number) => void;
-    onOpen: () => void;
+    onOpen?: () => void;
     onApprove: () => void;
     onDelete: () => void;
 }
 
-export default function RequestCard({ request, profiles, selectedProfile, onSelectProfile, onOpen, onApprove, onDelete }: RequestCardProps) {
+export default function RequestCard({ request, serverId, profiles, selectedProfile, onSelectProfile, onOpen, onApprove, onDelete }: RequestCardProps) {
     return (
         <div className="vora-card overflow-hidden flex">
             <div
-                className="w-28 bg-[var(--vora-bg-sunken)] shrink-0 cursor-pointer"
+                className={`w-28 bg-[var(--vora-bg-sunken)] shrink-0 ${onOpen ? 'cursor-pointer' : ''}`}
                 onClick={onOpen}
             >
                 {request.posterUrl
-                    ? <img src={request.posterUrl} alt={request.title} className="w-full h-full object-cover hover:opacity-80 transition-opacity" />
+                    ? <img src={secureImageUrl(request.posterUrl, 'poster')} alt={request.title} className={`w-full h-full object-cover ${onOpen ? 'hover:opacity-80 transition-opacity' : ''}`} />
                     : <div className="w-full h-full flex items-center justify-center text-[var(--vora-text-disabled)] text-xs">No art</div>}
             </div>
             <div className="p-4 flex-1 flex flex-col min-w-0">
                 <div className="flex justify-between items-start mb-1 gap-2">
                     <h3
-                        className="text-sm font-semibold text-[var(--vora-text-primary)] leading-tight line-clamp-2 cursor-pointer hover:text-[var(--vora-accent-text)] transition-colors"
+                        className={`text-sm font-semibold text-[var(--vora-text-primary)] leading-tight line-clamp-2 ${onOpen ? 'cursor-pointer hover:text-[var(--vora-accent-text)] transition-colors' : ''}`}
                         onClick={onOpen}
                     >
                         {request.title}
@@ -45,6 +49,11 @@ export default function RequestCard({ request, profiles, selectedProfile, onSele
                     </IconButton>
                 </div>
 
+                {(request.author || request.bothFormats) && (
+                    <p className="mb-1 text-xs text-[var(--vora-text-secondary)]">
+                        {[request.author, request.bothFormats ? 'E-book and audiobook' : null].filter(Boolean).join(' · ')}
+                    </p>
+                )}
                 <p className="text-[10px] text-[var(--vora-text-muted)] mb-2">
                     {new Date(request.createdAt).toLocaleDateString()} · {new Date(request.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     {sizeSummary(request.missingEpisodes, request.missingSeasons) && <> · {sizeSummary(request.missingEpisodes, request.missingSeasons)} missing</>}
@@ -86,6 +95,7 @@ export default function RequestCard({ request, profiles, selectedProfile, onSele
                                         onChange={e => onSelectProfile(parseInt(e.target.value))}
                                         fieldSize="sm"
                                     >
+                                        {selectedProfile === undefined && <option value="">The server’s own choice</option>}
                                         {profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                                     </SelectField>
                                 </div>
@@ -95,10 +105,11 @@ export default function RequestCard({ request, profiles, selectedProfile, onSele
                                 onClick={onApprove}
                                 variant="primary" size="sm" className="w-full"
                             >
-                                Approve
+                                {request.approvalReasons.includes('COULD_NOT_SEND') ? 'Try again' : 'Approve'}
                             </Button>
                         </>
                     )}
+                    {request.status === 3 && isReadingType(request.type) && <RequestProgress requestId={request.id} serverId={serverId} />}
                     {request.status === 3 && (
                         <div className="w-full flex flex-wrap justify-center gap-1.5">
                             <HealthBadge tone="info">{request.assignedServerName ? `Sent to ${request.assignedServerName}` : 'Sent to a request server'}</HealthBadge>

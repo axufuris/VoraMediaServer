@@ -193,6 +193,18 @@ public class ReadingRequestTests
     }
 
     [Fact]
+    public async Task Both_formats_are_offered_only_when_the_library_keeps_both()
+    {
+        _server.ProviderSettingsJson = """{"letPersonChoose":true}""";
+        (await _reading.GetTypesAsync(_profile.Id)).Should().OnlyContain(type => type.LetsPersonChoose);
+
+        _libraries.GetAllProjectedAsync(Arg.Any<Expression<Func<MediaLibrary, LibraryType>>>()).Returns([LibraryType.Audiobook]);
+        (await _reading.GetTypesAsync(_profile.Id)).Should().ContainSingle().Which.LetsPersonChoose.Should().BeFalse();
+        await RequestAsync(Ask("Audiobook", both: true));
+        await SentFormatsAsync(Asked.Audiobook);
+    }
+
+    [Fact]
     public async Task A_search_marks_what_is_requested_and_passes_on_why_it_failed()
     {
         _plugin.FindTitlesAsync(Arg.Any<RequestServerConnection>(), "paper", Arg.Any<CancellationToken>()).Returns(RequestAnswer<IReadOnlyList<RequestTitle>>.Of([

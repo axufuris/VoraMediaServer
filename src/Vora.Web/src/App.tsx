@@ -85,6 +85,7 @@ const ClientSettingsPage = lazyPage(() => import('./pages/Client/SettingsPage'))
 const MusicPage = lazyPage(() => import('./pages/Client/Audio/MusicPage'));
 const PodcastsPage = lazyPage(() => import('./pages/Client/Audio/PodcastsPage'));
 const RadioPage = lazyPage(() => import('./pages/Client/Audio/RadioPage'));
+const BookRequestsPage = lazyPage(() => import('./pages/Client/Discovery/BookRequestsPage'));
 const ClientDiscoveryPage = lazyPage(() => import('./pages/Client/Discovery/DiscoveryPage'));
 const ClientCalendarPage = lazyPage(() => import('./pages/Client/CalendarPage'));
 const LiveTvHubPage = lazyPage(() => import('./pages/Client/LiveTv/LiveTvHubPage'));
@@ -252,6 +253,7 @@ export default function App() {
                         <Route path="collection/:id" element={<ClientCollectionDetailsPage />} />
                         <Route path="/actor/:id" element={<ClientActorDetailsPage />} />
                         <Route path="discovery" element={<ClientDiscoveryPage />} />
+                        <Route path="discovery/books" element={<BookRequestsPage />} />
                         <Route path="calendar" element={<ClientCalendarPage />} />
                         <Route path="livetv" element={<LiveTvHubPage />} />
                         <Route path="music" element={<MusicPage />} />
@@ -277,6 +279,7 @@ export default function App() {
                             <Route path="playlist/:id" element={<ClientPlaylistDetailsPage />} />
                             <Route path="smart-playlist/:id" element={<SmartPlaylistDetailsPage />} />
                             <Route path="discovery" element={<ClientDiscoveryPage />} />
+                        <Route path="discovery/books" element={<BookRequestsPage />} />
                             <Route path="calendar" element={<ClientCalendarPage />} />
                             <Route path="livetv" element={<LiveTvHubPage />} />
                             <Route path="music" element={<MusicPage />} />
