@@ -134,6 +134,7 @@ docker run -d \
   -e StoragePaths__Templates=/app/data/templates \
   -e StoragePaths__Themes=/app/data/themes \
   -e StoragePaths__ConvertedBooks=/app/data/bookcache/converted \
+  -e StoragePaths__ComicPages=/app/data/bookcache/pages \
   -e StoragePaths__DataProtection=/app/data/dp-keys \
   -v /srv/vora/data:/app/data \
   -v /mnt/media/movies:/media/movies:ro \
@@ -262,6 +263,7 @@ services:
       StoragePaths__Templates: /app/data/templates
       StoragePaths__Themes: /app/data/themes
       StoragePaths__ConvertedBooks: /app/data/bookcache/converted
+      StoragePaths__ComicPages: /app/data/bookcache/pages
       StoragePaths__DataProtection: /app/data/dp-keys
     volumes:
       - /srv/vora/data:/app/data
@@ -695,6 +697,7 @@ Apply, then wait for the container to go green in the Docker tab.
 | Variable: `StoragePaths__Templates` | `/app/data/templates` |
 | Variable: `StoragePaths__Themes` | `/app/data/themes` |
 | Variable: `StoragePaths__ConvertedBooks` | `/app/data/bookcache/converted` |
+| Variable: `StoragePaths__ComicPages` | `/app/data/bookcache/pages` |
 | Variable: `StoragePaths__DataProtection` | `/app/data/dp-keys` |
 | Path: `/transcode` | `/mnt/user/appdata/vora-transcode` (or a fast scratch disk) |
 
@@ -929,6 +932,7 @@ provider keys:
       StoragePaths__Templates: /app/data/templates
       StoragePaths__Themes: /app/data/themes
       StoragePaths__ConvertedBooks: /app/data/bookcache/converted
+      StoragePaths__ComicPages: /app/data/bookcache/pages
       StoragePaths__DataProtection: /app/data/dp-keys
 
       # Metadata + artwork

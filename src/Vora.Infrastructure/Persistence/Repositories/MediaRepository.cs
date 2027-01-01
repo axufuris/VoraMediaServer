@@ -11,6 +11,7 @@ using Vora.Application.Posters;
 using Vora.Application.Subtitles;
 using Vora.Application.Subtitles.ViewModels;
 using Vora.Domain.Entities.Actors;
+using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Entities.Users;
 using Vora.Domain.Entities.Library;
@@ -2232,6 +2233,7 @@ public partial class MediaRepository : IMediaRepository
             await RefreshSeriesStateAsync(episode.SeasonId, contentAddedAt: null);
             return new MissingFile(null, watch is null ? null : FirstOf(await watch.MarkChangedPostersAsync()), posterToRedraw);
         }
+        if (item is ComicIssue issue) await RefreshComicSeriesStateAsync(issue.ComicSeriesId);
 
         return new MissingFile(null, null, posterToRedraw);
     }
@@ -2252,7 +2254,7 @@ public partial class MediaRepository : IMediaRepository
     public Task<List<TrashMediaItemVM>> GetMissingMediaAsync() =>
         _context.MediaItems
             .AsNoTracking()
-            .Where(m => m.MissingSince != null && !(m is TvShow) && !(m is Season))
+            .Where(m => m.MissingSince != null && !(m is TvShow) && !(m is Season) && !(m is ComicSeries))
             .OrderByDescending(m => m.MissingSince)
             .Select(TrashMediaItemVM.Projection)
             .ToListAsync();
@@ -2260,7 +2262,7 @@ public partial class MediaRepository : IMediaRepository
     public Task<List<Guid>> GetExpiredMissingMediaIdsAsync(DateTime cutoffUtc) =>
         _context.MediaItems
             .AsNoTracking()
-            .Where(m => m.MissingSince != null && m.MissingSince < cutoffUtc && !(m is TvShow) && !(m is Season))
+            .Where(m => m.MissingSince != null && m.MissingSince < cutoffUtc && !(m is TvShow) && !(m is Season) && !(m is ComicSeries))
             .Select(m => m.Id)
             .ToListAsync();
 
@@ -2278,16 +2280,35 @@ public partial class MediaRepository : IMediaRepository
             .Select(t => t.Id)
             .ToListAsync();
 
+    public Task<List<Guid>> GetEmptyTrashedComicSeriesIdsAsync() =>
+        _context.ComicSeries
+            .AsNoTracking()
+            .Where(s => s.MissingSince != null && !s.Issues.Any())
+            .Select(s => s.Id)
+            .ToListAsync();
+
+    public async Task RefreshComicSeriesStateAsync(Guid seriesId)
+    {
+        var now = DateTime.UtcNow;
+        await _context.ComicSeries
+            .Where(s => s.Id == seriesId && s.MissingSince != null && s.Issues.Any(i => i.MissingSince == null))
+            .ExecuteUpdateAsync(u => u.SetProperty(s => s.MissingSince, (DateTime?)null));
+        await _context.ComicSeries
+            .Where(s => s.Id == seriesId && s.MissingSince == null && !s.Issues.Any(i => i.MissingSince == null))
+            .ExecuteUpdateAsync(u => u.SetProperty(s => s.MissingSince, now));
+    }
+
     public async Task<Guid?> RestoreMissingMediaAsync(Guid id, ISeriesMultiAudioCanvases canvases)
     {
         var item = await _context.MediaItems
-            .FirstOrDefaultAsync(m => m.Id == id && m.MissingSince != null && !(m is TvShow) && !(m is Season));
+            .FirstOrDefaultAsync(m => m.Id == id && m.MissingSince != null && !(m is TvShow) && !(m is Season) && !(m is ComicSeries));
         if (item == null) return null;
 
         var watch = await SeriesMultiAudioWatch.StartAsync(_context, item is Episode trashed ? [trashed.SeasonId] : [], canvases);
         item.MissingSince = null;
         await _context.SaveChangesAsync();
 
+        if (item is ComicIssue issue) await RefreshComicSeriesStateAsync(issue.ComicSeriesId);
         if (item is not Episode episode) return null;
 
         await RefreshSeriesStateAsync(episode.SeasonId, contentAddedAt: null);
@@ -2297,7 +2318,7 @@ public partial class MediaRepository : IMediaRepository
     public async Task<int> RestoreTrashedTitlesWithFilesAsync(Guid libraryId, ISeriesMultiAudioCanvases canvases)
     {
         var restored = await _context.MediaItems
-            .Where(m => m.LibraryId == libraryId && m.MissingSince != null && !(m is TvShow) && !(m is Season) && m.MediaParts.Any())
+            .Where(m => m.LibraryId == libraryId && m.MissingSince != null && !(m is TvShow) && !(m is Season) && !(m is ComicSeries) && m.MediaParts.Any())
             .ToListAsync();
         if (restored.Count == 0) return 0;
 
@@ -2309,6 +2330,10 @@ public partial class MediaRepository : IMediaRepository
         foreach (var seasonId in restoredSeasons)
         {
             await RefreshSeriesStateAsync(seasonId, contentAddedAt: null);
+        }
+        foreach (var seriesId in restored.OfType<ComicIssue>().Select(i => i.ComicSeriesId).Distinct().ToList())
+        {
+            await RefreshComicSeriesStateAsync(seriesId);
         }
         await watch.MarkChangedPostersAsync();
 
@@ -2386,6 +2411,7 @@ public partial class MediaRepository : IMediaRepository
         {
             await RefreshSeriesStateAsync(seasonId.Value, contentAddedAt: null);
         }
+        if (item is ComicIssue issue) await RefreshComicSeriesStateAsync(issue.ComicSeriesId);
 
         return FirstOf(await watch.MarkChangedPostersAsync());
     }
