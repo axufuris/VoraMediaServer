@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Vora.Application.Books;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Analysis;
 using Vora.Application.Analysis.OnlineMarkers;
@@ -89,6 +90,7 @@ public class LibraryManager : ILibraryManager
             EnableCreditsDetection = (request.EnableCreditsDetection ?? wantsMarkersByDefault) && detectsMarkers,
             EnablePreviewDetection = request.EnablePreviewDetection && detectsMarkers,
             MinimumCollectionSize = Vora.Application.Collections.CollectionVisibility.Clamp(request.MinimumCollectionSize, Vora.Application.Collections.CollectionVisibility.DefaultMinimum),
+            DefaultAgeRating = request.Type.HoldsBooks() ? BookAgeRatings.Known(request.DefaultAgeRating) : null,
             EnableRealTimeWatching = request.EnableRealTimeWatching,
 
             EpisodeSorting = (Domain.Enums.EpisodeSortOrder)request.EpisodeSorting,
@@ -224,6 +226,7 @@ public class LibraryManager : ILibraryManager
         library.EnableCreditsDetection = request.EnableCreditsDetection && library.Type.DetectsMarkers();
         library.EnablePreviewDetection = request.EnablePreviewDetection && library.Type.DetectsMarkers();
         library.MinimumCollectionSize = Vora.Application.Collections.CollectionVisibility.Clamp(request.MinimumCollectionSize, library.MinimumCollectionSize);
+        library.DefaultAgeRating = library.Type.HoldsBooks() ? BookAgeRatings.Known(request.DefaultAgeRating) : null;
 
         library.EpisodeSorting = (Domain.Enums.EpisodeSortOrder)request.EpisodeSorting;
         library.EpisodeOrder = (Domain.Enums.EpisodeOrdering)request.EpisodeOrder;

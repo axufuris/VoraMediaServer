@@ -37,7 +37,7 @@ public static partial class AudiobookIdentities
             narrators,
             series,
             Number(tags.SeriesPart) ?? path.SeriesPosition ?? fromTags?.Position ?? fromPath.Position,
-            path.Year ?? tags.Year,
+            path.Year ?? tags.Year ?? fromPath.Year ?? fromTags?.Year,
             tags.Asin ?? path.Asin,
             tags.Isbn ?? path.Isbn,
             new[] { tags.Title, tags.Album, path.Title, unit.Label }.Any(name => name != null && Abridged().IsMatch(name)));
@@ -81,7 +81,7 @@ public static partial class AudiobookIdentities
         return string.IsNullOrWhiteSpace(pathTitle) ? title : null;
     }
 
-    internal sealed record SplitName(string Title, string? Series, decimal? Position);
+    internal sealed record SplitName(string Title, string? Series, decimal? Position, int? Year = null);
 
     internal static SplitName SplitTitle(string raw)
     {
@@ -89,11 +89,18 @@ public static partial class AudiobookIdentities
         title = Spaces().Replace(title, " ").Trim(' ', '-', ',', ':');
         if (title.Length == 0) return new SplitName(raw.Trim(), null, null);
 
+        int? year = null;
+        if (YearSuffix().Match(title) is { Success: true } dated)
+        {
+            year = int.Parse(dated.Groups["Year"].ValueSpan, CultureInfo.InvariantCulture);
+            title = dated.Groups["Title"].Value;
+        }
+
         var match = SeriesSuffix().Match(title);
-        if (!match.Success) return new SplitName(title, null, null);
+        if (!match.Success) return new SplitName(title, null, null, year);
 
         var series = match.Groups["Series"] is { Success: true } group ? group.Value.Trim() : null;
-        return new SplitName(match.Groups["Title"].Value.Trim(' ', '-', ',', ':'), series, Number(match.Groups["Position"].Value));
+        return new SplitName(match.Groups["Title"].Value.Trim(' ', '-', ',', ':'), series, Number(match.Groups["Position"].Value), year);
     }
 
     private static string? CleanSeries(string? series)
@@ -117,6 +124,9 @@ public static partial class AudiobookIdentities
 
     [GeneratedRegex(@"\s*[\[(](?:(?:un)?abridged|audio\s*book|audible(?:\s+audio)?|(?:un)?abridged\s+audio\s*book|m4b|mp3|\d{2,3}\s*kbps|B0[0-9A-Z]{8})[\])]\s*|\s+-\s+(?:un)?abridged\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex Noise();
+
+    [GeneratedRegex(@"^(?<Title>.+?)\s*[\[(](?<Year>1[5-9]\d{2}|20\d{2})[\])]$")]
+    private static partial Regex YearSuffix();
 
     [GeneratedRegex(@"(?<!un)abridged", RegexOptions.IgnoreCase)]
     private static partial Regex Abridged();

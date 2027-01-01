@@ -27,6 +27,8 @@ public class AudiobookIdentityTests
     [InlineData("Ada Lane/The Harbour, Book 2 - Tom Reed/01.mp3", "Ada Lane", "The Harbour", null, "2", "Tom Reed")]
     [InlineData("Ada Lane/Coast Stories/Book 1 - 2019 - The Harbour {Tom Reed}/01.mp3", "Ada Lane", "The Harbour", "Coast Stories", "1", "Tom Reed")]
     [InlineData("Ada Lane/Coast Stories/Vol. 2.5 - The Pier/01.mp3", "Ada Lane", "The Pier", "Coast Stories", "2.5", null)]
+    [InlineData("Ada Lane/Coast Stories/3 - The Lighthouse/book.m4b", "Ada Lane", "The Lighthouse", "Coast Stories", "3", null)]
+    [InlineData("Ada Lane/Coast Stories/2019 - The Harbour/01.mp3", "Ada Lane", "The Harbour", "Coast Stories", null, null)]
     [InlineData("Ada Lane/2019 - The Harbour/01.mp3", "Ada Lane", "The Harbour", null, null, null)]
     [InlineData("Ada Lane - The Harbour.m4b", "Ada Lane", "The Harbour", null, null, null)]
     [InlineData("The Harbour.m4b", null, "The Harbour", null, null, null)]
@@ -55,6 +57,18 @@ public class AudiobookIdentityTests
     public void A_pattern_that_cannot_work_is_refused(string pattern)
     {
         Assert.NotNull(AudiobookPathNames.ProblemWith(pattern));
+    }
+
+    [Theory]
+    [InlineData("Ada Lane/Long Walk (2019)/01.mp3", "Long Walk", 2019)]
+    [InlineData("Ada Lane/Long Walk [1987]/01.mp3", "Long Walk", 1987)]
+    [InlineData("Ada Lane/Nineteen (19)/01.mp3", "Nineteen (19)", null)]
+    [InlineData("Ada Lane/2019/01.mp3", "2019", null)]
+    public void A_year_in_brackets_after_the_title_is_its_year(string file, string title, int? year)
+    {
+        var book = Resolve(new AudiobookTags(), file);
+
+        Assert.Equal((title, year), (book.Title, book.Year));
     }
 
     [Fact]

@@ -242,7 +242,7 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
         Add($"{Author}/The Long Road/book.m4b");
         await ScanAsync();
         var id = (await BooksAsync()).Single().Id;
-        var access = new MediaAccessFilter { AllowedBookRatings = ["AllAges", "Teen 13+"] };
+        var access = new MediaAccessFilter { AllowedBookRatings = ["All Ages", "Teen 13+"] };
 
         (await ReadAsync((books, _) => books.ListAsync(new BookListQuery { LibraryId = _libraryId }, _profileId, access))).Total.Should().Be(visible ? 1 : 0);
         (await ReadAsync((books, _) => books.GetFactsAsync(id, access)) != null).Should().Be(visible);

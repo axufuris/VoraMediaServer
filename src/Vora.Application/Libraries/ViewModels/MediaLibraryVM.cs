@@ -15,6 +15,7 @@ public class MediaLibraryVM
     public bool EnableRealTimeWatching { get; set; }
     public bool IsBeingWatched { get; set; }
     public int MinimumCollectionSize { get; set; }
+    public string? DefaultAgeRating { get; set; }
 
     public string MetadataProviderId { get; set; } = string.Empty;
     public bool FindExtras { get; set; }
@@ -46,6 +47,7 @@ public class MediaLibraryVM
                 : l.Type == LibraryType.Music ? "Music"
                 : l.Type == LibraryType.HomeVideo ? "HomeVideo"
                 : l.Type == LibraryType.LiveTv ? "LiveTv"
+                : l.Type == LibraryType.Audiobook ? "Audiobook"
                 : "Unknown",
             FolderPaths = l.FolderPaths,
             ScannerRegex = l.ScannerRegex,
@@ -64,6 +66,7 @@ public class MediaLibraryVM
             MarkerSource = l.MarkerSource,
             FindMarkersOnPlayback = l.FindMarkersOnPlayback,
             MinimumCollectionSize = l.MinimumCollectionSize,
+            DefaultAgeRating = l.DefaultAgeRating,
             ThirdPartyRating1ProviderId = l.ThirdPartyRating1ProviderId,
             ThirdPartyRating2ProviderId = l.ThirdPartyRating2ProviderId,
             ArtworkProviderId = l.ArtworkProviderId,

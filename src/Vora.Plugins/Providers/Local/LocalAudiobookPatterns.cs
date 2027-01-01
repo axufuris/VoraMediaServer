@@ -9,7 +9,7 @@ public static class LocalAudiobookPatterns
         @"^(?<Author>[^/]+)/(?=(?:Book|Vol\.?|Volume)\s*\d|\d{4}\s*-\s|[^/]*\{[^}/]+\}/)(?:(?:Book|Vol\.?|Volume)\s*(?<SeriesIndex>\d+(?:\.\d+)?)\s*-\s*)?(?:(?<Year>\d{4})\s*-\s*)?(?<Title>[^/{]+?)(?:\s*\{(?<Narrator>[^}]+)\})?/[^/]+$";
 
     public const string AuthorThenSeriesThenTitle =
-        @"^(?:[^/]+/)*?(?<Author>[^/]+)/(?<Series>[^/]+)/(?:(?:Book|Vol\.?|Volume)\s*(?<SeriesIndex>\d+(?:\.\d+)?)\s*-\s*)?(?:(?<Year>\d{4})\s*-\s*)?(?<Title>[^/{]+?)(?:\s*\{(?<Narrator>[^}]+)\})?/[^/]+$";
+        @"^(?:[^/]+/)*?(?<Author>[^/]+)/(?<Series>[^/]+)/(?:(?:(?:Book|Vol\.?|Volume)\s*(?<SeriesIndex>\d+(?:\.\d+)?)|(?<SeriesIndex>\d{1,3}(?:\.\d+)?))\s*-\s*)?(?:(?<Year>\d{4})\s*-\s*)?(?<Title>[^/{]+?)(?:\s*\{(?<Narrator>[^}]+)\})?/[^/]+$";
 
     public const string AuthorAndTitleInOneName =
         @"^(?<Author>[^/]+?)\s+-\s+(?<Title>[^/]+?)(?:/[^/]+|\.[^./]+)$";
