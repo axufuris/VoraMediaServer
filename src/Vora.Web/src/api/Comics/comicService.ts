@@ -166,6 +166,15 @@ export interface ComicPage {
     smallUrl: string;
     mediumUrl: string;
     largeUrl: string;
+    isCredits: boolean;
+    panelsUrl?: string | null;
+}
+
+export interface ComicPanel {
+    left: number;
+    top: number;
+    width: number;
+    height: number;
 }
 
 export interface ComicPages {
@@ -307,6 +316,7 @@ export const comicService = {
         await apiClient.post(`/comics/series/${seriesId}/finished`, { finished, throughIssueId }, { serverId });
     },
 
+<<<<<<< HEAD
     findMatches: async (runId: string, name: string, year: string, serverId?: string): Promise<ComicMatches> =>
         (await apiClient.get<ComicMatches>(`/comics/runs/${runId}/matches`, { params: { name: name || undefined, year: year || undefined }, serverId })).data,
 
@@ -318,6 +328,10 @@ export const comicService = {
         await apiClient.post(`/comics/series/${seriesId}/refresh-details`, undefined, { serverId });
     },
 
+=======
+    getPanels: async (panelsUrl: string, rightToLeft: boolean, serverId?: string): Promise<ComicPanel[]> =>
+        (await apiClient.get<{ panels: ComicPanel[] }>(panelsUrl.replace(/^\/api|\?.*$/g, ''), { params: { rightToLeft }, serverId })).data.panels,
+>>>>>>> d5f18ae917b1d622914fd815bd41d5f75fc261ef
     getHistory: async (skip: number, take: number, serverId?: string): Promise<ComicHistoryPage> =>
         (await apiClient.get<ComicHistoryPage>('/comics/history', { params: { skip, take }, serverId })).data,
 };

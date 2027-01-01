@@ -5,6 +5,8 @@ export interface ComicReaderPage {
     width: number;
     height: number;
     isDoublePage: boolean;
+    isCredits?: boolean;
+    panelsAddress?: string;
 }
 
 export interface PageSize {
