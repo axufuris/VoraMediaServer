@@ -68,7 +68,10 @@ export default function BookHistoryPage({ format }: { format: BookFormat }) {
 
     return (
         <div className="min-h-full p-8 pt-12 text-[var(--vora-text-secondary)] max-md:p-4 max-md:pt-6">
-            <h1 className="mb-8 border-b border-[var(--vora-border-subtle)] pb-4 text-3xl font-bold text-[var(--vora-text-primary)] max-md:mb-5 max-md:text-2xl">{words.heading}</h1>
+            <div className="mb-8 flex items-center justify-between gap-4 border-b border-[var(--vora-border-subtle)] pb-4 max-md:mb-5">
+                <h1 className="m-0 text-3xl font-bold text-[var(--vora-text-primary)] max-md:text-2xl">{words.heading}</h1>
+                <Button type="button" size="sm" onClick={() => navigate(`${serverId ? `/server/${serverId}` : ''}/reading-stats`)}>Reading stats</Button>
+            </div>
             <div className="overflow-hidden rounded-lg border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-canvas)] shadow-[var(--vora-shadow-overlay)]">
                 <div className="overflow-x-auto">
                     <table className="w-full whitespace-nowrap text-left text-sm">

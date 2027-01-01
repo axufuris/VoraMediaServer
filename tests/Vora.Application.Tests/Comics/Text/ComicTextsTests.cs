@@ -5,6 +5,7 @@ using SixLabors.ImageSharp.PixelFormats;
 using Vora.Application.Comics;
 using Vora.Application.Comics.Pdf;
 using Vora.Application.Comics.Text;
+using Vora.Application.ModelFiles;
 using Vora.Domain.Entities.Comics;
 
 namespace Vora.Application.Tests.Comics.Text;
@@ -14,6 +15,7 @@ public sealed class ComicTextsTests : IDisposable
     private readonly string _root = Directory.CreateTempSubdirectory("vora-text-").FullName;
     private readonly IComicLetterReader _letters = Substitute.For<IComicLetterReader>();
     private readonly string _comic;
+    private readonly IModelPacks _packs = Substitute.For<IModelPacks>();
     private readonly ComicTexts _texts;
 
     public ComicTextsTests()
@@ -22,7 +24,7 @@ public sealed class ComicTextsTests : IDisposable
         File.WriteAllBytes(_comic, TestComics.Zip(("1.png", White(300, 400)), ("2.png", White(300, 1200))));
         var cache = new ComicPageCache(Path.Combine(_root, "cache"), 100_000_000, NullLogger<ComicPageCache>.Instance);
         var reader = new ComicReader(cache, Substitute.For<IPdfPages>(), Substitute.For<IAvifDecoder>());
-        _texts = new ComicTexts(reader, _letters, new ComicTextModelFolder(Path.Combine(_root, "models")), cache, NullLogger<ComicTexts>.Instance);
+        _texts = new ComicTexts(reader, _letters, new ComicTextModelFolder(_packs), cache, NullLogger<ComicTexts>.Instance);
     }
 
     private static byte[] White(int width, int height)
@@ -74,14 +76,11 @@ public sealed class ComicTextsTests : IDisposable
     }
 
     [Fact]
-    public void Text_is_offered_once_every_model_file_is_there()
+    public void Text_is_offered_once_its_files_are_there()
     {
-        var folder = Directory.CreateDirectory(Path.Combine(_root, "models")).FullName;
-        File.WriteAllText(Path.Combine(folder, "finder.onnx"), "");
-        File.WriteAllText(Path.Combine(folder, "reader.onnx"), "");
-        _texts.AreOffered.Should().BeFalse();
+        _packs.IsReady(ComicTextModelFolder.Pack).Returns(false, true);
 
-        File.WriteAllText(Path.Combine(folder, "letters.yml"), "");
+        _texts.AreOffered.Should().BeFalse();
         _texts.AreOffered.Should().BeTrue();
     }
 }

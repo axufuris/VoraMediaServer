@@ -538,7 +538,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
     private async Task<ReadingImportVM> ImportAsync(string file, bool save)
     {
         await using var db = database.NewContext();
-        var manager = new ReadingImportManager(new ReadingImportRepository(db), _notifier, NullLogger<ReadingImportManager>.Instance);
+        var manager = new ReadingImportManager(new ReadingImportRepository(db), Substitute.For<Application.Books.Reading.IEbookPlaces>(), Watchlist(db), _notifier, NullLogger<ReadingImportManager>.Instance);
         return await manager.RunAsync(_profileId, file, false, save, _everything, Token) ?? throw new InvalidOperationException("The file was refused.");
     }
 

@@ -10,6 +10,7 @@ public static class ToolPaths
     private static readonly Lazy<string> FpcalcPath = new(() => Find("fpcalc"));
     private static readonly Lazy<string> DoviToolPath = new(() => Find("dovi_tool"));
     private static readonly Lazy<string> WhisperPath = new(() => Find("whisper/whisper-cli"));
+    private static readonly Lazy<string> EspeakPath = new(() => Find("espeak-ng/espeak-ng"));
 
     public static string Ffmpeg => FfmpegPath.Value;
 
@@ -22,6 +23,8 @@ public static class ToolPaths
     public static string DoviTool => DoviToolPath.Value;
 
     public static string Whisper => WhisperPath.Value;
+
+    public static string Espeak => EspeakPath.Value;
 
     public static bool Exists(string tool) =>
         Path.IsPathRooted(tool)

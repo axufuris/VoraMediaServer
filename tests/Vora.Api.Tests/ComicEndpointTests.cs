@@ -43,7 +43,7 @@ public class ComicEndpointTests(VoraApiTestFactory factory) : IClassFixture<Vora
     [Fact]
     public async Task A_comic_opens_at_the_saved_page_and_a_finished_one_at_the_start()
     {
-        _pages.GetPagesAsync(_issue, default, default, default, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).ReturnsForAnyArgs(new ComicPagesAnswer(new ComicPagesVM(), null));
+        _pages.GetPagesAsync(_issue, default, default, default, Arg.Any<MediaAccessFilter>(), true, Arg.Any<CancellationToken>()).ReturnsForAnyArgs(new ComicPagesAnswer(new ComicPagesVM(), null));
         _reading.GetStateAsync(default, _issue, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).ReturnsForAnyArgs(new ComicReadingStateVM { PageIndex = 7 }, new ComicReadingStateVM { PageIndex = 7, IsFinished = true });
         var client = CreateClient();
 
@@ -52,14 +52,14 @@ public class ComicEndpointTests(VoraApiTestFactory factory) : IClassFixture<Vora
 
         open.StatusCode.Should().Be(HttpStatusCode.OK);
         again.StatusCode.Should().Be(HttpStatusCode.OK);
-        await _pages.Received(1).GetPagesAsync(_issue, null, 2048, 7, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>());
-        await _pages.Received(1).GetPagesAsync(_issue, null, 2048, 0, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>());
+        await _pages.Received(1).GetPagesAsync(_issue, null, 2048, 7, Arg.Any<MediaAccessFilter>(), true, Arg.Any<CancellationToken>());
+        await _pages.Received(1).GetPagesAsync(_issue, null, 2048, 0, Arg.Any<MediaAccessFilter>(), true, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task A_comic_that_cannot_be_opened_says_why_and_an_unknown_one_is_not_found()
     {
-        _pages.GetPagesAsync(default, default, default, default, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>())
+        _pages.GetPagesAsync(default, default, default, default, Arg.Any<MediaAccessFilter>(), true, Arg.Any<CancellationToken>())
             .ReturnsForAnyArgs(new ComicPagesAnswer(null, "The archive is damaged."), new ComicPagesAnswer(null, null));
 
         using var broken = await CreateClient().GetAsync($"/api/comics/issues/{_issue}/pages", Token);

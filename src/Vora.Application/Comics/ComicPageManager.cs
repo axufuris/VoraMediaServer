@@ -17,7 +17,7 @@ public sealed record ComicPiece(int Index, int Of);
 
 public interface IComicPageManager
 {
-    Task<ComicPagesAnswer> GetPagesAsync(Guid issueId, Guid? versionId, int? largestSide, int startPage, MediaAccessFilter access, CancellationToken cancellationToken = default);
+    Task<ComicPagesAnswer> GetPagesAsync(Guid issueId, Guid? versionId, int? largestSide, int startPage, MediaAccessFilter access, bool canReadAloud, CancellationToken cancellationToken = default);
     Task<ComicPanelsVM?> GetPanelsAsync(string token, int index, bool rightToLeft, CancellationToken cancellationToken = default);
     Task<ComicTextsVM?> GetTextAsync(string token, int index, bool rightToLeft, CancellationToken cancellationToken = default);
     Task<ComicPageImage?> OpenPageAsync(string token, int index, int? width, ComicPiece? piece, CancellationToken cancellationToken = default);
@@ -30,6 +30,7 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
     public const int MostPieces = 64;
 
     private const string Scope = "comic";
+    private const string WithText = "text";
     private const int SmallWidth = 240;
     private const int MediumHeight = 1080;
     private const int LargeWidth = 1600;
@@ -38,7 +39,7 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
     private const int SmallestSide = 512;
     private static readonly TimeSpan Ttl = TimeSpan.FromHours(24);
 
-    public async Task<ComicPagesAnswer> GetPagesAsync(Guid issueId, Guid? versionId, int? largestSide, int startPage, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    public async Task<ComicPagesAnswer> GetPagesAsync(Guid issueId, Guid? versionId, int? largestSide, int startPage, MediaAccessFilter access, bool canReadAloud, CancellationToken cancellationToken = default)
     {
         if (await comics.GetFactsAsync(issueId, access, cancellationToken) is not { } comic) return new ComicPagesAnswer(null, null);
 
@@ -53,7 +54,8 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
                 var corrected = await edits.ListAsync(issueId, cancellationToken);
                 var rightToLeft = comic.Direction == ComicDirection.RightToLeft;
                 var side = largestSide is { } limit ? Math.Max(limit, SmallestSide) : int.MaxValue;
-                var root = $"/api/comics/pages/{signer.Sign(Scope, $"{issueId:N}|{file.Id:N}", Ttl)}";
+                var hasText = canReadAloud && texts.AreOffered;
+                var root = $"/api/comics/pages/{signer.Sign(Scope, hasText ? $"{issueId:N}|{file.Id:N}|{WithText}" : $"{issueId:N}|{file.Id:N}", Ttl)}";
                 return new ComicPagesAnswer(new ComicPagesVM
                 {
                     IssueId = issueId,
@@ -61,7 +63,7 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
                     Direction = comic.Direction,
                     StartPage = Math.Clamp(startPage, 0, Math.Max(0, pages.Count - 1)),
                     ExpiresAt = DateTime.UtcNow.Add(Ttl),
-                    Pages = pages.Select(page => Describe(page, root, side, page.Index == credits, page.Index == 0 && pages.Count > 1, rightToLeft, texts.AreOffered, ComicPageEditor.For(page, corrected))).ToList()
+                    Pages = pages.Select(page => Describe(page, root, side, page.Index == credits, page.Index == 0 && pages.Count > 1, rightToLeft, hasText, ComicPageEditor.For(page, corrected))).ToList()
                 }, null);
             }
             catch (BookFileException ex)
@@ -118,7 +120,7 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
 
     public async Task<ComicTextsVM?> GetTextAsync(string token, int index, bool rightToLeft, CancellationToken cancellationToken = default)
     {
-        if (!texts.AreOffered || await FileForAsync(token, index, cancellationToken) is not { } part) return null;
+        if (!texts.AreOffered || await FileForAsync(token, index, cancellationToken) is not { HasText: true } part) return null;
 
         try
         {
@@ -153,17 +155,17 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
         return (ComicPanelOrder.Sort(found, rightToLeft, page.IsDoublePage), false);
     }
 
-    private async Task<(Guid IssueId, string Path)?> FileForAsync(string token, int index, CancellationToken cancellationToken)
+    private async Task<(Guid IssueId, string Path, bool HasText)?> FileForAsync(string token, int index, CancellationToken cancellationToken)
     {
         if (index < 0
             || !signer.TryVerify(token, Scope, out var payload)
-            || payload.Split('|') is not [var issue, var file]
+            || payload.Split('|') is not [var issue, var file, .. var rest]
             || !Guid.TryParse(issue, out var issueId)
             || !Guid.TryParse(file, out var fileId))
         {
             return null;
         }
-        return (await comics.GetFilesAsync(issueId, cancellationToken)).FirstOrDefault(f => f.Id == fileId) is { } part ? (issueId, part.Path) : null;
+        return (await comics.GetFilesAsync(issueId, cancellationToken)).FirstOrDefault(f => f.Id == fileId) is { } part ? (issueId, part.Path, rest is [WithText]) : null;
     }
 
     private static async Task<ComicPageImage> CutAsync(ComicPageImage page, ComicPiece piece, CancellationToken cancellationToken)

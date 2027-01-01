@@ -482,6 +482,7 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.Resolution).HasMaxLength(16);
             entity.Property(e => e.VersionName).HasMaxLength(128);
             entity.Property(e => e.Edition).HasMaxLength(64);
+            entity.HasIndex(e => e.FilePath).HasMethod("hash");
 
             entity.HasMany(e => e.VideoTracks)
                   .WithOne(e => e.MediaPart)

@@ -1,4 +1,5 @@
 ﻿using System.Linq.Expressions;
+using Vora.Application.Media;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Entities.Users;
 
@@ -52,7 +53,9 @@ public class LibraryItemVM
     public static Expression<Func<MediaItem, List<string>?>> NetworkNames(IQueryable<TvShow> shows) =>
         item => shows.Where(s => s.Id == item.Id).SelectMany(s => s.Networks).Select(n => n.Name).Distinct().OrderBy(n => n).ToList();
 
-    public static Expression<Func<MediaItem, LibraryItemVM>> Projection =>
+    public static Expression<Func<MediaItem, LibraryItemVM>> Projection => WithoutVersions.Assign(vm => vm.Resolution, BestVersion.Resolution);
+
+    private static Expression<Func<MediaItem, LibraryItemVM>> WithoutVersions =>
         item => new LibraryItemVM
         {
             Id = item.Id,
@@ -76,9 +79,6 @@ public class LibraryItemVM
                 ? ((Episode)item).Season.TvShow.LogoUrl
                 : (item is Season ? ((Season)item).TvShow.LogoUrl : item.LogoUrl),
             ContentRating = item.ContentRating,
-            Resolution = item.MediaParts.FirstOrDefault() != null
-                ? item.MediaParts.FirstOrDefault()!.Resolution
-                : null,
             DurationSeconds = item.MediaParts.FirstOrDefault() != null && item.MediaParts.FirstOrDefault()!.Duration.HasValue
                 ? (int?)item.MediaParts.FirstOrDefault()!.Duration!.Value.TotalSeconds
                 : null,

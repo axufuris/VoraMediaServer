@@ -56,7 +56,7 @@ public sealed class PostgresChannelFavoritesMigrationTests
         favorites.Should().NotContain(f => f.ProfileId == otherProfile.Id);
 
         var lists = await after.Set<SmartList>().AsNoTracking().ToListAsync(cancellationToken);
-        lists.Where(l => l.Source is not (SmartListSource.Library or SmartListSource.ContinueListening or SmartListSource.ContinueReading)).Select(l => l.DisplayOrder).Should().OnlyContain(order => order > 8);
+        lists.Where(l => l.Source is not (SmartListSource.Library or SmartListSource.ContinueListening) && !l.Source.HoldsReading()).Select(l => l.DisplayOrder).Should().OnlyContain(order => order > 8);
         lists.Where(l => l.DefaultKey != null).Should().HaveCount(SmartListDefaults.All.Count);
     }
 }
