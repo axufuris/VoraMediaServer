@@ -976,7 +976,8 @@ in addition to the keys shown.
 | `anilist_discovery` | AniList (manga rows on Discover) | — |
 | `metron_comics` | Metron (comics) | `api_token` |
 | `comicvine_comics` | Comic Vine (comics) | `api_key` *(free, non-commercial use only)* |
-| `wiktionary_dictionary` | Wiktionary (dictionary) | — |
+| `wiktionary_dictionary` | Wiktionary (dictionary) | `contact` *(filled in with Vora's GitHub page)* |
+| `wikidata_series` | Wikidata (which book series follows another) | `contact` *(filled in with Vora's GitHub page)* |
 | `audiobookshelf_history` | Audiobookshelf (reading history import) | `server_address` |
 | `komga_history` | Komga (reading history import) | `server_address` |
 | `kavita_history` | Kavita (reading history import) | `server_address` |
