@@ -181,8 +181,9 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
             showBars();
         };
         start().catch((error: Error) => {
+            if (gone) return;
             console.error('The book could not be opened', error);
-            if (!gone) setFailure('book');
+            setFailure('book');
         });
         const save = () => { if (document.hidden) coreRef.current?.savePlaceNow(); };
         document.addEventListener('visibilitychange', save);

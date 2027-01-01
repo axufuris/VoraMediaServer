@@ -14,6 +14,7 @@ import { fragmentOf, withoutFragment, type Arrival, type ReaderMark, type Reader
 const PAGE_EMS = { narrow: 48, normal: 40, wide: 32 };
 const TWO_PAGES_FROM_EMS = 68;
 const ROOT_TEXT_PX = 16;
+const CLOSE_MS = 1000;
 const SETTLE_MS = 150;
 const SELECTION_MS = 200;
 const LONG_PRESS_MS = 500;
@@ -532,7 +533,8 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
             window.clearTimeout(resizing);
             sizeWatch.disconnect();
             frameWatch.disconnect();
-            await run(async () => { await navigator?.destroy(); });
+            await Promise.race([work, pause(CLOSE_MS)]);
+            await Promise.race([navigator?.destroy(), pause(CLOSE_MS)]);
             stage.remove();
         },
     };

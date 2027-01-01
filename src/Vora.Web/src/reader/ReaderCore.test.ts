@@ -52,6 +52,60 @@ function setUp(events: ReaderCoreEvents = {}, changed: Partial<ReadingBook> = {}
     return { core, engine, shown, tell: () => told };
 }
 
+describe('opening', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    it('opens the book again at the same place when the first try gets stuck', async () => {
+        const moved = vi.fn();
+        const chapterFailed = vi.fn();
+        const savePlace = vi.fn();
+        const { core, engine, tell } = setUp({ moved, chapterFailed, savePlace });
+        engine.open.mockReturnValueOnce(new Promise(() => undefined));
+        const opened = core.open();
+        tell().moved(at('cover', 0, 0, 1), false);
+        tell().chapterFailed(at('cover', 0, 0, 1));
+        await vi.advanceTimersByTimeAsync(10000);
+        expect((await opened).arrival).toBe('exact');
+        expect(engine.close).toHaveBeenCalledTimes(1);
+        expect(engine.open).toHaveBeenCalledTimes(2);
+        expect(moved).not.toHaveBeenCalled();
+        expect(chapterFailed).not.toHaveBeenCalled();
+        tell().moved(at('two', 0, 0.5, 4), false);
+        expect(moved).toHaveBeenCalledTimes(1);
+        expect(savePlace).not.toHaveBeenCalled();
+    });
+
+    it('gives up when the second try gets stuck too', async () => {
+        const { core, engine } = setUp();
+        engine.open.mockReturnValue(new Promise(() => undefined));
+        const failed = expect(core.open()).rejects.toThrow('too long');
+        await vi.advanceTimersByTimeAsync(40000);
+        await failed;
+        expect(engine.open).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not count the time the page is hidden, or try again once closed', async () => {
+        const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+        const { core, engine } = setUp();
+        engine.open.mockReturnValue(new Promise(() => undefined));
+        const failed = expect(core.open()).rejects.toThrow('too long');
+        await vi.advanceTimersByTimeAsync(60000);
+        expect(engine.open).toHaveBeenCalledTimes(1);
+        hidden.mockReturnValue(false);
+        await core.close();
+        await vi.advanceTimersByTimeAsync(10000);
+        await failed;
+        expect(engine.open).toHaveBeenCalledTimes(1);
+    });
+});
+
 describe('saving the place', () => {
     beforeEach(() => void vi.useFakeTimers());
     afterEach(() => void vi.useRealTimers());

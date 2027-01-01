@@ -61,6 +61,7 @@ reader reports `chapterFailed` with the place. Ask for a new address and open th
 | A new text size loses the place | `arrange` goes back to the saved words |
 | Four columns on a wide window | `columnsFor` stops at two |
 | The last page of a chapter counts as 100% of it | `shownPart` measures it |
+| A page that never answers leaves the book opening for ever | `arriveInTime` in `ReaderCore` starts again after 10 seconds, and gives up 30 seconds later. Time in the background doesn't count |
 | A highlight is as tall as the font claims, over the line above | `LINE_BOX` in `readerFonts.ts` |
 | Blank pages, misplaced highlights and lost fonts on Android WebView 87 and older | `REWRITES` in `vite.reader.config.ts` |
 
