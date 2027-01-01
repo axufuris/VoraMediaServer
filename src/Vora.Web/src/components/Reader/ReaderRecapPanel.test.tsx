@@ -94,7 +94,7 @@ describe('ReaderRecapPanel', () => {
         render(<Panel />);
         await settle();
         await settle();
-        fireEvent.click(screen.getByRole('button', { name: 'Turn recaps off' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Turn recaps and characters off' }));
         await settle();
         expect(mocks.setOn).toHaveBeenCalledWith(false, undefined);
         expect(screen.getByRole('button', { name: 'Turn on and write a recap' })).toBeInTheDocument();

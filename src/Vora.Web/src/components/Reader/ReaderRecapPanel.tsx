@@ -70,9 +70,9 @@ function WrittenTab<T extends WrittenFromBook>({ controls, words, children }: { 
             {failed && <p role="alert" className="m-0 text-[var(--vora-danger-text)]">That didn&apos;t work. Try again in a moment.</p>}
             {written && !written.isOn && (
                 <>
-                    <p className="m-0">A short reminder of what has happened so far, and a list of who is who, written by AI from the pages you have read and nothing after them.</p>
+                    <p className="m-0">A short reminder of what has happened so far, and a list of the characters, written by AI from the pages you have read and nothing after them.</p>
                     <p className="m-0">
-                        To write them, this server sends the text you have read in a book to {written.isSentToOpenAi ? 'OpenAI' : 'the AI server it is set up with'} when you ask for one. The book&apos;s title, your name and your notes aren&apos;t sent. It is off until you turn it on, and only for you.
+                        To write them, this server sends the text you have read in a book to {written.isSentToOpenAi ? 'OpenAI' : 'the AI server it is set up with'} when you ask for one. The book&apos;s title, your name and your notes aren&apos;t sent. Both are off until you turn them on, and only for you.
                     </p>
                     <Button type="button" variant="primary" size="sm" className="self-start" onClick={() => void turnOn()}>{words.turnOn}</Button>
                 </>
@@ -92,7 +92,7 @@ function WrittenTab<T extends WrittenFromBook>({ controls, words, children }: { 
                         {(written.state !== 'Ready' || written.hasReadOn) && (
                             <Button type="button" variant="primary" size="sm" onClick={() => void make()}>{{ None: words.make, Failed: 'Try again', Ready: 'Bring it up to date' }[written.state]}</Button>
                         )}
-                        <Button type="button" variant="ghost" size="sm" onClick={() => void turnOff()}>Turn recaps off</Button>
+                        <Button type="button" variant="ghost" size="sm" onClick={() => void turnOff()}>Turn recaps and characters off</Button>
                     </div>
                     {written.state === 'Ready' && <p className={MUTED}>Written by AI, so details can be wrong.</p>}
                 </>
