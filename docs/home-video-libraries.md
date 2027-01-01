@@ -67,7 +67,7 @@ An admin's forced **Analyze** on one item still runs, as it does for any library
 
 ## In the client
 
-`LibraryPage` opens a Home Video library sorted by **Date, newest first**, unless the profile has a library sort of its own or the viewer picked one for that library (see "Library sort" in `docs/frontend-client-ui.md`). The sort menu calls `releaseDate` "Date" there instead of "Release Date". Cards are the usual `MediaCard`, showing the frame poster above.
+`LibraryPage` opens a Home Video library sorted by **Date, newest first**, unless the profile has a library sort of its own or the viewer picked one for that library (see "Library sort" in `docs/frontend-client-ui.md`). The sort menu calls `releaseDate` "Date" there instead of "Release Date". Cards are the usual `MediaCard`, showing the frame poster above. Every video has its card, also when two share a name and year; other libraries list such titles once (`MediaManager.GetLibraryContentAsync`).
 
 ## Tests
 
@@ -83,4 +83,5 @@ An admin's forced **Analyze** on one item still runs, as it does for any library
 | What a merge and a split keep | `tests/Vora.Infrastructure.Tests/Postgres/PostgresHomeVideoVersionTests.cs` |
 | `AddHomeVideoAsync` never matches | `MediaIngestionServiceTests.A_home_video_is_always_a_new_video_dated_as_given` |
 | Watcher formats by library type | `FolderWatcherReconciliationTests.A_home_video_library_takes_camera_formats_a_movie_library_leaves_alone` |
+| Videos that share a name are all listed | `tests/Vora.Application.Tests/Media/LibraryContentTests.cs` |
 | Default sort | `src/Vora.Web/src/pages/Client/LibraryPage.test.tsx` |

@@ -14,7 +14,7 @@ Series and issues are `MediaItem`s, so locks, artwork and the trash work as they
 
 ## What a scan adds
 
-`ComicScanManager` reads new and changed files, four at a time. `ComicIdentities` says what a file is.
+`ComicScanManager` reads new and changed files, four at a time. `ComicIdentities` says what a file is. The people and topics of an issue are each looked up in one query (`KnownPeople`, also used for books): a server with films knows tens of thousands of actors, and asking for them one by one made a first scan six times slower.
 
 - `ComicInfo.xml` wins over the file's path. Its `Volume` is a year from 1900 on, and a run's number below that.
 - A range in a name ("Issue 012 - 014") counts only when one file could hold it: a whole number at most 100 further on. Some downloaders write the series' last number there.

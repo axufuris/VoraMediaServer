@@ -10,13 +10,17 @@ using BookFormat = Vora.Domain.Enums.BookFormat;
 
 namespace Vora.Application.Calendar;
 
-public sealed record ComicSeriesOnShelf(Guid Id, string ComicVineId, bool IsBeingRead);
+public sealed record ComicSeriesOnShelf(Guid Id, string ComicVineId, bool IsBeingRead, bool IsFavorite);
+
+public sealed record BookSeriesOnShelf(Guid Id, string Name, string? Authors, bool IsFavorite);
 
 public interface ICalendarFollowsRepository
 {
     Task<List<UserWatchlistItem>> GetWatchlistAsync(Guid profileId, CancellationToken cancellationToken = default);
     Task<HashSet<Guid>> GetShowsBeingWatchedAsync(Guid profileId, IReadOnlyCollection<Guid> showIds, CancellationToken cancellationToken = default);
     Task<List<ComicSeriesOnShelf>> GetComicSeriesAsync(Guid profileId, IReadOnlyCollection<string> comicVineIds, MediaAccessFilter access, CancellationToken cancellationToken = default);
+    Task<List<BookSeriesOnShelf>> GetBookSeriesAsync(Guid profileId, MediaAccessFilter access, CancellationToken cancellationToken = default);
+    Task<List<string>> GetFavoritePeopleAsync(Guid profileId, CancellationToken cancellationToken = default);
 }
 
 public interface ICalendarFollows
@@ -60,6 +64,8 @@ public sealed class CalendarFollows(
 
         var shelf = new ShelfMatcher(await library.GetShelfAsync(access, cancellationToken));
         var series = (await reading.GetSeriesBeingReadAsync(profileId, cancellationToken)).ToLookup(known => BookNames.TitleKey(known.Name), known => People(known.Authors));
+        var shelved = (await follows.GetBookSeriesAsync(profileId, access, cancellationToken)).ToLookup(known => BookNames.TitleKey(known.Name));
+        var favoritePeople = (await follows.GetFavoritePeopleAsync(profileId, cancellationToken)).Select(BookNames.Key).Where(key => key.Length > 0).ToHashSet(StringComparer.Ordinal);
         var entries = wanted.Where(entry => RequestTypes.IsBook(entry.Type)).ToList();
         var items = entries.Select(entry => entry.MediaItemId).OfType<Guid>().ToHashSet();
 
@@ -80,8 +86,13 @@ public sealed class CalendarFollows(
                     && (entry.ExternalId.Length > 0 && entry.ProviderId == book.ExternalProviderId && entry.ExternalId == book.ExternalId || WantedBook.WorkKeys(entry).Any(names.Contains)));
 
             var people = People(book.SubTitle);
+            var seriesKeys = book.SeriesNames.Select(BookNames.TitleKey).Where(key => key.Length > 0).ToList();
+            var ofBook = seriesKeys.SelectMany(key => shelved[key]).Where(known => People(known.Authors).Overlaps(people)).OrderByDescending(known => known.IsFavorite).FirstOrDefault();
+            book.BookSeriesId = ofBook?.Id;
             book.IsFollowed = book.IsWatchlisted
-                || book.SeriesNames.Any(name => BookNames.TitleKey(name) is { Length: > 0 } key && series[key].Any(known => known.Overlaps(people)));
+                || ofBook?.IsFavorite == true
+                || favoritePeople.Overlaps(people)
+                || seriesKeys.Exists(key => series[key].Any(known => known.Overlaps(people)));
         }
     }
 
@@ -94,10 +105,10 @@ public sealed class CalendarFollows(
         var entries = wanted.Where(WantedComic.IsComic).ToList();
         foreach (var issue in issues)
         {
-            var known = series[issue.ExternalId ?? string.Empty].OrderByDescending(copy => copy.IsBeingRead).FirstOrDefault();
+            var known = series[issue.ExternalId ?? string.Empty].OrderByDescending(copy => copy.IsFavorite).ThenByDescending(copy => copy.IsBeingRead).FirstOrDefault();
             issue.LibraryItemId = known?.Id;
             issue.IsWatchlisted = entries.Exists(entry => entry.MediaItemId is { } wantedId && wantedId == known?.Id || WantedComic.ComicVineId(entry) is { } id && id == issue.ExternalId);
-            issue.IsFollowed = issue.IsWatchlisted || known?.IsBeingRead == true;
+            issue.IsFollowed = issue.IsWatchlisted || known is { IsBeingRead: true } or { IsFavorite: true };
         }
     }
 

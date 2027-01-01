@@ -166,6 +166,7 @@ public interface IMediaRepository
     Task ClearPlainOverlayStampsAsync(Guid libraryId, IReadOnlyCollection<string> mediaTypesWithTemplates);
     Task AdoptLayoutVersionAsync(Guid libraryId, int currentLayoutVersion, IReadOnlyCollection<string> mediaTypes);
     Task<List<Guid>> GetVideoLibraryIdsAsync();
+    Task<bool> IsHomeVideoLibraryAsync(Guid libraryId);
     Task<bool> AnyItemHasOverlayAppliedAsync(Guid libraryId);
     Task<bool> AnyOverlayFromAnotherLayoutAsync(int currentLayoutVersion);
     Task<HashSet<string>> GetReferencedOverlayFileNamesAsync();

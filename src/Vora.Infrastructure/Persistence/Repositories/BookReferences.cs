@@ -28,9 +28,11 @@ internal sealed class BookReferences(VoraDbContext context)
     {
         var wanted = new Dictionary<Guid, MediaCastMember>();
         var order = 0;
-        foreach (var (name, role) in authors.Select(n => (n, MediaCastRole.Author)).Concat(narrators.Select(n => (n, MediaCastRole.Narrator))).Where(p => replaced.HasFlag(p.Item2)))
+        var credits = authors.Select(n => (Name: n, Role: MediaCastRole.Author)).Concat(narrators.Select(n => (Name: n, Role: MediaCastRole.Narrator))).Where(c => replaced.HasFlag(c.Role)).ToList();
+        var people = await KnownPeople.EnsureAsync(context, credits.Select(c => c.Name), r => r.MediaItem is Book, cancellationToken);
+        foreach (var (name, role) in credits)
         {
-            var person = await EnsurePersonAsync(name, cancellationToken);
+            var person = people[KnownPeople.KeyOf(name)];
             if (wanted.TryGetValue(person.Id, out var known)) known.Roles |= role;
             else wanted[person.Id] = new MediaCastMember { ActorId = person.Id, MediaItemId = book.Id, Roles = role, Order = order++ };
         }
@@ -78,22 +80,6 @@ internal sealed class BookReferences(VoraDbContext context)
     public static string? Limited(string? text, int length) => text == null ? null : Limit(text, length);
 
     public static string Limit(string text, int length) => text.Length > length ? text[..length] : text;
-
-    private async Task<Actor> EnsurePersonAsync(string name, CancellationToken cancellationToken)
-    {
-        var lowered = name.ToLowerInvariant();
-        var matches = await context.Actors
-            .Where(a => a.Name.ToLower() == lowered)
-            .Select(a => new { Person = a, WorksOnBooks = a.Roles.Any(r => r.MediaItem is Book) })
-            .ToListAsync(cancellationToken);
-        var match = matches.Count == 1 ? matches[0] : matches.FirstOrDefault(m => m.WorksOnBooks);
-        if (match != null) return match.Person;
-
-        var person = new Actor { Name = name, IsCustom = true };
-        context.Actors.Add(person);
-        await context.SaveChangesAsync(cancellationToken);
-        return person;
-    }
 
     private static string? People(IReadOnlyList<string> names) => names.Count == 0 ? null : Limit(string.Join(", ", names), LongestPeople);
 }

@@ -19,10 +19,12 @@ internal sealed class ComicReferences(VoraDbContext context)
     {
         var wanted = new Dictionary<Guid, MediaCastMember>();
         var writers = new List<string>();
-        foreach (var (name, role) in credits)
+        var named = credits.ToList();
+        var people = await KnownPeople.EnsureAsync(context, named.Select(c => c.Name), r => r.MediaItem is ComicIssue, cancellationToken);
+        foreach (var (name, role) in named)
         {
             if (role.HasFlag(MediaCastRole.Writer) && !writers.Contains(name)) writers.Add(name);
-            var person = await EnsurePersonAsync(name, cancellationToken);
+            var person = people[KnownPeople.KeyOf(name)];
             if (wanted.TryGetValue(person.Id, out var known)) known.Roles |= role;
             else wanted[person.Id] = new MediaCastMember { ActorId = person.Id, MediaItemId = issue.Id, Roles = role, Order = wanted.Count };
         }
@@ -44,7 +46,9 @@ internal sealed class ComicReferences(VoraDbContext context)
     public async Task SetTopicsAsync(ComicIssue issue, IEnumerable<(ComicTopicKind Kind, string Name, decimal? Position)> topics, CancellationToken cancellationToken)
     {
         var wanted = new Dictionary<Guid, decimal?>();
-        foreach (var (kind, name, position) in topics) wanted.TryAdd((await EnsureTopicAsync(kind, name, cancellationToken)).Id, position);
+        var named = topics.ToList();
+        var known = await EnsureTopicsAsync(named.Select(t => (t.Kind, t.Name)), cancellationToken);
+        foreach (var (kind, name, position) in named) wanted.TryAdd(known[(kind, KeyOf(name))].Id, position);
 
         foreach (var topic in issue.Topics.ToList())
         {
@@ -71,30 +75,26 @@ internal sealed class ComicReferences(VoraDbContext context)
         }
     }
 
-    private async Task<Actor> EnsurePersonAsync(string name, CancellationToken cancellationToken)
+    private async Task<Dictionary<(ComicTopicKind Kind, string Key), ComicTopic>> EnsureTopicsAsync(IEnumerable<(ComicTopicKind Kind, string Name)> topics, CancellationToken cancellationToken)
     {
-        var lowered = name.ToLowerInvariant();
-        var matches = await context.Actors
-            .Where(a => a.Name.ToLower() == lowered)
-            .Select(a => new { Person = a, MakesComics = a.Roles.Any(r => r.MediaItem is ComicIssue) })
-            .ToListAsync(cancellationToken);
-        var match = matches.Count == 1 ? matches[0] : matches.FirstOrDefault(m => m.MakesComics);
-        if (match != null) return match.Person;
+        var wanted = topics.DistinctBy(t => (t.Kind, KeyOf(t.Name))).ToDictionary(t => (t.Kind, KeyOf(t.Name)), t => t.Name);
+        if (wanted.Count == 0) return [];
 
-        var person = new Actor { Name = name, IsCustom = true };
-        context.Actors.Add(person);
+        var kinds = wanted.Keys.Select(k => k.Kind).Distinct().ToList();
+        var keys = wanted.Keys.Select(k => k.Item2).Distinct().ToList();
+        var found = (await context.ComicTopics.Where(t => kinds.Contains(t.Kind) && keys.Contains(t.MatchKey)).ToListAsync(cancellationToken)).ToDictionary(t => (t.Kind, t.MatchKey));
+        var added = wanted
+            .Where(t => !found.ContainsKey(t.Key))
+            .Select(t => new ComicTopic { Kind = t.Key.Kind, Name = BookReferences.Limit(t.Value, LongestKey), MatchKey = t.Key.Item2 })
+            .ToList();
+        if (added.Count == 0) return found;
+
+        context.ComicTopics.AddRange(added);
         await context.SaveChangesAsync(cancellationToken);
-        return person;
+        foreach (var topic in added) found[(topic.Kind, topic.MatchKey)] = topic;
+        return found;
     }
 
-    private async Task<ComicTopic> EnsureTopicAsync(ComicTopicKind kind, string name, CancellationToken cancellationToken)
-    {
-        var key = BookNames.Key(name) is { Length: > 0 } letters ? letters : BookReferences.Limit(name.ToLowerInvariant(), LongestKey);
-        if (await context.ComicTopics.FirstOrDefaultAsync(t => t.Kind == kind && t.MatchKey == key, cancellationToken) is { } known) return known;
-
-        var topic = new ComicTopic { Kind = kind, Name = BookReferences.Limit(name, LongestKey), MatchKey = key };
-        context.ComicTopics.Add(topic);
-        await context.SaveChangesAsync(cancellationToken);
-        return topic;
-    }
+    private static string KeyOf(string name) =>
+        BookNames.Key(name) is { Length: > 0 } letters ? letters : BookReferences.Limit(name.ToLowerInvariant(), LongestKey);
 }
