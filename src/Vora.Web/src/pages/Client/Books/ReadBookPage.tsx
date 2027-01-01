@@ -4,6 +4,7 @@ import { bookService, type BookDetails, type ReadingState } from '../../../api/B
 import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import BookReader from '../../../components/Reader/BookReader';
+import { useOwnNarration } from '../../../components/Reader/useOwnNarration';
 import { useReaderNotes } from '../../../components/Reader/useReaderNotes';
 import { useReadingPlace } from '../../../components/Reader/useReadingPlace';
 import { usePlayer } from '../../../contexts/usePlayer';
@@ -94,7 +95,9 @@ function OpenReader({ open, serverId, onClose, onFailed }: OpenReaderProps) {
     const dialog = useDialog();
     const [baseUrl, setBaseUrl] = useState(open.baseUrl);
     const [start, setStart] = useState({ locator: open.startLocator, opening: 0 });
-    const readAlong = useReadAlong(open.narration, serverId);
+    const [ownNarration, setOwnNarration] = useState<string | null>(null);
+    const ownSound = useOwnNarration(ownNarration, () => void dialog.alert("This book's recording can't be played."));
+    const readAlong = useReadAlong(open.narration, serverId) ?? ownSound;
     const { currentMedia, isMinimized } = usePlayer();
     const readingAlong = useReadingAlong();
     const renewals = useRef(0);
@@ -139,6 +142,7 @@ function OpenReader({ open, serverId, onClose, onFailed }: OpenReaderProps) {
             canSearch
             notes={notes}
             readAlong={readAlong}
+            onNarration={setOwnNarration}
             startReadingAlong={open.startReadingAlong}
             abovePlayer={currentMedia !== null && isMinimized && currentMedia.id !== readingAlong}
         />

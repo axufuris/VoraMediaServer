@@ -14,6 +14,7 @@ using Vora.Application.Metadata;
 using Vora.Application.Posters;
 using Vora.Application.Requests;
 using Vora.Application.Settings;
+using Vora.Application.Watchlist;
 using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Users;
@@ -115,7 +116,80 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
     {
         await using var db = database.NewContext();
         var books = new BookRepository(db);
-        return await act(books, new ReadingManager(books, new ReadingStateRepository(db), _notifier));
+        return await act(books, new ReadingManager(books, new ReadingStateRepository(db), Watchlist(db), _notifier));
+    }
+
+    private ReadingWatchlist Watchlist(VoraDbContext db)
+    {
+        var requests = Substitute.For<IRequestRepository>();
+        requests.GetRequestsAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<string>()).Returns([]);
+        return new ReadingWatchlist(
+            new ReadingWatchlistRepository(db), new ReadingImportRepository(db), new MediaRepository(NullLogger<MediaRepository>.Instance, db),
+            requests, _notifier, NullLogger<ReadingWatchlist>.Instance);
+    }
+
+    private async Task<T> ListAsync<T>(Func<ReadingWatchlist, Task<T>> act)
+    {
+        await using var db = database.NewContext();
+        return await act(Watchlist(db));
+    }
+
+    private Task<List<Application.Watchlist.ViewModels.WatchlistItemVM>> WantedAsync(MediaAccessFilter? access = null) => ListAsync(async list =>
+    {
+        await using var db = database.NewContext();
+        return await list.DescribeAsync(await new ReadingWatchlistRepository(db).GetEntriesAsync(_profileId, Token), MediaViewer.Everyone with { Access = access ?? _everything }, Token);
+    });
+
+    private async Task<bool> ToggleAsync(Guid bookId) => await ListAsync(async list =>
+        await list.ToggleAsync(_profileId, await list.GetBookAsync(bookId, Token) ?? throw new InvalidOperationException("No such book."), Token));
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Want_to_Read_holds_several_library_books_and_starting_one_takes_it_off()
+    {
+        await SeedAsync();
+        AddEpub($"{Author}/Salt.epub", "Salt");
+        AddEpub($"{Author}/Stone.epub", "Stone");
+        await ScanAsync();
+        var books = await BooksAsync();
+
+        (await ToggleAsync(books[0].Id)).Should().BeTrue();
+        (await ToggleAsync(books[1].Id)).Should().BeTrue();
+        (await WantedAsync()).Select(row => (row.MediaItemId, row.Type, row.Author)).Should().BeEquivalentTo(books.Select(b => ((Guid?)b.Id, "EBook", (string?)Author)));
+        (await WantedAsync(new MediaAccessFilter { HasAllLibraryAccess = false })).Should().BeEmpty();
+
+        await SaveAsync(books[0].Id, 0.2);
+        (await WantedAsync()).Should().ContainSingle().Which.MediaItemId.Should().Be(books[1].Id);
+        (await ToggleAsync(books[0].Id)).Should().BeTrue();
+        await SaveAsync(books[0].Id, 0.3);
+        (await WantedAsync()).Should().HaveCount(2, "going on with a book that was started before leaves the list alone");
+
+        await UseAsync((_, reading) => reading.SetFinishedAsync(_profileId, books[1].Id, true, _everything, Token));
+        (await ToggleAsync(books[0].Id)).Should().BeFalse();
+        (await WantedAsync()).Should().BeEmpty();
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_wanted_book_lights_up_when_it_arrives_and_asking_for_it_keeps_one_entry()
+    {
+        await SeedAsync();
+        await ImportAsync($"Title,Authors,Read Status\nSalt,{Author},to-read\nStone,{Author},to-read\n", save: true);
+        (await WantedAsync()).Should().HaveCount(2).And.OnlyContain(row => row.MediaItemId == null);
+
+        await ListAsync(async list =>
+        {
+            await list.AddAsync(_profileId, new WatchlistRequest { ExternalId = "hc:7", ProviderId = "made_up_books", Type = "EBook", Title = "Salt", Author = Author }, Token);
+            return true;
+        });
+        (await WantedAsync()).Select(row => row.ExternalId).Should().HaveCount(2).And.Contain("hc:7");
+
+        AddEpub($"{Author}/Salt.epub", "Salt");
+        await ScanAsync();
+        var salt = (await BooksAsync()).Single();
+        (await WantedAsync()).Should().ContainSingle(row => row.MediaItemId == salt.Id).Which.Title.Should().Be("Salt");
+        (await ListAsync(async list => await list.HoldsAsync(_profileId, await list.GetBookAsync(salt.Id, Token) ?? throw new InvalidOperationException("No such book."), Token))).Should().BeTrue();
+
+        await SaveAsync(salt.Id, 0.2);
+        (await WantedAsync()).Should().ContainSingle().Which.Title.Should().Be("Stone");
     }
 
     private Task<Application.Books.ViewModels.ReadingStateVM?> SaveAsync(Guid book, double progress, double? secondsAgo = null, string device = "Tablet") =>

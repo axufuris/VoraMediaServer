@@ -6,6 +6,7 @@ using Vora.Application.Books.ReadAlong;
 using Vora.Application.Books.Reading;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Books.ViewModels;
+using Vora.Application.Settings;
 using Vora.Application.Streaming;
 using Vora.Domain.Enums;
 
@@ -29,6 +30,7 @@ public class UpdateAnnotationDto
 public static class EbookEndpoints
 {
     private const string ReadScope = "ebook";
+    private const string OwnNarration = "own";
     private const string ContentPolicy = "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
     private static readonly TimeSpan ReadTtl = TimeSpan.FromHours(24);
 
@@ -86,19 +88,21 @@ public static class EbookEndpoints
             return Results.Problem("Read-along isn't ready for this audiobook.", statusCode: StatusCodes.Status409Conflict, title: "This book can't be read along");
         }
 
-        var payload = audiobookId is { } spoken ? $"{bookId:N}|{fileId:N}|{spoken:N}" : $"{bookId:N}|{fileId:N}";
+        var narrator = audiobookId?.ToString("N") ?? (user.CanUseReadAlong() ? OwnNarration : "");
         return Results.Ok(new EbookAddressVM
         {
-            BaseUrl = $"/api/books/read/{signer.Sign(ReadScope, payload, ReadTtl)}/",
+            BaseUrl = $"/api/books/read/{signer.Sign(ReadScope, $"{bookId:N}|{fileId:N}|{narrator}", ReadTtl)}/",
             ExpiresAt = DateTime.UtcNow.Add(ReadTtl)
         });
     }
 
-    private static async Task<IResult> ReadAsync(string token, string? path, [FromQuery] int? side, HttpContext http, IEbookOpener opener, IReadAlongManager readAlong, IStreamingTokenSigner signer, CancellationToken ct)
+    private static async Task<IResult> ReadAsync(
+        string token, string? path, [FromQuery] int? side, HttpContext http, IEbookOpener opener, IReadAlongManager readAlong, IStreamingTokenSigner signer,
+        IEbookNarrationSound narration, IAudiobookSegments segments, ISystemSettingsRepository settings, CancellationToken ct)
     {
         if (path == null
             || !signer.TryVerify(token, ReadScope, out var payload)
-            || payload.Split('|') is not [var book, var file, .. var spoken]
+            || payload.Split('|') is not [var book, var file, var narrator]
             || !Guid.TryParse(book, out var bookId)
             || !Guid.TryParse(file, out var fileId)
             || await opener.OpenAsync(bookId, fileId, ct) is not { } ebook)
@@ -108,13 +112,21 @@ public static class EbookEndpoints
 
         http.Response.Headers.ContentSecurityPolicy = ContentPolicy;
         http.Response.Headers.CacheControl = "private, max-age=3600";
-        if (path == "manifest.json") return Results.Json(ebook.Manifest, contentType: EbookManifest.MediaType);
-        if (path == "positions.json") return Results.Json(ebook.Positions, contentType: EbookPositions.MediaType);
-
-        Guid? audiobookId = spoken is [var audiobook] && Guid.TryParse(audiobook, out var parsed) ? parsed : null;
-        if (path == "narration.json")
+        Guid? audiobookId = Guid.TryParse(narrator, out var parsed) ? parsed : null;
+        if (path == "manifest.json")
         {
-            return audiobookId is { } narrator && await readAlong.FindMapAsync(bookId, fileId, narrator, ct) is { } map ? Results.Json(map.Pages) : Results.NotFound();
+            var manifest = audiobookId != null ? ebook.Manifest.ReadByAnAudiobook() : narrator == OwnNarration ? ebook.Manifest : ebook.Manifest.WithoutNarration();
+            return Results.Json(manifest, contentType: EbookManifest.MediaType);
+        }
+        if (path == "positions.json") return Results.Json(ebook.Positions, contentType: EbookPositions.MediaType);
+        if (audiobookId is { } audiobook && path == EbookNarrationAddresses.TimesName)
+        {
+            return await readAlong.FindMapAsync(bookId, fileId, audiobook, ct) is { } map ? Results.Json(map.Pages, contentType: EbookNarrationAddresses.TimesType) : Results.NotFound();
+        }
+        if (path == EbookNarrationAddresses.TimesName || path.StartsWith(EbookNarrationAddresses.SoundFolder, StringComparison.Ordinal))
+        {
+            if (narrator != OwnNarration) return Results.NotFound();
+            return await ReadNarrationAsync(bookId, ebook, path, narration, segments, StreamManager.ResolveTempDirectory(await settings.GetSettingsAsync()), ct);
         }
 
         var folderEnd = path.IndexOf('/') + 1;
@@ -127,6 +139,20 @@ public static class EbookEndpoints
             _ => null
         };
         return content == null ? Results.NotFound() : Results.Bytes(content.Content, content.ContentType, enableRangeProcessing: true);
+    }
+
+    private static async Task<IResult> ReadNarrationAsync(Guid bookId, Ebook ebook, string path, IEbookNarrationSound narration, IAudiobookSegments segments, string folder, CancellationToken ct)
+    {
+        if (await narration.GetAsync(ebook, folder, ct) is not { } sound) return Results.NotFound();
+        if (path == EbookNarrationAddresses.TimesName) return Results.Json(ebook.Narration(sound.Lengths), contentType: EbookNarrationAddresses.TimesType);
+        if (EbookNarrationAddresses.Parse(path) is not var (speed, fileName)) return Results.NotFound();
+
+        var length = sound.LengthSeconds / speed;
+        if (fileName == AudiobookStreaming.PlaylistName) return Results.Text(AudiobookStreaming.Playlist(length), AudiobookStreaming.PlaylistContentType);
+        if (AudiobookStreaming.SegmentIndex(fileName) is not { } index || index >= AudiobookStreaming.SegmentCount(length)) return Results.NotFound();
+        return await segments.GetAsync(bookId, sound.Files, new AudiobookOutput(AudiobookStreaming.OriginalKbps, speed), index, folder, ct) is { } part
+            ? Results.File(part, AudiobookStreaming.SegmentContentType, enableRangeProcessing: true)
+            : Results.NotFound();
     }
 
     private static async Task<IResult> ListAnnotationsAsync(Guid bookId, ClaimsPrincipal user, IAnnotationManager manager, CancellationToken ct) =>

@@ -6,8 +6,10 @@ import { DialogProvider } from '../../../dialogs';
 import BookPage from './BookPage';
 
 const mocks = vi.hoisted(() => ({ getBook: vi.fn(), getBooks: vi.fn(), getBookmarks: vi.fn() }));
+const watchlist = vi.hoisted(() => ({ check: vi.fn(), toggle: vi.fn() }));
 
 vi.mock('../../../api/Books/bookService', () => ({ bookService: mocks }));
+vi.mock('../../../api/Watchlist/watchlistService', () => ({ watchlistService: watchlist }));
 vi.mock('../../../hooks/useSignalREvent', () => ({ useSignalREvent: () => undefined }));
 vi.mock('../../../contexts/usePlayer', () => ({
     usePlayer: () => ({ currentMedia: null, isPlaying: false, playMedia: vi.fn(), seek: vi.fn(), setMinimized: vi.fn(), togglePlayPause: vi.fn() }),
@@ -36,6 +38,8 @@ const renderPage = () => render(
 
 beforeEach(() => {
     vi.stubGlobal('ResizeObserver', NoopResizeObserver);
+    watchlist.check.mockResolvedValue(false);
+    watchlist.toggle.mockResolvedValue(true);
     mocks.getBookmarks.mockResolvedValue([]);
     mocks.getBook.mockResolvedValue({
         id: 'b1', libraryId: 'lib', format: 'Audiobook', title: 'Night Train', lengthSeconds: 1200, editions: 1, positionSeconds: 0, progress: 0, isFinished: false,
@@ -95,6 +99,14 @@ describe('BookPage', () => {
 
         expect(await screen.findByText(/copy protected/)).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Continue reading' })).toBeNull();
+    });
+
+    it('puts an audiobook on Want to Listen and shows that it is there', async () => {
+        renderPage();
+        fireEvent.click(await screen.findByRole('button', { name: 'Add to Want to Listen' }));
+
+        expect(await screen.findByRole('button', { name: 'Remove from Want to Listen' })).toBeInTheDocument();
+        expect(watchlist.toggle).toHaveBeenCalledWith({ mediaItemId: 'b1' }, expect.objectContaining({ type: 'Audiobook', title: 'Night Train' }), 's1');
     });
 
     it('says so when the book cannot be found', async () => {

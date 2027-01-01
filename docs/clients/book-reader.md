@@ -40,6 +40,9 @@ reader reports `chapterFailed` with the place. Ask for a new address and open th
   Turning a page by hand, with a button, a swipe or a scroll, stops following until `setFollowing(true)`. Tapping a sentence reports `spokenChosen`.
   `speakHere(savedSeconds)` says where to start: the audiobook's own place when that is on the page, or else the first
   sentence on it.
+- **A book's own recording** (`narration-audio` in the manifest) can take the server a few seconds the first time, so the
+  book opens without it. `opened` says `canReadAlong: false`, and `narrationReady` comes with the address of the sound once the
+  sentences are known. Play that HLS address and call `speakAt` with its time. `useOwnNarration` does it on the web.
 - **Nothing in a book runs**: chapters are cleaned again on arrival (`cleanChapter.ts`), and links to
   websites (`data-vora-link`, http and https only) are reported to the app, which asks before opening one.
 - **Selecting text** (long press or mouse) reports `selected` with `text` (at most 4,000 characters, cut at a whole word),

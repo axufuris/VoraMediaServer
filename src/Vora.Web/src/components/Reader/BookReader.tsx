@@ -43,6 +43,7 @@ interface BookReaderProps {
     chapter?: string;
     canSearch?: boolean;
     readAlong?: ReadAlongPlayer;
+    onNarration?: (audio: string) => void;
     notes?: ReaderNotes;
     startReadingAlong?: boolean;
     abovePlayer?: boolean;
@@ -55,7 +56,7 @@ const NOTICE_MS = 6000;
 const NOTE_PREVIEW = 200;
 const CHANGED_FILE = "This book's file has changed, so this is the closest place we could find.";
 
-export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, notes, startReadingAlong = false, abovePlayer = false }: BookReaderProps) {
+export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, onNarration, notes, startReadingAlong = false, abovePlayer = false }: BookReaderProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const pageRef = useRef<HTMLDivElement>(null);
     const coreRef = useRef<ReaderCore | null>(null);
@@ -71,6 +72,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
     const [webLink, setWebLink] = useState<string | null>(null);
     const [barsShown, setBarsShown] = useState(true);
     const [following, setFollowing] = useState(true);
+    const [narrated, setNarrated] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
     const [selection, setSelection] = useState<ReaderSelection | undefined>();
     const [found, setFound] = useState<ReadingLocator | null>(null);
@@ -81,6 +83,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
 
     const busy = panel !== null || tips || webLink !== null || failure !== null || !opened;
     const barsVisible = barsShown || busy;
+    const canReadAlong = opened?.canReadAlong || narrated;
 
     const showBars = useCallback(() => {
         setBarsShown(true);
@@ -108,7 +111,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
     };
 
     const toggleReadAlong = async () => {
-        if (!readAlong || !opened?.canReadAlong) return;
+        if (!readAlong || !canReadAlong) return;
         if (readAlong.playing || (readAlong.started && following)) {
             readAlong.onToggle();
             return;
@@ -146,9 +149,9 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
         else if (key === 'f') act(() => void toggleFullscreen());
     };
 
-    const handlers = useRef({ onKey, onProgress, readAlong, preferences, toggleReadAlong });
+    const handlers = useRef({ onKey, onProgress, onNarration, readAlong, preferences, toggleReadAlong });
     useLayoutEffect(() => {
-        handlers.current = { onKey, onProgress, readAlong, preferences, toggleReadAlong };
+        handlers.current = { onKey, onProgress, onNarration, readAlong, preferences, toggleReadAlong };
     });
 
     const lookFor = useCallback((): ReaderLook => {
@@ -177,6 +180,10 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                     selected: setSelection,
                     spokenChosen: part => handlers.current.readAlong?.onSeek(part.begin),
                     followChanged: setFollowing,
+                    narrationReady: audio => {
+                        setNarrated(true);
+                        handlers.current.onNarration?.(audio);
+                    },
                     chapterFailed: failed => {
                         placeRef.current = failed;
                         setFailure('page');
@@ -336,7 +343,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                     <p className="truncate text-sm font-semibold">{title}</p>
                     <p className="truncate text-xs text-[var(--vora-text-muted)]">{position?.chapterTitle}</p>
                 </div>
-                {readAlong && opened?.canReadAlong && (
+                {readAlong && canReadAlong && (
                     <Button type="button" variant="primary" size="sm" aria-label={readAlong.playing ? 'Pause' : 'Read along'} onClick={() => void toggleReadAlong()}>
                         {readAlong.playing ? <PauseIcon size={14} /> : <PlayIcon size={14} />}<span className="max-md:hidden">{readAlong.playing ? 'Pause' : 'Read along'}</span>
                     </Button>
@@ -379,7 +386,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                 <IconButton type="button" className="h-10 w-10" aria-label={opened?.rightToLeft ? 'Previous page' : 'Next page'} disabled={!opened} onClick={() => void coreRef.current?.turnTowards('right')}><RightIcon /></IconButton>
             </footer>
 
-            {readAlong && opened?.canReadAlong && !following && (
+            {readAlong && canReadAlong && !following && (
                 <Button type="button" variant="primary" size="sm" className="absolute bottom-20 left-1/2 z-10 -translate-x-1/2" onClick={() => void coreRef.current?.setFollowing(true)}>Follow</Button>
             )}
             {notice && (

@@ -46,6 +46,7 @@ export interface ReaderCoreEvents {
     spokenChosen?(part: SpokenPart): void;
     chapterFailed?(place: ReadingLocator): void;
     followChanged?(following: boolean): void;
+    narrationReady?(audio: string): void;
     linkOpened?(address: string): void;
     keyPressed?(event: KeyboardEvent): void;
     pointerMoved?(): void;
@@ -77,14 +78,21 @@ async function readNarration(address: string): Promise<SpokenPart[]> {
 
 export async function loadReadingBook(baseUrl: string): Promise<ReadingBook> {
     const base = new URL(baseUrl, window.location.href).href;
-    const loaded = await within(Promise.all([
-        read<ReadingBook['manifest']>(`${base}manifest.json`),
-        read<{ positions: ReadingLocator[] }>(`${base}positions.json`),
-        readNarration(`${base}narration.json`),
-    ]), LAST_TRY_MS);
-    if (loaded === TOO_LONG) throw new Error('The book took too long to load');
-    const [manifest, positions, spoken] = loaded;
-    return { base, manifest, positions: positions.positions, spoken };
+    const narration = readNarration(`${base}narration.json`);
+    narration.catch(() => undefined);
+    const load = async (): Promise<ReadingBook> => {
+        const [manifest, { positions }] = await Promise.all([
+            read<ReadingBook['manifest']>(`${base}manifest.json`),
+            read<{ positions: ReadingLocator[] }>(`${base}positions.json`),
+        ]);
+        const sound = manifest.links?.find(link => link.rel === 'narration-audio');
+        return sound
+            ? { base, manifest, positions, spoken: [], ownNarration: { audio: base + sound.href, parts: narration } }
+            : { base, manifest, positions, spoken: await narration };
+    };
+    const book = await within(load(), LAST_TRY_MS);
+    if (book === TOO_LONG) throw new Error('The book took too long to load');
+    return book;
 }
 
 export class ReaderCore {
@@ -133,6 +141,7 @@ export class ReaderCore {
         this.opening = true;
         const arrival = await this.arriveInTime();
         this.opening = false;
+        void this.waitForNarration();
         return {
             title: this.book.manifest.metadata.title,
             contents: this.contents,
@@ -142,6 +151,19 @@ export class ReaderCore {
             canReadAlong: this.book.spoken.length > 0,
             arrival,
         };
+    }
+
+    private async waitForNarration(): Promise<void> {
+        const narration = this.book.ownNarration;
+        if (!narration) return;
+        try {
+            const spoken = await narration.parts;
+            if (this.closed || spoken.length === 0) return;
+            this.book.spoken = spoken;
+            this.events.narrationReady?.(narration.audio);
+        } catch (error) {
+            console.warn("The book's own narration could not be loaded", error);
+        }
     }
 
     next(): Promise<boolean> {

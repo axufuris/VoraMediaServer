@@ -28,6 +28,7 @@ export type NativeMessage =
     | ({ type: 'spokenChosen' } & SpokenPart)
     | { type: 'chapterFailed'; place: ReadingLocator }
     | { type: 'followChanged'; following: boolean }
+    | { type: 'narrationReady'; audio: string }
     | { type: 'linkOpened'; address: string }
     | { type: 'marksMissing'; ids: string[] }
     | { type: 'bookEnd'; side: 'start' | 'end' }
@@ -114,6 +115,7 @@ async function open({ baseUrl, look: wanted, place }: NativeOpen): Promise<void>
             spokenChosen: part => tell({ type: 'spokenChosen', ...part }),
             chapterFailed: failed => tell({ type: 'chapterFailed', place: failed }),
             followChanged: following => tell({ type: 'followChanged', following }),
+            narrationReady: audio => tell({ type: 'narrationReady', audio }),
             linkOpened: address => tell({ type: 'linkOpened', address }),
         },
     });
