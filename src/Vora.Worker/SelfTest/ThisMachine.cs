@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Vora.Infrastructure.Settings;
 using Vora.Infrastructure.Transcoding;
 using Vora.Transcoding;
+using Vora.Transcoding.Speech;
 
 namespace Vora.Worker.SelfTest;
 
@@ -11,6 +12,8 @@ internal sealed class ThisMachine(ILogger<ThisMachine> logger) : IMachine
     private static readonly TimeSpan ClipTimeout = TimeSpan.FromMinutes(2);
 
     public ITranscodeExecutor Executor { get; } = new LocalTranscodeExecutor(logger);
+
+    public Task<bool> SpeechToolRunsAsync(CancellationToken cancellationToken) => SpeechTool.RunsAsync(logger, cancellationToken);
 
     public HostFacts DetectHost() => HostFacts.Detect();
 

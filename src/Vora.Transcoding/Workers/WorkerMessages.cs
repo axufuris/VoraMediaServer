@@ -38,7 +38,8 @@ public sealed record WorkerRegistration(
     IReadOnlyList<WorkerAccelerator> Accelerators,
     int MaxGpuTranscodes,
     int MaxCpuTranscodes,
-    IReadOnlyList<string> PathMappings);
+    IReadOnlyList<string> PathMappings,
+    bool ListensToBooks = false);
 
 public sealed record WorkerRegistrationResult(bool Accepted, Guid? WorkerId, string? Reason, string? ServerVersion = null)
 {
