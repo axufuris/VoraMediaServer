@@ -330,6 +330,8 @@ PDF files in an e-book library are skipped.
   person makes a key under **Settings → Reading apps** and uses it as the
   password. The catalog is at `http://<host>:8080/opds`, and KOReader's
   progress sync server is `http://<host>:8080/koreader`.
+- **Collections** can hold books, audiobooks and comics beside films and
+  shows. Add them from a title's menu.
 - **Reading history** can be brought over from Goodreads, StoryGraph,
   Calibre, Audiobookshelf, Komga or Kavita, by each person in their own
   account settings. For the last three, first enter the server's address
@@ -1260,6 +1262,8 @@ Project documentation lives under [`docs/`](docs/). Highlights:
   reads, how files become titles, reading and listening
 - [`docs/book-and-comic-metadata.md`](docs/book-and-comic-metadata.md) —
   Open Library, Audnexus, Metron and Comic Vine
+- [`docs/reading-collections.md`](docs/reading-collections.md) — books
+  and comics in collections, beside films and shows
 - [`docs/book-requests.md`](docs/book-requests.md) — requests to
   Chaptarr, LazyLibrarian, Kapowarr and Mylar3
 - [`docs/read-along.md`](docs/read-along.md) and
