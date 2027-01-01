@@ -128,6 +128,38 @@ public class RelatedTitlesManagerTests
     }
 
     [Fact]
+    public async Task Titles_without_ids_are_told_apart_by_name_and_year()
+    {
+        var day = new DateOnly(2019, 7, 4);
+        _similar.AddRange([
+            new RelatedTitle(Guid.NewGuid(), null, "Beach Day", day),
+            new RelatedTitle(Guid.NewGuid(), null, "beach day", day.AddDays(3)),
+            new RelatedTitle(Guid.NewGuid(), null, "Beach Day", day.AddYears(1))]);
+
+        (await RowsAsync()).Should().ContainSingle().Which.Items.Select(i => i.Id).Should().Equal(_similar[0].Id, _similar[2].Id);
+    }
+
+    [Fact]
+    public async Task Another_copy_of_this_title_or_of_one_in_a_collection_row_is_not_similar()
+    {
+        var day = new DateOnly(2019, 7, 4);
+        _repository.FindSubjectAsync(Arg.Any<Guid>()).Returns(new RelatedSubject(_second.Id, _second.Id, null, LibraryType.HomeVideo, RelatedSubjectType.Movie, "Beach Day", day));
+        Collection("Summer", CollectionSortOrder.ReleaseDateAsc, Member(Guid.Empty, 2019) with { TmdbId = null, Title = "Boat Trip" });
+        _similar.AddRange([new RelatedTitle(Guid.NewGuid(), null, "Beach Day", day), new RelatedTitle(Guid.NewGuid(), null, "Boat Trip", day), new RelatedTitle(Guid.NewGuid(), null, "Campfire", day)]);
+
+        (await RowsAsync())[^1].Items.Select(i => i.Id).Should().Equal(_similar[2].Id);
+    }
+
+    [Fact]
+    public async Task Two_films_with_ids_of_their_own_are_both_listed_when_they_share_a_name_and_year()
+    {
+        var day = new DateOnly(2019, 7, 4);
+        _similar.AddRange([new RelatedTitle(Guid.NewGuid(), "77", "Twins", day), new RelatedTitle(Guid.NewGuid(), "78", "Twins", day)]);
+
+        (await RowsAsync()).Should().ContainSingle().Which.Items.Should().HaveCount(2);
+    }
+
+    [Fact]
     public async Task A_large_collection_is_cut_around_this_title()
     {
         var films = Enumerable.Range(1950, 50).Select(year => Member(Guid.Empty, year)).ToArray();

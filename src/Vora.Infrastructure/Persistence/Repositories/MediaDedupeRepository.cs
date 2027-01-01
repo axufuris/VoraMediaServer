@@ -133,8 +133,8 @@ public class MediaDedupeRepository : IMediaDedupeRepository
                         partsMoved++;
                     }
 
-                    await MergeUserDataAsync(dropEpisode.Id, keeperEpisode.Id);
-                    await MergeCollectionMembershipsAsync(dropEpisode.Id, keeperEpisode.Id);
+                    await ItemMerge.MoveUserDataAsync(_context, dropEpisode.Id, keeperEpisode.Id);
+                    await ItemMerge.MoveCollectionMembershipsAsync(_context, dropEpisode.Id, keeperEpisode.Id);
                     affectedEpisodeIds.Add(keeperEpisode.Id);
 
                     dropSeason.Episodes.Remove(dropEpisode);
@@ -148,13 +148,13 @@ public class MediaDedupeRepository : IMediaDedupeRepository
                 }
             }
 
-            await MergeUserDataAsync(dropSeason.Id, keeperSeason.Id);
-            await MergeCollectionMembershipsAsync(dropSeason.Id, keeperSeason.Id);
+            await ItemMerge.MoveUserDataAsync(_context, dropSeason.Id, keeperSeason.Id);
+            await ItemMerge.MoveCollectionMembershipsAsync(_context, dropSeason.Id, keeperSeason.Id);
             _context.Remove(dropSeason);
         }
 
-        await MergeUserDataAsync(dropId, keeperId);
-        await MergeCollectionMembershipsAsync(dropId, keeperId);
+        await ItemMerge.MoveUserDataAsync(_context, dropId, keeperId);
+        await ItemMerge.MoveCollectionMembershipsAsync(_context, dropId, keeperId);
 
         var dropShow = await _context.Set<TvShow>().FirstAsync(t => t.Id == dropId);
         if (dropShow.IsLocked(MediaMatchManager.MatchLock))
@@ -166,89 +166,6 @@ public class MediaDedupeRepository : IMediaDedupeRepository
 
         await _context.SaveChangesAsync();
         return partsMoved;
-    }
-
-    private async Task MergeUserDataAsync(Guid fromItemId, Guid toItemId)
-    {
-        var fromStates = await _context.Set<UserMediaState>().Where(u => u.MediaItemId == fromItemId).ToListAsync();
-        if (fromStates.Count > 0)
-        {
-            var toStates = (await _context.Set<UserMediaState>().Where(u => u.MediaItemId == toItemId).ToListAsync())
-                .GroupBy(u => u.ProfileId).ToDictionary(g => g.Key, g => g.First());
-
-            foreach (var from in fromStates)
-            {
-                if (toStates.TryGetValue(from.ProfileId, out var to))
-                {
-                    to.IsPlayed = to.IsPlayed || from.IsPlayed;
-                    to.ResumePositionSeconds = Math.Max(to.ResumePositionSeconds, from.ResumePositionSeconds);
-                    to.LastPlayedAt = to.LastPlayedAt >= from.LastPlayedAt ? to.LastPlayedAt : from.LastPlayedAt;
-                    to.IsHiddenFromContinueWatching = to.IsHiddenFromContinueWatching && from.IsHiddenFromContinueWatching;
-                    to.StateChangedAt = from.StateChangedAt > to.StateChangedAt || to.StateChangedAt == null ? from.StateChangedAt : to.StateChangedAt;
-                    _context.Remove(from);
-                }
-                else
-                {
-                    from.MediaItemId = toItemId;
-                    toStates[from.ProfileId] = from;
-                }
-            }
-        }
-
-        var fromRatings = await _context.Set<UserMediaRating>().Where(u => u.MediaItemId == fromItemId).ToListAsync();
-        if (fromRatings.Count > 0)
-        {
-            var toRatings = (await _context.Set<UserMediaRating>().Where(u => u.MediaItemId == toItemId).ToListAsync())
-                .GroupBy(u => u.ProfileId).ToDictionary(g => g.Key, g => g.First());
-
-            foreach (var from in fromRatings)
-            {
-                if (toRatings.TryGetValue(from.ProfileId, out var to))
-                {
-                    to.Rating = Math.Max(to.Rating, from.Rating);
-                    to.RatedAt = to.RatedAt >= from.RatedAt ? to.RatedAt : from.RatedAt;
-                    _context.Remove(from);
-                }
-                else
-                {
-                    from.MediaItemId = toItemId;
-                    toRatings[from.ProfileId] = from;
-                }
-            }
-        }
-    }
-
-    private async Task MergeCollectionMembershipsAsync(Guid fromItemId, Guid toItemId)
-    {
-        var fromMemberships = await _context.Set<CollectionItem>()
-            .Where(ci => ci.MediaItemId == fromItemId)
-            .ToListAsync();
-        if (fromMemberships.Count == 0)
-        {
-            return;
-        }
-
-        var keeperCollections = (await _context.Set<CollectionItem>()
-            .Where(ci => ci.MediaItemId == toItemId)
-            .Select(ci => ci.CollectionId)
-            .ToListAsync()).ToHashSet();
-
-        foreach (var membership in fromMemberships)
-        {
-            _context.Remove(membership);
-
-            if (keeperCollections.Add(membership.CollectionId))
-            {
-                _context.Add(new CollectionItem
-                {
-                    CollectionId = membership.CollectionId,
-                    MediaItemId = toItemId,
-                    SortOrder = membership.SortOrder,
-                    InUniverseYear = membership.InUniverseYear,
-                    AddedAt = membership.AddedAt
-                });
-            }
-        }
     }
 
     public async Task<List<MediaItem>> GetMediaItemsWithMultiplePartsAsync()

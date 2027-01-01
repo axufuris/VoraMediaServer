@@ -13,7 +13,7 @@ The rows at the foot of a movie, show or season page, and on the Up next screen 
    - A title with no vector, or nothing near it, gets the titles sharing the most genres, best rated first.
    - Movies are matched with movies, shows with shows, and only in libraries of the same type.
 
-Every row holds at most 20 titles (`MaxTitles`), only movies and shows, and only what the viewer can open. A second copy of a film (the same TMDB id in another library) is listed once, and another copy of the page's own title never.
+Every row holds at most 20 titles (`MaxTitles`), only movies and shows, and only what the viewer can open. No row lists a title twice: a second copy (the same TMDB id, or the same name and year when either has no id, as home videos do) is listed once, another copy of the page's own title never, and a copy of a title in a collection row isn't in the similar row (`RelatedTitle.IsAnotherCopyOf`). Two films that share a name and year but have ids of their own are both listed.
 
 ## Where they show
 

@@ -27,6 +27,7 @@ public class MediaDetailsVM
     public string? ContentRating { get; set; }
     public string? Resolution { get; set; }
     public Guid LibraryId { get; set; }
+    public bool IsHomeVideo { get; set; }
     public string? LibraryArtworkProviderId { get; set; }
     public bool EnablePreviewDetection { get; set; }
     public List<Guid> CollectionIds { get; set; } = new();
@@ -114,6 +115,7 @@ public class MediaDetailsVM
             Resolution = item.MediaParts.FirstOrDefault() != null ? item.MediaParts.FirstOrDefault()!.Resolution : null,
             LockedFields = item.LockedFields,
             LibraryId = item.LibraryId,
+            IsHomeVideo = item.Library != null && item.Library.Type == LibraryType.HomeVideo,
             LibraryArtworkProviderId = item.Library != null ? item.Library.ArtworkProviderId : null,
             EnablePreviewDetection = item.Library != null && item.Library.EnablePreviewDetection,
             UseSeasonTitles = item.Library == null || item.Library.UseSeasonTitles,

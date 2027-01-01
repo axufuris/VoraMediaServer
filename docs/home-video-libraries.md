@@ -1,17 +1,36 @@
 # Home video libraries
 
-A Home Video library (`LibraryType.HomeVideo`) holds a family's own recordings. Every file is its own video, named after the file and dated from it, and nothing about it is looked up online. Until this was added, Home Video libraries could be created but no scan path handled them, so they stayed empty.
+A Home Video library (`LibraryType.HomeVideo`) holds a family's own recordings. Every file is its own video, named after the file and dated from it, unless it is [the same video in another resolution](#the-same-video-in-another-resolution), and nothing about it is looked up online. Until this was added, Home Video libraries could be created but no scan path handled them, so they stayed empty.
 
 ## What a scan adds
 
 `VoraLocalMediaScannerProvider.ScanHomeVideoLibraryAsync` lists the library's new files, leaving out excluded files and files already in the library. Each one goes through `IngestHomeVideoFileAsync`:
 
-- **One video per file.** `IMediaIngestionService.AddHomeVideoAsync` always creates a new `Movie` row in the library. There is no title or id matching, so ten `IMG_0001.MOV` files from ten phones are ten videos.
-- **Title** is the file name without its extension (`HomeVideoNames.Title`). It is never cleaned up: the name the family gave the file is the name shown.
+- **One video per file.** `IMediaIngestionService.AddHomeVideoAsync` always creates a new `Movie` row in the library. A name alone never matches, so ten `IMG_0001.MOV` files from ten phones are ten videos. A video in another resolution is joined afterwards, see below.
+- **Title** is the file name without its extension (`HomeVideoNames.Title`). It is never cleaned up: the name the family gave the file is the name shown. Only a video with several versions loses the resolution from its title (`Beach Day 4K` → `Beach Day`), and not when somebody gave or locked another title.
 - **Date** (`HomeVideoNames.Date`) is the first whole date in the name, stored as `ReleaseDate`. Recognised forms are `2019-07-04`, `2019.07.04`, `2019_07_04`, `2019 07 04` and `20190704`, which covers `IMG_20190704_123456`, `VID-20190704-WA0001`, `PXL_…` and similar. The separator must be the same on both sides, and the date must exist, so `20190231` doesn't count. With no date in the name, it is the file's last-modified date (UTC); with neither, there is no date.
 - **Resolution** comes from a `1080p` / `4k` / … tag in the name, as for films.
 
-**Formats.** `MediaFileExtensions.HomeVideo` is the video list plus the camera and phone formats: `.mov`, `.mts`, `.m2ts`, `.3gp`, `.mpg`, `.mpeg`, `.wmv`, `.webm`. Only Home Video libraries use it, through the scanner and `FolderWatcherService.ExtensionsFor`. Movie and TV libraries keep the narrower list, so a Blu-ray folder's `.m2ts` streams are not ingested as films. `IsMedia` includes the wider list so the watcher still sees deletions. Playback needs nothing extra: a container the client doesn't list is remuxed or transcoded as usual.
+## The same video in another resolution
+
+A family that upscales its tapes, or keeps a small copy for travelling, has each video twice. `HomeVideoVersionManager.MergeVersionsAsync` makes those one video with several versions, as a film has. `HomeVideoVersions` decides, from the files alone:
+
+- **The names say so.** The file name and the folders are the same once the resolution is taken out of them, and the resolutions named differ (or only one file names one). That covers `4K/Trips/Beach Day` with `1080p/Trips/Beach Day`, `Trips 4K/…` with `Trips/…`, and `Beach Day [2160p]` beside `Beach Day 1080p`. Recognised: `2160p`/`1080i`/… (with a frame rate, `4K60`), `4K`, `8K`, `UHD`, `QHD`, `FHD`, `Full HD`, `HD`, `SD`, `1920x1080`, in brackets or not, and a folder called just `1080`. A bare number in a file name is not one: `IMG_1080` is a camera's count.
+- **Or the place does.** The same file in the same subfolder of two of the library's folders, whatever those are called, when the pictures differ in size.
+- **And they last as long.** Within a hundredth of the length, at least a quarter of a second and at most one second. A length nobody could read never matches.
+- **A name a camera gave** (`IMG_0001`, `VID_…`, `clip 3`; no word of its own) is weak evidence. It needs the resolution in the names *and* a different picture size, and never matches by place.
+
+Two files of the same resolution (`Beach Day.mov` and `Beach Day.mp4`) stay two videos.
+
+**When.** At the end of a library scan, which also joins videos that were there before, and after the folder watcher's analysis of a new file. Lengths come from analysis; a file not analyzed yet is probed, and only when another has a matching name. A video being watched waits for the next scan.
+
+**What is kept.** The video added first stays, with its id. `HomeVideoVersionRepository.MergeAsync` moves everything else to it in one transaction: files, extras, watch state (watched on either is watched), ratings, collections, playlists, watchlists, watch history, remembered version and track choices, uploaded and chosen artwork, locked details, and hand-edited markers. It takes the earlier of the two dates, because the copy made later carries the later file date. No file on disk is touched.
+
+**When it guessed wrong**, an admin picks **Manage movie → Split into separate videos…** in the video's menu (`POST /api/media/{id}/versions/split`). The sharpest file stays with the video and its history; each other file becomes a new one. All of them get the `Versions` lock in `LockedFields`, which scans respect, an edit can't drop and a backup carries. **Combine versions again…** (`DELETE` on the same address) takes the lock off this video and those named like it, and merges what matches. There is no way to join two videos whose names don't match; rename the files so they do.
+
+## Formats
+
+`MediaFileExtensions.HomeVideo` is the video list plus the camera and phone formats: `.mov`, `.mts`, `.m2ts`, `.3gp`, `.mpg`, `.mpeg`, `.wmv`, `.webm`. Only Home Video libraries use it, through the scanner and `FolderWatcherService.ExtensionsFor`. Movie and TV libraries keep the narrower list, so a Blu-ray folder's `.m2ts` streams are not ingested as films. `IsMedia` includes the wider list so the watcher still sees deletions. Playback needs nothing extra: a container the client doesn't list is remuxed or transcoded as usual.
 
 ## How it is reached
 
@@ -59,6 +78,9 @@ An admin's forced **Analyze** on one item still runs, as it does for any library
 | Frame choice, poster and backdrop shapes, portrait videos, reuse | `tests/Vora.Application.Tests/Metadata/VideoFrameArtworkServiceTests.cs` |
 | Marker gate by library type | `MediaAnalyzerManagerDetectionTests.A_scan_looks_for_markers_only_in_libraries_that_have_them` |
 | Detection toggles saved off | `LibraryManagerTests.A_home_video_library_never_looks_for_intros_or_credits` |
+| Which names, places and lengths are the same video | `tests/Vora.Application.Tests/Scanner/HomeVideoVersionsTests.cs` |
+| Merging, splitting and combining again | `tests/Vora.Application.Tests/Media/HomeVideoVersionManagerTests.cs` |
+| What a merge and a split keep | `tests/Vora.Infrastructure.Tests/Postgres/PostgresHomeVideoVersionTests.cs` |
 | `AddHomeVideoAsync` never matches | `MediaIngestionServiceTests.A_home_video_is_always_a_new_video_dated_as_given` |
 | Watcher formats by library type | `FolderWatcherReconciliationTests.A_home_video_library_takes_camera_formats_a_movie_library_leaves_alone` |
 | Default sort | `src/Vora.Web/src/pages/Client/LibraryPage.test.tsx` |
