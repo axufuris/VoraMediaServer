@@ -6,6 +6,7 @@ import { AI_KEYS } from './aiProviders';
 import { effectiveEmbeddingModel, useAiSettings } from './useAiSettings';
 import Button from '../../Client/Primitives/Button';
 import { TextArea, TextField } from '../../Client/Primitives/Field';
+import ScheduleZoneNote from '../Primitives/ScheduleZoneNote';
 import { CARD_COLUMNS } from '../Primitives/wideLayout';
 
 interface AiSettingsFormProps {
@@ -86,6 +87,7 @@ export default function AiSettingsForm({ serverId, idPrefix, onSaved }: AiSettin
                                 value={values[AI_KEYS.scheduleTime] ?? ''}
                                 onChange={e => set(AI_KEYS.scheduleTime, e.target.value)}
                             />
+                            <ScheduleZoneNote setIn={form.field(AI_KEYS.scheduleTime)?.timeZone} />
                             <p className="mt-1.5 text-xs text-[var(--vora-text-muted)]">When new titles and songs are read by the embedding model and the weekly AI playlists are made.</p>
                         </div>
                     </div>

@@ -22,6 +22,7 @@ public sealed class AutomaticUpdateVM
     public bool Enabled { get; set; }
     public string WindowStart { get; set; } = "03:00";
     public string WindowEnd { get; set; } = "05:00";
+    public string TimeZone { get; set; } = string.Empty;
     public AutomaticUpdateAttemptVM? LastAttempt { get; set; }
 }
 

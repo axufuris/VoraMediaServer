@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Settings;
+using Vora.Application.Settings.Schedules;
 
 namespace Vora.Application.Updates;
 
@@ -63,7 +64,7 @@ public sealed class AutomaticServerUpdater(
 
         var window = new AutomaticUpdateWindow(settings.AutomaticUpdateWindowStart, settings.AutomaticUpdateWindowEnd);
         var utcNow = clock.GetUtcNow().UtcDateTime;
-        var localNow = ScheduleClock.Now(settings.ScheduleTimeZone, utcNow);
+        var localNow = settings.NowFor(ServerSchedules.AutomaticUpdates, utcNow);
         if (window.OpenedAt(localNow) is not { } opened || window.Remaining(localNow) is not { } remaining)
         {
             CloseWindow(window);

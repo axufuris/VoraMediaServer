@@ -1,6 +1,7 @@
 import { SelectField, TextField } from '../../../Client/Primitives/Field';
 import CheckboxRow from '../../Primitives/CheckboxRow';
 import FieldLabel from '../../Primitives/FieldLabel';
+import ScheduleZoneNote from '../../Primitives/ScheduleZoneNote';
 import SettingsCard, { FieldHint } from './SettingsCard';
 import type { ServerSettingsSectionProps } from './useServerSettingsForm';
 
@@ -25,13 +26,14 @@ export default function MarkerSettings({ settings, patch }: ServerSettingsSectio
                     </div>
                     {(settings.runDetections === 2 || settings.runDetections === 3) && (
                         <div>
-                            <FieldLabel info="The time of day the detection pass starts, in the server's time zone. Pick a time when nobody is watching, because it reads through every new file.">Time</FieldLabel>
+                            <FieldLabel info="The time of day the detection pass starts, in your time zone. Pick a time when nobody is watching, because it reads through every new file.">Time</FieldLabel>
                             <TextField
                                 type="time"
                                 value={settings.detectionScheduleTime}
                                 onChange={e => patch({ detectionScheduleTime: e.target.value })}
                                 className="w-auto"
                             />
+                            <ScheduleZoneNote setIn={settings.timeZonesBySchedule?.detection} />
                         </div>
                     )}
                 </div>
@@ -50,6 +52,7 @@ export default function MarkerSettings({ settings, patch }: ServerSettingsSectio
                             onChange={e => patch({ onlineMarkersSyncTime: e.target.value })}
                             className="w-auto"
                         />
+                        <ScheduleZoneNote setIn={settings.timeZonesBySchedule?.onlineMarkers} />
                         <FieldHint>New titles are looked up as soon as they are added. Once a day, Vora also looks up the ones it has not asked about yet, asks again about older ones, and shares markers you corrected by hand if you turned sharing on.</FieldHint>
                     </div>
                     <div>

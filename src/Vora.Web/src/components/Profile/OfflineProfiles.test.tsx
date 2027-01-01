@@ -9,7 +9,7 @@ const show = (hasPin: boolean | null): FakeDownloads => {
     const fake = fakeDownloads(true);
     if (hasPin !== null) {
         fake.put(savedDownload(bookInfo()));
-        fake.texts.set(`${PROFILE}//profile.json`, JSON.stringify({ id: PROFILE, accountId: 'a', name: 'Robin', imageUrl: null, hasPin, accessSchedules: null }));
+        fake.texts.set(`${PROFILE}//profile.json`, JSON.stringify({ id: PROFILE, accountId: 'a', name: 'Robin', imageUrl: null, hasPin, hours: { timeZone: 'UTC', blocks: [] } }));
     }
     render(
         <MemoryRouter initialEntries={['/profiles']}>

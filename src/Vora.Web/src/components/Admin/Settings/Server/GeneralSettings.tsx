@@ -49,8 +49,8 @@ export default function GeneralSettings({ settings, patch, serverId }: ServerSet
                 <FieldHint>The language Vora asks TMDB and TVDB for. A title with no translation keeps its original one. It applies to anything added or refreshed from now on.</FieldHint>
             </SettingsCard>
 
-            <SettingsCard title="Time zone">
-                <FieldLabel htmlFor="schedule-time-zone">Time zone for schedules</FieldLabel>
+            <SettingsCard title="Server time zone">
+                <FieldLabel htmlFor="schedule-time-zone">Time zone</FieldLabel>
                 <SelectField
                     id="schedule-time-zone"
                     value={settings.scheduleTimeZone || ''}
@@ -64,16 +64,16 @@ export default function GeneralSettings({ settings, patch, serverId }: ServerSet
                 </SelectField>
                 {windowsInstall ? (
                 <FieldHint>
-                    The clock every scheduled job follows: the nightly scan, finding intros and credits, thumbnails,
-                    Live TV updates, poster overlays and backups. The server default is this PC's own time zone,
-                    from Windows' date and time settings.
+                    Times you set for scheduled jobs, and the allowed hours of profiles, are in the time zone of whoever sets
+                    them. This one decides when a day starts and ends, and is used for any time that was saved without a time
+                    zone. The server default is this PC's own, from Windows' date and time settings.
                 </FieldHint>
                 ) : (
                 <FieldHint>
-                    The clock every scheduled job follows: the nightly scan, finding intros and credits, thumbnails,
-                    Live TV updates, poster overlays and backups. Pick your own time zone here. A container runs on
-                    {' '}<strong>UTC</strong> unless it was given a time zone, so on the server default "02:00" may not mean
-                    2am where you are. This setting wins over <code>TZ</code> on the container.
+                    Times you set for scheduled jobs, and the allowed hours of profiles, are in the time zone of whoever sets
+                    them. This one decides when a day starts and ends, and is used for any time that was saved without a time
+                    zone. A container runs on <strong>UTC</strong> unless it was given a time zone. This setting wins over{' '}
+                    <code>TZ</code> on the container.
                 </FieldHint>
                 )}
             </SettingsCard>

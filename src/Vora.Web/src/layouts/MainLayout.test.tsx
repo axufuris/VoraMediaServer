@@ -13,11 +13,14 @@ const mocks = vi.hoisted(() => ({
     saveNavPrefs: vi.fn(),
     getPlaybackSettings: vi.fn(),
     playbackCapabilities: vi.fn(),
+    getMyAccessHours: vi.fn(),
+    player: { currentMedia: null as { serverId?: string } | null, isMinimized: false, closePlayer: vi.fn() },
 }));
 
 vi.mock('../api/Users/profileDeviceSettingsService', () => ({
     profileDeviceSettingsService: { getNavPrefs: mocks.getNavPrefs, saveNavPrefs: mocks.saveNavPrefs, getPlaybackSettings: mocks.getPlaybackSettings },
 }));
+vi.mock('../api/Users/profileService', () => ({ profileService: { getMyAccessHours: mocks.getMyAccessHours } }));
 vi.mock('../api/Media/libraryService', () => ({ libraryService: { getLibraries: () => mocks.getLibraries() } }));
 vi.mock('../api/Auth/authService', () => ({ authService: { logout: vi.fn() } }));
 vi.mock('../api/Streaming/streamingService', () => ({ streamingService: { measureConnection: () => Promise.resolve() } }));
@@ -30,7 +33,7 @@ vi.mock('../hooks/useFeatureFlags', () => ({
 }));
 vi.mock('../desktop/useDesktopPlayback', () => ({ useDesktopPlayback: () => ({ bridge: null }) }));
 vi.mock('../desktop/desktopPlayback', () => ({ getDesktopBridge: () => null, playsVideoInMpv: () => false, releaseBuiltInPlayer: () => { } }));
-vi.mock('../contexts/usePlayer', () => ({ usePlayer: () => ({ currentMedia: null, isMinimized: false }) }));
+vi.mock('../contexts/usePlayer', () => ({ usePlayer: () => mocks.player }));
 vi.mock('../dialogs', () => ({
     useDialog: () => ({ alert: () => Promise.resolve(), confirm: () => Promise.resolve(true), prompt: () => Promise.resolve(null) }),
 }));
@@ -80,6 +83,8 @@ beforeEach(() => {
     mocks.saveNavPrefs.mockResolvedValue(undefined);
     mocks.getPlaybackSettings.mockResolvedValue({ bitrate: 8, maxResolution: 1080, maxAudioChannels: 6, skipBackSeconds: 30, skipForwardSeconds: 15, seekStepSeconds: 30, volumeStepPercent: 2, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true });
     mocks.playbackCapabilities.mockResolvedValue({});
+    mocks.getMyAccessHours.mockResolvedValue({ isLimited: true, isOpen: false, message: 'Kid can use Vora again tomorrow at 8:00 AM.', timeZone: 'America/Chicago' });
+    mocks.player.currentMedia = null;
 });
 
 afterEach(() => {
@@ -138,7 +143,50 @@ describe('MainLayout identity on a second server', () => {
 
         renderAt('/server/second');
 
-        expect(await screen.findByText('Outside Allowed Timeframe')).toBeInTheDocument();
+        expect(await screen.findByText('Outside allowed hours')).toBeInTheDocument();
+        expect(screen.getByText(/Kid can use Vora again tomorrow at 8:00 AM\./)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Switch Profile' })).toBeInTheDocument();
+        expect(mocks.getMyAccessHours).toHaveBeenCalledWith('second');
+        expect(mocks.getNavPrefs).not.toHaveBeenCalled();
+    });
+
+    it("goes by the server's answer, not by the clock of this device", async () => {
+        serverVault.addOrUpdateServer({ id: 'second', name: 'Second', url: 'http://second', token: scheduledToken('profile-2'), profileId: 'profile-2', isAdmin: false });
+        mocks.getMyAccessHours.mockResolvedValue({ isLimited: true, isOpen: true, timeZone: 'America/Chicago' });
+
+        renderAt('/server/second');
+
+        expect(await screen.findByRole('button', { name: 'Music' })).toBeInTheDocument();
+    });
+
+    it('stays open when the server cannot say', async () => {
+        serverVault.addOrUpdateServer({ id: 'second', name: 'Second', url: 'http://second', token: scheduledToken('profile-2'), profileId: 'profile-2', isAdmin: false });
+        mocks.getMyAccessHours.mockRejectedValue(new Error('404'));
+
+        renderAt('/server/second');
+
+        expect(await screen.findByRole('button', { name: 'Music' })).toBeInTheDocument();
+    });
+
+    it('closes what plays from the server whose hours are over, and nothing else', async () => {
+        serverVault.addOrUpdateServer({ id: 'second', name: 'Second', url: 'http://second', token: scheduledToken('profile-2'), profileId: 'profile-2', isAdmin: false });
+        mocks.player.currentMedia = { serverId: 'home' };
+        const { unmount } = renderAt('/server/second');
+        await screen.findByText('Outside allowed hours');
+        expect(mocks.player.closePlayer).not.toHaveBeenCalled();
+        unmount();
+
+        mocks.player.currentMedia = { serverId: 'second' };
+        renderAt('/server/second');
+        await screen.findByText('Outside allowed hours');
+        expect(mocks.player.closePlayer).toHaveBeenCalled();
+    });
+
+    it('asks nothing for a profile without hours', async () => {
+        renderAt('/');
+
+        expect(await screen.findByRole('button', { name: 'Music' })).toBeInTheDocument();
+        expect(mocks.getMyAccessHours).not.toHaveBeenCalled();
     });
 
     it('leaves the primary server open when only the second profile has a schedule', async () => {
@@ -147,7 +195,7 @@ describe('MainLayout identity on a second server', () => {
         renderAt('/');
 
         expect(await screen.findByRole('button', { name: 'Music' })).toBeInTheDocument();
-        expect(screen.queryByText('Outside Allowed Timeframe')).toBeNull();
+        expect(screen.queryByText('Outside allowed hours')).toBeNull();
     });
 
     it("reports this device's capabilities to a second server with that server's playback prefs", async () => {

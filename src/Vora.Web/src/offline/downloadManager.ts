@@ -292,7 +292,7 @@ export const startDownload = (target: DownloadTarget, prepared: PreparedDownload
 function afterSaving(): void {
     const { profileId } = state;
     void refreshSpace();
-    if (profileId) void keepForOffline(profileId).catch(failure => console.warn('Failed to keep the app for offline use', failure));
+    if (profileId) void keepForOffline().catch(failure => console.warn('Failed to keep the app for offline use', failure));
 }
 
 function pollAfter(seconds: number): void {
@@ -552,7 +552,7 @@ async function sync(): Promise<void> {
     }
     if (state.profileId !== profileId) return;
     await applyCheck(profileId, answer, deviceKey);
-    if (state.titles.length > 0) await keepForOffline(profileId);
+    if (state.titles.length > 0) await keepForOffline();
     for (const { info } of [...state.titles]) await refreshState(info.id).catch(failure => console.warn('Failed to refresh the place in a download', failure));
     await refreshEpisodes().catch(failure => console.warn('Failed to refresh the places in podcasts', failure));
     await removeFinished();
@@ -562,8 +562,8 @@ async function sync(): Promise<void> {
     await askForQueued();
 }
 
-async function keepForOffline(profileId: string): Promise<void> {
-    await rememberProfiles(profileId, server);
+async function keepForOffline(): Promise<void> {
+    await rememberProfiles(server);
     const answer = await fetch('/offline-files.json', { cache: 'no-store' });
     if (!answer.ok || !answer.headers.get('content-type')?.includes('json')) return;
     await downloadsBridge()?.saveApp(await answer.json() as string[]);

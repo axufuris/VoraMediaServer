@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Vora.Application.Auth;
+using Vora.Application.Users.AccessHours;
 
 namespace Vora.Application.Streaming;
 
@@ -14,11 +15,15 @@ public interface IStreamingTokenSigner
 
 public class StreamingTokenSigner : IStreamingTokenSigner
 {
+    private const char ViewerMark = '@';
+
     private readonly JwtOptions _jwtOptions;
     private readonly ILogger<StreamingTokenSigner> _logger;
+    private readonly ILinkViewer? _viewer;
 
-    public StreamingTokenSigner(IOptions<JwtOptions> jwtOptions, ILogger<StreamingTokenSigner> logger)
+    public StreamingTokenSigner(IOptions<JwtOptions> jwtOptions, ILogger<StreamingTokenSigner> logger, ILinkViewer? viewer = null)
     {
+        _viewer = viewer;
         _jwtOptions = jwtOptions.Value;
         _logger = logger;
     }
@@ -26,7 +31,8 @@ public class StreamingTokenSigner : IStreamingTokenSigner
     public string Sign(string scope, string payload, TimeSpan ttl)
     {
         var exp = DateTimeOffset.UtcNow.Add(ttl).ToUnixTimeSeconds();
-        var data = $"{scope}|{exp}|{payload}";
+        var viewer = _viewer?.ProfileId is { } profileId ? $"{ViewerMark}{profileId:N}" : string.Empty;
+        var data = $"{scope}{viewer}|{exp}|{payload}";
         var key = Encoding.UTF8.GetBytes(GetSecret());
         using var hmac = new HMACSHA256(key);
         var sig = hmac.ComputeHash(Encoding.UTF8.GetBytes(data));
@@ -58,11 +64,21 @@ public class StreamingTokenSigner : IStreamingTokenSigner
             if (secondSep < 0) return false;
 
             var scope = data[..firstSep];
+            var mark = scope.IndexOf(ViewerMark);
+            Guid? viewer = null;
+            if (mark >= 0)
+            {
+                if (!Guid.TryParseExact(scope[(mark + 1)..], "N", out var profileId)) return false;
+                viewer = profileId;
+                scope = scope[..mark];
+            }
             if (!string.Equals(scope, expectedScope, StringComparison.Ordinal)) return false;
 
             var expString = data.Substring(firstSep + 1, secondSep - firstSep - 1);
             if (!long.TryParse(expString, out var exp)) return false;
             if (DateTimeOffset.UtcNow.ToUnixTimeSeconds() > exp) return false;
+
+            if (viewer is { } madeFor && _viewer?.Admits(madeFor) == false) return false;
 
             payload = data[(secondSep + 1)..];
             return true;

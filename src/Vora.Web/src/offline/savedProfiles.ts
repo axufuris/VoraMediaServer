@@ -1,6 +1,8 @@
-import { tokenClaimsForServer, userIdForServer } from '../api/client';
+import { userIdForServer } from '../api/client';
 import { userService } from '../api/Users/userService';
+import { browserTimeZone } from '../utils/serverSettingOptions';
 import { downloadsBridge, readSaved, writeSaved } from './offlineMode';
+import type { SavedHours } from './savedHours';
 
 const PROFILE_TEXT = 'profile.json';
 
@@ -10,7 +12,7 @@ export interface SavedProfile {
     name: string;
     imageUrl: string | null;
     hasPin: boolean;
-    accessSchedules: string | null;
+    hours: SavedHours;
 }
 
 export const readSavedProfile = (profileId: string): Promise<SavedProfile | null> => readSaved<SavedProfile>(profileId, null, PROFILE_TEXT);
@@ -29,12 +31,11 @@ export async function removeOtherAccounts(serverId?: string): Promise<void> {
     }
 }
 
-export async function rememberProfiles(profileId: string, serverId?: string): Promise<void> {
+export async function rememberProfiles(serverId?: string): Promise<void> {
     const bridge = downloadsBridge();
     const accountId = userIdForServer(serverId);
     if (!bridge || !accountId) return;
     const account = await userService.getUserAccount(accountId, serverId);
-    const claim = tokenClaimsForServer(serverId)?.accessSchedules;
     for (const id of await bridge.profiles()) {
         const before = await readSavedProfile(id);
         const profile = account.profiles.find(each => each.id.toLowerCase() === id.toLowerCase());
@@ -49,7 +50,7 @@ export async function rememberProfiles(profileId: string, serverId?: string): Pr
             name: profile.name,
             imageUrl: profile.profileImageUrl ?? null,
             hasPin: profile.hasPin,
-            accessSchedules: id.toLowerCase() === profileId.toLowerCase() ? (typeof claim === 'string' ? claim : null) : before?.accessSchedules ?? null,
+            hours: { timeZone: browserTimeZone() || 'UTC', blocks: profile.isAdmin ? [] : profile.accessSchedules ?? [] },
         });
     }
 }

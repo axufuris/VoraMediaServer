@@ -52,7 +52,8 @@ export function useServerSettingsForm(serverId: string | undefined, showModal: S
             const latest = await systemSettingsAdminService.getServerSettings(serverId);
             const next = { ...latest, ...changes };
             await systemSettingsAdminService.updateServerSettings(next, serverId);
-            setSettings(next);
+            // Another server time zone moves the times nobody has set a zone for, so what is shown has to be read again.
+            setSettings(await systemSettingsAdminService.getServerSettings(serverId).catch(() => next));
             setChanges({});
             if (changes.serverName !== undefined) renameInVault(changes.serverName, serverId);
             showModal('Saved', 'The settings are saved.');

@@ -4,7 +4,9 @@ namespace Vora.Plugins.Interfaces;
 
 public interface IBookMetadataProvider : IVoraPlugin
 {
-    CatalogCredit Credit { get; }
+    /// <summary>The line to show wherever this source's details are, for a source whose terms require one.</summary>
+    CatalogCredit? Credit => null;
+
     Task<bool> IsConfiguredAsync(CancellationToken cancellationToken = default);
     Task<CatalogAnswer<BookMetadata>> FindBookAsync(BookQuery query, CancellationToken cancellationToken = default);
     Task<CatalogAnswer<IReadOnlyList<BookMetadata>>> SearchBooksAsync(BookQuery query, CancellationToken cancellationToken = default);
