@@ -36,7 +36,7 @@ describe('keeping the next episodes of a show', () => {
         fake = fakeDownloads();
         allowAccess(fake);
         mocks.check.mockResolvedValue({ allowed: true, removeAll: false, deviceKey: 'one', validForSeconds: null, items: [] });
-        mocks.prepare.mockImplementation((items: { id: string }[]) => Promise.resolve(items.map(({ id }) => ready(id))));
+        mocks.prepare.mockImplementation((_profileId: string, items: { id: string }[]) => Promise.resolve(items.map(({ id }) => ready(id))));
         mocks.getUpNext.mockImplementation(() => Promise.resolve({ nextItem: episodes.find(({ isPlayed }) => !isPlayed), relatedLists: [] }));
         mocks.getMediaItem.mockImplementation((id: string) => Promise.resolve<Partial<MediaItem>>(
             id === SHOW ? { id, title: 'Lantern Row', type: 'TvShow', episodes } : { ...episodes.find(each => each.id === id), type: 'Episode', tvShowId: SHOW, tvShowTitle: 'Lantern Row', mediaParts: [part] }));
@@ -47,7 +47,7 @@ describe('keeping the next episodes of a show', () => {
         await keepShow({ id: SHOW, title: 'Lantern Row' }, 'P720');
         await keepNextEpisodes();
         expect(here()).toEqual(['e1', 'e2', 'e3']);
-        expect(mocks.prepare.mock.calls[0][0]).toEqual(['e1', 'e2', 'e3'].map(id => ({ kind: 'Media', id, quality: 'P720' })));
+        expect(mocks.prepare.mock.calls[0][1]).toEqual(['e1', 'e2', 'e3'].map(id => ({ kind: 'Media', id, quality: 'P720' })));
 
         episodes[0].isPlayed = true;
         await syncDownloads();

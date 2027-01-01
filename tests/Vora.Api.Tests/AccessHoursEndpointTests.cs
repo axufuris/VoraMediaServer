@@ -59,6 +59,21 @@ public class AccessHoursEndpointTests(VoraApiTestFactory factory) : IClassFixtur
         problem.GetProperty("opensAt").GetDateTime().Should().BeAfter(DateTime.UtcNow);
     }
 
+    [Theory]
+    [InlineData("check", false)]
+    [InlineData("progress", false)]
+    [InlineData("prepare", true)]
+    public async Task Outside_its_hours_a_profile_keeps_its_downloads_and_its_places_but_saves_nothing_new(string route, bool isRefused)
+    {
+        var home = await SeedAsync();
+        using var client = As(home.AccountId, home.KidId);
+
+        using var answer = await client.PostAsJsonAsync($"/api/downloads/{route}", new { items = Array.Empty<object>(), entries = Array.Empty<object>() }, TestContext.Current.CancellationToken);
+
+        (answer.StatusCode == HttpStatusCode.Forbidden).Should().Be(isRefused);
+        (await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Contains("outside_allowed_hours", StringComparison.Ordinal).Should().Be(isRefused);
+    }
+
     [Fact]
     public async Task Hours_set_in_one_time_zone_are_read_in_another()
     {

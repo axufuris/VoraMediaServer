@@ -30,6 +30,7 @@ export const VORA_EVENTS = {
     LogEntryBatch: 'LogEntryBatch',
     CollectionUpdated: 'CollectionUpdated',
     LibraryUpdated: 'LibraryUpdated',
+    LibrariesChanged: 'LibrariesChanged',
     MediaItemUpdated: 'MediaItemUpdated',
     MediaAnalysisUpdated: 'MediaAnalysisUpdated',
     VideoThumbnailsReady: 'VideoThumbnailsReady',

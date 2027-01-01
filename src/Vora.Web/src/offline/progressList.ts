@@ -53,7 +53,7 @@ export async function sendProgressList(profileId: string, serverId?: string): Pr
         const list = await inTurn(() => read(profileId));
         if (list.length === 0) return;
         const sent = [...list].sort((a, b) => a.at - b.at).slice(0, AT_ONCE);
-        const results = await downloadService.sendProgress(sent.map(({ at, startedAt, ...entry }) => ({
+        const results = await downloadService.sendProgress(profileId, sent.map(({ at, startedAt, ...entry }) => ({
             ...entry,
             kind: entry.kind ?? 'Media',
             secondsAgo: secondsSince(at),

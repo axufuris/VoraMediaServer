@@ -106,7 +106,7 @@ describe('the downloads of a profile', () => {
         await syncDownloads();
 
         expect(fake.bridge.removeAll).toHaveBeenCalledTimes(1);
-        expect(mocks.check.mock.calls[0][0]).toBe('one');
+        expect(mocks.check.mock.calls[0][1]).toBe('one');
         expect(fake.read(null, 'device.json', null)).toEqual({ deviceKey: 'two' });
     });
 
@@ -124,7 +124,7 @@ describe('the downloads of a profile', () => {
         expect(fake.records.size).toBe(1);
     });
 
-    it('keeps the allowed hours with the check, and does not take being outside them for a blocked device', async () => {
+    it('keeps the allowed hours with the check, and does not take being outside them, or no profile being signed in, for a blocked device', async () => {
         fake.put(savedDownload(bookInfo()), { 'state.json': state });
         const openTimes = [{ from: '2027-01-04T14:00:00Z', until: '2027-01-05T02:00:00Z' }];
         mocks.check.mockResolvedValueOnce(answer({ openTimes }));
@@ -133,10 +133,12 @@ describe('the downloads of a profile', () => {
         expect(fake.read(null, 'check.json')).toMatchObject({ openTimes });
 
         const config = { headers: new AxiosHeaders() };
-        mocks.check.mockRejectedValueOnce(new AxiosError('closed', undefined, config, undefined, { status: 403, statusText: '', data: { code: 'outside_allowed_hours' }, headers: {}, config }));
-        await syncDownloads();
-        expect(getDownloads().isLocked).toBe(false);
-        expect(fake.records.size).toBe(1);
+        for (const code of ['outside_allowed_hours', 'profile_required']) {
+            mocks.check.mockRejectedValueOnce(new AxiosError('closed', undefined, config, undefined, { status: 403, statusText: '', data: { code }, headers: {}, config }));
+            await syncDownloads();
+            expect(getDownloads().isLocked).toBe(false);
+            expect(fake.records.size).toBe(1);
+        }
     });
 
     it('locks every profile here when the sign-in is refused, and removes nothing', async () => {
@@ -182,7 +184,7 @@ describe('the downloads of a profile', () => {
 
         mocks.getEpisodes.mockResolvedValue([{ id: OTHER, positionSeconds: 800, isPlayed: false }, { id: BOOK, positionSeconds: 5, isPlayed: false }]);
         await syncDownloads();
-        expect(mocks.check.mock.calls[0][1]).toMatchObject([{ kind: 'PodcastEpisode', id: OTHER }]);
+        expect(mocks.check.mock.calls[0][2]).toMatchObject([{ kind: 'PodcastEpisode', id: OTHER }]);
         expect(mocks.getEpisodes).toHaveBeenCalledWith('feed', 500, undefined);
         expect(fake.read(key, 'state.json')).toMatchObject({ positionSeconds: 800 });
     });

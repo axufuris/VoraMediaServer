@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Vora.Application.Iptv;
 using Vora.Domain.Entities.Users;
+using Vora.Domain.Enums;
 
 namespace Vora.Application.Auth;
 
@@ -40,7 +41,9 @@ public static class ProfileAccessClaims
             new("canUseReleaseCalendar", (account.IsAdmin || account.CanUseReleaseCalendar).ToString()),
             new("canSearchSubtitles", (account.IsAdmin || account.CanSearchSubtitles).ToString()),
             new("canUseReadAlong", (account.IsAdmin || account.CanUseReadAlong).ToString()),
-            new("canDownloadBookFiles", (account.IsAdmin || account.CanDownloadBookFiles).ToString())
+            new("canDownloadBookFiles", (account.IsAdmin || account.CanDownloadBookFiles).ToString()),
+            new("canSaveOffline", (account.IsAdmin || account.CanSaveOffline).ToString()),
+            new("bestOfflineQuality", (account.IsAdmin ? OfflineQuality.Original : account.BestOfflineQuality).ToString())
         };
 
         if (!hasAllAccess)

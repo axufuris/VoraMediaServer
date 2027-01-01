@@ -1,4 +1,4 @@
-import { apiClient } from '../client';
+import { apiClient, tokenClaimsForServer } from '../client';
 
 export type DownloadKind = 'Media' | 'PodcastEpisode' | 'Recording';
 export type DownloadQuality = 'Original' | 'P1080' | 'P720';
@@ -100,13 +100,25 @@ export interface ProgressResult {
 
 const AUDIO_FORMATS = ['mp3', 'm4a', 'm4b', 'flac', 'ogg', 'opus'];
 
+// The server answers an account's own sign-in as one that may save nothing, and every download here would go.
+function requireProfile(profileId: string, serverId?: string): void {
+    const signedIn = tokenClaimsForServer(serverId)?.sub;
+    if (typeof signedIn !== 'string' || signedIn.toLowerCase() !== profileId.toLowerCase()) throw new Error('This profile is not signed in.');
+}
+
 export const downloadService = {
-    check: async (deviceKey: string | null, items: { kind: DownloadKind; id: string; version: string | null }[], serverId?: string): Promise<DownloadCheck> =>
-        (await apiClient.post<DownloadCheck>('/downloads/check', { deviceKey, items }, { serverId })).data,
+    check: async (profileId: string, deviceKey: string | null, items: { kind: DownloadKind; id: string; version: string | null }[], serverId?: string): Promise<DownloadCheck> => {
+        requireProfile(profileId, serverId);
+        return (await apiClient.post<DownloadCheck>('/downloads/check', { deviceKey, items }, { serverId })).data;
+    },
 
-    prepare: async (items: DownloadItem[], serverId?: string, onlyChoices = false): Promise<PreparedDownload[]> =>
-        (await apiClient.post<{ items: PreparedDownload[] }>('/downloads/prepare', { items, audioFormats: AUDIO_FORMATS, onlyChoices }, { serverId })).data.items,
+    prepare: async (profileId: string, items: DownloadItem[], serverId?: string, onlyChoices = false): Promise<PreparedDownload[]> => {
+        requireProfile(profileId, serverId);
+        return (await apiClient.post<{ items: PreparedDownload[] }>('/downloads/prepare', { items, audioFormats: AUDIO_FORMATS, onlyChoices }, { serverId })).data.items;
+    },
 
-    sendProgress: async (entries: DownloadProgress[], serverId?: string): Promise<ProgressResult[]> =>
-        (await apiClient.post<{ results: ProgressResult[] }>('/downloads/progress', { entries }, { serverId })).data.results,
+    sendProgress: async (profileId: string, entries: DownloadProgress[], serverId?: string): Promise<ProgressResult[]> => {
+        requireProfile(profileId, serverId);
+        return (await apiClient.post<{ results: ProgressResult[] }>('/downloads/progress', { entries }, { serverId })).data.results;
+    },
 };

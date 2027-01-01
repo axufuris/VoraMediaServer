@@ -33,7 +33,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libchromaprint-tools \
         ca-certificates \
         espeak-ng \
-        tzdata && \
+        tzdata \
+        tzdata-legacy && \
     rm -rf /var/lib/apt/lists/*
 
 # Step 2: comskip (optional). Lives in `contrib` on bookworm and isn't

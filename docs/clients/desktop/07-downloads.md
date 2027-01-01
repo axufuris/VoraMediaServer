@@ -87,7 +87,12 @@ wrong clock here changes nothing. Then it asks the check:
 | remove everything | Everything on this device is removed, then the new device key is kept |
 | 401, or 403 for a blocked device | Every profile's downloads are locked until its next check succeeds |
 | nothing, or a server error | Nothing changes |
+| 403 with the code `profile_required` or `outside_allowed_hours` | Nothing changes |
 | a newer file | The row says so and offers it. The old one keeps working |
+
+Check, prepare and progress only ever go out with the sign-in of the profile whose downloads
+they are about (`requireProfile` in `downloadService.ts`). To an account's own sign-in a server
+before PR 761 answers that nothing may be kept.
 
 Downloads are also locked once the days the server allows without a check have passed, or when
 the clock is earlier than the last check.

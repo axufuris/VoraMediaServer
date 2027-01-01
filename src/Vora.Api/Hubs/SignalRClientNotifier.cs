@@ -1,3 +1,4 @@
+using Vora.Application.Downloads;
 using Microsoft.AspNetCore.SignalR;
 using Vora.Application.Analysis;
 using Vora.Application.Iptv.ViewModels;
@@ -17,6 +18,9 @@ public class SignalRClientNotifier(IHubContext<VoraHub> hubContext) : IClientNot
 
     public Task NotifyLibraryUpdatedAsync(Guid libraryId) =>
         hubContext.Clients.All.SendAsync("LibraryUpdated", libraryId);
+
+    public Task NotifyLibrariesChangedAsync() =>
+        hubContext.Clients.All.SendAsync("LibrariesChanged");
 
     public Task NotifyMediaItemUpdatedAsync(Guid mediaItemId) =>
         hubContext.Clients.All.SendAsync("MediaItemUpdated", mediaItemId);
@@ -77,6 +81,9 @@ public class SignalRClientNotifier(IHubContext<VoraHub> hubContext) : IClientNot
 
     public Task NotifyMusicResumeUpdatedAsync(Guid profileId) =>
         hubContext.Clients.Group(VoraHub.ProfileGroupName(profileId)).SendAsync("MusicResumeUpdated", profileId.ToString());
+
+    public Task NotifyDownloadReadyAsync(Guid profileId, OfflineKind kind, Guid id) =>
+        hubContext.Clients.Group(VoraHub.ProfileGroupName(profileId)).SendAsync("DownloadReady", new { kind = kind.ToString(), id = id.ToString() });
 
     public Task NotifyFavoritesChangedAsync(Guid profileId) =>
         hubContext.Clients.Group(VoraHub.ProfileGroupName(profileId)).SendAsync("FavoritesChanged", profileId.ToString());

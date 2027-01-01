@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { libraryService, type LibrarySummary } from '../../api/Media/libraryService';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
@@ -8,6 +8,7 @@ import EmptyState from '../../components/Admin/Primitives/EmptyState';
 import Button from '../../components/Client/Primitives/Button';
 import { MORE_CARDS } from '../../components/Admin/Primitives/wideLayout';
 import { LIBRARY_TYPE_LABELS } from '../../utils/libraryTypes';
+import { useSignalREvent } from '../../hooks/useSignalREvent';
 
 export default function LibraryDashboard() {
     const { serverId } = useParams<{ serverId?: string }>();
@@ -15,12 +16,15 @@ export default function LibraryDashboard() {
     const [libraries, setLibraries] = useState<LibrarySummary[]>([]);
     const [loading, setLoading] = useState(true);
 
-    useEffect(() => {
+    const loadLibraries = useCallback(() => {
         libraryService.getLibraries(serverId)
             .then(setLibraries)
             .catch(console.error)
             .finally(() => setLoading(false));
     }, [serverId]);
+
+    useEffect(loadLibraries, [loadLibraries]);
+    useSignalREvent('LibrariesChanged', loadLibraries);
 
     return (
         <div data-vora-page="">

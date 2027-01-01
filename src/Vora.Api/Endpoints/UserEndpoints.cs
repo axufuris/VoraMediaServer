@@ -39,6 +39,8 @@ public class UpdateUserAccessDto
     public bool CanSearchSubtitles { get; set; } = true;
     public bool CanUseReadAlong { get; set; } = true;
     public bool CanDownloadBookFiles { get; set; }
+    public bool CanSaveOffline { get; set; }
+    public OfflineQuality BestOfflineQuality { get; set; }
 }
 
 public class SetAccountPasswordDto
@@ -294,7 +296,9 @@ public static class UserEndpoints
             request.CanUseReleaseCalendar,
             request.CanSearchSubtitles,
             request.CanUseReadAlong,
-            request.CanDownloadBookFiles);
+            request.CanDownloadBookFiles,
+            request.CanSaveOffline,
+            request.BestOfflineQuality);
         return Results.NoContent();
     }
 }

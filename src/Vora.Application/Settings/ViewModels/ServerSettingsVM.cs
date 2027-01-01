@@ -45,6 +45,7 @@ public class ServerSettingsVM
     public string SubtitleSearchProviderId { get; set; } = string.Empty;
     public bool EnableTrashAutoPurge { get; set; } = true;
     public int MissingMediaRetentionDays { get; set; } = 30;
+    public int OfflineDays { get; set; } = ServerSetting.DefaultOfflineDays;
     public bool ResolveMovieTvdbIds { get; set; } = true;
     public string MetadataLanguage { get; set; } = "eng";
     public bool AutoEnableSubtitlesForForeignAudio { get; set; }
@@ -138,6 +139,7 @@ public class ServerSettingsVM
             SubtitleSearchProviderId = s.SubtitleSearchProviderId,
             EnableTrashAutoPurge = s.EnableTrashAutoPurge,
             MissingMediaRetentionDays = s.MissingMediaRetentionDays,
+            OfflineDays = s.OfflineDays,
             ResolveMovieTvdbIds = s.ResolveMovieTvdbIds,
             MetadataLanguage = s.MetadataLanguage,
             AutoEnableSubtitlesForForeignAudio = s.AutoEnableSubtitlesForForeignAudio,

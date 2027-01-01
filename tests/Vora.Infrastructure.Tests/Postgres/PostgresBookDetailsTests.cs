@@ -43,9 +43,9 @@ public sealed class PostgresBookDetailsTests(PostgresDatabase database) : IClass
         await Details(db).SaveFoundAsync(bookId, provider, new FoundBook(match, cover, BookLanguages.CodeFor(match.Language), chapters, provider), isChosen, Token);
     }
 
-    private BookMetadata Match(string id = "B000000001") => new()
+    private BookMetadata Match(string? id = null) => new()
     {
-        ProviderId = id,
+        ProviderId = id ?? "B" + _tag,
         Title = "First Light: The Long Night",
         Subtitle = "The Long Night",
         Authors = [new BookPerson(Author)],
@@ -69,6 +69,55 @@ public sealed class PostgresBookDetailsTests(PostgresDatabase database) : IClass
     {
         await using var db = database.NewContext();
         return await db.CatalogLinks.Where(l => l.MediaItemId == id && l.ProviderId == provider).Select(l => l.Supplied).FirstAsync(Token);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Two_books_matched_to_the_same_entry_become_editions_of_one_work_and_share_the_series()
+    {
+        var listened = await AddBookAsync(b => b.Work = new BookWork { Title = "First Light", MatchKey = "one|" + _tag });
+        var read = await AddBookAsync(b =>
+        {
+            b.Title = "First Light and Other Lamps";
+            b.Format = BookFormat.EBook;
+            b.Work = new BookWork { Title = b.Title, MatchKey = "two|" + _tag };
+        });
+        var byHand = await AddBookAsync(b =>
+        {
+            b.Work = new BookWork { Title = "First Light", MatchKey = "three|" + _tag };
+            b.WorkLinkSource = BookWorkLinkSource.Manual;
+        });
+
+        await SaveAsync(listened, "library", Match(_tag));
+        await SaveAsync(read, "library", Match(_tag) with { Series = [] });
+        await SaveAsync(byHand, "library", Match(_tag));
+
+        var (first, second, third) = (await ReadAsync(listened), await ReadAsync(read), await ReadAsync(byHand));
+        second.WorkId.Should().Be(first.WorkId);
+        second.WorkLinkSource.Should().Be(BookWorkLinkSource.Provider);
+        second.SeriesId.Should().Be(first.SeriesId);
+        second.SeriesPosition.Should().Be(2.5m);
+        Assert.NotEqual(first.WorkId, third.WorkId);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_corrected_match_takes_the_book_out_of_the_work_the_wrong_one_put_it_in()
+    {
+        var (light, lamp) = ("First Light " + _tag, "Second Lamp " + _tag);
+        Action<Book> Named(string title, BookFormat format) => b =>
+        {
+            (b.Title, b.Authors, b.Format) = (title, Author, format);
+            b.Work = new BookWork { Title = title, MatchKey = $"{title}|{format}" };
+        };
+        var wrong = await AddBookAsync(Named(light, BookFormat.Audiobook));
+        var right = await AddBookAsync(Named(lamp, BookFormat.Audiobook));
+        var read = await AddBookAsync(Named(lamp, BookFormat.EBook));
+        await SaveAsync(wrong, "library", Match("one" + _tag));
+        await SaveAsync(read, "library", Match("one" + _tag));
+        Assert.Equal((await ReadAsync(wrong)).WorkId, (await ReadAsync(read)).WorkId);
+
+        await SaveAsync(read, "library", Match("two" + _tag));
+
+        Assert.Equal((await ReadAsync(right)).WorkId, (await ReadAsync(read)).WorkId);
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
@@ -162,7 +211,7 @@ public sealed class PostgresBookDetailsTests(PostgresDatabase database) : IClass
         await SaveAsync(id, "one", Match() with { Subtitle = "Wrong", Title = "Wrong" });
         Assert.Null((await ReadAsync(id)).Publisher);
 
-        await SaveAsync(id, "two", new BookMetadata { ProviderId = "OL2W", Title = "Second Light", Authors = [new BookPerson("Bea Example " + _tag)], Publisher = "Right House" }, isChosen: true);
+        await SaveAsync(id, "two", new BookMetadata { ProviderId = "OL2W" + _tag, Title = "Second Light", Authors = [new BookPerson("Bea Example " + _tag)], Publisher = "Right House" }, isChosen: true);
 
         var book = await ReadAsync(id);
         Assert.Equal(("Second Light", "Right House", "Bea Example " + _tag), (book.Title, book.Publisher, book.Authors));

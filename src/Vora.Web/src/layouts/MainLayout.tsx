@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState, useCallback } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { libraryService } from '../api/Media/libraryService';
 import { authService } from '../api/Auth/authService';
@@ -178,6 +178,8 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
 
     const [navItems, setNavItems] = useState<NavItem[]>([]);
     const [navLoaded, setNavLoaded] = useState(false);
+    const navRead = useRef(0);
+    const librariesByServer = useRef(new Map<string, NavItem[]>());
     const [isEditingNav, setIsEditingNav] = useState(false);
 
     const [isServerManagerOpen, setIsServerManagerOpen] = useState(false);
@@ -204,6 +206,7 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
     const sidebarItems = useMemo(() => ({ items: navItems, loaded: navLoaded || !activeProfileId || offline }), [navItems, navLoaded, activeProfileId, offline]);
 
     const loadNav = useCallback(async () => {
+        const read = ++navRead.current;
         // Defensive dedupe: legacy vault entries may include multiple rows pointing at
         // the same URL (one per login session before the dedupe fix). Without this,
         // every duplicate server contributes its libraries again.
@@ -222,7 +225,7 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
             const serverPromises = connectedServers.map(async (server) => {
                 try {
                     const libs = await libraryService.getLibraries(server.id);
-                    return libs
+                    const items: NavItem[] = libs
                         .filter(lib => lib.type !== 'Music')
                         .map(lib => ({
                             id: lib.id,
@@ -235,9 +238,11 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
                             isPinned: true,
                             order: 999
                         }));
+                    librariesByServer.current.set(server.id, items);
+                    return items;
                 } catch (error) {
                     console.error(`Failed to fetch libraries for server: ${server.name}`, error);
-                    return [];
+                    return librariesByServer.current.get(server.id) ?? [];
                 }
             });
 
@@ -255,6 +260,7 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
             };
 
             const [results, fetchedPrefsJson] = await Promise.all([Promise.all(serverPromises), fetchPrefs()]);
+            if (read !== navRead.current) return;
             const allLibraries = results.flat();
             let savedPrefsJson = fetchedPrefsJson;
 
@@ -293,13 +299,17 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
         } catch (error) {
             console.error("Critical error loading cross-server navigation", error);
         } finally {
-            setNavLoaded(true);
+            if (read === navRead.current) setNavLoaded(true);
         }
     }, [activeProfileId, serverId]);
 
     useEffect(() => {
         if (activeProfileId && !offline) void loadNav();
     }, [activeProfileId, loadNav, offline]);
+
+    useSignalREvent('LibrariesChanged', useCallback(() => {
+        if (activeProfileId && !offline) void loadNav();
+    }, [activeProfileId, loadNav, offline]));
 
     usePlaybackPrefsSync(offline ? '' : activeProfileId, serverId);
 

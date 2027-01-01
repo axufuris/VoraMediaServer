@@ -20,6 +20,17 @@ public class WeeklyHoursTests
         Hours((DayOfWeek.Monday, "08:00", "20:00")).IsOpen(On(DayOfWeek.Monday, time)).Should().Be(open);
 
     [Fact]
+    public void The_open_times_of_the_coming_days_start_with_the_one_that_runs_now_and_stop_at_the_last_day()
+    {
+        var hours = Hours((DayOfWeek.Monday, "08:00", "20:00"), (DayOfWeek.Wednesday, "10:00", "12:00"));
+        var now = On(DayOfWeek.Monday, "11:00");
+
+        hours.OpenTimes(now, 21).Should().HaveCount(7)
+            .And.StartWith([new OpenTime(On(DayOfWeek.Monday, "08:00"), On(DayOfWeek.Monday, "20:00")), new OpenTime(On(DayOfWeek.Wednesday, "10:00"), On(DayOfWeek.Wednesday, "12:00"))])
+            .And.EndWith(new OpenTime(On(DayOfWeek.Monday, "08:00").AddDays(21), now.AddDays(21)));
+    }
+
+    [Fact]
     public void A_day_without_a_window_is_closed() =>
         Hours((DayOfWeek.Monday, "08:00", "20:00")).IsOpen(On(DayOfWeek.Tuesday, "12:00")).Should().BeFalse();
 

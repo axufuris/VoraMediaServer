@@ -14,7 +14,7 @@ describe('what was read offline', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         fake = fakeDownloads(true);
-        sendProgress.mockImplementation(entries => Promise.resolve(entries.map(({ key }) => ({ key, state: 'Saved' }))));
+        sendProgress.mockImplementation((_profileId, entries) => Promise.resolve(entries.map(({ key }) => ({ key, state: 'Saved' }))));
     });
 
     it('keeps only the latest place of a title, and everything else in order', async () => {
@@ -36,7 +36,7 @@ describe('what was read offline', () => {
         await sendProgressList(PROFILE);
 
         expect(sendProgress).toHaveBeenCalledTimes(1);
-        const [[sent]] = sendProgress.mock.calls;
+        const [[, sent]] = sendProgress.mock.calls;
         expect(sent.map(({ id, secondsAgo }) => [id, secondsAgo])).toEqual([[OTHER, 3600], [BOOK, 60]]);
         expect(list(fake)).toEqual([]);
     });

@@ -50,6 +50,8 @@ public sealed class Ebook
 
     public IReadOnlyList<string> NarrationAudio { get; }
 
+    public IEnumerable<string> Files => _resources.Keys.Order(StringComparer.Ordinal);
+
     public static Ebook Open(string epubPath)
     {
         using var epub = EpubFile.Open(epubPath);

@@ -1,6 +1,6 @@
 import { annotationService } from '../api/Books/annotationService';
 import { bookService } from '../api/Books/bookService';
-import { getResponseStatus, isOutsideHours } from '../api/client';
+import { getResponseStatus, isMissingProfile, isOutsideHours } from '../api/client';
 import { comicService } from '../api/Comics/comicService';
 import { profileService } from '../api/Users/profileService';
 import { podcastService } from '../api/Podcasts/podcastService';
@@ -334,7 +334,7 @@ export async function prepareDownloads<T extends Pick<DownloadTarget, 'id' | 'ty
     const answers: { target: T; prepared: PreparedDownload }[] = [];
     for (let at = 0; at < targets.length; at += PREPARE_AT_ONCE) {
         const asked = targets.slice(at, at + PREPARE_AT_ONCE);
-        const prepared = await downloadService.prepare(asked.map(({ id, type, quality }) => ({ kind: kindOf(type), id, quality: quality ?? 'Original' })), server, onlyChoices);
+        const prepared = await downloadService.prepare(state.profileId ?? '', asked.map(({ id, type, quality }) => ({ kind: kindOf(type), id, quality: quality ?? 'Original' })), server, onlyChoices);
         const byId = new Map(prepared.map(answer => [answer.id.toLowerCase(), answer]));
         for (const target of asked) {
             const answer = byId.get(target.id.toLowerCase());
@@ -572,11 +572,11 @@ export function syncDownloads(): Promise<void> {
     return syncing;
 }
 
-async function checkWithServer(deviceKey: string | null): Promise<DownloadCheck> {
+async function checkWithServer(profileId: string, deviceKey: string | null): Promise<DownloadCheck> {
     const items = state.titles.map(({ info }) => ({ kind: kindOf(info.type), id: info.id, version: info.version }));
-    let answer = await downloadService.check(deviceKey, items.slice(0, CHECK_AT_ONCE), server);
+    let answer = await downloadService.check(profileId, deviceKey, items.slice(0, CHECK_AT_ONCE), server);
     for (let at = CHECK_AT_ONCE; at < items.length && answer.allowed && !answer.removeAll; at += CHECK_AT_ONCE) {
-        const next = await downloadService.check(answer.deviceKey ?? deviceKey, items.slice(at, at + CHECK_AT_ONCE), server);
+        const next = await downloadService.check(profileId, answer.deviceKey ?? deviceKey, items.slice(at, at + CHECK_AT_ONCE), server);
         answer = { ...next, items: [...answer.items, ...next.items] };
     }
     return answer;
@@ -624,9 +624,9 @@ async function sync(): Promise<void> {
     const deviceKey = (await readSaved<{ deviceKey: string }>(null, null, DEVICE_TEXT))?.deviceKey ?? null;
     let answer: DownloadCheck;
     try {
-        answer = await checkWithServer(deviceKey);
+        answer = await checkWithServer(profileId, deviceKey);
     } catch (failure) {
-        if (isOutsideHours(failure)) return;
+        if (isOutsideHours(failure) || isMissingProfile(failure)) return;
         if (getResponseStatus(failure) === 403) applyAccess(await blockAccess(profileId));
         else if (getResponseStatus(failure) === 404) update({ isAllowed: false });
         else throw failure;

@@ -25,6 +25,7 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
 {
     private readonly string _root = Directory.CreateTempSubdirectory("vora-audiobooks-").FullName;
     private readonly Guid _libraryId = Guid.NewGuid();
+    private DateTime _readAgainBefore = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     private readonly Guid _profileId = Guid.NewGuid();
     private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
     private readonly Files _files = new();
@@ -74,12 +75,14 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
 
     private async Task<BookScanResult> ScanAsync(string? only = null)
     {
+        var rules = Substitute.For<IReadingRulesHistory>();
+        rules.InUseSinceAsync(ReadingRules.Books).Returns(_readAgainBefore);
         await using var db = database.NewContext();
         var media = new MediaRepository(NullLogger<MediaRepository>.Instance, db);
         var reader = new AudiobookReader(_files, _files, new BookCoverStore(Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "artwork") }), NullLogger<BookCoverStore>.Instance), NullLogger<AudiobookReader>.Instance);
         var manager = new AudiobookScanManager(
             new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), new SystemSettingsRepository(db), new BookScanRepository(db, media, new ReferenceWriteGate()),
-            media, NoSeriesCanvases.Instance, reader, _notifier, _arrivals, new FileGenreFiller(new FileGenreRepository(db), NullLogger<FileGenreFiller>.Instance), NullLogger<AudiobookScanManager>.Instance);
+            media, NoSeriesCanvases.Instance, reader, _notifier, _arrivals, new FileGenreFiller(new FileGenreRepository(db), NullLogger<FileGenreFiller>.Instance), rules, NullLogger<AudiobookScanManager>.Instance);
         return only == null
             ? await manager.ScanLibraryAsync(_libraryId, false, Substitute.For<ITaskProgressReporter>(), TestContext.Current.CancellationToken)
             : await manager.ScanFolderOfAsync(_libraryId, only, TestContext.Current.CancellationToken);
@@ -98,6 +101,39 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
         await using var db = database.NewContext();
         var books = new BookRepository(db, new Vora.Application.Books.Details.CatalogCredits([], []));
         return await act(books, new ReadingManager(books, new ReadingStateRepository(db), Substitute.For<Vora.Application.Watchlist.IReadingWatchlist>(), _notifier));
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Files_read_before_the_rules_changed_are_read_once_more_by_an_ordinary_scan()
+    {
+        await SeedAsync();
+        Add($"{Author}/The Long Road/book.m4b");
+        await ScanAsync();
+        (await ScanAsync()).Updated.Should().Be(0);
+
+        _readAgainBefore = DateTime.UtcNow;
+        await using var db = database.NewContext();
+        var books = new BookScanRepository(db, new MediaRepository(NullLogger<MediaRepository>.Instance, db), new ReferenceWriteGate());
+        (await books.GetLibrariesReadBeforeAsync(_readAgainBefore, TestContext.Current.CancellationToken)).Should().Contain(_libraryId);
+        (await ScanAsync()).Updated.Should().Be(1);
+        (await ScanAsync()).Updated.Should().Be(0);
+        (await books.GetLibrariesReadBeforeAsync(_readAgainBefore, TestContext.Current.CancellationToken)).Should().NotContain(_libraryId);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_description_the_file_no_longer_gives_is_taken_away()
+    {
+        await SeedAsync();
+        var file = Add($"{Author}/The Long Road/book.m4b");
+        _files.Tags[file] = AudiobookTags.None with { Description = "Track 1" };
+        await ScanAsync();
+        (await BooksAsync()).Single().Overview.Should().Be("Track 1");
+
+        _files.Tags[file] = AudiobookTags.None;
+        Add($"{Author}/The Long Road/book.m4b", 3700);
+        await ScanAsync();
+
+        (await BooksAsync()).Single().Overview.Should().BeNull();
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]

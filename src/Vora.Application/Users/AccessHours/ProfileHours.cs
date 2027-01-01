@@ -15,6 +15,7 @@ public interface IProfileHours
     Task RefreshAsync(bool now = false);
     HoursStatus? StatusOf(Guid profileId);
     bool ClosedLongerThan(Guid profileId, TimeSpan grace);
+    IReadOnlyList<OpenTime>? OpenTimes(Guid profileId, int days);
     IReadOnlyList<HoursStatus> Closed();
 }
 
@@ -66,6 +67,11 @@ public sealed class ProfileHours(IServiceScopeFactory scopes, TimeProvider time,
         var now = time.GetUtcNow().UtcDateTime;
         return !limited.Hours.IsOpen(now) && !limited.Hours.IsOpen(now - grace);
     }
+
+    public IReadOnlyList<OpenTime>? OpenTimes(Guid profileId, int days) =>
+        _snapshot is { } snapshot && snapshot.Profiles.TryGetValue(profileId, out var limited)
+            ? limited.Hours.OpenTimes(time.GetUtcNow().UtcDateTime, days)
+            : null;
 
     public IReadOnlyList<HoursStatus> Closed() =>
         _snapshot is { } snapshot

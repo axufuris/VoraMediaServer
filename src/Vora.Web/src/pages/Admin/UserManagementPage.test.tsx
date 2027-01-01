@@ -88,6 +88,8 @@ const user = (id: string, displayName: string, overrides: Partial<UserVM> = {}):
     canSearchSubtitles: true,
     canUseReadAlong: true,
     canDownloadBookFiles: false,
+    canSaveOffline: false,
+    bestOfflineQuality: 'Original',
     hasPassword: true,
     signInProviders: [],
     isDisabled: false,
@@ -119,6 +121,8 @@ const template = (id: string, name: string, overrides: Partial<AccessTemplateVM>
     canSearchSubtitles: true,
     canUseReadAlong: true,
     canDownloadBookFiles: false,
+    canSaveOffline: false,
+    bestOfflineQuality: 'Original',
     ...overrides,
 });
 

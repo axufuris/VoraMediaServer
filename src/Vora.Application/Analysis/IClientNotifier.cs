@@ -1,3 +1,4 @@
+using Vora.Application.Downloads;
 using Vora.Application.Iptv.ViewModels;
 using Vora.Application.LibraryMigration.ViewModels;
 using Vora.Application.Logging.ViewModels;
@@ -10,6 +11,7 @@ public interface IClientNotifier
     Task NotifyLogEntriesAsync(IReadOnlyList<LogEntryVM> entries);
     Task NotifyCollectionUpdatedAsync(Guid collectionId);
     Task NotifyLibraryUpdatedAsync(Guid libraryId);
+    Task NotifyLibrariesChangedAsync();
     Task NotifyMediaItemUpdatedAsync(Guid mediaItemId);
     Task NotifyUserMediaStateUpdatedAsync(Guid profileId);
     Task NotifyStreamCommandAsync(Guid accountId, Guid? profileId, StreamCommandMessage command);
@@ -30,6 +32,7 @@ public interface IClientNotifier
     Task NotifyMusicResumeUpdatedAsync(Guid profileId);
     Task NotifyReadingStateChangedAsync(Guid profileId, Guid bookId);
     Task NotifyFavoritesChangedAsync(Guid profileId);
+    Task NotifyDownloadReadyAsync(Guid profileId, OfflineKind kind, Guid id);
     Task NotifyRadioPrefsUpdatedAsync(Guid profileId);
     Task NotifyChannelFavoritesUpdatedAsync(Guid profileId);
     Task NotifyProgramRemindersUpdatedAsync(Guid profileId);

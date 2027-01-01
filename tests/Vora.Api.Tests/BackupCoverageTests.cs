@@ -127,6 +127,7 @@ public class BackupCoverageTests : IClassFixture<VoraApiTestFactory>
         ["AuthRefreshTokens"] = Secret,
         ["ApiKeys"] = Secret,
         ["ReaderAppKeys"] = Secret,
+        ["OfflineEntries"] = "The keys of progress already received from devices, kept so that none counts twice; the progress itself is backed up with the profile.",
         ["RegistrationTickets"] = Secret,
         ["InvitationTickets"] = Secret,
         ["PasswordResetTickets"] = Secret,
