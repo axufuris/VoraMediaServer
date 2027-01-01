@@ -151,6 +151,7 @@ public static class WebApplicationExtensions
         app.MapMediaEndpoints();
         app.MapMusicEndpoints();
         app.MapBookEndpoints();
+        app.MapEbookEndpoints();
         app.MapAiPlaylistEndpoints();
         app.MapOverlayTemplateEndpoints();
         app.MapPlaylistEndpoints();

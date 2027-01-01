@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Artwork;
+using Vora.Application.Books.Reading;
 using Vora.Application.Posters;
 
 namespace Vora.Application.Maintenance;
@@ -122,10 +123,15 @@ public sealed partial class UnusedFileManager : IUnusedFileManager
         Add(groups, UnusedFileKind.RemovedPlugins, pluginRoot, () =>
             Files(pluginRoot, "*.deleted", SearchOption.AllDirectories, recentCutoff));
 
+        var ebookPaths = await _references.GetEbookFilePathsAsync(cancellationToken);
+        Add(groups, UnusedFileKind.ConvertedBooks, folders.ConvertedBooks, () =>
+            UnusedConvertedBooks(folders.ConvertedBooks, ebookPaths, recentCutoff));
+
         Add(groups, UnusedFileKind.UnfinishedFiles, string.Empty, () =>
             Files(folders.ImageCache, "*.tmp", SearchOption.AllDirectories, unfinishedCutoff)
                 .Concat(Files(folders.Backups, "*.tmp", SearchOption.TopDirectoryOnly, unfinishedCutoff))
                 .Concat(Files(folders.AudioFingerprints, "fp_*.wav", SearchOption.TopDirectoryOnly, unfinishedCutoff))
+                .Concat(Files(folders.ConvertedBooks, "*.tmp", SearchOption.TopDirectoryOnly, unfinishedCutoff))
                 .Concat(Files(subtitleCacheRoot, "*.tmp", SearchOption.TopDirectoryOnly, unfinishedCutoff)));
 
         var recordingPaths = await _references.GetRecordingFilePathsAsync(cancellationToken);
@@ -269,6 +275,21 @@ public sealed partial class UnusedFileManager : IUnusedFileManager
         }
     }
 
+    private static IEnumerable<UnusedEntry> UnusedConvertedBooks(string root, IEnumerable<string> ebookPaths, DateTime recentCutoff)
+    {
+        if (!Directory.Exists(root)) yield break;
+
+        var known = ebookPaths.Select(ConvertedBookFiles.NameFor).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var path in Directory.EnumerateFiles(root, "*.epub", SearchOption.TopDirectoryOnly))
+        {
+            if (ConvertedBookFiles.BookIn(Path.GetFileName(path)) is not { } book || known.Contains(book)) continue;
+
+            var info = new FileInfo(path);
+            if (info.LastWriteTimeUtc > recentCutoff) continue;
+            yield return new UnusedEntry(path, IsFolder: false, 1, info.Length);
+        }
+    }
+
     private static IEnumerable<UnusedEntry> UnknownRecordings(string root, IEnumerable<string> recordingPaths, DateTime recentCutoff)
     {
         if (!Directory.Exists(root)) yield break;
@@ -364,7 +385,7 @@ public sealed partial class UnusedFileManager : IUnusedFileManager
     [GeneratedRegex(@"_\d{8}_\d{6}( \(\d+\))?\.(ts|mp4)$", RegexOptions.IgnoreCase)]
     private static partial Regex RecordingName();
 
-    [GeneratedRegex(@"^(media_|coll_|playlist_|music_|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_overlay_)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(media_|book_cover_|coll_|playlist_|music_|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_overlay_)", RegexOptions.IgnoreCase)]
     private static partial Regex ArtworkFileName();
 
     [GeneratedRegex(@"^profile_", RegexOptions.IgnoreCase)]

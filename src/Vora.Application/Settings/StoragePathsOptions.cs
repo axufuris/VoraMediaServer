@@ -22,4 +22,5 @@ public class StoragePathsOptions
     public string? AudioFingerprints { get; set; }
     public string? Templates { get; set; }
     public string? Themes { get; set; }
+    public string? ConvertedBooks { get; set; }
 }

@@ -26,6 +26,7 @@ public static class LibraryScope
         typeof(MediaItem),
         typeof(Album),
         typeof(Artist),
+        typeof(UnreadableLibraryFile),
     };
 
     // Optional LibraryId: the entity exists in its own right and may POINT at a

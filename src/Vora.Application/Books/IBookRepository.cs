@@ -1,23 +1,25 @@
 using Vora.Application.Books.ViewModels;
 using Vora.Application.Media;
 using Vora.Domain.Entities.Users;
+using Vora.Domain.Enums;
 
 namespace Vora.Application.Books;
 
-public sealed record BookFacts(Guid Id, Guid? WorkId, double LengthSeconds, double? CreditsStartSeconds);
+public sealed record BookFacts(Guid Id, Guid? WorkId, double LengthSeconds, double? CreditsStartSeconds, BookFormat Format = BookFormat.Audiobook, bool IsProtected = false);
 
-public sealed record BookFile(string Path, double DurationSeconds, string? Codec);
+public sealed record BookFile(string Path, double DurationSeconds, string? Codec, Guid Id = default);
 
 public interface IBookRepository
 {
     Task<BookPageVM> ListAsync(BookListQuery query, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<BookDetailsVM?> GetDetailsAsync(Guid bookId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default);
-    Task<List<BookSeriesVM>> ListSeriesAsync(Guid? libraryId, MediaAccessFilter access, CancellationToken cancellationToken = default);
-    Task<List<BookPersonVM>> ListPeopleAsync(Guid? libraryId, BookPersonRole role, MediaAccessFilter access, CancellationToken cancellationToken = default);
+    Task<List<BookSeriesVM>> ListSeriesAsync(Guid? libraryId, BookFormat? format, MediaAccessFilter access, CancellationToken cancellationToken = default);
+    Task<List<BookPersonVM>> ListPeopleAsync(Guid? libraryId, BookPersonRole role, BookFormat? format, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<List<ContinueListeningBookVM>> GetUnfinishedAsync(Guid profileId, MediaAccessFilter access, int limit, CancellationToken cancellationToken = default);
+    Task<List<ContinueReadingBookVM>> GetUnreadAsync(Guid profileId, MediaAccessFilter access, int limit, CancellationToken cancellationToken = default);
     Task<BookFacts?> GetFactsAsync(Guid bookId, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<List<BookFile>> GetFilesAsync(Guid bookId, CancellationToken cancellationToken = default);
-    Task<ReadingHistoryPageVM> GetHistoryAsync(Guid profileId, MediaAccessFilter access, int skip, int take, CancellationToken cancellationToken = default);
+    Task<ReadingHistoryPageVM> GetHistoryAsync(Guid profileId, BookFormat? format, MediaAccessFilter access, int skip, int take, CancellationToken cancellationToken = default);
 }
 
 public interface IReadingStateRepository

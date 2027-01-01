@@ -19,6 +19,7 @@ public enum AppStorageKind
     Plugins,
     GuideCache,
     AudioFingerprints,
+    ConvertedBooks,
     EncryptionKeys,
     Other
 }

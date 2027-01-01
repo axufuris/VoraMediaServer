@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using NpgsqlTypes;
 using Vora.Application.Maintenance;
+using Vora.Domain.Enums;
 
 namespace Vora.Infrastructure.Persistence.Repositories;
 
@@ -93,6 +94,13 @@ public sealed class StorageReferenceRepository : IStorageReferenceRepository
             .Where(m => m.OriginalPosterUrl != null && m.OriginalPosterUrl != string.Empty)
             .Select(m => m.OriginalPosterUrl ?? string.Empty)
             .Distinct()
+            .ToListAsync(cancellationToken);
+
+    public Task<List<string>> GetEbookFilePathsAsync(CancellationToken cancellationToken = default) =>
+        _context.Books
+            .AsNoTracking()
+            .Where(b => b.Format == BookFormat.EBook)
+            .SelectMany(b => b.MediaParts.Select(p => p.FilePath))
             .ToListAsync(cancellationToken);
 
     public Task<List<string>> GetRecordingFilePathsAsync(CancellationToken cancellationToken = default) =>

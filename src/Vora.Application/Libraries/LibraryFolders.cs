@@ -36,6 +36,14 @@ public static class LibraryFolders
     public static List<string> Unreachable(IEnumerable<string> folders, Func<string, bool> canOpen) =>
         folders.Where(folder => !string.IsNullOrWhiteSpace(folder) && !canOpen(folder)).ToList();
 
+    public static bool Contains(string folder, string path)
+    {
+        var trimmed = folder.TrimEnd('/', '\\');
+        return path.Length > trimmed.Length
+            && path.StartsWith(trimmed, StringComparison.Ordinal)
+            && path[trimmed.Length] is '/' or '\\';
+    }
+
     public static bool CanOpen(string folder)
     {
         try

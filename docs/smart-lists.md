@@ -15,6 +15,9 @@ A smart list is one row on the client home screen. Admins manage them at **Admin
 | `RecentlyAddedMusic` | Albums from the music libraries | — |
 | `RecentRecordings` | The profile's finished DVR recordings, newest first | `EnableLiveTv` and `EnableDvr` |
 | `ContinueListening` | Where the profile's music queues stopped and its podcast episodes left part way, newest first (`ContinueListeningManager`, `docs/music-and-audio.md`) | — |
+| `ContinueReading` | The ebooks the profile is part way through, last read first (`IBookRepository.GetUnreadAsync`, [`ebooks.md`](ebooks.md)). Its entries are the `Ebook` kind | The app sends the `ebooks` capability |
+
+`ContinueReading` shares `DisplayOrder` 0 with `ContinueListening`, so adding it moved no row an admin had already arranged; rows with the same order go by title.
 
 A row whose feature is off is dropped from `GET /api/smartlists/active` for everyone (admins included — the home screen shows what is turned on) and its entries come back empty.
 

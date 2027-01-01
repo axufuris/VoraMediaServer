@@ -9,7 +9,8 @@ public static class LibraryMediaFiles
     {
         LibraryType.Music => MediaFileExtensions.Audio,
         LibraryType.Audiobook => MediaFileExtensions.Audiobook,
-        LibraryType.EBook or LibraryType.Comic => [],
+        LibraryType.EBook => MediaFileExtensions.Ebook,
+        LibraryType.Comic => [],
         LibraryType.HomeVideo => MediaFileExtensions.HomeVideo,
         _ => MediaFileExtensions.Video
     };
