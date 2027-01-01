@@ -27,6 +27,7 @@ public sealed class AudiobookScanManager(
     IAudiobookReader reader,
     IClientNotifier notifier,
     IBookArrivals arrivals,
+    IFileGenreFiller genres,
     ILogger<AudiobookScanManager> logger) : IAudiobookScanManager
 {
     private const int FilesReadAtOnce = 4;
@@ -39,7 +40,9 @@ public sealed class AudiobookScanManager(
 
         var folders = target.Folders.Where(LibraryFolders.CanOpen).ToList();
         var units = folders.SelectMany(root => AudiobookFolders.Group(root, AudioFilesIn(root, root, target))).ToList();
-        return await ScanAsync(libraryId, target, folders, units, force, progress, cancellationToken);
+        var result = await ScanAsync(libraryId, target, folders, units, force, progress, cancellationToken);
+        await genres.FillAsync(libraryId, (path, _) => Task.FromResult<IReadOnlyList<string>?>(reader.ReadGenres(path)), progress, cancellationToken);
+        return result;
     }
 
     public async Task<BookScanResult> ScanFolderOfAsync(Guid libraryId, string filePath, CancellationToken cancellationToken = default)

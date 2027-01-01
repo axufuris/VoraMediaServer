@@ -135,8 +135,14 @@ public class ReadingTasteRepository(VoraDbContext context) : IReadingTasteReposi
                 .Distinct()
                 .ToListAsync(cancellationToken))
             .ToLookup(t => t.ComicSeriesId, t => t.Name);
+        var genres = (await issues
+                .Where(i => i.Keywords != null && i.Keywords.Count > 0)
+                .Select(i => new { i.ComicSeriesId, i.Keywords })
+                .Distinct()
+                .ToListAsync(cancellationToken))
+            .ToLookup(i => i.ComicSeriesId, i => i.Keywords ?? []);
         return series.Select(s => new ReadingTitle(
-            s.Id, s.Title, ReadingShelfKind.ComicSeries, s.LibraryId, s.Id, null, s.ThirdPartyRating1, null, topics[s.Id].ToList(), people[s.Id].ToList())).ToList();
+            s.Id, s.Title, ReadingShelfKind.ComicSeries, s.LibraryId, s.Id, null, s.ThirdPartyRating1, null, genres[s.Id].SelectMany(g => g).Concat(topics[s.Id]).Distinct(StringComparer.OrdinalIgnoreCase).ToList(), people[s.Id].ToList())).ToList();
     }
 
     private async Task<List<ReadingMark>> BookMarksAsync(Guid profileId, CancellationToken cancellationToken)
