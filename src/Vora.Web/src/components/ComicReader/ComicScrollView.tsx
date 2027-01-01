@@ -22,6 +22,7 @@ interface ComicScrollViewProps {
     onTap: () => void;
     onPlace: (page: number, pagesSeen: number) => void;
     onMeasured: (page: number, size: PageSize) => void;
+    onFailed?: (page: number) => void;
     ending: ReactNode;
 }
 
@@ -35,7 +36,7 @@ interface Hold {
 const PAGES_BEHIND = 2;
 const PAGES_AHEAD = 3;
 
-export default function ComicScrollView({ viewRef, view, pages, measured, jump, zoom, onZoom, onTap, onPlace, onMeasured, ending }: ComicScrollViewProps) {
+export default function ComicScrollView({ viewRef, view, pages, measured, jump, zoom, onZoom, onTap, onPlace, onMeasured, onFailed, ending }: ComicScrollViewProps) {
     const width = columnWidth(view.width, zoom);
     const sizes = useMemo(() => pages.map((_, at) => sizeOf(pages, at, measured)), [pages, measured]);
     const tops = useMemo(() => pageTops(sizes, width), [sizes, width]);
@@ -121,6 +122,7 @@ export default function ComicScrollView({ viewRef, view, pages, measured, jump, 
                     size={{ width, height: tops[at + 1] - tops[at] }}
                     wanted={at >= inView[0] - PAGES_BEHIND && at <= inView[1] + PAGES_AHEAD}
                     onMeasured={size => onMeasured(at, size)}
+                    onFailed={onFailed}
                 />
             ))}
             <div style={{ width: view.width }} className="sticky left-0">{ending}</div>

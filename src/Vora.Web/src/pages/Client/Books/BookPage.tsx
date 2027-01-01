@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { bookService, type BookDetails, type BookListItem } from '../../../api/Books/bookService';
+import BookMatchModal from '../../../components/Books/BookMatchModal';
 import BookmarkList from '../../../components/Books/BookmarkList';
 import BookRow from '../../../components/Books/BookRow';
+import CatalogCredits from '../../../components/Books/CatalogCredits';
 import ChapterList from '../../../components/Books/ChapterList';
 import { useBookActions } from '../../../components/Books/useBookActions';
 import { onSavedPlace } from '../../../components/Books/savedPlace';
@@ -10,19 +12,20 @@ import { useBookmarks } from '../../../components/Books/useBookmarks';
 import { useWantedBook } from '../../../components/Books/useWantedBook';
 import { wantedLabel } from '../../../components/Books/wantedBook';
 import { BookmarkIcon } from '../../../components/Client/Primitives/ActionIcons';
-import ActionMenu from '../../../components/Client/Primitives/ActionMenu';
 import Button from '../../../components/Client/Primitives/Button';
-import DetailHero, { HeroChip, HeroCredits, HeroIconButton } from '../../../components/Client/Primitives/DetailHero';
+import DetailHero, { HeroChip, HeroCredits, HeroIconButton, HeroMoreButton, HeroProgress } from '../../../components/Client/Primitives/DetailHero';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import MediaCard from '../../../components/Client/Primitives/MediaCard';
 import MediaRow, { MediaRowItem } from '../../../components/Client/Primitives/MediaRow';
-import type { MenuPoint } from '../../../components/Client/Primitives/menuEntries';
+import { menuAction, menuSeparator } from '../../../components/Client/Primitives/menuEntries';
 import SectionHeader from '../../../components/Client/Primitives/SectionHeader';
+import { useDialog } from '../../../dialogs';
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
 import { errorDetail, isMissingOrForbidden } from '../../../utils/apiError';
 import { chapterAt, coverShape, formatLength, hasStarted, isEbook, startLabel, timeLeftLabel } from '../../../utils/bookProgress';
 import { renderNavIcon } from '../../../layouts/parts/navIcons';
 import { serverVault } from '../../../utils/serverVault';
+import { StorageKeys } from '../../../utils/storageKeys';
 
 const CHAPTERS_SHOWN = 12;
 
@@ -74,7 +77,9 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
     const actions = useBookActions(serverId, onChanged);
     const { isWanted, toggle: toggleWanted } = useWantedBook(book, serverId);
     const bookmarks = useBookmarks(book.id, serverId);
-    const [menuAt, setMenuAt] = useState<MenuPoint | null>(null);
+    const [matching, setMatching] = useState(false);
+    const dialog = useDialog();
+    const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const [allChapters, setAllChapters] = useState(false);
     const [inSeries, setInSeries] = useState<BookListItem[]>([]);
 
@@ -93,6 +98,20 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
     const openSeries = () => {
         if (seriesId) navigate(`${libraryPath}?${new URLSearchParams({ series: seriesId, name: book.seriesName ?? '' })}`);
     };
+
+    const refreshDetails = async () => {
+        try {
+            await bookService.refreshDetails(book.id, serverId);
+            onChanged();
+        } catch (error) {
+            await dialog.alert({ title: 'Nothing was changed', message: errorDetail(error, 'Please try again') });
+        }
+    };
+    const adminEntries = isAdmin ? [
+        menuSeparator('admin'),
+        menuAction('fix-match', 'Fix match', () => setMatching(true)),
+        menuAction('refresh-details', 'Refresh details', () => { void refreshDetails(); }),
+    ] : [];
 
     const reads = isEbook(book);
     const started = hasStarted(book);
@@ -124,6 +143,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                             : <HeroChip>{formatLength(book.lengthSeconds)}</HeroChip>}
                         {book.year != null && <HeroChip>{book.year}</HeroChip>}
                         {book.ageRating && <HeroChip>{book.ageRating}</HeroChip>}
+                        {book.rating != null && <HeroChip>{`★ ${book.rating.toFixed(1)}${book.ratingSource ? ` ${book.ratingSource}` : ''}`}</HeroChip>}
                         {book.isAbridged && <HeroChip>Abridged</HeroChip>}
                         {book.isFinished && <HeroChip tone="accent">Finished</HeroChip>}
                     </>
@@ -133,6 +153,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                         others={[
                             { label: 'By', value: authors.length > 0 && <PeopleLinks people={authors} onOpen={openPerson} /> },
                             { label: 'Narrated by', value: narrators.length > 0 && <PeopleLinks people={narrators} onOpen={openPerson} /> },
+                            { label: 'Genres', value: book.genres?.join(', ') },
                             { label: 'Publisher', value: book.publisher },
                         ]}
                     />
@@ -157,27 +178,22 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                         <HeroIconButton label={wantedLabel(book.format, isWanted)} active={isWanted} onClick={() => { void toggleWanted(); }}>
                             <BookmarkIcon size={20} filled={isWanted} />
                         </HeroIconButton>
-                        <MoreButton onOpen={setMenuAt} />
+                        <HeroMoreButton title={book.title} entries={[...actions.menuFor(book, { onBookPage: true }), ...adminEntries]} />
                     </>
                 }
                 notice={book.isProtected ? (
                     <p className="m-0 mt-4 text-sm" style={{ color: 'var(--vora-text-secondary)' }}>This book is copy protected, so it can&apos;t be opened in Vora.</p>
                 ) : started && (
-                    <div className="mt-4 max-w-sm max-md:mx-auto">
-                        <div className="h-1 overflow-hidden rounded-full" style={{ background: 'var(--vora-border-strong)' }}>
-                            <div className="h-full" style={{ width: `${Math.max(1, book.progress * 100)}%`, background: 'var(--vora-accent-500)' }} />
-                        </div>
-                        <p className="m-0 mt-2 text-sm" style={{ color: 'var(--vora-text-secondary)' }}>
-                            {reads
-                                ? `${Math.round(book.progress * 100)}% read`
-                                : `${timeLeftLabel(book.lengthSeconds - book.positionSeconds)}${currentChapter ? ` · ${currentChapter.title}` : ''}`}
-                        </p>
-                    </div>
+                    <HeroProgress percent={book.progress * 100}>
+                        {reads
+                            ? `${Math.round(book.progress * 100)}% read`
+                            : `${timeLeftLabel(book.lengthSeconds - book.positionSeconds)}${currentChapter ? ` · ${currentChapter.title}` : ''}`}
+                    </HeroProgress>
                 )}
                 overview={book.overview}
                 overviewLines={5}
             />
-            {menuAt && <ActionMenu at={menuAt} title={book.title} entries={actions.menuFor(book, { onBookPage: true })} onClose={() => setMenuAt(null)} />}
+            {matching && <BookMatchModal book={book} serverId={serverId} onClose={() => setMatching(false)} onMatched={onChanged} />}
 
             <div className="space-y-10 px-12 pt-4 max-md:px-4">
                 {book.chapters.length > 1 && (
@@ -238,25 +254,9 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                 {others.length > 0 && (
                     <BookRow title={`More in ${book.seriesName ?? 'this series'}`} books={others} serverId={serverId} onMore={openSeries} onChanged={onChanged} showSeriesPosition />
                 )}
+                <CatalogCredits credits={book.credits} />
             </div>
         </div>
-    );
-}
-
-function MoreButton({ onOpen }: { onOpen: (at: MenuPoint) => void }) {
-    const [holder, setHolder] = useState<HTMLSpanElement | null>(null);
-    return (
-        <span ref={setHolder} className="inline-flex">
-            <HeroIconButton
-                label="More"
-                onClick={() => {
-                    const box = holder?.getBoundingClientRect();
-                    if (box) onOpen({ x: box.left, y: box.bottom + 6 });
-                }}
-            >
-                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 10a2 2 0 100 4 2 2 0 000-4zm6 0a2 2 0 100 4 2 2 0 000-4zm6 0a2 2 0 100 4 2 2 0 000-4z" /></svg>
-            </HeroIconButton>
-        </span>
     );
 }
 

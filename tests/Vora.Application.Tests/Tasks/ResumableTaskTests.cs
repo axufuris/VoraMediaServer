@@ -1,10 +1,15 @@
+using System.Linq.Expressions;
 using Microsoft.Extensions.DependencyInjection;
 using Vora.Application.Analysis;
+using Vora.Application.Books.Details;
+using Vora.Application.Comics.Details;
+using Vora.Application.Libraries;
 using Vora.Application.Media;
 using Vora.Application.Metadata;
 using Vora.Application.Posters;
 using Vora.Application.Tasks;
 using Vora.Application.Thumbnails;
+using Vora.Domain.Entities.Library;
 using Vora.Domain.Enums;
 using Vora.Plugins.Interfaces;
 
@@ -23,6 +28,9 @@ public class ResumableTaskTests
         public void Complete(Guid taskId) { }
     }
 
+    private readonly ILibraryRepository _libraries = Substitute.For<ILibraryRepository>();
+    private readonly IBookDetailsManager _books = Substitute.For<IBookDetailsManager>();
+    private readonly IComicDetailsManager _comics = Substitute.For<IComicDetailsManager>();
     private readonly RecordingJournal _journal = new();
     private readonly TaskQueueManager _queue;
     private readonly IMediaAnalyzerManager _analyzer = Substitute.For<IMediaAnalyzerManager>();
@@ -38,6 +46,7 @@ public class ResumableTaskTests
     {
         var sp = new ServiceCollection()
             .AddSingleton(_analyzer).AddSingleton(_thumbnails).AddSingleton(_metadata)
+            .AddSingleton(_libraries).AddSingleton(_books).AddSingleton(_comics)
             .AddSingleton(Substitute.For<IPosterOverlayManager>())
             .AddSingleton(Substitute.For<IMusicManager>())
             .AddSingleton<ITaskProgressReporter>(new NullTaskProgressReporter())
@@ -120,6 +129,19 @@ public class ResumableTaskTests
         await RunNextAsync();
 
         await _metadata.Received(1).TriggerLibraryMetadataRefreshAsync(Library, null, false, Arg.Any<CancellationToken>());
+        await _metadata.DidNotReceiveWithAnyArgs().TriggerLibraryEnrichmentAsync(default, cancellationToken: TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_metadata_refresh_of_a_book_library_asks_the_book_sources_again()
+    {
+        _libraries.GetProjectedByIdAsync(Library, Arg.Any<Expression<Func<MediaLibrary, LibraryType?>>>()).Returns(LibraryType.Comic);
+        _queue.QueueRefreshLibraryMetadata(Library, "Comics", forceOverride: true, Clicked);
+
+        await RunNextAsync();
+
+        await _books.Received(1).LookUpLibraryAsync(Library, Clicked, Arg.Any<ITaskProgressReporter>(), Arg.Any<CancellationToken>());
+        await _comics.Received(1).LookUpLibraryAsync(Library, Clicked, Arg.Any<ITaskProgressReporter>(), Arg.Any<CancellationToken>());
         await _metadata.DidNotReceiveWithAnyArgs().TriggerLibraryEnrichmentAsync(default, cancellationToken: TestContext.Current.CancellationToken);
     }
 

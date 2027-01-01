@@ -6,7 +6,9 @@ import { madeUpPages } from './madeUpPages';
 
 const onProgress = vi.fn();
 const onClose = vi.fn();
-const onNext = vi.fn();
+const onRead = vi.fn();
+const onPageFailed = vi.fn();
+const next = { title: 'Harbor Lights 2', onRead };
 
 function screenOf(width: number, height: number) {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(width);
@@ -111,22 +113,23 @@ describe('turning pages', () => {
 
 describe('the end', () => {
     it('offers the next issue and the way back', () => {
-        open({ startPage: 5, onNext });
+        open({ startPage: 5, next });
         press('ArrowRight');
         expect(shown()).toEqual([]);
         fireEvent.click(screen.getByRole('button', { name: 'Back to the last page' }));
         expect(shown()).toEqual(['Page 6']);
         press('ArrowRight');
         press('ArrowRight');
-        expect(onNext).not.toHaveBeenCalled();
-        fireEvent.click(screen.getByRole('button', { name: 'Next issue' }));
-        expect(onNext).toHaveBeenCalledOnce();
+        expect(screen.getByText('Harbor Lights 2')).toBeInTheDocument();
+        expect(onRead).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'Read next issue' }));
+        expect(onRead).toHaveBeenCalledOnce();
     });
 
     it('has no next issue when there is none', () => {
         open({ startPage: 5 });
         press('ArrowRight');
-        expect(screen.queryByRole('button', { name: 'Next issue' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Read next issue' })).toBeNull();
     });
 });
 
@@ -135,7 +138,7 @@ describe('views', () => {
         settings({ view: 'spreads' });
         open({ startPage: 2 });
         expect(shown()).toEqual(['Page 2', 'Page 3']);
-        expect(onProgress).toHaveBeenLastCalledWith(1, 0.5);
+        expect(onProgress).toHaveBeenLastCalledWith(2, 0.5);
         press('ArrowRight');
         expect(shown()).toEqual(['Page 4', 'Page 5']);
     });
@@ -175,7 +178,7 @@ describe('views', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Width' }));
         fireEvent.click(screen.getByRole('button', { name: 'Two pages' }));
         expect(shown()).toEqual(['Page 4', 'Page 5']);
-        expect(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '')).toEqual({ view: 'spreads', fit: 'width', tipsSeen: true });
+        expect(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '')).toEqual({ view: 'spreads', fit: 'width', wholePageFirst: true, tipsSeen: true });
     });
 
     it('opens with its usual choices when the saved ones cannot be read', () => {
@@ -274,8 +277,9 @@ describe('controls', () => {
 });
 
 it('says which page failed and tries it again', () => {
-    open();
+    open({ onPageFailed });
     fireEvent.error(screen.getByAltText('Page 1'));
+    expect(onPageFailed).toHaveBeenCalledExactlyOnceWith(0);
     expect(screen.getByRole('alert')).toHaveTextContent("Couldn't load page 1.");
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(shown()).toEqual(['Page 1']);

@@ -39,6 +39,18 @@ Comics stay out of every generic list (`MediaAccessRules.Visible`), as books do.
 - The server goes through the versions and opens the first that works. When none does, the answer is a 409 that says why.
 - Resized pages are kept in `StoragePaths:ComicPages` (`ComicPageCache`), which can be emptied at any time.
 
+## Guided View
+
+Guided View moves from panel to panel. Each page carries a `panelsUrl`, signed like the picture's address. It answers `panels` in reading order: `left`, `top`, `width` and `height` as shares of the page, from 0 to 1. Add `rightToLeft=true` or `false` to ask for the other order.
+
+- No panels, or no `panelsUrl`, means: show the page whole. That happens for the cover, a single picture, a strip, and a page the finder is unsure about.
+- `GutterPanelFinder` follows the colour at the edge of the page between the panels, then cuts what is left along straight gutters. It tries a wider range of shades only on light paper, for old scans. The result counts only when the panels hold nearly all of the picture, hardly overlap, and have gutter along most of their sides.
+- `ComicPanelOrder` sorts rows first, then columns. A double page is read one half at a time, unless a panel crosses the fold.
+- `ComicPanels` finds the panels when a page is first asked for and keeps them beside the resized pages in `ComicPageCache`. **Change its `Note` when the finder changes**, or the old panels stay.
+- `isCredits` marks a last page whose name doesn't follow the others (`ComicCreditsPage`). Guided View leaves it out.
+
+The log category `Vora.Application.Comics.Panels` says at Debug how many panels each page has.
+
 ## The place
 
 `ComicReadingRules` holds the rules, `ComicReadingManager` applies them.

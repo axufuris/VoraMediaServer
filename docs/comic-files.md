@@ -9,7 +9,9 @@
 - `ReadAsync` is the fast one for scans. `GetPagesAsync` has to look at every page, so call it when a comic is first opened and keep the result.
 - A width goes up to the next of `ComicPageWidths.Steps`. Pages are never made larger. Without a width the original bytes come back.
 - A page wider than it is high is a double page, unless most pages are, or when `ComicInfo.xml` says so.
-- AVIF and JPEG XL pages are listed without a size and sent as they are, because nothing here decodes them.
+- `jpegOnly` gives every page as JPEG, for apps that can't show the other formats (Roku, some TVs). Without it a page that needs no resizing keeps its format.
+- AVIF pages become JPEG when a width or `jpegOnly` is asked for. `AvifDetails` reads the size and turns from the file, and the server's FFmpeg draws it (`IAvifDecoder`, `FFmpegAvifDecoder`). FFmpeg ignores turns and flips, so `ComicPicture` applies them. It needs a real file: a pipe fails when the transparency is stored before the picture. Transparency is dropped.
+- JPEG XL pages and AVIF pages made of tiles or cropped can't be drawn here: jellyfin-ffmpeg has no JPEG XL decoder and draws only the first tile. They are sent as they are, or refused as `Unsupported` with `jpegOnly`. JPEG XL pages are listed without a size.
 - Every refusal is a `BookFileException` with a `BookFileProblem`.
 
 | File | Read with |
