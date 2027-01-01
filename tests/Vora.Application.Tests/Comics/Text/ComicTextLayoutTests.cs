@@ -53,7 +53,7 @@ public class ComicTextLayoutTests
     [Theory]
     [InlineData("WAIT，STOP！", "WAIT, STOP!")]
     [InlineData("WAIT， STOP", "WAIT, STOP")]
-    [InlineData("待って！", "待って！")]
+    [InlineData("もう待てない！", "もう待てない！")]
     public void Wide_marks_stay_only_in_east_asian_text(string found, string shown)
     {
         var page = Page((new Rectangle(100, 100, 300, 200), true, White));

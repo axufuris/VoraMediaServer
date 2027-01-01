@@ -60,6 +60,17 @@ An admin corrects a page in the panel editor of the web app. Under `/api/comics/
 
 The log category `Vora.Application.Comics.Panels` says at Debug how many panels each page has.
 
+## The text on a page
+
+Comic read-along speaks the lettering. A page carries a `textUrl`, signed like `panelsUrl`, once the text models are there. It answers `regions` in reading order: `kind` (`Speech`, `Caption` or `Sound`), `left`, `top`, `width` and `height` as shares of the page, `text`, and `panel`, the position of its panel in the answer of `panelsUrl` for the same direction.
+
+- No `textUrl` means: nothing to read aloud (no models, a credits page, or a picture that can't be read). No regions means: a page without words.
+- `OnnxComicLetterReader` finds the lines of lettering and reads them with two PaddleOCR models (PP-OCRv6 small, Apache-2.0, about 50 languages) on the processor, 1 to 3 seconds a page.
+- `ComicTextLayout.Group` joins lines into balloons: lines of about the same size, next to each other, with no outline between them (`BalloonShape`). A coloured or squared box is a caption, and large letters outside a balloon are a sound. `InOrder` sorts them panel by panel.
+- `ComicTexts` reads a page when it is first asked for and keeps the result in `ComicPageCache`. **Change its `Note` when the reading or the grouping changes.** A long strip is read in overlapping parts.
+- `ComicTextModelFolder` looks for `finder.onnx`, `reader.onnx` and `letters.yml` (the reader's `inference.yml`) in `<data>/models/comic-text`.
+- Known limits: tight hand lettering can run two words together, and two balloons that touch can become one.
+
 ## The place
 
 `ComicReadingRules` holds the rules, `ComicReadingManager` applies them.
