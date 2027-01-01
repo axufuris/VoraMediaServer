@@ -6,7 +6,7 @@ import ArtImage from './ArtImage';
 import ExpandableText from './ExpandableText';
 import { thumbUrl } from '../../../utils/thumbnails';
 
-export type DetailHeroPosterShape = 'poster' | 'still';
+export type DetailHeroPosterShape = 'poster' | 'still' | 'square';
 
 interface DetailHeroProps {
     backdropSrc?: string | null;
@@ -143,12 +143,13 @@ function creditLine(names: string[]): string {
     return `${names.slice(0, MAX_CREDIT_NAMES).join(', ')} +${names.length - MAX_CREDIT_NAMES} more`;
 }
 
-export function HeroCredits({ directors, genres, studios }: {
+export function HeroCredits({ directors, genres, studios, others }: {
     directors?: string[];
     genres?: string[];
     studios?: string[];
+    others?: { label: string; value?: ReactNode }[];
 }) {
-    const rows: { label: string; value: string; title?: string }[] = [];
+    const rows: { label: string; value: ReactNode; title?: string }[] = (others ?? []).flatMap(({ label, value }) => (value ? [{ label, value }] : []));
     if (directors && directors.length > 0) {
         rows.push({ label: directors.length > 1 ? 'Directors' : 'Director', value: creditLine(directors), title: directors.join(', ') });
     }
@@ -190,6 +191,7 @@ export default function DetailHero({
     chips, ratings, credits, actions, notice, overview, overviewLines, topContent, steady, techChips,
 }: DetailHeroProps) {
     const isStill = posterShape === 'still';
+    const isSquare = posterShape === 'square';
     const [failedLogo, setFailedLogo] = useState<string | null>(null);
     const logo = logoUrl && logoUrl !== failedLogo ? logoUrl : null;
 
@@ -218,16 +220,16 @@ export default function DetailHero({
             />
 
             <div className={`relative z-10 col-start-1 row-start-1 flex flex-col justify-center px-12 max-md:px-4 pb-6 pt-6 ${techChips || steady ? 'lg:pb-16' : ''}`}>
-                <div className={`grid gap-8 max-md:gap-5 lg:items-center ${isStill ? 'lg:grid-cols-[16rem_1fr] xl:grid-cols-[20rem_1fr]' : 'lg:grid-cols-[12.5rem_1fr]'}`}>
-                    <div className={`shrink-0 ${isStill ? 'max-md:w-60' : 'max-md:w-28'}`}>
+                <div className={`grid gap-8 max-md:gap-5 lg:items-center ${isStill ? 'lg:grid-cols-[16rem_1fr] xl:grid-cols-[20rem_1fr]' : isSquare ? 'lg:grid-cols-[18rem_1fr]' : 'lg:grid-cols-[12.5rem_1fr]'}`}>
+                    <div className={`shrink-0 ${isStill ? 'max-md:w-60' : isSquare ? 'max-md:mx-auto max-md:w-60' : 'max-md:w-28'}`}>
                         <div
-                            className={`relative overflow-hidden ${isStill ? 'aspect-video' : 'aspect-[2/3]'}`}
+                            className={`relative overflow-hidden ${isStill ? 'aspect-video' : isSquare ? 'aspect-square' : 'aspect-[2/3]'}`}
                             style={{
                                 borderRadius: 'var(--vora-shape-card)',
                                 boxShadow: 'var(--vora-shadow-lg)',
                                 border: '1px solid var(--vora-card-border, var(--vora-border-subtle))',
                                 background: 'var(--vora-bg-surface)',
-                                maxWidth: isStill ? '20rem' : '12.5rem',
+                                maxWidth: isStill ? '20rem' : isSquare ? '18rem' : '12.5rem',
                             }}
                         >
                             <ArtImage
@@ -239,7 +241,7 @@ export default function DetailHero({
                         </div>
                     </div>
 
-                    <div className="min-w-0">
+                    <div className={`min-w-0 ${isSquare ? 'max-md:text-center' : ''}`}>
                         {topContent && <div className="mb-4">{topContent}</div>}
 
                         {eyebrow && (
@@ -279,13 +281,13 @@ export default function DetailHero({
                             </div>
                         )}
 
-                        {(chips || steady) && <div data-testid="hero-facts" className={`mt-4 flex flex-wrap items-center gap-2 ${steady ? 'min-h-[calc(1.5rem+2px)]' : ''}`}>{chips}</div>}
+                        {(chips || steady) && <div data-testid="hero-facts" className={`mt-4 flex flex-wrap items-center gap-2 ${isSquare ? 'max-md:justify-center' : ''} ${steady ? 'min-h-[calc(1.5rem+2px)]' : ''}`}>{chips}</div>}
 
                         {ratings && <div data-testid="hero-ratings" className={`mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 ${steady ? 'min-h-7' : ''}`}>{ratings}</div>}
 
                         {credits}
 
-                        {actions && <div className="mt-5 flex flex-wrap items-center gap-3">{actions}</div>}
+                        {actions && <div className={`mt-5 flex flex-wrap items-center gap-3 ${isSquare ? 'max-md:justify-center' : ''}`}>{actions}</div>}
 
                         {notice}
 

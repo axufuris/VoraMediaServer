@@ -1,0 +1,235 @@
+import { apiClient, sendWhileLeaving } from '../client';
+import type { RemovedHistoryVM } from '../Media/historyService';
+import { serverVault } from '../../utils/serverVault';
+
+export type BookFormat = 'Audiobook' | 'EBook' | 'Comic';
+export type BookStatus = 'NotStarted' | 'InProgress' | 'Finished';
+export type BookSort = 'Title' | 'Author' | 'Series' | 'Released' | 'RecentlyAdded' | 'RecentlyListened' | 'Length';
+export type BookRole = 'Author' | 'Narrator';
+export type BookStreamQuality = 'high' | 'medium' | 'low';
+
+export interface BookListItem {
+    id: string;
+    libraryId: string;
+    format: BookFormat;
+    title: string;
+    subtitle?: string | null;
+    coverUrl?: string | null;
+    authors?: string | null;
+    narrators?: string | null;
+    seriesId?: string | null;
+    seriesName?: string | null;
+    seriesPosition?: number | null;
+    year?: number | null;
+    lengthSeconds: number;
+    editions: number;
+    positionSeconds: number;
+    progress: number;
+    isFinished: boolean;
+    addedAt: string;
+}
+
+export interface BookPage {
+    total: number;
+    items: BookListItem[];
+}
+
+export interface BookPerson {
+    id: string;
+    name: string;
+    imageUrl?: string | null;
+    isAuthor: boolean;
+    isNarrator: boolean;
+    books: number;
+}
+
+export interface BookChapter {
+    index: number;
+    title: string;
+    startSeconds: number;
+    endSeconds: number;
+}
+
+export interface BookEdition {
+    id: string;
+    format: BookFormat;
+    title: string;
+    narrators?: string | null;
+    coverUrl?: string | null;
+    lengthSeconds: number;
+    isAbridged: boolean;
+    progress: number;
+    lastListenedAt?: string | null;
+}
+
+export interface ReadingState {
+    bookId: string;
+    positionSeconds: number;
+    progress: number;
+    isFinished: boolean;
+    timesFinished: number;
+    playbackSpeed?: number | null;
+    startedAt?: string | null;
+    finishedAt?: string | null;
+    lastListenedAt?: string | null;
+}
+
+export interface BookDetails extends BookListItem {
+    overview?: string | null;
+    publisher?: string | null;
+    language?: string | null;
+    isbn?: string | null;
+    asin?: string | null;
+    ageRating?: string | null;
+    isAbridged: boolean;
+    people: BookPerson[];
+    chapters: BookChapter[];
+    otherEditions: BookEdition[];
+    state: ReadingState;
+}
+
+export interface BookSeries {
+    id: string;
+    name: string;
+    coverUrl?: string | null;
+    authors?: string | null;
+    books: number;
+}
+
+export interface Bookmark {
+    id: string;
+    positionSeconds: number;
+    note?: string | null;
+    chapterTitle?: string | null;
+    createdAt: string;
+}
+
+export interface BookStream {
+    url: string;
+    kind: 'File' | 'Hls';
+    contentType: string;
+    lengthSeconds: number;
+    speed: number;
+    expiresAt: string;
+}
+
+export interface ReadingHistoryEntry {
+    id: string;
+    bookId: string;
+    title: string;
+    authors?: string | null;
+    coverUrl?: string | null;
+    startedAt: string;
+    lastListenedAt: string;
+    finishedAt?: string | null;
+    progress: number;
+    deviceName?: string | null;
+}
+
+export interface ReadingHistoryPage {
+    total: number;
+    canRemove: boolean;
+    items: ReadingHistoryEntry[];
+}
+
+export interface ContinueListeningBook {
+    id: string;
+    title: string;
+    coverUrl?: string | null;
+    authors?: string | null;
+    narrators?: string | null;
+    chapterTitle?: string | null;
+    positionSeconds: number;
+    lengthSeconds: number;
+    secondsLeft: number;
+    progress: number;
+    lastListenedAt: string;
+}
+
+export interface BookQuery {
+    libraryId?: string;
+    format?: BookFormat;
+    seriesId?: string;
+    personId?: string;
+    search?: string;
+    status?: BookStatus;
+    sort?: BookSort;
+    descending?: boolean;
+    skip?: number;
+    take?: number;
+}
+
+const PAGE_SIZE = 500;
+
+const addressOf = (url: string, serverId?: string): string => {
+    const server = serverId ? serverVault.getServer(serverId) : serverVault.getActiveServer();
+    const base = server?.url || (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/api\/?$/, '') || '';
+    return `${base.replace(/\/+$/, '')}${url}`;
+};
+
+const mark = (action: string) => async (bookId: string, serverId?: string): Promise<ReadingState> =>
+    (await apiClient.post<ReadingState>(`/books/${bookId}/${action}`, undefined, { serverId })).data;
+
+export const bookService = {
+    getBooks: async (query: BookQuery, serverId?: string): Promise<BookPage> =>
+        (await apiClient.get<BookPage>('/books', { params: { ...query }, serverId })).data,
+
+    getAllBooks: async (query: BookQuery, serverId?: string): Promise<BookPage> => {
+        const first = await bookService.getBooks({ ...query, skip: 0, take: PAGE_SIZE }, serverId);
+        const items = [...first.items];
+        while (items.length < first.total) {
+            const next = await bookService.getBooks({ ...query, skip: items.length, take: PAGE_SIZE }, serverId);
+            if (next.items.length === 0) break;
+            items.push(...next.items);
+        }
+        return { total: items.length, items };
+    },
+
+    getBook: async (bookId: string, serverId?: string): Promise<BookDetails> =>
+        (await apiClient.get<BookDetails>(`/books/${bookId}`, { serverId })).data,
+
+    getSeries: async (libraryId: string, serverId?: string): Promise<BookSeries[]> =>
+        (await apiClient.get<BookSeries[]>('/books/series', { params: { libraryId }, serverId })).data,
+
+    getPeople: async (libraryId: string, role: BookRole, serverId?: string): Promise<BookPerson[]> =>
+        (await apiClient.get<BookPerson[]>('/books/people', { params: { libraryId, role }, serverId })).data,
+
+    getStream: async (bookId: string, quality: BookStreamQuality | undefined, serverId?: string): Promise<BookStream> => {
+        const { data } = await apiClient.get<BookStream>(`/books/${bookId}/stream-url`, { params: quality ? { quality } : {}, serverId });
+        return { ...data, url: addressOf(data.url, serverId) };
+    },
+
+    saveProgress: async (bookId: string, positionSeconds: number, playbackSpeed: number, serverId?: string): Promise<ReadingState> =>
+        (await apiClient.post<ReadingState>(`/books/${bookId}/progress`, { positionSeconds, playbackSpeed }, { serverId })).data,
+
+    saveProgressWhileLeaving: (bookId: string, positionSeconds: number, playbackSpeed: number, serverId?: string): void =>
+        sendWhileLeaving('POST', `/books/${bookId}/progress`, { positionSeconds, playbackSpeed }, serverId),
+
+    markFinished: mark('finished'),
+    markUnfinished: mark('unfinished'),
+    startOver: mark('start-over'),
+    hideFromContinueListening: mark('hide-from-continue-listening'),
+
+    getBookmarks: async (bookId: string, serverId?: string): Promise<Bookmark[]> =>
+        (await apiClient.get<Bookmark[]>(`/books/${bookId}/bookmarks`, { serverId })).data,
+
+    addBookmark: async (bookId: string, positionSeconds: number, note: string | null, serverId?: string): Promise<void> => {
+        await apiClient.post(`/books/${bookId}/bookmarks`, { positionSeconds, note }, { serverId });
+    },
+
+    editBookmark: async (bookId: string, bookmarkId: string, note: string | null, serverId?: string): Promise<void> => {
+        await apiClient.put(`/books/${bookId}/bookmarks/${bookmarkId}`, { note }, { serverId });
+    },
+
+    deleteBookmark: async (bookId: string, bookmarkId: string, serverId?: string): Promise<void> => {
+        await apiClient.delete(`/books/${bookId}/bookmarks/${bookmarkId}`, { serverId });
+    },
+
+    getHistory: async (skip: number, take: number, serverId?: string): Promise<ReadingHistoryPage> =>
+        (await apiClient.get<ReadingHistoryPage>('/books/history', { params: { skip, take }, serverId })).data,
+
+    removeHistory: async (ids: string[], serverId?: string): Promise<RemovedHistoryVM> => {
+        const { data } = await apiClient.post<{ removed: number }>('/books/history/remove', { ids }, { serverId });
+        return { removed: data.removed, stillPlaying: 0 };
+    },
+};

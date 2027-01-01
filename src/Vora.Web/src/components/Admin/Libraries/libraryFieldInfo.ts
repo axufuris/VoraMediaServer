@@ -6,6 +6,7 @@ export const LIBRARY_INFO = {
     rating2: 'A second score shown next to the first. Pick a different source, or None to show only one.',
     artworkProvider: 'Where posters, backdrops and logos are looked up. It can be a different source from the one used for titles and descriptions.',
     folderPaths: 'The folders Vora scans for this library, as the server sees them. In Docker that is the path inside the container, not the one on the host.',
+    defaultAgeRating: 'The age rating given to every book in this library that has none of its own. Profiles limited by age see those books only when this rating is allowed for them. Pick None to leave them unrated.',
     watching: 'Vora notices new, changed and removed files in these folders by itself, usually within a minute or so. Turned off, they are picked up by the nightly scan, a manual scan or a webhook from Radarr or Sonarr.',
     findExtras: 'Adds links to trailers, clips and featurettes that the metadata provider lists for each title. They play from YouTube and are never downloaded. Extras stored beside your files are found either way.',
     onlyTrailers: 'Keeps only the trailers from Find extras and leaves out clips, featurettes and behind-the-scenes videos.',

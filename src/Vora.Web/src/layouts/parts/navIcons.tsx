@@ -28,6 +28,7 @@ export const NAV_ICON_PATHS: Record<string, ReactNode> = {
     Movie: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 4h16c.55 0 1 .45 1 1v14c0 .55-.45 1-1 1H4c-.55 0-1-.45-1-1V5c0-.55.45-1 1-1z" />,
     TvShow: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 7h18v10H3z M8 21h8 M12 17v4" />,
     Music: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19V6l12-3v13M9 19c0 1.657-1.79 3-4 3s-4-1.343-4-3 1.79-3 4-3 4 1.343 4 3z" />,
+    Audiobook: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 14v-2a8 8 0 0116 0v2 M4 14h3v6H6a2 2 0 01-2-2v-4z M20 14h-3v6h1a2 2 0 002-2v-4z" />,
     HomeVideo: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 6a2 2 0 012-2h10a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6z M17 10l4-2v8l-4-2z M7 8h6 M7 12h4" />,
 };
 

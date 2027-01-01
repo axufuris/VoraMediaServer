@@ -18,6 +18,7 @@ import { serverVault } from '../utils/serverVault';
 import ServerManagerModal from '../components/Layout/ServerManagerModal';
 import PhoneNavDrawer from '../components/Layout/PhoneNavDrawer';
 import LiveTvPlayer from '../components/Player/LiveTvPlayer';
+import AudiobookPlayer from '../components/Player/Audiobook/AudiobookPlayer';
 import LiveRadioPlayer from '../components/Player/LiveRadioPlayer';
 import NowPlayingFullscreen from '../components/Player/NowPlayingFullscreen';
 import ProgramReminderNotices from '../components/Iptv/ProgramReminderNotices';
@@ -440,6 +441,8 @@ export default function MainLayout() {
                 ? <LiveTvPlayer />
                 : (currentMedia?.playbackContextType === 'LiveRadio' || currentMedia?.playbackContextType === 'Podcast' || currentMedia?.playbackContextType === 'Music')
                     ? <LiveRadioPlayer />
+                    : currentMedia?.playbackContextType === 'Audiobook'
+                    ? <AudiobookPlayer />
                     : videoInDesktopPlayer && desktopBridge && currentMedia
                         ? <DesktopPlaybackHost bridge={desktopBridge} />
                         : <GlobalVideoPlayer />}

@@ -142,7 +142,8 @@ export function isLimitedProfile(users: UserVM[], profileId: string): boolean {
             || profile.blockUnratedContent
             || profile.allowedMovieRatings.length > 0
             || profile.allowedTvRatings.length > 0
-            || profile.allowedMusicRatings.length > 0;
+            || profile.allowedMusicRatings.length > 0
+            || (profile.allowedBookRatings?.length ?? 0) > 0;
     }
     return false;
 }

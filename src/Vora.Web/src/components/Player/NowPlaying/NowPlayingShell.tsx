@@ -5,6 +5,7 @@ import PlayerKeyIndicator from '../Controls/PlayerKeyIndicator';
 import { useElementHeight } from '../useElementHeight';
 import { useSleepTimer } from '../../../contexts/useSleepTimer';
 import { SleepTimerChip } from './SleepTimerChip';
+import type { SleepTimerUnit } from './sleepTimerLabels';
 import { modalAbovePlayer } from '../../../utils/playerLayer';
 import IconButton from '../../Client/Primitives/IconButton';
 
@@ -34,16 +35,17 @@ interface HeaderTitleWithSleepTimerProps {
     onRemovedWithFocus: () => void;
     panelId?: string;
     panelOpen: boolean;
+    unit?: SleepTimerUnit;
 }
 
-function HeaderTitleWithSleepTimer({ label, onOpen, onRemovedWithFocus, panelId, panelOpen }: HeaderTitleWithSleepTimerProps) {
+function HeaderTitleWithSleepTimer({ label, onOpen, onRemovedWithFocus, panelId, panelOpen, unit }: HeaderTitleWithSleepTimerProps) {
     const { sleepTimer } = useSleepTimer();
     return (
         <div className="flex min-w-0 items-center justify-center gap-3">
             <div className={`min-w-0 ${titleClass}${sleepTimer ? ' max-md:hidden' : ''}`} style={titleStyle}>
                 {label}
             </div>
-            <SleepTimerChip onOpen={onOpen} onRemovedWithFocus={onRemovedWithFocus} panelId={panelId} panelOpen={panelOpen} />
+            <SleepTimerChip onOpen={onOpen} onRemovedWithFocus={onRemovedWithFocus} panelId={panelId} panelOpen={panelOpen} unit={unit} />
         </div>
     );
 }
@@ -68,6 +70,7 @@ interface NowPlayingShellProps {
     onOpenSleepTimer?: () => void;
     sleepTimerPanelId?: string;
     sleepTimerPanelOpen?: boolean;
+    sleepTimerUnit?: SleepTimerUnit;
 }
 
 export function NowPlayingShell({
@@ -85,6 +88,7 @@ export function NowPlayingShell({
     onOpenSleepTimer,
     sleepTimerPanelId,
     sleepTimerPanelOpen = false,
+    sleepTimerUnit,
 }: NowPlayingShellProps) {
     const screenRef = useRef<HTMLDivElement>(null);
     const [controlsRef, controlsHeight] = useElementHeight<HTMLDivElement>();
@@ -158,7 +162,7 @@ export function NowPlayingShell({
                     </IconButton>
                 </div>
                 {onOpenSleepTimer ? (
-                    <HeaderTitleWithSleepTimer label={label} onOpen={onOpenSleepTimer} onRemovedWithFocus={focusMainControl} panelId={sleepTimerPanelId} panelOpen={sleepTimerPanelOpen} />
+                    <HeaderTitleWithSleepTimer label={label} onOpen={onOpenSleepTimer} onRemovedWithFocus={focusMainControl} panelId={sleepTimerPanelId} panelOpen={sleepTimerPanelOpen} unit={sleepTimerUnit} />
                 ) : (
                     <div className={titleClass} style={titleStyle}>
                         {label}

@@ -31,6 +31,7 @@ export interface MediaLibrary {
     artworkProviderId?: string;
     localMetadataMode: number;
     preferLocalArtwork: boolean;
+    defaultAgeRating?: string | null;
 }
 
 export interface LibrarySummary {
