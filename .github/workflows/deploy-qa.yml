@@ -23,7 +23,8 @@ env:
 jobs:
   test:
     name: Test
-    runs-on: ubuntu-latest
+    # The same as Backend in pr-checks.yml, so a test can't pass there and fail here.
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: mirror.gcr.io/pgvector/pgvector:pg16
