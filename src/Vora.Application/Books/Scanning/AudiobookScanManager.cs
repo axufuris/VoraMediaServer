@@ -71,7 +71,7 @@ public sealed class AudiobookScanManager(
 
     private IEnumerable<string> AudioFilesIn(string root, string folder, ScanTarget target) =>
         ResilientDirectory.EnumerateFiles(folder, (skipped, ex) => logger.LogWarning(ex, "Could not read {Folder} in audiobook library {Library}; skipping it.", skipped, target.Name))
-            .Where(file => LibraryMediaFiles.IsSupportedFor(file, target.Type) && !LibraryFileFilter.IsExcluded(Path.GetRelativePath(root, file), target.Exclude));
+            .Where(file => LibraryMediaFiles.IsBookFile(root, file, target.Type, target.Exclude));
 
     private async Task<BookScanResult> ScanAsync(
         Guid libraryId, ScanTarget target, IReadOnlyList<string> reachable, List<AudiobookUnit> units, bool force, ITaskProgressReporter progress, CancellationToken cancellationToken)

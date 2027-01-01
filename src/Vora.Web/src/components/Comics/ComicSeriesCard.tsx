@@ -12,9 +12,11 @@ interface ComicSeriesCardProps {
     size?: 'sm' | 'md';
     fill?: boolean;
     onRemove?: (e: MouseEvent) => void;
+    picked?: boolean;
+    onPick?: (seriesId: string) => void;
 }
 
-export default function ComicSeriesCard({ series, actions, onMenu, size = 'sm', fill, onRemove }: ComicSeriesCardProps) {
+export default function ComicSeriesCard({ series, actions, onMenu, size = 'sm', fill, onRemove, picked, onPick }: ComicSeriesCardProps) {
     return (
         <MediaCard
             title={series.title}
@@ -26,9 +28,10 @@ export default function ComicSeriesCard({ series, actions, onMenu, size = 'sm', 
             isPlayed={series.issues > 0 && series.unread === 0}
             navId={series.id}
             onRemove={onRemove}
-            onClick={() => actions.openSeries(series.id)}
-            onMenu={at => onMenu(series, at)}
-            onPlay={() => { void actions.readSeries(series.id); }}
+            picked={onPick && picked === true}
+            onClick={() => (onPick ?? actions.openSeries)(series.id)}
+            onMenu={onPick ? undefined : at => onMenu(series, at)}
+            onPlay={onPick ? undefined : () => { void actions.readSeries(series.id); }}
             playLabel={`Read ${series.title}`}
         />
     );

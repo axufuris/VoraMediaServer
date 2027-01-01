@@ -72,6 +72,17 @@ public sealed class BookUpNextManagerTests
     }
 
     [Fact]
+    public async Task A_source_that_requires_no_credit_gets_none()
+    {
+        _provider.Credit.Returns((CatalogCredit?)null);
+
+        var upNext = (await AskAsync())!;
+
+        upNext.Kind.Should().Be(BookUpNextKind.NextSeries);
+        upNext.Credit.Should().BeNull();
+    }
+
+    [Fact]
     public async Task A_next_series_that_is_not_on_the_server_is_named()
     {
         var upNext = (await AskAsync())!;

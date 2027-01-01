@@ -1,14 +1,13 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { readingEditService, type EditedKind } from '../../../api/Books/readingEditService';
 import { errorDetail } from '../../../utils/apiError';
-import { ratingChoices } from '../../../utils/contentRatings';
 import Button from '../../Client/Primitives/Button';
 import CloseButton from '../../Client/Primitives/CloseButton';
-import { SelectField, TextArea, TextField } from '../../Client/Primitives/Field';
 import { TabStrip, type TabDefinition } from '../../Client/Primitives/Tabs';
 import ArtworkPicker from '../../Common/ArtworkPicker';
 import LockToggle from '../../Common/LockToggle';
 import { Modal } from '../../Common/Modal';
+import ReadingFieldInput from './ReadingFieldInput';
 import { draftOf, editsFrom, fieldsOf, type Draft, type ReadingField } from './readingFields';
 import { useCoverChoices } from './useCoverChoices';
 
@@ -123,30 +122,7 @@ function EditField({ field, value, locked, onChange, onToggleLock }: { field: Re
                 </label>
                 <LockToggle label={field.label} locked={locked} onToggle={onToggleLock} />
             </div>
-            {field.shape === 'text' || field.shape === 'list' ? (
-                <TextArea id={inputId} rows={field.shape === 'text' ? 6 : Math.max(2, value.split('\n').length)} value={value} onChange={event => onChange(event.target.value)} className="w-full resize-y" />
-            ) : field.shape === 'rating' ? (
-                <SelectField id={inputId} value={value} onChange={event => onChange(event.target.value)} className="w-full">
-                    <option value="">Not rated</option>
-                    {ratingChoices('book', value).map(rating => <option key={rating} value={rating}>{rating}</option>)}
-                </SelectField>
-            ) : field.shape === 'direction' ? (
-                <SelectField id={inputId} value={value} onChange={event => onChange(event.target.value)} className="w-full">
-                    <option value="">Not set</option>
-                    <option value="LeftToRight">Left to right</option>
-                    <option value="RightToLeft">Right to left</option>
-                </SelectField>
-            ) : (
-                <TextField
-                    id={inputId}
-                    type={field.shape === 'line' ? 'text' : field.shape}
-                    step={field.shape === 'number' ? 'any' : undefined}
-                    min={field.shape === 'number' ? 0 : undefined}
-                    value={value}
-                    onChange={event => onChange(event.target.value)}
-                    className={`w-full ${field.shape === 'date' ? 'color-scheme-dark' : ''}`}
-                />
-            )}
+            <ReadingFieldInput id={inputId} field={field} value={value} onChange={onChange} />
         </div>
     );
 }

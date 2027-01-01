@@ -31,7 +31,6 @@ public sealed partial class OpenLibraryBookProvider : IBookMetadataProvider, IPl
     public string DeveloperName => "Andy Xufuris";
     public string DocumentationUrl => "https://openlibrary.org/developers/api";
     public IEnumerable<LibraryKind> SupportedLibraryKinds => [LibraryKind.EBook, LibraryKind.Audiobook];
-    public CatalogCredit Credit { get; } = new("Data from Open Library", "https://openlibrary.org");
 
     public OpenLibraryBookProvider(IHttpClientFactory httpClientFactory, IServiceScopeFactory scopeFactory, ILogger<OpenLibraryBookProvider> logger)
         : this(httpClientFactory, scopeFactory, logger, SharedGate)

@@ -15,6 +15,12 @@ public static class LibraryMediaFiles
         _ => MediaFileExtensions.Video
     };
 
+    public static bool IsBookFile(string root, string filePath, LibraryType libraryType, IReadOnlyList<string> exclude) =>
+        IsSupportedFor(filePath, libraryType)
+        && (libraryType == LibraryType.Audiobook || !Path.GetFileName(filePath).StartsWith('.'))
+        && !LibraryFileFilter.IsExcluded(Path.GetRelativePath(root, filePath), exclude)
+        && !LibraryFileFilter.IsInExcludedFolder(filePath, exclude);
+
     public static bool IsSupportedFor(string filePath, LibraryType libraryType) =>
         ExtensionsFor(libraryType).Contains(Path.GetExtension(filePath).ToLowerInvariant());
 }

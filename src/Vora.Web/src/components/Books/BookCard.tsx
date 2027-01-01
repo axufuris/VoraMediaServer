@@ -15,9 +15,11 @@ interface BookCardProps {
     showSeriesPosition?: boolean;
     captionLines?: string[];
     onRemove?: (e: MouseEvent) => void;
+    picked?: boolean;
+    onPick?: (bookId: string) => void;
 }
 
-export default function BookCard({ book, onOpen, onMenu, onStart, size = 'sm', fill, showSeriesPosition, captionLines, onRemove }: BookCardProps) {
+export default function BookCard({ book, onOpen, onMenu, onStart, size = 'sm', fill, showSeriesPosition, captionLines, onRemove, picked, onPick }: BookCardProps) {
     const numbered = showSeriesPosition && book.seriesPosition != null ? [`Book ${book.seriesPosition}`] : undefined;
     return (
         <MediaCard
@@ -32,9 +34,10 @@ export default function BookCard({ book, onOpen, onMenu, onStart, size = 'sm', f
             progressPercent={bookProgressPercent(book)}
             navId={book.id}
             onRemove={onRemove}
-            onClick={() => onOpen(book.id)}
-            onMenu={at => onMenu(book, at)}
-            onPlay={book.isProtected ? undefined : () => onStart(book)}
+            picked={onPick && picked === true}
+            onClick={() => (onPick ?? onOpen)(book.id)}
+            onMenu={onPick ? undefined : at => onMenu(book, at)}
+            onPlay={onPick || book.isProtected ? undefined : () => onStart(book)}
             playLabel={`${isEbook(book) ? 'Read' : 'Listen to'} ${book.title}`}
         />
     );
