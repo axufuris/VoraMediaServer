@@ -43,8 +43,10 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         (await after.ProfileChannelFavorites.CountAsync(cancellationToken)).Should().Be(0);
     }
 
+    private static readonly List<string> ReadingRows = SmartListDefaults.All.Where(d => d.DisplayOrder > 12 || d.Key is "continue-reading" or "next-in-your-series").Select(d => d.Key).ToList();
+
     private static async Task<List<(Guid Id, int Order, string? Key)>> SmartListOrderAsync(VoraDbContext db, CancellationToken cancellationToken) =>
-        (await db.Set<SmartList>().AsNoTracking().Where(l => l.DefaultKey != "continue-reading").Select(l => new { l.Id, l.DisplayOrder, l.DefaultKey }).ToListAsync(cancellationToken))
+        (await db.Set<SmartList>().AsNoTracking().Where(l => l.DefaultKey == null || !ReadingRows.Contains(l.DefaultKey)).Select(l => new { l.Id, l.DisplayOrder, l.DefaultKey }).ToListAsync(cancellationToken))
             .Select(l => (l.Id, l.DisplayOrder, l.DefaultKey)).OrderBy(l => l.Id).ToList();
 
     [Fact]
@@ -1440,7 +1442,7 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
 
     private static async Task<List<(string? Key, int Order, string Title)>> HomeRowsAsync(VoraDbContext db, CancellationToken cancellationToken) =>
         (await db.Set<SmartList>().AsNoTracking().ToListAsync(cancellationToken))
-            .Where(l => l.DefaultKey != "continue-reading")
+            .Where(l => l.DefaultKey == null || !ReadingRows.Contains(l.DefaultKey))
             .OrderBy(l => l.DisplayOrder)
             .Select(l => (l.DefaultKey, l.DisplayOrder, l.Title))
             .ToList();
