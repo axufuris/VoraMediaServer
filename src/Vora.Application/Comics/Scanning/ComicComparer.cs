@@ -15,7 +15,7 @@ public sealed class ComicComparer(IComicReader comics) : IComicComparer
     public const int FewestPagesOfAComic = 4;
     private const int PageWidth = 240;
     private const int PagesSought = 5;
-    private const int PagesSearched = 5;
+    private const int PagesSearchedEachWay = 2;
     private const int PagesAlike = 2;
 
     public async Task<bool?> CompareAsync(string one, string other, CancellationToken cancellationToken = default)
@@ -37,11 +37,12 @@ public sealed class ComicComparer(IComicReader comics) : IComicComparer
     private async Task<bool?> ShareAPageAsync(string one, int pages, string other, int otherPages, CancellationToken cancellationToken)
     {
         var known = new Dictionary<int, ComicPagePrint?>();
+        var reach = PagesSearchedEachWay + Math.Abs(pages - otherPages);
         int alike = 0, compared = 0;
         foreach (var index in Enumerable.Range(0, PagesSought).Select(step => step * (pages - 1) / PagesSought).Distinct())
         {
             if (await PrintAsync(one, index, cancellationToken) is not { } sought) continue;
-            var nearest = Enumerable.Range(index - PagesSearched / 2, PagesSearched).Where(i => i >= 0 && i < otherPages).OrderBy(i => Math.Abs(i - index));
+            var nearest = Enumerable.Range(0, otherPages).Where(i => Math.Abs(i - index) <= reach).OrderBy(i => Math.Abs(i - index));
             foreach (var place in nearest)
             {
                 if (!known.TryGetValue(place, out var found)) known[place] = found = await PrintAsync(other, place, cancellationToken);

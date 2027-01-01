@@ -187,7 +187,7 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         return output.ToArray();
     }
 
-    private string Draw(string relative, int story, int pages = 8, int skipped = 0, string name = "{0}.png")
+    private string Draw(string relative, int story, int pages = 8, int skipped = 0, string name = "{0}.png", bool advertisements = false)
     {
         var path = Path.Combine(Shelf, relative.Replace('/', Path.DirectorySeparatorChar));
         Directory.CreateDirectory(Path.GetDirectoryName(path) ?? Shelf);
@@ -196,7 +196,7 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         for (var i = skipped; i < pages; i++)
         {
             using var entry = zip.CreateEntry(string.Format(name, i.ToString("D3"))).Open();
-            entry.Write(Drawn(story, i));
+            entry.Write(advertisements && i < 12 ? Drawn(story + 500, i) : Drawn(story, advertisements ? i - 12 : i));
         }
         return path;
     }
@@ -220,12 +220,13 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         Draw($"{folder} (1).cbz", story: 1, skipped: 1);
         Draw($"{folder} (2).cbz", story: 2, name: "Harbor Watch - The Short Winter 01/page {0}.png");
         Draw($"{folder} (3).cbz", story: 3);
+        Draw($"{folder} (4).cbz", story: 1, pages: 20, advertisements: true);
         await ScanAsync();
 
         var issues = await IssuesAsync();
         issues.Select(i => (i.Title, i.MediaParts.Count)).Should().BeEquivalentTo([
-            ("Harbor Watch #1", 2), ("Harbor Watch #1: Harbor Watch - The Short Winter", 1), ("Harbor Watch #1", 1)]);
-        issues[0].MediaParts.Should().HaveCount(2);
+            ("Harbor Watch #1", 3), ("Harbor Watch #1: Harbor Watch - The Short Winter", 1), ("Harbor Watch #1", 1)]);
+        issues[0].MediaParts.Should().HaveCount(3);
 
         await ReadAgainAsync();
         (await IssuesAsync()).Select(i => (i.Id, i.IssueKey, i.MediaParts.Count)).Should().Equal(issues.Select(i => (i.Id, i.IssueKey, i.MediaParts.Count)));
