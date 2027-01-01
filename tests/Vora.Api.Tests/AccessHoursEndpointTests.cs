@@ -72,6 +72,22 @@ public class AccessHoursEndpointTests(VoraApiTestFactory factory) : IClassFixtur
         edit.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
+    [Theory]
+    [InlineData("/api/books/{0}/progress")]
+    [InlineData("/api/comics/issues/{0}/progress")]
+    [InlineData("/api/podcasts/episodes/{0}/state")]
+    public async Task The_place_in_what_was_open_can_still_be_saved(string route)
+    {
+        var home = await SeedAsync();
+        using var client = As(home.AccountId, home.KidId);
+
+        using var answer = await client.PostAsJsonAsync(string.Format(System.Globalization.CultureInfo.InvariantCulture, route, Guid.NewGuid()), new { }, TestContext.Current.CancellationToken);
+
+        (await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Should().NotContain("outside_allowed_hours");
+        answer.StatusCode.Should().NotBe(HttpStatusCode.Forbidden);
+        answer.StatusCode.Should().NotBe(HttpStatusCode.MethodNotAllowed);
+    }
+
     [Fact]
     public async Task It_can_still_switch_to_another_profile()
     {

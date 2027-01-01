@@ -8,7 +8,8 @@ public sealed class OpenOutsideHoursAttribute : Attribute;
 
 public static class AccessHoursEndpoints
 {
-    // For what a profile still needs while its hours are over: to see who else can sign in, to switch, and to end its stream.
+    // For what a profile still needs while its hours are over: to see who else can sign in, to switch, and to end
+    // what it was playing or reading with its place kept.
     public static TBuilder OpenOutsideHours<TBuilder>(this TBuilder route) where TBuilder : IEndpointConventionBuilder => route.WithMetadata(new OpenOutsideHoursAttribute());
 }
 
