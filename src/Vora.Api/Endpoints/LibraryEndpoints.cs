@@ -75,10 +75,12 @@ public static class LibraryEndpoints
             .Produces(StatusCodes.Status204NoContent);
     }
 
-    private static async Task<IResult> GetLibrariesAsync(ClaimsPrincipal user, ILibraryManager manager)
+    private static async Task<IResult> GetLibrariesAsync(ClaimsPrincipal user, HttpRequest request, ILibraryManager manager)
     {
         var libraries = await manager.GetLibrariesAsync(user.HasAllLibraryAccess(), user.GetAllowedLibraryIds());
-        return Results.Ok(libraries);
+        return Results.Ok(request.ClientShows(ClientCapabilities.Audiobooks)
+            ? libraries
+            : libraries.Where(l => l.Type != nameof(Vora.Domain.Enums.LibraryType.Audiobook)));
     }
 
     private static async Task<IResult> GetLibraryAsync(Guid id, ClaimsPrincipal user, ILibraryManager manager)

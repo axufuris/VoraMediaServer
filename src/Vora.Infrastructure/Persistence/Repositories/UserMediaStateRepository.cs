@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Vora.Application.Books;
 using Vora.Application.Libraries.ViewModels;
 using Vora.Application.Media;
 using Vora.Application.Media.ViewModels;
@@ -379,6 +380,11 @@ public class UserMediaStateRepository : IUserMediaStateRepository
             : new List<UserMediaRating>();
         _context.UserMediaStates.RemoveRange(states);
         _context.UserMediaRatings.RemoveRange(profileRatings);
+        if (watchHistory)
+        {
+            _context.UserReadingStates.RemoveRange(await _context.UserReadingStates.Where(s => s.ProfileId == profileId).ToListAsync());
+            _context.ReadingHistory.RemoveRange(await _context.ReadingHistory.Where(h => h.ProfileId == profileId).ToListAsync());
+        }
 
         // The stored For You rows were built from what is being cleared ("Because
         // you watched ..."), so they go too and are built again from what is left.
@@ -398,13 +404,14 @@ public class UserMediaStateRepository : IUserMediaStateRepository
                 archive.IsHiddenFromContinueWatching = false;
                 archive.LastPlayedAt = null;
                 archive.StateChangedAt = null;
+                if (PreservedReading.From(archive.ReadingJson) is { } read) archive.ReadingJson = (read with { State = null, History = [] }).ToJson();
             }
             if (ratings)
             {
                 archive.Rating = null;
                 archive.RatedAt = null;
             }
-            if (!archive.HasState && archive.Rating is null) _context.PreservedUserMediaData.Remove(archive);
+            if (!archive.HasState && archive.Rating is null && archive.ReadingJson is null) _context.PreservedUserMediaData.Remove(archive);
         }
 
         await _context.SaveChangesAsync();

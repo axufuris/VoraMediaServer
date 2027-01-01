@@ -53,17 +53,15 @@ public class PostgresMigrationHistoryTests(PostgresDatabase database) : IClassFi
         Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
         var cancellationToken = TestContext.Current.CancellationToken;
         await using var legacy = new LegacyDatabase();
-        await legacy.BuildEarlierCombinedStateAsync(LegacyDatabase.FirstCombinedMigration, withTaskTable: false, cancellationToken);
-
         var user = new User { Email = "parent@example.com", DisplayName = "Parent" };
         var profile = new UserProfile { Id = Guid.NewGuid(), Name = "Kid", UserId = user.Id };
         var playlist = new IptvPlaylist { Id = Guid.NewGuid(), Name = "Cable" };
         List<(Guid Id, int Order, string? Key)> listsBefore;
-        await legacy.SeedAsync(db =>
+        await legacy.BuildEarlierCombinedStateAsync(LegacyDatabase.FirstCombinedMigration, withTaskTable: false, cancellationToken, db =>
         {
             db.AddRange(user, profile, playlist, new ProfileChannelFavorite { ProfileId = profile.Id, PlaylistId = playlist.Id, ExternalChannelId = "cnn.us" });
             return db.SaveChangesAsync(cancellationToken);
-        }, cancellationToken);
+        });
         await using (var before = legacy.NewContext())
         {
             await before.Database.ExecuteSqlRawAsync("UPDATE \"SmartLists\" SET \"DisplayOrder\" = 0 WHERE \"DefaultKey\" = 'favorite-channels'", cancellationToken);

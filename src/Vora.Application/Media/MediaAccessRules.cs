@@ -18,7 +18,7 @@ public static class MediaAccessRules
         || access.AllowedBookRatings.Count > 0
         || access.AllowedComicRatings.Count > 0;
 
-    private static bool LimitsAnyRating(this MediaAccessFilter access) =>
+    public static bool LimitsAnyRating(this MediaAccessFilter access) =>
         access.AllowedMovieRatings.Count > 0
         || access.AllowedTvRatings.Count > 0
         || access.AllowedMusicRatings.Count > 0
@@ -26,7 +26,10 @@ public static class MediaAccessRules
         || access.AllowedComicRatings.Count > 0
         || access.BlockUnratedContent;
 
-    public static Expression<Func<MediaItem, bool>> Visible(MediaAccessFilter access)
+    public static Expression<Func<MediaItem, bool>> Visible(MediaAccessFilter access) =>
+        Openable(access).And(m => !(m is Book));
+
+    public static Expression<Func<MediaItem, bool>> Openable(MediaAccessFilter access)
     {
         Expression<Func<MediaItem, bool>> visible = m => m.MissingSince == null;
 

@@ -22,7 +22,7 @@ public static class LibraryCapabilities
         type is LibraryType.Movie or LibraryType.TvShow;
 
     public static bool LooksUpMetadataOnline(this LibraryType type) =>
-        type is LibraryType.Movie or LibraryType.TvShow or LibraryType.Music or LibraryType.LiveTv;
+        type is not LibraryType.HomeVideo && !type.HoldsBooks();
 
     public static bool HasLinkedVideos(this LibraryType type) =>
         type is LibraryType.Movie or LibraryType.TvShow;

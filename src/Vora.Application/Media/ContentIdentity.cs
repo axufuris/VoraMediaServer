@@ -1,4 +1,7 @@
+using Vora.Application.Books;
+using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Media;
+using Vora.Domain.Enums;
 
 namespace Vora.Application.Media;
 
@@ -36,7 +39,7 @@ public static class ContentIdentity
     }
 
     public static string? Compute(ContentIdentitySource source) =>
-        Compute(
+        source.Type == "book" ? BookKey(source) : Compute(
             source.Type, source.TmdbId, source.ImdbId, source.TvdbId,
             source.SeasonNumber, source.EpisodeNumber,
             source.SeriesTmdbId, source.SeriesImdbId, source.SeriesTvdbId);
@@ -49,8 +52,14 @@ public static class ContentIdentity
                 : m is TvShow ? "show"
                 : m is Season ? "season"
                 : m is Episode ? "episode"
+                : m is Book ? "book"
                 : "other",
             Title = m.Title,
+            BookFormat = m is Book ? ((Book)m).Format : null,
+            BookAsin = m is Book ? ((Book)m).Asin : null,
+            BookIsbn = m is Book ? ((Book)m).Isbn : null,
+            BookAuthors = m is Book ? ((Book)m).Authors : null,
+            BookNarrators = m is Book ? ((Book)m).Narrators : null,
             ReleaseDate = m.ReleaseDate,
             LibraryId = m.LibraryId,
             TmdbId = m.TmdbId,
@@ -76,6 +85,17 @@ public static class ContentIdentity
                 : m is Episode ? ((Episode)m).Season.TvShow.TvdbId
                 : null
         });
+
+    private static string? BookKey(ContentIdentitySource source)
+    {
+        if (source.BookFormat == BookFormat.Audiobook && !string.IsNullOrWhiteSpace(source.BookAsin)) return $"audiobook:asin:{source.BookAsin}";
+        if (source.BookFormat == BookFormat.EBook && !string.IsNullOrWhiteSpace(source.BookIsbn)) return $"ebook:isbn:{source.BookIsbn}";
+
+        var work = BookNames.WorkKey(source.Title, BookNames.SplitPeople(source.BookAuthors).FirstOrDefault());
+        return source.BookFormat == BookFormat.Audiobook
+            ? $"audiobook:{work}|{BookNames.Key(source.BookNarrators)}"
+            : $"ebook:{work}";
+    }
 
     private static string? PickId(string? tmdbId, string? imdbId, string? tvdbId)
     {
@@ -103,4 +123,9 @@ public sealed class ContentIdentitySource
     public string? SeriesTmdbId { get; set; }
     public string? SeriesImdbId { get; set; }
     public string? SeriesTvdbId { get; set; }
+    public BookFormat? BookFormat { get; set; }
+    public string? BookAsin { get; set; }
+    public string? BookIsbn { get; set; }
+    public string? BookAuthors { get; set; }
+    public string? BookNarrators { get; set; }
 }

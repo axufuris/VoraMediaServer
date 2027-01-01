@@ -60,6 +60,7 @@ public class SearchRepository(VoraDbContext context) : ISearchRepository
         return await context.Actors
             .AsNoTracking()
             .Where(a => EF.Functions.ILike(a.Name, searchPattern))
+            .Where(a => !a.Roles.Any() || a.Roles.Any(r => !(r.MediaItem is Vora.Domain.Entities.Books.Book)))
             .OrderBy(a => a.Name)
             .Take(limit)
             .Select(ActorSearchResultVM.Projection)

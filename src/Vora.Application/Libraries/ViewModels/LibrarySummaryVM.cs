@@ -21,6 +21,7 @@ public class LibrarySummaryVM
                 : l.Type == LibraryType.Music ? "Music"
                 : l.Type == LibraryType.HomeVideo ? "HomeVideo"
                 : l.Type == LibraryType.LiveTv ? "LiveTv"
+                : l.Type == LibraryType.Audiobook ? "Audiobook"
                 : "Unknown"
         };
 }

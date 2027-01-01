@@ -30,7 +30,7 @@ public class ActorVM
             Filmography = a.Roles
                 // Exclude trashed titles (MissingSince != null): a removed item
                 // lingers in Trash but must not show in the actor's filmography.
-                .Where(r => r.MediaItem.MissingSince == null)
+                .Where(r => r.MediaItem.MissingSince == null && !(r.MediaItem is Vora.Domain.Entities.Books.Book))
                 .Select(r => new ActorRoleVM
             {
                 Id = r.MediaItem.Id,

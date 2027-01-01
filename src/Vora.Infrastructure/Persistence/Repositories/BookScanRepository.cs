@@ -175,7 +175,7 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
         var paths = record.Files.Select(f => f.Path).ToList();
         var elsewhere = await context.MediaParts
             .Include(p => p.AudioTracks)
-            .Where(p => p.MediaItemId != null && p.MediaItemId != book.Id && p.MediaItem!.LibraryId == record.LibraryId && paths.Contains(p.FilePath))
+            .Where(p => paths.Contains(p.FilePath) && context.Books.Any(b => b.Id == p.MediaItemId && b.Id != book.Id && b.LibraryId == record.LibraryId))
             .ToListAsync(cancellationToken);
         var losing = elsewhere.Select(p => p.MediaItemId).OfType<Guid>().Distinct().ToList();
 
