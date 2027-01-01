@@ -20,6 +20,7 @@ public interface IBookRepository
     Task<List<ContinueListeningBookVM>> GetUnfinishedAsync(Guid profileId, MediaAccessFilter access, int limit, CancellationToken cancellationToken = default);
     Task<List<ContinueReadingBookVM>> GetUnreadAsync(Guid profileId, MediaAccessFilter access, int limit, CancellationToken cancellationToken = default);
     Task<BookFacts?> GetFactsAsync(Guid bookId, MediaAccessFilter access, CancellationToken cancellationToken = default);
+    Task<List<Guid>?> GetIdsToMarkAsync(Guid profileId, Guid seriesId, bool finished, BookFormat? format, Guid? throughBookId, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<List<BookFile>> GetFilesAsync(Guid bookId, CancellationToken cancellationToken = default);
     Task<ReadingHistoryPageVM> GetHistoryAsync(Guid profileId, BookFormat? format, MediaAccessFilter access, int skip, int take, CancellationToken cancellationToken = default);
 }

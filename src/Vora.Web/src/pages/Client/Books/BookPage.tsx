@@ -19,6 +19,8 @@ import MediaCard from '../../../components/Client/Primitives/MediaCard';
 import MediaRow, { MediaRowItem } from '../../../components/Client/Primitives/MediaRow';
 import { menuAction, menuSeparator } from '../../../components/Client/Primitives/menuEntries';
 import HeroFavorite from '../../../components/Favorites/HeroFavorite';
+import HeroRate from '../../../components/Media/HeroRate';
+import ViewerRatings from '../../../components/Media/ViewerRatings';
 import SectionHeader from '../../../components/Client/Primitives/SectionHeader';
 import { useDialog } from '../../../dialogs';
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
@@ -149,6 +151,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                         {book.isFinished && <HeroChip tone="accent">Finished</HeroChip>}
                     </>
                 }
+                ratings={<ViewerRatings myRating={book.myRating} serverAdminRating={book.serverAdminRating} isAdmin={isAdmin} />}
                 credits={
                     <HeroCredits
                         others={[
@@ -179,6 +182,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                         <HeroIconButton label={wantedLabel(book.format, isWanted)} active={isWanted} onClick={() => { void toggleWanted(); }}>
                             <BookmarkIcon size={20} filled={isWanted} />
                         </HeroIconButton>
+                        <HeroRate id={book.id} title={book.title} myRating={book.myRating} serverId={serverId} onChanged={onChanged} />
                         <HeroFavorite kind="titles" id={book.id} serverId={serverId} />
                         <HeroMoreButton title={book.title} entries={[...actions.menuFor(book, { onBookPage: true }), ...adminEntries]} />
                     </>

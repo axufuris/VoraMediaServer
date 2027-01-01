@@ -95,7 +95,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
         var extra = await context.Books
             .AsNoTracking()
             .Where(b => b.Id == bookId)
-            .Select(b => new { b.Overview, b.Publisher, b.GenreNames, b.ThirdPartyRating1, b.ThirdPartyRating1Name, b.Language, b.Isbn, b.Asin, b.IsAbridged, b.IsProtected, Files = b.MediaParts.OrderBy(p => p.PartNumber).Select(p => p.Container).ToList(), b.WorkId, Rating = b.ContentRating ?? b.Library.DefaultAgeRating })
+            .Select(b => new { b.Overview, b.Publisher, b.GenreNames, b.ThirdPartyRating1, b.ThirdPartyRating1Name, b.Language, b.Isbn, b.Asin, b.IsAbridged, b.IsProtected, Files = b.MediaParts.OrderBy(p => p.PartNumber).Select(p => p.Container).ToList(), b.WorkId, Rating = b.ContentRating ?? b.Library.DefaultAgeRating, b.ServerAdminRating, MyRating = context.UserMediaRatings.Where(r => r.ProfileId == profileId && r.MediaItemId == b.Id).Select(r => (decimal?)r.Rating).FirstOrDefault() })
             .FirstAsync(cancellationToken);
         var state = profileId == null
             ? null
@@ -136,6 +136,8 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
             Isbn = extra.Isbn,
             Asin = extra.Asin,
             AgeRating = extra.Rating,
+            MyRating = extra.MyRating,
+            ServerAdminRating = extra.ServerAdminRating,
             IsAbridged = extra.IsAbridged,
             IsProtected = extra.IsProtected,
             FileFormats = item.Format == BookFormat.EBook ? extra.Files.OfType<string>().Distinct().ToList() : [],
@@ -299,6 +301,28 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
                 LastReadAt = r.State.LastReadAt ?? DateTime.MinValue
             })
             .ToListAsync(cancellationToken);
+
+    public async Task<List<Guid>?> GetIdsToMarkAsync(Guid profileId, Guid seriesId, bool finished, BookFormat? format, Guid? throughBookId, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var inSeries = Openable(access).Where(b => b.SeriesId == seriesId);
+        if (!await inSeries.AnyAsync(cancellationToken)) return null;
+
+        if (throughBookId is { } lastId)
+        {
+            var last = await inSeries.Where(b => b.Id == lastId).Select(b => new { b.Format, b.SeriesPosition }).FirstOrDefaultAsync(cancellationToken);
+            if (last == null) return null;
+            format = last.Format;
+            inSeries = inSeries.Where(b => b.Id == lastId || b.SeriesPosition <= last.SeriesPosition);
+        }
+        if (format != null) inSeries = inSeries.Where(b => b.Format == format);
+
+        return await inSeries
+            .Where(b => context.UserReadingStates.Any(s => s.ProfileId == profileId && s.MediaItemId == b.Id && s.IsFinished) != finished)
+            .OrderBy(b => b.SeriesPosition)
+            .ThenBy(b => b.Id)
+            .Select(b => b.Id)
+            .ToListAsync(cancellationToken);
+    }
 
     public async Task<BookFacts?> GetFactsAsync(Guid bookId, MediaAccessFilter access, CancellationToken cancellationToken = default)
     {
