@@ -4,6 +4,7 @@ export interface ReaderEngineEvents {
     moved(locator: ReadingLocator, atEnd: boolean): void;
     tapped(tap: ReaderTap): void;
     dragged(): void;
+    swiped(side: 'left' | 'right'): void;
     selected(selection: ReaderSelection | undefined): void;
     chapterFailed(place: ReadingLocator): void;
     linkOpened(address: string): void;

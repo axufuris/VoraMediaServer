@@ -124,6 +124,7 @@ export class ReaderCore {
             moved: (locator, atEnd) => this.moved(locator, atEnd),
             tapped: tap => this.tapped(tap),
             dragged: () => this.leaveSpoken(),
+            swiped: side => void this.turnTowards(side),
             selected: selection => events.selected?.(selection && { ...selection, locator: this.named(selection.locator) }),
             linkOpened: address => events.linkOpened?.(address),
             chapterFailed: failed => { if (!this.opening) events.chapterFailed?.(failed); },

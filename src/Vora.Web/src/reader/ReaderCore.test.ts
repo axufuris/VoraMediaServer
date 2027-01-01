@@ -227,6 +227,8 @@ describe('where the reader is', () => {
         const right = setUp({}, { manifest: { ...book.manifest, metadata: { title: 'A book', readingProgression: 'rtl' } } });
         await right.core.turnTowards('right');
         expect(right.engine.previous).toHaveBeenCalled();
+        right.tell().swiped('left');
+        expect(right.engine.next).toHaveBeenCalled();
     });
 
     it('turns pages at the edges, opens the controls in the middle', () => {
