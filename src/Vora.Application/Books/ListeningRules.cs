@@ -7,6 +7,7 @@ public static class ListeningRules
 {
     public const double MinimumSeconds = 30;
     public const double EndingSeconds = 30;
+    public const double SamePlaceSeconds = 0.5;
     public const double SlowestSpeed = 0.5;
     public const double FastestSpeed = 3.5;
 
@@ -14,6 +15,9 @@ public static class ListeningRules
 
     public static double? Speed(double? speed) =>
         speed is { } wanted && double.IsFinite(wanted) ? Math.Round(Math.Clamp(wanted, SlowestSpeed, FastestSpeed), 2) : null;
+
+    public static bool IsStillThere(UserReadingState? state, double positionSeconds) =>
+        state is { LastReadAt: not null, IsFinished: false, IsHiddenFromContinue: false, PositionSeconds: { } saved } && Math.Abs(saved - positionSeconds) < SamePlaceSeconds;
 
     public static bool IsCredits(string? chapterTitle) => CreditsTitles.Contains(BookNames.Key(chapterTitle));
 
