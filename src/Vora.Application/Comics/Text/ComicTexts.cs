@@ -2,7 +2,10 @@ using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
+using SixLabors.ImageSharp.Processing;
 using Vora.Application.Books.Files;
+using Vora.Domain.Entities.Comics;
 
 namespace Vora.Application.Comics.Text;
 
@@ -22,6 +25,7 @@ public sealed class ComicTexts(IComicReader reader, IComicLetterReader letters, 
 {
     private const string Note = "text-1";
     private const int PictureWidth = 1600;
+    private const double TallestAtOnce = 2.5;
     private readonly SemaphoreSlim _turn = new(1);
 
     public bool AreOffered => models.AreReady;
@@ -60,7 +64,7 @@ public sealed class ComicTexts(IComicReader reader, IComicLetterReader letters, 
             using var content = new MemoryStream();
             await picture.Content.CopyToAsync(content, cancellationToken);
             var bytes = content.ToArray();
-            var lines = await letters.ReadAsync(bytes, files, cancellationToken);
+            var lines = await LinesAsync(bytes, files, cancellationToken);
             return await Task.Run(() => ComicTextLayout.Group(bytes, lines), cancellationToken);
         }
         catch (Exception ex) when (ex is ImageFormatException or BookFileException { Problem: BookFileProblem.Unsupported })
@@ -68,6 +72,28 @@ public sealed class ComicTexts(IComicReader reader, IComicLetterReader letters, 
             logger.LogDebug("The text on page {Page} of {FilePath} can't be read: {Reason}", page + 1, path, ex.Message);
             return [];
         }
+    }
+
+    private async Task<IReadOnlyList<ComicTextLine>> LinesAsync(byte[] picture, ComicTextModelFiles files, CancellationToken cancellationToken)
+    {
+        var size = Image.Identify(picture).Size;
+        if (size.Height <= size.Width * TallestAtOnce) return await letters.ReadAsync(picture, files, cancellationToken);
+
+        int step = size.Width, around = size.Width / 4;
+        var lines = new List<ComicTextLine>();
+        using var whole = Image.Load<Rgb24>(picture);
+        for (var top = 0; top < size.Height; top += step)
+        {
+            int bottom = Math.Min(size.Height, top + step), from = Math.Max(0, top - around), to = Math.Min(size.Height, bottom + around);
+            using var part = whole.Clone(image => image.Crop(Rectangle.FromLTRB(0, from, size.Width, to)));
+            using var jpeg = new MemoryStream();
+            await part.SaveAsJpegAsync(jpeg, cancellationToken);
+            double scale = (double)(to - from) / size.Height, offset = (double)from / size.Height;
+            lines.AddRange((await letters.ReadAsync(jpeg.ToArray(), files, cancellationToken))
+                .Select(line => line with { Place = new ComicPanel(line.Place.Left, offset + line.Place.Top * scale, line.Place.Width, line.Place.Height * scale) })
+                .Where(line => (line.Place.Top + line.Place.Height / 2) * size.Height is var middle && middle >= top && middle < bottom));
+        }
+        return lines;
     }
 
     private List<ComicTextRegion>? Kept(ComicFileStamp stamp, int page)

@@ -1,7 +1,7 @@
 import type { PageSize } from './comicPages';
 
 const WIDEST_COLUMN = 800;
-const READING_LINE = 0.35;
+export const READING_LINE = 0.35;
 
 export interface ColumnPlace {
     page: number;

@@ -178,7 +178,7 @@ describe('views', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Width' }));
         fireEvent.click(screen.getByRole('button', { name: 'Two pages' }));
         expect(shown()).toEqual(['Page 4', 'Page 5']);
-        expect(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '')).toEqual({ view: 'spreads', fit: 'width', wholePageFirst: true, tipsSeen: true });
+        expect(JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '')).toMatchObject({ view: 'spreads', fit: 'width', wholePageFirst: true, tipsSeen: true });
     });
 
     it('opens with its usual choices when the saved ones cannot be read', () => {

@@ -146,6 +146,7 @@ export interface ComicPage {
     largeUrl: string;
     isCredits: boolean;
     panelsUrl?: string | null;
+    textUrl?: string | null;
 }
 
 export interface ComicPanel {
@@ -153,6 +154,12 @@ export interface ComicPanel {
     top: number;
     width: number;
     height: number;
+}
+
+export interface ComicTextRegion extends ComicPanel {
+    kind: 'Speech' | 'Caption' | 'Sound';
+    text: string;
+    panel?: number | null;
 }
 
 export interface ComicPages {
@@ -296,6 +303,9 @@ export const comicService = {
 
     getPanels: async (panelsUrl: string, rightToLeft: boolean, serverId?: string): Promise<ComicPanel[]> =>
         (await apiClient.get<{ panels: ComicPanel[] }>(panelsUrl.replace(/^\/api|\?.*$/g, ''), { params: { rightToLeft }, serverId })).data.panels,
+
+    getText: async (textUrl: string, rightToLeft: boolean, serverId?: string): Promise<ComicTextRegion[]> =>
+        (await apiClient.get<{ regions: ComicTextRegion[] }>(textUrl.replace(/^\/api|\?.*$/g, ''), { params: { rightToLeft }, serverId })).data.regions,
 
     savePanels: async (issueId: string, versionId: string, index: number, panels: ComicPanel[] | null, serverId?: string): Promise<void> => {
         await apiClient.put(`/comics/issues/${issueId}/versions/${versionId}/pages/${index}/panels`, { panels }, { serverId });

@@ -3,6 +3,7 @@ import { prefersReducedMotion } from '../../utils/reducedMotion';
 import ComicPageImage from './ComicPageImage';
 import type { ComicReaderPage, PageSize } from './comicPages';
 import { cameraOn, type ComicPanel } from './guidedView';
+import SpokenMark from './SpokenMark';
 import { usePageGestures, type TurnSide } from './usePageGestures';
 
 interface ComicGuidedViewProps {
@@ -11,6 +12,7 @@ interface ComicGuidedViewProps {
     page: ComicReaderPage;
     size: PageSize;
     panel: ComicPanel | null;
+    spoken?: ComicPanel | null;
     onTurn: (side: TurnSide) => void;
     onTap: () => void;
     onMeasured: (size: PageSize) => void;
@@ -20,7 +22,7 @@ interface ComicGuidedViewProps {
 const NOTHING = () => undefined;
 const MOVE = 'duration-[420ms] ease-[cubic-bezier(0.4,0,0.2,1)]';
 
-export default function ComicGuidedView({ viewRef, view, page, size, panel, onTurn, onTap, onMeasured, onFailed }: ComicGuidedViewProps) {
+export default function ComicGuidedView({ viewRef, view, page, size, panel, spoken, onTurn, onTap, onMeasured, onFailed }: ComicGuidedViewProps) {
     usePageGestures(viewRef, {
         zoom: 1, wheelZooms: false, canSwipe: true, hasEdges: true,
         onZoom: NOTHING, onPinchStart: NOTHING, onPinch: NOTHING, onPinchEnd: NOTHING,
@@ -40,7 +42,9 @@ export default function ComicGuidedView({ viewRef, view, page, size, panel, onTu
                 className={`absolute left-0 top-0 origin-top-left ${moves ? `transition-transform ${MOVE}` : ''}`}
                 style={{ width: whole.width, height: whole.height, transform: `translate(${camera.x}px, ${camera.y}px) scale(${whole.width > 0 ? camera.width / whole.width : 1})` }}
             >
-                <ComicPageImage key={page.address} page={page} size={whole} onMeasured={onMeasured} onFailed={onFailed} />
+                <ComicPageImage key={page.address} page={page} size={whole} onMeasured={onMeasured} onFailed={onFailed}>
+                    {spoken && <SpokenMark place={spoken} enlarged={whole.width > 0 ? camera.width / whole.width : 1} onShown={NOTHING} />}
+                </ComicPageImage>
                 <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-visible">
                     <div
                         className={`absolute shadow-[0_0_0_200vmax_var(--vora-bg-canvas)] ${moves ? `transition-[left,top,width,height,opacity] ${MOVE}` : ''}`}

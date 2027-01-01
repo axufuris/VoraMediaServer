@@ -199,7 +199,7 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
             IsCredits = edit?.IsCredits ?? isCredits,
             IsEdited = edit != null,
             PanelsUrl = (edit?.Panels is { } panels ? panels.Count == 0 : isStrip || (edit?.IsCredits ?? isCredits) || isCover) ? null : string.Create(CultureInfo.InvariantCulture, $"{root}/{page.Index}/panels?rightToLeft={(rightToLeft ? "true" : "false")}"),
-            TextUrl = !hasText || !known || isStrip || (edit?.IsCredits ?? isCredits) ? null : string.Create(CultureInfo.InvariantCulture, $"{root}/{page.Index}/text?rightToLeft={(rightToLeft ? "true" : "false")}")
+            TextUrl = !hasText || !known || (edit?.IsCredits ?? isCredits) ? null : string.Create(CultureInfo.InvariantCulture, $"{root}/{page.Index}/text?rightToLeft={(rightToLeft ? "true" : "false")}")
         };
     }
 

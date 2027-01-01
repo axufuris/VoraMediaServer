@@ -127,6 +127,7 @@ function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenRea
     };
 
     const findPanels = useCallback((address: string, rightToLeft: boolean) => comicService.getPanels(address, rightToLeft, serverId), [serverId]);
+    const findText = useCallback((address: string, rightToLeft: boolean) => comicService.getText(address, rightToLeft, serverId), [serverId]);
 
     const { next } = issue;
     return (
@@ -140,6 +141,7 @@ function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenRea
             onClose={onClose}
             onPageFailed={renewAddresses}
             findPanels={findPanels}
+            findText={findText}
             startsGuided={isGuided(issue.seriesId)}
             onGuidedChange={guided => rememberGuided(issue.seriesId, guided)}
             next={next ? { title: next.title, detail: next.storyTitle, coverUrl: next.coverUrl, onRead: () => onNext(next.id) } : undefined}
