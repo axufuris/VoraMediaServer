@@ -24,6 +24,7 @@ public static class LibraryFileFilter
     {
         if (IsMacResourceFork(filePath) || IsPlexOptimizedCopy(filePath)) return true;
         if (excludeFilters == null || excludeFilters.Count == 0) return false;
+        if (IsInExcludedFolder(filePath, excludeFilters)) return true;
 
         var name = Path.GetFileName(filePath);
         var directory = Path.GetDirectoryName(filePath) ?? string.Empty;
@@ -37,6 +38,17 @@ public static class LibraryFileFilter
         }
         return false;
     }
+
+    public static bool IsInExcludedFolder(string filePath, IReadOnlyList<string>? excludeFilters)
+    {
+        var folders = (excludeFilters ?? []).Where(IsFolderPath).ToList();
+        if (folders.Count == 0) return false;
+        var path = filePath.Replace('\\', '/');
+        return folders.Any(folder => path.StartsWith(folder.Trim().Replace('\\', '/').TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static bool IsFolderPath(string? filter) =>
+        filter?.Trim() is { Length: > 1 } text && text.AsSpan().TrimEnd("/\\").IndexOfAny('/', '\\') >= 0;
 
     // Finder writes "._Song.mp3" beside "Song.mp3" on shares that don't store
     // extended attributes. It carries the media extension but is a few-kilobyte

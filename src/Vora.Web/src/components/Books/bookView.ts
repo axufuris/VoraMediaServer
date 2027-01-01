@@ -3,7 +3,7 @@ import type { BookFormat, BookSort, BookStatus } from '../../api/Books/bookServi
 export interface LibraryView<S extends string> {
     sort: S;
     descending: boolean;
-    status: BookStatus | 'All';
+    status: BookStatus | 'All' | 'Unmatched';
 }
 
 export type BookView = LibraryView<BookSort>;
@@ -30,9 +30,16 @@ export const STATUSES: readonly { value: BookView['status']; label: string }[] =
     { value: 'Finished', label: 'Finished' },
 ];
 
+const ADMIN_STATUSES: typeof STATUSES = [...STATUSES, { value: 'Unmatched', label: 'Not matched online' }];
+
+export const statusesFor = (isAdmin: boolean): typeof STATUSES => (isAdmin ? ADMIN_STATUSES : STATUSES);
+
+export const statusQuery = (status: LibraryView<string>['status']): { status?: BookStatus; unmatched?: boolean } =>
+    status === 'All' ? {} : status === 'Unmatched' ? { unmatched: true } : { status };
+
 export const startsDescending = (sort: BookSort): boolean => sort === 'RecentlyAdded' || sort === 'RecentlyListened';
 
-export function readLibraryView<S extends string>(saved: string | null, sorts: readonly { value: S }[]): LibraryView<S> {
+export function readLibraryView<S extends string>(saved: string | null, sorts: readonly { value: S }[], isAdmin = false): LibraryView<S> {
     const first: LibraryView<S> = { sort: sorts[0].value, descending: false, status: 'All' };
     if (!saved) return first;
     try {
@@ -40,11 +47,11 @@ export function readLibraryView<S extends string>(saved: string | null, sorts: r
         return {
             sort: sorts.find(option => option.value === view?.sort)?.value ?? first.sort,
             descending: view?.descending === true,
-            status: STATUSES.find(option => option.value === view?.status)?.value ?? first.status,
+            status: statusesFor(isAdmin).find(option => option.value === view?.status)?.value ?? first.status,
         };
     } catch {
         return first;
     }
 }
 
-export const readBookView = (saved: string | null): BookView => readLibraryView(saved, SORTS);
+export const readBookView = (saved: string | null, isAdmin = false): BookView => readLibraryView(saved, SORTS, isAdmin);

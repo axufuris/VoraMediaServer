@@ -12,8 +12,17 @@ public static partial class EbookPathNames
 
     public static BookPathDetails Read(string root, string filePath, bool sharesFolder, string? customPattern = null)
     {
+        return ReadCustom(root, filePath, sharesFolder, customPattern)
+            ?? Read(root, filePath, sharesFolder, BuiltIn)
+            ?? new BookPathDetails(null, Path.GetFileNameWithoutExtension(filePath), null, null, null, null, null, null);
+    }
+
+    public static BookPathDetails? ReadCustom(string root, string filePath, bool sharesFolder, string? customPattern) =>
+        string.IsNullOrWhiteSpace(customPattern) ? null : Read(root, filePath, sharesFolder, [Compile(customPattern.Trim())]);
+
+    private static BookPathDetails? Read(string root, string filePath, bool sharesFolder, IReadOnlyList<Regex> patterns)
+    {
         var path = Cleaned(Path.GetRelativePath(root, filePath).Replace('\\', '/'));
-        var patterns = string.IsNullOrWhiteSpace(customPattern) ? BuiltIn : [Compile(customPattern.Trim()), .. BuiltIn];
         foreach (var pattern in patterns)
         {
             if (Match(pattern, path) is not { } match) continue;
@@ -34,7 +43,7 @@ public static partial class EbookPathNames
                 BookIdentifiers.Asin(Group(match, "Asin")) ?? BookIdentifiers.AsinIn(path),
                 BookIdentifiers.Isbn13(Group(match, "Isbn")));
         }
-        return new BookPathDetails(null, Path.GetFileNameWithoutExtension(filePath), null, null, null, null, null, null);
+        return null;
     }
 
     public static string Stem(string filePath) => CleanName(Path.GetFileNameWithoutExtension(filePath));

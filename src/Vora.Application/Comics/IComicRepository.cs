@@ -25,6 +25,7 @@ public sealed record ComicSeriesQuery
     public string? Search { get; init; }
     public ReadingStatus? Status { get; init; }
     public bool FavoritesOnly { get; init; }
+    public bool UnmatchedOnly { get; init; }
     public ComicSeriesSort Sort { get; init; }
     public bool Descending { get; init; }
     public int Skip { get; init; }

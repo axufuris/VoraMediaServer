@@ -12,7 +12,9 @@ import BookPersonHeader from '../../../components/Books/BookPersonHeader';
 import { useNameActions } from '../../../components/Books/Editing/useNameActions';
 import HistoryButton from '../../../components/Books/HistoryButton';
 import BookToolbar from '../../../components/Books/BookToolbar';
-import { readBookView, sortsFor, startsDescending, type BookView } from '../../../components/Books/bookView';
+import SelectionBar from '../../../components/Books/Selecting/SelectionBar';
+import { useHeldReload, useSelection } from '../../../components/Books/Selecting/useSelection';
+import { readBookView, sortsFor, startsDescending, statusQuery, type BookView } from '../../../components/Books/bookView';
 import LibraryCollections from '../../../components/Collections/LibraryCollections';
 import LibraryHero from '../../../components/Client/LibraryHero';
 import Button from '../../../components/Client/Primitives/Button';
@@ -25,7 +27,7 @@ import { useFavorites } from '../../../hooks/useFavorites';
 import { useFeatureFlags } from '../../../hooks/useFeatureFlags';
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
 import { LIBRARY_TYPE_LABELS } from '../../../utils/libraryTypes';
-import { StorageKeys } from '../../../utils/storageKeys';
+import { isServerAdmin } from '../../../utils/isServerAdmin';
 import { errorDetail } from '../../../utils/apiError';
 import { isDrawnCover } from '../../../utils/thumbnails';
 
@@ -64,7 +66,9 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
     const savedTab = tabs.find(tab => tab.key === (params.get('tab') ?? lastTab))?.key;
     const tab: BookTab = narrowed ? 'books' : savedTab ?? 'books';
 
-    const [view, setView] = useState<BookView>(() => readBookView(localStorage.getItem(viewKey)));
+    const isAdmin = isServerAdmin();
+    const [view, setView] = useState<BookView>(() => readBookView(localStorage.getItem(viewKey), isAdmin));
+    const selection = useSelection();
     const [search, setSearch] = useState('');
     const wantedSearch = search.trim();
     const [picked, setPicked] = useState<Picked | null>(null);
@@ -74,7 +78,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
     const [failure, setFailure] = useState<string | null>(null);
     const [version, setVersion] = useState(0);
 
-    const reload = useCallback(() => setVersion(count => count + 1), []);
+    const { reload, whileHeld } = useHeldReload(useCallback(() => setVersion(count => count + 1), []));
     useSignalREvent('LibraryUpdated', useCallback((id: string) => {
         if (id.toLowerCase() === library.id.toLowerCase()) reload();
     }, [library.id, reload]));
@@ -93,7 +97,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
         seriesId,
         personId,
         search: wantedSearch || undefined,
-        status: view.status === 'All' ? undefined : view.status,
+        ...statusQuery(view.status),
         sort: seriesId ? 'Series' : view.sort,
         descending: seriesId ? false : view.descending,
     };
@@ -144,6 +148,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
     }, [tab, library.id, serverId, version]);
 
     const chooseTab = (next: BookTab) => {
+        selection.stop();
         localStorage.setItem(tabKey, next);
         setLastTab(next);
         setSearch('');
@@ -154,6 +159,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
         localStorage.setItem(viewKey, JSON.stringify(next));
     };
     const narrowTo = (key: 'series' | 'person', id: string, name: string) => {
+        selection.stop();
         setSearch('');
         setParams({ [key]: id, name });
     };
@@ -164,7 +170,6 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
     const historyPath = format === 'EBook' ? '/reading-history' : '/listening-history';
     const openHistory = () => navigate(serverId ? `/server/${serverId}${historyPath}` : historyPath);
 
-    const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const shownPeople = people?.tab === tab ? people.people : null;
     const loading = LOADS_ITSELF.includes(tab) ? false : tab === 'books' ? picked === null : tab === 'series' ? series === null : shownPeople === null;
     const filtered = narrowed || view.status !== 'All' || wantedSearch !== '';
@@ -218,11 +223,13 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
                             </div>
                         )}
                         {personId && <BookPersonHeader key={`${personId}-${version}`} personId={personId} serverId={serverId} />}
-                        {(picked.books.length > 0 || filtered) && (
-                            <BookToolbar sorts={sortsFor(format)} startsDescending={startsDescending} noun="book" view={view} onChange={chooseView} search={search} onSearch={setSearch} count={picked.books.length} />
+                        {selection.isOn ? (
+                            <SelectionBar kind="book" titles={picked.books} libraryId={library.id} selection={selection} whileHeld={whileHeld} serverId={serverId} />
+                        ) : (picked.books.length > 0 || filtered) && (
+                            <BookToolbar sorts={sortsFor(format)} startsDescending={startsDescending} noun="book" view={view} onChange={chooseView} search={search} onSearch={setSearch} count={picked.books.length} isAdmin={isAdmin} onSelect={selection.start} />
                         )}
                         {picked.books.length > 0 ? (
-                            <BookGrid books={picked.books} serverId={serverId} onChanged={reload} showSeriesPosition={seriesId !== undefined} />
+                            <BookGrid books={picked.books} serverId={serverId} onChanged={reload} showSeriesPosition={seriesId !== undefined} selection={selection} />
                         ) : filtered ? (
                             <EmptyState title="No books match" description="Try another search or filter." />
                         ) : (

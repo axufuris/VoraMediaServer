@@ -75,9 +75,7 @@ public sealed class EbookScanManager(
             ? ResilientDirectory.EnumerateFiles(folder, (skipped, ex) => logger.LogWarning(ex, "Could not read {Folder} in ebook library {Library}; skipping it.", skipped, target.Name))
             : Directory.EnumerateFiles(folder);
         return found
-            .Where(file => LibraryMediaFiles.IsSupportedFor(file, target.Type)
-                && !Path.GetFileName(file).StartsWith('.')
-                && !LibraryFileFilter.IsExcluded(Path.GetRelativePath(root, file), target.Exclude))
+            .Where(file => LibraryMediaFiles.IsBookFile(root, file, target.Type, target.Exclude))
             .ToList();
     }
 
