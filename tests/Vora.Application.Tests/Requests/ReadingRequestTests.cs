@@ -99,6 +99,18 @@ public class ReadingRequestTests
     }
 
     [Fact]
+    public async Task Finds_the_servers_own_entry_for_a_book_seen_elsewhere()
+    {
+        _plugin.FindTitlesAsync(Arg.Any<RequestServerConnection>(), Title, Arg.Any<CancellationToken>()).Returns(RequestAnswer<IReadOnlyList<RequestTitle>>.Of([
+            new RequestTitle { Id = "hc:1", Title = Title, Creator = "Bo Sample", Formats = [Asked.EBook] },
+            new RequestTitle { Id = "hc:2", Title = "Paper Lighthouse", Creator = Author, Formats = [Asked.EBook] }]));
+        _plugin.FindTitlesAsync(Arg.Any<RequestServerConnection>(), $"{Title} {Author}", Arg.Any<CancellationToken>()).Returns(RequestAnswer<IReadOnlyList<RequestTitle>>.Of([]));
+
+        (await _reading.MatchAsync(_profile.Id, "EBook", Title, Author, TestContext.Current.CancellationToken))?.Title?.ExternalId.Should().Be("hc:2");
+        (await _reading.MatchAsync(_profile.Id, "Comic", Title, null, TestContext.Current.CancellationToken)).Should().BeNull();
+    }
+
+    [Fact]
     public async Task Does_not_take_another_authors_series_of_the_same_name_for_it()
     {
         AsksConditionally(null, new SeriesPlace("Harbour Tales", 4));

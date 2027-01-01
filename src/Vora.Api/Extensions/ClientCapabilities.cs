@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Vora.Application.Media;
 using Vora.Domain.Enums;
 
 namespace Vora.Api.Extensions;
@@ -7,6 +9,7 @@ public static class ClientCapabilities
     public const string Header = "X-Vora-Capabilities";
     public const string Audiobooks = "audiobooks";
     public const string ReadingCalendar = "reading-calendar";
+    public const string ReadingDiscovery = "reading-discovery";
     public const string ReadingWatchlist = "reading-watchlist";
     public const string Ebooks = "ebooks";
     public const string Comics = "comics";
@@ -18,6 +21,9 @@ public static class ClientCapabilities
         nameof(LibraryType.Comic) => request.ClientShows(Comics),
         _ => true
     };
+
+    public static bool ShowsReadingDiscovery(this HttpRequest request, ClaimsPrincipal user) =>
+        request.ClientShows(ReadingDiscovery) && !user.GetMediaAccessFilter().LimitsAnyTitle();
 
     public static bool ClientShows(this HttpRequest request, string capability) =>
         request.Headers[Header]
