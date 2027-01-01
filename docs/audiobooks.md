@@ -24,7 +24,7 @@ Books whose files vanish go to the Media Trash like videos. A purge keeps readin
 ## Who sees what
 
 - `MediaAccessRules.Openable` decides whether a profile can open a title, books included. `MediaAccessRules.Visible` is `Openable` without books. Every generic list (Home rows, search, collections, recently added) uses `Visible`, because apps released before books cannot draw one. **A new list that should hold books must ask for `Openable` on purpose.**
-- Apps that know books send `X-Vora-Capabilities: audiobooks` (`ClientCapabilities`). Without it the library list leaves audiobook libraries out and Continue Listening leaves audiobooks out. A missing header and an empty one mean the same. SignalR requests may not carry it.
+- Apps that know books send `X-Vora-Capabilities: audiobooks` (`ClientCapabilities`). Without it the library list leaves audiobook libraries out and Continue Listening leaves audiobooks out. A missing header and an empty one mean the same. SignalR requests may not carry it. `reading-calendar` in the same header asks for books and comics on the release calendar.
 - Age ratings use one scale, `BookAgeRatings.All`. A profile with any rating limit never sees an unrated book, unless the library has a `DefaultAgeRating`. A rating limit with no book ratings picked puts no limit on rated books.
 
 ## Listening

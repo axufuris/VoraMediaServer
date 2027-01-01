@@ -81,7 +81,8 @@ public sealed class ChaptarrRequestProviderTests
             new RequestServerChoice("/ebooks", "/ebooks", [BookFormat.EBook]),
             new RequestServerChoice("/all", "/all", [BookFormat.EBook, BookFormat.Audiobook])]);
         choices.QualityProfiles.Should().BeEquivalentTo([new RequestServerChoice("4", "EPUB", [BookFormat.EBook]), new RequestServerChoice("5", "M4B", [BookFormat.Audiobook])]);
-        (await _provider.GetQualityProfilesAsync("books.test", 1234, false, "/base/", "made-up-key", Token)).Select(option => option.Name).Should().Equal("EPUB (e-books)", "M4B (audiobooks)");
+        (await _provider.GetQualityProfilesAsync("books.test", 1234, false, "/base/", "made-up-key", Token))
+            .Should().BeEquivalentTo([new { Name = "EPUB", MediaTypes = new[] { "EBook" } }, new { Name = "M4B", MediaTypes = new[] { "Audiobook" } }]);
         _host.Sent.Should().OnlyContain(request => request.Address.AbsoluteUri.StartsWith("http://books.test:1234/base/api/v1/"));
     }
 

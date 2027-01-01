@@ -14,7 +14,7 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20270101022820_AddComics")]
+    [Migration("20270101035450_AddComics")]
     partial class AddComics
     {
         /// <inheritdoc />
@@ -3278,6 +3278,9 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DetailsJson")
+                        .HasColumnType("text");
 
                     b.Property<DateOnly?>("ExpectedReleaseDate")
                         .HasColumnType("date");

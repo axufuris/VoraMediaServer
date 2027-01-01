@@ -15,6 +15,7 @@ import { StorageKeys } from '../../../utils/storageKeys';
 import { profileIdForServer } from '../../../api/client';
 import { discoveryTarget } from '../../../utils/discoveryNavigation';
 import { watchlistKey } from '../../../utils/watchlistKey';
+import { readingRequestService } from '../../../api/Discovery/readingRequestService';
 import Button from '../../../components/Client/Primitives/Button';
 
 interface DiscoveryPageProps {
@@ -34,10 +35,18 @@ export default function DiscoveryPage({ embedded = false }: DiscoveryPageProps =
             .catch(() => { /* the posters keep what they showed */ });
     }, [serverId]));
     const [isLoading, setIsLoading] = useState(true);
+    const [canRequestBooks, setCanRequestBooks] = useState(false);
+    const navigate = useNavigate();
     const [isCustomizeOpen, setIsCustomizeOpen] = useState(false);
 
     const activeProfileId = profileIdForServer(serverId) ?? '';
     const deviceId = localStorage.getItem(StorageKeys.deviceId) || 'unknown';
+
+    useEffect(() => {
+        let cancelled = false;
+        readingRequestService.getTypes(serverId).then(types => { if (!cancelled) setCanRequestBooks(types.length > 0); });
+        return () => { cancelled = true; };
+    }, [serverId]);
 
     useEffect(() => {
         const fetchData = async () => {
@@ -105,7 +114,12 @@ export default function DiscoveryPage({ embedded = false }: DiscoveryPageProps =
         return config;
     }).filter(c => c.isEnabled).sort((a, b) => a.orderIndex - b.orderIndex);
 
-    const customizeAction = (
+    const customizeAction = (<>
+        {canRequestBooks && (
+            <Button variant="secondary" type="button" onClick={() => navigate(serverId ? `/server/${serverId}/discovery/books` : '/discovery/books')}>
+                Request a book
+            </Button>
+        )}
         <Button variant="secondary"
             type="button"
             onClick={() => setIsCustomizeOpen(true)}
@@ -123,7 +137,7 @@ export default function DiscoveryPage({ embedded = false }: DiscoveryPageProps =
             </svg>
             Customize
         </Button>
-    );
+    </>);
 
     return (
         <>
@@ -137,7 +151,7 @@ export default function DiscoveryPage({ embedded = false }: DiscoveryPageProps =
 
             <div className="min-h-full pb-20">
                 {embedded ? (
-                    <div className="flex justify-end px-8 max-md:px-4 pt-4">
+                    <div className="flex justify-end gap-2 px-8 max-md:px-4 pt-4">
                         {customizeAction}
                     </div>
                 ) : (

@@ -6,7 +6,8 @@ import EntityCard from '../Primitives/EntityCard';
 import HealthBadge from '../Primitives/HealthBadge';
 import EmptyState from '../Primitives/EmptyState';
 import { MINIMUM_AVAILABILITY_HINT, REQUEST_SERVER_INFO, SEARCH_ON_ADD_HINT } from './requestServerText';
-import { requestTypeLabel, requestTypesLabel, sameRequestType } from '../Requests/requestTypes';
+import { isReadingType, requestTypeLabel, requestTypesLabel, requestTypesOf, sameRequestType } from '../Requests/requestTypes';
+import ReadingServerFields from './ReadingServerFields';
 import FieldLabel from '../Primitives/FieldLabel';
 import WithInfo from '../Primitives/WithInfo';
 import Button from '../../Client/Primitives/Button';
@@ -59,6 +60,8 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
 
     const provider = providers.find(p => p.id === editingRequestServer?.providerId);
 
+    const takesReading = !!editingRequestServer && requestTypesOf(editingRequestServer.mediaType).every(isReadingType);
+
     const handlePickProvider = (providerId: string) => {
         const picked = providers.find(p => p.id === providerId);
         if (!editingRequestServer || !picked) return;
@@ -69,6 +72,9 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
             mediaType: picked.mediaTypes[0] ?? '',
             port: keepsPort || !picked.defaultPort ? editingRequestServer.port : picked.defaultPort,
         });
+        setDynamicSettings({ ...(providerId === 'radarr_requester' ? { minimumAvailability: 'announced' } : {}), searchOnAdd: dynamicSettings.searchOnAdd ?? true });
+        setQualityProfiles([]);
+        setRootFolders([]);
     };
 
     const handleAddRequestServer = () => {
@@ -159,7 +165,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
             setQualityProfiles(profiles);
             setRootFolders(folders);
 
-            setDynamicSettings(prev => {
+            if (!takesReading) setDynamicSettings(prev => {
                 let newProfileId = typeof prev.qualityProfileId === 'number' ? prev.qualityProfileId : 0;
                 let newRootPath = typeof prev.rootFolderPath === 'string' ? prev.rootFolderPath : '';
 
@@ -278,7 +284,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                                         type="text"
                                         value={editingRequestServer.name}
                                         onChange={e => setEditingRequestServer({ ...editingRequestServer, name: e.target.value })}
-                                        placeholder="e.g. Movies 1080p"
+                                        placeholder={takesReading ? 'e.g. Books' : 'e.g. Movies 1080p'}
                                     />
                                 </div>
                                 <div className="w-56 max-md:w-full">
@@ -298,7 +304,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                                             value={provider.mediaTypes.find(type => sameRequestType(type, editingRequestServer.mediaType)) ?? ''}
                                             onChange={e => setEditingRequestServer({ ...editingRequestServer, mediaType: e.target.value })}
                                         >
-                                            {provider.mediaTypes.map(type => <option key={type} value={type}>{requestTypeLabel(type)}</option>)}
+                                            {provider.mediaTypes.map(type => <option key={type} value={type}>{sameRequestType(type, 'Book') ? 'E-books and audiobooks' : requestTypeLabel(type)}</option>)}
                                         </SelectField>
                                     </div>
                                 )}
@@ -396,7 +402,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                                         <span className="text-sm text-[var(--vora-text-primary)]">Default server</span>
                                     </label>
                                 </WithInfo>
-                                <WithInfo label="4K server" info={REQUEST_SERVER_INFO.is4K}>
+                                {!takesReading && <WithInfo label="4K server" info={REQUEST_SERVER_INFO.is4K}>
                                     <label className="flex items-center gap-3 cursor-pointer group select-none">
                                         <Checkbox
                                             checked={editingRequestServer.is4K}
@@ -404,7 +410,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                                         />
                                         <span className="text-sm text-[var(--vora-text-primary)]">4K server</span>
                                     </label>
-                                </WithInfo>
+                                </WithInfo>}
                                 <label className="flex items-center gap-3 cursor-pointer group select-none col-span-2">
                                     <Checkbox
                                         checked={editingRequestServer.providesReleaseCalendar}
@@ -418,7 +424,17 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                                 </label>
                             </div>
 
-                            {(qualityProfiles.length > 0 || dynamicSettings.qualityProfileId !== undefined) && (
+                            {takesReading && (
+                                <ReadingServerFields
+                                    mediaType={editingRequestServer.mediaType}
+                                    settings={dynamicSettings}
+                                    onChange={setDynamicSettings}
+                                    qualityProfiles={qualityProfiles}
+                                    rootFolders={rootFolders}
+                                />
+                            )}
+
+                            {!takesReading && (qualityProfiles.length > 0 || dynamicSettings.qualityProfileId !== undefined) && (
                                 <div>
                                     <FieldLabel info={REQUEST_SERVER_INFO.qualityProfile} infoLabel="Quality profile">Quality profile *</FieldLabel>
                                     <SelectField
@@ -436,7 +452,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                                 </div>
                             )}
 
-                            {(rootFolders.length > 0 || dynamicSettings.rootFolderPath !== undefined) && (
+                            {!takesReading && (rootFolders.length > 0 || dynamicSettings.rootFolderPath !== undefined) && (
                                 <div>
                                     <FieldLabel info={REQUEST_SERVER_INFO.rootFolder} infoLabel="Root folder">Root folder *</FieldLabel>
                                     <SelectField

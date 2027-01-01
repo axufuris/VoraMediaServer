@@ -2,13 +2,25 @@
 
 How Vora asks Chaptarr for e-books and audiobooks and Kapowarr for comics. Both are request providers like Radarr and Sonarr, with more to say than those need.
 
-**Not offered yet.** The four classes carry `[NotOffered]`, so `PluginLoaderExtensions` skips them: they are on no admin page and nothing calls them. Take the attribute off when the request queue can use them (see *Still to do*).
+**Chaptarr is offered; Kapowarr isn't yet.** Kapowarr's two classes carry `[NotOffered]`, so `PluginLoaderExtensions` skips them: they are on no admin page and nothing calls them.
+
+## The queue
+
+- **Types.** A request is an `EBook`, an `Audiobook` or a `Comic` (`RequestTypes`). A Chaptarr server can be set up for both formats (`Book`) or for one; a server for exactly the asked type is chosen before a `Book` one.
+- **What can be asked for** (`ReadingRequestManager`): a type with a default request server that is on and a library of that type on this server. An account or profile limited by age ratings or to some libraries (`ReadingRequestLimits`) can request none of them, because the apps give no rating to judge by. `GET /api/requests/reading/types`, `GET /search?type=&q=` and `POST` answer 404 to anyone who may not.
+- **Both formats.** With `letPersonChoose` on, a person may ask for both (when both libraries are there) and gets only what they picked. An open request for both counts as the request for either format. Off, the two *adds* settings decide. The author and the choice are kept in `MediaRequests.DetailsJson` (`ReadingRequestDetails`).
+- **Sending.** A request that couldn't be sent waits with the reason `COULD_NOT_SEND` and the app's own words, and admins get a notice. `PUT /api/requests/{id}/approve` answers 400 with `{ message }`. `GET /api/requests/{id}/progress` asks the app how far it has got; for both formats it answers with the one furthest behind, which is also how a format the app refused shows up.
+- **Arrival.** `AudiobookScanManager` and `EbookScanManager` tell `IBookArrivals.ArrivedAsync` which books a scan added or changed. `RequestedBook` matches by ASIN or Open Library id, else by title **and** an author; a request for both formats is done when both are there.
+
+## On the web
+
+`pages/Client/Discovery/BookRequestsPage.tsx` at `/discovery/books`, opened by *Request a book* on Discover when something can be requested. The queue card shows the author, the formats and the progress; the server form is `components/Admin/Settings/ReadingServerFields.tsx`. On the calendar a book stays on the day it names, whatever the viewer's time zone, and opens only when it is in the library.
 
 ## The pieces
 
 | Class | Plugin id | What it is |
 | --- | --- | --- |
-| `ChaptarrRequestProvider` | `chaptarr_requester` | request type `Book`, usual port 8789 |
+| `ChaptarrRequestProvider` | `chaptarr_requester` | request types `Book`, `EBook` and `Audiobook`, usual port 8789 |
 | `KapowarrRequestProvider` | `kapowarr_requester` | request type `Comic`, usual port 5656 |
 | `ChaptarrCalendarProvider`, `KapowarrCalendarProvider` | `chaptarr_calendar`, `kapowarr_calendar` | the release calendar, from servers with *Use for Release Calendar* on |
 
@@ -33,6 +45,7 @@ Kept in the request server's `ProviderSettingsJson`; no new column is needed.
 | `ebookRootFolderPath`, `audiobookRootFolderPath` | Chaptarr's own default folder for the format |
 | `ebookQualityProfileId`, `audiobookQualityProfileId` | the root folder's, sent along because Chaptarr refuses a new author without one |
 | `ebookRequestAddsAudiobook`, `audiobookRequestAddsEbook` | `false` |
+| `letPersonChoose` (a person picks one format or both) | `false` |
 | `monitorNewBooks` (the author's later books) | `false` |
 | `searchOnAdd` | `true` |
 
@@ -72,6 +85,9 @@ Read from its source (`Casvt/Kapowarr`, main `c191dda`, the same code as V1.3.2)
 
 Everything above was read, not run: the tests answer from made-up servers in `tests/Vora.Application.Tests/Plugins/RequestServers/`. Neither app has been called for real.
 
+Since then the whole path (search, request, approve, refusal, progress, arrival) was tried in a browser on a throwaway server against a stand-in Chaptarr.
+
 ## Still to do
 
-Request buttons, the age check on what a restricted account may request, marking a request available when its book lands, the admin form for these settings, and the request types `Book` and `Comic` where the queue and calendar name types.
+- Comics: the server side of the queue knows them, but `KapowarrRequestProvider` and its calendar stay `[NotOffered]` until comic libraries are there and a series can be matched by its Comic Vine id.
+- The search and request page on the phone and TV apps, and the book types on their calendars. An app that shows them sends `reading-calendar` in `X-Vora-Capabilities`.

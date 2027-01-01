@@ -541,8 +541,10 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Books.IBookRepository, BookRepository>();
         services.AddScoped<Vora.Application.Comics.Scanning.IComicScanRepository, ComicScanRepository>();
         services.AddScoped<Vora.Application.Comics.IComicRepository, ComicRepository>();
+        services.AddScoped<IRequestedBookRepository, RequestedBookRepository>();
         services.AddScoped<Vora.Application.Books.IReadingStateRepository, ReadingStateRepository>();
         services.AddScoped<Vora.Application.Books.IAnnotationRepository, AnnotationRepository>();
+        services.AddScoped<Vora.Application.Books.Import.IReadingImportRepository, ReadingImportRepository>();
         services.AddScoped<Vora.Application.Maintenance.IStorageReferenceRepository, StorageReferenceRepository>();
         services.AddScoped<Vora.Application.Maintenance.IDatabaseSizeReader, DatabaseSizeReader>();
         services.AddScoped<IMusicRepository, MusicRepository>();
@@ -639,6 +641,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Books.IAnnotationManager, Vora.Application.Books.AnnotationManager>();
         services.AddScoped<Vora.Application.Books.Reading.IEbookOpener, Vora.Application.Books.Reading.EbookOpener>();
         services.AddScoped<Vora.Application.Books.IReadingManager, Vora.Application.Books.ReadingManager>();
+        services.AddScoped<Vora.Application.Books.Import.IReadingImportManager, Vora.Application.Books.Import.ReadingImportManager>();
         services.AddSingleton<Vora.Application.Books.IAudiobookSegments, Vora.Infrastructure.Books.FFmpegAudiobookSegments>();
         services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookTagReader, Vora.Application.Books.Scanning.AudiobookTagReader>();
         services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookProbe, Vora.Infrastructure.Books.FFprobeAudiobookProbe>();
@@ -712,6 +715,8 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<ReachabilityProbe>();
         services.AddScoped<IRequestApprovalManager, RequestApprovalManager>();
         services.AddScoped<IRequestManager, RequestManager>();
+        services.AddScoped<IBookArrivals>(provider => provider.GetRequiredService<IRequestManager>());
+        services.AddScoped<IReadingRequestManager, ReadingRequestManager>();
         services.AddScoped<ISearchManager, SearchManager>();
         services.AddScoped<ILiveTvSearch, LiveTvSearch>();
         services.AddScoped<ISmartListManager, SmartListManager>();

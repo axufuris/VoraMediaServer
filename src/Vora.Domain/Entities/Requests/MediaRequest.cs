@@ -20,6 +20,7 @@ public class MediaRequest
     public List<string> ApprovalNotes { get; set; } = new();
     public int? MissingEpisodes { get; set; }
     public int? MissingSeasons { get; set; }
+    public string? DetailsJson { get; set; }
 
     public DateOnly? ExpectedReleaseDate { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

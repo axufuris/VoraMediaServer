@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { isAxiosError } from 'axios';
 import { requestAdminService, type MediaRequestVM, type RequestServerVM, type ProviderOptionDto } from '../../api/Discovery/requestAdminService';
 import { useDialog } from '../../dialogs';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
@@ -7,15 +8,29 @@ import EmptyState from '../../components/Admin/Primitives/EmptyState';
 import { MORE_CARDS } from '../../components/Admin/Primitives/wideLayout';
 import { useActionToast } from '../../components/Admin/Primitives/ActionToast';
 import RequestCard from '../../components/Admin/Requests/RequestCard';
-import { orderRequestTypes, requestTypeLabel, sameRequestType } from '../../components/Admin/Requests/requestTypes';
+import { isReadingType, orderRequestTypes, requestTypeLabel, requestTypesOf, sameRequestType, serverForRequest } from '../../components/Admin/Requests/requestTypes';
 import Tabs from '../../components/Client/Primitives/Tabs';
 import Chip from '../../components/Client/Primitives/Chip';
 
 const ALL = 'all';
 const PENDING = 0;
 
-const defaultServerFor = (servers: RequestServerVM[], type: string) =>
-    servers.find(s => sameRequestType(s.mediaType, type) && s.isDefault && s.isEnabled);
+const NO_PROFILES: ProviderOptionDto[] = [];
+
+const profilesFor = (profiles: ProviderOptionDto[] | undefined, type: string) =>
+    profiles?.filter(p => !p.mediaTypes?.length || p.mediaTypes.some(t => sameRequestType(t, type))) ?? NO_PROFILES;
+
+const savedProfileId = (providerSettingsJson: string, type: string): number | undefined => {
+    const settings = JSON.parse(providerSettingsJson || '{}');
+    if (sameRequestType(type, 'EBook')) return settings.ebookQualityProfileId;
+    if (sameRequestType(type, 'Audiobook')) return settings.audiobookQualityProfileId;
+    return settings.qualityProfileId;
+};
+
+const sendFailure = (err: unknown) => {
+    const data: { message?: string } | undefined = isAxiosError(err) ? err.response?.data : undefined;
+    return data?.message || 'Failed to send request to the provider. Check your server settings!';
+};
 
 export default function RequestsPage() {
     const dialog = useDialog();
@@ -61,15 +76,14 @@ export default function RequestsPage() {
 
             const initialSelected: Record<string, number> = {};
             reqs.filter(r => r.status === 0).forEach(req => {
-                const srv = defaultServerFor(defaults, req.type);
+                const srv = serverForRequest(defaults, req.type);
                 if (srv?.id) {
                     try {
-                        const settings = JSON.parse(srv.providerSettingsJson || '{}');
-                        const validProfiles = newProfileMap[srv.id] || [];
+                        const validProfiles = profilesFor(newProfileMap[srv.id], req.type);
 
-                        let targetProfileId = settings.qualityProfileId;
+                        let targetProfileId = savedProfileId(srv.providerSettingsJson, req.type);
                         if (!validProfiles.some(p => parseInt(p.id) === targetProfileId)) {
-                            targetProfileId = validProfiles.length > 0 ? parseInt(validProfiles[0].id) : undefined;
+                            targetProfileId = validProfiles.length > 0 && !isReadingType(req.type) ? parseInt(validProfiles[0].id) : undefined;
                         }
 
                         if (targetProfileId) initialSelected[req.id] = targetProfileId;
@@ -94,11 +108,12 @@ export default function RequestsPage() {
         try {
             const profileId = selectedProfiles[request.id];
             await requestAdminService.approveRequest(request.id, profileId, serverId);
-            const sentTo = defaultServerFor(servers, request.type)?.name;
+            const sentTo = serverForRequest(servers, request.type)?.name;
             showToast(sentTo ? `Approved "${request.title}" and sent to ${sentTo}.` : `Approved "${request.title}" and sent.`);
             await loadData();
-        } catch {
-            await dialog.alert('Failed to send request to the provider. Check your server settings!');
+        } catch (err) {
+            await dialog.alert(sendFailure(err));
+            if (isReadingType(request.type)) await loadData();
         }
     };
 
@@ -118,7 +133,7 @@ export default function RequestsPage() {
     };
 
     // A type can be requested once a server that is on takes it. One that no longer can keeps its tab while it has requests.
-    const types = orderRequestTypes([...servers.filter(s => s.isEnabled).map(s => s.mediaType), ...requests.map(r => r.type)]);
+    const types = orderRequestTypes([...servers.filter(s => s.isEnabled).flatMap(s => requestTypesOf(s.mediaType)), ...requests.map(r => r.type)]);
     const activeType = types.find(type => sameRequestType(type, pickedType)) ?? ALL;
     const ofType = (type: string) => type === ALL ? requests : requests.filter(r => sameRequestType(r.type, type));
 
@@ -186,10 +201,11 @@ export default function RequestsPage() {
                                         <RequestCard
                                             key={request.id}
                                             request={request}
-                                            profiles={profilesMap[defaultServerFor(servers, request.type)?.id ?? ''] ?? []}
+                                            serverId={serverId}
+                                            profiles={profilesFor(profilesMap[serverForRequest(servers, request.type)?.id ?? ''], request.type)}
                                             selectedProfile={selectedProfiles[request.id]}
                                             onSelectProfile={profileId => setSelectedProfiles(prev => ({ ...prev, [request.id]: profileId }))}
-                                            onOpen={() => openRequest(request)}
+                                            onOpen={isReadingType(request.type) ? undefined : () => openRequest(request)}
                                             onApprove={() => handleApprove(request)}
                                             onDelete={() => handleDelete(request.id)}
                                         />

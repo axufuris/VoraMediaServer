@@ -7,21 +7,25 @@ using System.Text.Json;
 using Vora.Application.Analysis;
 using Vora.Application.Integrations;
 using Vora.Application.Media;
+using Vora.Application.Notifications;
 using Vora.Application.Requests.Approval;
 using Vora.Application.Requests.Dtos;
 using Vora.Application.Requests.ViewModels;
 using Vora.Application.Users;
 using Vora.Domain.Entities.Requests;
 using Vora.Domain.Enums;
+using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
 
 namespace Vora.Application.Requests;
 
-public interface IRequestManager
+public interface IRequestManager : IBookArrivals
 {
-    Task<WatchlistRequestVM?> ProcessWatchlistAdditionAsync(string externalId, string providerId, string title, string type, string posterUrl, Guid profileId, DateOnly? expectedReleaseDate);
+    Task<WatchlistRequestVM?> ProcessWatchlistAdditionAsync(string externalId, string providerId, string title, string type, string posterUrl, Guid profileId, DateOnly? expectedReleaseDate, ReadingRequestDetails? details = null);
 
     Task<bool> ApproveRequestAsync(Guid requestId, Guid? specificServerId = null, int? overrideProfileId = null, CancellationToken cancellationToken = default);
+    Task<RequestSendResult> SendRequestAsync(Guid requestId, Guid? specificServerId = null, int? overrideProfileId = null, CancellationToken cancellationToken = default);
+    Task<RequestProgressVM?> GetProgressAsync(Guid requestId, CancellationToken cancellationToken = default);
     Task<List<RequestServerVM>> GetAllServersAsync();
     List<RequestProviderVM> GetProviders();
     Task<RequestServer> AddServerAsync(SaveRequestServerDto dto);
@@ -47,6 +51,7 @@ public class RequestManager : IRequestManager
     private readonly ILogger<RequestManager> _logger;
     private readonly IServiceProvider _serviceProvider;
     private readonly IRequestApprovalManager _approval;
+    private readonly IRequestedBookRepository _books;
 
     public RequestManager(
         IRequestRepository requestRepo,
@@ -56,7 +61,8 @@ public class RequestManager : IRequestManager
         IClientNotifier clients,
         ILogger<RequestManager> logger,
         IServiceProvider serviceProvider,
-        IRequestApprovalManager approval)
+        IRequestApprovalManager approval,
+        IRequestedBookRepository books)
     {
         _requestRepo = requestRepo;
         _mediaRepo = mediaRepo;
@@ -66,6 +72,7 @@ public class RequestManager : IRequestManager
         _logger = logger;
         _serviceProvider = serviceProvider;
         _approval = approval;
+        _books = books;
     }
 
     private async Task PublishRequestEventAsync(string eventName, Guid requestId, Guid? mediaItemId)
@@ -96,9 +103,12 @@ public class RequestManager : IRequestManager
         }
     }
 
-    public async Task<WatchlistRequestVM?> ProcessWatchlistAdditionAsync(string externalId, string providerId, string title, string type, string posterUrl, Guid profileId, DateOnly? expectedReleaseDate)
+    public async Task<WatchlistRequestVM?> ProcessWatchlistAdditionAsync(string externalId, string providerId, string title, string type, string posterUrl, Guid profileId, DateOnly? expectedReleaseDate, ReadingRequestDetails? details = null)
     {
-        var alreadyInLibrary = await _mediaRepo.MediaExistsByExternalIdAsync(externalId, type);
+        type = RequestTypes.Canonical(type);
+        var alreadyInLibrary = RequestTypes.IsBook(type)
+            ? await FindArrivedAsync(RequestedBook.Of(externalId, title, type, details ?? new ReadingRequestDetails())) != null
+            : await _mediaRepo.MediaExistsByExternalIdAsync(externalId, type);
         if (alreadyInLibrary) return null;
 
         var profile = await _userRepo.GetProfileByIdAsync(profileId);
@@ -106,13 +116,14 @@ public class RequestManager : IRequestManager
 
         var user = await _userRepo.GetUserByIdAsync(profile.UserId);
         if (user == null || !user.CanRequestMedia) return null;
+        if (RequestTypes.IsReading(type) && !ReadingRequestLimits.MayRequest(user, profile)) return null;
 
         var policy = await _approval.ForAccountAsync(user);
         if (policy.Mode == RequestApprovalMode.Disabled) return null;
 
         var activeServers = await _requestRepo.GetAllServersAsync();
         var hasValidServer = activeServers.Any(s =>
-            s.MediaType.Equals(type, StringComparison.OrdinalIgnoreCase) &&
+            RequestTypes.Serves(s.MediaType, type) &&
             s.IsEnabled);
 
         if (!hasValidServer)
@@ -137,8 +148,8 @@ public class RequestManager : IRequestManager
 
             Record(existingRequest, decisionForExisting);
             await _requestRepo.UpdateRequestAsync(existingRequest);
-            var sent = await ApproveRequestAsync(existingRequest.Id);
-            return Outcome(sent ? RequestStatus.Processing : existingRequest.Status, true);
+            var sent = await SendNowAsync(existingRequest);
+            return Outcome(sent ? RequestStatus.Processing : existingRequest.Status, true, !sent);
         }
 
         var decision = await _approval.DecideAsync(policy, externalId, providerId, type);
@@ -151,7 +162,8 @@ public class RequestManager : IRequestManager
             Type = type,
             PosterUrl = posterUrl,
             Status = RequestStatus.Pending,
-            ExpectedReleaseDate = expectedReleaseDate
+            ExpectedReleaseDate = expectedReleaseDate,
+            DetailsJson = RequestTypes.IsReading(type) ? details?.ToJson() : null
         };
         Record(newRequest, decision);
         newRequest.Requesters.Add(new MediaRequestUser { ProfileId = profileId });
@@ -162,12 +174,74 @@ public class RequestManager : IRequestManager
 
         if (decision.Approve)
         {
-            var sent = await ApproveRequestAsync(newRequest.Id);
-            return Outcome(sent ? RequestStatus.Processing : newRequest.Status, true);
+            var sent = await SendNowAsync(newRequest);
+            return Outcome(sent ? RequestStatus.Processing : newRequest.Status, true, !sent);
         }
 
         await MarkSentIfAServerHasItAsync(newRequest, CancellationToken.None);
         return Outcome(newRequest.Status, false);
+    }
+
+    private async Task<bool> SendNowAsync(MediaRequest request)
+    {
+        var result = await SendRequestAsync(request.Id);
+        if (!result.IsSent && RequestTypes.IsReading(request.Type)) await TellAdminsAsync(request, result.Message);
+        return result.IsSent;
+    }
+
+    private async Task TellAdminsAsync(MediaRequest request, string? reason)
+    {
+        if (_serviceProvider.GetService<IAdminNotificationManager>() is not { } notices) return;
+        try
+        {
+            await notices.RaiseAsync(
+                AdminNotificationSeverity.Warning,
+                "A request couldn't be sent",
+                $"\"{request.Title}\" is waiting under Requests. {reason}".TrimEnd(),
+                JsonSerializer.Serialize(new { requestId = request.Id }),
+                deduplicateByContext: true);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Couldn't tell the admins that the request for \"{Title}\" wasn't sent.", request.Title);
+        }
+    }
+
+    private async Task<(bool IsThere, Guid? MediaItemId)> ArrivedAsync(MediaRequest request, CancellationToken cancellationToken)
+    {
+        if (RequestedBook.Of(request) is { } wanted)
+        {
+            var found = await FindArrivedAsync(wanted, cancellationToken);
+            return (found != null, found?.Id);
+        }
+        return (await _mediaRepo.MediaExistsByExternalIdAsync(request.ExternalId, request.Type), null);
+    }
+
+    private async Task<BookOnShelf?> FindArrivedAsync(RequestedBook wanted, CancellationToken cancellationToken = default) =>
+        wanted.FoundIn(await _books.FindCandidatesAsync(wanted, cancellationToken));
+
+    public async Task ArrivedAsync(Guid libraryId, IReadOnlyCollection<Guid> bookIds, CancellationToken cancellationToken = default)
+    {
+        if (bookIds.Count == 0) return;
+        try
+        {
+            var open = (await _requestRepo.GetOpenRequestsAsync())
+                .Select(request => (Request: request, Wanted: RequestedBook.Of(request)))
+                .Where(row => row.Wanted != null)
+                .ToList();
+            if (open.Count == 0) return;
+
+            var arrived = await _books.GetAsync(bookIds, cancellationToken);
+            foreach (var (request, wanted) in open)
+            {
+                if (wanted == null || !arrived.Any(wanted.Is)) continue;
+                if (await FindArrivedAsync(wanted, cancellationToken) is { } book) await MarkAvailableAsync(request, book.Id, notifyRequesters: true);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "Couldn't match the new books of library {LibraryId} to requests.", libraryId);
+        }
     }
 
     private static void Record(MediaRequest request, RequestApprovalDecision decision)
@@ -179,28 +253,32 @@ public class RequestManager : IRequestManager
         request.MissingSeasons = decision.MissingSeasons;
     }
 
-    private static WatchlistRequestVM Outcome(RequestStatus status, bool autoApproved) =>
-        new() { RequestStatus = status, AutoApproved = autoApproved };
+    private static WatchlistRequestVM Outcome(RequestStatus status, bool autoApproved, bool couldNotSend = false) =>
+        new() { RequestStatus = status, AutoApproved = autoApproved, CouldNotSend = couldNotSend };
 
-    public async Task<bool> ApproveRequestAsync(Guid requestId, Guid? specificServerId = null, int? overrideProfileId = null, CancellationToken cancellationToken = default)
+    public async Task<bool> ApproveRequestAsync(Guid requestId, Guid? specificServerId = null, int? overrideProfileId = null, CancellationToken cancellationToken = default) =>
+        (await SendRequestAsync(requestId, specificServerId, overrideProfileId, cancellationToken)).IsSent;
+
+    public async Task<RequestSendResult> SendRequestAsync(Guid requestId, Guid? specificServerId = null, int? overrideProfileId = null, CancellationToken cancellationToken = default)
     {
         var request = await _requestRepo.GetRequestByIdAsync(requestId);
-        if (request == null || request.Status == RequestStatus.Available) return false;
+        if (request == null || request.Status == RequestStatus.Available) return new RequestSendResult(false);
 
-        if (await _mediaRepo.MediaExistsByExternalIdAsync(request.ExternalId, request.Type))
+        var (isThere, mediaItemId) = await ArrivedAsync(request, cancellationToken);
+        if (isThere)
         {
-            await MarkAvailableAsync(request, null, notifyRequesters: true);
-            return true;
+            await MarkAvailableAsync(request, mediaItemId, notifyRequesters: true);
+            return new RequestSendResult(true);
         }
 
         var serverToUse = await _requestRepo.GetServerAsync(specificServerId, request.Type);
-        if (serverToUse == null || !serverToUse.IsEnabled) return false;
+        if (serverToUse == null || !serverToUse.IsEnabled) return await NotSentAsync(request, "No default request server takes this kind of request.");
 
         var allPlugins = _serviceProvider.GetServices<IVoraPlugin>();
         var plugin = allPlugins.OfType<IRequestProvider>().FirstOrDefault(p => p.Id == serverToUse.ProviderId);
 
         if (plugin == null) throw new InvalidOperationException($"Request plugin '{serverToUse.ProviderId}' is not loaded in the system.");
-        if (!plugin.SupportedMediaTypes.Contains(request.Type)) return false;
+        if (!plugin.SupportedMediaTypes.Contains(request.Type)) return new RequestSendResult(false);
 
         var settingsJson = serverToUse.ProviderSettingsJson;
         if (overrideProfileId.HasValue && !string.IsNullOrWhiteSpace(settingsJson))
@@ -217,28 +295,87 @@ public class RequestManager : IRequestManager
             catch { }
         }
 
-        var success = await plugin.SubmitRequestAsync(
-            request.ExternalId,
-            request.Title,
-            serverToUse.Hostname,
-            serverToUse.Port,
-            serverToUse.UseSsl,
-            serverToUse.UrlBase,
-            serverToUse.ApiKey,
-            settingsJson,
-            cancellationToken);
+        var result = plugin is IReadingRequestProvider reading
+            ? await SendReadingRequestAsync(reading, serverToUse, request, settingsJson, cancellationToken)
+            : new RequestSendResult(await plugin.SubmitRequestAsync(
+                request.ExternalId,
+                request.Title,
+                serverToUse.Hostname,
+                serverToUse.Port,
+                serverToUse.UseSsl,
+                serverToUse.UrlBase,
+                serverToUse.ApiKey,
+                settingsJson,
+                cancellationToken));
 
-        if (success)
-        {
-            request.Status = RequestStatus.Processing;
-            request.AssignedServerId = serverToUse.Id;
-            request.UpdatedAt = DateTime.UtcNow;
-            await _requestRepo.UpdateRequestAsync(request);
-            await NotifyQueueChangedAsync();
-            await PublishRequestEventAsync(OutgoingWebhookEvents.RequestApproved, request.Id, null);
-        }
+        if (!result.IsSent) return await NotSentAsync(request, result.Message);
 
-        return success;
+        ForgetFailure(request);
+        request.Status = RequestStatus.Processing;
+        request.AssignedServerId = serverToUse.Id;
+        request.UpdatedAt = DateTime.UtcNow;
+        await _requestRepo.UpdateRequestAsync(request);
+        await NotifyQueueChangedAsync();
+        await PublishRequestEventAsync(OutgoingWebhookEvents.RequestApproved, request.Id, null);
+        return result;
+    }
+
+    private async Task<RequestSendResult> SendReadingRequestAsync(IReadingRequestProvider plugin, RequestServerVM server, MediaRequest request, string settingsJson, CancellationToken cancellationToken)
+    {
+        var parts = await plugin.RequestAsync(Connection(server), ReadingRequestFor(request), settingsJson, cancellationToken);
+        var refused = parts.Where(part => !part.IsAccepted).ToList();
+        foreach (var part in refused)
+            _logger.LogWarning("{Server} didn't take the request for \"{Title}\": {Reason}", server.Name, request.Title, part.Message);
+
+        return parts.Any(part => part.IsAccepted)
+            ? new RequestSendResult(true)
+            : new RequestSendResult(false, refused.Select(part => part.Message).FirstOrDefault(message => !string.IsNullOrWhiteSpace(message)) ?? $"{server.Name} didn't take the request.");
+    }
+
+    private async Task<RequestSendResult> NotSentAsync(MediaRequest request, string? message)
+    {
+        if (!RequestTypes.IsReading(request.Type) || message == null) return new RequestSendResult(false, message);
+
+        ForgetFailure(request);
+        request.ApprovalReasons = [.. request.ApprovalReasons, RequestApprovalReasons.CouldNotSend];
+        request.ApprovalNotes = [.. request.ApprovalNotes, message];
+        request.UpdatedAt = DateTime.UtcNow;
+        await _requestRepo.UpdateRequestAsync(request);
+        await NotifyQueueChangedAsync();
+        return new RequestSendResult(false, message);
+    }
+
+    private static void ForgetFailure(MediaRequest request)
+    {
+        var index = request.ApprovalReasons.IndexOf(RequestApprovalReasons.CouldNotSend);
+        if (index < 0) return;
+        request.ApprovalReasons = request.ApprovalReasons.Where((_, i) => i != index).ToList();
+        request.ApprovalNotes = request.ApprovalNotes.Where((_, i) => i != index).ToList();
+    }
+
+    private static RequestServerConnection Connection(RequestServerVM server) =>
+        RequestServerConnection.To(server.Hostname, server.Port, server.UseSsl, server.UrlBase, server.ApiKey);
+
+    private static ReadingRequest ReadingRequestFor(MediaRequest request)
+    {
+        var details = ReadingRequestDetails.Read(request.DetailsJson);
+        return new ReadingRequest { Id = request.ExternalId, Formats = details.FormatsFor(request.Type), OnlyTheseFormats = details.OnlyAskedFormats };
+    }
+
+    public async Task<RequestProgressVM?> GetProgressAsync(Guid requestId, CancellationToken cancellationToken = default)
+    {
+        var request = await _requestRepo.GetRequestByIdAsync(requestId);
+        if (request?.Status != RequestStatus.Processing || request.AssignedServerId is not Guid serverId) return null;
+
+        var server = await _requestRepo.GetServerAsync(serverId, request.Type);
+        if (server == null) return null;
+        var plugin = _serviceProvider.GetServices<IVoraPlugin>().OfType<IReadingRequestProvider>().FirstOrDefault(p => p.Id == server.ProviderId);
+        if (plugin == null) return null;
+
+        var answer = await plugin.GetStateAsync(Connection(server), ReadingRequestFor(request), cancellationToken);
+        if (answer.Value == null) return new RequestProgressVM { Stage = RequestStage.Requested, Message = answer.Message };
+        var furthestBehind = answer.Value.OrderByDescending(part => part.Stage == RequestStage.NeedsAttention).ThenBy(part => part.Stage).FirstOrDefault();
+        return furthestBehind == null ? null : RequestProgressVM.From(furthestBehind);
     }
 
     public async Task<List<RequestServerVM>> GetAllServersAsync() => await _requestRepo.GetAllServersAsync();
@@ -347,9 +484,10 @@ public class RequestManager : IRequestManager
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (await _mediaRepo.MediaExistsByExternalIdAsync(request.ExternalId, request.Type))
+            var (isThere, mediaItemId) = await ArrivedAsync(request, cancellationToken);
+            if (isThere)
             {
-                await MarkAvailableAsync(request, null, notifyRequesters: false);
+                await MarkAvailableAsync(request, mediaItemId, notifyRequesters: mediaItemId != null);
                 changed++;
             }
             else if (request.Status == RequestStatus.Pending && await MarkSentIfAServerHasItAsync(request, cancellationToken))
@@ -380,9 +518,7 @@ public class RequestManager : IRequestManager
     private async Task<bool> MarkSentIfAServerHasItAsync(MediaRequest request, CancellationToken cancellationToken)
     {
         var plugins = (_serviceProvider.GetService<IEnumerable<IVoraPlugin>>() ?? []).OfType<IRequestProvider>().ToList();
-        var servers = (await _requestRepo.GetAllServersAsync())
-            .Where(s => s.IsEnabled && s.MediaType.Equals(request.Type, StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(s => s.IsDefault);
+        var servers = RequestTypes.ServersFor(await _requestRepo.GetAllServersAsync(), request.Type);
 
         foreach (var server in servers)
         {
@@ -392,7 +528,9 @@ public class RequestManager : IRequestManager
             bool hasTitle;
             try
             {
-                hasTitle = await plugin.HasTitleAsync(request.ExternalId, server.Hostname, server.Port, server.UseSsl, server.UrlBase, server.ApiKey, cancellationToken);
+                hasTitle = plugin is IReadingRequestProvider reading
+                    ? await HasReadingTitleAsync(reading, server, request, cancellationToken)
+                    : await plugin.HasTitleAsync(request.ExternalId, server.Hostname, server.Port, server.UseSsl, server.UrlBase, server.ApiKey, cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -402,6 +540,7 @@ public class RequestManager : IRequestManager
 
             if (!hasTitle) continue;
 
+            ForgetFailure(request);
             request.Status = RequestStatus.Processing;
             request.AssignedServerId = server.Id;
             request.UpdatedAt = DateTime.UtcNow;
@@ -411,6 +550,13 @@ public class RequestManager : IRequestManager
             return true;
         }
         return false;
+    }
+
+    private static async Task<bool> HasReadingTitleAsync(IReadingRequestProvider plugin, RequestServerVM server, MediaRequest request, CancellationToken cancellationToken)
+    {
+        var answer = await plugin.GetStateAsync(Connection(server), ReadingRequestFor(request), cancellationToken);
+        if (answer.Value == null) throw new InvalidOperationException(answer.Message);
+        return answer.Value.Any(part => part.Stage != RequestStage.NotRequested);
     }
 
     public async Task<RequestStatus?> GetRequestStatusAsync(string externalId, string type, MediaViewer? viewer = null)
