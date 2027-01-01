@@ -33,6 +33,9 @@ public sealed class RequestApprovalRules
     public bool AutoApproveEBooks { get; set; } = true;
     public bool AutoApproveAudiobooks { get; set; } = true;
     public bool AutoApproveComics { get; set; }
+    public bool ApproveNextInSeries { get; set; } = true;
+    public bool ApproveKnownAuthors { get; set; } = true;
+    public ApprovalLimit MaxReadingRequestsPerWeek { get; set; } = new(true, 10);
     public ApprovalLimit MaxMissingEpisodes { get; set; } = new(true, 100);
     public ApprovalLimit MaxMissingSeasons { get; set; } = new(true, 10);
     public ApprovalLimit MaxEpisodesPerSeason { get; set; } = new(true, 40);
@@ -43,6 +46,13 @@ public sealed class RequestApprovalRules
     public List<string> ManualSeriesTypes { get; set; } = RequestApprovalCatalog.RecommendedManualSeriesTypes();
     public List<int> ManualGenreIds { get; set; } = RequestApprovalCatalog.RecommendedManualGenreIds();
     public List<string> ManualStatuses { get; set; } = RequestApprovalCatalog.RecommendedManualStatuses();
+
+    public bool SendsEvery(string readingType) => readingType switch
+    {
+        RequestTypes.EBook => AutoApproveEBooks,
+        RequestTypes.Audiobook => AutoApproveAudiobooks,
+        _ => AutoApproveComics
+    };
 
     public static RequestApprovalRules Recommended() => new();
 
@@ -56,6 +66,9 @@ public sealed class RequestApprovalRules
             AutoApproveEBooks = AutoApproveEBooks,
             AutoApproveAudiobooks = AutoApproveAudiobooks,
             AutoApproveComics = AutoApproveComics,
+            ApproveNextInSeries = ApproveNextInSeries,
+            ApproveKnownAuthors = ApproveKnownAuthors,
+            MaxReadingRequestsPerWeek = (MaxReadingRequestsPerWeek ?? recommended.MaxReadingRequestsPerWeek).Normalized(recommended.MaxReadingRequestsPerWeek),
             MaxMissingEpisodes = (MaxMissingEpisodes ?? recommended.MaxMissingEpisodes).Normalized(recommended.MaxMissingEpisodes),
             MaxMissingSeasons = (MaxMissingSeasons ?? recommended.MaxMissingSeasons).Normalized(recommended.MaxMissingSeasons),
             MaxEpisodesPerSeason = (MaxEpisodesPerSeason ?? recommended.MaxEpisodesPerSeason).Normalized(recommended.MaxEpisodesPerSeason),

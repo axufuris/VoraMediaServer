@@ -46,6 +46,8 @@ public sealed record RequestServerChoice(string Id, string Name, IReadOnlyList<B
 
 public sealed record RequestServerChoices(IReadOnlyList<RequestServerChoice> RootFolders, IReadOnlyList<RequestServerChoice> QualityProfiles);
 
+public sealed record SeriesPlace(string Name, decimal? Position);
+
 public sealed record RequestTitle
 {
     public required string Id { get; init; }
@@ -56,6 +58,7 @@ public sealed record RequestTitle
     public string? Description { get; init; }
     public string? CoverUrl { get; init; }
     public int? IssueCount { get; init; }
+    public IReadOnlyList<SeriesPlace> Series { get; init; } = [];
     public IReadOnlyList<BookFormat> Formats { get; init; } = [];
     public IReadOnlyList<BookFormat> FormatsOnServer { get; init; } = [];
     public bool IsOnServer { get; init; }
