@@ -17,6 +17,9 @@ Each one also works under `/server/:serverId`.
 - **What "Read" opens** is decided by the server (`upNext`), never by the web app.
 - **Menus** come from `useComicActions`, so a tile, a page and Home offer the same things.
 
+- **Admins** find Fix match and Refresh details in the series' More menu. A match belongs to one run, so with two or more runs the entry names the one on show. The dialog is the one books use (`CatalogMatchModal`).
+- **Credits** of the sources stand at the foot of the series and the issue page (`CatalogCredits`). The licences ask for them.
+
 ## The place
 
 `useComicPlace` saves the page at most every 5 seconds, again after 15 seconds when a save fails, and with a keepalive request when the tab is hidden. With two pages side by side it saves the later one. When you come back to the tab and another device has read on, it asks before it moves.
