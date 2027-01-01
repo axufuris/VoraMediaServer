@@ -15,7 +15,7 @@ public sealed record BookPagesAnswer(BookPagesVM? Pages, string? WhyNot);
 
 public interface IBookPageManager
 {
-    Task<BookPagesAnswer> GetPagesAsync(Guid bookId, int? largestSide, ReadingStateVM? state, MediaAccessFilter access, CancellationToken cancellationToken = default);
+    Task<BookPagesAnswer> GetPagesAsync(Guid bookId, Guid? fileId, int? largestSide, ReadingStateVM? state, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<ComicPageImage?> OpenPageAsync(string token, int index, int? width, CancellationToken cancellationToken = default);
 }
 
@@ -26,11 +26,11 @@ public sealed class BookPageManager(IBookRepository books, IComicReader reader, 
     private const string Scope = "book-pages";
     private static readonly TimeSpan Ttl = TimeSpan.FromHours(24);
 
-    public async Task<BookPagesAnswer> GetPagesAsync(Guid bookId, int? largestSide, ReadingStateVM? state, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    public async Task<BookPagesAnswer> GetPagesAsync(Guid bookId, Guid? fileId, int? largestSide, ReadingStateVM? state, MediaAccessFilter access, CancellationToken cancellationToken = default)
     {
         if (await books.GetFactsAsync(bookId, access, cancellationToken) is not { Format: BookFormat.EBook }) return new BookPagesAnswer(null, null);
 
-        var files = (await books.GetFilesAsync(bookId, cancellationToken)).Where(IsPdf).ToList();
+        var files = (await books.GetFilesAsync(bookId, cancellationToken)).Where(file => IsPdf(file) && (fileId == null || file.Id == fileId)).ToList();
         if (files.Count == 0) return new BookPagesAnswer(null, HasNoPages);
 
         string? whyNot = null;

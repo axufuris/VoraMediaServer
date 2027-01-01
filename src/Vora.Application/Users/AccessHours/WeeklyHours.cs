@@ -2,6 +2,8 @@ using Vora.Application.Settings;
 
 namespace Vora.Application.Users.AccessHours;
 
+public sealed record OpenTime(DateTime From, DateTime Until);
+
 public sealed record HoursWindow(DayOfWeek Day, TimeSpan Start, TimeSpan End, TimeZoneInfo Zone);
 
 // The times of the week a profile may use Vora, each in the time zone of whoever set it; what comes out is UTC. A
@@ -29,6 +31,15 @@ public sealed class WeeklyHours(IReadOnlyCollection<HoursWindow> windows)
         return current.Count > 0 && current[0].Until - utcNow < Week ? current[0].Until : null;
     }
 
+    public IReadOnlyList<OpenTime> OpenTimes(DateTime utcNow, int days)
+    {
+        var end = utcNow.AddDays(days);
+        return SpansAround(utcNow, days)
+            .Where(span => span.Until > utcNow && span.From < end)
+            .Select(span => new OpenTime(span.From, span.Until < end ? span.Until : end))
+            .ToList();
+    }
+
     public static bool IsEndOfDay(TimeSpan end) => TimeOfDay(end) >= LastMinute;
 
     public static TimeSpan EndAfter(TimeSpan start, TimeSpan end)
@@ -46,13 +57,13 @@ public sealed class WeeklyHours(IReadOnlyCollection<HoursWindow> windows)
         return later.Count > 0 ? later[0] : null;
     }
 
-    private List<Span> SpansAround(DateTime utcNow)
+    private List<Span> SpansAround(DateTime utcNow, int daysAhead = DaysAhead)
     {
         var spans = new List<Span>();
         foreach (var window in windows)
         {
             var today = TimeZoneInfo.ConvertTimeFromUtc(utcNow, window.Zone).Date;
-            for (var offset = -1; offset <= DaysAhead; offset++)
+            for (var offset = -1; offset <= daysAhead; offset++)
             {
                 var date = today.AddDays(offset);
                 if (date.DayOfWeek == window.Day) spans.Add(On(date, window));

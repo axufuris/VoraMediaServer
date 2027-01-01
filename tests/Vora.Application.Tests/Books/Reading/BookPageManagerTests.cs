@@ -56,7 +56,7 @@ public sealed class BookPageManagerTests : IDisposable
         Keep(("a.epub", []), ("a.pdf", TestComics.Pdf(null, null, [("One", 0), ("Two", 2)], (300, 400), (600, 400), (300, 400))));
         var state = new ReadingStateVM { Locator = BookPagePlaces.LocatorFor(1, 0.5), Progress = 0.5 };
 
-        var pages = (await _manager.GetPagesAsync(_book, null, state, MediaAccessFilter.Everything, Token)).Pages;
+        var pages = (await _manager.GetPagesAsync(_book, null, null, state, MediaAccessFilter.Everything, Token)).Pages;
 
         pages.Should().NotBeNull();
         pages?.StartPage.Should().Be(1);
@@ -72,7 +72,7 @@ public sealed class BookPageManagerTests : IDisposable
     {
         Keep(("a.pdf", TestComics.Pdf((300, 400))));
 
-        var page = (await _manager.GetPagesAsync(_book, 2048, null, MediaAccessFilter.Everything, Token)).Pages?.Pages.Single();
+        var page = (await _manager.GetPagesAsync(_book, null, 2048, null, MediaAccessFilter.Everything, Token)).Pages?.Pages.Single();
 
         (await OpenAsync(page?.ZoomUrl ?? "")).Should().Be(new Size(1200, 1600));
     }
@@ -81,12 +81,12 @@ public sealed class BookPageManagerTests : IDisposable
     public async Task Says_why_it_has_no_pages()
     {
         Keep(("a.epub", []));
-        (await _manager.GetPagesAsync(_book, null, null, MediaAccessFilter.Everything, Token)).WhyNot.Should().Be(BookPageManager.HasNoPages);
+        (await _manager.GetPagesAsync(_book, null, null, null, MediaAccessFilter.Everything, Token)).WhyNot.Should().Be(BookPageManager.HasNoPages);
 
         Keep(("a.pdf", "%PDF-1.4 broken"u8.ToArray()));
-        (await _manager.GetPagesAsync(_book, null, null, MediaAccessFilter.Everything, Token)).WhyNot.Should().Contain("damaged");
+        (await _manager.GetPagesAsync(_book, null, null, null, MediaAccessFilter.Everything, Token)).WhyNot.Should().Contain("damaged");
 
-        (await _manager.GetPagesAsync(Guid.NewGuid(), null, null, MediaAccessFilter.Everything, Token)).Should().Be(new BookPagesAnswer(null, null));
+        (await _manager.GetPagesAsync(Guid.NewGuid(), null, null, null, MediaAccessFilter.Everything, Token)).Should().Be(new BookPagesAnswer(null, null));
     }
 
     [Theory]

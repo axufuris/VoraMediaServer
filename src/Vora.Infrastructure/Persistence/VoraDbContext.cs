@@ -173,6 +173,8 @@ public class VoraDbContext : DbContext
     public DbSet<ReaderAppFile> ReaderAppFiles { get; set; }
     public DbSet<ReaderAppPlace> ReaderAppPlaces { get; set; }
 
+    public DbSet<OfflineEntry> OfflineEntries { get; set; }
+
     public DbSet<AiUsageLog> AiUsageLogs { get; set; }
     public DbSet<MediaItemEmbedding> MediaItemEmbeddings { get; set; }
 
@@ -1569,6 +1571,7 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.OperatingSystem).HasMaxLength(64);
             entity.Property(e => e.LastIpAddress).HasMaxLength(45);
             entity.Property(e => e.Location).HasMaxLength(128);
+            entity.Property(e => e.OfflineKey).HasMaxLength(32);
 
             entity.Property(e => e.SupportedVideoCodecs).HasConversion(converters.StringList).Metadata.SetValueComparer(converters.StringListComparer);
             entity.Property(e => e.SupportedAudioCodecs).HasConversion(converters.StringList).Metadata.SetValueComparer(converters.StringListComparer);
@@ -1943,6 +1946,7 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.PasswordSignInEnabled).HasDefaultValue(true);
             entity.Property(e => e.ServerId).HasDefaultValueSql("gen_random_uuid()");
             entity.Property(e => e.LanDiscoveryEnabled).HasDefaultValue(true);
+            entity.Property(e => e.OfflineDays).HasDefaultValue(ServerSetting.DefaultOfflineDays).HasSentinel(ServerSetting.DefaultOfflineDays);
             entity.Property(e => e.PublicBaseUrl).HasMaxLength(256);
             entity.Property(e => e.FolderWatcherProviderId).HasMaxLength(64);
             entity.Property(e => e.LocalMediaScannerProviderId).HasMaxLength(64);
@@ -2111,6 +2115,16 @@ public class VoraDbContext : DbContext
             entity.HasOne(e => e.MediaPart)
                   .WithOne()
                   .HasForeignKey<ReaderAppFile>(e => e.MediaPartId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<OfflineEntry>(entity =>
+        {
+            entity.HasKey(e => new { e.ProfileId, e.Key });
+            entity.HasIndex(e => e.ReceivedAt);
+            entity.HasOne(e => e.Profile)
+                  .WithMany()
+                  .HasForeignKey(e => e.ProfileId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
 

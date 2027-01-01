@@ -160,6 +160,7 @@ public static class WebApplicationExtensions
         app.MapDictionaryEndpoints();
         app.MapReaderAppEndpoints();
         app.MapBookDownloadEndpoints();
+        app.MapOfflineEndpoints();
         app.MapComicEndpoints();
         app.MapVoiceEndpoints();
         app.MapReadAlongEndpoints();

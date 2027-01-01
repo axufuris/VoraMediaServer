@@ -33,6 +33,8 @@ public class AccessTemplate
     public bool CanSearchSubtitles { get; set; } = true;
     public bool CanUseReadAlong { get; set; } = true;
     public bool CanDownloadBookFiles { get; set; }
+    public bool CanSaveOffline { get; set; }
+    public OfflineQuality BestOfflineQuality { get; set; }
 
     public void ApplyTo(User user)
     {
@@ -53,6 +55,8 @@ public class AccessTemplate
         user.CanSearchSubtitles = CanSearchSubtitles;
         user.CanUseReadAlong = CanUseReadAlong;
         user.CanDownloadBookFiles = CanDownloadBookFiles;
+        user.CanSaveOffline = CanSaveOffline;
+        user.BestOfflineQuality = BestOfflineQuality;
     }
 }
 
