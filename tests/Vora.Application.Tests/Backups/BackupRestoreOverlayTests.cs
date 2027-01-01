@@ -87,6 +87,16 @@ public sealed class BackupRestoreOverlayTests : IDisposable
         await _notifier.Received(1).NotifyBackupRestoredAsync(FileName, Arg.Is<IReadOnlyList<string>>(keys => keys.SequenceEqual(new[] { BackupManager.OverlayTemplatesKey })));
     }
 
+    [Theory]
+    [InlineData(BackupManager.LibraryDefinitionsKey, 1)]
+    [InlineData(BackupManager.OverlayTemplatesKey, 0)]
+    public async Task A_restore_says_the_libraries_changed_only_when_it_held_libraries(string sectionKey, int times)
+    {
+        await RestoreAsync(sectionKey);
+
+        await _notifier.Received(times).NotifyLibrariesChangedAsync();
+    }
+
     [Fact]
     public async Task A_failed_restore_redraws_no_poster()
     {
