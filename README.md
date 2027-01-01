@@ -873,6 +873,10 @@ in addition to the keys shown.
 | `itunes_podcast_discovery` | iTunes Podcast Discovery | — |
 | `opensubtitles_search` | OpenSubtitles | `api_key`, `auth_mode`, `username`, `password`, `default_languages` |
 | `theintrodb_markers` | TheIntroDB (skip markers) | `api_key`, `allow_sharing`, `min_confidence` |
+| `openlibrary_books` | Open Library (books) | — |
+| `audnexus_books` | Audnexus (audiobooks) | `region` *(Audible store, default `us`)* |
+| `metron_comics` | Metron (comics) | `api_token` |
+| `comicvine_comics` | Comic Vine (comics) | `api_key` *(free, non-commercial use only)* |
 | `openai_recommendations` | AI Smart Recommendations (holds the AI connection for every AI feature) | `base_url`, `api_key`, `chat_model`, `collections_model`, `music_playlists_model`, `embedding_model`, `schedule_time`, `monthly_token_limit` |
 | `local_imagesharp_overlays` | Vora Native Overlays | `enable_schedule`, `schedule_time` |
 | `local_metadata` | Local Assets (NFO & Images) | — |
@@ -933,6 +937,10 @@ provider keys:
       Vora__PluginSettings__mediux_artwork__api_key: "YOUR_MEDIUX_KEY"
       Vora__PluginSettings__theaudiodb_artwork__api_key: "YOUR_AUDIODB_KEY"
       Vora__PluginSettings__mal_artwork__client_id: "YOUR_MAL_CLIENT_ID"
+
+      # Comic details. Books and audiobooks need no key.
+      Vora__PluginSettings__metron_comics__api_token: "YOUR_METRON_TOKEN"
+      Vora__PluginSettings__comicvine_comics__api_key: "YOUR_COMIC_VINE_KEY"
 
       # Discovery tuning
       Vora__PluginSettings__tmdb_discovery__discovery_region: "US"
