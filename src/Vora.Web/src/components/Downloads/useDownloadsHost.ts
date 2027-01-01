@@ -3,14 +3,14 @@ import { SIGN_IN_LOST } from '../../api/client';
 import { useSignalREvent } from '../../hooks/useSignalREvent';
 import { askForQueued, blockDownloads, openDownloads, refreshState, syncDownloads } from '../../offline/downloadManager';
 import { downloadsBridge, isDownloadServer } from '../../offline/offlineMode';
-import { keepLeftPlaces } from '../../offline/unsentPlaces';
-
 export function useDownloadsHost(profileId: string, serverId?: string): void {
     const isHere = profileId !== '' && downloadsBridge() !== null && isDownloadServer(serverId);
 
     useEffect(() => {
         if (!isHere) return;
-        void openDownloads(profileId, serverId).then(() => keepLeftPlaces(profileId, serverId)).then(syncDownloads);
+        void openDownloads(profileId, serverId)
+            .then(async () => (await import('../../offline/unsentPlaces')).keepLeftPlaces(profileId, serverId))
+            .then(syncDownloads);
         const onOnline = () => { void syncDownloads(); };
         const onSignInLost = () => { void blockDownloads(); };
         window.addEventListener('online', onOnline);

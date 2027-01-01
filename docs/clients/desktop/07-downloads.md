@@ -1,9 +1,9 @@
 # Downloads in the Windows and Linux app
 
 A profile that may save titles can keep books, audiobooks and comics on this computer and use
-them without the server. Films, episodes and music are not built here yet. The pages are Vora.Web's, as everywhere in the
-desktop app; the shell keeps the files and hands them back. A plain browser shows none of it:
-every entry asks `downloadsBridge()` first, which is null there.
+them without the server. Films, episodes and music are not built here yet. The pages are
+Vora.Web's, as everywhere in the desktop app; the shell keeps the files and hands them back.
+A plain browser shows none of it: every entry asks `downloadsBridge()` first, which is null there.
 
 What the server answers (`/api/downloads/check`, `prepare`, `file/{token}`, `progress`) is the
 same for every app.
@@ -29,7 +29,7 @@ the open server or https somewhere else. Everything is kept apart by the server'
 - `save(profileId, key, info, files)` puts a title in the queue. `info` is a text only the web reads (`DownloadInfo`).
 - `readText` / `writeText` keep the web's JSON: per title, per profile (`key` null) or per device (both null).
 - `saveApp(files)` keeps the web app itself, so it can open without the server. `offline-files.json`, written by the build (`offlineFiles()` in `vite.config.ts`), lists its files. Half a version is never used: the new one replaces the old once all of it is here.
-- `goOffline()` / `goOnline()` reload the window on the same address, answered by the shell or by the server. Nobody is moved by itself: the app starts offline when the server doesn't answer and something is saved, and later only offers the other way (`ConnectionBar`).
+- `goOffline()` / `goOnline()` reload the window on the same address, answered by the shell or by the server. A page that has to be loaded while the server doesn't answer opens offline when something is saved: at the start, on a reload, or when a part of the app isn't loaded yet. A page already open stays, and `ConnectionBar` offers the other way, also once the server is back.
 - `isOffline` is fixed for the life of a page, so `isOffline()` can be read anywhere.
 
 Files are under `%LOCALAPPDATA%\Vora\downloads` on Windows and `~/.local/share/Vora/downloads`
@@ -56,6 +56,7 @@ refuses the rest, so a page shows what it has and leaves out what needs the serv
 
 - **Profile**: `ProfileSelectionPage` shows the profiles that have downloads here. The choice is kept in `sessionStorage` (`offline_profile`). A PIN is known here only once it was entered while the server answered.
 - **Places**: `readingRules.ts` has the server's own rules for finished, started again and unfinished. A change is written to the title and to `progress.json`, one place per title and every other action in order.
+- **A page that closes** can't wait for the shell, so `sendWhileLeaving` first writes the place to `localStorage` (`offline/leftPlaces.ts`), online and offline. It is removed once the place is safe, else picked up at the next opening.
 - **Bookmarks and notes** made offline have a `local-…` id, and only those can be changed or taken back before they are sent.
 
 ## When the server is back

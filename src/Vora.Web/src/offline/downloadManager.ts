@@ -14,6 +14,7 @@ import {
     type DownloadedTitle, type DownloadInfo, type DownloadType, type TitleDetails, type TitleState,
 } from './downloadInfo';
 import { downloadsBridge, isOffline, readSaved, writeSaved } from './offlineMode';
+import { forgetLeftPlaces } from './leftPlaces';
 import { hasProgressToSend, sendProgressList } from './progressList';
 import { rememberProfiles } from './savedProfiles';
 
@@ -472,6 +473,7 @@ async function keepForOffline(profileId: string): Promise<void> {
 export async function forgetEveryDownload(): Promise<void> {
     const bridge = downloadsBridge();
     if (!bridge) return;
+    forgetLeftPlaces();
     await bridge.removeAll();
     closeDownloads();
     update(nothing);

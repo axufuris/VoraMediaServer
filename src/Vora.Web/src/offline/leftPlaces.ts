@@ -33,6 +33,8 @@ export const forgetLeftPlace = (place: LeftPlace): void => {
     writeAll(readAll().filter(other => !isSame(other, place) || other.at !== place.at));
 };
 
+export const forgetLeftPlaces = (): void => writeAll([]);
+
 export function takeLeftPlaces(profileId: string): { path: string; body: object }[] {
     const places = readAll();
     const own = places.filter(place => place.profileId === profileId);
