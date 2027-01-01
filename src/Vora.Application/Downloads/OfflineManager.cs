@@ -53,6 +53,7 @@ public sealed class OfflineManager(
     private const string FromConversion = "audio";
     private const string FromCopy = "copy";
     private const string ConvertedFormat = "mp3";
+    private const string AppleLossless = "alac";
     private const int MusicKbps = 192;
     private const int RetryAfterSeconds = 5;
     private const int RetryCopyAfterSeconds = 15;
@@ -89,6 +90,7 @@ public sealed class OfflineManager(
         {
             answer.Items.Add(item.Kind switch
             {
+                OfflineKind.Media when media.TryGetValue(item.Id, out var shown) && request.OnlyChoices => await ShowChoicesAsync(work, item, shown, cancellationToken),
                 OfflineKind.Media when media.TryGetValue(item.Id, out var title) => await PrepareMediaAsync(work, item, title, cancellationToken),
                 OfflineKind.PodcastEpisode when episodes.TryGetValue(item.Id, out var episode) => Podcast(item, episode),
                 OfflineKind.Recording when recordings.TryGetValue(item.Id, out var recording) && Owns(viewer, recording) => Recording(item, recording),
@@ -159,6 +161,30 @@ public sealed class OfflineManager(
             }
         }).ToList();
     }
+
+    private async Task<OfflineTitleVM> ShowChoicesAsync(Work work, OfflinePrepareItem item, MediaItem title, CancellationToken cancellationToken)
+    {
+        var answer = new OfflineTitleVM { Kind = item.Kind, Id = item.Id, Type = TypeOf(title), Status = OfflineStatus.Choices };
+        if (title is not (Movie or Episode)) return answer;
+
+        var versions = VersionsOf(item, title);
+        if (versions.Count == 0)
+        {
+            NotPossible(answer, FileIsGone);
+            return answer;
+        }
+
+        answer.Choices = await ChoicesAsync(work, versions, work.Viewer.BestQuality, cancellationToken);
+        if (answer.Choices.Count == 0)
+        {
+            var source = OfflineCopyRules.PickSource(versions, work.Viewer.BestQuality);
+            NotPossible(answer, (source == null ? null : await copies.WhyNotAsync(source, work.Viewer.BestQuality)) ?? OfflinePackages.CouldNotBeMade);
+        }
+        return answer;
+    }
+
+    private static List<MediaPart> VersionsOf(OfflinePrepareItem item, MediaItem title) =>
+        title.MediaParts.Where(p => HasFile(p.FilePath) && (item.VersionId == null || p.Id == item.VersionId)).ToList();
 
     private async Task<OfflineTitleVM> PrepareMediaAsync(Work work, OfflinePrepareItem item, MediaItem title, CancellationToken cancellationToken)
     {
@@ -259,7 +285,7 @@ public sealed class OfflineManager(
             var source = new FileInfo(part.FilePath);
             var ending = source.Extension.TrimStart('.').ToLowerInvariant();
             var size = source.Length;
-            if (work.Plays(ending))
+            if (work.Plays(IsAppleLossless(title, part) ? AppleLossless : ending))
             {
                 answer.Files.Add(Audio(part, index, ending, $"{FromLibrary}|{part.Id:N}", size, startsAt, seconds));
             }
@@ -309,7 +335,7 @@ public sealed class OfflineManager(
     {
         var best = work.Viewer.BestQuality;
         var limit = (OfflineQuality)Math.Max((int)item.Quality, (int)best);
-        var versions = title.MediaParts.Where(p => HasFile(p.FilePath) && (item.VersionId == null || p.Id == item.VersionId)).ToList();
+        var versions = VersionsOf(item, title);
         if (versions.Count == 0)
         {
             NotPossible(answer, FileIsGone);
@@ -508,6 +534,8 @@ public sealed class OfflineManager(
     private static List<MediaPart> InOrder(MediaItem title) => title.MediaParts.OrderBy(p => p.PartNumber).ThenBy(p => p.Id).ToList();
 
     private static string TypeOf(MediaItem title) => title is Book book ? book.Format.ToString() : title.GetType().Name;
+
+    private static bool IsAppleLossless(MediaItem title, MediaPart part) => title is Track track && MediaDedupeManager.FileCodec(part, track) == AppleLossless;
 
     private static bool IsPdf(MediaPart part) => Path.GetExtension(part.FilePath).Equals($".{EbookFormats.Pdf}", StringComparison.OrdinalIgnoreCase);
 

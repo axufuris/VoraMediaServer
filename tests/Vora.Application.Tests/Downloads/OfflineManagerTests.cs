@@ -75,8 +75,8 @@ public sealed class OfflineManagerTests : IDisposable
         _offline.LoadAsync([], MediaAccessFilter.Everything, Token).ReturnsForAnyArgs([item]);
     }
 
-    private async Task<OfflineTitleVM> PrepareAsync(OfflineViewer? viewer = null, OfflineKind kind = OfflineKind.Media, List<string>? formats = null, OfflineQuality quality = OfflineQuality.Original) =>
-        (await _manager.PrepareAsync(viewer ?? Viewer(), new OfflinePrepareRequest { Items = [new OfflinePrepareItem { Id = _id, Kind = kind, Quality = quality }], AudioFormats = formats }, Token)).Items.Should().ContainSingle().Subject;
+    private async Task<OfflineTitleVM> PrepareAsync(OfflineViewer? viewer = null, OfflineKind kind = OfflineKind.Media, List<string>? formats = null, OfflineQuality quality = OfflineQuality.Original, bool onlyChoices = false) =>
+        (await _manager.PrepareAsync(viewer ?? Viewer(), new OfflinePrepareRequest { Items = [new OfflinePrepareItem { Id = _id, Kind = kind, Quality = quality }], AudioFormats = formats, OnlyChoices = onlyChoices }, Token)).Items.Should().ContainSingle().Subject;
 
     private async Task<OfflineCheckVM> CheckAsync(string? key, params OfflineCheckItem[] items) =>
         await _manager.CheckAsync(Viewer(), true, new OfflineCheckRequest { DeviceKey = key, Items = [.. items] }, Token);
@@ -155,6 +155,59 @@ public sealed class OfflineManagerTests : IDisposable
         title.TotalBytes.Should().Be(4);
         title.Files[0].Name.Should().Be("part-000.mp3");
         title.Files[0].ContentType.Should().Be("audio/mpeg");
+    }
+
+    [Theory]
+    [InlineData("alac", "m4a", true)]
+    [InlineData("alac", "m4a,alac", false)]
+    [InlineData("alac", null, false)]
+    [InlineData("aac", "m4a", false)]
+    public async Task An_Apple_Lossless_song_is_sent_as_it_is_only_to_an_app_that_names_it(string codec, string? formats, bool isConverted)
+    {
+        Has(new Track { Title = "T", AudioCodec = codec }, Part("song.m4a"));
+        _audio.GetTranscodedFileAsync(default, default!, default, default!, default!, Token).ReturnsForAnyArgs(Save("song.mp3", 4));
+
+        var title = await PrepareAsync(formats: formats?.Split(',').ToList());
+
+        title.Status.Should().Be(OfflineStatus.Ready);
+        title.Files[0].Name.Should().Be(isConverted ? "part-000.mp3" : "part-000.m4a");
+    }
+
+    [Fact]
+    public async Task Asking_only_for_the_choices_orders_no_copy()
+    {
+        Has(new Movie { Title = "M" }, Part("uhd.mkv", width: 3840));
+        _copies.WhyNotAsync(default!, default).ReturnsForAnyArgs((string?)null);
+
+        var title = await PrepareAsync(Viewer(OfflineQuality.P1080), onlyChoices: true);
+
+        title.Status.Should().Be(OfflineStatus.Choices);
+        title.Choices.Select(c => c.Quality).Should().Equal(OfflineQuality.P1080, OfflineQuality.P720);
+        title.Files.Should().BeEmpty();
+        await _copies.DidNotReceiveWithAnyArgs().GetAsync(default!, Token);
+    }
+
+    [Fact]
+    public async Task Asking_only_for_the_choices_says_when_there_are_none()
+    {
+        Has(new Movie { Title = "M" }, Part("uhd.mkv", width: 3840));
+
+        var title = await PrepareAsync(Viewer(OfflineQuality.P1080), onlyChoices: true);
+
+        title.Status.Should().Be(OfflineStatus.NotPossible);
+        title.Problem.Should().Be(OfflineCopyManager.SwitchedOff);
+    }
+
+    [Fact]
+    public async Task Asking_only_for_the_choices_converts_no_song()
+    {
+        Has(new Track { Title = "T" }, Part("song.flac"));
+
+        var title = await PrepareAsync(formats: ["mp3"], onlyChoices: true);
+
+        title.Status.Should().Be(OfflineStatus.Choices);
+        title.Choices.Should().BeEmpty();
+        await _audio.DidNotReceiveWithAnyArgs().GetTranscodedFileAsync(default, default!, default, default!, default!, Token);
     }
 
     [Fact]

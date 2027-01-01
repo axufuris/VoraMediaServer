@@ -24,7 +24,7 @@ The server keeps no list of what a device has saved. The app sends its list and 
 | --- | --- |
 | Film, episode, home video | One file and each subtitle beside it: a version as it is, or a smaller copy (below) |
 | Recording | The recording as it is |
-| Audiobook, song | Each file as it is when the app named its ending in `audioFormats`, else an MP3 made by the server |
+| Audiobook, song | Each file as it is when the app named its ending in `audioFormats`, else an MP3 made by the server. An Apple Lossless song has to be named as `alac`; `m4a` alone means AAC |
 | Podcast episode | The feed's own address; the server never fetches it |
 | E-book, comic | One ZIP made by the server |
 
@@ -37,6 +37,7 @@ Covers and backdrops are the title's artwork address, which can be on another si
 `Downloads/Copies`: a 1080p (about 8 Mb/s) or 720p (about 4 Mb/s) copy of a film, episode or home video, made on this server.
 
 - **When one is made** (`OfflineManager.PrepareVideoAsync`): the quality asked for, never above the account's best. A version that fits that picture, is at most half again the target's bitrate and plays on the device is sent as it is. Otherwise a copy is ordered from the smallest version that is still large enough, one without HDR first (`OfflineCopyRules`). *Original* for an account whose versions are all too large gets a copy at its best quality. When no copy can be made, the largest allowed version is sent, and with none the answer is `NotPossible` with the reason.
+- **Looking without ordering:** `onlyChoices: true` on the request answers `Choices` with the sizes and starts nothing, for a screen that lets the person pick. Without it, `prepare` orders what it is asked for, at the account's best quality when *Original* is above it.
 - **`choices`** lists the original when it is allowed and every smaller quality the account may have, with the real size of a file or a finished copy and an estimate for one not made yet.
 - **What it is** (`CopyArguments`): MP4 with its index first, H.264 in 8 bits with HDR tone-mapped, stereo AAC with one track per language and no commentary. Text subtitles inside the file come as WebVTT files beside it, read while the copy is made; picture subtitles are left out.
 - **Streaming comes first** (`OfflineCopyEncoder`, `OfflineCopyWorker`): one copy at a time, oldest first, started only when nothing is being converted for a viewer. One that is running pauses while something is, or stops and starts over later where FFmpeg can't pause (only jellyfin-ffmpeg can). It is never an `IEncodeSource`, so it takes no viewer's slot. A graphics card that fails leaves the copy to the processor. Transcode workers are not used: they make HLS pieces only.
