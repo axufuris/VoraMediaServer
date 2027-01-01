@@ -326,7 +326,10 @@ PDF files in an e-book library are skipped.
 - **Other reading apps**, such as KOReader, can browse your books over
   OPDS and keep their place in step with Vora. This is off until you turn
   on *Allow reading apps* under **Webhooks & API Keys → Reading Apps**.
-  An account also needs *Allow book downloads* to fetch files.
+  An account also needs *Allow book downloads* to fetch files. Each
+  person makes a key under **Settings → Reading apps** and uses it as the
+  password. The catalog is at `http://<host>:8080/opds`, and KOReader's
+  progress sync server is `http://<host>:8080/koreader`.
 - **Reading history** can be brought over from Goodreads, StoryGraph,
   Calibre, Audiobookshelf, Komga or Kavita, by each person in their own
   account settings. For the last three, first enter the server's address

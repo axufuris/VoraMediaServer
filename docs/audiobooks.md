@@ -54,7 +54,7 @@ History can be removed by any profile without a rating limit, the same rule as v
 - The seek bar is the current chapter. The time left in the whole book is under it.
 - **Going back a little after a pause** (`resumeAfterPause`): 3 to 30 seconds, more the longer the pause, never past the start of the chapter. It can be switched off in the player's Audio panel, beside quality, skip silence and boost voices. These are per device; speed is per book and follows the listener.
 - `useBookActions` holds what a book's menu, page and Home tile can do. Add an action there.
-- Collections do not offer book libraries (`libraryHoldsBooks`). Smart lists have sources of their own for books and comics ([`smart-lists.md`](smart-lists.md)).
+- Smart lists have sources of their own for books and comics ([`smart-lists.md`](smart-lists.md)).
 
 ## Tests
 
