@@ -52,7 +52,7 @@ public class ScheduleZoneTests
         var day = new ProfileAccessSchedule { DayOfWeek = DayOfWeek.Saturday, StartTime = TimeSpan.Zero, EndTime = new TimeSpan(23, 59, 0), TimeZone = Chicago };
 
         Show(day, As(Chicago)).EndTime.Should().Be("23:59");
-        Show(day, As("US/Central")).EndTime.Should().Be("23:59");
+        Show(day, As("America/Menominee")).EndTime.Should().Be("23:59");
         Show(day, As(NewYork)).Should().BeEquivalentTo(new { DayOfWeek = 6, StartTime = "01:00", EndTime = "01:00" });
         Show(day, As("America/Los_Angeles")).Should().BeEquivalentTo(new { DayOfWeek = 5, StartTime = "22:00", EndTime = "22:00" });
     }
