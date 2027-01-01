@@ -24,7 +24,8 @@ public class LocalRecommendationProvider(IRecommendationRepository repository) :
     // in a row means the embeddings are not there, so stop asking.
     private const int SeedMisses = 3;
 
-    public string Id => "local_recommendations";
+    public const string PluginId = "local_recommendations";
+    public string Id => PluginId;
     public string Name => "Vora Local Recommendations";
     public string Description => "Builds rows from your watch history and ratings: titles like ones you watched or rated highly, your favourite genres, and the best-rated titles you haven't seen.";
     public string Version => "2.0.0";

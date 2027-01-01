@@ -17,6 +17,8 @@ public class MigrationHistoryTests
     public const string AddFavorites = "20270101072208_AddFavorites";
     public const string AddReadAlong = "20270101084001_AddReadAlong";
     public const string AddReadingRows = "20270101094506_AddReadingRows";
+    public const string AddReadingForYouRows = "20270101095028_AddReadingForYouRows";
+    public const string AddReadingVoices = "20270101101534_AddReadingVoices";
 
     [Fact]
     public void The_history_is_initial_then_changes_since_then_plain_migrations()
@@ -25,6 +27,6 @@ public class MigrationHistoryTests
             .UseNpgsql("Host=unused", npgsql => npgsql.UseVector())
             .Options);
 
-        db.Database.GetMigrations().Should().Equal(Initial, ChangesSinceInitial, AddAudiobooks, AddEbooks, AddRequestDetails, AddComics, AddBooksToWatchlist, AddCatalogDetails, AddComicPageEdits, AddFavorites, AddReadAlong, AddReadingRows);
+        db.Database.GetMigrations().Should().Equal(Initial, ChangesSinceInitial, AddAudiobooks, AddEbooks, AddRequestDetails, AddComics, AddBooksToWatchlist, AddCatalogDetails, AddComicPageEdits, AddFavorites, AddReadAlong, AddReadingRows, AddReadingForYouRows, AddReadingVoices);
     }
 }

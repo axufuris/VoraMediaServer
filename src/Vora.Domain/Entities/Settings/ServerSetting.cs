@@ -205,6 +205,10 @@ public class ServerSetting
     public bool EnableReadAlong { get; set; }
     public string? ReadAlongModel { get; set; }
 
+    public string? DefaultEbookVoice { get; set; }
+    public string? DefaultComicVoice { get; set; }
+    public string? DefaultComicNarratorVoice { get; set; }
+
     public string? DvrStoragePath { get; set; }
     public long DvrMaxStorageGb { get; set; }
     public int DvrStorageWarningPercent { get; set; } = 90;
