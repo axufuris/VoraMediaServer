@@ -94,7 +94,7 @@ public sealed class PostgresReadAlongTests : IClassFixture<PostgresDatabase>, ID
     {
         await using var db = _database.NewContext();
         var manager = new ReadAlongManager(
-            new ReadAlongRepository(db), new BookRepository(db), _opener, _maker, _store, _speech, Substitute.For<ISpeechModelStore>(), new ReadAlongMeter(), _tasks, _activity,
+            new ReadAlongRepository(db), new BookRepository(db, new Vora.Application.Books.Details.CatalogCredits([], [])), _opener, _maker, _store, _speech, Substitute.For<ISpeechModelStore>(), new ReadAlongMeter(), _tasks, _activity,
             new SystemSettingsRepository(db), _notices, Substitute.For<IClientNotifier>(), Options.Create(new StoragePathsOptions { ReadAlong = Path.Combine(_root, "kept") }),
             TimeProvider.System, NullLogger<ReadAlongManager>.Instance);
         return await use(manager, db);
@@ -268,7 +268,7 @@ public sealed class PostgresReadAlongTests : IClassFixture<PostgresDatabase>, ID
         await db.SaveChangesAsync(Token);
 
         var place = await With((manager, other) => new EditionManager(
-            new EditionRepository(other), new BookRepository(other), new ReadingStateRepository(other), manager, _opener, _tasks, NullLogger<EditionManager>.Instance)
+            new EditionRepository(other), new BookRepository(other, new Vora.Application.Books.Details.CatalogCredits([], [])), new ReadingStateRepository(other), manager, _opener, _tasks, NullLogger<EditionManager>.Instance)
             .FindPlaceAsync(profile.Id, _audiobook, _ebook, MediaAccessFilter.Everything, Token));
 
         place.Should().BeEquivalentTo(new { PositionSeconds = 30d, Progress = 0.5, IsExact = false }, o => o.ExcludingMissingMembers());
