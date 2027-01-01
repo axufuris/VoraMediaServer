@@ -44,6 +44,7 @@ using Vora.Application.Podcasts;
 using Vora.Application.Posters;
 using Vora.Application.Providers;
 using Vora.Application.Recommendations;
+using Vora.Application.Recommendations.Reading;
 using Vora.Application.Requests;
 using Vora.Application.Requests.Approval;
 using Vora.Application.Search;
@@ -583,6 +584,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IPodcastRepository, PodcastRepository>();
         services.AddScoped<IProviderConnectionRepository, ProviderConnectionRepository>();
         services.AddScoped<IRecommendationRepository, RecommendationRepository>();
+        services.AddScoped<IReadingTasteRepository, ReadingTasteRepository>();
         services.AddScoped<IRecommendationSnapshotRepository, RecommendationSnapshotRepository>();
         services.AddScoped<IReferenceRepository, ReferenceRepository>();
         services.AddScoped<IRequestRepository, RequestRepository>();
@@ -777,6 +779,8 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IPosterOverlayManager, PosterOverlayManager>();
         services.AddScoped<IProviderConnectionManager, ProviderConnectionManager>();
         services.AddScoped<IRecommendationManager, RecommendationManager>();
+        services.AddScoped<IReadingAiRows, ReadingAiRows>();
+        services.AddScoped<IReadingRecommendationManager, ReadingRecommendationManager>();
         services.AddSingleton<IForYouRebuildQueue, ForYouRebuildQueue>();
         services.AddScoped<IRemoteAccessManager, RemoteAccessManager>();
         services.AddSingleton<ReachabilityProbe>();

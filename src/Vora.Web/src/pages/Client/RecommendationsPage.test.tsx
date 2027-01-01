@@ -10,12 +10,14 @@ const mocks = vi.hoisted(() => ({
     getProviders: vi.fn(),
     getGlobalRecommendations: vi.fn(),
     getMixes: vi.fn(),
+    getReading: vi.fn(),
 }));
 
 vi.mock('../../api/Discovery/recommendationService', () => ({
-    recommendationService: { getProviders: mocks.getProviders, getGlobalRecommendations: mocks.getGlobalRecommendations },
+    recommendationService: { getProviders: mocks.getProviders, getGlobalRecommendations: mocks.getGlobalRecommendations, getReading: mocks.getReading },
 }));
 vi.mock('../../api/Music/musicService', () => ({ musicService: { getMixes: mocks.getMixes } }));
+vi.mock('../../components/Books/BookTile', () => ({ default: ({ book }: { book: { title: string } }) => <p>{book.title}</p> }));
 vi.mock('../../components/Media/RecommendationRow', () => ({
     default: ({ list }: { list: { title: string } }) => <h2>{list.title}</h2>,
 }));
@@ -48,11 +50,26 @@ beforeEach(() => {
     mocks.getProviders.mockResolvedValue(['openai_recommendations']);
     mocks.getGlobalRecommendations.mockResolvedValue([{ title: 'Because you watched Heat', weight: 1, items: [] }]);
     mocks.getMixes.mockResolvedValue(mixes);
+    mocks.getReading.mockResolvedValue([]);
 });
 
 afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+});
+
+describe('RecommendationsPage books', () => {
+    it('lists a row per type of book and none for a type it cannot draw yet', async () => {
+        mocks.getReading.mockResolvedValue([
+            { title: 'For You in Comics', type: 'ComicSeries', weight: 2, isAi: false, entries: [{ kind: 'ComicSeries', id: 'c', title: 'Harbor Watch' }] },
+            { title: 'For You in Books', type: 'Book', weight: 1, isAi: false, entries: [{ kind: 'Book', id: 'b', title: 'Salt Road', book: { id: 'b', title: 'Salt Road' } }] },
+        ]);
+        renderTab();
+
+        expect(await screen.findByRole('heading', { name: 'For You in Books' })).toBeTruthy();
+        expect(screen.getByText('Salt Road')).toBeTruthy();
+        expect(screen.queryByText('For You in Comics')).toBeNull();
+    });
 });
 
 describe('RecommendationsPage music', () => {

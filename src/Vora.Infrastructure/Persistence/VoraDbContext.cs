@@ -1950,6 +1950,9 @@ public class VoraDbContext : DbContext
         {
             entity.Property(e => e.ClientTemplateId).HasMaxLength(64);
             entity.Property(e => e.ScheduleOverrideTemplateId).HasMaxLength(64);
+            entity.Property(e => e.EbookVoice).HasMaxLength(64);
+            entity.Property(e => e.ComicVoice).HasMaxLength(64);
+            entity.Property(e => e.ComicNarratorVoice).HasMaxLength(64);
         });
 
         modelBuilder.Entity<ServerSetting>(entity =>
@@ -1957,6 +1960,9 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.DefaultClientTemplateId).HasMaxLength(64);
             entity.Property(e => e.NewProfileAudioLanguage).HasMaxLength(16);
             entity.Property(e => e.NewProfileSubtitleLanguage).HasMaxLength(16);
+            entity.Property(e => e.DefaultEbookVoice).HasMaxLength(64);
+            entity.Property(e => e.DefaultComicVoice).HasMaxLength(64);
+            entity.Property(e => e.DefaultComicNarratorVoice).HasMaxLength(64);
         });
 
         modelBuilder.Entity<ClientTemplateSchedule>(entity =>

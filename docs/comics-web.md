@@ -12,7 +12,7 @@ The pages for a Comic library. The reader itself is described in `components/Com
 
 Each one also works under `/server/:serverId`.
 
-- **The library** has the tabs Series, Story arcs, Characters, Publishers, Creators and Favorites ([`favorites.md`](favorites.md)). Picking a story arc, character, publisher or creator narrows the library through the address (`arc`, `topic`, `publisher`, `person`), so Back works. A story arc lists its issues in order, the others list series.
+- **The library** has the tabs Series, Story arcs, Characters, Publishers, Creators, Favorites ([`favorites.md`](favorites.md)) and For You ([`for-you.md`](for-you.md)). Picking a story arc, character, publisher or creator narrows the library through the address (`arc`, `topic`, `publisher`, `person`), so Back works. A story arc lists its issues in order, the others list series.
 - **The series page** opens on the run that is up next. The pills for runs show only when there are two or more, and the chosen run is kept in `?run=`. Collected editions have a row of their own, and so do the issues the library is missing (`MissingIssues`, see `book-requests.md`).
 - **What "Read" opens** is decided by the server (`upNext`), never by the web app.
 - **Menus** come from `useComicActions`, so a tile, a page and Home offer the same things.
