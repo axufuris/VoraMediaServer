@@ -141,7 +141,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
     });
 
     private async Task<bool> ToggleAsync(Guid bookId) => await ListAsync(async list =>
-        await list.ToggleAsync(_profileId, await list.GetBookAsync(bookId, Token) ?? throw new InvalidOperationException("No such book."), Token));
+        await list.ToggleAsync(_profileId, await list.GetTitleAsync(bookId, Token) ?? throw new InvalidOperationException("No such book."), Token));
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task Want_to_Read_holds_several_library_books_and_starting_one_takes_it_off()
@@ -186,7 +186,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         await ScanAsync();
         var salt = (await BooksAsync()).Single();
         (await WantedAsync()).Should().ContainSingle(row => row.MediaItemId == salt.Id).Which.Title.Should().Be("Salt");
-        (await ListAsync(async list => await list.HoldsAsync(_profileId, await list.GetBookAsync(salt.Id, Token) ?? throw new InvalidOperationException("No such book."), Token))).Should().BeTrue();
+        (await ListAsync(async list => await list.HoldsAsync(_profileId, await list.GetTitleAsync(salt.Id, Token) ?? throw new InvalidOperationException("No such book."), Token))).Should().BeTrue();
 
         await SaveAsync(salt.Id, 0.2);
         (await WantedAsync()).Should().ContainSingle().Which.Title.Should().Be("Stone");

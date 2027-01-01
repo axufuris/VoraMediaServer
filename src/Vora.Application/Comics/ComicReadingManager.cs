@@ -2,6 +2,7 @@ using Vora.Application.Analysis;
 using Vora.Application.Books;
 using Vora.Application.Comics.ViewModels;
 using Vora.Application.Media;
+using Vora.Application.Watchlist;
 using Vora.Domain.Entities.Users;
 
 namespace Vora.Application.Comics;
@@ -48,7 +49,7 @@ public interface IComicReadingManager
     Task<bool> SetSeriesFinishedAsync(Guid profileId, Guid seriesId, bool finished, Guid? throughIssueId, MediaAccessFilter access, CancellationToken cancellationToken = default);
 }
 
-public sealed class ComicReadingManager(IComicRepository comics, IReadingStateRepository reading, IClientNotifier notifier) : IComicReadingManager
+public sealed class ComicReadingManager(IComicRepository comics, IReadingStateRepository reading, IReadingWatchlist watchlist, IClientNotifier notifier) : IComicReadingManager
 {
     private readonly ReadingLog log = new(reading, notifier);
 
@@ -57,8 +58,10 @@ public sealed class ComicReadingManager(IComicRepository comics, IReadingStateRe
             ? null
             : ComicReadingRules.Describe(issueId, await reading.GetStateAsync(profileId, issueId, cancellationToken));
 
-    public Task<ComicReadingStateVM?> SavePlaceAsync(Guid profileId, Guid issueId, ComicPlaceUpdate update, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
-        ChangeAsync(profileId, issueId, access, async comic =>
+    public async Task<ComicReadingStateVM?> SavePlaceAsync(Guid profileId, Guid issueId, ComicPlaceUpdate update, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var starts = false;
+        var saved = await ChangeAsync(profileId, issueId, access, async comic =>
         {
             var page = comic.PageCount > 0 ? Math.Clamp(update.PageIndex, 0, comic.PageCount - 1) : Math.Max(0, update.PageIndex);
             var state = await reading.GetStateAsync(profileId, issueId, cancellationToken);
@@ -70,6 +73,7 @@ public sealed class ComicReadingManager(IComicRepository comics, IReadingStateRe
 
             var startsReading = state is null or { IsHiddenFromContinue: true } or { PageIndex: null } || wasFinished;
             var ended = ComicReadingRules.IsTheEnd(page, comic.PageCount);
+            starts = state?.StartedAt == null;
             state ??= log.NewState(profileId, issueId);
             state.PageIndex = page;
             state.DeviceName = ReadingLog.DeviceName(update.DeviceName) ?? state.DeviceName;
@@ -84,9 +88,13 @@ public sealed class ComicReadingManager(IComicRepository comics, IReadingStateRe
             if (changesMark) ReadingLog.Mark(state, ended, now);
             return (state, changesMark || startsReading);
         }, cancellationToken);
+        if (starts && saved != null) await watchlist.TakeComicOffAsync(profileId, issueId, cancellationToken);
+        return saved;
+    }
 
-    public Task<ComicReadingStateVM?> SetFinishedAsync(Guid profileId, Guid issueId, bool finished, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
-        ChangeAsync(profileId, issueId, access, async _ =>
+    public async Task<ComicReadingStateVM?> SetFinishedAsync(Guid profileId, Guid issueId, bool finished, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var saved = await ChangeAsync(profileId, issueId, access, async _ =>
         {
             var state = await reading.GetStateAsync(profileId, issueId, cancellationToken);
             if (state == null && !finished) return (null, false);
@@ -97,6 +105,9 @@ public sealed class ComicReadingManager(IComicRepository comics, IReadingStateRe
             if (state.IsFinished != finished) Mark(state, finished, now);
             return (state, true);
         }, cancellationToken);
+        if (finished && saved != null) await watchlist.TakeComicOffAsync(profileId, issueId, cancellationToken);
+        return saved;
+    }
 
     public Task<ComicReadingStateVM?> StartOverAsync(Guid profileId, Guid issueId, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
         ChangeAsync(profileId, issueId, access, async _ =>
@@ -126,7 +137,7 @@ public sealed class ComicReadingManager(IComicRepository comics, IReadingStateRe
     {
         if (await comics.GetIssueIdsAsync(seriesId, throughIssueId, access, cancellationToken) is not { } issues) return false;
 
-        return await log.SaveAsync(profileId, seriesId, async () =>
+        var saved = await log.SaveAsync(profileId, seriesId, async () =>
         {
             var now = DateTime.UtcNow;
             var states = (await reading.GetStatesAsync(profileId, issues, cancellationToken)).ToDictionary(s => s.MediaItemId);
@@ -142,6 +153,8 @@ public sealed class ComicReadingManager(IComicRepository comics, IReadingStateRe
             if (finished) await reading.CloseHistoryAsync(profileId, issues, now, cancellationToken);
             return (true, true);
         }, cancellationToken);
+        if (finished && saved) await watchlist.TakeComicOffAsync(profileId, seriesId, cancellationToken);
+        return saved;
     }
 
     private static void Mark(UserReadingState state, bool finished, DateTime now)

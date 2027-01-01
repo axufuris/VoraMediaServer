@@ -39,7 +39,6 @@ export default function ReadingDetails({ type }: { type: ReadingType }) {
 
     const key = `${serverId ?? ''}|${providerId}|${type}|${externalId}`;
     const prefix = serverId ? `/server/${serverId}` : '';
-    const keepsWanted = type !== 'Comic';
 
     useEffect(() => {
         let cancelled = false;
@@ -47,13 +46,11 @@ export default function ReadingDetails({ type }: { type: ReadingType }) {
             .then(details => { if (!cancelled) setLoaded({ key, details }); })
             .catch(error => { if (!cancelled) setLoaded({ key, problem: resolveReason(error) ?? 'It may have been taken off the list it came from.' }); });
         readingRequestService.getTypes(serverId).then(types => { if (!cancelled) setRequestTypes(types); });
-        if (keepsWanted) {
-            watchlistService.check({ externalId, providerId }, serverId)
-                .then(wanted => { if (!cancelled) setIsWanted(wanted); })
-                .catch(error => console.error('Failed to check the watchlist', error));
-        }
+        watchlistService.check({ externalId, providerId }, serverId)
+            .then(wanted => { if (!cancelled) setIsWanted(wanted); })
+            .catch(error => console.error('Failed to check the watchlist', error));
         return () => { cancelled = true; };
-    }, [key, providerId, type, externalId, serverId, keepsWanted]);
+    }, [key, providerId, type, externalId, serverId]);
 
     const details = loaded?.key === key ? loaded.details : undefined;
     if (loaded?.key !== key) return <div className="vora-skeleton h-[70vh] min-h-[540px]" role="status" aria-label="Loading" />;
@@ -148,11 +145,9 @@ export default function ReadingDetails({ type }: { type: ReadingType }) {
                         {canRequest && (
                             <Button type="button" variant="primary" size="lg" disabled={isLooking} onClick={() => { void findToRequest(); }}>{isLooking ? 'Looking it up…' : 'Request'}</Button>
                         )}
-                        {keepsWanted && (
-                            <HeroIconButton label={wantedLabel(type, isWanted)} active={isWanted} onClick={() => { void toggleWanted(); }}>
-                                <BookmarkIcon size={20} filled={isWanted} />
-                            </HeroIconButton>
-                        )}
+                        <HeroIconButton label={wantedLabel(type, isWanted)} active={isWanted} onClick={() => { void toggleWanted(); }}>
+                            <BookmarkIcon size={20} filled={isWanted} />
+                        </HeroIconButton>
                         {details.sourceUrl && (
                             <a href={details.sourceUrl} target="_blank" rel="noopener noreferrer" className={buttonClass('secondary', 'lg')}>{type === 'Audiobook' && details.sourceName === 'LibriVox' ? 'Free on LibriVox' : `See it on ${details.sourceName}`}</a>
                         )}

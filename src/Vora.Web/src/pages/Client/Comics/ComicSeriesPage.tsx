@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { comicService, type ComicIssueItem, type ComicSeriesDetails } from '../../../api/Comics/comicService';
+import { useWantedBook } from '../../../components/Books/useWantedBook';
+import { wantedLabel } from '../../../components/Books/wantedBook';
+import { BookmarkIcon } from '../../../components/Client/Primitives/ActionIcons';
 import Button from '../../../components/Client/Primitives/Button';
-import DetailHero, { HeroChip, HeroMoreButton, HeroProgress } from '../../../components/Client/Primitives/DetailHero';
+import DetailHero, { HeroChip, HeroIconButton, HeroMoreButton, HeroProgress } from '../../../components/Client/Primitives/DetailHero';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import PillNav from '../../../components/Client/Primitives/PillNav';
 import SectionHeader from '../../../components/Client/Primitives/SectionHeader';
@@ -57,6 +60,7 @@ export default function ComicSeriesPage() {
 function LoadedSeries({ series, collected, serverId, version, onChanged }: OpenSeries & { serverId?: string; version: number; onChanged: () => void }) {
     const navigate = useNavigate();
     const actions = useComicActions(serverId, onChanged);
+    const { isWanted, toggle: toggleWanted } = useWantedBook({ id: series.id, title: series.title, format: 'Comic', coverUrl: series.coverUrl }, serverId);
     const [params, setParams] = useSearchParams();
     const { upNext, runs } = series;
     const [firstRunId] = useState(() => (runs.find(run => run.id === upNext?.issue.runId) ?? runs[0])?.id);
@@ -86,6 +90,9 @@ function LoadedSeries({ series, collected, serverId, version, onChanged }: OpenS
                                 {UP_NEXT_LABELS[upNext.kind]}
                             </Button>
                         )}
+                        <HeroIconButton label={wantedLabel('Comic', isWanted)} active={isWanted} onClick={() => { void toggleWanted(); }}>
+                            <BookmarkIcon size={20} filled={isWanted} />
+                        </HeroIconButton>
                         <HeroMoreButton title={series.title} entries={actions.seriesMarks(series)} />
                     </>
                 }
