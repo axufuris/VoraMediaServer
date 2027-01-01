@@ -255,4 +255,23 @@ describe('PlaylistsPage', () => {
 
         expect(screen.getByText('Nothing shared yet')).toBeInTheDocument();
     });
+
+    it('shows the pills for books and comics once there is a playlist of them, and remembers the pick', async () => {
+        window.sessionStorage.clear();
+        playlists.push({ id: 'p-comics', name: 'Big Event', mediaType: 'Comics', itemCount: 3, posterUrls: [], backdropUrls: [], ...mine });
+        try {
+            const first = render(<MemoryRouter><PlaylistsPage /></MemoryRouter>);
+            fireEvent.click(await screen.findByRole('button', { name: 'Comics' }));
+            expect(screen.getByText('Big Event')).toBeInTheDocument();
+            expect(screen.queryByText('Comfort Movies')).toBeNull();
+            expect(screen.queryByRole('button', { name: 'Audiobooks' })).toBeNull();
+            first.unmount();
+
+            render(<MemoryRouter><PlaylistsPage /></MemoryRouter>);
+            expect(await screen.findByText('Big Event')).toBeInTheDocument();
+        } finally {
+            playlists.pop();
+            window.sessionStorage.clear();
+        }
+    });
 });

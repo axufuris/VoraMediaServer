@@ -31,17 +31,42 @@ public class PlaylistManager : IPlaylistManager
     private readonly IPlaylistRepository _repository;
     private readonly IPlaylistImageStore _images;
 
-    public PlaylistManager(IPlaylistRepository repository, IPlaylistImageStore images)
+    private readonly IReadingTitles _reading;
+
+    public PlaylistManager(IPlaylistRepository repository, IPlaylistImageStore images, IReadingTitles reading)
     {
         _repository = repository;
         _images = images;
+        _reading = reading;
     }
 
     public Task<List<PlaylistSummaryVM>> GetPlaylistsAsync(Guid profileId, PlaylistAccessFilter access) =>
         _repository.GetPlaylistsAsync(profileId, access);
 
-    public Task<PlaylistDetailsVM?> GetPlaylistDetailsAsync(Guid id, Guid viewerProfileId, PlaylistAccessFilter access) =>
-        _repository.GetPlaylistDetailsAsync(id, viewerProfileId, access);
+    public async Task<PlaylistDetailsVM?> GetPlaylistDetailsAsync(Guid id, Guid viewerProfileId, PlaylistAccessFilter access)
+    {
+        var playlist = await _repository.GetPlaylistDetailsAsync(id, viewerProfileId, access);
+        if (playlist == null || !playlist.MediaType.IsReading()) return playlist;
+
+        var titles = await _reading.LoadAsync(playlist.Items.Select(i => i.MediaItemId).ToList(), playlist.MediaType, viewerProfileId, access.Reading);
+        foreach (var item in playlist.Items)
+        {
+            if (titles.Books.TryGetValue(item.MediaItemId, out var book))
+            {
+                item.Book = book;
+                item.IsPlayed = book.IsFinished;
+                item.ResumePositionSeconds = book.PositionSeconds;
+            }
+            else if (titles.ComicIssues.TryGetValue(item.MediaItemId, out var issue))
+            {
+                item.ComicIssue = issue;
+                item.IsPlayed = issue.IsFinished;
+            }
+        }
+        playlist.Items = playlist.Items.Where(i => i.Book != null || i.ComicIssue != null).ToList();
+        playlist.ItemCount = playlist.Items.Count;
+        return playlist;
+    }
 
     public Task<List<PlaylistSummaryVM>> GetSharedByOthersAsync(Guid viewerProfileId, PlaylistAccessFilter access) =>
         _repository.GetSharedByOthersAsync(viewerProfileId, access);
@@ -75,14 +100,18 @@ public class PlaylistManager : IPlaylistManager
 
     public async Task<Guid> CreatePlaylistWithItemsAsync(Guid profileId, string name, string? description, PlaylistMediaType mediaType, IReadOnlyList<Guid> mediaIds)
     {
-        var existing = await _repository.GetExistingMediaIdsAsync(mediaIds);
-        return await CreatePlaylistFromMediaAsync(profileId, name, description, mediaType, mediaIds.Where(existing.Contains).ToList());
+        var types = await _repository.GetReadingTypesAsync(mediaIds);
+        var fitting = mediaIds.Where(id => types.TryGetValue(id, out var type) && Fits(type, mediaType)).ToList();
+        return await CreatePlaylistFromMediaAsync(profileId, name, description, mediaType, fitting);
     }
 
     public async Task<bool> AddToPlaylistAsync(Guid playlistId, Guid profileId, Guid mediaItemId, PlaylistAccessFilter access)
     {
         if (!await _repository.IsVisibleAsync(mediaItemId, access)) return false;
-        if (!await _repository.IsPlaylistOwnerAsync(playlistId, profileId)) return true;
+        if (await _repository.GetOwnedTypeAsync(playlistId, profileId) is not { } playlistType) return true;
+
+        var types = await _repository.GetReadingTypesAsync([mediaItemId]);
+        if (!types.TryGetValue(mediaItemId, out var type) || !Fits(type, playlistType)) return false;
 
         int nextOrder = await _repository.GetMaxItemOrderAsync(playlistId) + 1;
 
@@ -90,6 +119,9 @@ public class PlaylistManager : IPlaylistManager
         await _repository.TouchPlaylistAsync(playlistId);
         return true;
     }
+
+    private static bool Fits(PlaylistMediaType? readingType, PlaylistMediaType playlistType) =>
+        playlistType.IsReading() ? readingType == playlistType : readingType == null;
 
     public async Task RemoveFromPlaylistAsync(Guid playlistId, Guid profileId, Guid playlistItemId)
     {
@@ -121,7 +153,13 @@ public class PlaylistManager : IPlaylistManager
     {
         var mediaIds = await _repository.GetVisiblePlaylistMediaIdsAsync(playlistId, profileId, access);
         if (mediaIds == null) return false;
-        if (mediaIds.Count > 0) await _repository.MarkItemsUnplayedAsync(profileId, mediaIds);
+        if (mediaIds.Count == 0) return true;
+
+        await _repository.MarkItemsUnplayedAsync(profileId, mediaIds);
+        foreach (var (id, type) in await _repository.GetReadingTypesAsync(mediaIds))
+        {
+            if (type is { } reading) await _reading.StartOverAsync(id, reading, profileId, access.Reading);
+        }
         return true;
     }
 

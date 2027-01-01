@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { playlistService } from '../../../api/Collections/playlistService';
 import { comicService, type ComicIssueItem, type ComicPerson, type ComicSeriesItem, type ComicSeriesQuery, type ComicSeriesSort } from '../../../api/Comics/comicService';
 import type { MediaLibrary } from '../../../api/Media/libraryService';
 import BookLibraryMenu from '../../../components/Books/BookLibraryMenu';
@@ -20,6 +21,7 @@ import FavoriteComics from '../../../components/Comics/FavoriteComics';
 import { topicParams } from '../../../components/Comics/comicPaths';
 import { useComicChanges } from '../../../components/Comics/useComicChanges';
 import { useOpenedMenu } from '../../../components/Comics/useOpenedMenu';
+import { useDialog } from '../../../dialogs';
 import { useCardsInSteps } from '../../../hooks/useCardsInSteps';
 import { LibraryReadingForYou } from '../../../components/Media/ReadingForYou';
 import { useFavorites } from '../../../hooks/useFavorites';
@@ -84,6 +86,8 @@ async function loadTiles(tab: TileTab, libraryId: string, serverId?: string): Pr
 
 export default function ComicLibraryPage({ library, serverId }: { library: MediaLibrary; serverId?: string }) {
     const navigate = useNavigate();
+    const dialog = useDialog();
+    const [savingPlaylist, setSavingPlaylist] = useState(false);
     const { favorites } = useFavorites(serverId);
     const flags = useFeatureFlags();
     const tabs = TABS.filter(tab => (tab.key !== 'favorites' || favorites) && (tab.key !== 'for-you' || flags.forYou));
@@ -169,6 +173,17 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
         setParams(by);
     };
 
+    const saveAsPlaylist = async (issues: ComicIssueItem[]) => {
+        setSavingPlaylist(true);
+        try {
+            const { id } = await playlistService.createPlaylistWithItems(params.get('name') ?? 'Story arc', 'Comics', issues.map(issue => issue.id), serverId);
+            void navigate(`${serverId ? `/server/${serverId}` : ''}/playlist/${id}`);
+        } catch (error) {
+            setSavingPlaylist(false);
+            await dialog.alert(errorDetail(error, "This story arc couldn't be saved as a playlist."));
+        }
+    };
+
     const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const shown = loaded?.place === place ? loaded.shown : null;
     const filtered = narrowed || view.status !== 'All' || wantedSearch !== '';
@@ -206,6 +221,9 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
                     <div className="mb-4 flex flex-wrap items-center gap-3">
                         <h2 className="m-0 text-2xl font-semibold" style={{ color: 'var(--vora-text-primary)' }}>{params.get('name') ?? 'Series'}</h2>
                         <Button type="button" size="xs" onClick={() => chooseTab('series')}>Show all series</Button>
+                        {arcId && shown?.kind === 'issues' && shown.issues.length > 0 && (
+                            <Button type="button" size="xs" disabled={savingPlaylist} onClick={() => { void saveAsPlaylist(shown.issues); }}>Save as playlist</Button>
+                        )}
                         {personId && <FavoriteButton kind="people" id={personId} serverId={serverId} />}
                     </div>
                 )}

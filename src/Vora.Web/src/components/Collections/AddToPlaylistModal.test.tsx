@@ -61,4 +61,17 @@ describe('AddToPlaylistModal', () => {
         expect(await screen.findByText('Summer')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: /Summer/ })).toHaveAttribute('aria-pressed', 'true');
     });
+
+    it('offers a comic only comic playlists, and a film none of the reading ones', async () => {
+        mocks.getPlaylists.mockResolvedValue([summary('m', 'Road Trip', 'Music'), summary('c', 'Big Event', 'Comics'), summary('b', 'Summer Reading', 'Books')]);
+        const { unmount } = render(<MemoryRouter><AddToPlaylistModal isOpen onClose={() => {}} mediaId="i1" kind="comics" /></MemoryRouter>);
+        expect(await screen.findByText('Big Event')).toBeInTheDocument();
+        expect(screen.queryByText('Road Trip')).toBeNull();
+        expect(screen.queryByText('Summer Reading')).toBeNull();
+        unmount();
+
+        render(<MemoryRouter><AddToPlaylistModal isOpen onClose={() => {}} mediaId="f1" /></MemoryRouter>);
+        expect(await screen.findByText('Road Trip')).toBeInTheDocument();
+        expect(screen.queryByText('Big Event')).toBeNull();
+    });
 });

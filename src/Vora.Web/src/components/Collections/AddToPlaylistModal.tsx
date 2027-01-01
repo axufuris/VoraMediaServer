@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { playlistService, type PlaylistSummaryVM } from '../../api/Collections/playlistService';
 import type { PlaylistMediaType } from '../../api/Music/smartPlaylistService';
+import { isReadingPlaylist } from '../../utils/playlistTypes';
 import { useDialog } from '../../dialogs';
 import { Modal, ModalHeader } from '../Common/Modal';
 import Button from '../Client/Primitives/Button';
@@ -10,16 +11,22 @@ import { TextField } from '../Client/Primitives/Field';
 // Which playlists can take the item. A song goes in a music or mixed playlist,
 // a film or episode in anything but a music one; offering the rest only lets
 // someone fill a music playlist with films by mistake.
-export type PlaylistItemKind = 'music' | 'video';
+export type PlaylistItemKind = 'music' | 'video' | 'books' | 'audiobooks' | 'comics';
 
 const ACCEPTS: Record<PlaylistItemKind, PlaylistMediaType[]> = {
     music: ['Music', 'Mixed'],
     video: ['Movies', 'Shows', 'Mixed'],
+    books: ['Books'],
+    audiobooks: ['Audiobooks'],
+    comics: ['Comics'],
 };
 
 const NEW_PLAYLIST_TYPE: Record<PlaylistItemKind, PlaylistMediaType> = {
     music: 'Music',
     video: 'Mixed',
+    books: 'Books',
+    audiobooks: 'Audiobooks',
+    comics: 'Comics',
 };
 
 interface Props {
@@ -49,7 +56,7 @@ export default function AddToPlaylistModal({
             playlistService.getPlaylistsContainingItem(mediaId, serverId)
         ]).then(([allPlaylists, containedIds]) => {
             if (cancelled) return;
-            setPlaylists(kind ? allPlaylists.filter(p => ACCEPTS[kind].includes(p.mediaType)) : allPlaylists);
+            setPlaylists(allPlaylists.filter(p => kind ? ACCEPTS[kind].includes(p.mediaType) : !isReadingPlaylist(p.mediaType)));
             setActivePlaylistIds(new Set(containedIds));
             setLoading(false);
         }).catch(err => {

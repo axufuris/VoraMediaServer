@@ -54,6 +54,12 @@ public class PlaylistRepository : IPlaylistRepository
                 .ToList()
         });
 
+    private IQueryable<Playlist> ShownBy(PlaylistAccessFilter access)
+    {
+        var hidden = access.HiddenTypes;
+        return _context.Playlists.AsNoTracking().Where(p => !hidden.Contains(p.MediaType));
+    }
+
     // The viewer's own playlists and anyone's shared ones, by id. A playlist that
     // has since been unshared or deleted is simply not returned.
     public async Task<List<PlaylistSummaryVM>> GetVisibleSummariesAsync(IReadOnlyCollection<Guid> ids, Guid viewerProfileId, PlaylistAccessFilter access)
@@ -61,7 +67,7 @@ public class PlaylistRepository : IPlaylistRepository
         if (ids.Count == 0) return new List<PlaylistSummaryVM>();
         var visible = PlaylistVisibility.VisibleMediaIds(_context, access);
         return await Summaries(
-                _context.Playlists.AsNoTracking().Where(p => ids.Contains(p.Id) && (p.ProfileId == viewerProfileId || p.IsShared)),
+                ShownBy(access).Where(p => ids.Contains(p.Id) && (p.ProfileId == viewerProfileId || p.IsShared)),
                 visible,
                 viewerProfileId)
             .ToListAsync();
@@ -71,7 +77,7 @@ public class PlaylistRepository : IPlaylistRepository
     {
         var visible = PlaylistVisibility.VisibleMediaIds(_context, access);
         return await Summaries(
-                _context.Playlists.AsNoTracking().Where(p => p.ProfileId == profileId).OrderBy(p => p.Name),
+                ShownBy(access).Where(p => p.ProfileId == profileId).OrderBy(p => p.Name),
                 visible,
                 profileId)
             .ToListAsync();
@@ -85,8 +91,7 @@ public class PlaylistRepository : IPlaylistRepository
     {
         var visible = PlaylistVisibility.VisibleMediaIds(_context, access);
         var shared = await Summaries(
-                _context.Playlists
-                    .AsNoTracking()
+                ShownBy(access)
                     .Where(p => p.IsShared && p.ProfileId != viewerProfileId)
                     .OrderByDescending(p => p.SharedAt),
                 visible,
@@ -120,8 +125,7 @@ public class PlaylistRepository : IPlaylistRepository
     // then sit in their library as if they had chosen it.
     public async Task<Guid?> CopyPlaylistAsync(Guid sourceId, Guid viewerProfileId, PlaylistAccessFilter access)
     {
-        var source = await _context.Playlists
-            .AsNoTracking()
+        var source = await ShownBy(access)
             .Where(p => p.Id == sourceId && (p.ProfileId == viewerProfileId || p.IsShared))
             .Select(p => new { p.Name, p.Description, p.MediaType, p.ImageUrl })
             .FirstOrDefaultAsync();
@@ -162,7 +166,7 @@ public class PlaylistRepository : IPlaylistRepository
         var visible = PlaylistVisibility.VisibleMediaIds(_context, access);
 
         var summary = await Summaries(
-                _context.Playlists.AsNoTracking().Where(p => p.Id == id && (p.ProfileId == viewerProfileId || p.IsShared)),
+                ShownBy(access).Where(p => p.Id == id && (p.ProfileId == viewerProfileId || p.IsShared)),
                 visible,
                 viewerProfileId)
             .FirstOrDefaultAsync();
@@ -175,6 +179,7 @@ public class PlaylistRepository : IPlaylistRepository
             Name = summary.Name,
             Description = summary.Description,
             MediaType = summary.MediaType,
+            ImageUrl = summary.ImageUrl,
             ItemCount = summary.ItemCount,
             PosterUrls = summary.PosterUrls,
             BackdropUrls = summary.BackdropUrls,
@@ -271,7 +276,9 @@ public class PlaylistRepository : IPlaylistRepository
                        i.MediaItem is Vora.Domain.Entities.Media.Episode ? "Episode" :
                        i.MediaItem is Vora.Domain.Entities.Media.Season ? "Season" :
                        i.MediaItem is Vora.Domain.Entities.Media.TvShow ? "TvShow" :
-                       i.MediaItem is Vora.Domain.Entities.Media.Track ? "Track" : "Unknown",
+                       i.MediaItem is Vora.Domain.Entities.Media.Track ? "Track" :
+                       i.MediaItem is Vora.Domain.Entities.Books.Book book ? (book.Format == Vora.Domain.Enums.BookFormat.Audiobook ? "Audiobook" : "Book") :
+                       i.MediaItem is Vora.Domain.Entities.Comics.ComicIssue ? "ComicIssue" : "Unknown",
                 ContentRating = hasTvMeta && !string.IsNullOrEmpty(meta.ContentRating) ? meta.ContentRating : i.MediaItem.ContentRating,
                 PosterUrl = i.MediaItem.PosterUrl,
                 BackgroundUrl = i.MediaItem.BackgroundUrl,
@@ -295,12 +302,26 @@ public class PlaylistRepository : IPlaylistRepository
     public Task<bool> IsVisibleAsync(Guid mediaItemId, PlaylistAccessFilter access) =>
         PlaylistVisibility.VisibleMediaIds(_context, access).AnyAsync(id => id == mediaItemId);
 
-    public async Task<HashSet<Guid>> GetExistingMediaIdsAsync(IReadOnlyCollection<Guid> mediaIds) =>
-        (await _context.MediaItems
+    public Task<Dictionary<Guid, PlaylistMediaType?>> GetReadingTypesAsync(IReadOnlyCollection<Guid> mediaIds) =>
+        _context.MediaItems
             .AsNoTracking()
-            .Where(m => mediaIds.Contains(m.Id))
-            .Select(m => m.Id)
-            .ToListAsync()).ToHashSet();
+            .Where(m => mediaIds.Contains(m.Id) && !(m is Vora.Domain.Entities.Comics.ComicSeries))
+            .Select(m => new
+            {
+                m.Id,
+                IsAudiobook = m is Vora.Domain.Entities.Books.Book && ((Vora.Domain.Entities.Books.Book)m).Format == Vora.Domain.Enums.BookFormat.Audiobook,
+                IsBook = m is Vora.Domain.Entities.Books.Book,
+                IsComic = m is Vora.Domain.Entities.Comics.ComicIssue
+            })
+            .ToDictionaryAsync(
+                m => m.Id,
+                m => m.IsAudiobook ? PlaylistMediaType.Audiobooks : m.IsBook ? PlaylistMediaType.Books : m.IsComic ? PlaylistMediaType.Comics : (PlaylistMediaType?)null);
+
+    public Task<PlaylistMediaType?> GetOwnedTypeAsync(Guid playlistId, Guid profileId) =>
+        _context.Playlists
+            .Where(p => p.Id == playlistId && p.ProfileId == profileId)
+            .Select(p => (PlaylistMediaType?)p.MediaType)
+            .FirstOrDefaultAsync();
 
     public async Task<Guid> CreatePlaylistAsync(Playlist playlist)
     {
@@ -382,8 +403,7 @@ public class PlaylistRepository : IPlaylistRepository
     // to them at all, so the caller can tell that apart from an empty one.
     public async Task<List<Guid>?> GetVisiblePlaylistMediaIdsAsync(Guid playlistId, Guid viewerProfileId, PlaylistAccessFilter access)
     {
-        var visiblePlaylist = await _context.Playlists
-            .AsNoTracking()
+        var visiblePlaylist = await ShownBy(access)
             .AnyAsync(p => p.Id == playlistId && (p.ProfileId == viewerProfileId || p.IsShared));
         if (!visiblePlaylist) return null;
 

@@ -9,9 +9,25 @@ Mixed = 0   // any media type, manual only
 Music = 1
 Movies = 2
 Shows = 3
+Books = 4       // ebooks
+Audiobooks = 5
+Comics = 6
 ```
 
 Both `Playlist` and `SmartPlaylist` carry this column. The frontend filters the Playlists page by tab using this value (tabs: `Movies & Shows` / `Music`, in that order, `Movies & Shows` first). `Mixed` playlists sit under `Movies & Shows`, which is the catch-all side of the split.
+
+## Books, audiobooks and comics
+
+The last three types are **reading playlists** (`PlaylistMediaTypes.IsReading`). Each holds only titles of its own type, so a book is never offered a `Mixed` playlist.
+
+- **Released apps never hear of them**: every list, detail, copy and change leaves reading types out unless the request's `X-Vora-Capabilities` names `reading-playlists` (`PlaylistAccessFilter`).
+- **Items** carry the whole title (`PlaylistItemVM.Book` / `.ComicIssue`), with its place, and only titles the profile can open. Smart playlists answer with `books` / `comicIssues`.
+- **On the web** `ReadingPlaylistView` lists them in order with progress and a finished mark. **Start** / **Continue** opens the first unfinished title. **Mark all as unread** starts every title over, place included.
+- **Audiobooks play as one queue** (`useListenThrough`): the chosen book, then the unfinished ones after it, each from its own place. `PlayerContext` moves on when a book ends, never shuffles books, and stops when the sleep timer is set to the end of the chapter.
+- **Ebooks and comics carry the playlist in the address** (`?playlist=`, `useNextInPlaylist`), so the end of one offers the next unfinished title in the playlist instead of the next issue in the series.
+- **A story arc becomes a comic playlist** with **Save as playlist** on its page in the comic library, in the arc's reading order.
+- **Collections** refuse reading types for their smart rules.
+- The Books, Audiobooks and Comics pills and choices show once the server has such a library, or a playlist of that type exists (`offeredReadingTypes`).
 
 ## Manual playlist (`Playlist`)
 
@@ -28,7 +44,7 @@ User-curated, ordered list of `MediaItem`s via `PlaylistItem` rows (`PlaylistIte
 - **Layout**: a playlist that is `Music`, or holds only tracks, renders `MusicPlaylistView` — square cover, the playlist's name as the title, Play / Shuffle, a numbered list that plays from the clicked song. No watched checkmarks, Unwatch All or View Details. Everything else keeps the film layout built around a selected item (View Details removed there too).
 - **Music playlists are play queues, not watch lists.** A song never has a played state in a playlist: the details API sends `isPlayed: false` and `resumePositionSeconds: 0` for every track (films and episodes keep theirs), and no client shows checks, progress, unplayed counts or resume for songs. Play starts at the top or at the tapped song, never mid-song or at the first "unplayed" song. Plays still go to listening history, play counts and scrobbling, which smart playlists use (`PlayCount`, `LastPlayedAt`).
 - **Queue actions**: **Play next** / **Add to queue** for the whole playlist (header) and for one song (the row's ⋯ menu) insert into the player's queue without replacing it (`playNext` / `addToQueue`). The full-screen player's queue panel has **Save as playlist**, which calls `POST /api/playlists` with `mediaType: "Music"` and `mediaItemIds` (queue order; non-song items skipped; ids the server doesn't know are dropped via `CreatePlaylistWithItemsAsync`).
-- **Adding songs**: `AddToPlaylistButton` on every track row opens `AddToPlaylistModal` with `kind` (`music` → Music/Mixed playlists; `video` → Movies/Shows/Mixed), which can also create a new playlist with the item already in it.
+- **Adding songs**: `AddToPlaylistButton` on every track row opens `AddToPlaylistModal` with `kind` (`music` → Music/Mixed playlists; `video` → Movies/Shows/Mixed; `books`, `audiobooks` and `comics` → their own type only), which can also create a new playlist with the item already in it.
 
 ## Smart playlist (`SmartPlaylist`)
 
@@ -89,6 +105,15 @@ After filtering + sorting + limit, the evaluator returns track/movie/episode IDs
 | `ReleaseYear` | | ✓ | ✓ |
 | `IsWatched`, `Rating` | | ✓ | ✓ |
 
+Reading playlists (`SmartPlaylistEvaluator.Reading.cs`):
+
+| Field | Books | Audiobooks | Comics |
+| --- | :---: | :---: | :---: |
+| `Title`, `Author`, `Series`, `SeriesNumber`, `Publisher`, `ContentRating`, `Year`, `PageCount`, `MyRating`, `AudienceRating`, `DateAdded`, `LibraryId` | ✓ | ✓ | ✓ |
+| `IsFinished`, `InProgress`, `IsFavorite`, `PlayCount` (times finished), `LastPlayedAt` (last opened) | ✓ | ✓ | ✓ |
+| `Genre`, `Narrator`, `Language`, `DurationSeconds` | ✓ | ✓ | |
+| `StoryArc`, `Character` | | | ✓ |
+
 ### Operators
 
 `Equals`, `NotEquals`, `Contains`, `NotContains`, `StartsWith`, `EndsWith`, `GreaterThan`, `LessThan`, `Between`, `InLastDays`, `NotInLastDays`, `IsNull`, `IsNotNull`.
@@ -117,7 +142,7 @@ The frontend detail page renders three different views depending on `mediaType`:
 - A type filter (`Movies & Shows` / `Music` pills) on the left of the **+ New** row, above the Yours / Shared tabs. It opens on `Movies & Shows` and keeps a pick for the browser session only, in `sessionStorage` (`playlists_active_tab`, as the Home tabs keep theirs), so Back from a music playlist returns to Music while a new visit starts on Movies & Shows. A host that is already scoped passes `lockedType` (the Music page uses `lockedType="music"`), which hides the filter.
 - Generated mixes are not playlists and never show here. The Home **For You** tab lists the Made for You mixes (daily and Discover) after its recommendations, in the same `MadeForYouRow` the Music page uses (`pages/Client/Audio/Music/MixRow.tsx`: square `xs` `MediaCard`s in a `MediaRow`), and opens one on the Music page (`/music?mix=<id>`). Release Radar and Moods stay on the Music page.
 - A single **+ New** button opens a two-step chooser:
-  1. Pick type (Music / Movies / Shows / Mixed).
+  1. Pick type (Music / Movies / Shows / Mixed, and Books / Audiobooks / Comics where offered).
   2. Pick kind (Manual / Smart). `Mixed` disables Smart (smart playlists need a single type).
 - Smart playlists render as tiles with type-colored gradients (fuchsia / sky / amber) and a type badge.
 - Manual playlist tiles show the type in the subtitle (`"5 Items · Music"`).
