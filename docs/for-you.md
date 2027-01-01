@@ -60,3 +60,25 @@ It invents 5 categories. Each one is embedded and searched among the current mod
 - **Who gets them:** the profile's account needs **Enable AI recommendations** (Users & Access → Requests & AI), an admin's included; it is off for a new account.
 - **Requirements:** the AI connection and an embedding model (`docs/ai-connection.md`).
 - **Marked, not prefixed:** a row's title is the category the model invented, as it is. The row carries `isAi: true` (`RecommendationListDto.IsAi`, copied to `RecommendationListVM.IsAi`; the local rows say `false`), and the web draws a small muted sparkle after the title (`RecommendationRow`, named "Made by AI" for screen readers, not focusable). Titles used to begin "AI: "; `ChangesSinceInitial` took that off the rows already stored and flagged them (`docs/database.md`).
+
+## Books, audiobooks and comics
+
+Released apps would not know what to do with a book in an ordinary row, so these rows are not an `IRecommendationProvider` and never in the answers above. They live in `Vora.Application/Recommendations/Reading` and have addresses of their own, both behind the For You feature switch and both leaving out the types the app's `X-Vora-Capabilities` header doesn't name:
+
+- `GET /api/recommendations/reading` (`?excludeLibraryIds=`): one row per type for Home's For You tab, 20 titles taken in turn from that type's local rows. No AI.
+- `GET /api/libraries/{id}/recommendations/reading`: every row for one library, AI rows first. The web's For You tab in a book or comic library (`ReadingForYou`).
+- The `ReadingForYou` smart list (`docs/smart-lists.md`) shows the same picks as the first, as a Home row.
+
+An answer's `entries` are `SmartListEntryVM`s, as on Home (`ReadingEntries`).
+
+**Stored** in `RecommendationSnapshots` like the others, under `reading:{type}` and `reading-ai:{type}` (`ReadingForYouBuild`), and rebuilt by the same worker and by the same rules. "Newer activity" is a title started or finished, a rating or a favorite (`GetLastActivityAsync`), not every page turned. The admin's switches for the local and the AI provider apply here too. Up to 60 titles are stored per row, the viewer's access is applied when they are read, and only then are rows filled (15 titles, at least 4, none twice).
+
+**What the rows are made from** (`ReadingTasteRepository` loads light facts once, `ReadingTaste` and `ReadingRows` do the rest in memory):
+
+- Taste comes from both book formats, whichever one the row is for. Comics are judged by series.
+- Never suggested: a title started, finished or rated, its other editions (same work), and the rest of a series once one of its books was started, since Next in Your Series has those. An unread favorite counts as taste but is still suggested.
+- **Because you read / listened to X** and **Because you rated X highly**: nearest by stored embedding. With fewer than 4 found (no AI connection), titles sharing a person (3 points) or subjects (1 each), from 2 points.
+- **Because you like {genre or character}**: a favorite or a loved title counts 2, one rated low 0. A subject more than half the titles carry ("Fiction") says nothing and is left out.
+- **More from your favorite authors / creators**, then **Top rated you haven't read**.
+
+**Embeddings:** the nightly pass embeds books and comic series beside movies and shows. Issues are not embedded; a series is described by its issues' most common characters, teams and arcs, its first story and that issue's writers. Every other reader of `MediaItemEmbeddings` filters by type, and a new one must too.

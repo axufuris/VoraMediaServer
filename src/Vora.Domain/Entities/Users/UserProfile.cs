@@ -34,6 +34,9 @@ public class UserProfile
     public string? ListenBrainzUsername { get; set; }
 
     public string? ShowtimesLocation { get; set; }
+    public string? EbookVoice { get; set; }
+    public string? ComicVoice { get; set; }
+    public string? ComicNarratorVoice { get; set; }
 
     // A profile's own opt-out from AI playlists. When off, nothing about its
     // listening is sent to OpenAI, it gets no AI playlists or requests, and no

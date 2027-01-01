@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Recommendations;
+using Vora.Application.Recommendations.Reading;
 
 namespace Vora.Infrastructure.Workers;
 
@@ -41,8 +42,9 @@ public class ForYouRebuildWorker(
         try
         {
             using var scope = scopeFactory.CreateScope();
-            var manager = scope.ServiceProvider.GetRequiredService<IRecommendationManager>();
-            var result = await manager.RebuildAsync(rebuild, stoppingToken);
+            var result = ReadingForYouBuild.Parse(rebuild.ProviderId) != null
+                ? await scope.ServiceProvider.GetRequiredService<IReadingRecommendationManager>().RebuildAsync(rebuild, stoppingToken)
+                : await scope.ServiceProvider.GetRequiredService<IRecommendationManager>().RebuildAsync(rebuild, stoppingToken);
             coolDown = result == ForYouRebuildResult.NothingKept;
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
