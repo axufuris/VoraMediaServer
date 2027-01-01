@@ -12,6 +12,7 @@ internal static class ComicPicture
 {
     public const string Jpeg = "image/jpeg";
     public const int HeadLength = 256 * 1024;
+    public const string Avif = "image/avif";
     private const int JpegQuality = 85;
     private static readonly DecoderOptions FirstFrame = new() { MaxFrames = 1 };
 
@@ -19,27 +20,29 @@ internal static class ComicPicture
     {
         if (BookImage.KindOf(content) is { } kind) return kind.MediaType;
         if (content.StartsWith("II*\0"u8) || content.StartsWith("MM\0*"u8)) return "image/tiff";
-        if (content.Length > 12 && content[4..].StartsWith("ftypavi"u8)) return "image/avif";
+        if (content.Length > 12 && content[4..].StartsWith("ftypavi"u8)) return Avif;
         if (content.StartsWith((ReadOnlySpan<byte>)[0xFF, 0x0A]) || (content.Length > 12 && content[4..].StartsWith("JXL "u8))) return "image/jxl";
         return null;
     }
 
     public static bool BrowsersShow(string mediaType) => mediaType != "image/tiff";
 
-    public static bool CanDecode(string mediaType) => mediaType is not ("image/avif" or "image/jxl");
+    public static bool CanDecode(string mediaType) => mediaType is not (Avif or "image/jxl");
 
     public static (int Width, int Height)? SizeOf(ReadOnlyMemory<byte> content)
     {
+        if (MediaTypeOf(content.Span) == Avif) return AvifDetails.Read(content.Span) is { } details ? (details.Width, details.Height) : null;
         if (content.Length > HeadLength && Identify(content.Span[..HeadLength]) is { } early) return early;
         return Identify(content.Span);
     }
 
-    public static byte[] ResizeToJpeg(byte[] content, int width)
+    public static byte[] ResizeToJpeg(byte[] content, int width, AvifDetails? avif = null)
     {
         using var image = Image.Load<Rgba32>(FirstFrame, content);
         image.Mutate(picture =>
         {
-            picture.AutoOrient();
+            if (avif == null) picture.AutoOrient();
+            else picture.RotateFlip(TurnOf(avif), FlipOf(avif));
             if (image.Width > width) picture.Resize(width, 0);
             picture.BackgroundColor(Color.White);
         });
@@ -51,6 +54,21 @@ internal static class ComicPicture
         image.SaveAsJpeg(result, new JpegEncoder { Quality = JpegQuality });
         return result.ToArray();
     }
+
+    private static RotateMode TurnOf(AvifDetails avif) => avif.TurnsLeft switch
+    {
+        1 => RotateMode.Rotate270,
+        2 => RotateMode.Rotate180,
+        3 => RotateMode.Rotate90,
+        _ => RotateMode.None
+    };
+
+    private static FlipMode FlipOf(AvifDetails avif) => avif switch
+    {
+        { FlipsUpsideDown: true } => FlipMode.Vertical,
+        { FlipsSideways: true } => FlipMode.Horizontal,
+        _ => FlipMode.None
+    };
 
     private static (int Width, int Height)? Identify(ReadOnlySpan<byte> content)
     {
