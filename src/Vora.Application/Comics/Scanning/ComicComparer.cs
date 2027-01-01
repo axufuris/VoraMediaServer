@@ -26,7 +26,9 @@ public sealed class ComicComparer(IComicReader comics) : IComicComparer
             var second = await comics.ReadAsync(other, cancellationToken);
             if (first.PageCount < FewestPagesOfAComic || second.PageCount < FewestPagesOfAComic) return null;
             if (first.PageCount == second.PageCount && new FileInfo(one).Length == new FileInfo(other).Length) return true;
-            return await ShareAPageAsync(one, first.PageCount, other, second.PageCount, cancellationToken);
+            return first.PageCount <= second.PageCount
+                ? await ShareAPageAsync(one, first.PageCount, other, second.PageCount, cancellationToken)
+                : await ShareAPageAsync(other, second.PageCount, one, first.PageCount, cancellationToken);
         }
         catch (Exception ex) when (ex is BookFileException or IOException or UnauthorizedAccessException)
         {

@@ -254,6 +254,30 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task When_the_first_file_leaves_the_comic_shows_the_cover_and_pages_of_the_next()
+    {
+        await SeedAsync();
+        const string folder = "Harbor Watch/Volume 1 (2016)/Harbor Watch (2016) Volume 1 Issue 001";
+        var right = Draw($"{folder}.cbz", story: 1);
+        var wrong = Draw($"{folder} (1).cbz", story: 1, skipped: 1);
+        await ScanAsync();
+        var before = (await IssuesAsync()).Should().ContainSingle().Which;
+        await using (var db = database.NewContext())
+        {
+            await db.MediaParts.Where(p => p.FilePath == right).ExecuteUpdateAsync(set => set.SetProperty(p => p.PartNumber, 5), Token);
+            await db.ComicIssues.Where(i => i.Id == before.Id).ExecuteUpdateAsync(set => set.SetProperty(i => i.PosterUrl, "/wrong.jpg").SetProperty(i => i.PageCount, 7), Token);
+        }
+
+        File.Delete(wrong);
+        Draw($"{folder} (1).cbz", story: 2);
+        await ReadAgainAsync();
+
+        var issues = await IssuesAsync();
+        issues.Should().HaveCount(2);
+        (issues[0].Id, issues[0].PosterUrl, issues[0].PageCount, issues[0].ComicSeries.PosterUrl).Should().Be((before.Id, before.PosterUrl, 8, before.PosterUrl));
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task A_file_with_only_a_cover_never_opens_before_the_comic()
     {
         await SeedAsync();

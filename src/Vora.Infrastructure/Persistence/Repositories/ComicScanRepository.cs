@@ -155,8 +155,9 @@ public partial class ComicScanRepository(VoraDbContext context, IMediaRepository
         if (match == null) await media.AddMediaItemAsync(issue);
         else await context.SaveChangesAsync(cancellationToken);
         if (owner != null && owner != issue && wasFirst) await FollowAsync(owner, issue, cancellationToken);
+        var nowFirst = owner != null && owner != issue && wasFirst ? owner.MediaParts.OrderBy(p => p.PartNumber).FirstOrDefault(p => File.Exists(p.FilePath))?.FilePath : null;
         var needsCover = isPreferred && record.CoverUrl == null && !issue.IsLocked(nameof(ComicIssue.PosterUrl)) && (issue.PosterUrl == null || !wasOpenedFirst);
-        return new SavedComic(issue.Id, match == null, changedSeries.ToList(), needsCover);
+        return new SavedComic(issue.Id, match == null, changedSeries.ToList(), needsCover, nowFirst);
     }
 
     private Task<ComicIssue?> FindAsync(System.Linq.Expressions.Expression<Func<ComicIssue, bool>> which, CancellationToken cancellationToken) =>

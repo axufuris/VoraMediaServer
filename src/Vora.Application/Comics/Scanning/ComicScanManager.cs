@@ -38,7 +38,7 @@ public sealed class ComicScanManager(
 {
     private const int FilesReadAtOnce = 4;
     private const int FilesReadAgainAtOnce = 2;
-    public static readonly DateTime FilesAreReadThisWaySince = new(2027, 1, 1, 22, 0, 0, DateTimeKind.Utc);
+    public static readonly DateTime FilesAreReadThisWaySince = new(2027, 1, 1, 19, 35, 0, DateTimeKind.Utc);
     private static readonly TimeSpan SameMoment = TimeSpan.FromSeconds(1);
 
     private sealed record ScanTarget(string Name, List<string> Folders, List<string> Exclude);
@@ -103,6 +103,7 @@ public sealed class ComicScanManager(
         int added = 0, updated = 0, failed = 0, done = 0;
         var changed = new ConcurrentBag<Guid>();
         var series = new ConcurrentDictionary<Guid, bool>();
+        var nowFirst = new ConcurrentDictionary<string, bool>(StringComparer.Ordinal);
         using var saving = new SemaphoreSlim(1, 1);
 
         try
@@ -124,6 +125,7 @@ public sealed class ComicScanManager(
                             {
                                 var saved = await comics.SaveAsync(await twins.PlaceAsync(record, ct), ct);
                                 if (saved.NeedsCover && await reader.ReadCoverAsync(file.Path, ct) is { } cover) await comics.SetCoverAsync(saved.Id, cover, ct);
+                                if (saved.NowFirst is { } first) nowFirst.TryAdd(first, true);
                                 changed.Add(saved.Id);
                                 foreach (var id in saved.ChangedSeriesIds) series.TryAdd(id, true);
                                 if (saved.IsNew) added++;
@@ -152,6 +154,7 @@ public sealed class ComicScanManager(
                     }
                 });
             }
+            await ReadFirstFilesAsync(libraryId, target, nowFirst.Keys, volumes, cancellationToken);
         }
         finally
         {
@@ -170,6 +173,23 @@ public sealed class ComicScanManager(
             "Scanned comic library {Library}: {Files} files on disk, {Added} comics added, {Updated} files updated, {Missing} files gone, {Failed} could not be read.",
             target.Name, files.Count, added, updated, missing, failed);
         return result;
+    }
+
+    private async Task ReadFirstFilesAsync(Guid libraryId, ScanTarget target, IEnumerable<string> paths, ComicVolumesOnDisk volumes, CancellationToken cancellationToken)
+    {
+        foreach (var path in paths)
+        {
+            if (target.Folders.Where(folder => LibraryFolders.Contains(folder, path)).MaxBy(folder => folder.Length) is not { } root) continue;
+            try
+            {
+                var reading = await reader.ReadAsync(libraryId, root, path, volumes, cancellationToken: cancellationToken);
+                if (reading.Record is { } record) await comics.SaveAsync(await twins.PlaceAsync(record, cancellationToken), cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogError(ex, "Could not read the comic {FilePath} again after another file left it.", path);
+            }
+        }
     }
 
     private static ComicVolumesOnDisk VolumesOnDisk(ScanTarget target, IEnumerable<string> paths) =>

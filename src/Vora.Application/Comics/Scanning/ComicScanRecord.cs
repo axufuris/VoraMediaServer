@@ -16,7 +16,7 @@ public sealed record ComicScanRecord
     public ComicPageNames Inside { get; init; } = ComicPageNames.Silent;
 }
 
-public sealed record SavedComic(Guid Id, bool IsNew, IReadOnlyList<Guid> ChangedSeriesIds, bool NeedsCover = false);
+public sealed record SavedComic(Guid Id, bool IsNew, IReadOnlyList<Guid> ChangedSeriesIds, bool NeedsCover = false, string? NowFirst = null);
 
 public interface IComicScanRepository
 {
