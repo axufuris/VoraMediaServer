@@ -1,6 +1,8 @@
 using System.Text;
+using System.Xml.Linq;
 using Vora.Application.Books.Files;
 using Vora.Application.Books.Files.Epub;
+using Vora.Application.Books.Reading.Documents;
 
 namespace Vora.Application.Books.Reading;
 
@@ -74,6 +76,20 @@ public sealed class Ebook
         }
     }
 
+    public ReadingDocument? ReadDocument(string pathInBook, CancellationToken cancellationToken = default)
+    {
+        if (!_resources.TryGetValue(pathInBook, out var resource)) return null;
+        var kind = EbookKinds.Of(resource.MediaType);
+        if (kind is not (EbookKind.Page or EbookKind.Drawing)) return null;
+
+        using var archive = BookArchive.Open(_path);
+        var page = kind == EbookKind.Page
+            ? PageCleaner.ReadPage(archive.ReadBytes(resource.Path, EbookLimits.LongestResource), resource.Path, _addresses, cancellationToken)
+            : new XElement(Xhtml.Name("html"), new XElement(Xhtml.Name("body"), new XElement(Xhtml.Name("img"), new XAttribute("src", Uri.EscapeDataString(Path.GetFileName(resource.Path))))));
+        var pictures = new ReadingPictures(archive, _resources);
+        return ReadingDocumentBuilder.Build(page, resource.Path, StylesOf(page, resource.Path, archive), pictures.Find, cancellationToken);
+    }
+
     public Stream OpenNarrationAudio(string pathInBook)
     {
         if (!NarrationAudio.Contains(pathInBook)) throw new ArgumentException("The file isn't part of the book's narration.", nameof(pathInBook));
@@ -114,6 +130,24 @@ public sealed class Ebook
                 EbookAddresses.Href(part.Key.Audio),
                 part.Select(item => new EbookNarrationItem(item.Clip.Fragment, Math.Round(item.Begin, 3), Math.Round(item.End, 3))).ToList()))
             .ToList();
+    }
+
+    private PageStyles StylesOf(XElement page, string path, BookArchive archive)
+    {
+        var styles = new PageStyles();
+        foreach (var element in page.Elements(Xhtml.Name("head")).Elements())
+        {
+            if (element.Name.LocalName == "style") styles.Add(element.Value);
+            if (element.Name.LocalName != "link" || EpubPath.Resolve(EpubPath.Folder(path), element.Attr("href")) is not { } file) continue;
+            try
+            {
+                styles.Add(BookXml.Decode(archive.ReadBytes(file, EbookLimits.LongestStyle)));
+            }
+            catch (BookFileException)
+            {
+            }
+        }
+        return styles;
     }
 
     private byte[] ReadBytes(string path, EbookKind kind)
