@@ -18,7 +18,7 @@ public sealed class ChaptarrRequestProviderTests
     }
 
     private static string Book(string format, int id = 0, bool monitored = false, bool hasFiles = false, string work = "hc:77") => $$"""
-        {"id":{{id}},"title":"The Paper Lighthouse","foreignBookId":"{{work}}","hardcoverBookId":"{{work}}","goodreadsWorkId":"gr:900","mediaType":"{{format}}","monitored":{{(monitored ? "true" : "false")}},"hasFiles":{{(hasFiles ? "true" : "false")}},"releaseDate":"2024-03-05T00:00:00Z","overview":"<p>A keeper.</p>","remoteCover":"https://covers.test/a.jpg","addOptions":{"addType":"automatic"},"author":{"id":0,"authorName":"Ada Example","foreignAuthorId":"hc:5"},"editions":[{"foreignEditionId":"hc:501","title":"The Paper Lighthouse"}]}
+        {"id":{{id}},"title":"The Paper Lighthouse","seriesTitle":"Harbour Tales #2.5","seriesLabels":["Harbour Tales #2.5","Lamps"],"foreignBookId":"{{work}}","hardcoverBookId":"{{work}}","goodreadsWorkId":"gr:900","mediaType":"{{format}}","monitored":{{(monitored ? "true" : "false")}},"hasFiles":{{(hasFiles ? "true" : "false")}},"releaseDate":"2024-03-05T00:00:00Z","overview":"<p>A keeper.</p>","remoteCover":"https://covers.test/a.jpg","addOptions":{"addType":"automatic"},"author":{"id":0,"authorName":"Ada Example","foreignAuthorId":"hc:5"},"editions":[{"foreignEditionId":"hc:501","title":"The Paper Lighthouse"}]}
         """;
 
     private void Lookup(string format, params string[] books) => _host.Answer($"book/lookup?term=hc:77&mediaType={format}", $"[{string.Join(',', books)}]");
@@ -94,6 +94,7 @@ public sealed class ChaptarrRequestProviderTests
         var titles = (await _provider.FindTitlesAsync(Server, " paper lighthouse ", Token)).Value!;
 
         titles.Select(title => title.Id).Should().Equal("hc:77", "hc:78");
+        titles[0].Series.Should().Equal(new SeriesPlace("Harbour Tales", 2.5m), new SeriesPlace("Lamps", null));
         titles[0].Should().BeEquivalentTo(new { Title = "The Paper Lighthouse", Creator = "Ada Example", Year = 2024, Description = "A keeper.", CoverUrl = "https://covers.test/a.jpg", IsOnServer = true });
         titles[0].Formats.Should().Equal(BookFormat.EBook, BookFormat.Audiobook);
         titles[0].FormatsOnServer.Should().Equal(BookFormat.Audiobook);

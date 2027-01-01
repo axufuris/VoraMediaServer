@@ -545,6 +545,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Comics.Scanning.IComicScanRepository, ComicScanRepository>();
         services.AddScoped<Vora.Application.Comics.IComicRepository, ComicRepository>();
         services.AddScoped<IRequestedBookRepository, RequestedBookRepository>();
+        services.AddScoped<IReadingApprovalRepository, ReadingApprovalRepository>();
         services.AddScoped<Vora.Application.Books.IReadingStateRepository, ReadingStateRepository>();
         services.AddScoped<Vora.Application.Books.IAnnotationRepository, AnnotationRepository>();
         services.AddScoped<Vora.Application.Books.Import.IReadingImportRepository, ReadingImportRepository>();
@@ -722,6 +723,7 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<IForYouRebuildQueue, ForYouRebuildQueue>();
         services.AddScoped<IRemoteAccessManager, RemoteAccessManager>();
         services.AddSingleton<ReachabilityProbe>();
+        services.AddScoped<IReadingApprovalFacts, ReadingApprovalFacts>();
         services.AddScoped<IRequestApprovalManager, RequestApprovalManager>();
         services.AddScoped<IRequestManager, RequestManager>();
         services.AddScoped<IBookArrivals>(provider => provider.GetRequiredService<IRequestManager>());

@@ -38,7 +38,7 @@ public class RequestManagerTests
 
         var settings = Substitute.For<ISystemSettingsRepository>();
         settings.GetSettingsAsync().Returns(_ => _serverSettings);
-        var approval = new RequestApprovalManager(settings, _users, _requests, _services, NullLogger<RequestApprovalManager>.Instance);
+        var approval = new RequestApprovalManager(settings, _users, _requests, Substitute.For<IReadingApprovalFacts>(), _services, NullLogger<RequestApprovalManager>.Instance);
 
         _manager = new RequestManager(_requests, _media, _users, _notifier, _clients, NullLogger<RequestManager>.Instance, _services, approval, _books);
     }
