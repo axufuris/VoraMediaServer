@@ -46,6 +46,11 @@ export default defineConfig({
         chunkSizeWarningLimit: 700,
         rolldownOptions: {
             output: {
+                // Not .js: Nginx Proxy Manager's "Cache Assets" keeps whatever it got for
+                // a .js address for 30 minutes, a 502 while the server restarts included,
+                // and the page that needs the file stays broken that long.
+                entryFileNames: 'assets/[name]-[hash].mjs',
+                chunkFileNames: 'assets/[name]-[hash].mjs',
                 codeSplitting: {
                     groups: [
                         // Vendor splits: stable third-party libraries get their own chunks
