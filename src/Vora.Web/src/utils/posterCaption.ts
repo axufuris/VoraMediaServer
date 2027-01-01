@@ -9,6 +9,7 @@ import { formatDate } from './serverTime';
 //   Episode  {Show}             /  {Episode}              /  S{season} · E{number}
 //            in its own season: {Episode}  /  {Air date}
 //   Music    {Artist}           /  {Year} · {Album}      /  {Song}
+//   Audiobook {Title}         /  {Author}
 //   Collection {Title}          /  {N items}
 //   Playlist {Name}             /  {N items} · {MediaType}   [/ by {Owner}]
 //
@@ -29,6 +30,8 @@ export interface PosterCaptionItem {
     // Music
     artistName?: string | null;
     albumTitle?: string | null;
+    // Audiobooks
+    authorName?: string | null;
     // Collections and playlists
     itemCount?: number | null;
     mediaTypeLabel?: string | null;
@@ -111,6 +114,8 @@ export function posterCaption(item: PosterCaptionItem): PosterCaption {
                 lines: [item.title, seasonEp].filter((l): l is string => !!l),
             };
         }
+        case 'Audiobook':
+            return { title: item.title, lines: [item.authorName].filter((l): l is string => !!l) };
         case 'Collection':
             return { title: item.title, lines: [itemCountLabel(item.itemCount)].filter((l): l is string => !!l) };
         case 'Playlist':

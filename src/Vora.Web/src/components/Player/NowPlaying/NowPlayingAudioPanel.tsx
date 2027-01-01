@@ -20,10 +20,11 @@ interface NowPlayingAudioPanelProps {
     id: string;
     onClose: () => void;
     focusRequest?: number;
+    title?: string;
     children: ReactNode;
 }
 
-export function NowPlayingAudioPanel({ id, onClose, focusRequest = 0, children }: NowPlayingAudioPanelProps) {
+export function NowPlayingAudioPanel({ id, onClose, focusRequest = 0, title = 'Audio settings', children }: NowPlayingAudioPanelProps) {
     const bodyRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
         const body = bodyRef.current;
@@ -61,11 +62,11 @@ export function NowPlayingAudioPanel({ id, onClose, focusRequest = 0, children }
         <div
             id={id}
             role="dialog"
-            aria-label="Audio settings"
+            aria-label={title}
             className="vora-panel shadow-[var(--vora-shadow-overlay)] absolute bottom-full right-4 z-20 mb-2 w-80 max-h-[calc(100dvh-var(--now-playing-controls-h)-5.5rem)] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-xl p-5 md:right-8"
         >
             <div className="mb-4 flex items-center justify-between">
-                <h3 className="m-0 text-base font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Audio settings</h3>
+                <h3 className="m-0 text-base font-semibold" style={{ color: 'var(--vora-text-primary)' }}>{title}</h3>
                 <IconButton
                     type="button"
                     onClick={close}

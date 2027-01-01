@@ -1,15 +1,16 @@
 import { useEffect, useRef, type FocusEvent } from 'react';
 import { SLEEP_TIMER_MINUTES, useSleepTimer } from '../../../contexts/useSleepTimer';
 import { SleepTimeLeft } from './SleepTimerChip';
-import { AFTER_TRACK_LABEL, END_OF_CURRENT_TRACK_LABEL } from './sleepTimerLabels';
+import { afterUnitLabel, endOfCurrentUnitLabel, type SleepTimerUnit } from './sleepTimerLabels';
 import Button from '../../Client/Primitives/Button';
 import Chip from '../../Client/Primitives/Chip';
 
 interface SleepTimerPickerProps {
     offerEndOfTrack?: boolean;
+    unit?: SleepTimerUnit;
 }
 
-export default function SleepTimerPicker({ offerEndOfTrack = true }: SleepTimerPickerProps) {
+export default function SleepTimerPicker({ offerEndOfTrack = true, unit }: SleepTimerPickerProps) {
     const { sleepTimer, lastMinutes, startSleepTimer, cancelSleepTimer } = useSleepTimer();
     const groupRef = useRef<HTMLDivElement>(null);
     const holdsFocusRef = useRef(false);
@@ -47,7 +48,7 @@ export default function SleepTimerPicker({ offerEndOfTrack = true }: SleepTimerP
                     style={{ background: 'var(--vora-accent-soft)', border: '1px solid var(--vora-accent-soft-hover)' }}
                 >
                     <span className="min-w-0 flex-1 text-sm font-semibold" style={{ color: 'var(--vora-accent-text)' }}>
-                        {sleepTimer.kind === 'endOfTrack' ? AFTER_TRACK_LABEL : <>Sleep in <SleepTimeLeft endsAt={sleepTimer.endsAt} /></>}
+                        {sleepTimer.kind === 'endOfTrack' ? afterUnitLabel(unit) : <>Sleep in <SleepTimeLeft endsAt={sleepTimer.endsAt} /></>}
                     </span>
                     <Button variant="secondary" size="xs"
                         type="button"
@@ -81,7 +82,7 @@ export default function SleepTimerPicker({ offerEndOfTrack = true }: SleepTimerP
                             onClick={() => startSleepTimer('endOfTrack')}
                             className="mt-1.5 w-full"
                         >
-                            {END_OF_CURRENT_TRACK_LABEL}
+                            {endOfCurrentUnitLabel(unit)}
                         </Chip>
                     )}
                 </>

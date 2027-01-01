@@ -14,6 +14,7 @@ export const LIBRARY_TYPE_NAMES: Record<number, string> = {
     3: 'Music',
     4: 'HomeVideo',
     5: 'LiveTv',
+    7: 'Audiobook',
 };
 
 export function libraryTypeToName(type: number): string | undefined {

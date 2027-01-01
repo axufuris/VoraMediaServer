@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import type { SmartListEntry } from '../api/Collections/smartListService';
+import { bookService } from '../api/Books/bookService';
 import { musicService } from '../api/Music/musicService';
 import { podcastService } from '../api/Podcasts/podcastService';
 import { useDialog } from '../dialogs';
@@ -13,10 +14,13 @@ export function useHideMusicResume(serverId?: string) {
     return useCallback(async (entry: SmartListEntry): Promise<boolean> => {
         const episode = entry.kind === 'PodcastEpisode' ? entry.podcastEpisode : null;
         const point = entry.kind === 'MusicResume' ? entry.musicResume : null;
-        if (!episode && !point) return false;
+        const book = entry.kind === 'Audiobook' ? entry.audiobook : null;
+        if (!episode && !point && !book) return false;
         const ok = await dialog.confirm({
             title: 'Remove from Continue Listening?',
-            message: episode
+            message: book
+                ? `"${entry.title}" will be removed from this list until you listen to it again. Your place in it is kept.`
+                : episode
                 ? `"${entry.title}" will be removed from this list until you play it again. You can still find it under Podcasts.`
                 : `"${entry.title}" will be removed from this list. You can still play it from your library.`,
             confirmText: 'Remove',
@@ -25,6 +29,7 @@ export function useHideMusicResume(serverId?: string) {
         if (!ok) return false;
         try {
             if (episode) await podcastService.hideFromContinueListening(episode.id, serverId);
+            else if (book) await bookService.hideFromContinueListening(book.id, serverId);
             else if (point) await musicService.hideResume(point.source, point.sourceId, serverId);
             return true;
         } catch (error) {

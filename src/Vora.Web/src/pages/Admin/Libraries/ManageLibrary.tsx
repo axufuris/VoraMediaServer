@@ -8,6 +8,7 @@ import FolderPathInput from '../../../components/Admin/FolderBrowser/FolderPathI
 import { useDialog } from '../../../dialogs';
 import { libraryHasVideoContent } from '../../../utils/libraryTypes';
 import MinimumCollectionSizeField from '../../../components/Admin/Libraries/MinimumCollectionSizeField';
+import DefaultAgeRatingField from '../../../components/Admin/Libraries/DefaultAgeRatingField';
 import LocalFilesFields from '../../../components/Admin/Libraries/LocalFilesFields';
 import SkipMarkerFields from '../../../components/Admin/Libraries/SkipMarkerFields';
 import EpisodeFileNamesFields from '../../../components/Admin/Libraries/EpisodeFileNamesFields';
@@ -398,6 +399,7 @@ export default function ManageLibrary() {
     const availableArtworkProviders = artworkProviders;
     const isTvShow = library.type.toLowerCase() === 'tvshow';
     const isMusic = library.type.toLowerCase() === 'music';
+    const isAudiobook = library.type.toLowerCase() === 'audiobook';
     const showVideoOptions = library.type.toLowerCase() === 'movie' || library.type.toLowerCase() === 'tvshow';
     const showVideoPreviewThumbnails = library.type.toLowerCase() === 'movie' || library.type.toLowerCase() === 'tvshow' || library.type.toLowerCase() === 'homevideo';
     const backUrl = serverId ? `/admin/server/${serverId}/libraries` : '/admin/libraries';
@@ -443,69 +445,73 @@ export default function ManageLibrary() {
                         >
                             Run scan
                         </Button>
-                        <Button
-                            type="button"
-                            onClick={async () => {
-                                try {
-                                    await libraryAdminService.refreshRatings(library.id, true, serverId);
-                                    showAlert('Refresh started', isMusic
-                                        ? 'Fetching listeners, plays, tags and biographies (ListenBrainz and MusicBrainz) for every artist in this library.'
-                                        : 'Ratings refresh triggered.');
-                                } catch (err) {
-                                    console.error(err);
-                                    showAlert('Error', isMusic ? 'Failed to start the popularity refresh.' : 'Failed to trigger ratings refresh.');
-                                }
-                            }}
-                            title={isMusic
-                                ? 'Fetch listeners, plays, tags and biographies from ListenBrainz and MusicBrainz for every artist now, without waiting for the monthly refresh'
-                                : `Re-fetch ratings for every ${isTvShow ? 'show, then for episodes' : 'item'}; if a provider runs out of daily requests, the rest waits for a later pass`}
-                            size="xs"
-                        >
-                            {isMusic ? 'Refresh popularity' : 'Refresh ratings'}
-                        </Button>
-                        <Button
-                            type="button"
-                            onClick={async () => {
-                                try {
-                                    await libraryAdminService.refreshMetadata(library.id, false, serverId);
-                                    showAlert('Refresh started', isMusic
-                                        ? 'Fetching artwork for artists and albums that are missing it.'
-                                        : 'Fetching details, artwork and ratings for items that are missing them.');
-                                } catch (err) {
-                                    console.error(err);
-                                    showAlert('Error', 'Failed to trigger metadata refresh.');
-                                }
-                            }}
-                            title="Fill in details and artwork that are missing; items that already have them are left alone"
-                            size="xs"
-                        >
-                            Refresh metadata
-                        </Button>
-                        <Button
-                            type="button"
-                            onClick={async () => {
-                                const ok = await dialog.confirm({
-                                    title: 'Replace all metadata?',
-                                    message: isMusic
-                                        ? 'This re-fetches artwork for every artist and album in this library, replacing anything that is not locked.'
-                                        : isTvShow
-                                            ? 'This re-fetches details and artwork for every show, season and episode in this library, and ratings for the shows and seasons, replacing what is there, even fields you locked. Episodes are rated by Refresh ratings. On a large library it can take hours.'
-                                            : 'This re-fetches details, artwork and ratings for every item in this library, replacing what is there, even fields you locked. On a large library it can take hours.',
-                                    confirmText: 'Replace all',
-                                });
-                                if (!ok) return;
-                                try {
-                                    await libraryAdminService.refreshMetadata(library.id, true, serverId);
-                                    showAlert('Refresh started', 'Re-fetching metadata for everything in this library.');
-                                } catch (err) {
-                                    console.error(err);
-                                    showAlert('Error', 'Failed to trigger metadata refresh.');
-                                }
-                            }}
-                            size="xs"
-                        >
-                            Replace all metadata
-                        </Button>
+                        {!isAudiobook && (
+                            <>
+                                <Button
+                                    type="button"
+                                    onClick={async () => {
+                                        try {
+                                            await libraryAdminService.refreshRatings(library.id, true, serverId);
+                                            showAlert('Refresh started', isMusic
+                                                ? 'Fetching listeners, plays, tags and biographies (ListenBrainz and MusicBrainz) for every artist in this library.'
+                                                : 'Ratings refresh triggered.');
+                                        } catch (err) {
+                                            console.error(err);
+                                            showAlert('Error', isMusic ? 'Failed to start the popularity refresh.' : 'Failed to trigger ratings refresh.');
+                                        }
+                                    }}
+                                    title={isMusic
+                                        ? 'Fetch listeners, plays, tags and biographies from ListenBrainz and MusicBrainz for every artist now, without waiting for the monthly refresh'
+                                        : `Re-fetch ratings for every ${isTvShow ? 'show, then for episodes' : 'item'}; if a provider runs out of daily requests, the rest waits for a later pass`}
+                                    size="xs"
+                                >
+                                    {isMusic ? 'Refresh popularity' : 'Refresh ratings'}
+                                </Button>
+                                <Button
+                                    type="button"
+                                    onClick={async () => {
+                                        try {
+                                            await libraryAdminService.refreshMetadata(library.id, false, serverId);
+                                            showAlert('Refresh started', isMusic
+                                                ? 'Fetching artwork for artists and albums that are missing it.'
+                                                : 'Fetching details, artwork and ratings for items that are missing them.');
+                                        } catch (err) {
+                                            console.error(err);
+                                            showAlert('Error', 'Failed to trigger metadata refresh.');
+                                        }
+                                    }}
+                                    title="Fill in details and artwork that are missing; items that already have them are left alone"
+                                    size="xs"
+                                >
+                                    Refresh metadata
+                                </Button>
+                                <Button
+                                    type="button"
+                                    onClick={async () => {
+                                        const ok = await dialog.confirm({
+                                            title: 'Replace all metadata?',
+                                            message: isMusic
+                                                ? 'This re-fetches artwork for every artist and album in this library, replacing anything that is not locked.'
+                                                : isTvShow
+                                                    ? 'This re-fetches details and artwork for every show, season and episode in this library, and ratings for the shows and seasons, replacing what is there, even fields you locked. Episodes are rated by Refresh ratings. On a large library it can take hours.'
+                                                    : 'This re-fetches details, artwork and ratings for every item in this library, replacing what is there, even fields you locked. On a large library it can take hours.',
+                                            confirmText: 'Replace all',
+                                        });
+                                        if (!ok) return;
+                                        try {
+                                            await libraryAdminService.refreshMetadata(library.id, true, serverId);
+                                            showAlert('Refresh started', 'Re-fetching metadata for everything in this library.');
+                                        } catch (err) {
+                                            console.error(err);
+                                            showAlert('Error', 'Failed to trigger metadata refresh.');
+                                        }
+                                    }}
+                                    size="xs"
+                                >
+                                    Replace all metadata
+                                </Button>
+                            </>
+                        )}
                     </div>
                 </div>
 
@@ -526,15 +532,17 @@ export default function ManageLibrary() {
                             />
                         </div>
 
-                        <div>
-                            <FieldLabel info={LIBRARY_INFO.metadataProvider}>Metadata Provider</FieldLabel>
-                            <SelectField
-                                value={library.metadataProviderId || 'tmdb_metadata'}
-                                onChange={e => handleChange('metadataProviderId', e.target.value)}
-                            >
-                                {availableMetadataProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                            </SelectField>
-                        </div>
+                        {!isAudiobook && (
+                            <div>
+                                <FieldLabel info={LIBRARY_INFO.metadataProvider}>Metadata Provider</FieldLabel>
+                                <SelectField
+                                    value={library.metadataProviderId || 'tmdb_metadata'}
+                                    onChange={e => handleChange('metadataProviderId', e.target.value)}
+                                >
+                                    {availableMetadataProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                                </SelectField>
+                            </div>
+                        )}
 
                         {showVideoOptions && (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -561,15 +569,19 @@ export default function ManageLibrary() {
                             </div>
                         )}
 
-                        <div>
-                            <FieldLabel info={LIBRARY_INFO.artworkProvider}>Artwork Provider</FieldLabel>
-                            <SelectField
-                                value={library.artworkProviderId || ''}
-                                onChange={e => handleChange('artworkProviderId', e.target.value)}
-                            >
-                                {availableArtworkProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                            </SelectField>
-                        </div>
+                        {!isAudiobook && (
+                            <div>
+                                <FieldLabel info={LIBRARY_INFO.artworkProvider}>Artwork Provider</FieldLabel>
+                                <SelectField
+                                    value={library.artworkProviderId || ''}
+                                    onChange={e => handleChange('artworkProviderId', e.target.value)}
+                                >
+                                    {availableArtworkProviders.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                                </SelectField>
+                            </div>
+                        )}
+
+                        {isAudiobook && <DefaultAgeRatingField value={library.defaultAgeRating} onChange={rating => handleChange('defaultAgeRating', rating)} />}
 
                         {showVideoOptions && (
                             <LocalFilesFields
@@ -640,10 +652,16 @@ export default function ManageLibrary() {
                                         placeholder="Leave blank to restore the default parser for this library type"
                                         className="font-mono text-xs"
                                     />
-                                    <p className="text-xs text-[var(--vora-text-muted)]">
-                                        How the local scanner parses filenames. Named groups it reads for movies: <span className="font-mono">Title</span>, <span className="font-mono">Year</span>, <span className="font-mono">Provider</span>, <span className="font-mono">ProviderId</span>.
-                                        Leave blank to restore the default. Resolution and edition (including Radarr/Sonarr <span className="font-mono">{'{edition-...}'}</span> tags) are detected separately; audio/video codecs come from file analysis.
-                                    </p>
+                                    {isAudiobook ? (
+                                        <p className="text-xs text-[var(--vora-text-muted)]">
+                                            A pattern tried on each book&apos;s folder path before the built-in ones. It needs a <span className="font-mono">Title</span> group, and can have <span className="font-mono">Author</span>, <span className="font-mono">Series</span>, <span className="font-mono">SeriesIndex</span>, <span className="font-mono">Year</span> and <span className="font-mono">Narrator</span>. Tags inside the files still win. Leave blank for the built-in patterns.
+                                        </p>
+                                    ) : (
+                                        <p className="text-xs text-[var(--vora-text-muted)]">
+                                            How the local scanner parses filenames. Named groups it reads for movies: <span className="font-mono">Title</span>, <span className="font-mono">Year</span>, <span className="font-mono">Provider</span>, <span className="font-mono">ProviderId</span>.
+                                            Leave blank to restore the default. Resolution and edition (including Radarr/Sonarr <span className="font-mono">{'{edition-...}'}</span> tags) are detected separately; audio/video codecs come from file analysis.
+                                        </p>
+                                    )}
                                 </div>
                             </>
                         )}

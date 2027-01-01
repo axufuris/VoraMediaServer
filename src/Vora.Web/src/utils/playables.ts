@@ -1,3 +1,4 @@
+import type { BookListItem } from '../api/Books/bookService';
 import type { IptvChannelVM } from '../api/Iptv/iptvAdminService';
 import type { IptvRecordingSessionVM } from '../api/Iptv/dvrService';
 import { dvrPlaybackService } from '../api/Iptv/dvrPlaybackService';
@@ -87,5 +88,21 @@ export async function recordingPlayable(recording: IptvRecordingSessionVM, fallb
         container: 'mp4',
         playbackContextType: 'Dvr',
         commercialMarkers: recording.commercialMarkersJson ? JSON.parse(recording.commercialMarkersJson) : [],
+    };
+}
+
+export type PlayableBook = Pick<BookListItem, 'id' | 'title' | 'authors' | 'coverUrl'>;
+
+export function bookPlayable(book: PlayableBook, serverId?: string, atSeconds?: number): PlayableMedia {
+    return {
+        id: book.id,
+        title: book.title,
+        subtitle: book.authors ?? '',
+        posterUrl: book.coverUrl ?? undefined,
+        streamUrl: '',
+        serverId: resolveServer(serverId)?.id,
+        container: 'audio',
+        playbackContextType: 'Audiobook',
+        startPosition: atSeconds,
     };
 }

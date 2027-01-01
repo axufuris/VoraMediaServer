@@ -1,0 +1,67 @@
+import { act, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { announceSavedPlace } from '../../../components/Books/savedPlace';
+import { DialogProvider } from '../../../dialogs';
+import BookPage from './BookPage';
+
+const mocks = vi.hoisted(() => ({ getBook: vi.fn(), getBooks: vi.fn(), getBookmarks: vi.fn() }));
+
+vi.mock('../../../api/Books/bookService', () => ({ bookService: mocks }));
+vi.mock('../../../hooks/useSignalREvent', () => ({ useSignalREvent: () => undefined }));
+vi.mock('../../../contexts/usePlayer', () => ({
+    usePlayer: () => ({ currentMedia: null, isPlaying: false, playMedia: vi.fn(), seek: vi.fn(), setMinimized: vi.fn(), togglePlayPause: vi.fn() }),
+}));
+
+const state = { bookId: 'b1', positionSeconds: 0, progress: 0, isFinished: false, timesFinished: 0 };
+
+class NoopResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+}
+
+const renderPage = () => render(
+    <DialogProvider>
+        <MemoryRouter initialEntries={['/server/s1/book/b1']}>
+            <Routes><Route path="/server/:serverId/book/:id" element={<BookPage />} /></Routes>
+        </MemoryRouter>
+    </DialogProvider>,
+);
+
+beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', NoopResizeObserver);
+    mocks.getBookmarks.mockResolvedValue([]);
+    mocks.getBook.mockResolvedValue({
+        id: 'b1', libraryId: 'lib', format: 'Audiobook', title: 'Night Train', lengthSeconds: 1200, editions: 1, positionSeconds: 0, progress: 0, isFinished: false,
+        addedAt: '2026-12-01T00:00:00Z', isAbridged: false, people: [], otherEditions: [], chapters: [], state,
+    });
+});
+
+describe('BookPage', () => {
+    it('follows the place as the player saves it', async () => {
+        renderPage();
+        expect(await screen.findByRole('button', { name: 'Listen' })).toBeInTheDocument();
+
+        act(() => announceSavedPlace({ state: { ...state, positionSeconds: 600, progress: 0.5 }, serverId: 's1' }));
+
+        expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument();
+        expect(screen.getByText('10 min left')).toBeInTheDocument();
+    });
+
+    it('ignores the same book on another server', async () => {
+        renderPage();
+        await screen.findByRole('button', { name: 'Listen' });
+
+        act(() => announceSavedPlace({ state: { ...state, positionSeconds: 600, progress: 0.5 }, serverId: 's2' }));
+
+        expect(screen.getByRole('button', { name: 'Listen' })).toBeInTheDocument();
+    });
+
+    it('says so when the book cannot be found', async () => {
+        mocks.getBook.mockRejectedValue({ isAxiosError: true, response: { status: 404 } });
+        renderPage();
+
+        expect(await screen.findByText('Book not found')).toBeInTheDocument();
+    });
+});
