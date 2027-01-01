@@ -36,7 +36,7 @@ public sealed class CalendarFollows(
         var wanted = await follows.GetWatchlistAsync(profileId, cancellationToken);
         await MarkTitlesAsync(profileId, events.Where(entry => !RequestTypes.IsReading(entry.MediaType)).ToList(), wanted, cancellationToken);
         await MarkBooksAsync(profileId, events.Where(entry => RequestTypes.IsBook(entry.MediaType)).ToList(), wanted, access, cancellationToken);
-        await MarkComicsAsync(profileId, events.Where(entry => RequestTypes.Canonical(entry.MediaType) == RequestTypes.Comic).ToList(), access, cancellationToken);
+        await MarkComicsAsync(profileId, events.Where(entry => RequestTypes.Canonical(entry.MediaType) == RequestTypes.Comic).ToList(), wanted, access, cancellationToken);
         return events;
     }
 
@@ -85,17 +85,19 @@ public sealed class CalendarFollows(
         }
     }
 
-    private async Task MarkComicsAsync(Guid profileId, List<CalendarEventDto> issues, MediaAccessFilter access, CancellationToken cancellationToken)
+    private async Task MarkComicsAsync(Guid profileId, List<CalendarEventDto> issues, List<UserWatchlistItem> wanted, MediaAccessFilter access, CancellationToken cancellationToken)
     {
         var ids = issues.Select(issue => issue.ExternalId).OfType<string>().Distinct().ToList();
         if (ids.Count == 0) return;
 
         var series = (await follows.GetComicSeriesAsync(profileId, ids, access, cancellationToken)).ToLookup(known => known.ComicVineId);
+        var entries = wanted.Where(WantedComic.IsComic).ToList();
         foreach (var issue in issues)
         {
             var known = series[issue.ExternalId ?? string.Empty].OrderByDescending(copy => copy.IsBeingRead).FirstOrDefault();
             issue.LibraryItemId = known?.Id;
-            issue.IsFollowed = known?.IsBeingRead == true;
+            issue.IsWatchlisted = entries.Exists(entry => entry.MediaItemId is { } wantedId && wantedId == known?.Id || WantedComic.ComicVineId(entry) is { } id && id == issue.ExternalId);
+            issue.IsFollowed = issue.IsWatchlisted || known?.IsBeingRead == true;
         }
     }
 

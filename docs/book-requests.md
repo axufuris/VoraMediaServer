@@ -14,11 +14,11 @@ A book is asked for by title. A comic is asked for by *run*: one Comic Vine volu
 
 ## On the web
 
-`pages/Client/Discovery/BookRequestsPage.tsx` at `/discovery/books`, opened by *Request a book* on Discover when something can be requested. The queue card shows the author, the formats and the progress; the server form is `components/Admin/Settings/ReadingServerFields.tsx`. On the calendar a book stays on the day it names, whatever the viewer's time zone. It opens when it is in the library; otherwise, and on a right-click or long press, its menu offers *Want to Read* or *Want to Listen*.
+`pages/Client/Discovery/BookRequestsPage.tsx` at `/discovery/books`, opened by *Request a book* on Discover when something can be requested. The queue card shows the author, the formats and the progress; the server form is `components/Admin/Settings/ReadingServerFields.tsx`. On the calendar a book stays on the day it names, whatever the viewer's time zone. It opens when it is in the library; otherwise, and on a right-click or long press, its menu offers *Want to Read* or *Want to Listen*; for a comic issue that is its series.
 
 ## What a profile follows on the calendar
 
-`GET /api/calendar` sends `isFollowed` on every entry, for *Only what I follow*. `CalendarFollows` sets it for the asking profile: a title on its own watchlist (`isWatchlisted` on a film or episode is anyone's), a show it has watched some of, a book of a series it has started (the series as Chaptarr names it, with a shared author), or an issue of a comic series it has started (by Comic Vine id). It also links a coming book to the copy on the shelf in the same format, and sets a book's `isWatchlisted` for this profile alone.
+`GET /api/calendar` sends `isFollowed` on every entry, for *Only what I follow*. `CalendarFollows` sets it for the asking profile: a title on its own watchlist (`isWatchlisted` on a film or episode is anyone's), a show it has watched some of, a book of a series it has started (the series as Chaptarr names it, with a shared author), or an issue of a comic series it has started or wants (by Comic Vine id). It also links a coming book to the copy on the shelf in the same format, and sets a book's and a comic issue's `isWatchlisted` for this profile alone.
 
 ## The pieces
 
