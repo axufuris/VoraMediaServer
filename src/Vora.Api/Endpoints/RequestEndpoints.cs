@@ -43,6 +43,10 @@ public static class RequestEndpoints
             .WithName("SearchReadingRequestTitles")
             .Produces<RequestableTitlesVM>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
+        group.MapGet("/reading/match", MatchReadingAsync)
+            .WithName("MatchReadingRequestTitle")
+            .Produces<RequestableMatchVM>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
         group.MapPost("/reading", RequestReadingAsync)
             .WithName("RequestReading")
             .Produces<WatchlistRequestVM>(StatusCodes.Status200OK)
@@ -103,6 +107,12 @@ public static class RequestEndpoints
     {
         if (user.GetProfileId() is not { } profileId) return Results.Unauthorized();
         return await manager.SearchAsync(profileId, type, q, cancellationToken) is { } found ? Results.Ok(found) : Results.NotFound();
+    }
+
+    private static async Task<IResult> MatchReadingAsync(ClaimsPrincipal user, [FromQuery] string type, [FromQuery] string title, [FromQuery] string? author, IReadingRequestManager manager, CancellationToken cancellationToken)
+    {
+        if (user.GetProfileId() is not { } profileId) return Results.Unauthorized();
+        return await manager.MatchAsync(profileId, type, title, author, cancellationToken) is { } match ? Results.Ok(match) : Results.NotFound();
     }
 
     private static async Task<IResult> RequestReadingAsync(ClaimsPrincipal user, [FromBody] CreateReadingRequestDto request, IReadingRequestManager manager, CancellationToken cancellationToken)

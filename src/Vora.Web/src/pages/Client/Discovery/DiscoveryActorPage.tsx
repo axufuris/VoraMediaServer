@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { discoveryService, type DiscoveryActor } from '../../../api/Discovery/discoveryService';
 import ActorProfile, { type ActorCredit } from '../../../components/Client/Primitives/ActorProfile';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
+import { discoveryTarget } from '../../../utils/discoveryNavigation';
+import { isReadingType } from '../../../utils/readingType';
 
 export default function DiscoveryActorPage() {
     const { serverId, providerId, externalId } = useParams<{ serverId?: string, providerId: string, externalId: string }>();
@@ -18,9 +20,8 @@ export default function DiscoveryActorPage() {
             .finally(() => setLoading(false));
     }, [providerId, externalId, serverId]);
 
-    const prefix = serverId ? `/server/${serverId}` : '';
-
     const filmography = actor?.filmography ?? [];
+    const isAuthor = filmography.some(credit => isReadingType(credit.type));
 
     // Same split as the library actor page: what this server holds, then
     // everything else. An owned title opens the local copy, not the provider
@@ -34,7 +35,7 @@ export default function DiscoveryActorPage() {
             caption: credit.year ? String(credit.year) : null,
             releaseDate: credit.releaseDate,
             year: credit.year,
-            onOpen: () => navigate(`${prefix}/media/${credit.mediaItemId}`),
+            onOpen: () => navigate(discoveryTarget(credit, serverId)),
         }));
 
     const knownFor: ActorCredit[] = filmography
@@ -46,7 +47,7 @@ export default function DiscoveryActorPage() {
             caption: credit.year ? String(credit.year) : null,
             releaseDate: credit.releaseDate,
             year: credit.year,
-            onOpen: () => navigate(`${prefix}/discovery/${providerId}/${credit.type}/${credit.externalId}`),
+            onOpen: () => navigate(discoveryTarget({ ...credit, mediaItemId: null, providerId: providerId ?? credit.providerId }, serverId)),
         }));
 
     if (loading) {
@@ -63,14 +64,14 @@ export default function DiscoveryActorPage() {
 
     if (!actor) {
         return (
-            <EmptyState title="Actor not found" description="This profile doesn't exist or you don't have access to it." />
+            <EmptyState title="Person not found" description="This profile doesn't exist or you don't have access to it." />
         );
     }
 
     return (
         <ActorProfile
             name={actor.name}
-            role="Actor"
+            role={isAuthor ? 'Author' : 'Actor'}
             profileImageUrl={actor.profileImageUrl}
             biography={actor.biography}
             birthday={actor.birthday}

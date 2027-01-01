@@ -17,6 +17,7 @@ using Vora.Application.Comics.ViewModels;
 using Vora.Application.Media;
 using Vora.Application.Metadata;
 using Vora.Application.Posters;
+using Vora.Application.Requests;
 using Vora.Application.Settings;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Library;
@@ -42,6 +43,7 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
     private readonly Guid _profileId = Guid.NewGuid();
     private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
     private readonly IClientNotifier _notifier = Substitute.For<IClientNotifier>();
+    private readonly IBookArrivals _arrivals = Substitute.For<IBookArrivals>();
     private readonly MediaAccessFilter _everything = MediaAccessFilter.Everything;
 
     private string Shelf => Path.Combine(_root, "comics");
@@ -100,7 +102,7 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         var covers = new BookCoverStore(Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "artwork") }), NullLogger<BookCoverStore>.Instance);
         var manager = new ComicScanManager(
             new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), new SystemSettingsRepository(db), new ComicScanRepository(db, media, gate), new BookScanRepository(db, media, gate),
-            media, NoSeriesCanvases.Instance, new ComicFileReader(new ComicReader(cache, Substitute.For<IPdfPages>(), Substitute.For<IAvifDecoder>()), covers), cache, _notifier, NullLogger<ComicScanManager>.Instance);
+            media, NoSeriesCanvases.Instance, new ComicFileReader(new ComicReader(cache, Substitute.For<IPdfPages>(), Substitute.For<IAvifDecoder>()), covers), cache, _notifier, _arrivals, NullLogger<ComicScanManager>.Instance);
         return only == null
             ? await manager.ScanLibraryAsync(_libraryId, false, Substitute.For<ITaskProgressReporter>(), Token)
             : await manager.ScanFolderOfAsync(_libraryId, only, Token);
@@ -153,6 +155,31 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         series?.Runs.Select(r => (r.StartYear, r.Issues)).Should().Equal((2016, 2), (2020, 1));
         series?.UpNext?.Kind.Should().Be(ComicUpNextKind.Start);
         series?.UpNext?.Issue.Title.Should().Be("Harbor Watch #2");
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_requested_run_is_found_by_its_id_or_else_by_name_and_year()
+    {
+        await SeedAsync();
+        var (name, known) = ("Quiet Harbor " + _tag, "cv" + _tag);
+        Add($"{name}/Volume 1 (2016)/{name} (2016) Volume 1 Issue 001.cbz");
+        Add($"{name}/Volume 2 (2020)/{name} (2020) Volume 2 Issue 001.cbz");
+        await ScanAsync();
+        await using var db = database.NewContext();
+        var series = await db.ComicSeries.SingleAsync(s => s.Title == name, Token);
+        await db.ComicRuns.Where(r => r.ComicSeriesId == series.Id && r.StartYear == 2020).ExecuteUpdateAsync(set => set.SetProperty(r => r.ComicVineId, known), Token);
+        var shelf = new RequestedBookRepository(db);
+
+        (await shelf.FindComicSeriesAsync(RequestedComic.Of(known, "Another name", null), Token)).Should().Be(series.Id);
+        (await shelf.FindComicSeriesAsync(RequestedComic.Of("1", "The " + name, 2016), Token)).Should().Be(series.Id);
+        (await shelf.FindComicSeriesAsync(RequestedComic.Of("1", name, 2020), Token)).Should().BeNull();
+        (await shelf.FindComicSeriesAsync(RequestedComic.Of("1", name, 2017), Token)).Should().BeNull();
+        (await shelf.FindComicSeriesAsync(RequestedComic.Of("1", name, null), Token)).Should().BeNull();
+        (await new ReadingApprovalRepository(db).GetComicSeriesNameAsync(RequestedComic.Of("1", name, null).SeriesKey, Token)).Should().Be(name);
+        await _arrivals.Received(1).ArrivedAsync(_libraryId, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2), Arg.Any<CancellationToken>());
+
+        await db.ComicIssues.Where(i => i.ComicSeriesId == series.Id).ExecuteUpdateAsync(set => set.SetProperty(i => i.MissingSince, DateTime.UtcNow), Token);
+        (await shelf.FindComicSeriesAsync(RequestedComic.Of(known, name, 2020), Token)).Should().BeNull();
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]

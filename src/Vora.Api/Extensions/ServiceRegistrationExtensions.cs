@@ -525,6 +525,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<ITitleKeywordRepository, TitleKeywordRepository>();
         services.AddScoped<IDeviceRepository, DeviceRepository>();
         services.AddScoped<IDiscoveryRepository, DiscoveryRepository>();
+        services.AddScoped<IReadingDiscoveryRepository, ReadingDiscoveryRepository>();
         services.AddScoped<IWatchlistRepository, WatchlistRepository>();
         services.AddScoped<IReadingWatchlistRepository, ReadingWatchlistRepository>();
         services.AddScoped<IEmailDeliveryLogRepository, EmailDeliveryLogRepository>();
@@ -634,6 +635,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IDashboardManager, DashboardManager>();
         services.AddScoped<IDeviceManager, DeviceManager>();
         services.AddScoped<IDiscoveryManager, DiscoveryManager>();
+        services.AddScoped<IReadingDiscovery, ReadingDiscovery>();
         services.AddScoped<IWatchlistManager, WatchlistManager>();
         services.AddScoped<IReadingWatchlist, ReadingWatchlist>();
         services.AddScoped<IDvrManager, DvrManager>();
@@ -1027,6 +1029,8 @@ public static class ServiceRegistrationExtensions
             Vora.Plugins.Providers.Audnexus.AudnexusBookProvider.HttpClientName,
             Vora.Plugins.Providers.Metron.MetronComicProvider.HttpClientName,
             Vora.Plugins.Providers.ComicVine.ComicVineComicProvider.HttpClientName,
+            Vora.Plugins.Providers.LibriVox.LibriVoxDiscoveryProvider.HttpClientName,
+            Vora.Plugins.Providers.AniList.AniListDiscoveryProvider.HttpClientName,
         })
         {
             services.AddHttpClient(catalogue, client =>

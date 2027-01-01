@@ -5,6 +5,7 @@ using Vora.Application.Books.Scanning;
 using Vora.Application.Libraries;
 using Vora.Application.Media;
 using Vora.Application.Posters;
+using Vora.Application.Requests;
 using Vora.Application.Settings;
 using Vora.Domain.Enums;
 using Vora.Plugins;
@@ -28,6 +29,7 @@ public sealed class ComicScanManager(
     IComicFileReader reader,
     ComicPageCache pages,
     IClientNotifier notifier,
+    IBookArrivals arrivals,
     ILogger<ComicScanManager> logger) : IComicScanManager
 {
     private const int FilesReadAtOnce = 4;
@@ -144,6 +146,7 @@ public sealed class ComicScanManager(
 
         var result = new BookScanResult(added, updated, missing, failed, changed.Distinct().ToList());
         if (result.ChangedAnything) await notifier.NotifyLibraryUpdatedAsync(libraryId);
+        await arrivals.ArrivedAsync(libraryId, result.ChangedBookIds, cancellationToken);
 
         logger.LogInformation(
             "Scanned comic library {Library}: {Files} files on disk, {Added} comics added, {Updated} files updated, {Missing} files gone, {Failed} could not be read.",
