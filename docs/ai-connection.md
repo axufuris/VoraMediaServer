@@ -2,7 +2,7 @@
 
 Every AI feature sends its requests to one place: OpenAI by default, or any server that speaks OpenAI's API (Ollama, LM Studio, llama.cpp, vLLM, LocalAI, LiteLLM, OpenRouter). This file covers where that is configured, how requests are sent, and the rules that keep stored vectors comparable.
 
-Feature-level detail lives elsewhere: `docs/ai-playlists.md` (music), `docs/collections.md` (lists and story order).
+Feature-level detail lives elsewhere: `docs/ai-playlists.md` (music), `docs/collections.md` (lists and story order), `docs/book-recaps.md` (e-book recaps).
 
 ## Settings
 

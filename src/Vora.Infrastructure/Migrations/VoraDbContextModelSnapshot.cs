@@ -3890,6 +3890,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("EnableAiPlaylistRequests")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("EnableBookRecaps")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("EnableDailyMixes")
                         .HasColumnType("boolean");
 
@@ -6095,6 +6098,9 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("BlockUnratedContent")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("BookRecapsEnabled")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanAddCustomPodcastFeeds")
