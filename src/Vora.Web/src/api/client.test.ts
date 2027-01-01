@@ -442,6 +442,35 @@ describe("an account's own sign-in", () => {
         expect(tokenForServer()).toBe('account');
     });
 
+    it('is not sent by what a page still asks for after its profile was signed out', () => {
+        localStorage.setItem('profile_token', 'profile');
+        localStorage.setItem('account_token', 'account');
+        sessionStorage.setItem('pending_user_token', 'account');
+        openPage('/');
+        const client = createServerClient();
+        const sent = () => {
+            const config = { headers: {} as Record<string, string>, url: '/home/rows', method: 'get' };
+            // @ts-expect-error - private structure used for whitebox test
+            const handlers = client.interceptors.request.handlers as { fulfilled: (c: typeof config) => typeof config }[];
+            return handlers[0].fulfilled(config).headers['Authorization'];
+        };
+        expect(sent()).toBe('Bearer profile');
+
+        localStorage.removeItem('profile_token');
+
+        expect(sent()).toBeUndefined();
+    });
+
+    it('keeps the chosen profile for what a page still asks for while the profiles open', () => {
+        saveServer('profile');
+        localStorage.setItem('profile_token', 'profile');
+        localStorage.setItem('account_token', 'account');
+        openPage('/profiles');
+
+        expect(tokenForServer()).toBe('profile');
+        expect(tokenForServer('home')).toBe('profile');
+    });
+
     it('does not take the place of the chosen profile when another sign-in is waiting in the tab', () => {
         saveServer('profile');
         sessionStorage.setItem('pending_server_url', 'https://other.example.com');
