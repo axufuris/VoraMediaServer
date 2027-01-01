@@ -8,11 +8,13 @@ namespace Vora.Application.Comics.Text;
 
 public interface IComicTextModels
 {
+    bool AreReady { get; }
     Task<ComicTextModelFiles> GetAsync(CancellationToken cancellationToken = default);
 }
 
 public interface IComicTexts
 {
+    bool AreOffered { get; }
     Task<IReadOnlyList<ComicTextRegion>> FindAsync(string path, int page, CancellationToken cancellationToken = default);
 }
 
@@ -21,6 +23,8 @@ public sealed class ComicTexts(IComicReader reader, IComicLetterReader letters, 
     private const string Note = "text-1";
     private const int PictureWidth = 1600;
     private readonly SemaphoreSlim _turn = new(1);
+
+    public bool AreOffered => models.AreReady;
 
     public void Dispose() => _turn.Dispose();
 

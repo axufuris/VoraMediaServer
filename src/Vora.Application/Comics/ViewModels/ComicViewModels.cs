@@ -1,3 +1,4 @@
+using Vora.Application.Comics.Text;
 using Vora.Domain.Enums;
 
 namespace Vora.Application.Comics.ViewModels;
@@ -202,6 +203,7 @@ public class ComicPageVM
     public List<string> PieceUrls { get; set; } = [];
     public bool IsCredits { get; set; }
     public string? PanelsUrl { get; set; }
+    public string? TextUrl { get; set; }
     public bool IsEdited { get; set; }
 }
 
@@ -209,6 +211,18 @@ public class ComicPanelsVM
 {
     public List<ComicPanelVM> Panels { get; set; } = [];
     public bool IsEdited { get; set; }
+}
+
+public class ComicTextsVM
+{
+    public List<ComicTextRegionVM> Regions { get; set; } = [];
+}
+
+public class ComicTextRegionVM : ComicPanelVM
+{
+    public ComicTextKind Kind { get; set; }
+    public string Text { get; set; } = string.Empty;
+    public int? Panel { get; set; }
 }
 
 public class ComicPanelVM
