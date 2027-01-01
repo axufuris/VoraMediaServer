@@ -115,6 +115,7 @@ export class ReaderCore {
         this.startEngine = () => createEngine(container, book, this.look, {
             moved: (locator, atEnd) => this.moved(locator, atEnd),
             tapped: tap => this.tapped(tap),
+            swiped: side => void this.turnTowards(side),
             selected: selection => events.selected?.(selection && { ...selection, locator: this.named(selection.locator) }),
             linkOpened: address => events.linkOpened?.(address),
             chapterFailed: failed => { if (!this.opening) events.chapterFailed?.(failed); },

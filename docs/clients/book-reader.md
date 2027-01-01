@@ -50,6 +50,8 @@ reader reports `chapterFailed` with the place. Ask for a new address and open th
   in the apps.
 - **A note about a page** has no selection: save it with the place from `moved`, without `quotedText`, and leave it out of
   `setMarks`. The text in that place is the page's first words, so they would be underlined.
+- **The empty margins** beside the text work like the page: taps, swipes, and scrolling in a scrolling book
+  (`marginTouch.ts`). The chapter's frame only hears what happens on the text.
 - At most two pages side by side, however wide the window.
 
 ## What Readium gets wrong, and where it is fixed
@@ -63,6 +65,7 @@ reader reports `chapterFailed` with the place. Ask for a new address and open th
 | The last page of a chapter counts as 100% of it | `shownPart` measures it |
 | A page that never answers leaves the book opening for ever | `arriveInTime` in `ReaderCore` starts again after 10 seconds, and gives up 30 seconds later. Time in the background doesn't count |
 | Readium knows files, not the chapters inside one | `entryAt` in `ReaderCore` looks which headings the page has reached. The manifest's contents say how far into a file each one starts (`properties.progression`) |
+| On a wide page a swipe must cross a third of it, so short swipes do nothing (apps only) | `REWRITES`: 100 px is enough |
 | A highlight is as tall as the font claims, over the line above | `LINE_BOX` in `readerFonts.ts` |
 | Blank pages, misplaced highlights and lost fonts on Android WebView 87 and older | `REWRITES` in `vite.reader.config.ts` |
 

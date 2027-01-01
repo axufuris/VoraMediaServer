@@ -8,6 +8,7 @@ import { findQuote, firstShownQuote, quoteOfElement, quoteOfRange, shortened } f
 import { cleanChapter, parseChapter } from './cleanChapter';
 import type { ReaderEngine, ReaderEngineFactory } from './ReaderEngine';
 import { addReaderFont, FONT_FAMILIES } from './readerFonts';
+import { LONG_PRESS_MS, watchMargins } from './marginTouch';
 import { selectionOn } from './markColors';
 import { fragmentOf, withoutFragment, type Arrival, type ReaderMark, type ReaderSelection, type ReadingLocator } from './readingTypes';
 
@@ -17,7 +18,6 @@ const ROOT_TEXT_PX = 16;
 const CLOSE_MS = 1000;
 const SETTLE_MS = 150;
 const SELECTION_MS = 200;
-const LONG_PRESS_MS = 500;
 const SCROLL_STEP = 0.9;
 
 type ChapterRead = (href: string, worked: boolean) => void;
@@ -225,6 +225,7 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
         selecting = window.setTimeout(tellSelection, SELECTION_MS);
     };
 
+    const hasSelection = (): boolean => frames().some(frame => viewOf(frame)?.getSelection()?.isCollapsed === false);
     const clearSelection = (): void => frames().forEach(frame => viewOf(frame)?.getSelection()?.removeAllRanges());
 
     const settle = (): void => {
@@ -247,6 +248,7 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
         const linkStyle = view.document.createElement('style');
         linkStyle.textContent = '[data-vora-link] { color: var(--USER__linkColor); text-decoration: underline; cursor: pointer; }';
         view.document.head.appendChild(linkStyle);
+        if (!fixed && !view.getComputedStyle(view.document.body).writingMode.startsWith('vertical')) view.document.documentElement.style.touchAction = 'pan-y pinch-zoom';
         void addReaderFont(view, look.font).catch(() => undefined);
         view.addEventListener('keydown', event => events.keyPressed(event));
         view.addEventListener('pointermove', event => { if (event.pointerType === 'mouse') events.pointerMoved(); });
@@ -275,7 +277,7 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
                 x: (box.left + event.clientX * scale - outer.left) / outer.width,
                 y: (box.top + event.clientY * scale - outer.top) / outer.height,
                 target: event.target as Element,
-                dismissing: frames().some(other => viewOf(other)?.getSelection()?.isCollapsed === false),
+                dismissing: hasSelection(),
                 at: Date.now(),
                 held: false,
             };
@@ -303,6 +305,20 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
         else events.tapped({ x: 0.5, y: box.height ? 0.5 : 0, elementIds });
         return true;
     };
+
+    const stopMargins = watchMargins(container, {
+        scrolls: () => look.layout === 'scroll' && !fixed,
+        hasSelection,
+        clearSelection,
+        tapped: (x, y) => events.tapped({ x, y, elementIds: [] }),
+        swiped: side => events.swiped(side),
+        scrolled: pixels => {
+            const view = viewOf(shownFrame());
+            if (!view) return;
+            if (verticalView()) scrollerOf(view).scrollLeft -= pixels;
+            else scrollerOf(view).scrollTop += pixels;
+        },
+    });
 
     const listeners: EpubNavigatorListeners = {
         frameLoaded: () => frames().forEach(prepareFrame),
@@ -544,6 +560,7 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
             frameWatch.disconnect();
             await Promise.race([work, pause(CLOSE_MS)]);
             await Promise.race([navigator?.destroy(), pause(CLOSE_MS)]);
+            stopMargins();
             stage.remove();
         },
     };
