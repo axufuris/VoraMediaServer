@@ -8,7 +8,7 @@ The server can read any text aloud, so every client sounds the same and Roku, wh
 
 1. `SpokenParts` cuts long texts at the end of a sentence, because the model takes about 500 sounds at once.
 2. `Pronouncer` turns the text into the sounds the model was trained on. `EnglishPronouncer` splits the text into words and marks, says numbers, prices and years as words (`NumberWords`), and picks between two ways to say a word ("close", "read", "live") from its neighbours. `EnglishWords` holds the word lists of misaki (Apache-2.0, American and British, in `Voices/Words`) and knows the endings -s, -ed and -ing.
-3. A word outside the lists goes to espeak-ng (`EspeakWordSounder`). It is GPL-3, so Vora only ever runs it as a separate program. Without it `LetterSounds` guesses from the spelling.
+3. A word outside the lists goes to espeak-ng (`EspeakWordSounder`). It is GPL-3, so Vora only ever runs it as a separate program. The Docker image installs it, and the Windows bundle carries its English part in `tools/espeak-ng`. That copy crashes without `--path`, so `EspeakWordSounder` always names the folder. Without it `LetterSounds` guesses from the spelling.
 4. `KokoroSpeechEngine` runs Kokoro-82M (Apache-2.0) on the processor, 2 to 5 times faster than real time on 4 threads. The model also answers how long every sound lasts, which gives the time of each word.
 5. `FFmpegVoiceEncoder` makes the MP3.
 

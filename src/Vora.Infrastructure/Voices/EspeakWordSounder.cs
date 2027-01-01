@@ -7,7 +7,7 @@ using Vora.Application.Voices;
 
 namespace Vora.Infrastructure.Voices;
 
-public sealed class EspeakWordSounder(ILogger<EspeakWordSounder> logger, string program = "espeak-ng") : IWordSounder
+public sealed class EspeakWordSounder(ILogger<EspeakWordSounder> logger, string program) : IWordSounder
 {
     private const int MostKept = 20_000;
     private static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(10);
@@ -34,6 +34,7 @@ public sealed class EspeakWordSounder(ILogger<EspeakWordSounder> logger, string 
             StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
             StandardOutputEncoding = Encoding.UTF8
         };
+        if (Path.IsPathRooted(program)) start.ArgumentList.Add($"--path={Path.GetDirectoryName(program)}");
         foreach (var argument in (string[])["-q", "-b", "1", "--ipa", "--tie=^", "-v", language == VoiceCatalog.British ? "en-gb" : "en-us", "--stdin"]) start.ArgumentList.Add(argument);
 
         using var process = new Process { StartInfo = start };

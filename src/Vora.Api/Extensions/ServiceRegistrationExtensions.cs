@@ -687,7 +687,7 @@ public static class ServiceRegistrationExtensions
             Path.Combine(StorageRoots.DataFolder(provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<StoragePathsOptions>>().Value), "bookcache", "voices"),
             SpokenClipsMaxBytes,
             provider.GetRequiredService<ILogger<Vora.Application.Voices.VoiceClipCache>>()));
-        services.AddSingleton<Vora.Application.Voices.IWordSounder>(provider => new Vora.Infrastructure.Voices.EspeakWordSounder(provider.GetRequiredService<ILogger<Vora.Infrastructure.Voices.EspeakWordSounder>>()));
+        services.AddSingleton<Vora.Application.Voices.IWordSounder>(provider => new Vora.Infrastructure.Voices.EspeakWordSounder(provider.GetRequiredService<ILogger<Vora.Infrastructure.Voices.EspeakWordSounder>>(), Vora.Transcoding.ToolPaths.Espeak));
         services.AddSingleton<Vora.Application.Voices.IPronouncer, Vora.Application.Voices.Pronouncer>();
         services.AddSingleton<Vora.Application.Voices.ISpeechEngine, Vora.Infrastructure.Voices.KokoroSpeechEngine>();
         services.AddSingleton<Vora.Application.Voices.IVoiceEncoder, Vora.Infrastructure.Voices.FFmpegVoiceEncoder>();

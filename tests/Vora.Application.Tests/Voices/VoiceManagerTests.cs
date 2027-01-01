@@ -39,13 +39,13 @@ public sealed class VoiceManagerTests : IDisposable
     [Fact]
     public async Task SpeaksATextOnceAndKeepsTheClip()
     {
-        var first = await _voices.SpeakAsync("Ring the bell.", null, 1);
-        var again = await _voices.SpeakAsync("Ring the bell.", null, 1);
+        var first = await _voices.SpeakAsync("Ring the bell.", null, 1, TestContext.Current.CancellationToken);
+        var again = await _voices.SpeakAsync("Ring the bell.", null, 1, TestContext.Current.CancellationToken);
 
         first.Spoken!.Words.Select(word => word.Start).Should().Equal(0, 5, 9);
         first.Spoken.Words.Should().BeInAscendingOrder(word => word.From);
         again.Spoken!.Words.Should().Equal(first.Spoken.Words);
-        await _engine.ReceivedWithAnyArgs(1).SpeakAsync(default!, default, default!, default);
+        await _engine.ReceivedWithAnyArgs(1).SpeakAsync(default!, default, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public sealed class VoiceManagerTests : IDisposable
     {
         var text = string.Concat(Enumerable.Repeat("The bell rang over the harbor, and nobody came. ", 20));
 
-        var spoken = (await _voices.SpeakAsync(text, "george", 1)).Spoken!;
+        var spoken = (await _voices.SpeakAsync(text, "george", 1, TestContext.Current.CancellationToken)).Spoken!;
 
         spoken.Words.Should().HaveCount(180).And.BeInAscendingOrder(word => word.From);
         spoken.Words.Chunk(9).Should().OnlyContain(sentence => text.Substring(sentence[1].Start, sentence[1].Length) == "bell");
@@ -67,7 +67,7 @@ public sealed class VoiceManagerTests : IDisposable
     [InlineData("Bell", null, 3, SpeechProblem.BadSpeed)]
     [InlineData("Bell", null, double.NaN, SpeechProblem.BadSpeed)]
     public async Task SaysWhatIsWrong(string text, string? voice, double speed, SpeechProblem expected) =>
-        (await _voices.SpeakAsync(text, voice, speed)).Problem.Should().Be(expected);
+        (await _voices.SpeakAsync(text, voice, speed, TestContext.Current.CancellationToken)).Problem.Should().Be(expected);
 
     [Fact]
     public async Task SpeaksOneTextAtATimeAndTurnsRequestsAwayWhenTooManyWait()
@@ -75,10 +75,10 @@ public sealed class VoiceManagerTests : IDisposable
         var hold = new TaskCompletionSource<SpokenSounds>();
         _engine.SpeakAsync(Arg.Any<string>(), Arg.Any<double>(), Arg.Any<VoiceFiles>(), Arg.Any<CancellationToken>()).Returns(hold.Task);
 
-        var asked = Enumerable.Range(0, VoiceManager.MostWaiting + 2).Select(number => _voices.SpeakAsync($"Bell {number}", null, 1)).ToList();
+        var asked = Enumerable.Range(0, VoiceManager.MostWaiting + 2).Select(number => _voices.SpeakAsync($"Bell {number}", null, 1, TestContext.Current.CancellationToken)).ToList();
 
         (await asked[^1]).Problem.Should().Be(SpeechProblem.Busy);
-        await _engine.ReceivedWithAnyArgs(1).SpeakAsync(default!, default, default!, default);
+        await _engine.ReceivedWithAnyArgs(1).SpeakAsync(default!, default, default!, TestContext.Current.CancellationToken);
         hold.SetResult(new SpokenSounds(new float[100], Enumerable.Range(0, 100).Select(at => at * 0.001).ToList()));
         (await Task.WhenAll(asked.SkipLast(1))).Should().OnlyContain(answer => answer.Problem == null);
     }
@@ -88,7 +88,7 @@ public sealed class VoiceManagerTests : IDisposable
     {
         _files.AreReady.Returns(false);
 
-        (await _voices.SpeakAsync("Bell", null, 1)).Problem.Should().Be(SpeechProblem.NotReady);
+        (await _voices.SpeakAsync("Bell", null, 1, TestContext.Current.CancellationToken)).Problem.Should().Be(SpeechProblem.NotReady);
     }
 
     [Theory]

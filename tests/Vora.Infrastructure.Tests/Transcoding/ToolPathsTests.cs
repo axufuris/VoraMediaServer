@@ -31,6 +31,7 @@ public class ToolPathsTests
 
         ToolPaths.Find("whisper/whisper-cli", windows: true, AppFolder, path => path == bundled).Should().Be(bundled);
         ToolPaths.Find("whisper/whisper-cli", windows: false, AppFolder, _ => true).Should().Be("whisper-cli");
+        ToolPaths.Find("espeak-ng/espeak-ng", windows: false, AppFolder, _ => true).Should().Be("espeak-ng");
         ToolPaths.Exists("no-such-tool-anywhere").Should().BeFalse();
     }
 

@@ -60,7 +60,7 @@ public class EnglishPronouncerTests
     {
         const string Text = "On the 21st, Hale paid $3.50.";
 
-        var said = await _pronouncer.PronounceAsync(Text, VoiceCatalog.American);
+        var said = await _pronouncer.PronounceAsync(Text, VoiceCatalog.American, TestContext.Current.CancellationToken);
 
         said.Words.Select(word => Text.Substring(word.TextStart, word.TextLength)).Should().Equal("On", "the", "21st", "Hale", "paid", "$3.50");
         said.Sounds.Substring(said.Words[2].SoundStart, said.Words[2].SoundLength).Should().Be("twˈɛnti fˈɜɹst");
@@ -74,7 +74,7 @@ public class EnglishPronouncerTests
     [InlineData("")]
     [InlineData("...!?")]
     [InlineData("ОН 名前 🎵")]
-    public async Task CopesWithTextItCannotRead(string text) => (await _pronouncer.PronounceAsync(text, VoiceCatalog.American)).Should().NotBeNull();
+    public async Task CopesWithTextItCannotRead(string text) => (await _pronouncer.PronounceAsync(text, VoiceCatalog.American, TestContext.Current.CancellationToken)).Should().NotBeNull();
 
     [Theory]
     [InlineData("0", "zero")]
