@@ -197,7 +197,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                 actions={
                     <>
                         {!book.isProtected && (
-                            <Button type="button" variant="primary" size="lg" onClick={() => { void begin(); }}>
+                            <Button type="button" variant="primary" size="lg" className="max-md:basis-full" onClick={() => { void begin(); }}>
                                 {reads
                                     ? renderNavIcon('EBook', 'h-[1.125rem] w-[1.125rem]')
                                     : <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3" /></svg>}

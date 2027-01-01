@@ -455,6 +455,9 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         book.IsProtected.Should().BeTrue();
 
         await using var db = database.NewContext();
+        var listed = await new BookRepository(db, new Vora.Application.Books.Details.CatalogCredits([], [])).ListAsync(new BookListQuery { LibraryId = _libraryId }, null, _everything, Token);
+        listed.Items.Single().IsProtected.Should().BeTrue();
+
         var opener = new EbookOpener(new BookRepository(db, new Vora.Application.Books.Details.CatalogCredits([], [])), new EbookShelf(), Options.Create(new StoragePathsOptions { ConvertedBooks = Path.Combine(_root, "converted") }), NullLogger<EbookOpener>.Instance);
         var opening = await opener.FindReadableFileAsync(book.Id, Token);
 
