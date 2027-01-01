@@ -2,12 +2,12 @@ import { AxiosError, AxiosHeaders } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DownloadCheck, PreparedDownload } from '../api/Downloads/downloadService';
 import { allowAccess, BOOK, bookInfo, fakeDownloads, OTHER, PROFILE, savedDownload, type FakeDownloads } from '../test/fakeDownloads';
-import { closeDownloads, getDownloads, openDownloads, removeFinished, setRemovesWhenFinished, startDownload, syncDownloads, USUAL_LIMIT_BYTES } from './downloadManager';
+import { blockDownloads, closeDownloads, getDownloads, openDownloads, removeFinished, setRemovesWhenFinished, startDownload, syncDownloads, USUAL_LIMIT_BYTES } from './downloadManager';
 
 const mocks = vi.hoisted(() => ({ check: vi.fn(), prepare: vi.fn(), sendProgress: vi.fn(), getBook: vi.fn(), getState: vi.fn(), getBookmarks: vi.fn() }));
 vi.mock('../api/Downloads/downloadService', () => ({ downloadService: mocks }));
 vi.mock('../api/Books/bookService', () => ({ bookService: mocks }));
-vi.mock('./savedProfiles', () => ({ rememberProfiles: () => Promise.resolve() }));
+vi.mock('./savedProfiles', () => ({ rememberProfiles: () => Promise.resolve(), removeOtherAccounts: () => Promise.resolve() }));
 
 const state = { bookId: BOOK, positionSeconds: 100, progress: 0.1, isFinished: false, timesFinished: 0 };
 const answer = (change: Partial<DownloadCheck> = {}): DownloadCheck => ({ allowed: true, removeAll: false, deviceKey: 'one', validForSeconds: 3600, items: [], ...change });
@@ -121,6 +121,21 @@ describe('the downloads of a profile', () => {
         await syncDownloads();
         expect(getDownloads().isLocked).toBe(true);
         expect(fake.records.size).toBe(1);
+    });
+
+    it('locks every profile here when the sign-in is refused, and removes nothing', async () => {
+        const second = '44444444-4444-4444-8444-444444444444';
+        fake.put(savedDownload(bookInfo()), { 'state.json': state });
+        fake.put(savedDownload(bookInfo({ id: OTHER }), { profileId: second }));
+        await openDownloads(PROFILE);
+        await blockDownloads();
+
+        expect(getDownloads().isLocked).toBe(true);
+        expect(fake.read(null, 'check.json', second)).toMatchObject({ blocked: true });
+        expect(fake.records.size).toBe(2);
+
+        await syncDownloads();
+        expect(getDownloads().isLocked).toBe(false);
     });
 
     it('removes a finished title only when it was finished here and some minutes ago', async () => {

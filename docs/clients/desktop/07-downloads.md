@@ -69,12 +69,17 @@ wrong clock here changes nothing. Then it asks the check:
 | a title is not allowed | That download is removed |
 | the profile may not save titles | Its downloads are removed and the entries hidden |
 | remove everything | Everything on this device is removed, then the new device key is kept |
-| 401, or 403 for a blocked device | Downloads are locked until a check succeeds |
+| 401, or 403 for a blocked device | Every profile's downloads are locked until its next check succeeds |
 | nothing, or a server error | Nothing changes |
 | a newer file | The row says so and offers it. The old one keeps working |
 
 Downloads are also locked once the days the server allows without a check have passed, or when
 the clock is earlier than the last check.
+
+The other apps remove the downloads when a sign-in is refused, because they can renew one. This
+app can't: its sign-in is the 7-day profile token, so a 401 mostly means a week offline.
+Signing in again unlocks them, and signing in with another account removes the first one's
+(`removeOtherAccounts`).
 
 Signing out removes the downloads of that account's profiles, and says so before it does.
 

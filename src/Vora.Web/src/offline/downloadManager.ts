@@ -16,7 +16,7 @@ import {
 import { downloadsBridge, isOffline, readSaved, writeSaved } from './offlineMode';
 import { forgetLeftPlaces } from './leftPlaces';
 import { hasProgressToSend, sendProgressList } from './progressList';
-import { rememberProfiles } from './savedProfiles';
+import { rememberProfiles, removeOtherAccounts } from './savedProfiles';
 
 const QUEUE_TEXT = 'queue.json';
 const SETTINGS_TEXT = 'settings.json';
@@ -383,7 +383,11 @@ export const clearDownloadNotice = (): void => update({ notice: null });
 
 export async function blockDownloads(): Promise<void> {
     const { profileId } = state;
-    if (profileId && state.titles.length > 0) applyAccess(await blockAccess(profileId));
+    if (!profileId) return;
+    for (const id of await downloadsBridge()?.profiles() ?? []) {
+        const blocked = await blockAccess(id);
+        if (id.toLowerCase() === profileId.toLowerCase()) applyAccess(blocked);
+    }
 }
 
 export function syncDownloads(): Promise<void> {
@@ -441,6 +445,7 @@ async function sync(): Promise<void> {
     await opening;
     const { profileId } = state;
     if (!profileId) return;
+    await removeOtherAccounts(server);
     await sendProgressList(profileId, server).catch(failure => console.warn('Failed to send what was read offline', failure));
     const deviceKey = (await readSaved<{ deviceKey: string }>(null, null, DEVICE_TEXT))?.deviceKey ?? null;
     let answer: DownloadCheck;

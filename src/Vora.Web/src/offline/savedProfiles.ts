@@ -21,6 +21,14 @@ export async function listSavedProfiles(): Promise<SavedProfile[]> {
     return profiles.filter(profile => profile !== null);
 }
 
+export async function removeOtherAccounts(serverId?: string): Promise<void> {
+    const accountId = userIdForServer(serverId);
+    if (!accountId) return;
+    for (const saved of await listSavedProfiles()) {
+        if (saved.accountId.toLowerCase() !== accountId.toLowerCase()) await downloadsBridge()?.removeProfile(saved.id);
+    }
+}
+
 export async function rememberProfiles(profileId: string, serverId?: string): Promise<void> {
     const bridge = downloadsBridge();
     const accountId = userIdForServer(serverId);
