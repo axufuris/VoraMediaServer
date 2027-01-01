@@ -16,7 +16,7 @@ public sealed class FFmpegAudiobookSegments(ILogger<FFmpegAudiobookSegments> log
     public static readonly TimeSpan StopsAfter = TimeSpan.FromMinutes(2);
     public static readonly TimeSpan KeptFor = TimeSpan.FromHours(6);
 
-    private const int ReachableAhead = 12;
+    private const int ReachableAhead = 48;
     private const string FolderPrefix = "book_";
 
     private static readonly TimeSpan SlowestSegment = TimeSpan.FromSeconds(60);
@@ -196,7 +196,7 @@ public sealed class FFmpegAudiobookSegments(ILogger<FFmpegAudiobookSegments> log
     private static string Fingerprint(Guid bookId, IReadOnlyList<BookFile> files, AudiobookOutput output)
     {
         var seed = string.Join('\n', files.Select(f => $"{f.Path}|{LinkedFiles.SizeOnDisk(f.Path)}|{f.DurationSeconds.ToString(CultureInfo.InvariantCulture)}"));
-        return $"{bookId:N}_{output.Kbps}_{(int)Math.Round(output.Speed * 100)}_{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(seed)))[..16].ToLowerInvariant()}";
+        return $"{bookId:N}_{output.Kbps}_{(int)Math.Round(output.Speed * 100)}_{(int)Math.Round(AudiobookStreaming.SegmentSeconds * 1000)}_{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(seed)))[..16].ToLowerInvariant()}";
     }
 
     private static string Seconds(double seconds) => seconds.ToString("0.######", CultureInfo.InvariantCulture);
