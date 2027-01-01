@@ -27,6 +27,7 @@ export interface BookListItem {
     positionSeconds: number;
     progress: number;
     isFinished: boolean;
+    isProtected?: boolean;
     addedAt: string;
     hidesSpoilers?: boolean;
 }
@@ -99,7 +100,6 @@ export interface BookDetails extends BookListItem {
     myRating?: number | null;
     serverAdminRating?: number | null;
     isAbridged: boolean;
-    isProtected?: boolean;
     fileFormats?: string[];
     people: BookPerson[];
     chapters: BookChapter[];
