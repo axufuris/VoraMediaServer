@@ -18,7 +18,9 @@ import { addressesAround, buildSpreads, sizeOf, spreadHolding, type ComicReaderP
 import { useComicReaderSettings } from './comicReaderSettings';
 import { guidedSteps, stepAt, type ComicPanel, type GuidedStep } from './guidedView';
 import { steppedZoom } from './pageFit';
-import { hasDeviceVoice } from './deviceVoice';
+import { hasDeviceVoice } from '../Voices/deviceVoice';
+import { useSpeaker } from '../Voices/useSpeaker';
+import type { VoraVoices } from '../Voices/useVoraVoices';
 import { languageOf, type ComicTextRegion } from './spokenText';
 import { usePageFinds, type FindOnPage } from './usePageFinds';
 import { useReadAloud, type PlacedText } from './useReadAloud';
@@ -38,6 +40,7 @@ interface ComicReaderProps {
     next?: NextComic;
     findPanels?: FindOnPage<ComicPanel>;
     findText?: FindOnPage<ComicTextRegion>;
+    voraVoices?: VoraVoices;
     startsGuided?: boolean;
     onGuidedChange?: (guided: boolean) => void;
 }
@@ -48,7 +51,7 @@ const QUIET_PAGE_MS = 2500;
 const QUIET_PANEL_MS = 1200;
 const NO_PAGES: string[] = [];
 
-export default function ComicReader({ title, pages, startPage = 0, rightToLeft: startsRightToLeft = false, onProgress, onClose, onPageFailed, next, findPanels, findText, startsGuided = false, onGuidedChange }: ComicReaderProps) {
+export default function ComicReader({ title, pages, startPage = 0, rightToLeft: startsRightToLeft = false, onProgress, onClose, onPageFailed, next, findPanels, findText, voraVoices, startsGuided = false, onGuidedChange }: ComicReaderProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<HTMLDivElement>(null);
     const view = useViewSize(viewRef);
@@ -91,7 +94,7 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
     const stepNow = stepAt(step, steps.length);
     const panel = steps[stepNow] ?? null;
 
-    const canReadAloud = findText !== undefined && hasDeviceVoice() && pages.some(each => each.textAddress);
+    const canReadAloud = findText !== undefined && (hasDeviceVoice() || voraVoices !== undefined) && pages.some(each => each.textAddress);
     const aloud = aloudOn && canReadAloud && !ended && !panelOpen && !tipsOpen;
     const textOn = usePageFinds({
         what: 'text', pages, addressOf: textOf, rightToLeft, find: aloud ? findText : undefined, isEmptyWhenFailed: false, onFailed: onPageFailed,
@@ -100,14 +103,23 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
     const isWholeFirst = guided && panel === null && steps.length > 1;
     const waitsForPanels = guided && panelsOn(page) === undefined;
     const panelRead = guided && panel ? stepNow - (settings.wholePageFirst ? 1 : 0) : null;
+    const speaker = useSpeaker(voraVoices);
+    const isRead = (text: ComicTextRegion) => settings.readSounds || text.kind !== 'Sound';
+    const pageAfter = spread[spread.length - 1] + 1;
     const textsShown = (): PlacedText[] | undefined => {
         if (isWholeFirst) return [];
         const byPage = spread.map(at => textOn(at)?.map(text => ({ ...text, page: at })));
         if (waitsForPanels || byPage.some(texts => texts === undefined)) return undefined;
-        return byPage.flatMap(texts => texts ?? []).filter(text => (settings.readSounds || text.kind !== 'Sound') && (panelRead === null || (text.panel ?? 0) === panelRead));
+        return byPage.flatMap(texts => texts ?? []).filter(text => isRead(text) && (panelRead === null || (text.panel ?? 0) === panelRead));
+    };
+    const textsAfter = (): PlacedText[] => {
+        const inLaterPanels = panelRead === null ? [] : textOn(page)?.filter(text => (text.panel ?? 0) > panelRead).map(text => ({ ...text, page })) ?? [];
+        return [...inLaterPanels, ...textOn(pageAfter)?.map(text => ({ ...text, page: pageAfter })) ?? []].filter(isRead);
     };
     const spoken = useReadAloud({
         on: aloud,
+        speaker,
+        upcoming: aloud ? textsAfter() : undefined,
         scene: { key: `${spread.join('-')}|${guided ? stepNow : ''}|${rightToLeft}`, texts: aloud ? textsShown() : undefined, quietMs: guided && steps.length > 1 ? QUIET_PANEL_MS : QUIET_PAGE_MS },
         voiceFor: text => ({
             voice: text.kind === 'Caption' ? settings.narratorVoice : settings.dialogueVoice,
@@ -310,7 +322,7 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
                 <ComicReaderPanel
                     settings={settings} onChange={changeView} rightToLeft={rightToLeft} onRightToLeft={setRightToLeft}
                     guided={findPanels && guidedOn} onGuided={changeGuided}
-                    canReadAloud={canReadAloud}
+                    canReadAloud={canReadAloud} voraVoices={voraVoices}
                     zoom={zoom} onZoomStep={zoomStep} onZoomReset={() => setZoom(1)} onClose={() => setPanelOpen(false)}
                 />
             )}

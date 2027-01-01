@@ -7,6 +7,7 @@ import ComicReader from '../../../components/ComicReader/ComicReader';
 import { isGuided, rememberGuided } from '../../../components/Comics/guidedSeries';
 import { toReaderPages } from '../../../components/Comics/readerPages';
 import { useComicPlace } from '../../../components/Comics/useComicPlace';
+import { useVoraVoices } from '../../../components/Voices/useVoraVoices';
 import { useDialog } from '../../../dialogs';
 import { errorDetail } from '../../../utils/apiError';
 import { issueStarted } from '../../../utils/comicLabels';
@@ -126,6 +127,7 @@ function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenRea
             .finally(() => { last.busy = false; });
     };
 
+    const voraVoices = useVoraVoices(serverId);
     const findPanels = useCallback((address: string, rightToLeft: boolean) => comicService.getPanels(address, rightToLeft, serverId), [serverId]);
     const findText = useCallback((address: string, rightToLeft: boolean) => comicService.getText(address, rightToLeft, serverId), [serverId]);
 
@@ -142,6 +144,7 @@ function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenRea
             onPageFailed={renewAddresses}
             findPanels={findPanels}
             findText={findText}
+            voraVoices={voraVoices}
             startsGuided={isGuided(issue.seriesId)}
             onGuidedChange={guided => rememberGuided(issue.seriesId, guided)}
             next={next ? { title: next.title, detail: next.storyTitle, coverUrl: next.coverUrl, onRead: () => onNext(next.id) } : undefined}

@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../../api/Comics/comicService', () => ({ comicService: mocks }));
+vi.mock('../../../components/Voices/useVoraVoices', () => ({ useVoraVoices: () => undefined }));
 vi.mock('../../../dialogs', () => ({ useDialog: () => mocks.dialog }));
 vi.mock('../../../components/ComicReader/ComicReader', () => ({
     default: (props: ReaderProps) => {
