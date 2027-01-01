@@ -99,9 +99,11 @@ public class ComicScanRepository(VoraDbContext context, IMediaRepository media, 
         issue.ComicRunId = run.Id;
         issue.IssueKey = key;
         issue.MissingSince = null;
-        if (issue.MediaParts.All(p => p == part || p.PartNumber >= part.PartNumber || !File.Exists(p.FilePath)))
+        var isPreferred = issue.MediaParts.All(p => p == part || p.PartNumber >= part.PartNumber || !File.Exists(p.FilePath));
+        if (isPreferred) ApplyFile(issue, record);
+        if (isPreferred || (record.Info != null && !HasDetails(issue)))
         {
-            Apply(issue, record);
+            ApplyDetails(issue, record);
             await ApplyPeopleAsync(issue, record.Info, cancellationToken);
             await ApplyTopicsAsync(issue, record.Info, cancellationToken);
         }
@@ -147,7 +149,18 @@ public class ComicScanRepository(VoraDbContext context, IMediaRepository media, 
 
     private static int NextPartNumber(ComicIssue issue) => issue.MediaParts.Select(p => p.PartNumber).DefaultIfEmpty(0).Max() + 1;
 
-    private static void Apply(ComicIssue issue, ComicScanRecord record)
+    private static bool HasDetails(ComicIssue issue) =>
+        issue.Overview != null || issue.Publisher != null || issue.ContentRating != null || issue.Direction != null || issue.Cast.Count > 0 || issue.Topics.Count > 0;
+
+    private static void ApplyFile(ComicIssue issue, ComicScanRecord record)
+    {
+        issue.PageCount = record.PageCount;
+        if (issue.IsLocked(nameof(ComicIssue.PosterUrl)) || record.CoverUrl == null) return;
+        issue.PosterUrl = record.CoverUrl;
+        issue.OriginalPosterUrl = record.CoverUrl;
+    }
+
+    private static void ApplyDetails(ComicIssue issue, ComicScanRecord record)
     {
         var identity = record.Identity;
         var info = record.Info;
@@ -162,7 +175,6 @@ public class ComicScanRepository(VoraDbContext context, IMediaRepository media, 
         issue.VolumeNumber = identity.VolumeNumber;
         issue.VolumeNumberEnd = identity.VolumeNumberEnd;
         issue.SortNumber = Math.Round(identity.SortNumber, 3);
-        issue.PageCount = record.PageCount;
         if (!issue.IsLocked(nameof(ComicIssue.StoryTitle))) issue.StoryTitle = Limited(identity.StoryTitle, LongestTitle) ?? issue.StoryTitle;
         if (!issue.IsLocked(nameof(ComicIssue.Overview))) issue.Overview = BookText.Plain(info?.Summary) ?? issue.Overview;
         if (!issue.IsLocked(nameof(ComicIssue.Publisher))) issue.Publisher = Limited(info?.Publisher, 256) ?? issue.Publisher;
@@ -177,11 +189,6 @@ public class ComicScanRepository(VoraDbContext context, IMediaRepository media, 
         {
             if (info?.Date is { } date) issue.ReleaseDate = date;
             else if (identity.Year is > 0 and < 10000 and { } year && issue.ReleaseDate?.Year != year) issue.ReleaseDate = new DateOnly(year, 1, 1);
-        }
-        if (!issue.IsLocked(nameof(ComicIssue.PosterUrl)) && record.CoverUrl != null)
-        {
-            issue.PosterUrl = record.CoverUrl;
-            issue.OriginalPosterUrl = record.CoverUrl;
         }
     }
 

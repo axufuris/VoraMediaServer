@@ -20,7 +20,7 @@ Series and issues are `MediaItem`s, so locks, artwork and the trash work as they
 - A range in a name ("Issue 012 - 014") counts only when one file could hold it: a whole number at most 100 further on. Some downloaders write the series' last number there.
 - A name ending in " (1)" is a copy of the same issue.
 - **The run** is found by year, then by number, then a run that has neither. A file that names no run joins the series' only run.
-- Details come from the first version. A moved file keeps its issue.
+- Details come from the first version, and from another one when the first has no `ComicInfo.xml`. A moved file keeps its issue.
 - **Order** (`ComicOrder`): collected editions last, then by run, kind and number. It runs over the whole series after each scan and sets `ReadingOrder` and `IsCollected`. Manga volumes are the series itself, unless the series also has single issues.
 - An unreadable file is listed for the admin, as for ebooks.
 

@@ -172,6 +172,22 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Details_come_from_the_copy_that_has_them()
+    {
+        await SeedAsync();
+        AddIssue(1, copy: " (1)");
+        await ScanAsync();
+        AddIssue(1, info: $"<Series>Harbor Watch</Series><Number>1</Number><Title>Low Tide</Title><Writer>Ada {_tag}</Writer><Year>2016</Year><Month>4</Month>");
+        await ScanAsync();
+
+        var id = (await IssuesAsync()).Single().Id;
+        var issue = await UseAsync((comics, _) => comics.GetIssueAsync(id, _profileId, _everything, Token));
+        issue?.Versions.Should().HaveCount(2);
+        issue?.StoryTitle.Should().Be("Low Tide");
+        issue?.People.Should().ContainSingle();
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task A_moved_file_keeps_its_issue_and_a_deleted_one_goes_to_the_trash()
     {
         await SeedAsync();
