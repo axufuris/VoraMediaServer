@@ -14,6 +14,7 @@ import {
     type SmartPlaylistSummaryVM,
     type PlaylistMediaType
 } from '../../../api/Music/smartPlaylistService';
+import { isReadingPlaylist, readingCount } from '../../../utils/playlistTypes';
 import Button from '../../../components/Client/Primitives/Button';
 import CloseButton from '../../../components/Client/Primitives/CloseButton';
 import IconButton from '../../../components/Client/Primitives/IconButton';
@@ -35,6 +36,29 @@ interface FieldDef {
     label: string;
     kind: FieldKind;
 }
+
+const READING_FIELDS: FieldDef[] = [
+    { value: 'Title', label: 'Title', kind: 'string' },
+    { value: 'Author', label: 'Author', kind: 'string' },
+    { value: 'Series', label: 'Series', kind: 'string' },
+    { value: 'SeriesNumber', label: 'Number in Series', kind: 'int' },
+    { value: 'Publisher', label: 'Publisher', kind: 'string' },
+    { value: 'ContentRating', label: 'Content Rating', kind: 'string' },
+    { value: 'Year', label: 'Year', kind: 'int' },
+    { value: 'IsFinished', label: 'Is Finished', kind: 'bool' },
+    { value: 'InProgress', label: 'In Progress', kind: 'bool' },
+    { value: 'IsFavorite', label: 'Is a Favorite', kind: 'bool' },
+    { value: 'MyRating', label: 'My Rating', kind: 'int' },
+    { value: 'AudienceRating', label: 'Audience Rating', kind: 'int' },
+    { value: 'PlayCount', label: 'Times Finished', kind: 'int' },
+    { value: 'LastPlayedAt', label: 'Last Opened', kind: 'date' },
+    { value: 'DateAdded', label: 'Date Added', kind: 'date' }
+];
+
+const BOOK_FIELDS: FieldDef[] = [
+    { value: 'Genre', label: 'Genre', kind: 'string' },
+    { value: 'Language', label: 'Language', kind: 'string' }
+];
 
 const FIELDS_BY_TYPE: Record<PlaylistMediaType, FieldDef[]> = {
     Music: [
@@ -84,8 +108,28 @@ const FIELDS_BY_TYPE: Record<PlaylistMediaType, FieldDef[]> = {
         { value: 'LastPlayedAt', label: 'Last Played', kind: 'date' },
         { value: 'DateAdded', label: 'Date Added', kind: 'date' }
     ],
+    Books: [...READING_FIELDS, ...BOOK_FIELDS, { value: 'PageCount', label: 'Pages', kind: 'int' }],
+    Audiobooks: [...READING_FIELDS, ...BOOK_FIELDS, { value: 'Narrator', label: 'Narrator', kind: 'string' }, { value: 'DurationSeconds', label: 'Length (seconds)', kind: 'int' }],
+    Comics: [
+        ...READING_FIELDS,
+        { value: 'StoryArc', label: 'Story Arc', kind: 'string' },
+        { value: 'Character', label: 'Character', kind: 'string' },
+        { value: 'PageCount', label: 'Pages', kind: 'int' }
+    ],
     Mixed: []
 };
+
+const readingSorts = (length: string): { value: SmartPlaylistSortBy; label: string }[] => [
+    { value: 'Random', label: 'Random' },
+    { value: 'Title', label: 'Title' },
+    { value: 'Author', label: 'Author' },
+    { value: 'Series', label: 'Series' },
+    { value: 'Year', label: 'Year' },
+    { value: 'DateAdded', label: 'Date Added' },
+    { value: 'LastPlayedAt', label: 'Last Opened' },
+    { value: 'PlayCount', label: 'Times Finished' },
+    { value: 'DurationSeconds', label: length }
+];
 
 const SORT_OPTIONS_BY_TYPE: Record<PlaylistMediaType, { value: SmartPlaylistSortBy; label: string }[]> = {
     Music: [
@@ -114,7 +158,20 @@ const SORT_OPTIONS_BY_TYPE: Record<PlaylistMediaType, { value: SmartPlaylistSort
         { value: 'DateAdded', label: 'Date Added' },
         { value: 'LastPlayedAt', label: 'Last Played' }
     ],
+    Books: readingSorts('Pages'),
+    Audiobooks: readingSorts('Length'),
+    Comics: readingSorts('Pages'),
     Mixed: [{ value: 'Random', label: 'Random' }]
+};
+
+const NAME_EXAMPLES: Record<PlaylistMediaType, string> = {
+    Music: 'e.g. Heavy rotation rock',
+    Movies: 'e.g. Unwatched sci-fi',
+    Shows: 'e.g. Unwatched comedy episodes',
+    Books: 'e.g. Unread fantasy',
+    Audiobooks: 'e.g. Short listens',
+    Comics: 'e.g. Unread this year',
+    Mixed: 'e.g. My picks'
 };
 
 const STRING_OPS: { value: SmartPlaylistOperator; label: string }[] = [
@@ -278,7 +335,7 @@ export default function SmartPlaylistEditorModal({ serverId, initialId, initialM
                                         value={name}
                                         onChange={e => setName(e.target.value)}
                                         className="w-full"
-                                        placeholder={mediaType === 'Music' ? 'e.g. Heavy rotation rock' : mediaType === 'Movies' ? 'e.g. Unwatched sci-fi' : 'e.g. Unwatched comedy episodes'}
+                                        placeholder={NAME_EXAMPLES[mediaType]}
                                     />
                                 </div>
                                 <div>
@@ -344,7 +401,7 @@ export default function SmartPlaylistEditorModal({ serverId, initialId, initialM
                             <div className="flex items-center gap-3 text-sm text-[var(--vora-text-muted)] pt-2 border-t border-[var(--vora-border-subtle)]">
                                 <span>Preview:</span>
                                 <span className="font-bold text-[var(--vora-text-primary)]">
-                                    {previewing ? '...' : previewCount === null ? '—' : `${previewCount.toLocaleString()} ${mediaType === 'Shows' ? 'episodes' : mediaType === 'Movies' ? 'movies' : 'tracks'}`}
+                                    {previewing ? '...' : previewCount === null ? '—' : isReadingPlaylist(mediaType) ? readingCount(mediaType, previewCount) : `${previewCount.toLocaleString()} ${mediaType === 'Shows' ? 'episodes' : mediaType === 'Movies' ? 'movies' : 'tracks'}`}
                                 </span>
                             </div>
 
@@ -444,7 +501,7 @@ function RuleRow({ rule, fields, onChange, onRemove }: RuleRowProps) {
                 onChange={e => {
                     const newField = e.target.value as SmartPlaylistField;
                     const newOps = getOpsForField(newField, fields);
-                    onChange(r => ({ ...r, field: newField, operator: newOps[0].value, value: '', secondValue: undefined }));
+                    onChange(r => ({ ...r, field: newField, operator: newOps[0].value, value: getFieldKind(newField, fields) === 'bool' ? 'true' : '', secondValue: undefined }));
                 }}
             >
                 {fields.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}

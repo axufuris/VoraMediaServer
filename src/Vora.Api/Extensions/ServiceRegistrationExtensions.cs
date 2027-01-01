@@ -772,6 +772,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IMetadataManager, MetadataManager>();
         services.AddScoped<IMediaMatchManager, MediaMatchManager>();
         services.AddScoped<IPlaylistManager, PlaylistManager>();
+        services.AddScoped<IReadingTitles, ReadingTitles>();
         services.AddSingleton<IPlaylistImageStore, PlaylistImageStore>();
         services.AddScoped<ISmartPlaylistManager, SmartPlaylistManager>();
         services.AddScoped<IPodcastManager, PodcastManager>();
@@ -835,6 +836,7 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<StreamFactsCache>();
         services.AddScoped<IPlaybackChoiceManager, PlaybackChoiceManager>();
         services.AddScoped<ITrackPreferenceManager, TrackPreferenceManager>();
+        services.AddScoped<Vora.Application.Voices.IVoiceChoiceManager, Vora.Application.Voices.VoiceChoiceManager>();
         services.AddScoped<ISyncAndStateManager, SyncAndStateManager>();
         services.AddScoped<ISystemSettingsManager, SystemSettingsManager>();
         services.AddScoped<IClientDefaultsManager, ClientDefaultsManager>();

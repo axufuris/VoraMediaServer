@@ -7,10 +7,23 @@ export const SEARCH_ON_ADD_HINT = (name: string) =>
 export const RELEASE_CALENDAR_HINT = (name: string, what: string) =>
     `Shows the ${what} ${name} is tracking on the Release Calendar, with their upcoming release dates.`;
 
+const MYLAR = 'mylar_requester';
+const LAZY_LIBRARIAN = 'lazylibrarian_requester';
+
+export const offersSearchOnAdd = (providerId: string) => providerId !== MYLAR;
+
+export const keepsOwnFolders = (providerId: string) => providerId === MYLAR || providerId === LAZY_LIBRARIAN;
+
+const LATER_SEARCH_HINT = 'On: LazyLibrarian starts looking for it straight away. Off: LazyLibrarian looks for it at its next scheduled search.';
+
+export const searchHintFor = (providerId: string, name: string) => (providerId === LAZY_LIBRARIAN ? LATER_SEARCH_HINT : SEARCH_ON_ADD_HINT(name));
+
 export const READING_SERVER_TEXT = {
     serversChoice: 'The server’s own default',
     rootFolder: 'Where the files go once they are downloaded. Pick a folder one of your Vora libraries also covers, so the title shows up and its request is marked as done.',
     qualityProfile: 'Which kinds of file to look for. These are the profiles set up on that server for this format.',
+    ownFolders: 'LazyLibrarian decides where files go and which kinds to look for. Make sure one of your Vora libraries covers its folder, so a book shows up and its request is marked as done.',
+    ownSearch: 'Mylar3 decides where files go and when to look for them. A single issue is looked for straight away, a whole series at its next scheduled search. Make sure one of your Vora libraries covers its folder, so the request is marked as done.',
     addsOther: 'Saves asking twice when you usually want both.',
     letPersonChoose: 'Anyone asking for a book can pick just this format or both, and only what they pick is asked for. Off: the choices above decide.',
     monitorNewBooks: 'Off: only the requested book is downloaded. On: every later book by that author is downloaded too.',

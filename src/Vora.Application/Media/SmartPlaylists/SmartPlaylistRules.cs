@@ -30,7 +30,19 @@ public enum SmartPlaylistField
     ServerAdminRating,
     MyRating,
     AudienceRating,
-    Network
+    Network,
+    Author,
+    Narrator,
+    Series,
+    SeriesNumber,
+    Publisher,
+    Language,
+    PageCount,
+    IsFinished,
+    InProgress,
+    IsFavorite,
+    StoryArc,
+    Character
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
@@ -62,7 +74,9 @@ public enum SmartPlaylistSortBy
     DateAdded,
     LastPlayedAt,
     PlayCount,
-    DurationSeconds
+    DurationSeconds,
+    Author,
+    Series
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]

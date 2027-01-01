@@ -66,6 +66,17 @@ describe('BookReader', () => {
         expect(screen.queryByRole('dialog')).toBeNull();
     });
 
+    it('offers what comes next in a playlist on the last page only', async () => {
+        const onRead = vi.fn();
+        await openBook({ next: { title: 'Kim', onRead } });
+        expect(screen.queryByRole('button', { name: /Next: Kim/ })).toBeNull();
+
+        act(() => state.events!.moved(at(2), true));
+        fireEvent.click(screen.getByRole('button', { name: /Next: Kim/ }));
+
+        expect(onRead).toHaveBeenCalled();
+    });
+
     it('turns pages with the keys, but not while a panel is open', async () => {
         await openBook();
         fireEvent.keyDown(window, { key: 'ArrowRight' });

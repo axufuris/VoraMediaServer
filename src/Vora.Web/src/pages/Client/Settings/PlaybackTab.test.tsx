@@ -17,6 +17,8 @@ vi.mock('../../../api/Users/profileService', () => ({
     },
 }));
 
+vi.mock('../../../api/Voices/voiceService', () => ({ voiceService: { list: vi.fn().mockResolvedValue({ areReady: false, defaultVoice: 'heart', voices: [] }) } }));
+
 const renderTab = (tab: ReactElement) => render(<DialogProvider>{tab}</DialogProvider>);
 
 let outputChannels = 6;

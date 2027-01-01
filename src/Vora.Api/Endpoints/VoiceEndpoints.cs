@@ -12,7 +12,19 @@ public static class VoiceEndpoints
     public static IEndpointRouteBuilder MapVoiceEndpoints(this IEndpointRouteBuilder routes)
     {
         var group = routes.MapGroup("/api/voices").WithTags("Voices").RequireAuthorization();
-        group.MapGet("/", (ClaimsPrincipal user, IVoiceManager voices) => Results.Ok(voices.List(user.CanUseReadAlong()))).WithName("ListVoices").Produces<VoicesVM>(StatusCodes.Status200OK);
+        group.MapGet("/", async (ClaimsPrincipal user, IVoiceManager voices, IVoiceChoiceManager choices) => Results.Ok(voices.List(user.CanUseReadAlong(), await choices.InUseAsync(user.GetProfileId())))).WithName("ListVoices").Produces<VoicesVM>(StatusCodes.Status200OK);
+        group.MapGet("/mine", async (ClaimsPrincipal user, IVoiceChoiceManager choices) => user.GetProfileId() is { } id ? Results.Ok(await choices.GetForProfileAsync(id)) : Results.Forbid())
+            .WithName("GetMyVoices").Produces<VoiceChoicesVM>(StatusCodes.Status200OK);
+        group.MapPut("/mine", async ([FromBody] VoiceChoices body, ClaimsPrincipal user, IVoiceChoiceManager choices) => user.GetProfileId() is { } id ? Results.Ok(await choices.SaveForProfileAsync(id, body)) : Results.Forbid())
+            .WithName("SaveMyVoices").Produces<VoiceChoicesVM>(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status400BadRequest);
+        group.MapGet("/defaults", async (IVoiceChoiceManager choices) => Results.Ok(await choices.GetDefaultsAsync()))
+            .RequireAuthorization("AdminOnly").WithName("GetDefaultVoices").Produces<VoiceChoicesVM>(StatusCodes.Status200OK);
+        group.MapPut("/defaults", async ([FromBody] VoiceChoices body, IVoiceChoiceManager choices) => Results.Ok(await choices.SaveDefaultsAsync(body)))
+            .RequireAuthorization("AdminOnly").WithName("SaveDefaultVoices").Produces<VoiceChoicesVM>(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status400BadRequest);
+        group.MapGet("/profiles/{profileId:guid}", async (Guid profileId, IVoiceChoiceManager choices) => Results.Ok(await choices.GetForProfileAsync(profileId)))
+            .RequireAuthorization("AdminOnly").WithName("GetProfileVoices").Produces<VoiceChoicesVM>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
+        group.MapPut("/profiles/{profileId:guid}", async (Guid profileId, [FromBody] VoiceChoices body, IVoiceChoiceManager choices) => Results.Ok(await choices.SaveForProfileAsync(profileId, body)))
+            .RequireAuthorization("AdminOnly").WithName("SaveProfileVoices").Produces<VoiceChoicesVM>(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status400BadRequest).Produces(StatusCodes.Status404NotFound);
         group.MapPost("/speech", SpeakAsync)
             .WithName("SpeakText")
             .Produces<SpokenTextVM>(StatusCodes.Status200OK)

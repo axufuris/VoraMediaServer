@@ -240,6 +240,42 @@ describe('where the reader is', () => {
         expect([engine.next, engine.previous, menuTapped].map(call => call.mock.calls.length)).toEqual([1, 1, 1]);
     });
 
+    it('tells when a tap, a swipe or a button has no page to go to', async () => {
+        const bookEnd = vi.fn();
+        const { core, engine, tell } = setUp({ bookEnd });
+        await core.next();
+        expect(bookEnd).not.toHaveBeenCalled();
+        engine.next.mockResolvedValue(false);
+        engine.previous.mockResolvedValue(false);
+        tell().tapped({ x: 0.9, y: 0.5, elementIds: [] });
+        tell().swiped('left');
+        await core.next();
+        await vi.waitFor(() => expect(bookEnd.mock.calls.flat()).toEqual(['end', 'start', 'end']));
+    });
+
+    it('finishes a book that opened on its last page when it is turned past, once', async () => {
+        const savePlace = vi.fn();
+        const { core, engine, tell } = setUp({ savePlace });
+        const last = at('two', 0.5, 0.75, 5);
+        tell().moved(last, true);
+        engine.next.mockResolvedValue(false);
+        expect(savePlace).not.toHaveBeenCalled();
+        await core.next();
+        tell().moved(last, true);
+        await core.next();
+        expect(savePlace.mock.calls).toEqual([[last, 1]]);
+    });
+
+    it('saves the page gone back to from the end', async () => {
+        const savePlace = vi.fn();
+        const { core, tell } = setUp({ savePlace });
+        tell().moved(at('one', 0, 0.1, 2), false);
+        tell().moved(at('two', 0.5, 0.75, 5), true);
+        tell().moved(at('two', 0, 0.5, 4), false);
+        core.savePlaceNow();
+        expect(savePlace.mock.calls.map(call => call[1])).toEqual([1, 0.5]);
+    });
+
     it('finds words in every chapter with a locator that leads there', async () => {
         const { core } = setUp();
         const found = [];

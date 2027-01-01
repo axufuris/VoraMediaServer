@@ -275,8 +275,9 @@ public class RestrictedMusicTests
         var access = new PlaylistAccessFilter { AllowedMusicRatings = new List<string> { "Clean" } };
         repository.IsVisibleAsync(hidden, access).Returns(false);
         repository.IsVisibleAsync(shown, access).Returns(true);
-        repository.IsPlaylistOwnerAsync(playlistId, _profileId).Returns(true);
-        var manager = new PlaylistManager(repository, Substitute.For<IPlaylistImageStore>());
+        repository.GetOwnedTypeAsync(playlistId, _profileId).Returns(PlaylistMediaType.Music);
+        repository.GetReadingTypesAsync(Arg.Any<IReadOnlyCollection<Guid>>()).Returns(new Dictionary<Guid, PlaylistMediaType?> { [shown] = null });
+        var manager = new PlaylistManager(repository, Substitute.For<IPlaylistImageStore>(), Substitute.For<IReadingTitles>());
 
         (await manager.AddToPlaylistAsync(playlistId, _profileId, hidden, access)).Should().BeFalse();
         (await manager.AddToPlaylistAsync(playlistId, _profileId, shown, access)).Should().BeTrue();

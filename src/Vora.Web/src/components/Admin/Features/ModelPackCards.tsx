@@ -20,7 +20,12 @@ const PACK_TEXT: Record<string, { title: string; detail: string }> = {
     },
 };
 
-export default function ModelPackCards({ serverId }: { serverId?: string }) {
+interface ModelPackCardsProps {
+    serverId?: string;
+    onReady?: (packIds: string) => void;
+}
+
+export default function ModelPackCards({ serverId, onReady }: ModelPackCardsProps) {
     const dialog = useDialog();
     const [packs, setPacks] = useState<ModelPack[]>([]);
     const [failure, setFailure] = useState<string | null>(null);
@@ -29,12 +34,14 @@ export default function ModelPackCards({ serverId }: { serverId?: string }) {
 
     const load = useCallback(async () => {
         try {
-            setPacks(await modelPackService.list(serverId));
+            const found = await modelPackService.list(serverId);
+            setPacks(found);
+            onReady?.(found.filter(pack => pack.isReady).map(pack => pack.id).join());
             setFailure(null);
         } catch (error) {
             setFailure(errorDetail(error, "Couldn't load the files for reading aloud"));
         }
-    }, [serverId]);
+    }, [serverId, onReady]);
 
     useEffect(() => {
         const first = setTimeout(() => { void load(); });

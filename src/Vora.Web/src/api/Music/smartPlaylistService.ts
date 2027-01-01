@@ -1,14 +1,18 @@
 import { apiClient, getResponseStatus } from '../client';
+import type { BookListItem } from '../Books/bookService';
+import type { ComicIssueItem } from '../Comics/comicService';
 import type { ArtistTrackVM } from './musicService';
 
-export type PlaylistMediaType = 'Mixed' | 'Music' | 'Movies' | 'Shows';
+export type PlaylistMediaType = 'Mixed' | 'Music' | 'Movies' | 'Shows' | 'Books' | 'Audiobooks' | 'Comics';
 
 export type SmartPlaylistField =
     | 'Title' | 'Artist' | 'AlbumTitle' | 'AlbumArtist' | 'Genre' | 'Year'
     | 'DurationSeconds' | 'ContentRating' | 'PlayCount' | 'LastPlayedAt'
     | 'DateAdded' | 'Liked' | 'TrackNumber' | 'DiscNumber' | 'LibraryId' | 'IsCompilation'
     | 'ReleaseYear' | 'ShowTitle' | 'SeasonNumber' | 'EpisodeNumber' | 'IsWatched' | 'Rating'
-    | 'ServerAdminRating' | 'MyRating' | 'AudienceRating' | 'Network';
+    | 'ServerAdminRating' | 'MyRating' | 'AudienceRating' | 'Network'
+    | 'Author' | 'Narrator' | 'Series' | 'SeriesNumber' | 'Publisher' | 'Language' | 'PageCount'
+    | 'IsFinished' | 'InProgress' | 'IsFavorite' | 'StoryArc' | 'Character';
 
 export type SmartPlaylistOperator =
     | 'Equals' | 'NotEquals' | 'Contains' | 'NotContains' | 'StartsWith' | 'EndsWith'
@@ -18,7 +22,7 @@ export type SmartPlaylistOperator =
 
 export type SmartPlaylistSortBy =
     | 'Random' | 'Title' | 'ArtistName' | 'AlbumTitle' | 'Year'
-    | 'DateAdded' | 'LastPlayedAt' | 'PlayCount' | 'DurationSeconds';
+    | 'DateAdded' | 'LastPlayedAt' | 'PlayCount' | 'DurationSeconds' | 'Author' | 'Series';
 
 export type SmartPlaylistSortDirection = 'Asc' | 'Desc';
 
@@ -117,6 +121,8 @@ export interface SmartPlaylistItemsVM {
     tracks?: ArtistTrackVM[];
     movies?: SmartPlaylistMovieVM[];
     episodes?: SmartPlaylistEpisodeVM[];
+    books?: BookListItem[];
+    comicIssues?: ComicIssueItem[];
 }
 
 export const emptyRuleGroup = (): SmartPlaylistRuleGroup => ({
@@ -136,7 +142,10 @@ export const PLAYLIST_MEDIA_TYPES: { value: PlaylistMediaType; label: string }[]
     { value: 'Music', label: 'Music' },
     { value: 'Movies', label: 'Movies' },
     { value: 'Shows', label: 'Shows' },
-    { value: 'Mixed', label: 'Mixed' }
+    { value: 'Mixed', label: 'Mixed' },
+    { value: 'Books', label: 'Books' },
+    { value: 'Audiobooks', label: 'Audiobooks' },
+    { value: 'Comics', label: 'Comics' }
 ];
 
 export const smartPlaylistService = {

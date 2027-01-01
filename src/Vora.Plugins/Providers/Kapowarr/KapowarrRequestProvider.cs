@@ -81,7 +81,7 @@ public sealed class KapowarrRequestProvider : ReadingRequestProviderBase
 
     public override async Task<RequestAnswer<IReadOnlyList<RequestIssue>>> GetIssuesAsync(RequestServerConnection server, string id, CancellationToken cancellationToken = default)
     {
-        if (ComicVineId(id) is not { } volumeId) return RequestAnswer<IReadOnlyList<RequestIssue>>.Failed(RequestProblem.NotFound, $"{ServerName} finds comics by their Comic Vine id, and this one has none.");
+        if (ComicVineIds.Clean(id) is not { } volumeId) return RequestAnswer<IReadOnlyList<RequestIssue>>.Failed(RequestProblem.NotFound, $"{ServerName} finds comics by their Comic Vine id, and this one has none.");
         var found = await FindVolumeAsync(server, volumeId, cancellationToken);
         if (found.Value == null) return found.Without<IReadOnlyList<RequestIssue>>();
         var isMonitored = found.Value.Body.Flag("monitored") == true;
@@ -104,7 +104,7 @@ public sealed class KapowarrRequestProvider : ReadingRequestProviderBase
         var searches = settings.Flag("searchOnAdd") ?? true;
         var keepsUp = !request.IsCollectedEdition && (settings.Flag("monitorNewIssues") ?? true);
         var issues = request.IssueNumbers.Distinct().ToList();
-        if (ComicVineId(request.Id) is not { } id) return Parts(issues, RequestProblem.NotFound, $"{ServerName} finds comics by their Comic Vine id, and this one has none.");
+        if (ComicVineIds.Clean(request.Id) is not { } id) return Parts(issues, RequestProblem.NotFound, $"{ServerName} finds comics by their Comic Vine id, and this one has none.");
 
         var found = await FindVolumeAsync(server, id, cancellationToken);
         if (found.Problem is not RequestProblem.None and not RequestProblem.NotFound) return Parts(issues, found.Problem, found.Message);
@@ -148,7 +148,7 @@ public sealed class KapowarrRequestProvider : ReadingRequestProviderBase
     public override async Task<RequestAnswer<IReadOnlyList<RequestPartState>>> GetStateAsync(RequestServerConnection server, ReadingRequest request, CancellationToken cancellationToken = default)
     {
         var wanted = request.IssueNumbers.Distinct().ToList();
-        if (ComicVineId(request.Id) is not { } id) return NotRequested(wanted);
+        if (ComicVineIds.Clean(request.Id) is not { } id) return NotRequested(wanted);
         var found = await FindVolumeAsync(server, id, cancellationToken);
         if (found.Problem == RequestProblem.NotFound) return NotRequested(wanted);
         if (found.Value == null) return found.Without<IReadOnlyList<RequestPartState>>();
@@ -355,10 +355,4 @@ public sealed class KapowarrRequestProvider : ReadingRequestProviderBase
 
     private static bool HasFile(JsonElement issue) => issue.Items("files").Any();
 
-    private static string? ComicVineId(string? id)
-    {
-        var text = id?.Trim();
-        if (text != null && text.StartsWith("cv:", StringComparison.OrdinalIgnoreCase)) text = text[3..];
-        return ComicIds.Clean(text) is { } digits && int.TryParse(digits, out var number) && number > 0 ? number.ToString() : null;
-    }
 }
