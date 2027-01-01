@@ -225,6 +225,7 @@ export interface BookQuery {
     personId?: string;
     search?: string;
     status?: BookStatus;
+    favorite?: boolean;
     sort?: BookSort;
     descending?: boolean;
     skip?: number;
@@ -255,11 +256,11 @@ export const bookService = {
     getBook: async (bookId: string, serverId?: string): Promise<BookDetails> =>
         (await apiClient.get<BookDetails>(`/books/${bookId}`, { serverId })).data,
 
-    getSeries: async (libraryId: string, serverId?: string): Promise<BookSeries[]> =>
-        (await apiClient.get<BookSeries[]>('/books/series', { params: { libraryId }, serverId })).data,
+    getSeries: async (libraryId: string, serverId?: string, favorite?: boolean): Promise<BookSeries[]> =>
+        (await apiClient.get<BookSeries[]>('/books/series', { params: { libraryId, favorite }, serverId })).data,
 
-    getPeople: async (libraryId: string, role: BookRole, serverId?: string): Promise<BookPerson[]> =>
-        (await apiClient.get<BookPerson[]>('/books/people', { params: { libraryId, role }, serverId })).data,
+    getPeople: async (libraryId: string, role: BookRole, serverId?: string, favorite?: boolean): Promise<BookPerson[]> =>
+        (await apiClient.get<BookPerson[]>('/books/people', { params: { libraryId, role, favorite }, serverId })).data,
 
     getPerson: async (personId: string, serverId?: string): Promise<BookPersonDetails> =>
         (await apiClient.get<BookPersonDetails>(`/books/people/${personId}`, { serverId })).data,

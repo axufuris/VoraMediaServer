@@ -98,6 +98,7 @@ public class VoraDbContext : DbContext
     public DbSet<UserMediaState> UserMediaStates { get; set; }
     public DbSet<UserMediaRating> UserMediaRatings { get; set; }
     public DbSet<UserReadingState> UserReadingStates { get; set; }
+    public DbSet<ProfileFavorite> ProfileFavorites { get; set; }
     public DbSet<ReadingHistoryEntry> ReadingHistory { get; set; }
     public DbSet<UserAnnotation> UserAnnotations { get; set; }
     public DbSet<PreservedUserMediaData> PreservedUserMediaData { get; set; }
@@ -1172,6 +1173,20 @@ public class VoraDbContext : DbContext
                   .WithMany()
                   .HasForeignKey(e => e.MediaItemId)
                   .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ProfileFavorite>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.ToTable(t => t.HasCheckConstraint("CK_ProfileFavorites_OneTarget", "num_nonnulls(\"MediaItemId\", \"BookSeriesId\", \"ActorId\") = 1"));
+            entity.HasIndex(e => new { e.ProfileId, e.MediaItemId }).IsUnique();
+            entity.HasIndex(e => new { e.ProfileId, e.BookSeriesId }).IsUnique();
+            entity.HasIndex(e => new { e.ProfileId, e.ActorId }).IsUnique();
+
+            entity.HasOne(e => e.Profile).WithMany().HasForeignKey(e => e.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.MediaItem).WithMany().HasForeignKey(e => e.MediaItemId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.BookSeries).WithMany().HasForeignKey(e => e.BookSeriesId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.Actor).WithMany().HasForeignKey(e => e.ActorId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ReadingHistoryEntry>(entity =>

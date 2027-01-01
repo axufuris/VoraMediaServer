@@ -22,6 +22,7 @@ import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import MediaCard from '../../../components/Client/Primitives/MediaCard';
 import MediaRow, { MediaRowItem } from '../../../components/Client/Primitives/MediaRow';
 import { menuAction, menuSeparator } from '../../../components/Client/Primitives/menuEntries';
+import HeroFavorite from '../../../components/Favorites/HeroFavorite';
 import SectionHeader from '../../../components/Client/Primitives/SectionHeader';
 import { useDialog } from '../../../dialogs';
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
@@ -207,6 +208,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                         <HeroIconButton label={wantedLabel(book.format, isWanted)} active={isWanted} onClick={() => { void toggleWanted(); }}>
                             <BookmarkIcon size={20} filled={isWanted} />
                         </HeroIconButton>
+                        <HeroFavorite kind="titles" id={book.id} serverId={serverId} />
                         <HeroMoreButton title={book.title} entries={menuEntries()} />
                     </>
                 }

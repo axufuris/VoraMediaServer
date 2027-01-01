@@ -6,6 +6,7 @@ using Vora.Application.Comics;
 using Vora.Application.Comics.Panels;
 using Vora.Domain.Entities.Comics;
 using Vora.Application.Comics.Pdf;
+using Vora.Application.Comics.Text;
 using Vora.Application.Comics.ViewModels;
 using Vora.Application.Media;
 using Vora.Application.Streaming;
@@ -21,6 +22,7 @@ public sealed class ComicPageManagerTests : IDisposable
     private readonly Guid _file = Guid.NewGuid();
     private readonly IComicPanelFinder _finder = Substitute.For<IComicPanelFinder>();
     private readonly List<ComicPageEdit> _edits = [];
+    private readonly IComicTexts _texts = Substitute.For<IComicTexts>();
     private readonly ComicPageManager _manager;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -33,7 +35,7 @@ public sealed class ComicPageManagerTests : IDisposable
         _comics.GetFactsAsync(_issue, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(new ComicFacts(_issue, Guid.NewGuid(), 3, ComicDirection.LeftToRight));
         var edits = Substitute.For<IComicPageEditRepository>();
         edits.ListAsync(_issue, Arg.Any<CancellationToken>()).Returns(_edits);
-        _manager = new ComicPageManager(_comics, reader, new ComicPanels(reader, _finder, cache, NullLogger<ComicPanels>.Instance), edits, signer, NullLogger<ComicPageManager>.Instance);
+        _manager = new ComicPageManager(_comics, reader, new ComicPanels(reader, _finder, cache, NullLogger<ComicPanels>.Instance), _texts, edits, signer, NullLogger<ComicPageManager>.Instance);
     }
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
@@ -140,6 +142,35 @@ public sealed class ComicPageManagerTests : IDisposable
         _comics.GetFactsAsync(_issue, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(new ComicFacts(_issue, Guid.NewGuid(), 1, ComicDirection.RightToLeft));
 
         (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).Pages?.Pages[0].PanelsUrl.Should().EndWith("rightToLeft=true");
+    }
+
+    [Fact]
+    public async Task Text_comes_panel_by_panel_in_reading_order()
+    {
+        Keep(("1.png", Png(600, 900)));
+        _finder.Find(Arg.Any<Stream>()).Returns([new ComicPanel(0, 0, 0.5, 1), new ComicPanel(0.5, 0, 0.5, 1)]);
+        _texts.AreOffered.Returns(true);
+        _texts.FindAsync(Arg.Any<string>(), 0, Arg.Any<CancellationToken>()).Returns([
+            new ComicTextRegion(ComicTextKind.Speech, new ComicPanel(0.6, 0.1, 0.2, 0.1), "second", null),
+            new ComicTextRegion(ComicTextKind.Speech, new ComicPanel(0.1, 0.5, 0.2, 0.1), "first", null)]);
+        var parts = ((await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).Pages?.Pages[0].TextUrl ?? "").Split('/');
+
+        var found = (await _manager.GetTextAsync(parts[4], 0, false, Token))?.Regions;
+
+        parts[^1].Should().Be("text?rightToLeft=false");
+        found?.Select(region => (region.Text, region.Panel)).Should().Equal(("first", 0), ("second", 1));
+        (await _manager.GetTextAsync(parts[4], 0, true, Token))?.Regions.Select(region => region.Text).Should().Equal("second", "first");
+    }
+
+    [Fact]
+    public async Task Text_is_not_offered_without_its_models()
+    {
+        Keep(("1.png", Png(600, 900)));
+
+        var page = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).Pages?.Pages[0];
+
+        page?.TextUrl.Should().BeNull();
+        (await _manager.GetTextAsync((page?.LargeUrl ?? "").Split('/')[4], 0, false, Token)).Should().BeNull();
     }
 
     [Fact]

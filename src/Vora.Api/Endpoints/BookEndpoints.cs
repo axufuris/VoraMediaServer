@@ -117,7 +117,7 @@ public static class BookEndpoints
 
     private static async Task<IResult> ListAsync(
         [FromQuery] Guid? libraryId, [FromQuery] BookFormat? format, [FromQuery] Guid? seriesId, [FromQuery] Guid? personId, [FromQuery] string? search,
-        [FromQuery] ReadingStatus? status, [FromQuery] BookSort? sort, [FromQuery] bool? descending, [FromQuery] int? skip, [FromQuery] int? take,
+        [FromQuery] ReadingStatus? status, [FromQuery] bool? favorite, [FromQuery] BookSort? sort, [FromQuery] bool? descending, [FromQuery] int? skip, [FromQuery] int? take,
         ClaimsPrincipal user, IBookRepository books, CancellationToken ct) =>
         Results.Ok(await books.ListAsync(new BookListQuery
         {
@@ -127,17 +127,20 @@ public static class BookEndpoints
             PersonId = personId,
             Search = search,
             Status = status,
+            FavoritesOnly = favorite ?? false,
             Sort = sort ?? BookSort.Title,
             Descending = descending ?? false,
             Skip = skip ?? 0,
             Take = take ?? 100
         }, user.GetProfileId(), user.GetMediaAccessFilter(), ct));
 
-    private static async Task<IResult> ListSeriesAsync([FromQuery] Guid? libraryId, [FromQuery] BookFormat? format, ClaimsPrincipal user, IBookRepository books, CancellationToken ct) =>
-        Results.Ok(await books.ListSeriesAsync(libraryId, format, user.GetMediaAccessFilter(), ct));
+    private static async Task<IResult> ListSeriesAsync([FromQuery] Guid? libraryId, [FromQuery] BookFormat? format, [FromQuery] bool? favorite, ClaimsPrincipal user, IBookRepository books, CancellationToken ct) =>
+        Results.Ok(await books.ListSeriesAsync(libraryId, format, user.GetMediaAccessFilter(), FavoritesOf(user, favorite), ct));
 
-    private static async Task<IResult> ListPeopleAsync([FromQuery] Guid? libraryId, [FromQuery] BookPersonRole? role, [FromQuery] BookFormat? format, ClaimsPrincipal user, IBookRepository books, CancellationToken ct) =>
-        Results.Ok(await books.ListPeopleAsync(libraryId, role ?? BookPersonRole.Author, format, user.GetMediaAccessFilter(), ct));
+    private static async Task<IResult> ListPeopleAsync([FromQuery] Guid? libraryId, [FromQuery] BookPersonRole? role, [FromQuery] BookFormat? format, [FromQuery] bool? favorite, ClaimsPrincipal user, IBookRepository books, CancellationToken ct) =>
+        Results.Ok(await books.ListPeopleAsync(libraryId, role ?? BookPersonRole.Author, format, user.GetMediaAccessFilter(), FavoritesOf(user, favorite), ct));
+
+    internal static Guid? FavoritesOf(ClaimsPrincipal user, bool? favorite) => favorite == true ? user.GetProfileId() ?? Guid.Empty : null;
 
     private static async Task<IResult> GetAsync(Guid bookId, ClaimsPrincipal user, IBookRepository books, IReadAlongManager readAlong, CancellationToken ct)
     {

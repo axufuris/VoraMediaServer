@@ -10,15 +10,18 @@ import ComicEnding, { type NextComic } from './ComicEnding';
 import ComicGuidedView from './ComicGuidedView';
 import ComicPageStrip from './ComicPageStrip';
 import ComicPageView from './ComicPageView';
-import { FullScreenIcon, GuidedIcon, HelpIcon, LeftIcon, PagesIcon, RightIcon } from './ComicReaderIcons';
+import { FullScreenIcon, GuidedIcon, HelpIcon, LeftIcon, PagesIcon, ReadAloudIcon, RightIcon } from './ComicReaderIcons';
 import ComicReaderPanel from './ComicReaderPanel';
 import ComicReaderTips from './ComicReaderTips';
 import ComicScrollView, { type PageJump } from './ComicScrollView';
 import { addressesAround, buildSpreads, sizeOf, spreadHolding, type ComicReaderPage, type PageSize, type PageSizes } from './comicPages';
 import { useComicReaderSettings, type ComicView } from './comicReaderSettings';
-import { guidedSteps, stepAt, type GuidedStep } from './guidedView';
+import { guidedSteps, stepAt, type ComicPanel, type GuidedStep } from './guidedView';
 import { steppedZoom } from './pageFit';
-import { useGuidedPanels, type FindPanels } from './useGuidedPanels';
+import { hasDeviceVoice } from './deviceVoice';
+import { languageOf, type ComicTextRegion } from './spokenText';
+import { usePageFinds, type FindOnPage } from './usePageFinds';
+import { useReadAloud, type PlacedText } from './useReadAloud';
 import type { TurnSide } from './usePageGestures';
 import { usePagesAhead } from './usePagesAhead';
 import { useReaderBars } from './useReaderBars';
@@ -33,7 +36,8 @@ interface ComicReaderProps {
     onClose: () => void;
     onPageFailed?: (page: number) => void;
     next?: NextComic;
-    findPanels?: FindPanels;
+    findPanels?: FindOnPage<ComicPanel>;
+    findText?: FindOnPage<ComicTextRegion>;
     startsGuided?: boolean;
     onGuidedChange?: (guided: boolean) => void;
     ownView?: ComicView;
@@ -42,9 +46,11 @@ interface ComicReaderProps {
 
 const SCREEN_STEP = 0.85;
 const ARROW_STEP_PX = 100;
+const QUIET_PAGE_MS = 2500;
+const QUIET_PANEL_MS = 1200;
 const NO_PAGES: string[] = [];
 
-export default function ComicReader({ title, pages, startPage = 0, rightToLeft: startsRightToLeft = false, onProgress, onClose, onPageFailed, next, findPanels, startsGuided = false, onGuidedChange, ownView, onOwnView }: ComicReaderProps) {
+export default function ComicReader({ title, pages, startPage = 0, rightToLeft: startsRightToLeft = false, onProgress, onClose, onPageFailed, next, findPanels, findText, startsGuided = false, onGuidedChange, ownView, onOwnView }: ComicReaderProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<HTMLDivElement>(null);
     const view = useViewSize(viewRef);
@@ -56,6 +62,8 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
     const [ended, setEnded] = useState(false);
     const [guidedOn, setGuidedOn] = useState(startsGuided);
     const [step, setStep] = useState<GuidedStep>(0);
+    const [aloudOn, setAloudOn] = useState(false);
+    const [aloudFailed, setAloudFailed] = useState(false);
     const [zoom, setZoom] = useState(1);
     const [measured, setMeasured] = useState<PageSizes>({});
     const [panelOpen, setPanelOpen] = useState(false);
@@ -77,10 +85,52 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
 
     usePagesAhead(scrolls || pages.length === 0 ? NO_PAGES : addressesAround(pages, spread));
 
-    const panelsOn = useGuidedPanels(pages, guided ? [page, page + 1, page - 1].filter(each => each >= 0 && each < pages.length) : NO_SPREAD, rightToLeft, guided ? findPanels : undefined, onPageFailed);
+    const panelsOn = usePageFinds({
+        what: 'panels', pages, addressOf: panelsOf, rightToLeft, find: guided ? findPanels : undefined, isEmptyWhenFailed: true, onFailed: onPageFailed,
+        around: guided ? [page, page + 1, page - 1].filter(each => each >= 0 && each < pages.length) : NO_SPREAD,
+    });
     const steps = guidedSteps(guided ? panelsOn(page) : undefined, settings.wholePageFirst);
     const stepNow = stepAt(step, steps.length);
     const panel = steps[stepNow] ?? null;
+
+    const canReadAloud = findText !== undefined && hasDeviceVoice() && pages.some(each => each.textAddress);
+    const aloud = aloudOn && canReadAloud && !ended && !panelOpen && !tipsOpen;
+    const textOn = usePageFinds({
+        what: 'text', pages, addressOf: textOf, rightToLeft, find: aloud ? findText : undefined, isEmptyWhenFailed: false, onFailed: onPageFailed,
+        around: aloud ? [...spread, spread[spread.length - 1] + 1].filter(each => each < pages.length) : NO_SPREAD,
+    });
+    const isWholeFirst = guided && panel === null && steps.length > 1;
+    const waitsForPanels = guided && panelsOn(page) === undefined;
+    const panelRead = guided && panel ? stepNow - (settings.wholePageFirst ? 1 : 0) : null;
+    const textsShown = (): PlacedText[] | undefined => {
+        if (isWholeFirst) return [];
+        const byPage = spread.map(at => textOn(at)?.map(text => ({ ...text, page: at })));
+        if (waitsForPanels || byPage.some(texts => texts === undefined)) return undefined;
+        return byPage.flatMap(texts => texts ?? []).filter(text => (settings.readSounds || text.kind !== 'Sound') && (panelRead === null || (text.panel ?? 0) === panelRead));
+    };
+    const spoken = useReadAloud({
+        on: aloud,
+        scene: { key: `${spread.join('-')}|${guided ? stepNow : ''}|${rightToLeft}`, texts: aloud ? textsShown() : undefined, quietMs: guided && steps.length > 1 ? QUIET_PANEL_MS : QUIET_PAGE_MS },
+        voiceFor: text => ({
+            voice: text.kind === 'Caption' ? settings.narratorVoice : settings.dialogueVoice,
+            language: languageOf(text.text),
+            speed: settings.speed,
+            isNarrator: text.kind === 'Caption',
+        }),
+        onDone: () => {
+            if (scrolls && page === pages.length - 1) setAloudOn(false);
+            else turn(1);
+        },
+        onStuck: () => {
+            setAloudOn(false);
+            setAloudFailed(true);
+        },
+    });
+    const changeAloud = (on: boolean) => {
+        setAloudFailed(false);
+        setAloudOn(on);
+        if (on) bars.hide();
+    };
 
     const reportProgress = useLatestCallback(onProgress);
     const shownPage = pages[pagesRead === pages.length ? pages.length - 1 : spread[spread.length - 1]]?.index;
@@ -113,6 +163,7 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
         if (target && !(guided && by > 0 && pages[target[0]].isCredits)) goTo(target[0], by > 0 ? 0 : 'last');
         else if (by > 0) {
             setZoom(1);
+            setAloudOn(false);
             setEnded(true);
         }
     };
@@ -169,6 +220,8 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
             case '0': return act(() => setZoom(1));
             case 'g':
             case 'G': return findPanels && !scrolls ? act(() => changeGuided(!guided)) : undefined;
+            case 'r':
+            case 'R': return canReadAloud && !ended ? act(() => changeAloud(!aloudOn)) : undefined;
             case 'f':
             case 'F': return act(fullscreen);
         }
@@ -210,24 +263,29 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
             <div ref={viewRef} data-comic-view="" className="absolute inset-0 touch-pan-x touch-pan-y overflow-auto overscroll-contain [scrollbar-width:none]">
                 {pages.length === 0 && <p className="flex h-full items-center justify-center text-sm text-[var(--vora-text-muted)]">This comic has no pages.</p>}
                 {pages.length > 0 && scrolls && (
-                    <ComicScrollView viewRef={viewRef} view={view} pages={pages} measured={measured} jump={jump} zoom={zoom} onZoom={setZoom} onTap={bars.toggle} onPlace={onPlace} onMeasured={onMeasured} onFailed={onPageFailed} ending={ending} />
+                    <ComicScrollView viewRef={viewRef} view={view} pages={pages} measured={measured} jump={jump} zoom={zoom} onZoom={setZoom} onTap={bars.toggle} onPlace={onPlace} onMeasured={onMeasured} onFailed={onPageFailed} ending={ending} spoken={spoken} />
                 )}
                 {pages.length > 0 && guided && !ended && (
                     <ComicGuidedView
-                        viewRef={viewRef} view={view} page={pages[page]} size={sizeOf(pages, page, measured)} panel={panel}
+                        viewRef={viewRef} view={view} page={pages[page]} size={sizeOf(pages, page, measured)} panel={panel} spoken={spoken}
                         onTurn={turnFromPage} onTap={bars.toggle} onMeasured={size => onMeasured(page, size)} onFailed={onPageFailed}
                     />
                 )}
                 {pages.length > 0 && !scrolls && !guided && !ended && (
                     <ComicPageView
                         viewRef={viewRef} view={view} pages={pages} spread={spread} measured={measured} fit={settings.fit} rightToLeft={rightToLeft}
-                        zoom={zoom} onZoom={setZoom} onTurn={turnFromPage} onTap={bars.toggle} onMeasured={onMeasured} onFailed={onPageFailed}
+                        zoom={zoom} onZoom={setZoom} onTurn={turnFromPage} onTap={bars.toggle} onMeasured={onMeasured} onFailed={onPageFailed} spoken={spoken}
                     />
                 )}
                 {ended && !scrolls && <div className="flex min-h-full items-center justify-center">{ending}</div>}
             </div>
 
             <p role="status" className="sr-only">{where}</p>
+            {(aloudFailed || (aloud && !spoken && textsShown() === undefined)) && (
+                <p role={aloudFailed ? 'alert' : undefined} className="vora-panel pointer-events-none absolute bottom-20 left-1/2 z-10 w-max max-w-[90%] -translate-x-1/2 rounded-full px-4 py-2 text-sm text-[var(--vora-text-primary)]">
+                    {aloudFailed ? "This page can't be read aloud right now." : 'Getting the text on this page…'}
+                </p>
+            )}
 
             <header data-reader-bar="" inert={!barsShown} className={`${bar} top-0 h-14 border-b`}>
                 <CloseButton type="button" aria-label="Close comic" onClick={onClose} />
@@ -236,6 +294,7 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
                     <p className="truncate text-xs text-[var(--vora-text-muted)]">{where}{zoom > 1 && ` · ${Math.round(zoom * 100)}%`}</p>
                 </div>
                 {findPanels && !scrolls && <IconButton type="button" className="h-10 w-10" surface={guided ? 'accent' : 'plain'} aria-pressed={guided} aria-label="Guided View" title="Guided View" onClick={() => changeGuided(!guided)}><GuidedIcon /></IconButton>}
+                {canReadAloud && <IconButton type="button" className="h-10 w-10" surface={aloudOn ? 'accent' : 'plain'} aria-pressed={aloudOn} disabled={ended} aria-label="Read aloud" title="Read aloud" onClick={() => changeAloud(!aloudOn)}><ReadAloudIcon /></IconButton>}
                 <IconButton type="button" className="h-10 w-10" aria-label="View options" title="View options" onClick={() => setPanelOpen(true)}><PagesIcon /></IconButton>
                 <IconButton type="button" className="h-10 w-10 max-md:hidden" aria-label="Full screen" title="Full screen" onClick={fullscreen}><FullScreenIcon /></IconButton>
                 <IconButton type="button" className="h-10 w-10" aria-label="Reading tips" title="Reading tips" onClick={() => setTipsOpen(true)}><HelpIcon /></IconButton>
@@ -253,15 +312,18 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
                 <ComicReaderPanel
                     settings={settings} onChange={changeView} rightToLeft={rightToLeft} onRightToLeft={setRightToLeft}
                     guided={findPanels && guidedOn} onGuided={changeGuided}
+                    canReadAloud={canReadAloud}
                     zoom={zoom} onZoomStep={zoomStep} onZoomReset={() => setZoom(1)} onClose={() => setPanelOpen(false)}
                 />
             )}
-            {tipsOpen && <ComicReaderTips scrolls={scrolls} guided={findPanels && guided} onClose={() => { changeSettings({ tipsSeen: true }); setTipsOpen(false); }} />}
+            {tipsOpen && <ComicReaderTips scrolls={scrolls} guided={findPanels && guided} canReadAloud={canReadAloud} onClose={() => { changeSettings({ tipsSeen: true }); setTipsOpen(false); }} />}
         </div>
     );
 }
 
 const NO_SPREAD: number[] = [];
+const panelsOf = (page: ComicReaderPage) => page.panelsAddress;
+const textOf = (page: ComicReaderPage) => page.textAddress;
 
 function TurnButton({ side, next, unit, disabled, onTurn }: { side: TurnSide; next: boolean; unit: string; disabled: boolean; onTurn: (side: TurnSide) => void }) {
     return (

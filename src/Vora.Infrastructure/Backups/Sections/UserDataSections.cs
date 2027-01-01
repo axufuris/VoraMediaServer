@@ -408,24 +408,32 @@ public sealed class ReadingBackupSection(VoraDbContext db, BackupReferenceMapper
     private static readonly BackupRowNoun StateNoun = new("book place", "book places");
     private static readonly BackupRowNoun HistoryNoun = new("book history entry", "book history entries");
     private static readonly BackupRowNoun AnnotationNoun = new("bookmark", "bookmarks");
+    private static readonly BackupRowNoun FavoriteNoun = new("favorite", "favorites");
+
+    public sealed record SavedFavorite(Guid ProfileId, Guid? MediaItemId, Guid? BookSeriesId, string? SeriesKey, Guid? ActorId, string? PersonName, DateTime AddedAt);
 
     public string Key => "users.reading";
-    public string DisplayName => "Books: Progress, History & Bookmarks";
+    public string DisplayName => "Books: Progress, History, Bookmarks & Favorites";
     public BackupSectionGroup Group => BackupSectionGroup.UserData;
     public bool RequiresExplicitConfirm => true;
     public bool CanGrowLarge => false;
-    public string? DestructiveWarning => "Replaces every profile's place in its books, listening history and bookmarks.";
+    public string? DestructiveWarning => "Replaces every profile's place in its books, reading and listening history, bookmarks and favorites.";
 
     public async Task WriteAsync(IBackupWriter writer, CancellationToken ct)
     {
         var states = await db.UserReadingStates.AsNoTracking().ToListAsync(ct);
         var history = await db.ReadingHistory.AsNoTracking().ToListAsync(ct);
         var annotations = await db.UserAnnotations.AsNoTracking().ToListAsync(ct);
+        var favorites = await db.ProfileFavorites
+            .AsNoTracking()
+            .Select(f => new SavedFavorite(f.ProfileId, f.MediaItemId, f.BookSeriesId, f.BookSeries == null ? null : f.BookSeries.MatchKey, f.ActorId, f.Actor == null ? null : f.Actor.Name, f.AddedAt))
+            .ToListAsync(ct);
 
         await writer.WriteJsonAsync($"{Key}/states.json", states, ct);
         await writer.WriteJsonAsync($"{Key}/history.json", history, ct);
         await writer.WriteJsonAsync($"{Key}/bookmarks.json", annotations, ct);
-        await references.WriteIdentitiesAsync(writer, Key, References(states, history, annotations), ct);
+        await writer.WriteJsonAsync($"{Key}/favorites.json", favorites, ct);
+        await references.WriteIdentitiesAsync(writer, Key, References(states, history, annotations, favorites), ct);
     }
 
     public async Task<BackupSectionImportResult> ReadAsync(IBackupReader reader, CancellationToken ct)
@@ -433,9 +441,10 @@ public sealed class ReadingBackupSection(VoraDbContext db, BackupReferenceMapper
         var states = await reader.ReadJsonAsync<List<UserReadingState>>($"{Key}/states.json", ct);
         var history = await reader.ReadJsonAsync<List<ReadingHistoryEntry>>($"{Key}/history.json", ct);
         var annotations = await reader.ReadJsonAsync<List<UserAnnotation>>($"{Key}/bookmarks.json", ct);
+        var favorites = await reader.ReadJsonAsync<List<SavedFavorite>>($"{Key}/favorites.json", ct);
 
         var tally = new BackupSkipTally();
-        var resolver = await references.ReadResolverAsync(reader, Key, References(states ?? [], history ?? [], annotations ?? []), ct);
+        var resolver = await references.ReadResolverAsync(reader, Key, References(states ?? [], history ?? [], annotations ?? [], favorites ?? []), ct);
         var profileIds = await db.UserProfiles.Select(p => p.Id).ToHashSetAsync(ct);
         var imported = 0;
 
@@ -458,6 +467,7 @@ public sealed class ReadingBackupSection(VoraDbContext db, BackupReferenceMapper
             await BackupTableSync.ReplaceAsync(db, db.UserAnnotations, restorable, ct);
             imported += restorable.Count;
         }
+        if (favorites != null) imported += await RestoreFavoritesAsync(favorites, profileIds, resolver, tally, ct);
         return tally.ToResult(imported);
     }
 
@@ -485,11 +495,45 @@ public sealed class ReadingBackupSection(VoraDbContext db, BackupReferenceMapper
         return restorable;
     }
 
-    private static BackupItemReferences References(List<UserReadingState> states, List<ReadingHistoryEntry> history, List<UserAnnotation> annotations) =>
+    private async Task<int> RestoreFavoritesAsync(List<SavedFavorite> favorites, HashSet<Guid> profileIds, BackupReferenceResolver resolver, BackupSkipTally tally, CancellationToken ct)
+    {
+        var seriesIds = favorites.Select(f => f.BookSeriesId).OfType<Guid>().ToList();
+        var seriesKeys = favorites.Select(f => f.SeriesKey).OfType<string>().ToList();
+        var series = await db.BookSeries.Where(s => seriesIds.Contains(s.Id) || seriesKeys.Contains(s.MatchKey)).Select(s => new { s.Id, s.MatchKey }).ToListAsync(ct);
+        var personIds = favorites.Select(f => f.ActorId).OfType<Guid>().ToList();
+        var names = favorites.Select(f => f.PersonName).OfType<string>().ToList();
+        var people = await db.Actors.Where(a => personIds.Contains(a.Id) || names.Contains(a.Name)).OrderBy(a => a.Id).Select(a => new { a.Id, a.Name }).ToListAsync(ct);
+
+        var restorable = new List<ProfileFavorite>();
+        foreach (var saved in favorites)
+        {
+            if (!profileIds.Contains(saved.ProfileId))
+            {
+                tally.Skip(FavoriteNoun, BackupSkipReason.MissingProfile);
+                continue;
+            }
+            var favorite = new ProfileFavorite
+            {
+                ProfileId = saved.ProfileId,
+                MediaItemId = saved.MediaItemId is { } title ? resolver.Resolve(BackupItemKind.MediaItem, title) : null,
+                BookSeriesId = saved.BookSeriesId == null ? null : (series.FirstOrDefault(s => s.Id == saved.BookSeriesId) ?? series.FirstOrDefault(s => s.MatchKey == saved.SeriesKey))?.Id,
+                ActorId = saved.ActorId == null ? null : (people.FirstOrDefault(p => p.Id == saved.ActorId) ?? people.FirstOrDefault(p => p.Name == saved.PersonName))?.Id,
+                AddedAt = saved.AddedAt
+            };
+            if (favorite.MediaItemId == null && favorite.BookSeriesId == null && favorite.ActorId == null) tally.Skip(FavoriteNoun, BackupSkipReason.MissingItem);
+            else restorable.Add(favorite);
+        }
+        restorable = BackupTableSync.KeepOnePer(restorable, f => (f.ProfileId, f.MediaItemId, f.BookSeriesId, f.ActorId), f => f.AddedAt, tally, FavoriteNoun);
+        await BackupTableSync.ReplaceAsync(db, db.ProfileFavorites, restorable, ct);
+        return restorable.Count;
+    }
+
+    private static BackupItemReferences References(List<UserReadingState> states, List<ReadingHistoryEntry> history, List<UserAnnotation> annotations, List<SavedFavorite> favorites) =>
         new BackupItemReferences()
             .AddRange(BackupItemKind.MediaItem, states.Select(s => s.MediaItemId))
             .AddRange(BackupItemKind.MediaItem, history.Select(h => h.MediaItemId))
-            .AddRange(BackupItemKind.MediaItem, annotations.Select(a => a.MediaItemId));
+            .AddRange(BackupItemKind.MediaItem, annotations.Select(a => a.MediaItemId))
+            .AddRange(BackupItemKind.MediaItem, favorites.Select(f => f.MediaItemId).OfType<Guid>());
 }
 
 public sealed class ExternalConnectionsBackupSection : EntityTableBackupSection<UserProviderConnection>

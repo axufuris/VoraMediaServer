@@ -36,6 +36,7 @@ public sealed record BookListQuery
     public Guid? PersonId { get; init; }
     public string? Search { get; init; }
     public ReadingStatus? Status { get; init; }
+    public bool FavoritesOnly { get; init; }
     public BookSort Sort { get; init; }
     public bool Descending { get; init; }
     public int Skip { get; init; }

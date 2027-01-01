@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Button from '../Client/Primitives/Button';
 import { isKnown, type ComicReaderPage, type PageSize } from './comicPages';
 
@@ -8,11 +8,12 @@ interface ComicPageImageProps {
     wanted?: boolean;
     onMeasured: (size: PageSize) => void;
     onFailed?: (page: number) => void;
+    children?: ReactNode;
 }
 
 type Loading = 'waiting' | 'shown' | 'failed';
 
-export default function ComicPageImage({ page, size, wanted = true, onMeasured, onFailed }: ComicPageImageProps) {
+export default function ComicPageImage({ page, size, wanted = true, onMeasured, onFailed, children }: ComicPageImageProps) {
     const [loading, setLoading] = useState<Loading>('waiting');
     const [attempt, setAttempt] = useState(0);
     const number = page.index + 1;
@@ -49,6 +50,7 @@ export default function ComicPageImage({ page, size, wanted = true, onMeasured, 
                     className="relative block h-full w-full select-none"
                 />
             )}
+            {loading === 'shown' && children}
         </div>
     );
 }

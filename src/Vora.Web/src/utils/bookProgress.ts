@@ -22,6 +22,8 @@ type Progress = Pick<BookListItem, 'positionSeconds' | 'isFinished'> & { progres
 
 export const isEbook = (book: { format?: BookFormat }): boolean => book.format === 'EBook';
 
+export const bookCount = (books: number): string => `${books.toLocaleString()} ${books === 1 ? 'book' : 'books'}`;
+
 export const coverShape = (format: BookFormat | 'Comic' | undefined): 'poster' | 'square' => (format === 'EBook' || format === 'Comic' ? 'poster' : 'square');
 
 export const hasStarted = (book: Progress): boolean => !book.isFinished && (book.positionSeconds > 0 || (book.progress ?? 0) > 0);
