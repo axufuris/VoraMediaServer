@@ -4,12 +4,13 @@ import { removeDownload, type DownloadTarget } from '../../offline/downloadManag
 import { isDownloadServer, isOffline } from '../../offline/offlineMode';
 import { menuAction, type MenuEntry } from '../Client/Primitives/menuEntries';
 import { downloadSize } from './downloadLabels';
-import { useStartDownload } from './startDownload';
+import { useStartDownload, type DownloadRequest } from './startDownload';
 import { useDownloads } from './useDownloads';
 
 export interface DownloadActions {
     remove: (ids: string[], title: string) => Promise<boolean>;
-    menuFor: (target: DownloadTarget) => MenuEntry[];
+    menuFor: (target: DownloadTarget, from?: string) => MenuEntry[];
+    groupMenuFor: (request: DownloadRequest | null) => MenuEntry[];
 }
 
 export function useDownloadActions(serverId?: string): DownloadActions {
@@ -32,16 +33,29 @@ export function useDownloadActions(serverId?: string): DownloadActions {
         return confirmed;
     }, [dialog, titles]);
 
-    return useMemo<DownloadActions>(() => ({
-        remove,
-        menuFor: target => {
-            if (!isHere) return [];
-            const found = titles.find(({ info }) => info.id === target.id);
-            if (found || queue.some(queued => queued.id === target.id)) {
-                const label = found?.download.state === 'saved' ? 'Remove download' : 'Cancel download';
-                return [menuAction('remove-download', label, () => { void remove([target.id], target.title); })];
-            }
-            return start && isAllowed && !isLocked && !isOffline() ? [menuAction('download', 'Download', () => start(target))] : [];
-        },
-    }), [isAllowed, isHere, isLocked, queue, remove, start, titles]);
+    return useMemo<DownloadActions>(() => {
+        const canStart = start !== null && isAllowed && !isLocked && !isOffline();
+        return {
+            remove,
+            menuFor: (target, from) => {
+                if (!(from ? profileId !== null && isDownloadServer(from) : isHere)) return [];
+                const found = titles.find(({ info }) => info.id === target.id);
+                if (found || queue.some(queued => queued.id === target.id)) {
+                    const label = found?.download.state === 'saved' ? 'Remove download' : 'Cancel download';
+                    return [menuAction('remove-download', label, () => { void remove([target.id], target.title); })];
+                }
+                return canStart ? [menuAction('download', 'Download', () => start({ id: target.id, title: target.title, load: () => Promise.resolve([target]) }))] : [];
+            },
+            groupMenuFor: request => {
+                if (!isHere || !request) return [];
+                const { id, title, ids } = request;
+                const here = [...titles.map(({ info }) => info), ...queue].filter(each => each.group?.id === id || ids?.includes(each.id)).map(each => each.id);
+                const isWhole = ids !== undefined && ids.every(each => here.includes(each));
+                return [
+                    ...(canStart && !isWhole ? [menuAction('download', 'Download', () => start(request))] : []),
+                    ...(here.length > 0 ? [menuAction('remove-download', here.length === 1 ? 'Remove download' : 'Remove downloads', () => { void remove(here, title); })] : []),
+                ];
+            },
+        };
+    }, [isAllowed, isHere, isLocked, profileId, queue, remove, start, titles]);
 }

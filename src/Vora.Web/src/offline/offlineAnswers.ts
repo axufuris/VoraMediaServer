@@ -2,14 +2,15 @@ import { AxiosError, type AxiosAdapter, type AxiosResponse } from 'axios';
 import type { Annotation, NewAnnotation } from '../api/Books/annotationService';
 import type { BookDetails, Bookmark, BookPages, BookStream, EbookAddress, ReadingPlace, ReadingState } from '../api/Books/bookService';
 import type { ComicIssueDetails, ComicIssueItem, ComicPages, ComicPanel, ComicReadingState } from '../api/Comics/comicService';
+import type { RecordPlayResponse } from '../api/Music/musicService';
 import { deviceName } from '../api/client';
 import { chapterAt } from '../utils/bookProgress';
-import { ANNOTATIONS_TEXT, BOOKMARKS_TEXT, DETAILS_TEXT, isBookState, type DownloadedTitle, type TitleState } from './downloadInfo';
+import { ANNOTATIONS_TEXT, BOOKMARKS_TEXT, DETAILS_TEXT, isBookState, isComicState, isEpisodeState, kindOf, type DownloadedTitle, type EpisodeState, type TitleState } from './downloadInfo';
 import { takeLeftPlaces } from './leftPlaces';
 import { findDownload, getDownloads, openDownloads, rememberState } from './downloadManager';
 import { isDownloadServer, offlineProfileId, readSaved, savedFileAddress, writeSaved } from './offlineMode';
 import { changeNoted, noteProgress, type ProgressNote } from './progressList';
-import { afterAudiobookPlace, afterComicPlace, afterEbookPlace, afterFinished, afterUnfinished } from './readingRules';
+import { afterAudiobookPlace, afterComicPlace, afterEbookPlace, afterEpisodePlace, afterFinished, afterUnfinished } from './readingRules';
 
 const LOCAL = 'local-';
 const YEAR_MS = 365 * 24 * 60 * 60_000;
@@ -53,15 +54,17 @@ const detailsOf = async <T extends BookDetails | ComicIssueDetails>(profileId: s
 
 const bookState = ({ title }: AskedTitle): ReadingState => (title.state && isBookState(title.state) ? title.state : notHere());
 
-const comicState = ({ title }: AskedTitle): ComicReadingState => (title.state && !isBookState(title.state) ? title.state : notHere());
+const comicState = ({ title }: AskedTitle): ComicReadingState => (title.state && isComicState(title.state) ? title.state : notHere());
 
 async function note(asked: AskedTitle, entry: Omit<ProgressNote, 'id'>, next: TitleState | null): Promise<Answer> {
     if (!next) return asked.title.state;
     const body = asked.request.body as { secondsAgo?: number } | undefined;
-    await noteProgress(asked.profileId, { ...entry, id: asked.title.info.id }, deviceName(), Date.now() - (body?.secondsAgo ?? 0) * 1000);
+    await noteProgress(asked.profileId, { ...entry, id: asked.title.info.id, kind: kindOf(asked.title.info.type) }, deviceName(), Date.now() - (body?.secondsAgo ?? 0) * 1000);
     await rememberState(asked.title.info.id, next);
     return next;
 }
+
+const soundOf = (asked: AskedTitle): string => (asked.title.info.parts.length > 0 ? fileOf(asked, asked.title.info.parts[0].name) : notHere());
 
 const nowStamp = (): string => new Date().toISOString();
 
@@ -186,7 +189,7 @@ async function bookAnswer(asked: AskedTitle): Promise<Answer> {
 
 async function savedNeighbour(profileId: string, issue: ComicIssueItem | null | undefined): Promise<ComicIssueItem | null> {
     const title = issue && findDownload(issue.id);
-    if (!title || title.download.state !== 'saved' || !title.state || isBookState(title.state)) return null;
+    if (!title || title.download.state !== 'saved' || !title.state || !isComicState(title.state)) return null;
     const { pageIndex, progress, isFinished } = title.state;
     return { ...issue, hidesSpoilers: false, pageIndex, progress, isFinished, coverUrl: coverOf({ profileId, title }) };
 }
@@ -267,7 +270,41 @@ async function comicAnswer(asked: AskedTitle): Promise<Answer> {
     }
 }
 
-const TITLE_PATH = /^\/(books|comics\/issues)\/([0-9a-f-]{36})(?:\/(.*))?$/i;
+async function trackAnswer(asked: AskedTitle): Promise<Answer> {
+    const { request, rest, title, profileId } = asked;
+    switch (`${request.method} ${rest}`) {
+        case 'POST play': return { url: soundOf(asked), quality: null };
+        case 'POST played': {
+            const { durationListenedSeconds, completed } = request.body as { durationListenedSeconds: number; completed: boolean };
+            await noteProgress(profileId, { id: title.info.id, action: 'Played', playedSeconds: durationListenedSeconds, completed }, deviceName());
+            return { recorded: true, outcome: 'Recorded' } satisfies RecordPlayResponse;
+        }
+        default: return notHere();
+    }
+}
+
+async function episodeAnswer(asked: AskedTitle): Promise<Answer> {
+    const { request, rest, title } = asked;
+    const state: EpisodeState = title.state && isEpisodeState(title.state) ? title.state : notHere();
+    switch (`${request.method} ${rest}`) {
+        case 'GET audio': return { url: soundOf(asked) };
+        case 'POST state': {
+            const { positionSeconds, isPlayed } = request.body as { positionSeconds: number; isPlayed?: boolean };
+            if (isPlayed === undefined) return note(asked, { action: 'Place', positionSeconds }, afterEpisodePlace(state, title.info.lengthSeconds, positionSeconds, nowStamp()));
+            return note(asked, { action: isPlayed ? 'Finished' : 'Unfinished', positionSeconds }, isPlayed ? { ...afterFinished(state, nowStamp()), positionSeconds: 0 } : afterUnfinished(state));
+        }
+        default: return notHere();
+    }
+}
+
+const TITLE_PATH = /^\/(books|comics\/issues|music\/tracks|podcasts\/episodes)\/([0-9a-f-]{36})(?:\/(.*))?$/i;
+
+const ANSWERS: Record<string, (asked: AskedTitle) => Promise<Answer>> = {
+    books: bookAnswer,
+    'comics/issues': comicAnswer,
+    'music/tracks': trackAnswer,
+    'podcasts/episodes': episodeAnswer,
+};
 
 let settling: Promise<void> = Promise.resolve();
 
@@ -293,12 +330,12 @@ export async function answerOffline(request: OfflineRequest): Promise<Answer> {
 }
 
 async function answerTitle(profileId: string, request: OfflineRequest): Promise<Answer> {
-    const found = TITLE_PATH.exec(request.path);
+    const found = TITLE_PATH.exec(request.path.split('?')[0]);
     if (!found) return notHere();
     const title = findDownload(found[2]);
     if (!title || title.download.state !== 'saved' || getDownloads().isLocked) return notHere();
     const asked: AskedTitle = { profileId, title, request, rest: found[3] ?? '' };
-    return found[1].toLowerCase() === 'books' ? bookAnswer(asked) : comicAnswer(asked);
+    return ANSWERS[found[1].toLowerCase()](asked);
 }
 
 export const offlineAdapter = (serverId?: string): AxiosAdapter => async config => {

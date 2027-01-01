@@ -2,6 +2,7 @@ import { annotationService } from '../api/Books/annotationService';
 import { bookService } from '../api/Books/bookService';
 import { getResponseStatus } from '../api/client';
 import { comicService } from '../api/Comics/comicService';
+import { podcastService } from '../api/Podcasts/podcastService';
 import { downloadService, type DownloadCheck, type PreparedDownload, type PreparedFile } from '../api/Downloads/downloadService';
 import { onSavedPlace } from '../components/Books/savedPlace';
 import { onSavedComic } from '../components/Comics/savedPlace';
@@ -10,8 +11,8 @@ import { thumbUrl } from '../utils/thumbnails';
 import { serverTimeMs } from '../utils/serverTime';
 import { blockAccess, isLocked, readAccess, writeAccess, type DownloadAccess } from './downloadAccess';
 import {
-    ANNOTATIONS_TEXT, BOOKMARKS_TEXT, describeTitle, DETAILS_TEXT, downloadKey, isBookState, parseInfo, STATE_TEXT,
-    type DownloadedTitle, type DownloadInfo, type DownloadType, type TitleDetails, type TitleState,
+    ANNOTATIONS_TEXT, BOOKMARKS_TEXT, describeTitle, DETAILS_TEXT, downloadKey, episodeState, isComicState, isEpisodeState, kindOf, parseInfo, STATE_TEXT,
+    type DownloadedTitle, type DownloadGroupName, type DownloadInfo, type DownloadType, type TitleDetails, type TitleState,
 } from './downloadInfo';
 import { downloadsBridge, isOffline, readSaved, writeSaved } from './offlineMode';
 import { forgetLeftPlaces } from './leftPlaces';
@@ -26,6 +27,7 @@ const PREPARE_AT_ONCE = 50;
 const USUAL_WAIT_SECONDS = 15;
 const LEAVE_OPEN_TITLE_MS = 5 * 60_000;
 const RENEW_AGAIN_AFTER_MS = 60_000;
+const EPISODES_TO_REFRESH = 500;
 const LOCK_CHECK_MS = 60_000;
 const DAY_MS = 24 * 60 * 60_000;
 const GIB = 1024 ** 3;
@@ -37,6 +39,17 @@ export interface DownloadTarget {
     title: string;
     line?: string;
     coverUrl?: string | null;
+    group?: DownloadGroupName | null;
+    place?: number | null;
+    lengthSeconds?: number;
+    feedId?: string;
+    positionSeconds?: number;
+    isPlayed?: boolean;
+}
+
+export interface PreparedTarget {
+    target: DownloadTarget;
+    prepared: PreparedDownload;
 }
 
 export interface QueuedTitle extends DownloadTarget {
@@ -152,6 +165,7 @@ export function closeDownloads(): void {
 async function load(profileId: string): Promise<void> {
     const bridge = downloadsBridge();
     if (!bridge) return;
+    window.addEventListener('podcast:episode-state-changed', onEpisodeChanged);
     stopListening = [
         bridge.onChange(change => {
             if (change.type === 'changed') onDownloadChanged(change.download);
@@ -161,6 +175,7 @@ async function load(profileId: string): Promise<void> {
             }
         }),
         onSavedPlace(saved => { void rememberState(saved.state.bookId, saved.state); }),
+        () => window.removeEventListener('podcast:episode-state-changed', onEpisodeChanged),
         onSavedComic(saved => { void rememberState(saved.issueId, saved); }),
     ];
     const [downloads, queue, settings, space, known] = await Promise.all([
@@ -199,16 +214,40 @@ export async function rememberState(id: string, next: TitleState): Promise<void>
     await writeSaved(state.profileId, title.download.key, STATE_TEXT, next);
 }
 
-const serverState = (info: Pick<DownloadInfo, 'id' | 'type'>): Promise<TitleState> =>
-    info.type === 'Comic' ? comicService.getState(info.id, server) : bookService.getState(info.id, server);
+async function serverState(info: Pick<DownloadInfo, 'id' | 'type'>): Promise<TitleState | null> {
+    if (info.type === 'Comic') return comicService.getState(info.id, server);
+    return info.type === 'EBook' || info.type === 'Audiobook' ? bookService.getState(info.id, server) : null;
+}
+
+async function rememberEpisode(id: string, positionSeconds: number, isPlayed: boolean, at: string | null): Promise<void> {
+    const title = findDownload(id);
+    if (title?.info.type !== 'Podcast') return;
+    const before = title.state && isEpisodeState(title.state) ? title.state : null;
+    await rememberState(id, episodeState(id, positionSeconds, isPlayed, title.info.lengthSeconds, before, at));
+}
+
+const onEpisodeChanged = (event: Event): void => {
+    const { episodeId, positionSeconds, isPlayed } = (event as CustomEvent<{ episodeId: string; positionSeconds: number; isPlayed: boolean }>).detail;
+    if (!isOffline()) void rememberEpisode(episodeId, positionSeconds, isPlayed, new Date().toISOString());
+};
+
+async function refreshEpisodes(): Promise<void> {
+    if (!state.profileId || await hasProgressToSend(state.profileId)) return;
+    const feeds = new Set(state.titles.flatMap(({ info }) => info.feedId ?? []));
+    for (const feedId of feeds) {
+        const episodes = await podcastService.getEpisodes(feedId, EPISODES_TO_REFRESH, server);
+        for (const { id, positionSeconds, isPlayed } of episodes) await rememberEpisode(id, positionSeconds, isPlayed, null);
+    }
+}
 
 export async function refreshState(id: string): Promise<void> {
     const title = findDownload(id);
     if (!title || !state.profileId || isOffline() || await hasProgressToSend(state.profileId)) return;
-    await rememberState(id, await serverState(title.info));
+    const next = await serverState(title.info);
+    if (next) await rememberState(id, next);
 }
 
-const lastUsed = (title: TitleState): number => serverTimeMs(isBookState(title) ? title.lastListenedAt : title.lastReadAt);
+const lastUsed = (title: TitleState): number => serverTimeMs(isComicState(title) ? title.lastReadAt : title.lastListenedAt);
 
 export async function removeFinished(): Promise<void> {
     if (!state.removesWhenFinished || state.isLocked) return;
@@ -217,19 +256,43 @@ export async function removeFinished(): Promise<void> {
     for (const { info } of done) await removeDownload(info.id);
 }
 
-export async function prepareDownload(target: Pick<DownloadTarget, 'id'>): Promise<PreparedDownload> {
-    const [prepared] = await downloadService.prepare([{ kind: 'Media', id: target.id, quality: 'Original' }], server);
-    return prepared;
+export async function prepareDownloads<T extends Pick<DownloadTarget, 'id' | 'type'>>(targets: T[]): Promise<{ target: T; prepared: PreparedDownload }[]> {
+    const answers: { target: T; prepared: PreparedDownload }[] = [];
+    for (let at = 0; at < targets.length; at += PREPARE_AT_ONCE) {
+        const asked = targets.slice(at, at + PREPARE_AT_ONCE);
+        const prepared = await downloadService.prepare(asked.map(({ id, type }) => ({ kind: kindOf(type), id, quality: 'Original' })), server);
+        const byId = new Map(prepared.map(answer => [answer.id.toLowerCase(), answer]));
+        for (const target of asked) {
+            const answer = byId.get(target.id.toLowerCase());
+            if (answer) answers.push({ target, prepared: answer });
+        }
+    }
+    return answers;
 }
 
-export async function startDownload(target: DownloadTarget, prepared: PreparedDownload): Promise<void> {
+export async function startDownloads(chosen: PreparedTarget[]): Promise<void> {
     if (!hasSettings) await setDownloadLimit(USUAL_LIMIT_BYTES);
-    if (prepared.status === 'Ready') {
-        await saveTitle(target, prepared);
-        return;
+    const waiting = chosen.filter(({ prepared }) => prepared.status === 'Preparing');
+    if (waiting.length > 0) {
+        const ids = new Set(waiting.map(({ target }) => target.id));
+        await saveQueue([...state.queue.filter(queued => !ids.has(queued.id)), ...waiting.map(({ target, prepared }) => ({ ...target, progress: prepared.progress, problem: null }))]);
+        pollAfter(Math.min(...waiting.map(({ prepared }) => prepared.retryAfterSeconds ?? USUAL_WAIT_SECONDS)));
     }
-    await saveQueue([...state.queue.filter(queued => queued.id !== target.id), { ...target, progress: prepared.progress, problem: null }]);
-    pollAfter(prepared.retryAfterSeconds ?? USUAL_WAIT_SECONDS);
+    let saved = false;
+    for (const { target, prepared } of chosen) {
+        if (prepared.status !== 'Ready') continue;
+        await saveTitle(target, prepared);
+        saved = true;
+    }
+    if (saved) afterSaving();
+}
+
+export const startDownload = (target: DownloadTarget, prepared: PreparedDownload): Promise<void> => startDownloads([{ target, prepared }]);
+
+function afterSaving(): void {
+    const { profileId } = state;
+    void refreshSpace();
+    if (profileId) void keepForOffline(profileId).catch(failure => console.warn('Failed to keep the app for offline use', failure));
 }
 
 function pollAfter(seconds: number): void {
@@ -243,20 +306,20 @@ export async function askForQueued(): Promise<void> {
     if (isOffline() || waiting.length === 0) return;
     let wait = USUAL_WAIT_SECONDS;
     try {
-        for (let at = 0; at < waiting.length; at += PREPARE_AT_ONCE) {
-            const answers = await downloadService.prepare(waiting.slice(at, at + PREPARE_AT_ONCE).map(({ id }) => ({ kind: 'Media', id, quality: 'Original' })), server);
-            for (const prepared of answers) {
-                const queued = state.queue.find(each => each.id.toLowerCase() === prepared.id.toLowerCase());
-                if (!queued) continue;
-                if (prepared.status === 'Preparing') {
-                    wait = prepared.retryAfterSeconds ?? wait;
-                    update({ queue: state.queue.map(each => (each === queued ? { ...each, progress: prepared.progress } : each)) });
-                } else if (prepared.status === 'NotPossible') {
-                    await saveQueue(state.queue.map(each => (each === queued ? { ...each, problem: prepared.problem } : each)));
-                } else {
-                    if (prepared.status === 'Ready') await saveTitle(queued, prepared);
-                    await saveQueue(state.queue.filter(each => each.id !== queued.id));
+        for (const { target, prepared } of await prepareDownloads(waiting)) {
+            const queued = state.queue.find(each => each.id === target.id);
+            if (!queued) continue;
+            if (prepared.status === 'Preparing') {
+                wait = prepared.retryAfterSeconds ?? wait;
+                update({ queue: state.queue.map(each => (each === queued ? { ...each, progress: prepared.progress } : each)) });
+            } else if (prepared.status === 'NotPossible') {
+                await saveQueue(state.queue.map(each => (each === queued ? { ...each, problem: prepared.problem ?? '' } : each)));
+            } else {
+                if (prepared.status === 'Ready') {
+                    await saveTitle(queued, prepared);
+                    afterSaving();
                 }
+                await saveQueue(state.queue.filter(each => each.id !== queued.id));
             }
         }
     } catch (failure) {
@@ -288,16 +351,44 @@ function nameFiles(files: PreparedFile[], withCover: boolean): NamedFile[] {
 
 const toBridgeFile = ({ file, name }: NamedFile): DownloadFile => ({ name, url: addressOf(file), sizeBytes: file.sizeBytes, contentType: file.contentType });
 
-async function saveTitle(target: Pick<DownloadTarget, 'id' | 'type'>, prepared: PreparedDownload, withCover = true): Promise<void> {
+interface TitleTexts {
+    description: Omit<DownloadInfo, 'version' | 'serverState' | 'coverName' | 'packageName' | 'parts'>;
+    state: TitleState | null;
+    texts: [name: string, value: object][];
+}
+
+async function readTexts(target: DownloadTarget): Promise<TitleTexts> {
+    const { id, type } = target;
+    if (type === 'Track' || type === 'Podcast') {
+        const lengthSeconds = target.lengthSeconds ?? 0;
+        const reading = type === 'Podcast' ? findDownload(id)?.state ?? episodeState(id, target.positionSeconds ?? 0, target.isPlayed ?? false, lengthSeconds) : null;
+        return {
+            description: {
+                id, type, title: target.title, line: target.line ?? '', group: target.group ?? null, place: target.place ?? null, feedId: target.feedId,
+                coverUrl: target.coverUrl ?? null, lengthSeconds, timesFinished: reading?.timesFinished ?? 0,
+            },
+            state: reading,
+            texts: [],
+        };
+    }
+    const details: TitleDetails = type === 'Comic' ? await comicService.getIssue(id, server) : await bookService.getBook(id, server);
+    const marks = type === 'Audiobook' ? await bookService.getBookmarks(id, server) : type === 'EBook' ? await annotationService.list(id, server) : null;
+    return {
+        description: describeTitle(details),
+        state: details.state,
+        texts: [[DETAILS_TEXT, details], ...(marks ? [[type === 'Audiobook' ? BOOKMARKS_TEXT : ANNOTATIONS_TEXT, marks] satisfies [string, object]] : [])],
+    };
+}
+
+async function saveTitle(target: DownloadTarget, prepared: PreparedDownload, withCover = true): Promise<void> {
     const bridge = downloadsBridge();
     const { profileId } = state;
     if (!bridge || !profileId) return;
-    const { id, type } = target;
-    const details: TitleDetails = type === 'Comic' ? await comicService.getIssue(id, server) : await bookService.getBook(id, server);
-    const marks = type === 'Audiobook' ? await bookService.getBookmarks(id, server) : type === 'EBook' ? await annotationService.list(id, server) : null;
+    const { id } = target;
+    const { description, state: reading, texts } = await readTexts(target);
     const named = nameFiles(prepared.files, withCover);
     const info: DownloadInfo = {
-        ...describeTitle(details),
+        ...description,
         version: prepared.version,
         serverState: 'Ok',
         coverName: named.find(each => each.file.role === 'Cover')?.name ?? null,
@@ -306,24 +397,26 @@ async function saveTitle(target: Pick<DownloadTarget, 'id' | 'type'>, prepared: 
     };
     const key = downloadKey(id);
     const download = await bridge.save(profileId, key, JSON.stringify(info), named.map(toBridgeFile));
-    await writeSaved(profileId, key, DETAILS_TEXT, details);
-    await writeSaved(profileId, key, STATE_TEXT, details.state);
-    if (marks) await writeSaved(profileId, key, type === 'Audiobook' ? BOOKMARKS_TEXT : ANNOTATIONS_TEXT, marks);
+    for (const [name, value] of texts) await writeSaved(profileId, key, name, value);
+    if (reading) await writeSaved(profileId, key, STATE_TEXT, reading);
     if (state.profileId !== profileId) return;
     const latest = findDownload(id)?.download ?? download;
-    update({ titles: withTitle(state.titles, { download: latest, info, state: details.state }) });
-    void refreshSpace();
-    void keepForOffline(profileId).catch(failure => console.warn('Failed to keep the app for offline use', failure));
+    update({ titles: withTitle(state.titles, { download: latest, info, state: reading }) });
 }
+
+const targetOf = ({ id, type, title, line, coverUrl, group, place, lengthSeconds, feedId }: DownloadInfo): DownloadTarget =>
+    ({ id, type, title, line, coverUrl, group, place, lengthSeconds, feedId });
 
 async function renew(info: DownloadInfo, asked = false): Promise<void> {
     const last = renewed.get(info.id) ?? 0;
     const again = !asked && Date.now() - last < RENEW_AGAIN_AFTER_MS;
     if (again && !info.coverName) return;
     renewed.set(info.id, Date.now());
-    const prepared = await prepareDownload(info);
-    if (prepared.status === 'Ready') await saveTitle(info, prepared, !again);
-    else if (prepared.status === 'Preparing') await startDownload({ ...info }, prepared);
+    const [answer] = await prepareDownloads([info]);
+    if (answer?.prepared.status === 'Ready') {
+        await saveTitle(info, answer.prepared, !again);
+        afterSaving();
+    } else if (answer?.prepared.status === 'Preparing') await startDownload(targetOf(info), answer.prepared);
 }
 
 export async function keepDownloading(id: string): Promise<void> {
@@ -399,7 +492,7 @@ export function syncDownloads(): Promise<void> {
 }
 
 async function checkWithServer(deviceKey: string | null): Promise<DownloadCheck> {
-    const items = state.titles.map(({ info }) => ({ kind: 'Media' as const, id: info.id, version: info.version }));
+    const items = state.titles.map(({ info }) => ({ kind: kindOf(info.type), id: info.id, version: info.version }));
     let answer = await downloadService.check(deviceKey, items.slice(0, CHECK_AT_ONCE), server);
     for (let at = CHECK_AT_ONCE; at < items.length && answer.allowed && !answer.removeAll; at += CHECK_AT_ONCE) {
         const next = await downloadService.check(answer.deviceKey ?? deviceKey, items.slice(at, at + CHECK_AT_ONCE), server);
@@ -461,6 +554,7 @@ async function sync(): Promise<void> {
     await applyCheck(profileId, answer, deviceKey);
     if (state.titles.length > 0) await keepForOffline(profileId);
     for (const { info } of [...state.titles]) await refreshState(info.id).catch(failure => console.warn('Failed to refresh the place in a download', failure));
+    await refreshEpisodes().catch(failure => console.warn('Failed to refresh the places in podcasts', failure));
     await removeFinished();
     for (const { info, download } of state.titles) {
         if (download.hold === 'address') await renew(info).catch(failure => console.warn('Failed to go on with a download', failure));

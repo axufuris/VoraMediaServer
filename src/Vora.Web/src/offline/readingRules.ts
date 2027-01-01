@@ -1,5 +1,6 @@
 import type { ReadingState } from '../api/Books/bookService';
 import type { ComicReadingState } from '../api/Comics/comicService';
+import type { EpisodeState } from './downloadInfo';
 
 const EBOOK_FINISHED_FROM = 0.97;
 const READING_AGAIN_FROM = 0.02;
@@ -35,6 +36,18 @@ export function afterAudiobookPlace(state: ReadingState, lengthSeconds: number, 
         positionSeconds: place.positionSeconds,
         playbackSpeed: place.playbackSpeed,
         progress: lengthSeconds > 0 ? Math.min(1, place.positionSeconds / lengthSeconds) : 0,
+        lastListenedAt: now,
+    };
+}
+
+export function afterEpisodePlace(state: EpisodeState, lengthSeconds: number, positionSeconds: number, now: string): EpisodeState {
+    const isFinished = state.isFinished || (lengthSeconds > 0 && positionSeconds >= lengthSeconds - ENDING_SECONDS);
+    return {
+        ...state,
+        positionSeconds,
+        progress: isFinished ? 1 : lengthSeconds > 0 ? Math.min(1, positionSeconds / lengthSeconds) : 0,
+        isFinished,
+        timesFinished: state.timesFinished + (isFinished && !state.isFinished ? 1 : 0),
         lastListenedAt: now,
     };
 }

@@ -8,6 +8,7 @@ import { bookPlayable, type PlayableBook } from '../../utils/playables';
 import { hasStarted, isEbook, startLabel } from '../../utils/bookProgress';
 import { PLAYLIST_PARAM } from '../../hooks/useNextInPlaylist';
 import { menuAction, menuSeparator, type MenuEntry } from '../Client/Primitives/menuEntries';
+import { bookSeriesDownload } from '../Downloads/downloadTargets';
 import { useDownloadActions } from '../Downloads/useDownloadActions';
 import { isOffline } from '../../offline/offlineMode';
 import { collectionEntry, useAddToCollection } from '../Collections/addToCollection';
@@ -35,7 +36,7 @@ export interface BookActions {
     markUnfinished: (bookId: string) => Promise<boolean>;
     startOver: (book: StartableBook) => Promise<boolean>;
     hide: (bookId: string) => Promise<boolean>;
-    seriesMarks: (seriesId: string, format: BookFormat) => MenuEntry[];
+    seriesMarks: (seriesId: string, format: BookFormat, name: string) => MenuEntry[];
     menuFor: (book: ActionableBook, options?: { onBookPage?: boolean }) => MenuEntry[];
 }
 
@@ -106,9 +107,10 @@ export function useBookActions(serverId?: string, onChanged?: () => void, list?:
                 return reset;
             },
             hide: bookId => send(bookService.hideFromContinueListening, bookId),
-            seriesMarks: (seriesId, format) => [
+            seriesMarks: (seriesId, format, name) => [
                 menuAction('read-all', 'Mark all as read', () => markSeries(seriesId, true, { format })),
                 menuAction('unread-all', 'Mark all as unread', () => markSeries(seriesId, false, { format })),
+                ...downloads.groupMenuFor(bookSeriesDownload(seriesId, name, format, serverId)),
             ],
             menuFor: (book, options) => {
                 const started = hasStarted(book) || book.isFinished;

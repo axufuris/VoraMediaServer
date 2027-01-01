@@ -5,7 +5,7 @@ export type DownloadQuality = 'Original' | 'P1080' | 'P720';
 export type DownloadStatus = 'Ready' | 'Preparing' | 'NotPossible' | 'NotFound';
 export type DownloadRole = 'Package' | 'Audio' | 'Video' | 'Subtitle' | 'Cover' | 'Backdrop';
 export type CheckedState = 'Ok' | 'NotAllowed' | 'Gone' | 'Newer';
-export type ProgressAction = 'Place' | 'Finished' | 'Unfinished' | 'Bookmark' | 'Annotation';
+export type ProgressAction = 'Place' | 'Finished' | 'Unfinished' | 'Played' | 'Bookmark' | 'Annotation';
 export type ProgressState = 'Saved' | 'Older' | 'NotFound' | 'Invalid';
 
 export interface DownloadItem {
@@ -62,6 +62,8 @@ export interface DownloadProgress {
     secondsAgo: number;
     deviceName: string;
     positionSeconds?: number;
+    playedSeconds?: number;
+    completed?: boolean;
     locator?: string;
     progress?: number;
     pageIndex?: number;

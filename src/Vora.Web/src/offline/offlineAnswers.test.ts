@@ -97,4 +97,24 @@ describe('answering without the server', () => {
 
         expect(turnedAround([panel(0, 0), panel(0.5, 0.02), panel(0, 0.5), panel(0.5, 0.5)]).map(({ left, top }) => [left, top])).toEqual([[0.5, 0.02], [0, 0], [0.5, 0.5], [0, 0.5]]);
     });
+
+    it('plays a saved song and lists the play for the server', async () => {
+        fake.put(savedDownload(bookInfo({ id: OTHER, type: 'Track', parts: [{ name: 'part-1.flac', startSeconds: 0, durationSeconds: 200 }] })));
+
+        expect(await answerOffline({ method: 'POST', path: `/music/tracks/${OTHER}/play?quality=low` })).toMatchObject({ url: `/vora-saved/${PROFILE}/media-${OTHER}/part-1.flac` });
+        await answerOffline({ method: 'POST', path: `/music/tracks/${OTHER}/played`, body: { durationListenedSeconds: 190, completed: true } });
+        expect(list(fake)).toMatchObject([{ id: OTHER, action: 'Played', playedSeconds: 190, completed: true }]);
+    });
+
+    it('keeps the place in a podcast episode and finishes it', async () => {
+        const state = { episodeId: OTHER, positionSeconds: 10, progress: 0.01, isFinished: false, timesFinished: 0 };
+        fake.put(savedDownload(bookInfo({ id: OTHER, type: 'Podcast', parts: [{ name: 'part-1.mp3', startSeconds: 0, durationSeconds: 1000 }] })), { 'state.json': state });
+
+        expect(await answerOffline({ method: 'GET', path: `/podcasts/episodes/${OTHER}/audio` })).toEqual({ url: `/vora-saved/${PROFILE}/media-${OTHER}/part-1.mp3` });
+        await answerOffline({ method: 'POST', path: `/podcasts/episodes/${OTHER}/state`, body: { positionSeconds: 400 } });
+        expect(list(fake)).toMatchObject([{ kind: 'PodcastEpisode', action: 'Place', positionSeconds: 400 }]);
+        await answerOffline({ method: 'POST', path: `/podcasts/episodes/${OTHER}/state`, body: { positionSeconds: 1000, isPlayed: true } });
+        expect(list(fake).at(-1)).toMatchObject({ kind: 'PodcastEpisode', action: 'Finished' });
+        expect(fake.read(`media-${OTHER}`, 'state.json')).toMatchObject({ isFinished: true, timesFinished: 1 });
+    });
 });

@@ -4,8 +4,9 @@ import type { DownloadCheck, PreparedDownload } from '../api/Downloads/downloadS
 import { allowAccess, BOOK, bookInfo, fakeDownloads, OTHER, PROFILE, savedDownload, type FakeDownloads } from '../test/fakeDownloads';
 import { blockDownloads, closeDownloads, getDownloads, openDownloads, removeFinished, setRemovesWhenFinished, startDownload, syncDownloads, USUAL_LIMIT_BYTES } from './downloadManager';
 
-const mocks = vi.hoisted(() => ({ check: vi.fn(), prepare: vi.fn(), sendProgress: vi.fn(), getBook: vi.fn(), getState: vi.fn(), getBookmarks: vi.fn() }));
+const mocks = vi.hoisted(() => ({ check: vi.fn(), prepare: vi.fn(), sendProgress: vi.fn(), getBook: vi.fn(), getState: vi.fn(), getBookmarks: vi.fn(), getEpisodes: vi.fn() }));
 vi.mock('../api/Downloads/downloadService', () => ({ downloadService: mocks }));
+vi.mock('../api/Podcasts/podcastService', () => ({ podcastService: mocks }));
 vi.mock('../api/Books/bookService', () => ({ bookService: mocks }));
 vi.mock('./savedProfiles', () => ({ rememberProfiles: () => Promise.resolve(), removeOtherAccounts: () => Promise.resolve() }));
 
@@ -149,5 +150,25 @@ describe('the downloads of a profile', () => {
         vi.setSystemTime(Date.now() + 10 * 60_000);
         await removeFinished();
         expect([...fake.records.keys()]).toEqual([`media-${OTHER}`]);
+    });
+
+    it('saves a podcast episode with its show and place, and follows it while it plays', async () => {
+        await openDownloads(PROFILE);
+        const episode = { id: OTHER, type: 'Podcast' as const, title: 'Fog', line: 'Harbour Talk', group: { id: 'show', title: 'Harbour Talk' }, lengthSeconds: 1000, feedId: 'feed', positionSeconds: 100 };
+        const file = { role: 'Audio' as const, name: 'audio.mp3', url: '/api/downloads/file/a', sizeBytes: null, contentType: 'audio/mpeg' };
+        await startDownload(episode, prepared({ kind: 'PodcastEpisode', id: OTHER, files: [file] }));
+
+        const key = `media-${OTHER}`;
+        expect(JSON.parse(vi.mocked(fake.bridge.save).mock.calls[0][2])).toMatchObject({ type: 'Podcast', feedId: 'feed', group: { id: 'show' } });
+        expect(fake.read(key, 'state.json')).toMatchObject({ episodeId: OTHER, positionSeconds: 100, progress: 0.1 });
+
+        window.dispatchEvent(new CustomEvent('podcast:episode-state-changed', { detail: { episodeId: OTHER, positionSeconds: 500, isPlayed: false } }));
+        await vi.waitFor(() => expect(fake.read(key, 'state.json')).toMatchObject({ positionSeconds: 500 }));
+
+        mocks.getEpisodes.mockResolvedValue([{ id: OTHER, positionSeconds: 800, isPlayed: false }, { id: BOOK, positionSeconds: 5, isPlayed: false }]);
+        await syncDownloads();
+        expect(mocks.check.mock.calls[0][1]).toMatchObject([{ kind: 'PodcastEpisode', id: OTHER }]);
+        expect(mocks.getEpisodes).toHaveBeenCalledWith('feed', 500, undefined);
+        expect(fake.read(key, 'state.json')).toMatchObject({ positionSeconds: 800 });
     });
 });

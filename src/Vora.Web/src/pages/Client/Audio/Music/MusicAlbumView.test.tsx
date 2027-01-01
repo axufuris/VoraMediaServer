@@ -25,6 +25,7 @@ const renderAlbum = (currentAlbum: AlbumVM, tracks: TrackVM[], extra: { quality?
         handleSetAlbumRating={vi.fn()}
         handleSetTrackRating={vi.fn()}
         toggleTrackLike={vi.fn()}
+        downloadEntries={[]}
         onEditAlbum={vi.fn()}
         onEditTrack={vi.fn()}
         onTrackContextMenu={vi.fn()}

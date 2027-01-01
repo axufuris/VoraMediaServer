@@ -1,8 +1,14 @@
 import type { BookDetails, ReadingState } from '../api/Books/bookService';
 import type { ComicIssueDetails, ComicReadingState } from '../api/Comics/comicService';
+import type { DownloadKind } from '../api/Downloads/downloadService';
 import type { SavedDownload } from '../desktop/desktopBridge';
 
-export type DownloadType = 'EBook' | 'Comic' | 'Audiobook';
+export type DownloadType = 'EBook' | 'Comic' | 'Audiobook' | 'Track' | 'Podcast';
+
+export interface DownloadGroupName {
+    id: string;
+    title: string;
+}
 
 export interface DownloadPart {
     name: string;
@@ -17,7 +23,9 @@ export interface DownloadInfo {
     line: string;
     version: string | null;
     serverState: 'Ok' | 'Gone' | 'Newer';
-    group: { id: string; title: string } | null;
+    group: DownloadGroupName | null;
+    place?: number | null;
+    feedId?: string;
     coverUrl: string | null;
     coverName: string | null;
     packageName: string | null;
@@ -26,7 +34,16 @@ export interface DownloadInfo {
     timesFinished: number;
 }
 
-export type TitleState = ReadingState | ComicReadingState;
+export interface EpisodeState {
+    episodeId: string;
+    positionSeconds: number;
+    progress: number;
+    isFinished: boolean;
+    timesFinished: number;
+    lastListenedAt?: string | null;
+}
+
+export type TitleState = ReadingState | ComicReadingState | EpisodeState;
 export type TitleDetails = BookDetails | ComicIssueDetails;
 
 export interface DownloadedTitle {
@@ -46,6 +63,25 @@ export const isBookDetails = (details: TitleDetails): details is BookDetails => 
 
 export const isBookState = (state: TitleState): state is ReadingState => 'bookId' in state;
 
+export const isComicState = (state: TitleState): state is ComicReadingState => 'pageIndex' in state;
+
+export const isEpisodeState = (state: TitleState): state is EpisodeState => 'episodeId' in state;
+
+export const kindOf = (type: DownloadType): DownloadKind => (type === 'Podcast' ? 'PodcastEpisode' : 'Media');
+
+export const isSound = (type: DownloadType): boolean => type === 'Audiobook' || type === 'Track' || type === 'Podcast';
+
+export function episodeState(episodeId: string, positionSeconds: number, isPlayed: boolean, lengthSeconds: number, before?: EpisodeState | null, at?: string | null): EpisodeState {
+    return {
+        episodeId,
+        positionSeconds: isPlayed ? 0 : positionSeconds,
+        progress: isPlayed ? 1 : lengthSeconds > 0 ? Math.min(1, positionSeconds / lengthSeconds) : 0,
+        isFinished: isPlayed,
+        timesFinished: (before?.timesFinished ?? 0) + (isPlayed && before && !before.isFinished ? 1 : 0),
+        lastListenedAt: at ?? before?.lastListenedAt ?? null,
+    };
+}
+
 export function parseInfo(download: SavedDownload): DownloadInfo | null {
     try {
         const info = JSON.parse(download.info) as DownloadInfo;
@@ -58,13 +94,14 @@ export function parseInfo(download: SavedDownload): DownloadInfo | null {
 export const typeOf = (details: TitleDetails): DownloadType =>
     !isBookDetails(details) ? 'Comic' : details.format === 'EBook' ? 'EBook' : 'Audiobook';
 
-export function describeTitle(details: TitleDetails): Pick<DownloadInfo, 'id' | 'type' | 'title' | 'line' | 'group' | 'coverUrl' | 'lengthSeconds' | 'timesFinished'> {
+export function describeTitle(details: TitleDetails): Pick<DownloadInfo, 'id' | 'type' | 'title' | 'line' | 'group' | 'place' | 'coverUrl' | 'lengthSeconds' | 'timesFinished'> {
     const shared = { id: details.id, type: typeOf(details), title: details.title, coverUrl: details.coverUrl ?? null, timesFinished: details.state.timesFinished };
     if (isBookDetails(details)) {
         return {
             ...shared,
             line: details.authors ?? '',
             group: details.seriesId && details.seriesName ? { id: details.seriesId, title: details.seriesName } : null,
+            place: details.seriesPosition ?? null,
             lengthSeconds: details.lengthSeconds,
         };
     }

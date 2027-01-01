@@ -1,5 +1,6 @@
-import type { DownloadedTitle, TitleState } from '../../offline/downloadInfo';
-import { USUAL_LIMIT_BYTES, type DownloadsState, type QueuedTitle } from '../../offline/downloadManager';
+import type { DownloadSpace } from '../../desktop/desktopBridge';
+import type { DownloadedTitle, DownloadType, TitleState } from '../../offline/downloadInfo';
+import { USUAL_LIMIT_BYTES, type DownloadsState, type PreparedTarget, type QueuedTitle } from '../../offline/downloadManager';
 import { formatLength } from '../../utils/bookProgress';
 
 const MIB = 1024 ** 2;
@@ -18,6 +19,30 @@ export function downloadSize(bytes: number): string {
     }
     return `${Math.max(1, Math.round(bytes / MIB))} MB`;
 }
+
+const NAMES: Record<DownloadType, [one: string, many: string]> = {
+    EBook: ['book', 'books'],
+    Audiobook: ['book', 'books'],
+    Comic: ['issue', 'issues'],
+    Track: ['song', 'songs'],
+    Podcast: ['episode', 'episodes'],
+};
+
+export function countLine(types: DownloadType[]): string {
+    const [one, many] = new Set(types).size === 1 ? NAMES[types[0]] : ['title', 'titles'];
+    return `${types.length} ${types.length === 1 ? one : many}`;
+}
+
+export function sizeLine(chosen: PreparedTarget[], space: DownloadSpace | null): string {
+    const known = chosen.filter(({ prepared }) => prepared.totalBytes !== null);
+    const bytes = known.reduce((sum, { prepared }) => sum + (prepared.totalBytes ?? 0), 0);
+    const isAbout = known.length < chosen.length || known.some(({ prepared }) => prepared.isEstimate);
+    const size = known.length === 0 ? 'size unknown' : `${isAbout ? 'about ' : ''}${downloadSize(bytes)}`;
+    const count = chosen.length > 1 ? [countLine(chosen.map(({ target }) => target.type))] : [];
+    return [...count, count.length > 0 ? size : size[0].toUpperCase() + size.slice(1), ...(space ? [`${downloadSize(space.freeBytes)} free`] : [])].join(' · ');
+}
+
+export const leftOutLine = (count: number): string => (count === 1 ? "1 of them can't be downloaded." : `${count} of them can't be downloaded.`);
 
 export type StatusTone = 'muted' | 'danger' | 'warning' | 'accent';
 
@@ -40,7 +65,7 @@ export function readingLine(type: DownloadedTitle['info']['type'], state: TitleS
     if (!state) return '';
     if (state.isFinished) return 'Finished';
     if (state.progress <= 0) return '';
-    if (type === 'Audiobook' && 'positionSeconds' in state) return `${formatLength(Math.max(0, lengthSeconds - state.positionSeconds))} left`;
+    if (type !== 'EBook' && 'positionSeconds' in state) return `${formatLength(Math.max(0, lengthSeconds - state.positionSeconds))} left`;
     return `${Math.max(1, Math.round(state.progress * 100))}% read`;
 }
 
@@ -65,7 +90,7 @@ export function statusOf({ download, info, state }: DownloadedTitle, isLocked: b
 export const queuedStatus = ({ progress, problem }: QueuedTitle): DownloadStatus =>
     problem !== null
         ? { text: problem || STOPPED_LINE, tone: 'danger' }
-        : { text: `Preparing on your server…${progress ? ` ${Math.round(progress)}%` : ''}`, tone: 'muted' };
+        : { text: `Preparing on your server…${progress ? ` ${Math.round(progress * 100)}%` : ''}`, tone: 'muted' };
 
 export const isUnfinished = ({ download }: DownloadedTitle): boolean => download.state !== 'saved';
 
@@ -108,7 +133,7 @@ export function groupsOf(titles: DownloadedTitle[]): DownloadGroup[] {
     return [...byGroup].map(([id, each]) => ({
         id,
         title: each.length > 1 ? each[0].info.group?.title ?? null : null,
-        titles: each,
+        titles: [...each].sort((a, b) => (a.info.place ?? 0) - (b.info.place ?? 0)),
         bytes: sizeOf(each),
     })).sort((a, b) => b.bytes - a.bytes);
 }

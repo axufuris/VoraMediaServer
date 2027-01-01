@@ -7,11 +7,12 @@ import { PLAYLIST_PARAM } from '../../hooks/useNextInPlaylist';
 import { issueStarted, readLabel } from '../../utils/comicLabels';
 import { menuAction, menuSeparator, type MenuEntry } from '../Client/Primitives/menuEntries';
 import { isOffline } from '../../offline/offlineMode';
+import { comicSeriesDownload } from '../Downloads/downloadTargets';
 import { useDownloadActions } from '../Downloads/useDownloadActions';
 import { collectionEntry, useAddToCollection } from '../Collections/addToCollection';
 import { useAddToPlaylist } from '../Collections/addToPlaylist';
 
-type MarkedSeries = Pick<ComicSeriesItem, 'id' | 'issues' | 'unread'> & { libraryId?: string };
+type MarkedSeries = Pick<ComicSeriesItem, 'id' | 'issues' | 'unread' | 'title'> & { libraryId?: string };
 type MarkedIssue = Pick<ComicIssueItem, 'id' | 'seriesId' | 'title' | 'coverUrl' | 'readingOrder' | 'progress' | 'isFinished'> & { libraryId?: string; seriesTitle?: string };
 
 export interface ComicActions {
@@ -84,6 +85,7 @@ export function useComicActions(serverId?: string, onChanged?: () => void, playl
                 ...(series.unread > 0 || series.issues === 0 ? [menuAction('read-all', 'Mark all as read', () => { void actions.markSeries(series.id, true); })] : []),
                 ...(series.unread < series.issues || series.issues === 0 ? [menuAction('unread-all', 'Mark all as unread', () => { void actions.markSeries(series.id, false); })] : []),
                 ...(addToCollection && series.libraryId ? [collectionEntry(addToCollection, { id: series.id, libraryId: series.libraryId, serverId })] : []),
+                ...downloads.groupMenuFor(comicSeriesDownload(series.id, series.title, serverId)),
             ],
             seriesMenu: series => [
                 menuAction('read', 'Read', () => { void actions.readSeries(series.id); }),

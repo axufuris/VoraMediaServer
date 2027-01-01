@@ -1,4 +1,4 @@
-import type { DownloadProgress } from '../api/Downloads/downloadService';
+import type { DownloadKind, DownloadProgress } from '../api/Downloads/downloadService';
 import { downloadService } from '../api/Downloads/downloadService';
 import { newId } from '../utils/deviceId';
 import { readSaved, writeSaved } from './offlineMode';
@@ -6,7 +6,7 @@ import { readSaved, writeSaved } from './offlineMode';
 const LIST_TEXT = 'progress.json';
 const AT_ONCE = 500;
 
-export type ProgressNote = Omit<DownloadProgress, 'key' | 'kind' | 'secondsAgo' | 'deviceName'>;
+export type ProgressNote = Omit<DownloadProgress, 'key' | 'kind' | 'secondsAgo' | 'deviceName'> & { kind?: DownloadKind };
 
 interface ListedProgress extends ProgressNote {
     key: string;
@@ -53,7 +53,7 @@ export async function sendProgressList(profileId: string, serverId?: string): Pr
         const sent = [...list].sort((a, b) => a.at - b.at).slice(0, AT_ONCE);
         const results = await downloadService.sendProgress(sent.map(({ at, ...entry }) => ({
             ...entry,
-            kind: 'Media',
+            kind: entry.kind ?? 'Media',
             secondsAgo: Math.max(0, Math.round((Date.now() - at) / 1000)),
         })), serverId);
         const done = new Set(results.map(result => result.key));

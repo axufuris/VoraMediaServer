@@ -6,6 +6,7 @@ import type { LibraryItem } from '../api/Media/libraryService';
 import { musicService, type ArtistTrackVM, type MusicSource } from '../api/Music/musicService';
 import type { PodcastFeedEpisodeVM } from '../api/Podcasts/podcastService';
 import type { PlayableMedia } from '../contexts/usePlayer';
+import { isEpisodeState, type DownloadedTitle, type DownloadInfo } from '../offline/downloadInfo';
 import { audioQualityStore } from './audioQuality';
 import { serverVault } from './serverVault';
 import { secureImageUrl } from './secureImageUrl';
@@ -56,6 +57,33 @@ export function trackPlayable(track: LibraryItem, serverId?: string): PlayableMe
         serverId: server?.id,
         container: 'audio',
         playbackContextType: 'Music',
+    };
+}
+
+export const savedTrackPlayable = (song: DownloadInfo, coverUrl: string | null, serverId?: string): PlayableMedia => ({
+    id: song.id,
+    title: song.title,
+    subtitle: trackSubtitle(song.line, song.group?.title),
+    ...songCredits(song.line, song.group?.title),
+    posterUrl: coverUrl ?? undefined,
+    streamUrl: '',
+    serverId: resolveServer(serverId)?.id,
+    container: 'audio',
+    playbackContextType: 'Music',
+});
+
+export function savedEpisodePlayable({ info, state }: DownloadedTitle, coverUrl: string | null, streamUrl: string, serverId?: string): PlayableMedia {
+    const at = state && isEpisodeState(state) && !state.isFinished ? state.positionSeconds : 0;
+    return {
+        id: info.id,
+        title: info.title,
+        subtitle: info.line,
+        posterUrl: coverUrl ?? undefined,
+        streamUrl,
+        serverId: resolveServer(serverId)?.id,
+        container: 'audio',
+        playbackContextType: 'Podcast',
+        startPosition: at > 5 ? at : 0,
     };
 }
 

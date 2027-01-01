@@ -41,6 +41,9 @@ import MusicArtistsGrid from './Music/MusicArtistsGrid';
 import MusicAlbumsView from './Music/MusicAlbumsView';
 import { songCredits, trackSubtitle } from '../../../utils/trackSubtitle';
 import { albumCover } from '../../../utils/albumCover';
+import ActionRows from '../../../components/Client/Primitives/ActionRows';
+import { albumDownload, trackTarget } from '../../../components/Downloads/downloadTargets';
+import { useDownloadActions } from '../../../components/Downloads/useDownloadActions';
 import MenuItem from '../../../components/Client/Primitives/MenuItem';
 
 const NAV_STORAGE_KEY = SessionKeys.musicNavState;
@@ -622,6 +625,7 @@ export default function MusicTab() {
         return `${m}:${s.toString().padStart(2, '0')}`;
     };
 
+    const downloads = useDownloadActions(serverId);
     const buildPlayableForTrack = useCallback((track: TrackVM, album: AlbumVM): PlayableMedia => {
         const server = serverId ? serverVault.getServer(serverId) : serverVault.getActiveServer();
         const baseUrl = server?.url || (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/api\/?$/, '') || '';
@@ -994,6 +998,7 @@ export default function MusicTab() {
                     toggleTrackLike={toggleTrackLike}
                     onEditAlbum={(album) => setEditing({ kind: 'album', album })}
                     onEditTrack={(track) => setEditing({ kind: 'track', track })}
+                    downloadEntries={currentAlbum ? downloads.groupMenuFor(albumDownload(currentAlbum, tracks)) : []}
                     onTrackContextMenu={(payload) => setTrackContextMenu(payload)}
                     formatDuration={formatDuration}
                 />
@@ -1179,6 +1184,7 @@ export default function MusicTab() {
                     >
                         Add to Playlist...
                     </MenuItem>
+                    <ActionRows entries={downloads.menuFor(trackTarget(trackContextMenu.track, currentAlbum))} onDone={() => setTrackContextMenu(null)} />
                     <div className="border-t border-[var(--vora-border-subtle)] my-1" />
                     <MenuItem
                         onClick={() => { startRadioFromSeed({ seedKind: 'Track', seedTrackId: trackContextMenu.track.id }); setTrackContextMenu(null); }}
