@@ -649,7 +649,6 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Books.Scanning.IBookCoverStore, Vora.Application.Books.Scanning.BookCoverStore>();
         services.AddSingleton<Vora.Application.Books.Scanning.IEbookReader, Vora.Application.Books.Scanning.EbookReader>();
         services.AddScoped<Vora.Application.Books.Scanning.IEbookScanManager, Vora.Application.Books.Scanning.EbookScanManager>();
-        services.AddSingleton<Vora.Application.Books.Reading.IEbookShelf, Vora.Application.Books.Reading.EbookShelf>();
         services.AddScoped<Vora.Application.Books.Scanning.IAudiobookScanManager, Vora.Application.Books.Scanning.AudiobookScanManager>();
         services.AddScoped<ILibraryMigrationManager, LibraryMigrationManager>();
         services.AddSingleton<ILibraryMigrationJobRunner, LibraryMigrationJobRunner>();
