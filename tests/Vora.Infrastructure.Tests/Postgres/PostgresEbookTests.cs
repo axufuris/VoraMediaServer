@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using NSubstitute;
 using Vora.Application.Analysis;
 using Vora.Application.Books;
+using Vora.Application.Books.Import;
 using Vora.Application.Books.Reading;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Media;
@@ -243,6 +244,41 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         var history = await UseAsync((_, reading) => reading.GetHistoryAsync(_profileId, BookFormat.EBook, _everything, true, 0, 50, Token));
         history.Items.Should().HaveCount(2).And.OnlyContain(h => h.Format == BookFormat.EBook && h.DeviceName == "Tablet");
         (await UseAsync((_, reading) => reading.GetHistoryAsync(_profileId, BookFormat.Audiobook, _everything, true, 0, 50, Token))).Total.Should().Be(0);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task An_imported_history_is_kept_once_and_a_started_book_joins_Continue_Reading()
+    {
+        await SeedAsync();
+        AddEpub($"{Author}/Salt.epub", "Salt");
+        AddEpub($"{Author}/Stone.epub", "Stone");
+        await ScanAsync();
+        var books = await BooksAsync();
+        var file = "Title,Authors,Read Status,Dates Read,Star Rating\n"
+            + $"Salt,{Author},read,\"2022/01/01-2022/01/10, 2023/05/08\",4.25\n"
+            + $"Stone,{Author},currently-reading,,\n";
+
+        (await ImportAsync(file, save: false)).NewlyRead.Should().Be(1);
+        (await UseAsync((_, reading) => reading.GetHistoryAsync(_profileId, null, _everything, true, 0, 50, Token))).Total.Should().Be(0);
+
+        var saved = await ImportAsync(file, save: true);
+        var again = await ImportAsync(file, save: true);
+
+        saved.Should().BeEquivalentTo(new { NewlyRead = 1, DatesAdded = 2, RatingsAdded = 1, Started = 1 });
+        again.Should().BeEquivalentTo(new { NewlyRead = 0, AlreadyRead = 1, DatesAdded = 0, RatingsAdded = 0, Started = 0 });
+        var history = await UseAsync((_, reading) => reading.GetHistoryAsync(_profileId, null, _everything, true, 0, 50, Token));
+        history.Items.Should().HaveCount(2).And.OnlyContain(h => h.BookId == books[0].Id && h.FinishedAt != null);
+        (await UseAsync((rows, _) => rows.GetUnreadAsync(_profileId, _everything, 10, Token))).Should().ContainSingle().Which.Id.Should().Be(books[1].Id);
+
+        await UseAsync((_, reading) => reading.HideFromContinueListeningAsync(_profileId, books[1].Id, _everything, Token));
+        (await UseAsync((rows, _) => rows.GetUnreadAsync(_profileId, _everything, 10, Token))).Should().BeEmpty();
+    }
+
+    private async Task<ReadingImportVM> ImportAsync(string file, bool save)
+    {
+        await using var db = database.NewContext();
+        var manager = new ReadingImportManager(new ReadingImportRepository(db), _notifier, NullLogger<ReadingImportManager>.Instance);
+        return await manager.RunAsync(_profileId, file, false, save, _everything, Token) ?? throw new InvalidOperationException("The file was refused.");
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
