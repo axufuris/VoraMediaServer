@@ -111,6 +111,8 @@ public class AudiobookIdentityTests
     [Theory]
     [InlineData("The Harbour (Part 2)")]
     [InlineData("The Harbour (Disc 1)")]
+    [InlineData("The Harbour (Volume 2)")]
+    [InlineData("The Harbour (Book 3)")]
     [InlineData("Room 12: The Harbour")]
     public void A_number_that_is_not_a_place_in_a_series_stays_in_the_title(string tag)
     {

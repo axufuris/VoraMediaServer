@@ -25,6 +25,14 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
             .SelectMany(b => b.MediaParts.Select(p => new KnownBookFile(b.Id, p.FilePath, p.FileSizeBytes, p.LastAnalyzedAt)))
             .ToListAsync();
 
+    public Task<List<Guid>> GetLibrariesReadBeforeAsync(DateTime moment, CancellationToken cancellationToken = default) =>
+        context.Books
+            .AsNoTracking()
+            .Where(b => b.MissingSince == null && b.MediaParts.Any(p => p.LastAnalyzedAt < moment))
+            .Select(b => b.LibraryId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
     public Task<SavedBook> SaveAsync(AudiobookScanRecord record, CancellationToken cancellationToken = default) =>
         SaveThroughGateAsync(() => SaveWithinGateAsync(record, cancellationToken), record.FolderPath, cancellationToken);
 

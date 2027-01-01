@@ -46,6 +46,7 @@ public static class StartupTaskExtensions
         await MergeEpisodeRangeTitlesAsync(services);
         await RefreshVoraPosterAddressesAsync(services);
         await QueueScrubSheetSplitAsync(services);
+        await QueueBooksToReadAgainAsync(services);
         await RemoveOnlineEndMarkersFromEpisodeRangesAsync(services);
         await PreloadIptvEpgCacheAsync(services);
     }
@@ -77,6 +78,21 @@ public static class StartupTaskExtensions
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Could not check for scrub-bar sprites to split into sheets; they are checked again at the next start.");
+        }
+    }
+
+    private static async Task QueueBooksToReadAgainAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        try
+        {
+            var tasks = scope.ServiceProvider.GetRequiredService<Vora.Application.Tasks.ITaskQueueManager>();
+            var books = scope.ServiceProvider.GetRequiredService<Vora.Application.Books.Scanning.IBookScanRepository>();
+            foreach (var libraryId in await books.GetLibrariesReadBeforeAsync(Vora.Application.Books.Scanning.BookFileReading.FilesAreReadThisWaySince)) tasks.QueueScanLibrary(libraryId);
+        }
+        catch (Exception ex)
+        {
+            scope.ServiceProvider.GetRequiredService<ILogger<Program>>().LogWarning(ex, "Could not check for books to read again; they are checked at the next start.");
         }
     }
 

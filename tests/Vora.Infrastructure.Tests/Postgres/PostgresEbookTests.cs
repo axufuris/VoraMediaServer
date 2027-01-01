@@ -39,6 +39,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
 
     private readonly string _root = Directory.CreateTempSubdirectory("vora-ebooks-").FullName;
     private readonly Guid _libraryId = Guid.NewGuid();
+    private DateTime _readAgainBefore = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
     private readonly Guid _profileId = Guid.NewGuid();
     private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
     private readonly IClientNotifier _notifier = Substitute.For<IClientNotifier>();
@@ -119,7 +120,7 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         var covers = new BookCoverStore(Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "artwork") }), NullLogger<BookCoverStore>.Instance);
         var manager = new EbookScanManager(
             new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), new SystemSettingsRepository(db), new BookScanRepository(db, media, new ReferenceWriteGate()),
-            media, NoSeriesCanvases.Instance, new EbookReader(covers, Pdf), _notifier, _arrivals, new FileGenreFiller(new FileGenreRepository(db), NullLogger<FileGenreFiller>.Instance), logger ?? NullLogger<EbookScanManager>.Instance);
+            media, NoSeriesCanvases.Instance, new EbookReader(covers, Pdf), _notifier, _arrivals, new FileGenreFiller(new FileGenreRepository(db), NullLogger<FileGenreFiller>.Instance), logger ?? NullLogger<EbookScanManager>.Instance) { ReadAgainBefore = _readAgainBefore };
         return only == null
             ? await manager.ScanLibraryAsync(_libraryId, false, Substitute.For<ITaskProgressReporter>(), Token)
             : await manager.ScanFolderOfAsync(_libraryId, only, Token);
@@ -162,6 +163,23 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
 
     private async Task<bool> ToggleAsync(Guid bookId) => await ListAsync(async list =>
         await list.ToggleAsync(_profileId, await list.GetTitleAsync(bookId, Token) ?? throw new InvalidOperationException("No such book."), Token));
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Files_read_before_the_rules_changed_are_read_once_more_by_an_ordinary_scan()
+    {
+        await SeedAsync();
+        AddEpub("one/first.epub", "The Harbour");
+        await ScanAsync();
+        (await ScanAsync()).Updated.Should().Be(0);
+
+        _readAgainBefore = DateTime.UtcNow;
+        await using var db = database.NewContext();
+        var books = new BookScanRepository(db, new MediaRepository(NullLogger<MediaRepository>.Instance, db), new ReferenceWriteGate());
+        (await books.GetLibrariesReadBeforeAsync(_readAgainBefore, TestContext.Current.CancellationToken)).Should().Contain(_libraryId);
+        (await ScanAsync()).Updated.Should().Be(1);
+        (await ScanAsync()).Updated.Should().Be(0);
+        (await books.GetLibrariesReadBeforeAsync(_readAgainBefore, TestContext.Current.CancellationToken)).Should().NotContain(_libraryId);
+    }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task A_person_split_by_an_older_scan_becomes_one_when_either_book_is_read_again()

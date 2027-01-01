@@ -150,7 +150,7 @@ public static partial class AudiobookIdentities
     [GeneratedRegex(@"^(?<Title>.+?)(?:\s*[(:]\s*(?<Series>[^():]+?)|\s+-\s+(?<Series>[^():]+?))?\s*,?\s*(?:\(\s*)?(?:\b(?:Book|Bk|Volume|Vol)\b\.?\s*#?|#)\s*(?<Position>\d{1,4}(?:\.\d+)?)\s*\)?$", RegexOptions.IgnoreCase)]
     private static partial Regex SeriesSuffix();
 
-    [GeneratedRegex(@"^(?<Title>.+?)\s*[\[(](?!(?:part|dis[ck]|cd|season|year|chapter|section|edition|issue|no|nr|v)\b)(?<Series>\p{L}[^()\[\]]*?)\s+(?<Position>\d{1,3}(?:\.\d+)?)[\])]$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(?<Title>.+?)\s*[\[(](?!(?:part|dis[ck]|cd|season|year|chapter|section|edition|issue|no|nr|v|vol|volume|book|tome|top)\b)(?<Series>\p{L}[^()\[\]]*?)\s+(?<Position>\d{1,3}(?:\.\d+)?)[\])]$", RegexOptions.IgnoreCase)]
     private static partial Regex SeriesInBrackets();
 
     [GeneratedRegex(@"^(?<Series>\p{L}[^:#]*?),?\s+#(?<Position>\d{1,4}(?:\.\d+)?)\s*(?::|\s[-\u2013])\s*(?<Title>\S.*)$")]
