@@ -6,6 +6,7 @@ import { remoteAccessService } from '../../../api/System/remoteAccessService';
 import { signInProvidersAdminService } from '../../../api/Auth/signInProvidersAdminService';
 import { requestAdminService } from '../../../api/Discovery/requestAdminService';
 import { iptvAdminService } from '../../../api/Iptv/iptvAdminService';
+import { readAlongService } from '../../../api/Books/readAlongService';
 import { podcastService } from '../../../api/Podcasts/podcastService';
 import type { CheckedStepId, SetupStatus } from './setupSummary';
 import type { SetupStepId } from './setupSteps';
@@ -24,6 +25,7 @@ const CHECKS: Record<CheckedStepId, (serverId?: string) => Promise<boolean>> = {
     livetv: async serverId => (await iptvAdminService.getPlaylists(serverId, 'Tv')).length > 0,
     radio: async serverId => (await iptvAdminService.getPlaylists(serverId, 'Radio')).length > 0,
     podcasts: async serverId => (await podcastService.getCatalog(serverId)).length > 0,
+    readalong: async serverId => (await readAlongService.getOverview(serverId)).isOn,
     ai: async serverId => (await aiSettingsService.getStatus(serverId)).configured,
     backups: async serverId => (await backupsService.getSettings(serverId)).autoBackupEnabled,
 };
