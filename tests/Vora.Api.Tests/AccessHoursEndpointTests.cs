@@ -128,6 +128,26 @@ public class AccessHoursEndpointTests(VoraApiTestFactory factory) : IClassFixtur
     }
 
     [Fact]
+    public async Task Hours_never_shut_out_the_main_profile_of_an_ordinary_account()
+    {
+        var home = await SeedAsync(mainHasHours: true);
+        using var main = As(home.AccountId, home.MainId);
+
+        (await main.GetAsync("/api/libraries", TestContext.Current.CancellationToken)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Only_a_server_admin_sees_the_notice()
+    {
+        var home = await SeedAsync(adminAccount: true);
+        using var admin = As(home.AccountId, home.MainId, isAdmin: true);
+        using var kid = As(home.AccountId, home.MainId);
+
+        (await admin.GetAsync("/api/settings/allowed-hours-notice", TestContext.Current.CancellationToken)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await kid.GetAsync("/api/settings/allowed-hours-notice", TestContext.Current.CancellationToken)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task A_closed_profile_can_read_its_hours()
     {
         var home = await SeedAsync();

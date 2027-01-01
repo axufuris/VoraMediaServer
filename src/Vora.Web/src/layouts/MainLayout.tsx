@@ -21,6 +21,7 @@ import LiveTvPlayer from '../components/Player/LiveTvPlayer';
 import AudiobookPlayer from '../components/Player/Audiobook/AudiobookPlayer';
 import LiveRadioPlayer from '../components/Player/LiveRadioPlayer';
 import NowPlayingFullscreen from '../components/Player/NowPlayingFullscreen';
+import AllowedHoursNotice from '../components/Admin/AllowedHoursNotice';
 import ProgramReminderNotices from '../components/Iptv/ProgramReminderNotices';
 import { useDialog } from '../dialogs';
 
@@ -405,6 +406,7 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
 
             <NowPlayingFullscreen />
             {flags.liveTv && <ProgramReminderNotices />}
+            {isServerAdmin && <AllowedHoursNotice serverId={serverId} />}
             </MediaItemMenuProvider>
             </AddToPlaylistProvider>
         </div>

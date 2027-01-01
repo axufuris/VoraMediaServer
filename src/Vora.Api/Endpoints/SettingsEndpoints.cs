@@ -9,6 +9,7 @@ using Vora.Application.Iptv;
 using Vora.Application.Plugins;
 using Vora.Application.Plugins.ViewModels;
 using Vora.Application.Settings;
+using Vora.Application.Users.AccessHours;
 using Vora.Application.Settings.ViewModels;
 using Vora.Application.Users.ViewModels;
 using Vora.Plugins.Dtos;
@@ -67,6 +68,17 @@ public static class SettingsEndpoints
             .WithName("UpdateSetupGuide")
             .Produces<SetupGuideVM>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status400BadRequest);
+
+        group.MapGet("/allowed-hours-notice", async (IAllowedHoursNotice notice) => Results.Ok(await notice.GetAsync()))
+            .WithName("GetAllowedHoursNotice")
+            .Produces<AllowedHoursNoticeVM>(StatusCodes.Status200OK);
+        group.MapDelete("/allowed-hours-notice", async (IAllowedHoursNotice notice) =>
+            {
+                await notice.DismissAsync();
+                return Results.NoContent();
+            })
+            .WithName("DismissAllowedHoursNotice")
+            .Produces(StatusCodes.Status204NoContent);
 
         group.MapGet("/client-defaults", GetClientDefaultsAsync)
             .WithName("GetClientDefaults")

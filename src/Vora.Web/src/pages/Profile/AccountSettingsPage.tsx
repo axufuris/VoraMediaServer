@@ -128,13 +128,15 @@ export default function AccountSettingsPage() {
     };
 
     const draftRequested = isProfileAdmin && searchParams.get('newProfile') === '1';
-    const shownProfile = editingProfile ?? (draftRequested && user ? requestedDraft : null);
+    const scheduleOf = isProfileAdmin ? user?.profiles.find(p => p.id === searchParams.get('schedule')) : undefined;
+    const shownProfile = editingProfile ?? (draftRequested && user ? requestedDraft : scheduleOf ?? null);
 
     const closeProfileEditor = () => {
         setEditingProfile(null);
-        if (!draftRequested) return;
+        if (!draftRequested && !scheduleOf) return;
         setSearchParams(params => {
             params.delete('newProfile');
+            params.delete('schedule');
             return params;
         }, { replace: true });
     };
@@ -293,6 +295,7 @@ export default function AccountSettingsPage() {
                             libraries={libraries}
                             iptvPlaylists={iptvPlaylists}
                             serverId={serverId}
+                            startOnSchedule={!editingProfile && !!scheduleOf}
                             onClose={closeProfileEditor}
                             onRefresh={() => setRefreshTrigger(prev => prev + 1)}
                             isProfileAdmin={isProfileAdmin}
@@ -312,6 +315,7 @@ interface ProfileEditorProps {
     onClose: () => void;
     onRefresh: () => void;
     isProfileAdmin: boolean;
+    startOnSchedule?: boolean;
 }
 
 type ProfileEditTab = 'basics' | 'parental' | 'access' | 'permissions' | 'schedule' | 'connections';
@@ -342,9 +346,9 @@ function RatingChoices({ title, columns, ratings, selected, onChange }: RatingCh
     );
 }
 
-function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onClose, onRefresh, isProfileAdmin }: ProfileEditorProps) {
+function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onClose, onRefresh, isProfileAdmin, startOnSchedule = false }: ProfileEditorProps) {
     const dialog = useDialog();
-    const [activeTab, setActiveTab] = useState<ProfileEditTab>('basics');
+    const [activeTab, setActiveTab] = useState<ProfileEditTab>(startOnSchedule ? 'schedule' : 'basics');
     const [editName, setEditName] = useState(profile.name);
     const [editImageUrl, setEditImageUrl] = useState(profile.profileImageUrl || '');
     const [editPin, setEditPin] = useState('');

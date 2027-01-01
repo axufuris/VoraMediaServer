@@ -17,7 +17,7 @@ public interface IProfileHours
 }
 
 // Only profiles with hours are kept, so one without any is a failed dictionary lookup and nothing more. The main
-// profile of an admin account is never among them: whoever can change the hours can't be shut out by them.
+// profile of an account is never among them: it sets the hours of the others, so they can't shut it out.
 public sealed class ProfileHours(IServiceScopeFactory scopes, TimeProvider time, ILogger<ProfileHours> logger) : IProfileHours, IDisposable
 {
     private static readonly TimeSpan ReadEvery = TimeSpan.FromSeconds(30);

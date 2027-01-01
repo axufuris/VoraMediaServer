@@ -107,7 +107,9 @@ A profile can have *Allowed Access Times* (the **Schedule** tab of the profile e
 
 **What stays open** (`OpenOutsideHours()` on the route): the account's profile list, PIN check and profile switch, the version and feature flags, the theme and template, the live connection (`/hubs/Vora`), the ping and end of a stream, and saving the place in an audiobook, book, comic, podcast or music queue (KOReader's too), so nothing is lost when the time runs out. `GET /api/users/profiles/me/access-hours` says whether the profile is open, when that changes, and the time zone; a client's locked screen uses it. The web client asks it every 30 seconds, and only for a profile with hours.
 
-**Who is never held to them:** the main profile of an admin account, so an admin can't be locked out, and API keys. Other profiles of an admin account are. On an account that isn't an admin's, hours on the main profile count, and the server admin can change them.
+**Who is never held to them:** the main profile of any account, because it sets the hours of the others and no client shows a Schedule tab for it, and API keys.
+
+**After the update.** Hours saved before the server checked them start to count at once. At its first start the server notes whether any profile has hours (`AllowedHoursNotice`, kept in `PluginSettings` under `vora_notices`, so no column was needed). If so, server admins see a notice on the web, in the client and in the admin, that names the profiles and the time zone and links to both. *Got it* ends it for every admin; *Remind me later* brings it back at the next visit. A server without such hours never shows it, also when hours are set later. `GET` / `DELETE /api/settings/allowed-hours-notice`.
 
 `ProfileHours` keeps the hours of the profiles that have any in memory: read again every 30 seconds, and at once when a profile is saved. If they can't be read, the last known ones stay in force.
 

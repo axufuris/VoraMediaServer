@@ -887,6 +887,7 @@ public static class ServiceRegistrationExtensions
         services.AddHttpContextAccessor();
         services.AddSingleton<Vora.Application.Users.AccessHours.IProfileHours, Vora.Application.Users.AccessHours.ProfileHours>();
         services.AddSingleton<Vora.Application.Users.AccessHours.ILinkViewer, Vora.Api.Authentication.HttpLinkViewer>();
+        services.AddScoped<Vora.Application.Users.AccessHours.IAllowedHoursNotice, Vora.Application.Users.AccessHours.AllowedHoursNotice>();
         services.AddScoped<Vora.Application.Users.AccessHours.IClosedProfileStreams, Vora.Application.Users.AccessHours.ClosedProfileStreams>();
         services.AddScoped<IAccountAdminManager, AccountAdminManager>();
         services.AddScoped<IAccessTemplateManager, AccessTemplateManager>();

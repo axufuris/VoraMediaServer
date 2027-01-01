@@ -20,7 +20,7 @@ public class PostgresAccessHoursTests(PostgresDatabase database) : IClassFixture
     }
 
     [Fact]
-    public async Task Every_profile_with_hours_is_read_but_a_server_admins_own()
+    public async Task Every_profile_with_hours_is_read_but_an_accounts_main_one()
     {
         Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
         await using var db = database.NewContext();
@@ -34,7 +34,9 @@ public class PostgresAccessHoursTests(PostgresDatabase database) : IClassFixture
 
         var read = await new UserRepository(db).GetProfileHoursAsync();
 
-        read.Select(window => window.ProfileId).Should().Contain([adminKid.Id, memberMain.Id]).And.NotContain(adminMain.Id);
+        read.Select(window => window.ProfileId).Should().Contain(adminKid.Id).And.NotContain([adminMain.Id, memberMain.Id]);
+        var named = await new UserRepository(db).GetProfilesWithHoursAsync();
+        named.Should().Contain(new ProfileWithHours(adminKid.Id, "Kid", admin.Id, "Admin")).And.NotContain(profile => profile.ProfileId == memberMain.Id);
         read.Single(window => window.ProfileId == adminKid.Id).Should().Be(new ProfileHoursWindow(adminKid.Id, "Kid", DayOfWeek.Saturday, TimeSpan.FromHours(8), TimeSpan.FromHours(20)));
     }
 

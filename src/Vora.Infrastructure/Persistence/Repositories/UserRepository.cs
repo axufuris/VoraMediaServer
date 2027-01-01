@@ -120,8 +120,17 @@ public class UserRepository(VoraDbContext context) : IUserRepository
     public Task<List<ProfileHoursWindow>> GetProfileHoursAsync() =>
         context.ProfileAccessSchedules
             .AsNoTracking()
-            .Where(s => !(s.UserProfile.IsAdmin && s.UserProfile.User.IsAdmin))
+            .Where(s => !s.UserProfile.IsAdmin)
             .Select(s => new ProfileHoursWindow(s.UserProfileId, s.UserProfile.Name, s.DayOfWeek, s.StartTime, s.EndTime))
+            .ToListAsync();
+
+    public Task<List<ProfileWithHours>> GetProfilesWithHoursAsync() =>
+        context.UserProfiles
+            .AsNoTracking()
+            .Where(p => !p.IsAdmin && p.AccessSchedules.Any())
+            .OrderBy(p => p.User.DisplayName)
+            .ThenBy(p => p.Name)
+            .Select(p => new ProfileWithHours(p.Id, p.Name, p.UserId, p.User.DisplayName))
             .ToListAsync();
 
     public Task<string?> GetAnyListenBrainzTokenAsync(CancellationToken cancellationToken) =>
