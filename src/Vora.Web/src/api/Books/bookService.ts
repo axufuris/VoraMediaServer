@@ -29,6 +29,17 @@ export interface BookListItem {
     isFinished: boolean;
     isProtected?: boolean;
     addedAt: string;
+    hidesSpoilers?: boolean;
+}
+
+export interface BookUpNext {
+    kind: 'None' | 'NextBook' | 'NextSeries';
+    book?: BookListItem | null;
+    seriesId?: string | null;
+    seriesName?: string | null;
+    hasMissingBooks: boolean;
+    pageUrl?: string | null;
+    credit?: CatalogCredit | null;
 }
 
 export interface BookPage {
@@ -257,6 +268,9 @@ export const bookService = {
 
     getBook: async (bookId: string, serverId?: string): Promise<BookDetails> =>
         (await apiClient.get<BookDetails>(`/books/${bookId}`, { serverId })).data,
+
+    getUpNext: async (bookId: string, serverId?: string): Promise<BookUpNext> =>
+        (await apiClient.get<BookUpNext>(`/books/${bookId}/up-next`, { serverId })).data,
 
     getSeries: async (libraryId: string, serverId?: string, favorite?: boolean): Promise<BookSeries[]> =>
         (await apiClient.get<BookSeries[]>('/books/series', { params: { libraryId, favorite }, serverId })).data,

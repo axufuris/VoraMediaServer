@@ -27,6 +27,7 @@ public sealed class EbookScanManager(
     IEbookReader reader,
     IClientNotifier notifier,
     IBookArrivals arrivals,
+    IFileGenreFiller genres,
     ILogger<EbookScanManager> logger) : IEbookScanManager
 {
     private const int FilesReadAtOnce = 4;
@@ -40,7 +41,11 @@ public sealed class EbookScanManager(
 
         var folders = target.Folders.Where(LibraryFolders.CanOpen).ToList();
         var files = folders.SelectMany(root => WithNeighbours(root, BookFilesIn(root, root, target, everyFolder: true))).ToList();
-        return await ScanAsync(libraryId, target, files, path => folders.Any(folder => LibraryFolders.Contains(folder, path)), force, progress, cancellationToken);
+        var result = await ScanAsync(libraryId, target, files, path => folders.Any(folder => LibraryFolders.Contains(folder, path)), force, progress, cancellationToken);
+
+        var onDisk = files.DistinctBy(file => file.Path).ToDictionary(file => file.Path, StringComparer.Ordinal);
+        await genres.FillAsync(libraryId, (path, _) => Task.FromResult(onDisk.TryGetValue(path, out var file) ? reader.ReadGenres(file) : null), progress, cancellationToken);
+        return result;
     }
 
     public async Task<BookScanResult> ScanFolderOfAsync(Guid libraryId, string filePath, CancellationToken cancellationToken = default)

@@ -52,12 +52,9 @@ public class ReadingShelfRepository(VoraDbContext context) : IReadingShelfReposi
         {
             if (picks.Count == limit) break;
             var next = await books
-                .Where(b => b.SeriesId == last.SeriesId && b.SeriesPosition > last.SeriesPosition)
-                .Where(b => !states.Any(s => s.MediaItemId == b.Id && s.IsFinished) && !context.Books.Any(o => o.WorkId != null && o.WorkId == b.WorkId && states.Any(s => s.MediaItemId == o.Id && s.IsFinished)))
-                .OrderBy(b => b.SeriesPosition)
-                .ThenBy(b => b.Format == last.Format ? 0 : 1)
-                .ThenBy(b => b.AddedAt)
-                .ThenBy(b => b.Id)
+                .Unfinished(context, profileId)
+                .After(last.SeriesId, last.SeriesPosition)
+                .InSeriesOrder(last.Format)
                 .Select(b => new { b.Id, b.Format })
                 .FirstOrDefaultAsync(cancellationToken);
             if (next != null) picks.Add(new ReadingShelfPick(next.Id, next.Format == BookFormat.Audiobook ? ReadingShelfKind.Audiobook : ReadingShelfKind.Book));

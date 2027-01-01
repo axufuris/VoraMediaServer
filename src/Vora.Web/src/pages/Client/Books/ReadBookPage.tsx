@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { dictionaryService } from '../../../api/Books/dictionaryService';
 import { bookService, type BookDetails, type ReadingState } from '../../../api/Books/bookService';
+import FinishedEbook from '../../../components/Reader/FinishedEbook';
 import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import BookReader, { type NextBook } from '../../../components/Reader/BookReader';
@@ -157,6 +158,7 @@ function OpenReader({ open, serverId, onClose, onFailed, next }: OpenReaderProps
             onClose={onClose}
             onRetry={renewAddress}
             canSearch
+            ending={next ? undefined : <FinishedEbook bookId={book.id} title={book.title} serverId={serverId} />}
             notes={notes}
             readAlong={readAlong}
             onNarration={setOwnNarration}

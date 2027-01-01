@@ -10,6 +10,7 @@ export interface NextInPlaylist {
     title: string;
     detail?: string | null;
     coverUrl?: string | null;
+    hidesSpoilers?: boolean;
 }
 
 const isFinished = (item: PlaylistItemVM): boolean => (item.book ?? item.comicIssue)?.isFinished ?? item.isPlayed;
@@ -24,6 +25,7 @@ export function nextUnfinished(items: PlaylistItemVM[], currentId: string): Next
         title: comicIssue?.seriesTitle ?? book?.title ?? next.title,
         detail: comicIssue ? issueLabel(comicIssue) : book?.authors,
         coverUrl: comicIssue?.coverUrl ?? book?.coverUrl ?? next.posterUrl,
+        hidesSpoilers: (comicIssue ?? book)?.hidesSpoilers,
     };
 }
 

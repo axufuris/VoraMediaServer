@@ -12,6 +12,7 @@ import MediaGrid from '../Client/Primitives/MediaGrid';
 import { LibraryStatusBadge } from '../Client/Primitives/WatchedBadge';
 import { menuAction, type MenuPoint } from '../Client/Primitives/menuEntries';
 import { wantedLabel } from './wantedBook';
+import { hiddenCoverIcon } from './spoilers';
 
 interface WantedBooksProps {
     items: WatchlistItem[];
@@ -82,6 +83,7 @@ export default function WantedBooks({ items, type, serverId, onChanged }: Wanted
                                 title={item.title}
                                 captionLines={[caption(item)].filter(line => line != null)}
                                 imageUrl={item.posterUrl}
+                                placeholderIcon={item.hidesSpoilers ? hiddenCoverIcon : undefined}
                                 uncachedImage={!item.mediaItemId}
                                 shape={coverShape(type)}
                                 badge={!item.mediaItemId && item.isRequested ? <LibraryStatusBadge status="requested" /> : undefined}

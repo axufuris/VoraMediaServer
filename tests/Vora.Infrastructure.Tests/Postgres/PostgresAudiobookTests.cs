@@ -79,7 +79,7 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
         var reader = new AudiobookReader(_files, _files, new BookCoverStore(Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "artwork") }), NullLogger<BookCoverStore>.Instance), NullLogger<AudiobookReader>.Instance);
         var manager = new AudiobookScanManager(
             new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), new SystemSettingsRepository(db), new BookScanRepository(db, media, new ReferenceWriteGate()),
-            media, NoSeriesCanvases.Instance, reader, _notifier, _arrivals, NullLogger<AudiobookScanManager>.Instance);
+            media, NoSeriesCanvases.Instance, reader, _notifier, _arrivals, new FileGenreFiller(new FileGenreRepository(db), NullLogger<FileGenreFiller>.Instance), NullLogger<AudiobookScanManager>.Instance);
         return only == null
             ? await manager.ScanLibraryAsync(_libraryId, false, Substitute.For<ITaskProgressReporter>(), TestContext.Current.CancellationToken)
             : await manager.ScanFolderOfAsync(_libraryId, only, TestContext.Current.CancellationToken);
@@ -98,6 +98,25 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
         await using var db = database.NewContext();
         var books = new BookRepository(db, new Vora.Application.Books.Details.CatalogCredits([], []));
         return await act(books, new ReadingManager(books, new ReadingStateRepository(db), Substitute.For<Vora.Application.Watchlist.IReadingWatchlist>(), _notifier));
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task The_genre_tag_is_kept_and_a_normal_scan_fills_in_books_scanned_before_without_probing_them()
+    {
+        await SeedAsync();
+        _files.Tags[Add($"{Author}/The Long Road/book.m4b")] = AudiobookTags.None with { Genres = ["Audiobook", "Sea Stories"] };
+        await ScanAsync();
+        (await BooksAsync()).Single().GenreNames.Should().Equal("Sea Stories");
+
+        await using (var db = database.NewContext())
+        {
+            await db.Books.Where(b => b.LibraryId == _libraryId).ExecuteUpdateAsync(set => set.SetProperty(b => b.GenreNames, (List<string>?)null), TestContext.Current.CancellationToken);
+        }
+        var reads = _files.Reads;
+        (await ScanAsync()).ChangedAnything.Should().BeFalse();
+
+        _files.Reads.Should().Be(reads);
+        (await BooksAsync()).Single().GenreNames.Should().Equal("Sea Stories");
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]

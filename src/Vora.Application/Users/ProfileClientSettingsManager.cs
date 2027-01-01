@@ -24,10 +24,12 @@ public sealed class ProfileClientSettingsManager(IUserRepository users, ISystemS
         var playback = request.Playback is null ? null : profile.PlaybackOf().Updated(request.Playback);
         var tracks = request.Tracks is null ? null : TrackPreferences.From(request.Tracks);
         var sort = request.LibrarySort is null ? null : LibrarySortChoice.From(request.LibrarySort);
+        var reading = request.Reading is null ? null : profile.ReadingOf().Updated(request.Reading);
 
         if (playback is not null) profile.Apply(playback);
         if (tracks is not null) profile.Apply(tracks);
         if (sort is not null) profile.Apply(sort);
+        if (reading is not null) profile.Apply(reading);
 
         await users.UpdateProfileAsync(profile);
         await notifier.NotifyClientSettingsChangedAsync(profile.Id);
@@ -41,6 +43,7 @@ public sealed class ProfileClientSettingsManager(IUserRepository users, ISystemS
     {
         Playback = profile.PlaybackOf().ToViewModel(),
         Tracks = profile.TracksOf().ToViewModel(await settingsRepository.GetSettingsAsync()),
-        LibrarySort = profile.LibrarySortOf().ToViewModel()
+        LibrarySort = profile.LibrarySortOf().ToViewModel(),
+        Reading = profile.ReadingOf().ToViewModel()
     };
 }

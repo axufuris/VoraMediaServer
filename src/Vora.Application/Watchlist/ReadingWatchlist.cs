@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
+using Vora.Application.Books;
 using Vora.Application.Books.Import;
 using Vora.Application.Media;
 using Vora.Application.Requests;
@@ -45,6 +46,7 @@ public sealed class ReadingWatchlist(
     IReadingImportRepository library,
     IMediaRepository media,
     IRequestRepository requests,
+    ISpoilerGuard spoilers,
     IClientNotifier notifier,
     ILogger<ReadingWatchlist> logger) : IReadingWatchlist
 {
@@ -77,6 +79,7 @@ public sealed class ReadingWatchlist(
         var itemIds = shown.Select(row => row.ItemId).OfType<Guid>().ToList();
         var covers = await media.GetPosterUrlsByIdsAsync(itemIds);
         var dates = await media.GetReleaseDatesByIdsAsync(itemIds);
+        var hidden = await spoilers.FindHiddenAsync(entries.First().ProfileId, itemIds, cancellationToken);
         var requested = viewer.CanRequest ? await RequestedAsync(shown.Where(row => row.ItemId == null).Select(row => row.Entry)) : [];
 
         return shown.Select(row => new WatchlistItemVM
@@ -88,12 +91,15 @@ public sealed class ReadingWatchlist(
             Type = row.Type,
             Title = row.Entry.Title,
             Author = row.Entry.Author,
-            PosterUrl = row.ItemId is { } id && covers.TryGetValue(id, out var cover) ? cover : row.Entry.PosterUrl,
+            PosterUrl = Hides(row.ItemId) ? null : row.ItemId is { } id && covers.TryGetValue(id, out var cover) ? cover : row.Entry.PosterUrl,
             ReleaseDate = row.ItemId is { } itemId && dates.TryGetValue(itemId, out var date) ? date : row.Entry.ReleaseDate,
             AddedAt = row.Entry.AddedAt,
             MediaItemId = row.ItemId,
-            IsRequested = requested.Contains(row.Entry.Id)
+            IsRequested = requested.Contains(row.Entry.Id),
+            HidesSpoilers = Hides(row.ItemId)
         }).ToList();
+
+        bool Hides(Guid? itemId) => itemId is { } id && hidden.Contains(id);
     }
 
     public async Task<TitleOnWatchlist?> GetTitleAsync(Guid mediaItemId, CancellationToken cancellationToken = default) =>

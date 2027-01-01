@@ -41,7 +41,8 @@ public class ClientDefaultsManagerTests
             SubtitleMode = SubtitleMode.Always,
             PreferHearingImpairedSubtitles = true
         },
-        LibrarySort = new LibrarySortVM { Sort = LibrarySortField.DateAdded, Descending = true }
+        LibrarySort = new LibrarySortVM { Sort = LibrarySortField.DateAdded, Descending = true },
+        Reading = new ReadingPreferencesVM { SpoilerGuard = true, LinkedEditionsShareMarks = false, AutoPlayNextBook = true }
     };
 
     [Fact]
@@ -55,6 +56,7 @@ public class ClientDefaultsManagerTests
         given.PlaybackOf().Should().Be(started.PlaybackOf());
         given.TracksOf().Should().Be(started.TracksOf());
         given.LibrarySortOf().Should().Be(started.LibrarySortOf());
+        given.ReadingOf().Should().Be(new ReadingPreferences(SpoilerGuard: false, LinkedEditionsShareMarks: true, AutoPlayNextBook: false));
     }
 
     [Fact]
@@ -77,6 +79,7 @@ public class ClientDefaultsManagerTests
         profile.PreferHearingImpairedSubtitles.Should().BeTrue();
         profile.LibrarySort.Should().Be(LibrarySortField.DateAdded);
         profile.LibrarySortDescending.Should().BeTrue();
+        profile.ReadingOf().Should().Be(new ReadingPreferences(SpoilerGuard: true, LinkedEditionsShareMarks: false, AutoPlayNextBook: true));
         await _repository.Received(1).SaveChangesAsync();
     }
 
@@ -106,6 +109,10 @@ public class ClientDefaultsManagerTests
         current.LibrarySort.Descending.Should().BeFalse();
         current.Playback.AutoSkipIntro.Should().BeTrue();
         current.Tracks.AudioLanguage.Should().Be("spa");
+        current.Reading.AutoPlayNextBook.Should().BeTrue();
+
+        await _manager.SaveAsync(new SaveClientDefaultsRequest { Reading = new ReadingPreferencesVM { SpoilerGuard = false } });
+        (await _manager.GetAsync()).Reading.Should().BeEquivalentTo(new { SpoilerGuard = false, LinkedEditionsShareMarks = false, AutoPlayNextBook = true });
     }
 
     [Fact]

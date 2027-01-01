@@ -23,6 +23,7 @@ public class BookListItemVM
     public bool IsFinished { get; set; }
     public bool IsProtected { get; set; }
     public DateTime AddedAt { get; set; }
+    public bool HidesSpoilers { get; set; }
 }
 
 public class BookPageVM
