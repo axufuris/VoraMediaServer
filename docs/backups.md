@@ -46,7 +46,7 @@ Implementations live in `Vora.Infrastructure/Backups/Sections/`. `EntityTableBac
 | `iptv.recordings` | finished DVR recordings (`IptvRecordingSessions` with `Status = Completed`): restored only when the schedule is here and the file is in this server's DVR folder (where the recorder writes: `StorageRoots.IptvDvr` with the `DvrStoragePath` setting, which the recorder, the storage measurement and the unused-files check all use), and added beside the recordings already here rather than replacing them. A path outside that folder is pointed at the file of the same name directly in it; with none it is skipped (`OutsideDvrFolder`), so a restored row can never make Vora delete or convert a file elsewhere |
 | `discovery.rows`, `discovery.request-servers` | `DiscoveryRowConfigs`, `RequestServers` |
 | `users.watch-history` (large) | `UserMediaStates`, `StreamSessions`, `TrackPlayHistory`, `PreservedUserMediaData` (Media Trash archive) |
-| `users.reading` | `UserReadingStates`, `ReadingHistory`, `UserAnnotations` |
+| `users.reading` | `UserReadingStates`, `ReadingHistory`, `UserAnnotations`, `ProfileFavorites` |
 | `users.ratings` | `UserMediaRatings`, `UserAlbumRatings`, `UserArtistRatings`, `TrackLikes` |
 | `users.playlists` | `Playlists`, `PlaylistItems`, `SmartPlaylists` |
 | `users.watchlists`, `users.stations` | `UserWatchlistItems`, music `Stations` |
