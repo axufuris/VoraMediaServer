@@ -153,6 +153,7 @@ describe('BookReader', () => {
 
 describe('BookReader notes', () => {
     const passage = { href: 'one', type: '', locations: { progression: 0.1, totalProgression: 0.1 }, text: { highlight: 'Call me Ishmael' } };
+    const titled = (place: object) => JSON.stringify({ ...place, title: 'Loomings' });
     const selection = { text: 'Call me Ishmael', locator: passage, box: { left: 10, top: 10, width: 80, height: 20 } };
     const saved = { id: 'n1', kind: 'Highlight' as const, locator: JSON.stringify(passage), quotedText: 'Call me Ishmael', note: null, color: 'Green' as const, createdAt: '' };
     const notesWith = (items: ReaderNotes['items'] = []): ReaderNotes => ({ items, add: vi.fn(async () => true), update: vi.fn(async () => undefined), remove: vi.fn(async () => undefined) });
@@ -170,7 +171,7 @@ describe('BookReader notes', () => {
         await openBook({ notes });
         act(() => state.events!.selected(selection));
         fireEvent.click(screen.getByRole('button', { name: 'Highlight in blue' }));
-        expect(notes.add).toHaveBeenCalledWith({ kind: 'Highlight', locator: JSON.stringify(passage), quotedText: 'Call me Ishmael', color: 'Blue' });
+        expect(notes.add).toHaveBeenCalledWith({ kind: 'Highlight', locator: titled(passage), quotedText: 'Call me Ishmael', color: 'Blue' });
         await waitFor(() => expect(state.engine!.clearSelection).toHaveBeenCalled());
     });
 
@@ -179,10 +180,10 @@ describe('BookReader notes', () => {
         await openBook({ notes });
         act(() => state.events!.selected(selection));
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Note' })); });
-        expect(notes.add).toHaveBeenCalledWith({ kind: 'Note', locator: JSON.stringify(passage), quotedText: 'Call me Ishmael', note: 'A good start', color: 'Yellow' });
+        expect(notes.add).toHaveBeenCalledWith({ kind: 'Note', locator: titled(passage), quotedText: 'Call me Ishmael', note: 'A good start', color: 'Yellow' });
         fireEvent.click(screen.getByRole('button', { name: 'Notes and bookmarks' }));
         await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Add a note to this page' })); });
-        expect(notes.add).toHaveBeenLastCalledWith({ kind: 'Note', locator: JSON.stringify(at(1)), quotedText: null, note: 'A good start', color: null });
+        expect(notes.add).toHaveBeenLastCalledWith({ kind: 'Note', locator: titled(at(1)), quotedText: null, note: 'A good start', color: null });
     });
 
     it('keeps the selection when saving fails', async () => {
@@ -212,7 +213,7 @@ describe('BookReader notes', () => {
         const notes = notesWith();
         const { rerender } = await openBook({ notes });
         await act(async () => { fireEvent.keyDown(window, { key: 'b' }); });
-        expect(notes.add).toHaveBeenCalledWith({ kind: 'Bookmark', locator: JSON.stringify(at(1)) });
+        expect(notes.add).toHaveBeenCalledWith({ kind: 'Bookmark', locator: titled(at(1)) });
         const bookmark = { ...saved, id: 'b', kind: 'Bookmark' as const, quotedText: null, locator: JSON.stringify(at(1)) };
         const marked = notesWith([bookmark]);
         rerender(<BookReader {...props} notes={marked} />);

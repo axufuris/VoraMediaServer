@@ -33,7 +33,8 @@ export const bookmarkAt = (notes: PlacedNote[], here: ReadingLocator | undefined
     && Math.abs((place.locations.progression ?? 0) - (here.locations.progression ?? 0)) < SAME_PLACE)?.note;
 
 export const chapterOf = (place: ReadingLocator, contents: ContentsEntry[]): string | undefined => {
+    if (place.title) return place.title;
     const at = place.locations.totalProgression;
     const same = contents.filter(entry => withoutFragment(entry.href) === withoutFragment(place.href));
-    return (same[0] ?? (at === undefined ? undefined : contents.filter(entry => entry.start <= at).pop()))?.title;
+    return (same.filter(entry => entry.at !== undefined && entry.at <= (place.locations.progression ?? 0)).pop() ?? same[0] ?? (at === undefined ? undefined : contents.filter(entry => entry.start <= at).pop()))?.title;
 };

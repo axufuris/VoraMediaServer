@@ -25,7 +25,7 @@ public sealed class Ebook
         if (order.Count == 0) order = readable;
         if (order.Count == 0) throw new BookFileException(BookFileProblem.Damaged, "The book has no pages Vora can show.");
 
-        Manifest = EbookManifestBuilder.Build(book, order, _resources, _addresses);
+        Manifest = EbookManifestBuilder.Build(book, order, _resources, _addresses, archive);
         Positions = EbookManifestBuilder.Positions(book, order, archive);
         var read = order.Select(item => item.Resource.Path).ToHashSet(StringComparer.Ordinal);
         _clips = NarrationReader.Read(epub, order.Select(item => item.Resource), _addresses)

@@ -526,6 +526,15 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
             const rect = view?.document.getElementById(fragment)?.getClientRects()[0];
             return !!view && !!rect && rect.left >= -1 && rect.left < view.innerWidth && rect.bottom > 0 && rect.top < view.innerHeight;
         },
+        hasReached: fragment => {
+            const view = viewOf(shownFrame());
+            const element = fixed ? undefined : view?.document.getElementById(fragment);
+            if (!view || !element?.getClientRects().length) return undefined;
+            const rect = element.getBoundingClientRect();
+            if (verticalView()) return rect.right > 0;
+            if (look.layout === 'scroll') return rect.top < view.innerHeight / 2;
+            return rightToLeft ? rect.right > 1 : rect.left < view.innerWidth - 1;
+        },
         close: async () => {
             closed = true;
             window.clearTimeout(settling);

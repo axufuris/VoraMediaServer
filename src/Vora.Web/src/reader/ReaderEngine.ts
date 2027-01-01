@@ -21,6 +21,7 @@ export interface ReaderEngine {
     place(): ReadingLocator | undefined;
     chapter(href: string): Promise<Document | undefined>;
     shows(href: string, fragment: string): boolean;
+    hasReached(fragment: string): boolean | undefined;
     close(): Promise<void>;
 }
 
