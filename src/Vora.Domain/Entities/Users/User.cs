@@ -43,6 +43,7 @@ public class User
     public bool CanUseReleaseCalendar { get; set; } = true;
     public bool CanSearchSubtitles { get; set; } = true;
     public bool CanUseReadAlong { get; set; } = true;
+    public bool CanDownloadBookFiles { get; set; }
 
     public virtual ICollection<UserProfile> Profiles { get; set; } = new List<UserProfile>();
     public virtual ICollection<UserProviderConnection> ProviderConnections { get; set; } = new List<UserProviderConnection>();

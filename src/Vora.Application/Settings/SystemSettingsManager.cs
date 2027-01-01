@@ -277,6 +277,7 @@ public class SystemSettingsManager : ISystemSettingsManager
             ReleaseCalendar = settings.EnableReleaseCalendar,
             Dvr = settings.EnableDvr,
             Podcasts = settings.EnablePodcasts,
+            ReaderApps = settings.EnableReaderApps,
             Discover = settings.EnableDiscover && await IsDiscoveryAvailableAsync(),
             LiveTv = settings.EnableLiveTv && iptv.Tv,
             InternetRadio = settings.EnableInternetRadio && iptv.Radio,
@@ -345,6 +346,7 @@ public class SystemSettingsManager : ISystemSettingsManager
         settings.EnableDvr = request.Dvr;
         settings.EnableInternetRadio = request.InternetRadio;
         settings.EnablePodcasts = request.Podcasts;
+        settings.EnableReaderApps = request.ReaderApps ?? settings.EnableReaderApps;
         await _settingsRepo.SaveChangesAsync();
     }
 }

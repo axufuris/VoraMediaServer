@@ -71,6 +71,7 @@ export const TAB_PAGES = {
             { key: 'outgoing-webhooks', label: 'Outgoing Webhooks' },
             { key: 'api-keys', label: 'API Keys' },
             { key: 'api-docs', label: 'API Documentation' },
+            { key: 'reading-apps', label: 'Reading Apps' },
         ],
     },
     tasks: {

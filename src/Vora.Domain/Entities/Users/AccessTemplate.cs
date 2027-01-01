@@ -32,6 +32,7 @@ public class AccessTemplate
     public bool CanUseReleaseCalendar { get; set; } = true;
     public bool CanSearchSubtitles { get; set; } = true;
     public bool CanUseReadAlong { get; set; } = true;
+    public bool CanDownloadBookFiles { get; set; }
 
     public void ApplyTo(User user)
     {
@@ -51,6 +52,7 @@ public class AccessTemplate
         user.CanUseReleaseCalendar = CanUseReleaseCalendar;
         user.CanSearchSubtitles = CanSearchSubtitles;
         user.CanUseReadAlong = CanUseReadAlong;
+        user.CanDownloadBookFiles = CanDownloadBookFiles;
     }
 }
 

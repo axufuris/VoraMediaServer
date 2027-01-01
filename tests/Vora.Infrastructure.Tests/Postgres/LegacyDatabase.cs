@@ -280,10 +280,12 @@ public sealed class LegacyDatabase : IAsyncDisposable
 
     private const string ColumnsOfLaterMigrations = """
         ALTER TABLE "Users" DROP COLUMN IF EXISTS "CanUseReadAlong";
+        ALTER TABLE "Users" DROP COLUMN IF EXISTS "CanDownloadBookFiles";
         """;
 
     public const string SignInColumns = """
         ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "CanUseReadAlong" boolean NOT NULL DEFAULT TRUE;
+        ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "CanDownloadBookFiles" boolean NOT NULL DEFAULT FALSE;
         ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "HasPassword" boolean NOT NULL DEFAULT TRUE;
         ALTER TABLE "ServerSettings" ADD COLUMN IF NOT EXISTS "PasswordSignInEnabled" boolean NOT NULL DEFAULT TRUE;
         ALTER TABLE "ServerSettings" ADD COLUMN IF NOT EXISTS "PublicBaseUrl" character varying(256);
