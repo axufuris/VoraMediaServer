@@ -48,6 +48,14 @@ const getEventTheme = (mediaType: string): EventTheme => {
                 border: 'color-mix(in srgb, var(--vora-info-500) 45%, transparent)',
                 text: 'var(--vora-info-text)',
             };
+        case 'EBook':
+        case 'Audiobook':
+        case 'Comic':
+            return {
+                background: 'color-mix(in srgb, var(--vora-text-primary) 18%, transparent)',
+                border: 'color-mix(in srgb, var(--vora-text-primary) 45%, transparent)',
+                text: 'var(--vora-text-secondary)',
+            };
         case 'TvShow':
         case 'Episode':
         default:
@@ -59,9 +67,14 @@ const getEventTheme = (mediaType: string): EventTheme => {
     }
 };
 
-const eventKindLabel = (ev: CalendarEventVM): string => ev.mediaType === 'Movie'
+// A book comes out on a day, sent as midnight UTC, which is the evening before west of Greenwich.
+const eventDate = (ev: CalendarEventVM) => parseServerDate(ev.mediaType in READING_LABELS ? ev.releaseDate.slice(0, 10) : ev.releaseDate);
+
+const READING_LABELS: Record<string, string> = { EBook: 'E-book', Audiobook: 'Audiobook', Comic: 'Comic' };
+
+const eventKindLabel = (ev: CalendarEventVM): string => READING_LABELS[ev.mediaType] ?? (ev.mediaType === 'Movie'
     ? (ev.releaseType === 'Theatrical' ? 'Theatrical' : 'Digital')
-    : (ev.airTime ? formatTime(ev.releaseDate) : 'TV');
+    : (ev.airTime ? formatTime(ev.releaseDate) : 'TV'));
 
 function AgendaEvent({ ev, onEventClick }: { ev: CalendarEventVM; onEventClick: (ev: CalendarEventVM) => void }) {
     const theme = getEventTheme(ev.mediaType);
@@ -202,6 +215,10 @@ export default function CalendarPage({ embedded = false }: CalendarPageProps = {
 
     const handleEventClick = (ev: CalendarEventVM) => {
         const baseRoute = serverId ? `/server/${serverId}` : '';
+        if (ev.mediaType in READING_LABELS) {
+            if (ev.libraryItemId) navigate(`${baseRoute}/book/${ev.libraryItemId}`);
+            return;
+        }
         if (ev.libraryItemId) {
             navigate(`${baseRoute}/media/${ev.libraryItemId}`);
         } else if (ev.externalId && ev.externalProviderId && ev.externalId !== '0') {
@@ -213,7 +230,7 @@ export default function CalendarPage({ embedded = false }: CalendarPageProps = {
     const rangeLabel = rangeTitle(viewMode, currentDate);
 
     const eventsOn = (day: Date | undefined) => day
-        ? events.filter(e => isSameLocalDay(parseServerDate(e.releaseDate), day))
+        ? events.filter(e => isSameLocalDay(eventDate(e), day))
         : [];
 
     const agendaDays = viewMode === 'month'
@@ -421,6 +438,12 @@ export default function CalendarPage({ embedded = false }: CalendarPageProps = {
                         <span className="h-2.5 w-2.5 rounded" style={{ background: 'color-mix(in srgb, var(--vora-info-500) 30%, transparent)', border: '1px solid color-mix(in srgb, var(--vora-info-500) 50%, transparent)' }} />
                         Music
                     </div>
+                    {events.some(ev => ev.mediaType in READING_LABELS) && (
+                        <div className="flex items-center gap-2">
+                            <span className="h-2.5 w-2.5 rounded" style={{ background: 'color-mix(in srgb, var(--vora-text-primary) 30%, transparent)', border: '1px solid color-mix(in srgb, var(--vora-text-primary) 50%, transparent)' }} />
+                            Books and comics
+                        </div>
+                    )}
                     <div className="hidden h-3 w-px sm:block" style={{ background: 'var(--vora-border-subtle)' }} />
                     <div className="flex items-center gap-2">
                         <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--vora-info-500)' }} />

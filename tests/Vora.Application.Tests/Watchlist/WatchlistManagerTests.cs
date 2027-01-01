@@ -20,6 +20,7 @@ public class WatchlistManagerTests
     private readonly IMediaRepository _media = Substitute.For<IMediaRepository>();
     private readonly IRequestRepository _requests = Substitute.For<IRequestRepository>();
     private readonly IDiscoveryManager _discovery = Substitute.For<IDiscoveryManager>();
+    private readonly IReadingWatchlist _reading = Substitute.For<IReadingWatchlist>();
     private readonly IClientNotifier _notifier = Substitute.For<IClientNotifier>();
     private readonly WatchlistManager _manager;
 
@@ -35,7 +36,9 @@ public class WatchlistManagerTests
             .Returns(new Dictionary<Guid, DateOnly>());
         _requests.GetRequestsAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<string>())
             .Returns(new Dictionary<string, MediaRequest>());
-        _manager = new WatchlistManager(_repo, _media, _requests, _discovery, _notifier, NullLogger<WatchlistManager>.Instance);
+        _reading.GetBookAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((BookOnWatchlist?)null);
+        _reading.DescribeAsync(Arg.Any<IReadOnlyCollection<UserWatchlistItem>>(), Arg.Any<MediaViewer>(), Arg.Any<CancellationToken>()).Returns([]);
+        _manager = new WatchlistManager(_repo, _media, _requests, _discovery, _reading, _notifier, NullLogger<WatchlistManager>.Instance);
     }
 
     private static WatchlistRequest External(string externalId = "603") => new()
@@ -57,6 +60,23 @@ public class WatchlistManagerTests
         added.Should().BeTrue();
         await _repo.Received(1).AddAsync(Arg.Is<UserWatchlistItem>(w =>
             w.ProfileId == profileId && w.ExternalId == "603" && w.ProviderId == Tmdb && w.MediaItemId == null));
+    }
+
+    [Fact]
+    public async Task Books_are_described_and_changed_by_the_reading_watchlist()
+    {
+        var profileId = Guid.NewGuid();
+        var book = new UserWatchlistItem { Title = "Salt", Type = "EBook", ExternalId = "9780000000002", ProviderId = WantedBook.ByIsbn, AddedAt = DateTime.UtcNow };
+        var film = new UserWatchlistItem { Title = "The Matrix", Type = "Movie", ExternalId = "603", ProviderId = Tmdb, AddedAt = DateTime.UtcNow.AddDays(-1) };
+        _repo.GetWatchlistAsync(profileId).Returns([film, book]);
+        _reading.DescribeAsync(Arg.Is<IReadOnlyCollection<UserWatchlistItem>>(rows => rows.Single() == book), Arg.Any<MediaViewer>(), Arg.Any<CancellationToken>())
+            .Returns([new Vora.Application.Watchlist.ViewModels.WatchlistItemVM { Title = "Salt", Type = "EBook", AddedAt = book.AddedAt }]);
+        var request = new WatchlistRequest { ExternalId = "hc:1", ProviderId = "chaptarr_requester", Type = "EBook", Title = "Salt" };
+        _reading.ToggleAsync(profileId, request, Arg.Any<CancellationToken>()).Returns(true);
+
+        (await _manager.GetWatchlistAsync(profileId)).Select(row => row.Title).Should().Equal("Salt", "The Matrix");
+        (await _manager.ToggleAsync(profileId, request)).Should().BeTrue();
+        await _repo.DidNotReceive().AddAsync(Arg.Any<UserWatchlistItem>());
     }
 
     [Fact]

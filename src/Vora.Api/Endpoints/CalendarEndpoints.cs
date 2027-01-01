@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
 using Vora.Application.Calendar;
+using Vora.Application.Media;
 using Vora.Plugins.Dtos;
 
 namespace Vora.Api.Endpoints;
@@ -22,6 +23,7 @@ public static class CalendarEndpoints
     private static async Task<IResult> GetCalendarEventsAsync(
         [FromQuery] DateTime startDate,
         [FromQuery] DateTime endDate,
+        HttpRequest request,
         ClaimsPrincipal user,
         ICalendarManager calendarManager)
     {
@@ -32,7 +34,8 @@ public static class CalendarEndpoints
             user.GetAllowedLibraryIds(),
             user.GetAllowedMovieRatings(),
             user.GetAllowedTvRatings(),
-            user.BlockUnratedContent());
+            user.BlockUnratedContent(),
+            showReading: request.ClientShows(ClientCapabilities.ReadingCalendar) && !user.GetMediaAccessFilter().LimitsAnyTitle());
 
         return Results.Ok(events);
     }

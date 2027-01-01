@@ -1,3 +1,5 @@
+using Vora.Application.Libraries;
+
 namespace Vora.Application.Webhooks;
 
 public sealed record MediaWebhookPathMapping(string From, string To);
@@ -84,19 +86,19 @@ public sealed class MediaWebhookPathResolver
             if (from.Length == 0 || !StartsWith(segments, from, StringComparison.OrdinalIgnoreCase)) continue;
 
             var mapped = Combine(mapping.To, segments.Skip(from.Length));
-            return Inside(mapped) is { } target
+            return Inside(mapped, reportedPath) is { } target
                 ? MediaWebhookResolution.Found(target)
                 : MediaWebhookResolution.NotFound($"The mapping {mapping.From} => {mapping.To} puts this file at {mapped}, which is not inside any library folder of this kind.");
         }
 
-        if (Inside(reportedPath) is { } direct)
+        if (Inside(reportedPath, reportedPath) is { } direct)
         {
             return MediaWebhookResolution.Found(direct);
         }
 
         for (var skip = 1; skip < segments.Length; skip++)
         {
-            foreach (var root in Roots())
+            foreach (var root in RootsFor(reportedPath))
             {
                 var top = Combine(root.Root, new[] { segments[skip] });
                 if (!await _anchorExists(top)) continue;
@@ -109,16 +111,19 @@ public sealed class MediaWebhookPathResolver
         return MediaWebhookResolution.NotFound("No library folder of this kind matches this path. Add a path mapping for it.");
     }
 
-    private IEnumerable<(MediaWebhookLibrary Library, string Root)> Roots() =>
-        _libraries.SelectMany(l => l.FolderPaths.Select(f => (Library: l, Root: f)));
+    private IEnumerable<(MediaWebhookLibrary Library, string Root)> RootsFor(string file)
+    {
+        var holders = _libraries.Where(l => LibraryMediaFiles.IsSupportedFor(file, l.Type)).ToList();
+        return (holders.Count > 0 ? holders : _libraries).SelectMany(l => l.FolderPaths.Select(f => (Library: l, Root: f)));
+    }
 
-    private MediaWebhookTarget? Inside(string path)
+    private MediaWebhookTarget? Inside(string path, string file)
     {
         var segments = Segments(path);
         MediaWebhookTarget? best = null;
         var bestLength = -1;
 
-        foreach (var (library, root) in Roots())
+        foreach (var (library, root) in RootsFor(file))
         {
             var rootSegments = Segments(root);
             if (rootSegments.Length == 0 || rootSegments.Length <= bestLength) continue;

@@ -185,4 +185,18 @@ public class MediaWebhookPathResolverTests
         suggestion.Unmatched.Should().Equal("/data/films");
     }
 
+    [Theory]
+    [InlineData("/data/books/Writer/Harbour.epub", "E-books")]
+    [InlineData("/data/books/Writer/Harbour.m4b", "Audiobooks")]
+    [InlineData("/data/books/Writer", "E-books")]
+    public async Task A_book_goes_to_the_library_that_holds_its_kind_of_file(string path, string library)
+    {
+        var books = new MediaWebhookLibrary(Guid.NewGuid(), "E-books", LibraryType.EBook, ["/data/books"], []);
+        var audio = new MediaWebhookLibrary(Guid.NewGuid(), "Audiobooks", LibraryType.Audiobook, ["/data/books"], []);
+
+        var found = await new MediaWebhookPathResolver([], [books, audio], _ => Task.FromResult(false)).ResolveAsync(path);
+
+        found.Target.Should().NotBeNull();
+        found.Target?.Library.Name.Should().Be(library);
+    }
 }
