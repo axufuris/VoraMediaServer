@@ -10,4 +10,8 @@
     <ProjectReference Include="..\..\src\Vora.Domain\Vora.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Vora.Application.Tests\Comics\TestAvifs.cs" Link="Comics\TestAvifs.cs" />
+  </ItemGroup>
+
 </Project>
