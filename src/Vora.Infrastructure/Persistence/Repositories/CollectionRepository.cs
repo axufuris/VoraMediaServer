@@ -187,6 +187,13 @@ public class CollectionRepository(VoraDbContext context) : ICollectionRepository
     public Task<CollectionArtwork?> GetCollectionArtworkByIdAsync(Guid id) =>
         context.Set<CollectionArtwork>().FindAsync(id).AsTask();
 
+    public async Task<IReadOnlyCollection<Guid>> GetCollectionsHoldingAsync(Guid mediaItemId) =>
+        await context.Set<CollectionItem>()
+            .AsNoTracking()
+            .Where(ci => ci.MediaItemId == mediaItemId)
+            .Select(ci => ci.CollectionId)
+            .ToListAsync();
+
     public async Task<HashSet<Guid>> GetCollectionMediaIdsAsync(Guid collectionId)
     {
         var ids = await context.Set<CollectionItem>()

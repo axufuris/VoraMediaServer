@@ -48,7 +48,8 @@ public static class SearchEndpoints
                 user.GetMediaAccessFilter(),
                 httpContext.Request.ClientShows(ClientCapabilities.Ebooks),
                 httpContext.Request.ClientShows(ClientCapabilities.Audiobooks),
-                httpContext.Request.ClientShows(ClientCapabilities.Comics)),
+                httpContext.Request.ClientShows(ClientCapabilities.Comics),
+                httpContext.Request.GetCollectionAccess()),
             cancellationToken: cancellationToken);
 
         return Results.Ok(results);

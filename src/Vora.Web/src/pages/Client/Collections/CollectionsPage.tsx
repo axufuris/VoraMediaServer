@@ -11,7 +11,6 @@ import { withHiddenByAdmin } from '../../../components/Collections/hiddenByAdmin
 import { inSidebarOrder, isLibraryUnpinned, useSidebarItems } from '../../../layouts/sidebarItems';
 import Button from '../../../components/Client/Primitives/Button';
 import Tabs from '../../../components/Client/Primitives/Tabs';
-import { libraryHoldsBooks } from '../../../utils/libraryTypes';
 
 export default function CollectionsPage() {
     const { serverId } = useParams<{ serverId?: string }>();
@@ -39,11 +38,11 @@ export default function CollectionsPage() {
 
     // A library the profile unpinned from the sidebar gets no tab here either,
     // and its collections aren't fetched, even from an old ?tab= link. Music
-    // libraries never get one: collections hold movies and shows.
+    // libraries never get one: collections hold movies, shows, books and comics.
     const sidebar = useSidebarItems();
     const shownLibraries = useMemo(() => {
         if (!libraries || !sidebar.loaded) return null;
-        return libraries.filter(lib => lib.type !== 'Music' && !libraryHoldsBooks(lib.type) && !isLibraryUnpinned(sidebar.items, lib));
+        return libraries.filter(lib => lib.type !== 'Music' && !isLibraryUnpinned(sidebar.items, lib));
     }, [libraries, sidebar]);
 
     const activeTab = requestedTab === 'global' || !shownLibraries || shownLibraries.some(lib => lib.id === requestedTab)

@@ -130,13 +130,8 @@ public class SearchRepository(VoraDbContext context) : ISearchRepository
             dbQuery = dbQuery.Where(c => c.LibraryId == null || allowedLibs.Contains(c.LibraryId.Value));
         }
 
-        if (access.IsRestricted())
-        {
-            var visible = MediaAccessRules.Visible(access);
-            dbQuery = dbQuery.Where(c => c.Items.AsQueryable().Any(visible));
-        }
-
-        dbQuery = dbQuery.Where(c => c.Items.Any() && (!c.SystemGenerated || context.MediaLibraries.Any(l =>
+        var shown = MediaAccessRules.InCollections(access);
+        dbQuery = dbQuery.Where(c => c.Items.AsQueryable().Any(shown) && (!c.SystemGenerated || context.MediaLibraries.Any(l =>
             l.Id == c.LibraryId
             && l.MinimumCollectionSize > CollectionVisibility.HideAutomatic
             && c.Items.Count >= l.MinimumCollectionSize)));
