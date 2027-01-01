@@ -32,7 +32,7 @@ const TAB_KEYWORDS: Record<string, string[]> = {
     'settings/email': ['smtp', 'mail', 'gmail'],
     'settings/remote': ['port', 'upnp', 'reverse proxy', 'domain', 'https'],
     'settings/storage': ['disk space', 'clean up'],
-    'connections/webhooks': ['library updates', 'lidarr'],
+    'connections/webhooks': ['library updates', 'lidarr', 'chaptarr'],
     'connections/outgoing-webhooks': ['discord', 'home assistant', 'notifications'],
     'connections/api-docs': ['openapi', 'swagger', 'api reference', 'endpoints', 'developer', 'integrations'],
 };

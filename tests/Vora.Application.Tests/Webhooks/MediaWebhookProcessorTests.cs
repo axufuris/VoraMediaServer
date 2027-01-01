@@ -69,7 +69,7 @@ public sealed class MediaWebhookProcessorTests : IDisposable
 
     private Task Run(LibraryType? type, string eventName, string mappings, bool handleDeletes, Dictionary<string, string> settings, params MediaWebhookChange[] changes) =>
         _processor.ProcessAsync(
-            new MediaWebhookWork(Guid.NewGuid(), "Connection", "test_webhook", "Instance", eventName, type, mappings, handleDeletes, settings, changes),
+            new MediaWebhookWork(Guid.NewGuid(), "Connection", "test_webhook", "Instance", eventName, type is { } one ? [one] : [], mappings, handleDeletes, settings, changes),
             TestContext.Current.CancellationToken);
 
     private static MediaWebhookChange Added(string path) => new(MediaWebhookChangeKind.Added, path);

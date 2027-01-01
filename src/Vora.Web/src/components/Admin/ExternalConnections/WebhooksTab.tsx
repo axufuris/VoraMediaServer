@@ -114,7 +114,7 @@ export default function WebhooksTab({ serverId }: WebhooksTabProps) {
         <>
             <div className="space-y-6">
                 <p className="max-w-2xl text-sm text-[var(--vora-text-secondary)]">
-                    These are incoming webhooks, sent to Vora by another app. Radarr, Sonarr, Lidarr or any system that can send a webhook tells Vora when a file is imported, upgraded, renamed or deleted, so the library updates at once. This lets a library's real-time watching be turned off.
+                    These are incoming webhooks, sent to Vora by another app. Radarr, Sonarr, Lidarr, Chaptarr or any system that can send a webhook tells Vora when a file is imported, upgraded, renamed or deleted, so the library updates at once. This lets a library's real-time watching be turned off.
                 </p>
 
                 <ConnectionTiles

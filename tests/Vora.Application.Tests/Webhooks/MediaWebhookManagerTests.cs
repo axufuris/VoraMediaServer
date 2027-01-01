@@ -103,7 +103,7 @@ public sealed class MediaWebhookManagerTests : IDisposable
         receipt.Status.Should().Be(MediaWebhookStatus.Accepted);
         _queue.Received(1).Enqueue(Arg.Is<MediaWebhookWork>(w =>
             w.ConnectionId == connection.Id && w.ConnectionName == "Radarr" && w.ProviderId == "radarr_webhook" && w.InstanceName == "Radarr"
-            && w.EventName == "Download" && w.LibraryType == LibraryType.Movie && w.PathMappings == "/data => /movies" && w.HandleDeletes
+            && w.EventName == "Download" && w.LibraryTypes.SequenceEqual(new[] { LibraryType.Movie }) && w.PathMappings == "/data => /movies" && w.HandleDeletes
             && w.Changes.Count == 1 && w.Changes[0].Path == "/movies/A (2020)/A.mkv" && w.Changes[0].Kind == MediaWebhookChangeKind.Added));
     }
 
@@ -190,7 +190,7 @@ public sealed class MediaWebhookManagerTests : IDisposable
 
         receipt.Status.Should().Be(MediaWebhookStatus.Accepted);
         _queue.Received(1).Enqueue(Arg.Is<MediaWebhookWork>(w =>
-            w.LibraryType == null && w.Changes.Single().Kind == MediaWebhookChangeKind.ScanLibrary && w.Settings[MediaWebhookSettingKeys.ScanLibrary] == _tvLibrary.ToString()));
+            w.LibraryTypes.Count == 0 && w.Changes.Single().Kind == MediaWebhookChangeKind.ScanLibrary && w.Settings[MediaWebhookSettingKeys.ScanLibrary] == _tvLibrary.ToString()));
     }
 
     [Fact]
@@ -424,7 +424,7 @@ public sealed class MediaWebhookManagerTests : IDisposable
     {
         var radarr = Server("Radarr 4K", "radarr_requester");
         _requests.GetAllServersAsync().Returns(new List<RequestServerVM> { radarr });
-        _arr.GetRootFoldersAsync("http://radarr.lan:7878/radarr", "key", Arg.Any<CancellationToken>()).Returns(new[] { "/data/movies", "/data/other" });
+        _arr.GetRootFoldersAsync("http://radarr.lan:7878/radarr", "api/v3/rootfolder", "key", Arg.Any<CancellationToken>()).Returns(new[] { "/data/movies", "/data/other" });
 
         var suggestion = await _manager.SuggestMappingsAsync(radarr.Id);
 
@@ -439,7 +439,7 @@ public sealed class MediaWebhookManagerTests : IDisposable
     {
         var radarr = Server("Radarr", "radarr_requester");
         _requests.GetAllServersAsync().Returns(new List<RequestServerVM> { radarr });
-        _arr.GetRootFoldersAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns<IReadOnlyList<string>>(_ => throw new HttpRequestException("Connection refused"));
+        _arr.GetRootFoldersAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns<IReadOnlyList<string>>(_ => throw new HttpRequestException("Connection refused"));
 
         var suggestion = await _manager.SuggestMappingsAsync(radarr.Id);
 
