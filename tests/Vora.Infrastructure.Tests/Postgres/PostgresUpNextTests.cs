@@ -3,13 +3,17 @@ using NSubstitute;
 using Vora.Application.Books;
 using Vora.Application.Books.Details;
 using Vora.Application.Books.UpNext;
+using Vora.Application.Collections;
 using Vora.Application.Comics;
 using Vora.Application.Analysis;
 using Vora.Application.Media;
 using Vora.Application.Media.SmartPlaylists;
 using Vora.Application.ReaderApps.Opds;
+using Vora.Application.Settings;
+using Vora.Application.Tasks;
 using Vora.Application.Watchlist;
 using Vora.Domain.Entities.Books;
+using Vora.Domain.Entities.Collections;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Playlists;
@@ -167,6 +171,26 @@ public sealed class PostgresUpNextTests(PostgresDatabase database) : IClassFixtu
 
         shelf?.Publications.Select(p => (p.CoverUrl == null, p.Summary == null)).Should().Equal((false, false), (false, false), (true, true), (true, true));
         playlists.Single().PosterUrls.Should().Equal("/1.jpg", "/2.jpg");
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Hidden_books_and_issues_stay_hidden_in_a_collection()
+    {
+        await SeedAsync();
+        await ReadAsync(_books[1].Id, finished: false);
+        await ReadAsync(_issues[1].Id, finished: false);
+        await using var db = database.NewContext();
+        var collection = new Collection { Title = _tag };
+        db.Add(collection);
+        db.AddRange(_books.Select(b => b.Id).Concat(_issues.Select(i => i.Id)).Select(id => new CollectionItem { CollectionId = collection.Id, MediaItemId = id }));
+        await db.SaveChangesAsync(Token);
+
+        var manager = new CollectionManager(new CollectionRepository(db), Substitute.For<ITaskQueueManager>(), Substitute.For<IClientNotifier>(), Substitute.For<IServerCalendar>(),
+            new BookRepository(db, new CatalogCredits([], [])), new ComicRepository(db, new CatalogCredits([], [])));
+        var shown = await manager.GetCollectionDetailsAsync(collection.Id, _profileId, new MediaAccessFilter { HasAllLibraryAccess = true, CollectedReading = [LibraryType.EBook, LibraryType.Comic] });
+
+        shown?.Items.Where(i => i.PosterUrl == null).Select(i => i.Id).Should().BeEquivalentTo([_books[2].Id, _books[3].Id, _issues[2].Id, _issues[3].Id]);
+        shown?.Items.Count(i => i.Book?.HidesSpoilers == true || i.ComicIssue?.HidesSpoilers == true).Should().Be(4);
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]

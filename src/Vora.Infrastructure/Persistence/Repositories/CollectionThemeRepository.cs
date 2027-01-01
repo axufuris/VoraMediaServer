@@ -1,9 +1,12 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Pgvector.EntityFrameworkCore;
 using Vora.Application.Ai;
 using Vora.Application.Collections;
 using Vora.Domain.Entities.Ai;
+using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Collections;
+using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Media;
 
 namespace Vora.Infrastructure.Persistence.Repositories;
@@ -67,22 +70,36 @@ public class CollectionThemeRepository(VoraDbContext context) : ICollectionTheme
         await context.SaveChangesAsync();
     }
 
-    public Task<List<Guid>> FindByKeywordsAsync(IReadOnlyCollection<string> keywords, Guid? libraryId)
+    public async Task<List<Guid>> FindByKeywordsAsync(IReadOnlyCollection<string> keywords, Guid? libraryId)
     {
         var wanted = keywords.ToList();
-        var query = context.MediaItems.AsNoTracking()
+        var titles = context.MediaItems.AsNoTracking()
             .Where(MediaCapabilities.IsBrowsableTitle)
             .Where(m => m.MissingSince == null && m.Keywords != null && wanted.Any(k => m.Keywords.Contains(k)));
+        var books = context.Books.AsNoTracking()
+            .Where(b => b.MissingSince == null && b.GenreNames != null && b.GenreNames.Any(g => wanted.Contains(g.ToLower())));
 
-        if (libraryId.HasValue) query = query.Where(m => m.LibraryId == libraryId.Value);
+        if (libraryId.HasValue)
+        {
+            titles = titles.Where(m => m.LibraryId == libraryId.Value);
+            books = books.Where(b => b.LibraryId == libraryId.Value);
+        }
 
-        return query.Select(m => m.Id).ToListAsync();
+        return [.. await titles.Select(m => m.Id).ToListAsync(), .. await books.Select(b => b.Id).ToListAsync()];
     }
 
     public Task<List<Guid>> FindNearestAsync(float[] vector, string embeddingModel, Guid? libraryId, int limit) =>
         VectorSearch.WideAsync(context, limit, () => NearestTitles(context, vector, embeddingModel, libraryId, limit).ToListAsync());
 
-    internal static IQueryable<Guid> NearestTitles(VoraDbContext context, float[] vector, string embeddingModel, Guid? libraryId, int limit)
+    public Task<List<Guid>> FindNearestReadingAsync(float[] vector, string embeddingModel, Guid? libraryId, int limit) =>
+        VectorSearch.WideAsync(context, limit, () => Nearest(context, IsReading, vector, embeddingModel, libraryId, limit).ToListAsync());
+
+    private static readonly Expression<Func<MediaItem, bool>> IsReading = m => m is Book || m is ComicSeries;
+
+    internal static IQueryable<Guid> NearestTitles(VoraDbContext context, float[] vector, string embeddingModel, Guid? libraryId, int limit) =>
+        Nearest(context, MediaCapabilities.IsBrowsableTitle, vector, embeddingModel, libraryId, limit);
+
+    private static IQueryable<Guid> Nearest(VoraDbContext context, Expression<Func<MediaItem, bool>> kind, float[] vector, string embeddingModel, Guid? libraryId, int limit)
     {
         var target = new Pgvector.Vector(vector);
         var unstampedCounts = AiConnection.IsLegacyStamp(embeddingModel);
@@ -90,7 +107,7 @@ public class CollectionThemeRepository(VoraDbContext context) : ICollectionTheme
         var query = context.Set<MediaItemEmbedding>().AsNoTracking()
             .Where(e => e.Embedding != null)
             .Where(e => e.Model == embeddingModel || (unstampedCounts && e.Model == null))
-            .Where(MediaCapabilities.IsBrowsableTitle.On((MediaItemEmbedding e) => e.MediaItem))
+            .Where(kind.On((MediaItemEmbedding e) => e.MediaItem))
             .Where(e => e.MediaItem.MissingSince == null);
 
         if (libraryId.HasValue) query = query.Where(e => e.MediaItem.LibraryId == libraryId.Value);
@@ -110,9 +127,9 @@ public class CollectionThemeRepository(VoraDbContext context) : ICollectionTheme
                 m.Id,
                 m.Title,
                 m.ReleaseDate.HasValue ? m.ReleaseDate.Value.Year : null,
-                m is TvShow,
+                m is TvShow ? "show" : m is Book ? "book" : m is ComicSeries ? "comic" : "movie",
                 m.Overview,
-                m.Genres.Select(g => g.Name).ToList()))
+                m is Book ? ((Book)m).GenreNames ?? new List<string>() : m.Genres.Select(g => g.Name).ToList()))
             .ToListAsync();
     }
 }

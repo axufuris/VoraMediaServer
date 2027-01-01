@@ -85,7 +85,7 @@ public class ThemeCollectionStorageTests
 
         var candidate = (await new CollectionThemeRepository(db).GetCandidatesAsync(new[] { show.Id })).Single();
 
-        candidate.Should().BeEquivalentTo(new ThemeCandidate(show.Id, "Goosebumps", 1995, true, "Kids face monsters.", new List<string> { "Family" }));
+        candidate.Should().BeEquivalentTo(new ThemeCandidate(show.Id, "Goosebumps", 1995, "show", "Kids face monsters.", new List<string> { "Family" }));
     }
 
     [Fact]

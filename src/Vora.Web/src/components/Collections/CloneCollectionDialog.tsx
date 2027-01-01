@@ -3,11 +3,12 @@ import { useParams } from 'react-router-dom';
 import type { CollectionDetails } from '../../api/Collections/collectionService';
 import { libraryService, type LibrarySummary } from '../../api/Media/libraryService';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from '../Common/Modal';
+import { libraryHoldsBooks } from '../../utils/libraryTypes';
 import { smartMediaForLibrary } from './smartCollectionMedia';
 import Button from '../Client/Primitives/Button';
 import { SelectField } from '../Client/Primitives/Field';
 
-export type CloneKind = 'Movies' | 'Shows' | 'Global';
+export type CloneKind = 'Movies' | 'Shows' | 'Reading' | 'Global';
 
 export interface CloneTarget {
     activeTab: string;
@@ -23,11 +24,14 @@ interface CloneCollectionDialogProps {
 const KINDS: { kind: CloneKind; label: string; hint: string; none: string }[] = [
     { kind: 'Movies', label: 'Movie', hint: 'Lives in one of your movie libraries.', none: 'You have no movie library.' },
     { kind: 'Shows', label: 'Show', hint: 'Lives in one of your TV show libraries.', none: 'You have no TV show library.' },
+    { kind: 'Reading', label: 'Books or comics', hint: 'Lives in one of your e-book, audiobook or comic libraries.', none: '' },
     { kind: 'Global', label: 'Global', hint: 'Visible across all libraries.', none: '' },
 ];
 
 const librariesOfKind = (libraries: LibrarySummary[], kind: CloneKind): LibrarySummary[] =>
-    kind === 'Global' ? [] : libraries.filter(lib => smartMediaForLibrary(lib.type) === kind);
+    kind === 'Global' ? []
+        : kind === 'Reading' ? libraries.filter(lib => libraryHoldsBooks(lib.type))
+        : libraries.filter(lib => smartMediaForLibrary(lib.type) === kind);
 
 export default function CloneCollectionDialog({ onClose, collection, onChoose }: CloneCollectionDialogProps) {
     const { serverId } = useParams<{ serverId?: string }>();
@@ -48,7 +52,7 @@ export default function CloneCollectionDialog({ onClose, collection, onChoose }:
 
     const choices = libraries ?? [];
     const source = choices.find(lib => lib.id === collection.libraryId);
-    const kind: CloneKind = pickedKind ?? (source ? smartMediaForLibrary(source.type) : undefined) ?? 'Global';
+    const kind: CloneKind = pickedKind ?? (source ? smartMediaForLibrary(source.type) ?? (libraryHoldsBooks(source.type) ? 'Reading' : undefined) : undefined) ?? 'Global';
     const matching = librariesOfKind(choices, kind);
     const chosenLibrary = matching.find(lib => lib.id === (pickedLibraryId ?? source?.id)) ?? matching[0];
     const canContinue = libraries !== null && (kind === 'Global' || chosenLibrary !== undefined);
@@ -65,7 +69,7 @@ export default function CloneCollectionDialog({ onClose, collection, onChoose }:
             <ModalBody className="p-6">
                 <fieldset className="space-y-2">
                     <legend className="block text-sm font-medium text-[var(--vora-text-muted)] mb-2">What kind of collection will the copy be?</legend>
-                    {KINDS.map(option => {
+                    {KINDS.filter(option => option.kind !== 'Reading' || librariesOfKind(choices, 'Reading').length > 0).map(option => {
                         const available = option.kind === 'Global' || librariesOfKind(choices, option.kind).length > 0;
                         const selected = kind === option.kind;
                         return (

@@ -14,7 +14,7 @@ namespace Vora.Infrastructure.Tests.Postgres;
 
 public sealed class PostgresReadingSearchTests(PostgresDatabase database) : IClassFixture<PostgresDatabase>
 {
-    private readonly string _tag = Guid.NewGuid().ToString("N")[..8];
+    private readonly string _tag = string.Concat(Guid.NewGuid().ToString("N")[..8].Select(c => char.IsDigit(c) ? (char)(c - '0' + 'g') : c));
     private readonly Guid _ebooks = Guid.NewGuid();
     private readonly Guid _audiobooks = Guid.NewGuid();
     private readonly Guid _comics = Guid.NewGuid();
@@ -99,6 +99,40 @@ public sealed class PostgresReadingSearchTests(PostgresDatabase database) : ICla
         (await BooksAsync("b0" + _tag, BookFormat.Audiobook)).Should().Equal(road);
         (await BooksAsync("salt%" + _tag, BookFormat.EBook)).Should().BeEmpty();
         (await BooksAsync("salt road " + _tag, BookFormat.EBook, new MediaAccessFilter { HasAllLibraryAccess = false, AllowedLibraryIds = [_audiobooks] })).Should().BeEmpty();
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Books_are_found_by_their_series_and_number()
+    {
+        await SeedAsync();
+        await using (var db = database.NewContext())
+        {
+            var series = new BookSeries { Name = "Longshore " + _tag, MatchKey = "longshore " + _tag };
+            db.Add(series);
+            foreach (var (format, library) in new[] { (BookFormat.EBook, _ebooks), (BookFormat.Audiobook, _audiobooks) })
+            {
+                foreach (var (title, position) in new[] { ("Gulls", 2m), ("Between", 2.5m), ("Kelp", 12m), ($"Longshore {_tag} 125", 20m), ("Foam", 25m) })
+                    db.Books.Add(new Book { Title = title, LibraryId = library, Format = format, Series = series, SeriesPosition = position, Authors = "Cy " + _tag });
+            }
+            db.Books.Add(new Book { Title = $"Longshore {_tag} 12", LibraryId = _ebooks, Format = BookFormat.EBook });
+            await db.SaveChangesAsync(Token);
+        }
+
+        foreach (var format in new[] { BookFormat.EBook, BookFormat.Audiobook })
+        {
+            (await BooksAsync($"longshore {_tag} 2.5", format)).Should().Equal("Between");
+            (await BooksAsync($"longshore {_tag}, book #2,5", format)).Should().Equal("Between");
+            (await BooksAsync($"cy {_tag} 25", format)).First().Should().Be("Foam");
+            (await BooksAsync($"longshore {_tag} 02", format)).Should().Equal("Gulls");
+            (await BooksAsync($"longshore {_tag} 7", format)).Should().BeEmpty();
+        }
+
+        (await BooksAsync($"longshore {_tag} 12", BookFormat.Audiobook)).Should().Equal("Kelp", $"Longshore {_tag} 125");
+        (await BooksAsync($"longshore {_tag} 12", BookFormat.EBook)).Should().Equal($"Longshore {_tag} 12", "Kelp", $"Longshore {_tag} 125");
+
+        await using var read = database.NewContext();
+        var page = await new BookRepository(read, new CatalogCredits([], [])).ListAsync(new() { LibraryId = _ebooks, Search = $"longshore {_tag} 2.5" }, null, MediaAccessFilter.Everything, Token);
+        page.Items.Select(b => b.Title).Should().Equal("Between");
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]

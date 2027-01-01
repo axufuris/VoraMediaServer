@@ -1,3 +1,5 @@
+using Vora.Application.Books;
+using Vora.Application.Comics;
 using Vora.Application.Media;
 using System.Linq.Expressions;
 using Vora.Application.Analysis;
@@ -21,7 +23,7 @@ public class CollectionManagerHiddenTests
     public CollectionManagerHiddenTests() => _calendar.TodayAsync().Returns(new DateOnly(2026, 11, 14));
 
     private CollectionManager Manager() =>
-        new(_repo, Substitute.For<ITaskQueueManager>(), Substitute.For<IClientNotifier>(), _calendar);
+        new(_repo, Substitute.For<ITaskQueueManager>(), Substitute.For<IClientNotifier>(), _calendar, Substitute.For<IBookRepository>(), Substitute.For<IComicRepository>());
 
     private static CollectionSummaryVM Summary(string title, int items, int inLibrary, bool hidden = false, bool systemGenerated = false) =>
         new() { Id = Guid.NewGuid(), Title = title, ItemCount = items, LibraryItemCount = inLibrary, Hidden = hidden, SystemGenerated = systemGenerated };
@@ -88,7 +90,7 @@ public class CollectionManagerHiddenTests
         var collection = new Collection { Title = "John Wick Collection", Hidden = !hidden };
         var notifier = Substitute.For<IClientNotifier>();
         _repo.GetForUpdateAsync(collection.Id).Returns(collection);
-        var manager = new CollectionManager(_repo, Substitute.For<ITaskQueueManager>(), notifier, _calendar);
+        var manager = new CollectionManager(_repo, Substitute.For<ITaskQueueManager>(), notifier, _calendar, Substitute.For<IBookRepository>(), Substitute.For<IComicRepository>());
 
         var found = await manager.SetHiddenAsync(collection.Id, hidden);
 

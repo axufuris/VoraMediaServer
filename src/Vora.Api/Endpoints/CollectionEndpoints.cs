@@ -32,6 +32,11 @@ public static class CollectionEndpoints
             .Produces<CollectionDetailsVM>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 
+        group.MapGet("/holding/{mediaId:guid}", GetCollectionsHoldingAsync)
+            .WithName("ListCollectionsHolding")
+            .RequireAuthorization("AdminOnly")
+            .Produces<IReadOnlyCollection<Guid>>(StatusCodes.Status200OK);
+
         group.MapPost("/", CreateCollectionAsync)
             .RequireAuthorization("AdminOnly")
             .Produces(StatusCodes.Status201Created);
@@ -79,15 +84,15 @@ public static class CollectionEndpoints
         return group;
     }
 
-    private static async Task<IResult> GetAllCollectionsAsync(ClaimsPrincipal user, ICollectionManager manager)
+    private static async Task<IResult> GetAllCollectionsAsync(HttpRequest http, ICollectionManager manager)
     {
-        var collections = await manager.GetAllCollectionsAsync(user.GetMediaAccessFilter());
+        var collections = await manager.GetAllCollectionsAsync(http.GetCollectionAccess());
         return Results.Ok(collections);
     }
 
-    private static async Task<IResult> GetGlobalCollectionsAsync([FromQuery] bool? includeHidden, ClaimsPrincipal user, ICollectionManager manager)
+    private static async Task<IResult> GetGlobalCollectionsAsync([FromQuery] bool? includeHidden, ClaimsPrincipal user, HttpRequest http, ICollectionManager manager)
     {
-        var collections = await manager.GetGlobalCollectionsAsync(user.GetMediaAccessFilter(), includeHidden == true && user.IsAdmin());
+        var collections = await manager.GetGlobalCollectionsAsync(http.GetCollectionAccess(), includeHidden == true && user.IsAdmin());
         return Results.Ok(collections);
     }
 
@@ -97,17 +102,20 @@ public static class CollectionEndpoints
         return description == null ? Results.NotFound() : Results.Ok(new CollectionDescriptionResponse { Description = description });
     }
 
-    private static async Task<IResult> GetLibraryCollectionsAsync(Guid libraryId, [FromQuery] bool? includeHidden, ClaimsPrincipal user, ICollectionManager manager)
+    private static async Task<IResult> GetLibraryCollectionsAsync(Guid libraryId, [FromQuery] bool? includeHidden, ClaimsPrincipal user, HttpRequest http, ICollectionManager manager)
     {
-        var collections = await manager.GetLibraryCollectionsAsync(libraryId, user.GetMediaAccessFilter(), includeHidden == true && user.IsAdmin());
+        var collections = await manager.GetLibraryCollectionsAsync(libraryId, http.GetCollectionAccess(), includeHidden == true && user.IsAdmin());
         return Results.Ok(collections);
     }
 
-    private static async Task<IResult> GetCollectionAsync(Guid id, [FromQuery] CollectionSortOrder? sort, ClaimsPrincipal user, ICollectionManager manager)
+    private static async Task<IResult> GetCollectionAsync(Guid id, [FromQuery] CollectionSortOrder? sort, ClaimsPrincipal user, HttpRequest http, ICollectionManager manager)
     {
-        var collection = await manager.GetCollectionDetailsAsync(id, user.GetProfileId(), user.GetMediaAccessFilter(), sort);
+        var collection = await manager.GetCollectionDetailsAsync(id, user.GetProfileId(), http.GetCollectionAccess(), sort);
         return collection != null ? Results.Ok(collection) : Results.NotFound();
     }
+
+    private static async Task<IResult> GetCollectionsHoldingAsync(Guid mediaId, ICollectionManager manager) =>
+        Results.Ok(await manager.GetCollectionsHoldingAsync(mediaId));
 
     private static IResult NoReadingRules() => Results.BadRequest(new { Error = "A collection can't be filled with books or comics by rules." });
 

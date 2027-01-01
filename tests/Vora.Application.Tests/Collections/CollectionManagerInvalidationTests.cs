@@ -1,3 +1,5 @@
+using Vora.Application.Books;
+using Vora.Application.Comics;
 using Vora.Application.Analysis;
 using Vora.Application.Collections;
 using Vora.Application.Collections.Requests;
@@ -19,7 +21,7 @@ public class CollectionManagerInvalidationTests
         _repo = Substitute.For<ICollectionRepository>();
         _tasks = Substitute.For<ITaskQueueManager>();
         _notifier = Substitute.For<IClientNotifier>();
-        _manager = new CollectionManager(_repo, _tasks, _notifier, Substitute.For<IServerCalendar>());
+        _manager = new CollectionManager(_repo, _tasks, _notifier, Substitute.For<IServerCalendar>(), Substitute.For<IBookRepository>(), Substitute.For<IComicRepository>());
     }
 
     private static Collection Existing(string? provider, string? externalId) => new()

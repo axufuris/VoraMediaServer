@@ -4,6 +4,8 @@ using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
 using Vora.Application.Plugins;
 using Vora.Application.Settings;
+using Vora.Domain.Entities.Books;
+using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Media;
 using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
@@ -67,6 +69,9 @@ public class CollectionOrderingService(
                     MediaType = i.MediaItem is Movie ? "Movie"
                         : i.MediaItem is Season ? "Season"
                         : i.MediaItem is TvShow ? "TvShow"
+                        : i.MediaItem is Book ? "Book"
+                        : i.MediaItem is ComicSeries ? "ComicSeries"
+                        : i.MediaItem is ComicIssue ? "ComicIssue"
                         : "Movie",
                     TmdbId = i.MediaItem.TmdbId,
                     ImdbId = i.MediaItem.ImdbId,

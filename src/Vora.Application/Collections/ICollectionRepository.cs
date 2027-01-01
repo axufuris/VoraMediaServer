@@ -30,6 +30,7 @@ public interface ICollectionRepository
 
     Task<IEnumerable<CollectionArtwork>> GetCollectionArtworkAsync(Guid collectionId);
     Task<CollectionArtwork?> GetCollectionArtworkByIdAsync(Guid id);
+    Task<IReadOnlyCollection<Guid>> GetCollectionsHoldingAsync(Guid mediaItemId);
     Task<HashSet<Guid>> GetCollectionMediaIdsAsync(Guid collectionId);
     Task<List<CollectionItem>> GetCollectionItemsWithMediaAsync(Guid collectionId);
     Task<Dictionary<Guid, decimal>> GetCollectionItemSortOrdersAsync(Guid collectionId);

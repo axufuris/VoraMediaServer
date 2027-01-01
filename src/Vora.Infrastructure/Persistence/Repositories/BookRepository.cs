@@ -4,6 +4,7 @@ using Vora.Application.Books;
 using Vora.Application.Books.Details;
 using Vora.Application.Books.ViewModels;
 using Vora.Application.Media;
+using Vora.Application.Search;
 using Vora.Domain.Entities.Actors;
 using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Media;
@@ -68,8 +69,10 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
 
         var start = LikePattern.StartingWith(text.Trim());
         var phrase = LikePattern.Containing(text.Trim());
+        var exactly = LikePattern.Exactly(text.Trim());
+        var position = BookSearchTerms.From(text)?.Position;
         return await GuardedAsync(await Matching(OnePerWork(shelf), text)
-            .OrderBy(b => EF.Functions.ILike(b.Title, start) ? 0 : EF.Functions.ILike(b.Title, phrase) ? 1 : 2)
+            .OrderBy(b => EF.Functions.ILike(b.Title, exactly) ? 0 : position != null && b.SeriesPosition == position ? 1 : EF.Functions.ILike(b.Title, start) ? 2 : EF.Functions.ILike(b.Title, phrase) ? 3 : 4)
             .ThenBy(b => b.Series == null ? null : b.Series.Name)
             .ThenBy(b => b.SeriesPosition)
             .ThenBy(b => b.SortTitle ?? b.Title)
@@ -87,7 +90,16 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
 
     private static IQueryable<Book> Matching(IQueryable<Book> books, string? text)
     {
-        foreach (var pattern in LikePattern.Words(text))
+        var terms = BookSearchTerms.From(text);
+        if (terms != null)
+        {
+            var number = LikePattern.Containing(terms.Number);
+            books = books.Where(b => b.SeriesPosition == terms.Position
+                || EF.Functions.ILike(b.Title, number)
+                || (b.Series != null && EF.Functions.ILike(b.Series.Name, number)));
+        }
+
+        foreach (var pattern in LikePattern.Words(terms?.Name ?? text))
         {
             books = books.Where(b => EF.Functions.ILike(b.Title, pattern)
                 || (b.Authors != null && EF.Functions.ILike(b.Authors, pattern))
