@@ -3,15 +3,17 @@ import { annotationService, type Annotation, type NewAnnotation } from '../../ap
 import { useDialog } from '../../dialogs';
 import type { MarkColor } from '../../reader/markColors';
 import { errorDetail } from '../../utils/apiError';
+import { saveBlob } from '../../utils/saveBlob';
 
 export interface ReaderNotes {
     items: Annotation[];
     add: (annotation: NewAnnotation) => Promise<boolean>;
     update: (annotation: Annotation, change: { note?: string | null; color?: MarkColor }) => Promise<void>;
     remove: (annotation: Annotation) => Promise<void>;
+    saveAsFile: () => Promise<boolean>;
 }
 
-export function useReaderNotes(bookId: string, serverId?: string): ReaderNotes {
+export function useReaderNotes(bookId: string, title: string, serverId?: string): ReaderNotes {
     const dialog = useDialog();
     const [items, setItems] = useState<Annotation[]>([]);
 
@@ -54,5 +56,7 @@ export function useReaderNotes(bookId: string, serverId?: string): ReaderNotes {
         });
     }, [attempt, bookId, serverId]);
 
-    return useMemo(() => ({ items, add, update, remove }), [add, items, remove, update]);
+    const saveAsFile = useCallback(() => attempt(async () => saveBlob(await annotationService.asMarkdown(bookId, serverId), `${title} - notes.md`)), [attempt, bookId, serverId, title]);
+
+    return useMemo(() => ({ items, add, update, remove, saveAsFile }), [add, items, remove, saveAsFile, update]);
 }

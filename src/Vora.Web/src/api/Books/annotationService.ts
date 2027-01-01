@@ -21,6 +21,9 @@ export const annotationService = {
     list: async (bookId: string, serverId?: string): Promise<Annotation[]> =>
         (await apiClient.get<Annotation[]>(`/books/${bookId}/annotations`, { serverId })).data,
 
+    asMarkdown: async (bookId: string, serverId?: string): Promise<Blob> =>
+        (await apiClient.get<Blob>(`/books/${bookId}/annotations/markdown`, { serverId, responseType: 'blob' })).data,
+
     add: async (bookId: string, annotation: NewAnnotation, serverId?: string): Promise<Annotation> =>
         (await apiClient.post<Annotation>(`/books/${bookId}/annotations`, annotation, { serverId })).data,
 

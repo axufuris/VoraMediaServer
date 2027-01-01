@@ -389,6 +389,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                     background={background}
                     onPick={place => travel(core => core.goTo(place))}
                     onAddNote={() => void addNote()}
+                    onSave={() => void notes.saveAsFile()}
                     onEdit={note => void editNote(note)}
                     onColor={(note, color) => void notes.update(note, { color })}
                     onRemove={note => void notes.remove(note)}

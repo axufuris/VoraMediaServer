@@ -64,7 +64,7 @@ function OpenReader({ open, serverId, onClose, onFailed }: OpenReaderProps) {
     const [baseUrl, setBaseUrl] = useState(open.baseUrl);
     const [start, setStart] = useState({ locator: book.isFinished ? null : book.state.locator ?? null, opening: 0 });
     const renewals = useRef(0);
-    const notes = useReaderNotes(book.id, serverId);
+    const notes = useReaderNotes(book.id, book.title, serverId);
     const { dictionary } = useFeatureFlags();
     const lookUp = useCallback((word: string, language?: string) => dictionaryService.lookUp(word, language, serverId), [serverId]);
 

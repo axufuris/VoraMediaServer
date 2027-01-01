@@ -33,6 +33,7 @@ function usePreviewNotes(): ReaderNotes {
             },
             update: async (annotation, change) => keep(items.map(item => (item.id === annotation.id ? { ...item, ...change } : item))),
             remove: async annotation => keep(items.filter(item => item.id !== annotation.id)),
+            saveAsFile: async () => false,
         };
     }, [items]);
 }
