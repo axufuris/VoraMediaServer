@@ -200,4 +200,19 @@ public class ComicPageVM
     public string MediumUrl { get; set; } = string.Empty;
     public string LargeUrl { get; set; } = string.Empty;
     public List<string> PieceUrls { get; set; } = [];
+    public bool IsCredits { get; set; }
+    public string? PanelsUrl { get; set; }
+}
+
+public class ComicPanelsVM
+{
+    public List<ComicPanelVM> Panels { get; set; } = [];
+}
+
+public class ComicPanelVM
+{
+    public double Left { get; set; }
+    public double Top { get; set; }
+    public double Width { get; set; }
+    public double Height { get; set; }
 }
