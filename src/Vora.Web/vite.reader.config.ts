@@ -25,7 +25,7 @@ const licences: Plugin = {
 const REWRITES: [RegExp, string][] = [
     [/(\.documentElement\)\.zoom\),\w+=parseFloat\([^;]{20,120}\.zoom\);return\(\w+\|\|1\))/g, '$1/(parseFloat(getComputedStyle(document.documentElement).zoom)||1)'],
     [/font-family:\s*revert/g, 'font-family:inherit'],
-    [/this\.wnd\.innerWidth\/3\*\((\w+)>0\?2:1\)/g, '($1>0?this.wnd.innerWidth-Math.min(this.wnd.innerWidth/3,100):Math.min(this.wnd.innerWidth/3,100))'],
+    [/this\.wnd\.innerWidth\/3\*\((\w+)>0\?2:1\)/g, '($1>0?this.wnd.innerWidth-Math.min(this.wnd.innerWidth/3,60):Math.min(this.wnd.innerWidth/3,60))'],
     [/body\[onload\]:not\(body\[onload=(''|"")\]\)/g, "body[onload]:not([onload=''])"],
 ];
 

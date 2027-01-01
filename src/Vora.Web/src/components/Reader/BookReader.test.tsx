@@ -209,7 +209,7 @@ describe('BookReader notes', () => {
     const titled = (place: object) => JSON.stringify({ ...place, title: 'Loomings' });
     const selection = { text: 'Call me Ishmael', locator: passage, box: { left: 10, top: 10, width: 80, height: 20 } };
     const saved = { id: 'n1', kind: 'Highlight' as const, locator: JSON.stringify(passage), quotedText: 'Call me Ishmael', note: null, color: 'Green' as const, createdAt: '' };
-    const notesWith = (items: ReaderNotes['items'] = []): ReaderNotes => ({ items, add: vi.fn(async () => true), update: vi.fn(async () => undefined), remove: vi.fn(async () => undefined) });
+    const notesWith = (items: ReaderNotes['items'] = []): ReaderNotes => ({ items, add: vi.fn(async () => true), update: vi.fn(async () => undefined), remove: vi.fn(async () => undefined), saveAsFile: vi.fn(async () => true) });
 
     beforeEach(() => {
         localStorage.clear();
@@ -226,6 +226,17 @@ describe('BookReader notes', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Highlight in blue' }));
         expect(notes.add).toHaveBeenCalledWith({ kind: 'Highlight', locator: titled(passage), quotedText: 'Call me Ishmael', color: 'Blue' });
         await waitFor(() => expect(state.engine!.clearSelection).toHaveBeenCalled());
+    });
+
+    it('looks a selected word up in the book\'s dictionary, and offers nothing for a long passage', async () => {
+        const onLookUp = vi.fn(async () => ({ word: 'whale', creditText: 'From here', creditUrl: 'https://example.com', meanings: [{ word: 'whale', definitions: [{ text: 'A large cetacean.' }] }] }));
+        await openBook({ notes: notesWith(), onLookUp });
+        act(() => state.events!.selected({ ...selection, text: 'Call me Ishmael, whoever you are' }));
+        expect(screen.queryByRole('button', { name: 'Look up' })).not.toBeInTheDocument();
+        act(() => state.events!.selected({ ...selection, text: 'whale ' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Look up' }));
+        expect(await screen.findByText('A large cetacean.')).toBeInTheDocument();
+        expect(onLookUp).toHaveBeenCalledWith('whale', undefined);
     });
 
     it('adds a note to the selected text, and one about the page without any text', async () => {
@@ -281,6 +292,8 @@ describe('BookReader notes', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Notes and bookmarks' }));
         fireEvent.click(screen.getByRole('button', { name: 'Change to pink' }));
         expect(notes.update).toHaveBeenCalledWith(saved, { color: 'Pink' });
+        fireEvent.click(screen.getByRole('button', { name: 'Save as file' }));
+        expect(notes.saveAsFile).toHaveBeenCalled();
         fireEvent.click(screen.getByRole('button', { name: /Loomings/ }));
         expect(state.engine!.goTo).toHaveBeenCalledWith(passage);
     });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { dictionaryService } from '../../../api/Books/dictionaryService';
 import { bookService, type BookDetails, type ReadingState } from '../../../api/Books/bookService';
 import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
@@ -12,6 +13,7 @@ import { narrationOf, placeElsewhere, placeQuestion } from '../../../components/
 import { useReadingAlong } from '../../../components/Reader/readingAlong';
 import { useReadAlong, type Narration } from '../../../components/Reader/useReadAlong';
 import { useDialog } from '../../../dialogs';
+import { useFeatureFlags } from '../../../hooks/useFeatureFlags';
 import { errorDetail } from '../../../utils/apiError';
 
 const RENEWALS_IN_A_ROW = 2;
@@ -101,7 +103,9 @@ function OpenReader({ open, serverId, onClose, onFailed }: OpenReaderProps) {
     const { currentMedia, isMinimized } = usePlayer();
     const readingAlong = useReadingAlong();
     const renewals = useRef(0);
-    const notes = useReaderNotes(book.id, serverId);
+    const notes = useReaderNotes(book.id, book.title, serverId);
+    const { dictionary } = useFeatureFlags();
+    const lookUp = useCallback((word: string, language?: string) => dictionaryService.lookUp(word, language, serverId), [serverId]);
 
     const askToMove = useCallback(async (state: ReadingState) => {
         const goes = await dialog.confirm({
@@ -145,6 +149,7 @@ function OpenReader({ open, serverId, onClose, onFailed }: OpenReaderProps) {
             onNarration={setOwnNarration}
             startReadingAlong={open.startReadingAlong}
             abovePlayer={currentMedia !== null && isMinimized && currentMedia.id !== readingAlong}
+            onLookUp={dictionary ? lookUp : undefined}
         />
     );
 }

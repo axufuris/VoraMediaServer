@@ -284,6 +284,7 @@ public class SystemSettingsManager : ISystemSettingsManager
             LiveTvEnabled = settings.EnableLiveTv,
             InternetRadioEnabled = settings.EnableInternetRadio,
             SubtitleSearch = await IsSubtitleSearchAvailableAsync(),
+            Dictionary = await IsDictionaryAvailableAsync(),
             AiPlaylists = aiPlaylists,
             AiPlaylistRequests = aiPlaylists && settings.EnableAiPlaylistRequests
         };
@@ -304,6 +305,10 @@ public class SystemSettingsManager : ISystemSettingsManager
 
         return repository == null ? (false, false) : await repository.GetSourceAvailabilityAsync();
     }
+
+    private async Task<bool> IsDictionaryAvailableAsync() =>
+        _serviceProvider.GetService(typeof(Vora.Application.Dictionary.IDictionaryManager)) is Vora.Application.Dictionary.IDictionaryManager dictionary
+        && await dictionary.IsAvailableAsync();
 
     private async Task<bool> IsSubtitleSearchAvailableAsync()
     {
