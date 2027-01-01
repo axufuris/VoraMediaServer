@@ -111,6 +111,14 @@ export function BookmarkIcon({ size = 18, filled = false }: { size?: number; fil
     );
 }
 
+export function HeartIcon({ size = 18, filled = false }: { size?: number; filled?: boolean }) {
+    return (
+        <svg width={size} height={size} viewBox="0 0 24 24" {...stroke} fill={filled ? 'currentColor' : 'none'} aria-hidden="true">
+            <path d="M20.8 5.6a5.4 5.4 0 0 0-7.7 0L12 6.7l-1.1-1.1a5.4 5.4 0 1 0-7.7 7.7L12 22l8.8-8.7a5.4 5.4 0 0 0 0-7.7z" />
+        </svg>
+    );
+}
+
 export function CheckIcon({ size = 18, bold = false }: { size?: number; bold?: boolean }) {
     return <svg width={size} height={size} viewBox="0 0 24 24" {...stroke} strokeWidth={bold ? 3 : 2} aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>;
 }

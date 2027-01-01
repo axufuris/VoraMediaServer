@@ -12,6 +12,7 @@ import ComicIssueCard from '../../../components/Comics/ComicIssueCard';
 import { useComicActions } from '../../../components/Comics/useComicActions';
 import { useComicChanges } from '../../../components/Comics/useComicChanges';
 import { useOpenedMenu } from '../../../components/Comics/useOpenedMenu';
+import HeroFavorite from '../../../components/Favorites/HeroFavorite';
 import { renderNavIcon } from '../../../layouts/parts/navIcons';
 import { errorDetail, isMissingOrForbidden } from '../../../utils/apiError';
 import { issueStarted, pagePlace, readLabel } from '../../../utils/comicLabels';
@@ -100,6 +101,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
                         >
                             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                         </HeroIconButton>
+                        <HeroFavorite kind="titles" id={issue.id} serverId={serverId} />
                         <HeroMoreButton title={issue.title} entries={[...actions.issueMarks(issue), ...versions, ...adminEntries]} />
                     </>
                 }

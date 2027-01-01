@@ -78,6 +78,9 @@ public class SignalRClientNotifier(IHubContext<VoraHub> hubContext) : IClientNot
     public Task NotifyMusicResumeUpdatedAsync(Guid profileId) =>
         hubContext.Clients.Group(VoraHub.ProfileGroupName(profileId)).SendAsync("MusicResumeUpdated", profileId.ToString());
 
+    public Task NotifyFavoritesChangedAsync(Guid profileId) =>
+        hubContext.Clients.Group(VoraHub.ProfileGroupName(profileId)).SendAsync("FavoritesChanged", profileId.ToString());
+
     public Task NotifyRadioPrefsUpdatedAsync(Guid profileId) =>
         hubContext.Clients.Group(VoraHub.ProfileGroupName(profileId)).SendAsync("RadioPrefsUpdated", profileId.ToString());
 

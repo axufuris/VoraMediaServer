@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { bookService, type BookFormat, type ReadingState } from '../../api/Books/bookService';
 import { usePlayer } from '../../contexts/usePlayer';
 import { useDialog } from '../../dialogs';
+import { useFavorites } from '../../hooks/useFavorites';
 import { bookPlayable, type PlayableBook } from '../../utils/playables';
 import { hasStarted, isEbook, startLabel } from '../../utils/bookProgress';
 import { menuAction, menuSeparator, type MenuEntry } from '../Client/Primitives/menuEntries';
@@ -32,6 +33,7 @@ export interface BookActions {
 export function useBookActions(serverId?: string, onChanged?: () => void): BookActions {
     const navigate = useNavigate();
     const dialog = useDialog();
+    const { menuFor: favoriteEntries } = useFavorites(serverId);
     const { currentMedia, isPlaying, playMedia, seek, setMinimized, togglePlayPause } = usePlayer();
 
     const listen = useCallback((book: PlayableBook, atSeconds?: number) => {
@@ -91,9 +93,10 @@ export function useBookActions(serverId?: string, onChanged?: () => void): BookA
                         ? menuAction('unread', 'Mark as unread', () => { void actions.markUnfinished(book.id); })
                         : menuAction('read', 'Mark as read', () => { void actions.markFinished(book.id); }),
                     ...(started && !book.isProtected ? [menuAction('start-over', 'Start over', () => { void actions.startOver(book); })] : []),
+                    ...(options?.onBookPage ? [] : favoriteEntries('titles', book.id)),
                 ];
             },
         };
         return actions;
-    }, [listen, open, send, serverId, start]);
+    }, [favoriteEntries, listen, open, send, serverId, start]);
 }

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { comicService, type ComicIssueItem, type ComicSeriesItem, type ComicSeriesQuery, type ComicSeriesSort } from '../../../api/Comics/comicService';
+import { comicService, type ComicIssueItem, type ComicPerson, type ComicSeriesItem, type ComicSeriesQuery, type ComicSeriesSort } from '../../../api/Comics/comicService';
 import type { MediaLibrary } from '../../../api/Media/libraryService';
 import BookLibraryMenu from '../../../components/Books/BookLibraryMenu';
 import BookToolbar from '../../../components/Books/BookToolbar';
 import { readLibraryView, type LibraryView } from '../../../components/Books/bookView';
+import { FavoriteButton } from '../../../components/Books/BookGroupGrids';
 import HistoryButton from '../../../components/Books/HistoryButton';
 import UnreadableFiles from '../../../components/Books/UnreadableFiles';
 import LibraryHero from '../../../components/Client/LibraryHero';
@@ -15,15 +16,19 @@ import MediaGrid from '../../../components/Client/Primitives/MediaGrid';
 import Tabs from '../../../components/Client/Primitives/Tabs';
 import { ComicIssueGrid } from '../../../components/Comics/ComicIssues';
 import ComicSeriesGrid from '../../../components/Comics/ComicSeriesGrid';
+import FavoriteComics from '../../../components/Comics/FavoriteComics';
 import { topicParams } from '../../../components/Comics/comicPaths';
 import { useComicChanges } from '../../../components/Comics/useComicChanges';
+import { useOpenedMenu } from '../../../components/Comics/useOpenedMenu';
 import { useCardsInSteps } from '../../../hooks/useCardsInSteps';
+import { useFavorites } from '../../../hooks/useFavorites';
 import { errorDetail } from '../../../utils/apiError';
 import { issueCount, seriesCount } from '../../../utils/comicLabels';
 import { LIBRARY_TYPE_LABELS } from '../../../utils/libraryTypes';
 import { StorageKeys } from '../../../utils/storageKeys';
 
-type ComicTab = 'series' | 'arcs' | 'characters' | 'publishers' | 'creators';
+type TileTab = 'arcs' | 'characters' | 'publishers' | 'creators';
+type ComicTab = 'series' | 'favorites' | TileTab;
 
 const TABS: readonly { key: ComicTab; label: string }[] = [
     { key: 'series', label: 'Series' },
@@ -31,6 +36,7 @@ const TABS: readonly { key: ComicTab; label: string }[] = [
     { key: 'characters', label: 'Characters' },
     { key: 'publishers', label: 'Publishers' },
     { key: 'creators', label: 'Creators' },
+    { key: 'favorites', label: 'Favorites' },
 ];
 
 const SORTS: readonly { value: ComicSeriesSort; label: string }[] = [
@@ -58,14 +64,16 @@ type Shown =
     | { kind: 'issues'; issues: ComicIssueItem[] }
     | { kind: 'tiles'; tiles: Tile[] };
 
-async function loadTiles(tab: ComicTab, libraryId: string, serverId?: string): Promise<Tile[]> {
+const creatorTile = ({ id, name, roles, imageUrl }: ComicPerson): Tile =>
+    ({ id, title: name, line: roles.join(', '), imageUrl, narrowsTo: { person: id, name } });
+
+async function loadTiles(tab: TileTab, libraryId: string, serverId?: string): Promise<Tile[]> {
     if (tab === 'publishers') {
         return (await comicService.getPublishers(libraryId, serverId))
             .map(({ name, coverUrl, series }) => ({ id: name, title: name, line: seriesCount(series), imageUrl: coverUrl, narrowsTo: { publisher: name, name } }));
     }
     if (tab === 'creators') {
-        return (await comicService.getPeople(libraryId, serverId))
-            .map(({ id, name, roles, imageUrl }) => ({ id, title: name, line: roles.join(', '), imageUrl, narrowsTo: { person: id, name } }));
+        return (await comicService.getPeople(libraryId, serverId)).map(creatorTile);
     }
     return (await comicService.getTopics(libraryId, tab === 'arcs' ? 'StoryArc' : 'Character', serverId))
         .map(topic => ({ id: topic.id, title: topic.name, line: tab === 'arcs' ? issueCount(topic.issues) : seriesCount(topic.series), imageUrl: topic.imageUrl, narrowsTo: topicParams(topic) }));
@@ -73,6 +81,8 @@ async function loadTiles(tab: ComicTab, libraryId: string, serverId?: string): P
 
 export default function ComicLibraryPage({ library, serverId }: { library: MediaLibrary; serverId?: string }) {
     const navigate = useNavigate();
+    const { favorites } = useFavorites(serverId);
+    const tabs = TABS.filter(tab => tab.key !== 'favorites' || favorites);
     const [params, setParams] = useSearchParams();
     const tabKey = `vora_library_tab_${library.id}`;
     const viewKey = `vora_library_filter_${library.id}`;
@@ -82,7 +92,7 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
     const publisher = params.get('publisher') ?? undefined;
     const narrowed = [arcId, topicId, personId, publisher].some(value => value !== undefined);
     const [lastTab, setLastTab] = useState(() => localStorage.getItem(tabKey));
-    const savedTab = TABS.find(tab => tab.key === (params.get('tab') ?? lastTab))?.key;
+    const savedTab = tabs.find(tab => tab.key === (params.get('tab') ?? lastTab))?.key;
     const tab: ComicTab = narrowed ? 'series' : savedTab ?? 'series';
 
     const [view, setView] = useState<LibraryView<ComicSeriesSort>>(() => readLibraryView(localStorage.getItem(viewKey), SORTS));
@@ -118,6 +128,7 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
     }, [library.id, serverId, version]);
 
     useEffect(() => {
+        if (tab === 'favorites') return;
         let current = true;
         const load = async (): Promise<Shown> => {
             if (arcId) return { kind: 'issues', issues: await comicService.getAllIssues({ topicId: arcId }, serverId) };
@@ -172,7 +183,7 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
 
             <div className="px-8 pt-2 max-md:px-4">
                 <Tabs<ComicTab>
-                    tabs={[...TABS]}
+                    tabs={tabs}
                     active={tab}
                     onChange={chooseTab}
                     actions={<HistoryButton label="Reading history" onClick={() => { void navigate(`${serverId ? `/server/${serverId}` : ''}/comic-history`); }} />}
@@ -185,16 +196,26 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
                     <div className="mb-4 flex flex-wrap items-center gap-3">
                         <h2 className="m-0 text-2xl font-semibold" style={{ color: 'var(--vora-text-primary)' }}>{params.get('name') ?? 'Series'}</h2>
                         <Button type="button" size="xs" onClick={() => chooseTab('series')}>Show all series</Button>
+                        {personId && <FavoriteButton kind="people" id={personId} serverId={serverId} />}
                     </div>
                 )}
-                {failure ? (
+                {tab === 'favorites' && favorites ? (
+                    <FavoriteComics
+                        libraryId={library.id}
+                        favorites={favorites}
+                        serverId={serverId}
+                        version={version}
+                        onChanged={reload}
+                        peopleGrid={people => <TileGrid tab="creators" tiles={people.map(creatorTile)} serverId={serverId} onPick={narrowTo} />}
+                    />
+                ) : failure ? (
                     <EmptyState title="Couldn't load this library" description={failure} action={<Button type="button" onClick={reload}>Try again</Button>} />
                 ) : !shown ? (
                     <MediaGrid size="sm">
                         {Array.from({ length: 18 }, (_, index) => <div key={index} className="vora-skeleton aspect-[2/3]" aria-hidden="true" />)}
                     </MediaGrid>
                 ) : shown.kind === 'tiles' ? (
-                    <TileGrid key={tab} tab={tab} tiles={shown.tiles} onPick={narrowTo} />
+                    <TileGrid key={tab} tab={tab} tiles={shown.tiles} serverId={serverId} onPick={narrowTo} />
                 ) : shown.kind === 'issues' ? (
                     shown.issues.length > 0
                         ? <ComicIssueGrid issues={shown.issues} serverId={serverId} onChanged={reload} namesSeries />
@@ -221,26 +242,32 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
     );
 }
 
-function TileGrid({ tab, tiles, onPick }: { tab: ComicTab; tiles: Tile[]; onPick: (by: Record<string, string>) => void }) {
+function TileGrid({ tab, tiles, serverId, onPick }: { tab: ComicTab; tiles: Tile[]; serverId?: string; onPick: (by: Record<string, string>) => void }) {
     const drawn = useCardsInSteps(tiles.length, 80);
+    const { favorites, menuFor } = useFavorites(serverId);
+    const { openMenu, menu } = useOpenedMenu();
     if (tiles.length === 0) {
         const name = TABS.find(each => each.key === tab)?.label.toLowerCase();
         return <EmptyState title={`No ${name} yet`} description="They are read from the comics' files and from the metadata plugins." />;
     }
     return (
-        <MediaGrid size="sm">
-            {tiles.slice(0, drawn).map(tile => (
-                <MediaCard
-                    key={tile.id}
-                    title={tile.title}
-                    captionLines={[tile.line]}
-                    imageUrl={tile.imageUrl}
-                    shape={tab === 'creators' ? 'circle' : 'poster'}
-                    fill
-                    navId={tile.id}
-                    onClick={() => onPick(tile.narrowsTo)}
-                />
-            ))}
-        </MediaGrid>
+        <>
+            <MediaGrid size="sm">
+                {tiles.slice(0, drawn).map(tile => (
+                    <MediaCard
+                        key={tile.id}
+                        title={tile.title}
+                        captionLines={[tile.line]}
+                        imageUrl={tile.imageUrl}
+                        shape={tab === 'creators' ? 'circle' : 'poster'}
+                        fill
+                        navId={tile.id}
+                        onClick={() => onPick(tile.narrowsTo)}
+                        onMenu={tab === 'creators' && favorites ? at => openMenu(tile.title, menuFor('people', tile.id), at) : undefined}
+                    />
+                ))}
+            </MediaGrid>
+            {menu}
+        </>
     );
 }
