@@ -113,7 +113,7 @@ These are the canonical keys. Don't invent new ones in a vacuum.
 
 **`is_admin` is dead.** It is never written by any current code. If you find code reading `is_admin`, replace it with `is_server_admin`.
 
-`sessionStorage` is used for **pending pre-vault** state during the login/setup flow (`pending_server_url`, `pending_user_token`, `pending_user_id`, `pending_server_name`), for `fresh_server_setup` (set by the first-run claim so the first admin lands on the Setup Guide), and for `setup_guide_prompted_<serverId|local>`, which stops the Setup Guide pop-up asking twice in one browser session (see `docs/setup-guide.md`), for `post_sign_in_redirect`, the page a signed-out visitor was sent away from (the `/link` code page; ten minutes, `docs/device-pairing.md`), for `discover_section`, the Discover tab last picked (`docs/book-discover.md`), and for `new_build_reload_at`, the time a tab last reloaded to pick up a new build, so a page that keeps failing to load reloads once rather than forever (see `docs/frontend-conventions.md`).
+`sessionStorage` is used for **pending pre-vault** state during the login/setup flow (`pending_server_url`, `pending_user_token`, `pending_user_id`, `pending_server_name`), for `fresh_server_setup` (set by the first-run claim so the first admin lands on the Setup Guide), and for `setup_guide_prompted_<serverId|local>`, which stops the Setup Guide pop-up asking twice in one browser session (see `docs/setup-guide.md`), for `post_sign_in_redirect`, the page a signed-out visitor was sent away from (the `/link` code page; ten minutes, `docs/device-pairing.md`), for `discover_section`, the Discover tab last picked (`docs/book-discover.md`), for `offline_profile`, the profile chosen in the desktop app without the server (`docs/clients/desktop/07-downloads.md`), and for `new_build_reload_at`, the time a tab last reloaded to pick up a new build, so a page that keeps failing to load reloads once rather than forever (see `docs/frontend-conventions.md`).
 
 ## Times on the wire
 
@@ -162,7 +162,7 @@ Players that gate UI on those permissions (e.g. `LiveTvPlayer`'s skip-back/forwa
 
 `authService.logout()` clears `account_token`, `profile_token`, `user_id`, `profile_name`, `is_server_admin`, `is_profile_admin` and the entire `sessionStorage`, drops the cached API clients and the SignalR connection, and goes to `/login`. It does **not** clear `device_id` — that key persists across logouts so the user's favorites/preferences stay attached to the same device record. It does not call `/auth/logout` either: the web client holds no refresh token.
 
-`MainLayout.handleSignOut` (and the admin shell's account menu) ask for confirmation, call `serverVault.clearVault()` to drop the multi-server vault, then run `logout()`.
+`MainLayout.handleSignOut` (and the admin shell's account menu) ask for confirmation, call `serverVault.clearVault()` to drop the multi-server vault, then run `logout()`. In the desktop app with downloads on this device, the question also says they will be removed, and the downloads of that account's profiles are removed first.
 
 A 401 on any request (`handleUnauthorized` in `api/client.ts`) clears `profile_token`, `account_token` and the two admin flags and goes to `/login`; it leaves the vault and `user_id` alone.
 

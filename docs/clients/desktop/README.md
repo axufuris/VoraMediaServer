@@ -12,6 +12,7 @@ self-contained enough to load on its own while working on that part.
 | [`04-player.md`](04-player.md) | mpv playback, the Lua player chrome, web-player parity list |
 | [`05-installers-and-releases.md`](05-installers-and-releases.md) | Installers, auto-update, QA + prod GitHub releases |
 | [`06-qa-plan.md`](06-qa-plan.md) | The test matrix a build must pass before a prod release |
+| [`07-downloads.md`](07-downloads.md) | Downloads: what the shell keeps, what the web decides, and how the pages work without the server |
 
 ## The decision
 
@@ -95,7 +96,7 @@ phase is testable on the Linux box that asked for this.
 - Windows/Linux on ARM (add an `arm64` matrix entry later; nothing here blocks it).
 - Flatpak / Flathub, Snap, winget, Microsoft Store (good follow-ups; see doc 05).
 - A desktop-specific UI. The web client (admin included) is the UI.
-- Offline downloads.
+- Offline downloads (added after v1: doc 07).
 
 ## Done means
 
