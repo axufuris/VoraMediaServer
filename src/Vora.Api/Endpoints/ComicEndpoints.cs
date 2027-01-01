@@ -85,6 +85,13 @@ public static class ComicEndpoints
             .Produces<ComicPanelsVM>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 
+        routes.MapGet("/api/comics/pages/{token}/{index:int}/text", GetTextAsync)
+            .WithTags("Comics")
+            .WithName("GetComicPageText")
+            .AllowAnonymous()
+            .Produces<ComicTextsVM>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
+
         routes.MapGet("/api/comics/pages/{token}/{index:int}", ReadPageAsync)
             .WithTags("Comics")
             .WithName("ReadComicPage")
@@ -189,6 +196,9 @@ public static class ComicEndpoints
 
     private static async Task<IResult> GetPanelsAsync(string token, int index, [FromQuery] bool? rightToLeft, IComicPageManager pages, CancellationToken ct) =>
         OrNotFound(await pages.GetPanelsAsync(token, index, rightToLeft ?? false, ct));
+
+    private static async Task<IResult> GetTextAsync(string token, int index, [FromQuery] bool? rightToLeft, IComicPageManager pages, CancellationToken ct) =>
+        OrNotFound(await pages.GetTextAsync(token, index, rightToLeft ?? false, ct));
 
     private static async Task<IResult> SavePanelsAsync(
         Guid issueId, Guid versionId, int index, [FromBody] SaveComicPanelsDto body, ClaimsPrincipal user, IComicPageEditor editor, CancellationToken ct)

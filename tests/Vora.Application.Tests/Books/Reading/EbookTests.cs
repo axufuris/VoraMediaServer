@@ -132,6 +132,27 @@ public sealed class EbookTests : IDisposable
     }
 
     [Fact]
+    public void Says_how_far_into_a_shared_file_each_chapter_starts()
+    {
+        var builder = new EpubBuilder
+        {
+            SpineAttributes = "toc=\"ncx\" ",
+            Manifest = """<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="many" href="text/many.xhtml" media-type="application/xhtml+xml"/>"""
+        };
+        var page = EpubBuilder.Page($"<h2 id='a'>A</h2><p>{new string('x', 1000)}</p><p><a name=\"b&amp;c\"/>B</p><p>{new string('x', 1000)}</p>");
+        builder.Add("OPS/text/many.xhtml", page).Add("OPS/toc.ncx", """
+            <ncx><navMap><navPoint><navLabel><text>Part</text></navLabel><navPoint><navLabel><text>A</text></navLabel><content src="text/many.xhtml#a"/></navPoint></navPoint>
+            <navPoint><navLabel><text>B</text></navLabel><content src="text/many.xhtml#b%26c"/></navPoint><navPoint><navLabel><text>Gone</text></navLabel><content src="text/many.xhtml#gone"/></navPoint></navMap></ncx>
+            """);
+
+        var toc = Open(builder).Manifest.Toc;
+
+        toc[0].Properties!.Progression.Should().Be(toc[0].Children![0].Properties!.Progression).And.BeInRange(0.01, 0.2);
+        toc[1].Properties!.Progression.Should().BeInRange(0.45, 0.6);
+        toc[2].Properties.Should().BeNull();
+    }
+
+    [Fact]
     public void Counts_a_position_for_every_1024_bytes()
     {
         var builder = new EpubBuilder { Manifest = """<item id="long" href="long.xhtml" media-type="application/xhtml+xml"/>""" };
