@@ -995,6 +995,11 @@ public static class ServiceRegistrationExtensions
                 client.DefaultRequestHeaders.Add("Accept", "application/json");
             });
         }
+        services.AddHttpClient(Vora.Plugins.Providers.RequestServers.ReadingRequestProviderBase.HttpClientName, client =>
+        {
+            client.Timeout = TimeSpan.FromMinutes(2);
+            client.DefaultRequestHeaders.Add("Accept", "application/json");
+        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
         services.AddHttpClient(LrcLibLyricsProvider.HttpClientName, client =>
         {
             client.Timeout = Timeout.InfiniteTimeSpan;
