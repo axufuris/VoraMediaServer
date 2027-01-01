@@ -321,11 +321,13 @@ interface RatingChoicesProps {
 }
 
 function RatingChoices({ title, columns, ratings, selected, onChange }: RatingChoicesProps) {
+    // A saved rating this page doesn't offer still limits the profile, so it is shown too.
+    const [unlisted] = useState(() => selected.filter(rating => !ratings.includes(rating)));
     return (
         <fieldset className="min-w-0">
             <legend className="mb-2 text-xs font-bold uppercase tracking-widest text-[var(--vora-text-disabled)]">{title}</legend>
             <div className={`${columns} gap-2 bg-[var(--vora-bg-canvas)] p-3 rounded-md border border-[var(--vora-border-subtle)]`}>
-                {ratings.map(rating => (
+                {[...ratings, ...unlisted].map(rating => (
                     <label key={rating} className={`flex items-center justify-center p-2 rounded border cursor-pointer select-none transition-colors ${selected.includes(rating) ? 'bg-[var(--vora-accent-soft)] border-[var(--vora-accent-500)] text-[var(--vora-accent-text)] font-bold' : 'bg-[var(--vora-bg-sunken)] border-[var(--vora-border-subtle)] text-[var(--vora-text-muted)] hover:bg-[var(--vora-bg-surface)] hover:text-[var(--vora-text-primary)]'}`}>
                         <input type="checkbox" className="hidden" checked={selected.includes(rating)} onChange={e => onChange(e.target.checked ? [...selected, rating] : selected.filter(r => r !== rating))} />
                         {rating}
