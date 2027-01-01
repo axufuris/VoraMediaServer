@@ -6,6 +6,7 @@ namespace Vora.Application.Books.Scanning;
 public interface IAudiobookReader
 {
     Task<AudiobookScanRecord?> ReadAsync(Guid libraryId, AudiobookUnit unit, bool standsAlone, string? customPattern, CancellationToken cancellationToken = default);
+    IReadOnlyList<string> ReadGenres(string filePath);
 }
 
 public sealed class AudiobookReader(
@@ -46,9 +47,12 @@ public sealed class AudiobookReader(
             Overview = BookText.Plain(tags.Description) ?? (ownsFolder ? await SidecarAsync(Path.Combine(unit.Folder, "desc.txt"), cancellationToken) : null),
             Publisher = tags.Publisher,
             Language = tags.Language,
+            Genres = FileGenres.Clean(tags.Genres),
             CoverUrl = SaveCover(ordered) ?? (ownsFolder ? covers.SaveFromFolder(unit.Folder) : null)
         };
     }
+
+    public IReadOnlyList<string> ReadGenres(string filePath) => FileGenres.Clean(tagReader.Read(filePath).Genres);
 
     private static async Task<IReadOnlyList<AudioChapter>?> CueChaptersAsync(IReadOnlyList<AudiobookFile> files, CancellationToken cancellationToken)
     {

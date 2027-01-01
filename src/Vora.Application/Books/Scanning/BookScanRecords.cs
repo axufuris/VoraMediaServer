@@ -9,6 +9,7 @@ public abstract record BookScanRecord
     public string? Publisher { get; init; }
     public string? Language { get; init; }
     public string? CoverUrl { get; init; }
+    public IReadOnlyList<string> Genres { get; init; } = [];
 }
 
 public sealed record AudiobookScanRecord : BookScanRecord

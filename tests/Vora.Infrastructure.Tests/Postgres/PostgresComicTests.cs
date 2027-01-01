@@ -109,7 +109,7 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         var covers = new BookCoverStore(Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "artwork") }), NullLogger<BookCoverStore>.Instance);
         var manager = new ComicScanManager(
             new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), new SystemSettingsRepository(db), new ComicScanRepository(db, media, gate), new BookScanRepository(db, media, gate),
-            media, NoSeriesCanvases.Instance, new ComicFileReader(new ComicReader(cache, Substitute.For<IPdfPages>(), Substitute.For<IAvifDecoder>()), covers), cache, _notifier, _arrivals, NullLogger<ComicScanManager>.Instance);
+            media, NoSeriesCanvases.Instance, new ComicFileReader(new ComicReader(cache, Substitute.For<IPdfPages>(), Substitute.For<IAvifDecoder>()), covers), cache, _notifier, _arrivals, new FileGenreFiller(new FileGenreRepository(db), NullLogger<FileGenreFiller>.Instance), NullLogger<ComicScanManager>.Instance);
         return only == null
             ? await manager.ScanLibraryAsync(_libraryId, false, Substitute.For<ITaskProgressReporter>(), Token)
             : await manager.ScanFolderOfAsync(_libraryId, only, Token);
@@ -158,6 +158,25 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
 
     private static WatchlistRequest Run(string title, int? year, string id = "1", string provider = "kapowarr_requester") =>
         new() { Type = "Comic", ExternalId = id, ProviderId = provider, Title = title, Year = year };
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Genres_in_ComicInfo_are_kept_and_a_normal_scan_fills_in_comics_scanned_before()
+    {
+        await SeedAsync();
+        AddIssue(1, info: "<Genre>superhero, Space Opera</Genre>");
+        AddIssue(2);
+        await ScanAsync();
+        (await IssuesAsync()).Select(i => string.Join("|", i.Keywords ?? ["?"])).Should().Equal("Superhero|Space Opera", "");
+
+        await using (var db = database.NewContext())
+        {
+            await db.ComicIssues.Where(i => i.LibraryId == _libraryId).ExecuteUpdateAsync(set => set.SetProperty(i => i.Keywords, (List<string>?)null), Token);
+        }
+        var again = await ScanAsync();
+
+        again.ChangedAnything.Should().BeFalse();
+        (await IssuesAsync()).Select(i => string.Join("|", i.Keywords ?? ["?"])).Should().Equal("Superhero|Space Opera", "");
+    }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task Another_servers_history_finds_issues_by_file_and_by_number_once()
