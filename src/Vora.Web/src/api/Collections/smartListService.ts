@@ -1,4 +1,4 @@
-import type { ContinueListeningBook } from '../Books/bookService';
+import type { ContinueListeningBook, ContinueReadingBook } from '../Books/bookService';
 import { apiClient } from '../client';
 import type { LibraryItem } from '../Media/libraryService';
 import type { IptvChannelVM } from '../Iptv/iptvAdminService';
@@ -13,7 +13,8 @@ export type SmartListSource =
     | 'NewPodcastEpisodes'
     | 'RecentlyAddedMusic'
     | 'RecentRecordings'
-    | 'ContinueListening';
+    | 'ContinueListening'
+    | 'ContinueReading';
 
 export type SmartListSortBy =
     | 'DateAddedDesc'
@@ -41,7 +42,7 @@ export interface SmartListClientDto {
     source?: SmartListSource;
 }
 
-export type SmartListEntryKind = 'Media' | 'Channel' | 'Station' | 'PodcastEpisode' | 'Album' | 'Recording' | 'MusicResume' | 'Audiobook';
+export type SmartListEntryKind = 'Media' | 'Channel' | 'Station' | 'PodcastEpisode' | 'Album' | 'Recording' | 'MusicResume' | 'Audiobook' | 'Ebook';
 
 export interface SmartListEntry {
     kind: SmartListEntryKind;
@@ -56,6 +57,7 @@ export interface SmartListEntry {
     recording?: IptvRecordingSessionVM | null;
     musicResume?: MusicResumeItemVM | null;
     audiobook?: ContinueListeningBook | null;
+    ebook?: ContinueReadingBook | null;
 }
 
 export interface SmartListAdminDto {

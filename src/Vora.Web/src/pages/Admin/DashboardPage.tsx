@@ -25,6 +25,7 @@ import { isNotFound } from '../../utils/apiError';
 import Button from '../../components/Client/Primitives/Button';
 import IconButton from '../../components/Client/Primitives/IconButton';
 import { MORE_TILES } from '../../components/Admin/Primitives/wideLayout';
+import { LIBRARY_TYPE_LABELS } from '../../utils/libraryTypes';
 
 function formatRelative(iso: string): string {
     const diffMs = Date.now() - new Date(iso).getTime();
@@ -51,15 +52,6 @@ function cpuTone(cpu: number): 'default' | 'warn' | 'danger' {
     if (cpu >= 70) return 'warn';
     return 'default';
 }
-
-const LIBRARY_TYPE_LABEL: Record<string, string> = {
-    Movie: 'Movies',
-    TvShow: 'TV Shows',
-    Music: 'Music',
-    HomeVideo: 'Home Videos',
-    AudioBook: 'Audiobooks',
-    Photo: 'Photos',
-};
 
 // Render a compact "source → output" chip showing what's actually
 // being delivered. When the session is transcoding and the output
@@ -455,7 +447,7 @@ export default function DashboardPage() {
                                 <EntityCard
                                     key={lib.id}
                                     title={lib.name}
-                                    subtitle={LIBRARY_TYPE_LABEL[lib.type] ?? lib.type}
+                                    subtitle={LIBRARY_TYPE_LABELS[lib.type] ?? lib.type}
                                     badge={<HealthBadge tone={lib.isBeingWatched ? 'ok' : 'neutral'}>{lib.isBeingWatched ? 'Watching' : 'Idle'}</HealthBadge>}
                                     onClick={() => navigate(serverId ? `/admin/server/${serverId}/libraries/${lib.id}/manage` : `/admin/libraries/${lib.id}/manage`)}
                                 />

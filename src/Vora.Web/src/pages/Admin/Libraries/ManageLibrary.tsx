@@ -6,7 +6,7 @@ import { pluginAdminService, type PluginOptionVM } from '../../../api/System/plu
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import FolderPathInput from '../../../components/Admin/FolderBrowser/FolderPathInput';
 import { useDialog } from '../../../dialogs';
-import { libraryHasVideoContent } from '../../../utils/libraryTypes';
+import { libraryHasVideoContent, libraryHoldsBooks } from '../../../utils/libraryTypes';
 import MinimumCollectionSizeField from '../../../components/Admin/Libraries/MinimumCollectionSizeField';
 import DefaultAgeRatingField from '../../../components/Admin/Libraries/DefaultAgeRatingField';
 import LocalFilesFields from '../../../components/Admin/Libraries/LocalFilesFields';
@@ -399,7 +399,8 @@ export default function ManageLibrary() {
     const availableArtworkProviders = artworkProviders;
     const isTvShow = library.type.toLowerCase() === 'tvshow';
     const isMusic = library.type.toLowerCase() === 'music';
-    const isAudiobook = library.type.toLowerCase() === 'audiobook';
+    const isEbook = library.type.toLowerCase() === 'ebook';
+    const isBooks = libraryHoldsBooks(library.type);
     const showVideoOptions = library.type.toLowerCase() === 'movie' || library.type.toLowerCase() === 'tvshow';
     const showVideoPreviewThumbnails = library.type.toLowerCase() === 'movie' || library.type.toLowerCase() === 'tvshow' || library.type.toLowerCase() === 'homevideo';
     const backUrl = serverId ? `/admin/server/${serverId}/libraries` : '/admin/libraries';
@@ -445,7 +446,7 @@ export default function ManageLibrary() {
                         >
                             Run scan
                         </Button>
-                        {!isAudiobook && (
+                        {!isBooks && (
                             <>
                                 <Button
                                     type="button"
@@ -532,7 +533,7 @@ export default function ManageLibrary() {
                             />
                         </div>
 
-                        {!isAudiobook && (
+                        {!isBooks && (
                             <div>
                                 <FieldLabel info={LIBRARY_INFO.metadataProvider}>Metadata Provider</FieldLabel>
                                 <SelectField
@@ -569,7 +570,7 @@ export default function ManageLibrary() {
                             </div>
                         )}
 
-                        {!isAudiobook && (
+                        {!isBooks && (
                             <div>
                                 <FieldLabel info={LIBRARY_INFO.artworkProvider}>Artwork Provider</FieldLabel>
                                 <SelectField
@@ -581,7 +582,7 @@ export default function ManageLibrary() {
                             </div>
                         )}
 
-                        {isAudiobook && <DefaultAgeRatingField value={library.defaultAgeRating} onChange={rating => handleChange('defaultAgeRating', rating)} />}
+                        {isBooks && <DefaultAgeRatingField value={library.defaultAgeRating} onChange={rating => handleChange('defaultAgeRating', rating)} />}
 
                         {showVideoOptions && (
                             <LocalFilesFields
@@ -652,9 +653,9 @@ export default function ManageLibrary() {
                                         placeholder="Leave blank to restore the default parser for this library type"
                                         className="font-mono text-xs"
                                     />
-                                    {isAudiobook ? (
+                                    {isBooks ? (
                                         <p className="text-xs text-[var(--vora-text-muted)]">
-                                            A pattern tried on each book&apos;s folder path before the built-in ones. It needs a <span className="font-mono">Title</span> group, and can have <span className="font-mono">Author</span>, <span className="font-mono">Series</span>, <span className="font-mono">SeriesIndex</span>, <span className="font-mono">Year</span> and <span className="font-mono">Narrator</span>. Tags inside the files still win. Leave blank for the built-in patterns.
+                                            A pattern tried on each book&apos;s {isEbook ? 'path, without the file ending,' : 'folder path'} before the built-in ones. It needs a <span className="font-mono">Title</span> group, and can have <span className="font-mono">Author</span>, <span className="font-mono">Series</span>, <span className="font-mono">SeriesIndex</span>, <span className="font-mono">Year</span> and <span className="font-mono">Narrator</span>. Tags inside the files still win. Leave blank for the built-in patterns.
                                         </p>
                                     ) : (
                                         <p className="text-xs text-[var(--vora-text-muted)]">
