@@ -134,6 +134,22 @@ describe('AccountSettingsPage', () => {
         expect(updateProfile.mock.calls[0].slice(-2)).toEqual([[], ['All Ages', 'Kids 7+']]);
     });
 
+    it('shows a saved rating it does not list, and lets it be taken off and put back', async () => {
+        const kid = { id: 'profile-2', name: 'Kid', isAdmin: false, hasPin: false, accessSchedules: [], allowedMovieRatings: ['FSK 6'] };
+        getUserAccount.mockResolvedValue({ ...account, profiles: [...account.profiles, kid] } as unknown as UserVM);
+        renderPage();
+
+        fireEvent.click(await screen.findByText('Kid'));
+        fireEvent.click(await screen.findByText('Parental Controls'));
+        const unlisted = within(screen.getByRole('group', { name: 'Movies' })).getByLabelText('FSK 6');
+        expect(unlisted).toBeChecked();
+        fireEvent.click(unlisted);
+        expect(unlisted).not.toBeChecked();
+        fireEvent.click(unlisted);
+        expect(unlisted).toBeChecked();
+        expect(within(screen.getByRole('group', { name: 'TV Shows' })).queryByLabelText('FSK 6')).toBeNull();
+    });
+
     it('offers the Plex import at the bottom, under the profiles', async () => {
         getUserAccount.mockResolvedValue(account);
 

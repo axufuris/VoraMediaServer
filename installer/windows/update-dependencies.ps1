@@ -101,6 +101,14 @@ if ($doviToolAsset) {
     Set-Dependency 'doviTool' $doviTool.tag_name $doviToolAsset.browser_download_url @{ source = "https://github.com/quietvoid/dovi_tool/tree/$($doviTool.tag_name)" }
 }
 
+$whisper = Get-GitHub 'repos/ggml-org/whisper.cpp/releases?per_page=20' |
+    Where-Object { $_.assets.name -contains 'whisper-bin-x64.zip' } |
+    Select-Object -First 1
+if ($whisper) {
+    $whisperAsset = $whisper.assets | Where-Object { $_.name -eq 'whisper-bin-x64.zip' } | Select-Object -First 1
+    Set-Dependency 'whisper' $whisper.tag_name $whisperAsset.browser_download_url @{ source = "https://github.com/ggml-org/whisper.cpp/tree/$($whisper.tag_name)" }
+}
+
 $comskip = [regex]::Matches((Get-Text 'https://www.kaashoek.com/files/'), 'comskip(\d{2})_(\d{3})\.zip') |
     ForEach-Object { [pscustomobject] @{ Version = "0.$($_.Groups[1].Value).$($_.Groups[2].Value)"; File = $_.Value } } |
     Sort-Object { Get-VersionKey $_.Version } -Descending |

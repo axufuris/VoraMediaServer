@@ -16,7 +16,7 @@ $ProgressPreference = 'SilentlyContinue'
 Import-Module (Join-Path $PSScriptRoot 'Bundle.psm1') -Force
 
 if ($Version -notmatch '^\d{1,9}\.\d{1,9}\.\d{1,9}$') { throw "Version must be X.Y.Z, not '$Version'." }
-foreach ($file in @('tools\ffmpeg.exe', 'tools\ffprobe.exe', 'tools\fpcalc.exe', 'tools\comskip.exe', 'tools\dovi_tool.exe', 'postgres\bin\initdb.exe', 'postgres\bin\pg_ctl.exe', 'redist\VC_redist.x64.exe')) {
+foreach ($file in @('tools\ffmpeg.exe', 'tools\ffprobe.exe', 'tools\fpcalc.exe', 'tools\comskip.exe', 'tools\dovi_tool.exe', 'tools\whisper\whisper-cli.exe', 'postgres\bin\initdb.exe', 'postgres\bin\pg_ctl.exe', 'redist\VC_redist.x64.exe')) {
     if (-not (Test-Path -LiteralPath (Join-Path $Bundle $file))) { throw "$Bundle has no $file; run build-bundle.ps1 first." }
 }
 
@@ -81,6 +81,7 @@ Copy-Item -Path (Join-Path $Bundle 'licenses\*') -Destination $licenses -Recurse
     "- Comskip $($deps.comskip.version), $($deps.comskip.license). Source: $($deps.comskip.source)",
     "- Chromaprint fpcalc $($deps.fpcalc.version), $($deps.fpcalc.license). Source: $($deps.fpcalc.source)",
     "- dovi_tool $($deps.doviTool.version), $($deps.doviTool.license) (dovi_tool\LICENSE.txt). Source: $($deps.doviTool.source)",
+    "- whisper.cpp $($deps.whisper.version), $($deps.whisper.license) (whisper.cpp\LICENSE.txt). Source: $($deps.whisper.source)",
     "- $($deps.vcRedist.license) $($deps.vcRedist.version), installed when missing. $($deps.vcRedist.source)",
     '- The .NET runtime and ASP.NET Core, MIT. Source: https://github.com/dotnet/runtime',
     '',

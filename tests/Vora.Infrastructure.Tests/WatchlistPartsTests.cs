@@ -41,7 +41,7 @@ public class WatchlistPartsTests
     private static WatchlistManager NewManager(VoraDbContext db)
     {
         var reading = Substitute.For<IReadingWatchlist>();
-        reading.GetBookAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((BookOnWatchlist?)null);
+        reading.GetTitleAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((TitleOnWatchlist?)null);
         reading.DescribeAsync(Arg.Any<IReadOnlyCollection<Vora.Domain.Entities.Discovery.UserWatchlistItem>>(), Arg.Any<Vora.Application.Media.MediaViewer>(), Arg.Any<CancellationToken>()).Returns([]);
         var requests = Substitute.For<IRequestRepository>();
         requests.GetRequestsAsync(Arg.Any<IEnumerable<string>>(), Arg.Any<string>()).Returns(new Dictionary<string, MediaRequest>());

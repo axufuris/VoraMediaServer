@@ -33,6 +33,7 @@ beforeEach(() => {
         entry('Salt', { mediaItemId: 'b1', author: 'Ada Example' }),
         entry('Stone', { author: 'Bo Sample, Cy Other' }),
         entry('Sand', { isRequested: true }),
+        entry('Harbor Watch', { type: 'Comic', mediaItemId: 's1', releaseDate: '2016-01-01' }),
         entry('Night Train', { type: 'Audiobook', mediaItemId: 'b2' }),
     ]);
 });
@@ -61,6 +62,18 @@ describe('the watchlist with books on it', () => {
         fireEvent.click(await screen.findByText('Find it to request'));
 
         expect(screen.getByTestId('address')).toHaveTextContent('/discovery/books?type=EBook&q=Stone+Bo+Sample');
+    });
+
+    it('gives comics a tab whose tiles open the series', async () => {
+        show();
+        fireEvent.click(await screen.findByRole('button', { name: 'Comics' }));
+        expect(screen.getByText('2016')).toBeInTheDocument();
+
+        fireEvent.contextMenu(screen.getByText('Harbor Watch'));
+        expect(await screen.findByText('Remove from Want to Read')).toBeInTheDocument();
+        fireEvent.click(screen.getByText('Go to series'));
+
+        expect(screen.getByTestId('address')).toHaveTextContent('/comic-series/s1');
     });
 
     it('takes a book off and never offers to request one that is already requested', async () => {

@@ -32,6 +32,10 @@ Starting an issue at least five into a series nobody has started asks once wheth
 
 The button in the reader's bar, **G**, or View options turns it on, and `guidedSeries.ts` remembers it for the series. "Show the whole page first" is one choice for every comic. `ComicGuidedView` moves the page under a fixed screen (`cameraOn` in `guidedView.ts`) and never enlarges the picture until it is blurred. Reduced motion turns the movement off. A webtoon has no Guided View. The panels of the pages before and after are fetched ahead, and reaching the end finishes the issue even when the credits page was left out.
 
+## Comics made of tall strips
+
+When more than half of the pages with a known size are at least three times as tall as wide, the comic opens in Webtoon (`stripViews.ts`). Picking another view there is remembered for that series only and never changes the view of ordinary comics.
+
 ## Addresses that run out
 
 Page addresses run out after a day. When a picture fails, `ReadComicPage` asks for new addresses, once for each page.

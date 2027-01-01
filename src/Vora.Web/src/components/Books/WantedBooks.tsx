@@ -5,6 +5,7 @@ import { watchlistService, type WatchlistItem } from '../../api/Watchlist/watchl
 import { useDialog } from '../../dialogs';
 import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import { coverShape } from '../../utils/bookProgress';
+import { readingPath } from '../../utils/discoveryNavigation';
 import ActionMenu from '../Client/Primitives/ActionMenu';
 import MediaCard from '../Client/Primitives/MediaCard';
 import MediaGrid from '../Client/Primitives/MediaGrid';
@@ -14,12 +15,16 @@ import { wantedLabel } from './wantedBook';
 
 interface WantedBooksProps {
     items: WatchlistItem[];
-    type: 'EBook' | 'Audiobook';
+    type: ReadingType;
     serverId?: string;
     onChanged: () => void;
 }
 
-/** The Books or Audiobooks tab of the watchlist. */
+const GO_TO: Record<ReadingType, string> = { EBook: 'Go to book', Audiobook: 'Go to book', Comic: 'Go to series' };
+
+const caption = (item: WatchlistItem) => (item.type === 'Comic' ? item.releaseDate?.slice(0, 4) : item.author);
+
+/** The E-books, Audiobooks or Comics tab of the watchlist. */
 export default function WantedBooks({ items, type, serverId, onChanged }: WantedBooksProps) {
     const navigate = useNavigate();
     const dialog = useDialog();
@@ -35,7 +40,7 @@ export default function WantedBooks({ items, type, serverId, onChanged }: Wanted
         return () => { current = false; };
     }, [discover, serverId]);
 
-    const openInLibrary = (item: WatchlistItem) => navigate(`${prefix}/book/${item.mediaItemId}`);
+    const openInLibrary = (item: WatchlistItem) => navigate(readingPath(type, item.mediaItemId ?? '', serverId));
     const findToRequest = (item: WatchlistItem) =>
         navigate(`${prefix}/discovery/books?${new URLSearchParams({ type, q: [item.title, item.author?.split(',')[0]].filter(Boolean).join(' ') })}`);
     const canRequest = (item: WatchlistItem) => discover && !item.mediaItemId && !item.isRequested && requestable.includes(type);
@@ -75,7 +80,7 @@ export default function WantedBooks({ items, type, serverId, onChanged }: Wanted
                                 key={item.id}
                                 fill
                                 title={item.title}
-                                captionLines={item.author ? [item.author] : []}
+                                captionLines={[caption(item)].filter(line => line != null)}
                                 imageUrl={item.posterUrl}
                                 uncachedImage={!item.mediaItemId}
                                 shape={coverShape(type)}
@@ -93,7 +98,7 @@ export default function WantedBooks({ items, type, serverId, onChanged }: Wanted
                     at={menu.at}
                     title={menu.item.title}
                     entries={[
-                        ...(menu.item.mediaItemId ? [menuAction('open', 'Go to book', () => openInLibrary(menu.item))] : []),
+                        ...(menu.item.mediaItemId ? [menuAction('open', GO_TO[type], () => openInLibrary(menu.item))] : []),
                         ...(canRequest(menu.item) ? [menuAction('request', 'Find it to request', () => findToRequest(menu.item))] : []),
                         menuAction('remove', wantedLabel(type, true), () => { void remove(menu.item); }),
                     ]}

@@ -55,7 +55,7 @@ export default defineConfig({
     build: {
         outDir: 'dist-reader',
         target: 'chrome58',
-        cssTarget: 'chrome58',
+        cssTarget: ['chrome58', 'safari15'],
         modulePreload: false,
         assetsInlineLimit: 0,
         chunkSizeWarningLimit: 800,

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
 using Vora.Application.Books;
@@ -27,6 +28,7 @@ public class UpdateAnnotationDto
 
 public static class EbookEndpoints
 {
+    private const string Markdown = "text/markdown; charset=utf-8";
     private const string ReadScope = "ebook";
     private const string ContentPolicy = "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
     private static readonly TimeSpan ReadTtl = TimeSpan.FromHours(24);
@@ -44,6 +46,7 @@ public static class EbookEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
 
         group.MapGet("/{bookId:guid}/annotations", ListAnnotationsAsync).WithName("ListBookAnnotations").Produces<List<BookAnnotationVM>>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
+        group.MapGet("/{bookId:guid}/annotations/markdown", ExportAnnotationsAsync).WithName("ExportBookAnnotations").Produces(StatusCodes.Status200OK, contentType: Markdown).Produces(StatusCodes.Status404NotFound);
         group.MapPost("/{bookId:guid}/annotations", AddAnnotationAsync).WithName("AddBookAnnotation").Produces<BookAnnotationVM>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status400BadRequest);
         group.MapPut("/{bookId:guid}/annotations/{annotationId:guid}", UpdateAnnotationAsync).WithName("UpdateBookAnnotation").Produces(StatusCodes.Status204NoContent).Produces(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status400BadRequest);
         group.MapDelete("/{bookId:guid}/annotations/{annotationId:guid}", RemoveAnnotationAsync).WithName("RemoveBookAnnotation").Produces(StatusCodes.Status204NoContent).Produces(StatusCodes.Status404NotFound);
@@ -116,6 +119,14 @@ public static class EbookEndpoints
 
     private static async Task<IResult> ListAnnotationsAsync(Guid bookId, ClaimsPrincipal user, IAnnotationManager manager, CancellationToken ct) =>
         user.GetProfileId() is { } profileId ? OrNotFound(await manager.ListAsync(profileId, bookId, user.GetMediaAccessFilter(), ct)) : Results.Forbid();
+
+    private static async Task<IResult> ExportAnnotationsAsync(Guid bookId, ClaimsPrincipal user, IAnnotationManager manager, CancellationToken ct)
+    {
+        if (user.GetProfileId() is not { } profileId) return Results.Forbid();
+        return await manager.ExportAsync(profileId, bookId, user.GetMediaAccessFilter(), ct) is { } file
+            ? Results.File(Encoding.UTF8.GetBytes(file.Text), Markdown, file.Name)
+            : Results.NotFound();
+    }
 
     private static async Task<IResult> AddAnnotationAsync(Guid bookId, [FromBody] SaveAnnotationDto body, ClaimsPrincipal user, IAnnotationManager manager, CancellationToken ct)
     {
