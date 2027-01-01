@@ -10,7 +10,8 @@ public sealed record ComicReading(ComicScanRecord? Record, string? WhyNot);
 
 public interface IComicFileReader
 {
-    Task<ComicReading> ReadAsync(Guid libraryId, string root, string path, ComicVolumesOnDisk volumes, CancellationToken cancellationToken = default);
+    Task<ComicReading> ReadAsync(Guid libraryId, string root, string path, ComicVolumesOnDisk volumes, bool withCover = true, CancellationToken cancellationToken = default);
+    Task<string?> ReadCoverAsync(string path, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<string>?> ReadGenresAsync(string path, CancellationToken cancellationToken = default);
 }
 
@@ -18,7 +19,7 @@ public sealed class ComicFileReader(IComicReader comics, IBookCoverStore covers)
 {
     private const int CoverWidth = 800;
 
-    public async Task<ComicReading> ReadAsync(Guid libraryId, string root, string path, ComicVolumesOnDisk volumes, CancellationToken cancellationToken = default)
+    public async Task<ComicReading> ReadAsync(Guid libraryId, string root, string path, ComicVolumesOnDisk volumes, bool withCover = true, CancellationToken cancellationToken = default)
     {
         ComicBook comic;
         try
@@ -39,7 +40,7 @@ public sealed class ComicFileReader(IComicReader comics, IBookCoverStore covers)
             SizeBytes = LinkedFiles.SizeOnDisk(path) ?? 0,
             Container = ContainerOf(comic.Format),
             PageCount = comic.PageCount,
-            CoverUrl = await SaveCoverAsync(path, cancellationToken),
+            CoverUrl = withCover ? await ReadCoverAsync(path, cancellationToken) : null,
             Info = comic.Info,
             Inside = inside
         }, null);
@@ -57,7 +58,7 @@ public sealed class ComicFileReader(IComicReader comics, IBookCoverStore covers)
         }
     }
 
-    private async Task<string?> SaveCoverAsync(string path, CancellationToken cancellationToken)
+    public async Task<string?> ReadCoverAsync(string path, CancellationToken cancellationToken = default)
     {
         try
         {

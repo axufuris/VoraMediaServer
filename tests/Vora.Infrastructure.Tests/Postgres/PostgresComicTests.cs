@@ -203,9 +203,10 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
 
     private async Task ReadAgainAsync()
     {
+        foreach (var file in Directory.EnumerateFiles(Shelf, "*", SearchOption.AllDirectories)) File.SetLastWriteTimeUtc(file, new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
         await using (var db = database.NewContext())
         {
-            await db.MediaParts.Where(p => p.FilePath.StartsWith(Shelf)).ExecuteUpdateAsync(set => set.SetProperty(p => p.LastAnalyzedAt, (DateTime?)null), Token);
+            await db.MediaParts.Where(p => p.FilePath.StartsWith(Shelf)).ExecuteUpdateAsync(set => set.SetProperty(p => p.LastAnalyzedAt, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)), Token);
         }
         await ScanAsync();
     }
@@ -228,6 +229,27 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
 
         await ReadAgainAsync();
         (await IssuesAsync()).Select(i => (i.Id, i.IssueKey, i.MediaParts.Count)).Should().Equal(issues.Select(i => (i.Id, i.IssueKey, i.MediaParts.Count)));
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Reading_a_library_again_leaves_the_covers_alone_and_lists_what_is_misnamed()
+    {
+        await SeedAsync();
+        const string folder = "Harbor Watch/Volume 1 (2016)/Harbor Watch (2016) Volume 1 Issue";
+        Draw($"{folder} 001.cbz", story: 1);
+        var extra = Draw($"{folder} 001 (1).cbz", story: 2);
+        var annual = Draw($"{folder} 002 - 700.5.cbz", story: 3, name: "Harbor Watch Annual 002/{0}.png");
+        await ScanAsync();
+        await using var db = database.NewContext();
+        await db.ComicIssues.Where(i => i.LibraryId == _libraryId).ExecuteUpdateAsync(set => set.SetProperty(i => i.PosterUrl, "/kept.jpg"), Token);
+
+        await ReadAgainAsync();
+
+        (await IssuesAsync()).Should().HaveCount(3).And.OnlyContain(i => i.PosterUrl == "/kept.jpg");
+        var comics = new ComicScanRepository(db, new MediaRepository(NullLogger<MediaRepository>.Instance, db), new ReferenceWriteGate());
+        var listed = await new ComicMisnamedFiles(new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), comics).ListAsync(_libraryId, Token);
+        listed.Select(file => (file.FilePath, file.SharesItsNumber)).Should().BeEquivalentTo([(extra, true), (annual, false)]);
+        (await comics.GetLibrariesReadBeforeAsync(ComicScanManager.FilesAreReadThisWaySince, Token)).Should().NotContain(_libraryId);
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
@@ -277,7 +299,8 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
             db.Add(new UserReadingState { ProfileId = _profileId, MediaItemId = before.Id, PageIndex = 4, Progress = 0.5, LastReadAt = DateTime.UtcNow });
             db.Add(new ProfileFavorite { ProfileId = _profileId, MediaItemId = before.Id });
             var edited = await db.ComicIssues.SingleAsync(i => i.Id == before.Id, Token);
-            (edited.StoryTitle, edited.LockedFields) = ("The Long Night", [nameof(ComicIssue.StoryTitle)]);
+            (edited.StoryTitle, edited.LockedFields) = ("The Long Night", [nameof(ComicIssue.StoryTitle), nameof(ComicIssue.Cast)]);
+            db.Add(new MediaCastMember { MediaItemId = before.Id, Roles = MediaCastRole.Writer, Actor = new Actor { Name = "Writer " + _tag } });
             await db.SaveChangesAsync(Token);
         }
 
@@ -288,6 +311,7 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         var after = (await IssuesAsync()).Should().ContainSingle().Which;
         (after.ComicRun.VolumeNumber, after.MediaParts.Count, after.StoryTitle).Should().Be((2, 2, "The Long Night"));
         await using var check = database.NewContext();
+        (await check.MediaCastMembers.Include(c => c.Actor).SingleAsync(c => c.MediaItemId == after.Id, Token)).Actor.Name.Should().Be("Writer " + _tag);
         (await check.UserReadingStates.SingleAsync(s => s.ProfileId == _profileId, Token)).MediaItemId.Should().Be(after.Id);
         (await check.ProfileFavorites.SingleAsync(f => f.ProfileId == _profileId, Token)).MediaItemId.Should().Be(after.Id);
     }

@@ -79,6 +79,9 @@ public partial class ComicScanRepository(VoraDbContext context, IMediaRepository
         return saved ?? throw new InvalidOperationException($"The comic {record.FilePath} was not saved.");
     }
 
+    public Task SetCoverAsync(Guid issueId, string coverUrl, CancellationToken cancellationToken = default) =>
+        context.ComicIssues.Where(i => i.Id == issueId).ExecuteUpdateAsync(set => set.SetProperty(i => i.PosterUrl, coverUrl).SetProperty(i => i.OriginalPosterUrl, coverUrl), cancellationToken);
+
     public async Task RefreshSeriesAsync(Guid seriesId, CancellationToken cancellationToken = default)
     {
         var series = await context.ComicSeries.FirstOrDefaultAsync(s => s.Id == seriesId, cancellationToken);
@@ -126,6 +129,7 @@ public partial class ComicScanRepository(VoraDbContext context, IMediaRepository
         if (match == null && owner is { MediaParts.Count: 1 }) match = owner;
 
         var issue = match ?? new ComicIssue { Title = identity.Title, IssueKey = key, LibraryId = record.LibraryId, ComicSeriesId = series.Id, ComicRunId = run.Id };
+        var wasOpenedFirst = match?.MediaParts.MinBy(p => p.PartNumber)?.FilePath == record.FilePath;
         var wasFirst = owner != null && owner.MediaParts.MinBy(p => p.PartNumber)?.FilePath == record.FilePath;
         var part = TakePart(record, issue, owner, isNew: match == null);
         PutFirstWhenTheOthersAreOnlyCovers(issue, part, record);
@@ -150,7 +154,8 @@ public partial class ComicScanRepository(VoraDbContext context, IMediaRepository
         if (match == null) await media.AddMediaItemAsync(issue);
         else await context.SaveChangesAsync(cancellationToken);
         if (owner != null && owner != issue && wasFirst) await FollowAsync(owner, issue, cancellationToken);
-        return new SavedComic(issue.Id, match == null, changedSeries.ToList());
+        var needsCover = isPreferred && record.CoverUrl == null && !issue.IsLocked(nameof(ComicIssue.PosterUrl)) && (issue.PosterUrl == null || !wasOpenedFirst);
+        return new SavedComic(issue.Id, match == null, changedSeries.ToList(), needsCover);
     }
 
     private Task<ComicIssue?> FindAsync(System.Linq.Expressions.Expression<Func<ComicIssue, bool>> which, CancellationToken cancellationToken) =>
@@ -204,10 +209,17 @@ public partial class ComicScanRepository(VoraDbContext context, IMediaRepository
             issue.LockedFields.Add(field);
             owner.LockedFields.Remove(field);
         }
+        var takesPeople = owner.IsLocked(nameof(ComicIssue.Cast)) && !issue.IsLocked(nameof(ComicIssue.Cast));
+        if (takesPeople) issue.LockedFields.Add(nameof(ComicIssue.Cast));
         await ItemMerge.MoveUserDataAsync(context, owner.Id, issue.Id);
         await ItemMerge.MoveCollectionMembershipsAsync(context, owner.Id, issue.Id);
         await ItemMerge.MoveReadingDataAsync(context, owner.Id, issue.Id, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
+        if (takesPeople)
+        {
+            await context.MediaCastMembers.Where(c => c.MediaItemId == issue.Id).ExecuteDeleteAsync(cancellationToken);
+            await context.MediaCastMembers.Where(c => c.MediaItemId == owner.Id).ExecuteUpdateAsync(set => set.SetProperty(c => c.MediaItemId, issue.Id), cancellationToken);
+        }
         if (owner.MediaParts.Count == 0) await context.MediaItems.Where(m => m.Id == owner.Id).ExecuteDeleteAsync(cancellationToken);
     }
 

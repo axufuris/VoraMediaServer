@@ -16,7 +16,7 @@ public sealed record ComicScanRecord
     public ComicPageNames Inside { get; init; } = ComicPageNames.Silent;
 }
 
-public sealed record SavedComic(Guid Id, bool IsNew, IReadOnlyList<Guid> ChangedSeriesIds);
+public sealed record SavedComic(Guid Id, bool IsNew, IReadOnlyList<Guid> ChangedSeriesIds, bool NeedsCover = false);
 
 public interface IComicScanRepository
 {
@@ -25,5 +25,6 @@ public interface IComicScanRepository
     Task<List<FiledComic>> GetFiledComicsAsync(Guid libraryId, CancellationToken cancellationToken = default);
     Task<List<Guid>> GetLibrariesReadBeforeAsync(DateTime moment, CancellationToken cancellationToken = default);
     Task<SavedComic> SaveAsync(ComicScanRecord record, CancellationToken cancellationToken = default);
+    Task SetCoverAsync(Guid issueId, string coverUrl, CancellationToken cancellationToken = default);
     Task RefreshSeriesAsync(Guid seriesId, CancellationToken cancellationToken = default);
 }

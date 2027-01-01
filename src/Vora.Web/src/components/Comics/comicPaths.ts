@@ -2,6 +2,8 @@ import type { ComicTopic } from '../../api/Comics/comicService';
 
 const serverRoot = (serverId?: string): string => (serverId ? `/server/${serverId}` : '');
 
+export const issuePath = (issueId: string, serverId?: string): string => `${serverRoot(serverId)}/comic/${issueId}`;
+
 const narrowed = (libraryId: string, serverId: string | undefined, by: Record<string, string>): string =>
     `${serverRoot(serverId)}/library/${libraryId}?${new URLSearchParams(by)}`;
 

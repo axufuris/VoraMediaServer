@@ -18,10 +18,15 @@ Series and issues are `MediaItem`s, so locks, artwork and the trash work as they
 
 - `ComicInfo.xml` wins over the file's path. Its `Volume` is a year from 1900 on, and a run's number below that.
 - A range in a name ("Issue 012 - 014") counts only when one file could hold it: a whole number at most 100 further on. Some downloaders write the series' last number there.
-- A name ending in " (1)" is a copy of the same issue.
+- A name ending in " (1)" is a copy of the same issue, unless its pages say otherwise (below).
+- **The pages have a say** (`ComicPageNames`), because downloaders often put a comic under the wrong name. When most pages are named after an annual, the file is an annual. When they name another volume of the same series, and the library has that volume (`ComicVolumesOnDisk`), the file goes there. `ComicInfo.xml` still wins.
+- **Two comics with one number** (`ComicTwins`): `ComicComparer` compares a few small grey prints of the pages. The same comic becomes another version. A different one gets its own issue, named after its pages, with an `IssueKey` that holds `|~`. Catalogs are never asked about those. Files are read in rounds by copy number, so the plain name always comes first.
+- A file with fewer than four pages is often a loose cover. It never opens before a whole comic with the same number.
+- `GET /api/comics/misnamed-files` (admins) lists the files whose name disagrees with where they were placed.
 - **The run** is found by year, then by number, then a run that has neither. A file that names no run joins the series' only run.
-- Details come from the first version, and from another one when the first has no `ComicInfo.xml`. A moved file keeps its issue.
-- **Order** (`ComicOrder`): collected editions last, then by run, kind and number. It runs over the whole series after each scan and sets `ReadingOrder` and `IsCollected`. Manga volumes are the series itself, unless the series also has single issues.
+- Details come from the first version, and from another one when the first has no `ComicInfo.xml`. A moved file keeps its issue. When a file joins an issue that already exists, the place, favorites, lists and locked edits of the old one go along (`ComicScanRepository.FollowAsync`).
+- **When the rules change**, raise `ComicScanManager.FilesAreReadThisWaySince`. At the next start every comic library with older files is queued as a normal scan. Unchanged files are read two at a time and without their covers, so a slow share is hardly used.
+- **Order** (`ComicOrder`): collected editions last, then by run, kind and number. In a run that has a #1, numbers below it (#0, #-1) come after the numbered issues, so the series starts at #1 and takes its cover from there. It runs over the whole series after each scan and sets `ReadingOrder` and `IsCollected`. Manga volumes are the series itself, unless the series also has single issues.
 - An unreadable file is listed for the admin, as for ebooks.
 
 Comics whose files vanish go to the Media Trash, and a series goes with its last issue. After a purge the place and history are kept under the issue's `ContentIdentity` and come back with the file.
