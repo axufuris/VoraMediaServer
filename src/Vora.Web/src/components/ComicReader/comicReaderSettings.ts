@@ -11,7 +11,7 @@ export interface ComicReaderSettings {
 }
 
 export const SETTINGS_KEY = 'comic_reader_settings';
-const VIEWS: ComicView[] = ['single', 'spreads', 'webtoon'];
+export const VIEWS: ComicView[] = ['single', 'spreads', 'webtoon'];
 const FITS: PageFit[] = ['page', 'width', 'height', 'original'];
 const DEFAULTS: ComicReaderSettings = { view: 'single', fit: 'page', wholePageFirst: true, tipsSeen: false };
 
@@ -35,11 +35,14 @@ function saveSettings(settings: ComicReaderSettings) {
     } catch { /* storage is full or blocked, so the choice lasts until the reader closes */ }
 }
 
-export function useComicReaderSettings(): [ComicReaderSettings, (change: Partial<ComicReaderSettings>) => void] {
-    const [settings, setSettings] = useState(readSettings);
+export function useComicReaderSettings(ownView?: ComicView, onOwnView?: (view: ComicView) => void): [ComicReaderSettings, (change: Partial<ComicReaderSettings>) => void] {
+    const [settings, setSettings] = useState(() => ({ ...readSettings(), ...(ownView && { view: ownView }) }));
+    const hasOwnView = ownView !== undefined;
     const change = useCallback((next: Partial<ComicReaderSettings>) => {
         setSettings(before => ({ ...before, ...next }));
-        saveSettings({ ...readSettings(), ...next });
-    }, []);
+        const { view, ...others } = next;
+        if (hasOwnView && view) onOwnView?.(view);
+        saveSettings({ ...readSettings(), ...(hasOwnView ? others : next) });
+    }, [hasOwnView, onOwnView]);
     return [settings, change];
 }

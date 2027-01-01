@@ -6,6 +6,7 @@ import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import ComicReader from '../../../components/ComicReader/ComicReader';
 import type { ComicReaderPage } from '../../../components/ComicReader/comicPages';
 import { isGuided, rememberGuided } from '../../../components/Comics/guidedSeries';
+import { isStripComic, rememberStripView, stripView } from '../../../components/Comics/stripViews';
 import { useComicPlace } from '../../../components/Comics/useComicPlace';
 import { useDialog } from '../../../dialogs';
 import { errorDetail } from '../../../utils/apiError';
@@ -137,6 +138,7 @@ function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenRea
 
     const findPanels = useCallback((address: string, rightToLeft: boolean) => comicService.getPanels(address, rightToLeft, serverId), [serverId]);
 
+    const isStrip = isStripComic(readerPages);
     const { next } = issue;
     return (
         <ComicReader
@@ -151,6 +153,8 @@ function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenRea
             findPanels={findPanels}
             startsGuided={isGuided(issue.seriesId)}
             onGuidedChange={guided => rememberGuided(issue.seriesId, guided)}
+            ownView={isStrip ? stripView(issue.seriesId) : undefined}
+            onOwnView={view => rememberStripView(issue.seriesId, view)}
             next={next ? { title: next.title, detail: next.storyTitle, coverUrl: next.coverUrl, onRead: () => onNext(next.id) } : undefined}
         />
     );

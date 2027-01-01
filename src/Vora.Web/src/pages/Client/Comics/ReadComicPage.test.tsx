@@ -56,6 +56,24 @@ beforeEach(() => {
 
 afterEach(() => { vi.useRealTimers(); });
 
+describe('a comic of tall strips', () => {
+    it('opens as a webtoon until another view is picked for its series', async () => {
+        const tall = pagesOf('one');
+        mocks.getPages.mockResolvedValue({ ...tall, pages: tall.pages.map(page => ({ ...page, height: 9000 })) });
+        show();
+        await screen.findByText(/from page 1/);
+        expect(mocks.reader.current.ownView).toBe('webtoon');
+        act(() => mocks.reader.current.onOwnView('single'));
+        expect(localStorage.getItem('comic_strip_views')).toContain('single');
+    });
+
+    it('leaves an ordinary comic to the usual view', async () => {
+        show();
+        await screen.findByText(/from page 1/);
+        expect(mocks.reader.current.ownView).toBeUndefined();
+    });
+});
+
 describe('saving the page', () => {
     it('opens where the server says and saves at most every five seconds', async () => {
         mocks.getPages.mockResolvedValue(pagesOf('one', 1));
