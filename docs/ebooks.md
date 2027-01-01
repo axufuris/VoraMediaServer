@@ -38,7 +38,7 @@ Apps that can open ebooks send `X-Vora-Capabilities: ebooks`. Without it the lib
 
 ## The place
 
-`PUT /api/books/{id}/progress` takes `{locator, progress, secondsAgo}`. `EbookRules` holds the numbers.
+`POST /api/books/{id}/progress` takes `{locator, progress, secondsAgo}`. `EbookRules` holds the numbers.
 
 - **The latest reading wins**, even when it is further back. An app that was offline sends `secondsAgo`, and a save older than the one stored changes nothing. The answer is always the stored state, so the app can offer to go there.
 - Opening a book and looking at its first page saves nothing (`PeekBefore`).
