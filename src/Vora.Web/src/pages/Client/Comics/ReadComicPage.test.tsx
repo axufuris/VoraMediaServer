@@ -8,12 +8,14 @@ import ReadComicPage from './ReadComicPage';
 type ReaderProps = Parameters<typeof ComicReader>[0];
 
 const mocks = vi.hoisted(() => ({
-    getIssue: vi.fn(), getPages: vi.fn(), getSeries: vi.fn(), getState: vi.fn(), savePlace: vi.fn(), savePlaceWhileLeaving: vi.fn(), markSeries: vi.fn(),
+    getIssue: vi.fn(), getPages: vi.fn(), getSeries: vi.fn(), getState: vi.fn(), savePlace: vi.fn(), savePlaceWhileLeaving: vi.fn(), markSeries: vi.fn(), getPlaylist: vi.fn(),
     dialog: { confirm: vi.fn(), alert: vi.fn() },
     reader: { current: null as unknown as ReaderProps },
 }));
 
 vi.mock('../../../api/Comics/comicService', () => ({ comicService: mocks }));
+vi.mock('../../../components/Voices/useVoraVoices', () => ({ useVoraVoices: () => undefined }));
+vi.mock('../../../api/Collections/playlistService', () => ({ playlistService: { getPlaylist: mocks.getPlaylist } }));
 vi.mock('../../../dialogs', () => ({ useDialog: () => mocks.dialog }));
 vi.mock('../../../components/ComicReader/ComicReader', () => ({
     default: (props: ReaderProps) => {
@@ -196,6 +198,18 @@ describe('opening', () => {
         await act(async () => mocks.reader.current.onPageFailed?.(1));
 
         expect(mocks.getPages.mock.calls).toEqual([['i1', undefined, undefined], ['i1', 'v1', undefined]]);
+    });
+
+    it('follows the playlist it was opened from instead of the series', async () => {
+        mocks.getIssue.mockImplementation((id: string) => Promise.resolve(madeUpIssueDetails(Number(id.slice(1)), id === 'i1' ? { next: madeUpIssue(2) } : {})));
+        mocks.getPlaylist.mockResolvedValue({ items: [1, 7].map(number => ({ id: `p${number}`, mediaItemId: `i${number}`, title: '', isPlayed: false, comicIssue: madeUpIssue(number) })) });
+        show('i1?playlist=pl');
+        await waitFor(() => expect(mocks.reader.current?.next?.title).toBe(madeUpIssue(7).seriesTitle));
+
+        act(() => mocks.reader.current.next?.onRead());
+
+        await waitFor(() => expect(mocks.getIssue).toHaveBeenCalledWith('i7', undefined));
+        expect(mocks.getIssue).not.toHaveBeenCalledWith('i2', undefined);
     });
 
     it('goes on to the next issue', async () => {

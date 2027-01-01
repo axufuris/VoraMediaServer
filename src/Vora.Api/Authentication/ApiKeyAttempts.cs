@@ -2,7 +2,9 @@ using System.Threading.RateLimiting;
 
 namespace Vora.Api.Authentication;
 
-public sealed class ApiKeyAttempts : IDisposable
+public sealed class ApiKeyAttempts : AddressAttempts;
+
+public abstract class AddressAttempts : IDisposable
 {
     public const int PermitLimit = 20;
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(5);

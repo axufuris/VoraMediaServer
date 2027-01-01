@@ -36,6 +36,11 @@ export interface ReadAlongPlayer {
     onSeek: (seconds: number) => void;
 }
 
+export interface NextBook {
+    title: string;
+    onRead: () => void;
+}
+
 interface BookReaderProps {
     title: string;
     baseUrl: string;
@@ -52,6 +57,7 @@ interface BookReaderProps {
     abovePlayer?: boolean;
     onLookUp?: (word: string, language?: string) => Promise<DictionaryEntry>;
     ending?: ReactNode;
+    next?: NextBook;
 }
 
 type Panel = 'contents' | 'notes' | 'search' | 'look';
@@ -61,7 +67,7 @@ const NOTICE_MS = 6000;
 const NOTE_PREVIEW = 200;
 const CHANGED_FILE = "This book's file has changed, so this is the closest place we could find.";
 
-export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, onNarration, notes, onLookUp, startReadingAlong = false, abovePlayer = false, ending }: BookReaderProps) {
+export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, onNarration, notes, onLookUp, startReadingAlong = false, abovePlayer = false, ending, next }: BookReaderProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const pageRef = useRef<HTMLDivElement>(null);
     const coreRef = useRef<ReaderCore | null>(null);
@@ -202,7 +208,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                     linkOpened: setWebLink,
                     keyPressed: event => handlers.current.onKey(event),
                     pointerMoved: showBars,
-                    endReached: () => setEnded(true),
+                    bookEnd: side => { if (side === 'end') setEnded(true); },
                 },
             });
             coreRef.current = core;
@@ -330,6 +336,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
         coreRef.current?.clearSelection();
     };
 
+    const showsNext = next !== undefined && opened !== null && position?.atEnd === true && !notice;
     const progress = dragged ?? position?.progress ?? 0;
     const percent = `${Math.round(progress * 100)}%`;
     const left = position && !opened?.fixed && position.pagesLeftInChapter > 0 ? `${position.pagesLeftInChapter} min left in chapter` : '';
@@ -400,8 +407,13 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                 <IconButton type="button" className="h-10 w-10" aria-label={opened?.rightToLeft ? 'Previous page' : 'Next page'} disabled={!opened} onClick={() => void coreRef.current?.turnTowards('right')}><RightIcon /></IconButton>
             </footer>
 
-            {readAlong && canReadAlong && !following && (
+            {readAlong && canReadAlong && !following && !showsNext && (
                 <Button type="button" variant="primary" size="sm" className="absolute bottom-20 left-1/2 z-10 -translate-x-1/2" onClick={() => void coreRef.current?.setFollowing(true)}>Follow</Button>
+            )}
+            {next && showsNext && (
+                <Button type="button" variant="primary" size="sm" title={`Next in the playlist: ${next.title}`} className="absolute bottom-20 left-1/2 z-10 max-w-[calc(100%-2rem)] -translate-x-1/2" onClick={next.onRead}>
+                    <span className="truncate">Next: {next.title}</span>
+                </Button>
             )}
             {notice && (
                 <p role="status" className="vora-panel absolute bottom-20 left-1/2 z-10 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-[var(--vora-shape-dialog)] px-4 py-2 text-sm text-[var(--vora-text-primary)]">{notice}</p>

@@ -54,27 +54,27 @@ public static class SmartPlaylistEndpoints
         return await manager.SetSharedAsync(id, profileId.Value, request.IsShared) ? Results.NoContent() : Results.NotFound();
     }
 
-    private static async Task<IResult> CopyAsync(Guid id, ClaimsPrincipal user, ISmartPlaylistManager manager)
+    private static async Task<IResult> CopyAsync(Guid id, ClaimsPrincipal user, HttpRequest http, ISmartPlaylistManager manager)
     {
         var profileId = user.GetProfileId();
         if (profileId == null) return Results.Forbid();
-        var copyId = await manager.CopyAsync(id, profileId.Value);
+        var copyId = await manager.CopyAsync(id, profileId.Value, http.GetPlaylistAccess());
         return copyId.HasValue ? Results.Ok(new CreatePlaylistResponse { Id = copyId.Value }) : Results.NotFound();
     }
 
-    private static async Task<IResult> ListAsync(ClaimsPrincipal user, ISmartPlaylistManager manager)
+    private static async Task<IResult> ListAsync(ClaimsPrincipal user, HttpRequest http, ISmartPlaylistManager manager)
     {
         var profileId = user.GetProfileId();
         if (profileId == null) return Results.Forbid();
-        var list = await manager.ListAsync(profileId.Value, user.GetPlaylistAccessFilter());
+        var list = await manager.ListAsync(profileId.Value, http.GetPlaylistAccess());
         return Results.Ok(list);
     }
 
-    private static async Task<IResult> GetAsync(Guid id, ClaimsPrincipal user, ISmartPlaylistManager manager)
+    private static async Task<IResult> GetAsync(Guid id, ClaimsPrincipal user, HttpRequest http, ISmartPlaylistManager manager)
     {
         var profileId = user.GetProfileId();
         if (profileId == null) return Results.Forbid();
-        var detail = await manager.GetAsync(id, profileId.Value, user.GetPlaylistAccessFilter());
+        var detail = await manager.GetAsync(id, profileId.Value, http.GetPlaylistAccess());
         if (detail == null) return Results.NotFound();
         return Results.Ok(detail);
     }
@@ -88,12 +88,12 @@ public static class SmartPlaylistEndpoints
         return Results.Ok(summary);
     }
 
-    private static async Task<IResult> UpdateAsync(Guid id, [FromBody] SmartPlaylistSaveRequest request, ClaimsPrincipal user, ISmartPlaylistManager manager)
+    private static async Task<IResult> UpdateAsync(Guid id, [FromBody] SmartPlaylistSaveRequest request, ClaimsPrincipal user, HttpRequest http, ISmartPlaylistManager manager)
     {
         var profileId = user.GetProfileId();
         if (profileId == null) return Results.Forbid();
         if (string.IsNullOrWhiteSpace(request.Name)) return Results.BadRequest(new { error = "Name is required." });
-        var summary = await manager.UpdateAsync(id, profileId.Value, request);
+        var summary = await manager.UpdateAsync(id, profileId.Value, request, http.GetPlaylistAccess());
         if (summary == null) return Results.NotFound();
         return Results.Ok(summary);
     }
@@ -106,19 +106,19 @@ public static class SmartPlaylistEndpoints
         return Results.NoContent();
     }
 
-    private static async Task<IResult> GetTracksAsync(Guid id, ClaimsPrincipal user, ISmartPlaylistManager manager)
+    private static async Task<IResult> GetTracksAsync(Guid id, ClaimsPrincipal user, HttpRequest http, ISmartPlaylistManager manager)
     {
         var profileId = user.GetProfileId();
         if (profileId == null) return Results.Forbid();
-        var items = await manager.GetItemsAsync(id, profileId.Value, user.GetPlaylistAccessFilter());
+        var items = await manager.GetItemsAsync(id, profileId.Value, http.GetPlaylistAccess());
         return Results.Ok(items);
     }
 
-    private static async Task<IResult> PreviewAsync([FromBody] SmartPlaylistPreviewRequest request, ClaimsPrincipal user, ISmartPlaylistManager manager)
+    private static async Task<IResult> PreviewAsync([FromBody] SmartPlaylistPreviewRequest request, ClaimsPrincipal user, HttpRequest http, ISmartPlaylistManager manager)
     {
         var profileId = user.GetProfileId();
         if (profileId == null) return Results.Forbid();
-        var count = await manager.PreviewCountAsync(profileId.Value, user.GetPlaylistAccessFilter(), request.MediaType, request.Definition ?? new SmartPlaylistDefinition());
+        var count = await manager.PreviewCountAsync(profileId.Value, http.GetPlaylistAccess(), request.MediaType, request.Definition ?? new SmartPlaylistDefinition());
         return Results.Ok(new SmartPlaylistPreviewResultVM { Count = count });
     }
 

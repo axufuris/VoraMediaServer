@@ -206,6 +206,7 @@ public class SmartListManager(
         SmartListSource.FavoriteStations => settings.EnableInternetRadio,
         SmartListSource.NewPodcastEpisodes => settings.EnablePodcasts,
         SmartListSource.RecentRecordings => settings.EnableLiveTv && settings.EnableDvr,
+        SmartListSource.ReadingForYou => settings.EnableForYou,
         _ => true
     };
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { playlistService } from '../../../api/Collections/playlistService';
 import { comicService, type ComicIssueItem, type ComicPerson, type ComicSeriesItem, type ComicSeriesQuery, type ComicSeriesSort } from '../../../api/Comics/comicService';
 import type { MediaLibrary } from '../../../api/Media/libraryService';
 import BookLibraryMenu from '../../../components/Books/BookLibraryMenu';
@@ -20,15 +21,18 @@ import FavoriteComics from '../../../components/Comics/FavoriteComics';
 import { topicParams } from '../../../components/Comics/comicPaths';
 import { useComicChanges } from '../../../components/Comics/useComicChanges';
 import { useOpenedMenu } from '../../../components/Comics/useOpenedMenu';
+import { useDialog } from '../../../dialogs';
 import { useCardsInSteps } from '../../../hooks/useCardsInSteps';
+import { LibraryReadingForYou } from '../../../components/Media/ReadingForYou';
 import { useFavorites } from '../../../hooks/useFavorites';
+import { useFeatureFlags } from '../../../hooks/useFeatureFlags';
 import { errorDetail } from '../../../utils/apiError';
 import { issueCount, seriesCount } from '../../../utils/comicLabels';
 import { LIBRARY_TYPE_LABELS } from '../../../utils/libraryTypes';
 import { StorageKeys } from '../../../utils/storageKeys';
 
 type TileTab = 'arcs' | 'characters' | 'publishers' | 'creators';
-type ComicTab = 'series' | 'favorites' | TileTab;
+type ComicTab = 'series' | 'favorites' | 'for-you' | TileTab;
 
 const TABS: readonly { key: ComicTab; label: string }[] = [
     { key: 'series', label: 'Series' },
@@ -37,6 +41,7 @@ const TABS: readonly { key: ComicTab; label: string }[] = [
     { key: 'publishers', label: 'Publishers' },
     { key: 'creators', label: 'Creators' },
     { key: 'favorites', label: 'Favorites' },
+    { key: 'for-you', label: 'For You' },
 ];
 
 const SORTS: readonly { value: ComicSeriesSort; label: string }[] = [
@@ -81,8 +86,11 @@ async function loadTiles(tab: TileTab, libraryId: string, serverId?: string): Pr
 
 export default function ComicLibraryPage({ library, serverId }: { library: MediaLibrary; serverId?: string }) {
     const navigate = useNavigate();
+    const dialog = useDialog();
+    const [savingPlaylist, setSavingPlaylist] = useState(false);
     const { favorites } = useFavorites(serverId);
-    const tabs = TABS.filter(tab => tab.key !== 'favorites' || favorites);
+    const flags = useFeatureFlags();
+    const tabs = TABS.filter(tab => (tab.key !== 'favorites' || favorites) && (tab.key !== 'for-you' || flags.forYou));
     const [params, setParams] = useSearchParams();
     const tabKey = `vora_library_tab_${library.id}`;
     const viewKey = `vora_library_filter_${library.id}`;
@@ -128,7 +136,7 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
     }, [library.id, serverId, version]);
 
     useEffect(() => {
-        if (tab === 'favorites') return;
+        if (tab === 'favorites' || tab === 'for-you') return;
         let current = true;
         const load = async (): Promise<Shown> => {
             if (arcId) return { kind: 'issues', issues: await comicService.getAllIssues({ topicId: arcId }, serverId) };
@@ -165,6 +173,17 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
         setParams(by);
     };
 
+    const saveAsPlaylist = async (issues: ComicIssueItem[]) => {
+        setSavingPlaylist(true);
+        try {
+            const { id } = await playlistService.createPlaylistWithItems(params.get('name') ?? 'Story arc', 'Comics', issues.map(issue => issue.id), serverId);
+            void navigate(`${serverId ? `/server/${serverId}` : ''}/playlist/${id}`);
+        } catch (error) {
+            setSavingPlaylist(false);
+            await dialog.alert(errorDetail(error, "This story arc couldn't be saved as a playlist."));
+        }
+    };
+
     const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const shown = loaded?.place === place ? loaded.shown : null;
     const filtered = narrowed || view.status !== 'All' || wantedSearch !== '';
@@ -190,12 +209,21 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
                 />
             </div>
 
-            <div className="px-8 pt-6 max-md:px-4">
+            {tab === 'for-you' && (
+                <div className="space-y-10 pt-8">
+                    <LibraryReadingForYou libraryId={library.id} howToStart="Read or favorite a few comics" serverId={serverId} version={version} onChanged={reload} />
+                </div>
+            )}
+
+            <div className={tab === 'for-you' ? 'hidden' : 'px-8 pt-6 max-md:px-4'}>
                 {isAdmin && <UnreadableFiles libraryId={library.id} serverId={serverId} version={version} />}
                 {narrowed && (
                     <div className="mb-4 flex flex-wrap items-center gap-3">
                         <h2 className="m-0 text-2xl font-semibold" style={{ color: 'var(--vora-text-primary)' }}>{params.get('name') ?? 'Series'}</h2>
                         <Button type="button" size="xs" onClick={() => chooseTab('series')}>Show all series</Button>
+                        {arcId && shown?.kind === 'issues' && shown.issues.length > 0 && (
+                            <Button type="button" size="xs" disabled={savingPlaylist} onClick={() => { void saveAsPlaylist(shown.issues); }}>Save as playlist</Button>
+                        )}
                         {personId && <FavoriteButton kind="people" id={personId} serverId={serverId} />}
                     </div>
                 )}

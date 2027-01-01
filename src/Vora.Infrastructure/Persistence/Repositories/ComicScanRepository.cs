@@ -36,7 +36,9 @@ public partial class ComicScanRepository(VoraDbContext context, IMediaRepository
             context.ChangeTracker.Clear();
             try
             {
+                await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
                 saved = await SaveWithinGateAsync(record, cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
             }
             finally
             {

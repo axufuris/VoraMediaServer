@@ -4,6 +4,7 @@ using Vora.Api.Extensions;
 using Vora.Application.Books;
 using Vora.Application.Books.ReadAlong;
 using Vora.Application.Books.ViewModels;
+using Vora.Application.ModelFiles;
 
 namespace Vora.Api.Endpoints;
 
@@ -32,6 +33,9 @@ public static class ReadAlongEndpoints
         admin.MapPut("/", SaveSettingsAsync).WithName("SaveReadAlongSettings").Produces<ReadAlongOverviewVM>(StatusCodes.Status200OK).ProducesProblem(StatusCodes.Status400BadRequest);
         admin.MapPost("/retry", RetryAsync).WithName("RetryReadAlong").Produces(StatusCodes.Status202Accepted);
         admin.MapDelete("/models/{modelId}", RemoveModel).WithName("RemoveSpeechModel").Produces(StatusCodes.Status204NoContent).Produces(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
+        admin.MapGet("/packs", (IModelPacks packs) => Results.Ok(packs.List())).WithName("ListModelPacks").Produces<List<ModelPackVM>>(StatusCodes.Status200OK);
+        admin.MapPost("/packs/{packId}/download", (string packId, IModelPacks packs) => packs.Download(packId) ? Results.Accepted() : Results.NotFound()).WithName("DownloadModelPack").Produces(StatusCodes.Status202Accepted).Produces(StatusCodes.Status404NotFound);
+        admin.MapDelete("/packs/{packId}", RemovePack).WithName("RemoveModelPack").Produces(StatusCodes.Status204NoContent).Produces(StatusCodes.Status404NotFound).ProducesProblem(StatusCodes.Status409Conflict);
 
         routes.MapPost("/api/libraries/{libraryId:guid}/read-along-files/remove", RemoveFilesAsync)
             .WithTags("Books").RequireAuthorization("AdminOnly").WithName("RemoveReadAlongFilesBesideBooks")
@@ -66,6 +70,23 @@ public static class ReadAlongEndpoints
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return Results.Problem("The model is in use. Try again when no book is being listened to.", statusCode: StatusCodes.Status409Conflict);
+        }
+    }
+
+    private static IResult RemovePack(string packId, IModelPacks packs)
+    {
+        try
+        {
+            return packs.Remove(packId) switch
+            {
+                ModelPackRemoval.Removed => Results.NoContent(),
+                ModelPackRemoval.Downloading => Results.Problem("It is still being downloaded.", statusCode: StatusCodes.Status409Conflict),
+                _ => Results.NotFound()
+            };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Results.Problem("The files are in use. Try again in a moment.", statusCode: StatusCodes.Status409Conflict);
         }
     }
 

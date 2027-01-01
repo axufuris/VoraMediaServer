@@ -7,13 +7,13 @@ public interface ISmartPlaylistManager
     Task<List<SmartPlaylistSummaryVM>> ListAsync(Guid profileId, PlaylistAccessFilter access);
     Task<SmartPlaylistDetailVM?> GetAsync(Guid id, Guid profileId, PlaylistAccessFilter access);
     Task<SmartPlaylistSummaryVM> CreateAsync(Guid profileId, SmartPlaylistSaveRequest request);
-    Task<SmartPlaylistSummaryVM?> UpdateAsync(Guid id, Guid profileId, SmartPlaylistSaveRequest request);
+    Task<SmartPlaylistSummaryVM?> UpdateAsync(Guid id, Guid profileId, SmartPlaylistSaveRequest request, PlaylistAccessFilter access);
     Task DeleteAsync(Guid id, Guid profileId);
     Task<int> PreviewCountAsync(Guid profileId, PlaylistAccessFilter access, PlaylistMediaType mediaType, SmartPlaylistDefinition definition);
     Task<SmartPlaylistItemsVM> GetItemsAsync(Guid id, Guid profileId, PlaylistAccessFilter access);
     Task<List<SmartPlaylistSummaryVM>> GetSharedByOthersAsync(Guid viewerProfileId, PlaylistAccessFilter access);
     Task<bool> SetSharedAsync(Guid id, Guid ownerProfileId, bool isShared);
-    Task<Guid?> CopyAsync(Guid sourceId, Guid viewerProfileId);
+    Task<Guid?> CopyAsync(Guid sourceId, Guid viewerProfileId, PlaylistAccessFilter access);
 }
 
 public sealed class SmartPlaylistSaveRequest
@@ -63,6 +63,8 @@ public sealed class SmartPlaylistItemsVM
     public List<Vora.Application.Media.ViewModels.ArtistTrackVM>? Tracks { get; set; }
     public List<SmartPlaylistMovieVM>? Movies { get; set; }
     public List<SmartPlaylistEpisodeVM>? Episodes { get; set; }
+    public List<Vora.Application.Books.ViewModels.BookListItemVM>? Books { get; set; }
+    public List<Vora.Application.Comics.ViewModels.ComicIssueListItemVM>? ComicIssues { get; set; }
 }
 
 public sealed class SmartPlaylistMovieVM

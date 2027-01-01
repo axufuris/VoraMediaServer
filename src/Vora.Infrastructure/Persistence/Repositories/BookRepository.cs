@@ -458,7 +458,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
         SeriesPosition = b.SeriesPosition,
         Year = b.ReleaseDate == null ? null : b.ReleaseDate.Value.Year,
         LengthSeconds = b.LengthSeconds ?? 0,
-        Editions = b.WorkId == null ? 1 : context.Books.Count(o => o.WorkId == b.WorkId && o.Format == b.Format && o.MissingSince == null),
+        Editions = b.WorkId == null ? 1 : context.Books.Count(o => o.WorkId != null && o.WorkId == b.WorkId && o.Format == b.Format && o.MissingSince == null),
         PositionSeconds = context.UserReadingStates.Where(s => s.ProfileId == profileId && s.MediaItemId == b.Id).Select(s => s.PositionSeconds).FirstOrDefault() ?? 0,
         Progress = context.UserReadingStates.Where(s => s.ProfileId == profileId && s.MediaItemId == b.Id).Select(s => s.Progress).FirstOrDefault(),
         IsFinished = context.UserReadingStates.Any(s => s.ProfileId == profileId && s.MediaItemId == b.Id && s.IsFinished),

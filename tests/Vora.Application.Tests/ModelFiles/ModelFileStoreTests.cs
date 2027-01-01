@@ -2,23 +2,23 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using Microsoft.Extensions.Logging.Abstractions;
-using Vora.Application.Books.ReadAlong;
+using Vora.Application.ModelFiles;
 
-namespace Vora.Application.Tests.Books.ReadAlong;
+namespace Vora.Application.Tests.ModelFiles;
 
-public sealed class SpeechModelStoreTests : IDisposable
+public sealed class ModelFileStoreTests : IDisposable
 {
     private readonly string _folder = Directory.CreateTempSubdirectory("vora-models-").FullName;
     private readonly byte[] _content = Enumerable.Range(0, 300_000).Select(number => (byte)(number * 31 >> 3)).ToArray();
-    private readonly SpeechModel _model;
+    private readonly ModelFile _model;
     private readonly Site _site;
-    private readonly SpeechModelStore _store;
+    private readonly ModelFileStore _store;
 
-    public SpeechModelStoreTests()
+    public ModelFileStoreTests()
     {
-        _model = new SpeechModel("test", "test.bin", _content.Length, Convert.ToHexStringLower(SHA256.HashData(_content)), "base");
+        _model = new ModelFile("test.bin", _content.Length, Convert.ToHexStringLower(SHA256.HashData(_content)), new Uri("https://models.example/test.bin"));
         _site = new Site(_content);
-        _store = new SpeechModelStore(_site, NullLogger<SpeechModelStore>.Instance);
+        _store = new ModelFileStore(_site, NullLogger<ModelFileStore>.Instance);
     }
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
@@ -47,7 +47,7 @@ public sealed class SpeechModelStoreTests : IDisposable
     public async Task Goes_on_where_a_broken_download_stopped(bool canResume)
     {
         _site.StopsAfter = 100_000;
-        await ((Func<Task>)Get).Should().ThrowAsync<SpeechModelException>();
+        await ((Func<Task>)Get).Should().ThrowAsync<ModelFileException>();
         File.Exists(ModelPath).Should().BeFalse();
 
         _site.StopsAfter = null;
@@ -62,7 +62,7 @@ public sealed class SpeechModelStoreTests : IDisposable
     public async Task Throws_a_damaged_download_away()
     {
         _site.Content = _content.Select(value => (byte)(value ^ 1)).ToArray();
-        await ((Func<Task>)Get).Should().ThrowAsync<SpeechModelException>();
+        await ((Func<Task>)Get).Should().ThrowAsync<ModelFileException>();
 
         Directory.GetFiles(_folder).Should().BeEmpty();
     }
@@ -84,14 +84,14 @@ public sealed class SpeechModelStoreTests : IDisposable
     public async Task Says_where_to_get_the_model_when_the_site_is_out_of_reach()
     {
         _site.Status = HttpStatusCode.Forbidden;
-        (await ((Func<Task>)Get).Should().ThrowAsync<SpeechModelException>()).WithMessage($"*{_model.Address}*{_model.Sha256}*");
+        (await ((Func<Task>)Get).Should().ThrowAsync<ModelFileException>()).WithMessage($"*{_model.Address}*{_model.Sha256}*");
     }
 
     [Fact]
     public async Task A_site_that_never_answers_counts_as_out_of_reach()
     {
         _site.TimesOut = true;
-        await ((Func<Task>)Get).Should().ThrowAsync<SpeechModelException>();
+        await ((Func<Task>)Get).Should().ThrowAsync<ModelFileException>();
     }
 
     private sealed class Site(byte[] content) : HttpMessageHandler, IHttpClientFactory

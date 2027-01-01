@@ -9,5 +9,6 @@ public static class SmartListSources
         or SmartListSource.Reading
         or SmartListSource.NextInSeries
         or SmartListSource.FavoriteReading
-        or SmartListSource.NewFromFavorites;
+        or SmartListSource.NewFromFavorites
+        or SmartListSource.ReadingForYou;
 }

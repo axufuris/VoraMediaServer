@@ -1,9 +1,9 @@
+using Vora.Application.ModelFiles;
+
 namespace Vora.Application.Books.ReadAlong;
 
 public sealed record SpeechModel(string Id, string FileName, long SizeBytes, string Sha256, string TimingPreset)
-{
-    public Uri Address => new($"https://huggingface.co/ggerganov/whisper.cpp/resolve/{SpeechModels.Revision}/{FileName}");
-}
+    : ModelFile(FileName, SizeBytes, Sha256, new Uri($"https://huggingface.co/ggerganov/whisper.cpp/resolve/{SpeechModels.Revision}/{FileName}"));
 
 public static class SpeechModels
 {

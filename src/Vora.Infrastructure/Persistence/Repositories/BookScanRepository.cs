@@ -26,10 +26,10 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
             .ToListAsync();
 
     public Task<SavedBook> SaveAsync(AudiobookScanRecord record, CancellationToken cancellationToken = default) =>
-        SaveThroughGateAsync(() => SaveWithinGateAsync(record, cancellationToken), record.FolderPath);
+        SaveThroughGateAsync(() => SaveWithinGateAsync(record, cancellationToken), record.FolderPath, cancellationToken);
 
     public Task<SavedBook> SaveAsync(EbookScanRecord record, CancellationToken cancellationToken = default) =>
-        SaveThroughGateAsync(() => SaveWithinGateAsync(record, cancellationToken), record.FilePath);
+        SaveThroughGateAsync(() => SaveWithinGateAsync(record, cancellationToken), record.FilePath, cancellationToken);
 
     public Task<List<UnreadableBookFile>> GetUnreadableFilesAsync(Guid libraryId, CancellationToken cancellationToken = default) =>
         context.UnreadableLibraryFiles
@@ -57,7 +57,7 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
     public Task ForgetUnreadableFilesAsync(Guid libraryId, IReadOnlyCollection<string> filePaths, CancellationToken cancellationToken = default) =>
         context.UnreadableLibraryFiles.Where(f => f.LibraryId == libraryId && filePaths.Contains(f.FilePath)).ExecuteDeleteAsync(cancellationToken);
 
-    private async Task<SavedBook> SaveThroughGateAsync(Func<Task<SavedBook>> save, string path)
+    private async Task<SavedBook> SaveThroughGateAsync(Func<Task<SavedBook>> save, string path, CancellationToken cancellationToken)
     {
         SavedBook? saved = null;
         await gate.RunAsync(async () =>
@@ -65,7 +65,9 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
             context.ChangeTracker.Clear();
             try
             {
+                await using var transaction = await context.Database.BeginTransactionAsync(cancellationToken);
                 saved = await save();
+                await transaction.CommitAsync(cancellationToken);
             }
             finally
             {

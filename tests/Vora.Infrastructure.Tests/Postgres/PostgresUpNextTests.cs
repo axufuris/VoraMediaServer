@@ -6,10 +6,13 @@ using Vora.Application.Books.UpNext;
 using Vora.Application.Comics;
 using Vora.Application.Analysis;
 using Vora.Application.Media;
+using Vora.Application.Media.SmartPlaylists;
+using Vora.Application.ReaderApps.Opds;
 using Vora.Application.Watchlist;
 using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Library;
+using Vora.Domain.Entities.Playlists;
 using Vora.Domain.Entities.Users;
 using Vora.Domain.Enums;
 using Vora.Infrastructure.Persistence.Repositories;
@@ -145,6 +148,25 @@ public sealed class PostgresUpNextTests(PostgresDatabase database) : IClassFixtu
         (later.HidesSpoilers, later.CoverUrl, later.Overview).Should().Be((true, null, null));
         (current.HidesSpoilers, current.Overview).Should().Be((false, "It ends badly"));
         found.Count(b => b.HidesSpoilers).Should().Be(3);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_hidden_book_stays_hidden_in_reading_apps_and_out_of_a_playlist_picture()
+    {
+        await SeedAsync();
+        await ReadAsync(_books[1].Id, finished: false);
+        await using var db = database.NewContext();
+        var playlist = new Playlist { ProfileId = _profileId, Name = _tag, MediaType = PlaylistMediaType.Books, Items = _books.Select((b, i) => new PlaylistItem { MediaItemId = b.Id, Order = i }).ToList() };
+        db.Add(playlist);
+        await db.SaveChangesAsync(Token);
+
+        var books = new BookRepository(db, new CatalogCredits([], []));
+        var catalog = new OpdsCatalog(books, new ComicRepository(db, new CatalogCredits([], [])), new ReaderAppRepository(db), TimeProvider.System);
+        var shelf = await catalog.OneSeriesAsync(new OpdsReader(_profileId, Everything, CanDownload: true), _seriesId, 1, Token);
+        var playlists = await new PlaylistRepository(db).GetPlaylistsAsync(_profileId, new PlaylistAccessFilter { Reading = Everything, ReadingTypes = PlaylistMediaTypes.Reading });
+
+        shelf?.Publications.Select(p => (p.CoverUrl == null, p.Summary == null)).Should().Equal((false, false), (false, false), (true, true), (true, true));
+        playlists.Single().PosterUrls.Should().Equal("/1.jpg", "/2.jpg");
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]

@@ -10,7 +10,7 @@ internal static class SeriesOrder
     {
         var finished = context.UserReadingStates.Where(s => s.ProfileId == profileId && s.IsFinished);
         return books.Where(b => !finished.Any(s => s.MediaItemId == b.Id)
-            && (b.WorkId == null || !context.Books.Any(o => o.WorkId == b.WorkId && finished.Any(s => s.MediaItemId == o.Id))));
+            && !context.Books.Any(o => o.WorkId != null && o.WorkId == b.WorkId && finished.Any(s => s.MediaItemId == o.Id)));
     }
 
     public static IQueryable<Book> After(this IQueryable<Book> books, Guid? seriesId, decimal? position) =>

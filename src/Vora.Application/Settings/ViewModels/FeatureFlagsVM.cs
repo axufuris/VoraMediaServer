@@ -6,6 +6,7 @@ public class FeatureFlagsVM
     public bool ReleaseCalendar { get; set; }
     public bool Dvr { get; set; }
     public bool Podcasts { get; set; }
+    public bool ReaderApps { get; set; }
 
     // Switched on AND usable: the admin toggle plus a configured discovery
     // provider. Every row on the Discover page comes from one, and a provider
@@ -49,4 +50,5 @@ public class UpdateFeatureFlagsRequest
     public bool Dvr { get; set; } = true;
     public bool InternetRadio { get; set; } = true;
     public bool Podcasts { get; set; } = true;
+    public bool? ReaderApps { get; set; }
 }

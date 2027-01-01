@@ -2,11 +2,11 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useNextBook } from './useNextBook';
 
-const mocks = vi.hoisted(() => ({ getUpNext: vi.fn(), getMyReadingPreferences: vi.fn(), playMedia: vi.fn(), setMinimized: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getUpNext: vi.fn(), getMyReadingPreferences: vi.fn(), playMedia: vi.fn(), setMinimized: vi.fn(), queue: [] as { id: string; playbackContextType: string }[] }));
 
 vi.mock('../../../api/Books/bookService', () => ({ bookService: { getUpNext: mocks.getUpNext } }));
 vi.mock('../../../api/Users/profileService', () => ({ profileService: { getMyReadingPreferences: mocks.getMyReadingPreferences } }));
-vi.mock('../../../contexts/usePlayer', () => ({ usePlayer: () => ({ playMedia: mocks.playMedia, setMinimized: mocks.setMinimized, isMinimized: true }) }));
+vi.mock('../../../contexts/usePlayer', () => ({ usePlayer: () => ({ playMedia: mocks.playMedia, setMinimized: mocks.setMinimized, isMinimized: true, queue: mocks.queue, queueIndex: 0 }) }));
 
 const next = { id: 'b2', format: 'Audiobook', title: 'Day Train', lengthSeconds: 600, positionSeconds: 0, progress: 0, isFinished: false };
 const open = (stopsHere = false) => renderHook(() => useNextBook({ bookId: 'b1', hasEnded: true, stopsHere }));
@@ -14,6 +14,7 @@ const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync
 
 beforeEach(() => {
     vi.resetAllMocks();
+    mocks.queue = [];
     vi.useFakeTimers({ shouldAdvanceTime: true });
     mocks.getUpNext.mockResolvedValue({ kind: 'NextBook', hasMissingBooks: false, book: next });
     mocks.getMyReadingPreferences.mockResolvedValue({ autoPlayNextBook: true });
@@ -31,6 +32,14 @@ describe('useNextBook', () => {
         expect(mocks.playMedia).toHaveBeenCalledTimes(1);
         expect(mocks.playMedia.mock.calls[0][0]).toMatchObject({ id: 'b2' });
         expect(mocks.setMinimized).toHaveBeenCalledWith(true);
+    });
+
+    it('leaves the next book to a playlist that goes on', async () => {
+        mocks.queue = ['b1', 'b7'].map(id => ({ id, playbackContextType: 'Audiobook' }));
+        open();
+        await pass(15_000);
+        expect(mocks.getUpNext).not.toHaveBeenCalled();
+        expect(mocks.playMedia).not.toHaveBeenCalled();
     });
 
     it('stays when the listener cancels', async () => {

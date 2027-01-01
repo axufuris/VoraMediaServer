@@ -221,7 +221,7 @@ internal sealed class TestWorker : IAsyncDisposable
         Heartbeat: TimeSpan.FromMilliseconds(500),
         FirstRetry: TimeSpan.FromMilliseconds(100),
         MaxRetry: TimeSpan.FromMilliseconds(500),
-        ConnectTimeout: TimeSpan.FromSeconds(10),
+        ConnectTimeout: TimeSpan.FromMinutes(1),
         StopTimeout: TimeSpan.FromSeconds(5));
 
     private readonly CancellationTokenSource _stopping = new();

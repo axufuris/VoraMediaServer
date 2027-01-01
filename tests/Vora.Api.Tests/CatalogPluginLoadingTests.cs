@@ -6,7 +6,9 @@ using Vora.Plugins.Providers.Audnexus;
 using Vora.Plugins.Providers.Chaptarr;
 using Vora.Plugins.Providers.ComicVine;
 using Vora.Plugins.Providers.Kapowarr;
+using Vora.Plugins.Providers.LazyLibrarian;
 using Vora.Plugins.Providers.Metron;
+using Vora.Plugins.Providers.Mylar;
 using Vora.Plugins.Providers.OpenLibrary;
 using Vora.Plugins.Providers.Radarr;
 using Vora.Plugins.Providers.ReadingServers;
@@ -31,12 +33,12 @@ public class CatalogPluginLoadingTests
     }
 
     [Fact]
-    public void Chaptarr_and_Kapowarr_are_offered_beside_Radarr_and_Sonarr()
+    public void Book_and_comic_servers_are_offered_beside_Radarr_and_Sonarr()
     {
         var services = Load();
 
-        Registered<IRequestProvider>(services).Should().BeEquivalentTo([typeof(RadarrRequestProvider), typeof(SonarrRequestProvider), typeof(ChaptarrRequestProvider), typeof(KapowarrRequestProvider)]);
-        Registered<ICalendarProvider>(services).Should().Contain([typeof(RadarrCalendarProvider), typeof(ChaptarrCalendarProvider), typeof(KapowarrCalendarProvider)]);
+        Registered<IRequestProvider>(services).Should().BeEquivalentTo([typeof(RadarrRequestProvider), typeof(SonarrRequestProvider), typeof(ChaptarrRequestProvider), typeof(KapowarrRequestProvider), typeof(MylarRequestProvider), typeof(LazyLibrarianRequestProvider)]);
+        Registered<ICalendarProvider>(services).Should().Contain([typeof(RadarrCalendarProvider), typeof(ChaptarrCalendarProvider), typeof(KapowarrCalendarProvider), typeof(MylarCalendarProvider), typeof(LazyLibrarianCalendarProvider)]);
     }
 
     private static ServiceCollection Load()

@@ -1,3 +1,5 @@
+using Vora.Domain.Entities.Playlists;
+
 namespace Vora.Application.Media.SmartPlaylists;
 
 // What a profile may see in a playlist, which can hold films, episodes or tracks.
@@ -7,7 +9,7 @@ namespace Vora.Application.Media.SmartPlaylists;
 // "Explicit" — rather than the film one. It only failed safe by accident. Making
 // music follow its own allowlist would have turned that accident into R-rated
 // films in a child's smart playlist, so each kind now gets its own rule.
-public class PlaylistAccessFilter
+public sealed record PlaylistAccessFilter
 {
     public bool HasAllLibraryAccess { get; init; } = true;
     public List<Guid> AllowedLibraryIds { get; init; } = new();
@@ -21,6 +23,13 @@ public class PlaylistAccessFilter
     public List<string> AllowedMusicRatings { get; init; } = new();
 
     public bool BlockUnratedContent { get; init; }
+
+    public MediaAccessFilter Reading { get; init; } = new();
+    public IReadOnlyCollection<PlaylistMediaType> ReadingTypes { get; init; } = [];
+
+    public IReadOnlyList<PlaylistMediaType> HiddenTypes => PlaylistMediaTypes.Reading.Except(ReadingTypes).ToList();
+
+    public bool Shows(PlaylistMediaType type) => !type.IsReading() || ReadingTypes.Contains(type);
 
     public MusicAccessFilter Music => new()
     {

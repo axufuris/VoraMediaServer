@@ -73,7 +73,7 @@ public sealed class ComicPageManagerTests : IDisposable
     {
         Keep(("1.png", Png(2000, 3000)), ("2.png", Png(300, 450)));
 
-        var pages = (await _manager.GetPagesAsync(_issue, null, null, 1, new MediaAccessFilter(), Token)).Pages;
+        var pages = (await _manager.GetPagesAsync(_issue, null, null, 1, new MediaAccessFilter(), true, Token)).Pages;
 
         pages.Should().NotBeNull();
         pages?.StartPage.Should().Be(1);
@@ -88,7 +88,7 @@ public sealed class ComicPageManagerTests : IDisposable
     {
         Keep(("1.png", Png(800, 9000)));
 
-        var page = (await _manager.GetPagesAsync(_issue, null, 2048, 0, new MediaAccessFilter(), Token)).Pages?.Pages.Single();
+        var page = (await _manager.GetPagesAsync(_issue, null, 2048, 0, new MediaAccessFilter(), true, Token)).Pages?.Pages.Single();
 
         var heights = new List<int>();
         foreach (var url in page?.PieceUrls ?? [])
@@ -107,7 +107,7 @@ public sealed class ComicPageManagerTests : IDisposable
     {
         Keep(("1.png", Png(3000, 4500)), ("2.png", Png(6000, 4500)));
 
-        var pages = (await _manager.GetPagesAsync(_issue, null, 2048, 0, new MediaAccessFilter(), Token)).Pages?.Pages ?? [];
+        var pages = (await _manager.GetPagesAsync(_issue, null, 2048, 0, new MediaAccessFilter(), true, Token)).Pages?.Pages ?? [];
 
         pages.Should().HaveCount(2);
         foreach (var page in pages)
@@ -128,7 +128,7 @@ public sealed class ComicPageManagerTests : IDisposable
     {
         Keep(("1.png", Png(600, 900)));
         _finder.Find(Arg.Any<Stream>()).Returns([new ComicPanel(0.5, 0, 0.5, 1), new ComicPanel(0, 0, 0.5, 1)]);
-        var url = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).Pages?.Pages[0].PanelsUrl;
+        var url = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), true, Token)).Pages?.Pages[0].PanelsUrl;
 
         (await PanelsAsync(url))?.Select(panel => panel.Left).Should().Equal(0, 0.5);
         (await PanelsAsync(url?.Replace("false", "true")))?.Select(panel => panel.Left).Should().Equal(0.5, 0);
@@ -141,7 +141,7 @@ public sealed class ComicPageManagerTests : IDisposable
         Keep(("1.png", Png(600, 900)));
         _comics.GetFactsAsync(_issue, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(new ComicFacts(_issue, Guid.NewGuid(), 1, ComicDirection.RightToLeft));
 
-        (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).Pages?.Pages[0].PanelsUrl.Should().EndWith("rightToLeft=true");
+        (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), true, Token)).Pages?.Pages[0].PanelsUrl.Should().EndWith("rightToLeft=true");
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public sealed class ComicPageManagerTests : IDisposable
         _texts.FindAsync(Arg.Any<string>(), 0, Arg.Any<CancellationToken>()).Returns([
             new ComicTextRegion(ComicTextKind.Speech, new ComicPanel(0.6, 0.1, 0.2, 0.1), "second", null),
             new ComicTextRegion(ComicTextKind.Speech, new ComicPanel(0.1, 0.5, 0.2, 0.1), "first", null)]);
-        var parts = ((await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).Pages?.Pages[0].TextUrl ?? "").Split('/');
+        var parts = ((await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), true, Token)).Pages?.Pages[0].TextUrl ?? "").Split('/');
 
         var found = (await _manager.GetTextAsync(parts[4], 0, false, Token))?.Regions;
 
@@ -163,11 +163,25 @@ public sealed class ComicPageManagerTests : IDisposable
     }
 
     [Fact]
+    public async Task Text_stays_closed_to_someone_who_may_not_read_along()
+    {
+        Keep(("1.png", Png(600, 900)));
+        _texts.AreOffered.Returns(true);
+        var page = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), false, Token)).Pages?.Pages[0];
+
+        page?.TextUrl.Should().BeNull();
+        var token = (page?.MediumUrl ?? "").Split('/')[4];
+        (await _manager.GetPanelsAsync(token, 0, false, Token)).Should().NotBeNull();
+        (await _manager.GetTextAsync(token, 0, false, Token)).Should().BeNull();
+        await _texts.DidNotReceiveWithAnyArgs().FindAsync("", 0, Token);
+    }
+
+    [Fact]
     public async Task Text_is_not_offered_without_its_models()
     {
         Keep(("1.png", Png(600, 900)));
 
-        var page = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).Pages?.Pages[0];
+        var page = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), true, Token)).Pages?.Pages[0];
 
         page?.TextUrl.Should().BeNull();
         (await _manager.GetTextAsync((page?.LargeUrl ?? "").Split('/')[4], 0, false, Token)).Should().BeNull();
@@ -178,7 +192,7 @@ public sealed class ComicPageManagerTests : IDisposable
     {
         Keep(("1.png", Png(600, 900)));
         _finder.Find(Arg.Any<Stream>()).Returns(_ => throw new InvalidImageContentException("broken"));
-        var url = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).Pages?.Pages[0].PanelsUrl;
+        var url = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), true, Token)).Pages?.Pages[0].PanelsUrl;
 
         (await PanelsAsync(url)).Should().BeEmpty();
     }
@@ -191,7 +205,7 @@ public sealed class ComicPageManagerTests : IDisposable
         ComicPageEdit Edit(string name, List<ComicPanel>? panels, int width = 300) => new() { ComicIssueId = _issue, PageName = name, PageWidth = width, PageHeight = 400, Panels = panels };
         _edits.AddRange([Edit("1.png", [new ComicPanel(0.5, 0, 0.5, 1), new ComicPanel(0, 0, 0.5, 1)]), Edit("2.png", []), Edit("3.png", [new ComicPanel(0, 0, 1, 1)], width: 999)]);
 
-        var pages = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).Pages?.Pages ?? [];
+        var pages = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), true, Token)).Pages?.Pages ?? [];
 
         pages.Select(page => page.IsEdited).Should().Equal(true, true, false, false);
         pages[1].PanelsUrl.Should().BeNull();
@@ -204,7 +218,7 @@ public sealed class ComicPageManagerTests : IDisposable
     {
         Keep(("p1.png", Png(600, 900)), ("p2.png", Png(200, 900)), ("p3.png", Png(600, 900)), ("p4.png", Png(600, 900)), ("zz-thanks.png", Png(600, 900)));
 
-        var pages = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).Pages?.Pages ?? [];
+        var pages = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), true, Token)).Pages?.Pages ?? [];
 
         pages.Select(page => page.PanelsUrl != null).Should().Equal(false, false, true, true, false);
         pages.Select(page => page.IsCredits).Should().Equal(false, false, false, false, true);
@@ -214,7 +228,7 @@ public sealed class ComicPageManagerTests : IDisposable
     public async Task A_changed_address_opens_nothing()
     {
         Keep(("1.png", Png(300, 450)));
-        var url = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).Pages?.Pages[0].SmallUrl ?? "";
+        var url = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), true, Token)).Pages?.Pages[0].SmallUrl ?? "";
         var token = url.Split('/')[4];
 
         (await _manager.OpenPageAsync(token, 0, 240, null, Token)).Should().NotBeNull();
@@ -232,10 +246,10 @@ public sealed class ComicPageManagerTests : IDisposable
     {
         var path = Keep(("1.png", Png(300, 450)));
         await File.WriteAllTextAsync(path, "not a comic", Token);
-        (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).WhyNot.Should().NotBeNullOrEmpty();
+        (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), true, Token)).WhyNot.Should().NotBeNullOrEmpty();
 
         File.Delete(path);
-        (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).WhyNot.Should().Be(ComicPageManager.FileIsGone);
-        (await _manager.GetPagesAsync(Guid.NewGuid(), null, null, 0, new MediaAccessFilter(), Token)).Should().Be(new ComicPagesAnswer(null, null));
+        (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), true, Token)).WhyNot.Should().Be(ComicPageManager.FileIsGone);
+        (await _manager.GetPagesAsync(Guid.NewGuid(), null, null, 0, new MediaAccessFilter(), true, Token)).Should().Be(new ComicPagesAnswer(null, null));
     }
 }

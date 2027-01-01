@@ -3,6 +3,8 @@ using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
 using Vora.Application.Ai;
 using Vora.Application.Recommendations;
+using Vora.Application.Recommendations.Reading;
+using Vora.Application.SmartLists;
 using Vora.Application.Recommendations.ViewModels;
 using Vora.Application.Ai.ViewModels;
 using Vora.Application.Tasks;
@@ -30,6 +32,10 @@ public static class RecommendationEndpoints
             .WithName("GetGlobalRecommendations")
             .Produces<List<RecommendationListVM>>(StatusCodes.Status200OK);
 
+        group.MapGet("/reading", GetReadingAsync)
+            .WithName("GetReadingRecommendations")
+            .Produces<List<ReadingRecommendationListVM>>(StatusCodes.Status200OK);
+
         var libraryGroup = routes.MapGroup("/api/libraries/{libraryId:guid}/recommendations")
             .WithTags("Recommendations")
             .RequireAuthorization()
@@ -38,6 +44,10 @@ public static class RecommendationEndpoints
         libraryGroup.MapGet("/", GetForLibraryAsync)
             .WithName("GetLibraryRecommendations")
             .Produces<List<RecommendationListVM>>(StatusCodes.Status200OK);
+
+        libraryGroup.MapGet("/reading", GetReadingForLibraryAsync)
+            .WithName("GetLibraryReadingRecommendations")
+            .Produces<List<ReadingRecommendationListVM>>(StatusCodes.Status200OK);
     }
 
     private static void MapAdminRecommendationEndpoints(IEndpointRouteBuilder routes)
@@ -111,6 +121,50 @@ public static class RecommendationEndpoints
             providerId);
 
         return Results.Ok(lists);
+    }
+
+    private static async Task<IResult> GetReadingAsync(
+        [FromQuery] string? excludeLibraryIds,
+        ClaimsPrincipal user,
+        HttpRequest request,
+        IReadingRecommendationManager manager,
+        CancellationToken cancellationToken)
+    {
+        if (user.GetProfileId() is not { } profileId)
+        {
+            return Results.Unauthorized();
+        }
+
+        return Results.Ok(await manager.GetForHomeAsync(profileId, KindsShown(request), user.GetMediaAccessFilter(), QueryGuidList.Parse(excludeLibraryIds), cancellationToken));
+    }
+
+    private static async Task<IResult> GetReadingForLibraryAsync(
+        Guid libraryId,
+        ClaimsPrincipal user,
+        HttpRequest request,
+        IReadingRecommendationManager manager,
+        CancellationToken cancellationToken)
+    {
+        if (user.GetProfileId() is not { } profileId)
+        {
+            return Results.Unauthorized();
+        }
+
+        if (!user.HasAllLibraryAccess() && !user.GetAllowedLibraryIds().Contains(libraryId))
+        {
+            return Results.Forbid();
+        }
+
+        return Results.Ok(await manager.GetForLibraryAsync(profileId, libraryId, KindsShown(request), user.GetMediaAccessFilter(), cancellationToken));
+    }
+
+    private static List<ReadingShelfKind> KindsShown(HttpRequest request)
+    {
+        var kinds = new List<ReadingShelfKind>();
+        if (request.ClientShows(ClientCapabilities.Ebooks)) kinds.Add(ReadingShelfKind.Book);
+        if (request.ClientShows(ClientCapabilities.Audiobooks)) kinds.Add(ReadingShelfKind.Audiobook);
+        if (request.ClientShows(ClientCapabilities.Comics)) kinds.Add(ReadingShelfKind.ComicSeries);
+        return kinds;
     }
 
     private static async Task<IResult> GetAiStatsAsync(

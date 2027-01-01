@@ -187,6 +187,43 @@ public sealed class PostgresBookDetailsTests(PostgresDatabase database) : IClass
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_book_that_cannot_be_saved_leaves_nothing_behind()
+    {
+        await AddBookAsync();
+        EbookScanRecord Scanned(string container) => new()
+        {
+            LibraryId = _libraryId,
+            FolderPath = $"/books/{_tag}",
+            Identity = new BookIdentity($"Half Saved {_tag}", null, [$"Nell {_tag}"], [], $"Halves {_tag}", 1, null, null, null, false),
+            FilePath = $"/books/{_tag}/half.epub",
+            SizeBytes = 10,
+            Container = container
+        };
+        async Task<int[]> StoredAsync()
+        {
+            await using var read = database.NewContext();
+            return
+            [
+                await read.BookWorks.CountAsync(w => w.Title == $"Half Saved {_tag}", Token),
+                await read.BookSeries.CountAsync(s => s.Name == $"Halves {_tag}", Token),
+                await read.Actors.CountAsync(a => a.Name == $"Nell {_tag}", Token),
+                await read.Books.CountAsync(b => b.Title == $"Half Saved {_tag}", Token)
+            ];
+        }
+
+        await using var db = database.NewContext();
+        var scans = new BookScanRepository(db, new MediaRepository(NullLogger<MediaRepository>.Instance, db), new ReferenceWriteGate());
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => scans.SaveAsync(Scanned(new string('x', 40)), Token));
+        var afterFailure = await StoredAsync();
+        Assert.Equal([0, 0, 0, 0], afterFailure);
+
+        await scans.SaveAsync(Scanned("epub"), Token);
+        var afterSuccess = await StoredAsync();
+        Assert.Equal([1, 1, 1, 1], afterSuccess);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task An_author_gets_a_picture_and_a_biography_with_credit()
     {
         var id = await AddBookAsync();

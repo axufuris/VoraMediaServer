@@ -9,7 +9,9 @@ import { toReaderPages } from '../../../components/Comics/readerPages';
 import { onSavedComic } from '../../../components/Comics/savedPlace';
 import { isStripComic, rememberStripView, stripView } from '../../../components/Comics/stripViews';
 import { useComicPlace } from '../../../components/Comics/useComicPlace';
+import { useVoraVoices } from '../../../components/Voices/useVoraVoices';
 import { useDialog } from '../../../dialogs';
+import { PLAYLIST_PARAM, useNextInPlaylist, type NextInPlaylist } from '../../../hooks/useNextInPlaylist';
 import { errorDetail } from '../../../utils/apiError';
 import { issueStarted } from '../../../utils/comicLabels';
 
@@ -49,6 +51,7 @@ function ReadComic({ issueId, serverId }: { issueId: string; serverId?: string }
     const location = useLocation();
     const cameFromVora = (location.state as ReturnState | null)?.cameFromVora ?? location.key !== 'default';
     const versionId = useSearchParams()[0].get('version') ?? undefined;
+    const { playlistId, next: nextInPlaylist } = useNextInPlaylist(issueId, serverId);
     const [open, setOpen] = useState<OpenComic | null>(null);
     const [failure, setFailure] = useState<string | null>(null);
     const root = serverId ? `/server/${serverId}` : '';
@@ -78,42 +81,44 @@ function ReadComic({ issueId, serverId }: { issueId: string; serverId?: string }
     }, [cameFromVora, navigate, toIssue]);
     const readNext = useCallback((nextId: string) => {
         const state: ReturnState = { cameFromVora };
-        void navigate(`${root}/read-comic/${nextId}`, { replace: true, state });
-    }, [cameFromVora, navigate, root]);
-
-    if (failure) return <EmptyState title="This comic can't be opened" description={failure} action={<Button type="button" onClick={toIssue}>Go to issue</Button>} />;
-    if (!open) return <p role="status" className="p-12 text-center text-sm text-[var(--vora-text-muted)]">Opening the comic…</p>;
-    return <OpenReader {...open} serverId={serverId} onClose={close} onNext={readNext} />;
-}
-
-interface OpenReaderProps extends OpenComic {
-    serverId?: string;
-    onClose: () => void;
-    onNext: (issueId: string) => void;
-}
-
-function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenReaderProps) {
-    const dialog = useDialog();
-    const [pages, setPages] = useState(opened.pages);
-    const [start, setStart] = useState({ page: opened.startPage, opening: 0 });
-    const renewal = useRef<{ busy: boolean; at: number; failed: Set<number> }>({ busy: false, at: 0, failed: new Set() });
-
-    const [next, setNext] = useState(issue.next);
-    const nextIsHidden = next?.hidesSpoilers === true;
+        const query = playlistId ? `?${new URLSearchParams({ [PLAYLIST_PARAM]: playlistId })}` : '';
+        void navigate(`${root}/read-comic/${nextId}${query}`, { replace: true, state });
+    }, [cameFromVora, navigate, playlistId, root]);
+    const seriesNext = open?.issue.next;
+    const nextIsHidden = !playlistId && seriesNext?.hidesSpoilers === true;
     useEffect(() => {
         if (!nextIsHidden) return;
         let current = true;
         const stop = onSavedComic(state => {
-            if (state.issueId !== issue.id || !state.isFinished) return;
-            comicService.getIssue(issue.id, serverId)
-                .then(fresh => { if (current) setNext(fresh.next); })
+            if (state.issueId !== issueId || !state.isFinished) return;
+            comicService.getIssue(issueId, serverId)
+                .then(({ next: shown }) => { if (current) setOpen(before => before && { ...before, issue: { ...before.issue, next: shown } }); })
                 .catch(error => console.warn('Failed to show the next issue', error));
         });
         return () => {
             current = false;
             stop();
         };
-    }, [issue.id, nextIsHidden, serverId]);
+    }, [issueId, nextIsHidden, serverId]);
+    const next = playlistId ? nextInPlaylist : seriesNext ? { id: seriesNext.id, title: seriesNext.title, detail: seriesNext.storyTitle, coverUrl: seriesNext.coverUrl, hidesSpoilers: seriesNext.hidesSpoilers } : null;
+
+    if (failure) return <EmptyState title="This comic can't be opened" description={failure} action={<Button type="button" onClick={toIssue}>Go to issue</Button>} />;
+    if (!open) return <p role="status" className="p-12 text-center text-sm text-[var(--vora-text-muted)]">Opening the comic…</p>;
+    return <OpenReader {...open} serverId={serverId} next={next} onClose={close} onNext={readNext} />;
+}
+
+interface OpenReaderProps extends OpenComic {
+    serverId?: string;
+    next: NextInPlaylist | null;
+    onClose: () => void;
+    onNext: (issueId: string) => void;
+}
+
+function OpenReader({ issue, pages: opened, serverId, next, onClose, onNext }: OpenReaderProps) {
+    const dialog = useDialog();
+    const [pages, setPages] = useState(opened.pages);
+    const [start, setStart] = useState({ page: opened.startPage, opening: 0 });
+    const renewal = useRef<{ busy: boolean; at: number; failed: Set<number> }>({ busy: false, at: 0, failed: new Set() });
 
     const readerPages = useMemo(() => toReaderPages(pages), [pages]);
 
@@ -145,6 +150,7 @@ function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenRea
             .finally(() => { last.busy = false; });
     };
 
+    const voraVoices = useVoraVoices(serverId);
     const findPanels = useCallback((address: string, rightToLeft: boolean) => comicService.getPanels(address, rightToLeft, serverId), [serverId]);
     const findText = useCallback((address: string, rightToLeft: boolean) => comicService.getText(address, rightToLeft, serverId), [serverId]);
 
@@ -161,11 +167,12 @@ function OpenReader({ issue, pages: opened, serverId, onClose, onNext }: OpenRea
             onPageFailed={renewAddresses}
             findPanels={findPanels}
             findText={findText}
+            voraVoices={voraVoices}
             startsGuided={isGuided(issue.seriesId)}
             onGuidedChange={guided => rememberGuided(issue.seriesId, guided)}
             ownView={isStrip ? stripView(issue.seriesId) : undefined}
             onOwnView={view => rememberStripView(issue.seriesId, view)}
-            next={next ? { title: next.title, detail: next.storyTitle, coverUrl: next.coverUrl, hidesSpoilers: next.hidesSpoilers, onRead: () => onNext(next.id) } : undefined}
+            next={next ? { title: next.title, detail: next.detail, coverUrl: next.coverUrl, hidesSpoilers: next.hidesSpoilers, onRead: () => onNext(next.id) } : undefined}
         />
     );
 }

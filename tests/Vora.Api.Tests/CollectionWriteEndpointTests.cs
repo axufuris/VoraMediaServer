@@ -68,6 +68,21 @@ public class CollectionWriteEndpointTests : IClassFixture<VoraApiTestFactory>
         response.StatusCode.Should().NotBe(HttpStatusCode.Unauthorized);
     }
 
+    [Theory]
+    [InlineData("POST", "Books")]
+    [InlineData("POST", "Comics")]
+    [InlineData("PUT", "Audiobooks")]
+    public async Task A_collection_refuses_smart_rules_for_books_and_comics(string method, string mediaType)
+    {
+        using var client = Client(isAdmin: true);
+        var path = method == "POST" ? "/api/collections" : $"/api/collections/{CollectionId}";
+        using var request = Request(method, path, $"{{\"title\":\"To read\",\"smartMediaType\":\"{mediaType}\"}}");
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
     [Fact]
     public async Task A_viewer_still_reads_collections()
     {

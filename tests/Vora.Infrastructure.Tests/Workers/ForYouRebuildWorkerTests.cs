@@ -2,6 +2,7 @@ using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Application.Recommendations;
+using Vora.Application.Recommendations.Reading;
 using Vora.Application.Settings;
 using Vora.Infrastructure.Workers;
 using Vora.Plugins.Dtos;
@@ -58,6 +59,7 @@ public class ForYouRebuildWorkerTests
     private readonly IRecommendationSnapshotRepository _snapshots = Substitute.For<IRecommendationSnapshotRepository>();
     private readonly IRecommendationProvider _ai = Substitute.For<IRecommendationProvider>();
     private readonly IRecommendationProvider _local = Substitute.For<IRecommendationProvider>();
+    private readonly IReadingRecommendationManager _reading = Substitute.For<IReadingRecommendationManager>();
     private readonly ObservedQueue _queue;
     private readonly Scopes _scopes;
     private readonly Guid _profile = Guid.NewGuid();
@@ -75,6 +77,7 @@ public class ForYouRebuildWorkerTests
         services.GetService(typeof(IRecommendationManager)).Returns(_ => new RecommendationManager(
             new[] { _ai, _local }, Substitute.For<ISystemSettingsRepository>(), Substitute.For<IRecommendationRepository>(),
             _snapshots, _queue, _clock, NullLogger<RecommendationManager>.Instance));
+        services.GetService(typeof(IReadingRecommendationManager)).Returns(_reading);
         _scopes = new Scopes(services);
     }
 
@@ -112,6 +115,20 @@ public class ForYouRebuildWorkerTests
         await _snapshots.Received(1).SaveAsync(_profile, null, AiId, Arg.Is<IReadOnlyList<RecommendationListDto>>(l => l.Single().Title == "Gritty Heists"), _clock.Now);
         _queue.Finishes.Should().Equal((Rebuild(AiId), false));
         _queue.TryQueue(Rebuild(AiId)).Should().BeTrue("a rebuild that stored its rows can be asked for again");
+    }
+
+    [Fact]
+    public async Task A_rebuild_of_book_rows_goes_to_the_reading_manager()
+    {
+        _reading.RebuildAsync(Rebuild("reading:Book"), Arg.Any<CancellationToken>()).Returns(ForYouRebuildResult.Stored);
+        var worker = await StartAsync();
+
+        _queue.TryQueue(Rebuild("reading:Book")).Should().BeTrue();
+        await FinishedAsync();
+        await worker.StopAsync(TestContext.Current.CancellationToken);
+
+        await _reading.Received(1).RebuildAsync(Rebuild("reading:Book"), Arg.Any<CancellationToken>());
+        _queue.Finishes.Should().Equal((Rebuild("reading:Book"), false));
     }
 
     [Fact]

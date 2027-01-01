@@ -25,8 +25,9 @@ const followsOn = (upNext: BookUpNext | null): BookListItem | null =>
     upNext?.kind === 'NextBook' && upNext.book && !isEbook(upNext.book) ? upNext.book : null;
 
 export function useNextBook({ bookId, serverId, hasEnded, stopsHere }: NextBookOptions): NextBook {
-    const { playMedia, isMinimized, setMinimized } = usePlayer();
-    const upNext = useBookUpNext(bookId, serverId, hasEnded);
+    const { playMedia, isMinimized, setMinimized, queue, queueIndex } = usePlayer();
+    const queueGoesOn = queue[queueIndex]?.id === bookId && queue[queueIndex + 1]?.playbackContextType === 'Audiobook';
+    const upNext = useBookUpNext(bookId, serverId, hasEnded && !queueGoesOn);
     const next = followsOn(upNext);
     const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
 

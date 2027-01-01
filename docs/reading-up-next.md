@@ -14,11 +14,13 @@ What a reader is offered at the end of a book, and the profile settings of readi
 
 A restricted reader isn't told about a series they can't open. Comics have no next series: their reading order already covers a series' runs (`docs/comics.md`).
 
+A playlist comes first: while the playlist a title was opened from still has an unfinished one, that is what the ending and auto-play offer, and the series is not asked (`docs/playlists.md`).
+
 ## Spoiler guard
 
 `UserProfile.SpoilerGuard`, off by default. In a series the reader has started, every later book or issue loses its cover and description until it is reached: it is in progress, or it is the one right after the furthest finished one. A series nobody started shows everything, and so does a book without a number. Collected editions are a shelf of their own.
 
-- `ISpoilerGuard.FindHiddenAsync(profileId, itemIds)` is the one rule. Repositories call `SpoilerGuard.HideAsync` on the view models they return; a hidden one has `hidesSpoilers: true`, `coverUrl: null` and `overview: null`. **A new list of books or issues must do the same**, or go through `IBookRepository.GetItemsAsync`.
+- `ISpoilerGuard.FindHiddenAsync(profileId, itemIds)` is the one rule. Repositories call `SpoilerGuard.HideAsync` on the view models they return; a hidden one has `hidesSpoilers: true`, `coverUrl: null` and `overview: null`. **A new list of books or issues must do the same**, or go through `IBookRepository.GetItemsAsync`. A playlist's picture leaves hidden covers out, and the catalog for reading apps leaves their summaries out.
 - The server hides them, so an app that doesn't know the setting still shows nothing. It draws its usual placeholder; an app that knows `hidesSpoilers` says why.
 - Not hidden: titles, a series' own cover (its first book's), and the release calendar.
 - Finishing a book or issue shows the next one. A screen that loaded the next one earlier asks again after the finishing save.

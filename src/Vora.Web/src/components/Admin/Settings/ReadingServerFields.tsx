@@ -3,11 +3,12 @@ import { SelectField } from '../../Client/Primitives/Field';
 import Checkbox from '../Primitives/Checkbox';
 import FieldLabel from '../Primitives/FieldLabel';
 import { requestTypesOf, sameRequestType } from '../Requests/requestTypes';
-import { READING_SERVER_TEXT as TEXT } from './requestServerText';
+import { keepsOwnFolders, offersSearchOnAdd, READING_SERVER_TEXT as TEXT } from './requestServerText';
 
 type Settings = Record<string, string | number | boolean>;
 
 interface ReadingServerFieldsProps {
+    providerId: string;
     mediaType: string;
     settings: Settings;
     onChange: (settings: Settings) => void;
@@ -23,7 +24,7 @@ const FORMATS = [
 const forType = (options: ProviderOptionDto[], type: string) =>
     options.filter(option => !option.mediaTypes?.length || option.mediaTypes.some(t => sameRequestType(t, type)));
 
-export default function ReadingServerFields({ mediaType, settings, onChange, qualityProfiles, rootFolders }: ReadingServerFieldsProps) {
+export default function ReadingServerFields({ providerId, mediaType, settings, onChange, qualityProfiles, rootFolders }: ReadingServerFieldsProps) {
     const set = (key: string, value: string | number | boolean | undefined) => {
         const next = { ...settings };
         if (value === undefined) delete next[key];
@@ -55,6 +56,8 @@ export default function ReadingServerFields({ mediaType, settings, onChange, qua
         );
     };
 
+    if (!offersSearchOnAdd(providerId)) return <p className="text-sm text-[var(--vora-text-muted)]">{TEXT.ownSearch}</p>;
+
     if (sameRequestType(mediaType, 'Comic')) {
         return (
             <div className="space-y-5">
@@ -64,23 +67,25 @@ export default function ReadingServerFields({ mediaType, settings, onChange, qua
         );
     }
 
+    const hasOwnFolders = keepsOwnFolders(providerId);
     const taken = requestTypesOf(mediaType);
     const formats = FORMATS.filter(format => taken.some(type => sameRequestType(type, format.type)));
     return (
         <div className="space-y-5">
-            <div className="grid grid-cols-2 gap-4 max-md:grid-cols-1">
+            {hasOwnFolders && <p className="text-sm text-[var(--vora-text-muted)]">{TEXT.ownFolders}</p>}
+            {!hasOwnFolders && <div className="grid grid-cols-2 gap-4 max-md:grid-cols-1">
                 {formats.flatMap(format => [
                     pick(format.folder, `${format.name} root folder`, TEXT.rootFolder, forType(rootFolders, format.type), option => option.name),
                     pick(format.profile, `${format.name} quality profile`, TEXT.qualityProfile, forType(qualityProfiles, format.type), option => option.id, true),
                 ])}
-            </div>
+            </div>}
             {formats.length > 1 && (
                 <>
                     {formats.map(format => check(format.addsOther, format.addsLabel, TEXT.addsOther))}
                     {check('letPersonChoose', 'Let people choose the format', TEXT.letPersonChoose)}
                 </>
             )}
-            {check('monitorNewBooks', 'Also follow the author’s new books', TEXT.monitorNewBooks)}
+            {!hasOwnFolders && check('monitorNewBooks', 'Also follow the author’s new books', TEXT.monitorNewBooks)}
         </div>
     );
 }

@@ -71,6 +71,12 @@ public static class SmartListDefaults
         new("new-comics", Guid.Parse("29d7b4a6-e0f3-4518-a6cb-18f5937e2c04"), "New Comics",
             SmartListSource.Reading, SmartListSortBy.DateAddedDesc, 20, 16, "{\"mediaTypes\":[\"ComicIssue\"]}"),
         new("popular-books", Guid.Parse("94e60c7f-2ab8-4d31-b05d-6fc3e81a9572"), "Popular Books",
-            SmartListSource.Reading, SmartListSortBy.Popular, 20, 17, "{\"mediaTypes\":[\"Book\",\"Audiobook\"]}")
+            SmartListSource.Reading, SmartListSortBy.Popular, 20, 17, "{\"mediaTypes\":[\"Book\",\"Audiobook\"]}"),
+        new("for-you-in-books", Guid.Parse("09a78a2c-6038-4f29-808f-1d36b91b0c89"), "For You in Books",
+            SmartListSource.ReadingForYou, SmartListSortBy.DateAddedDesc, 20, 18, "{\"mediaTypes\":[\"Book\"]}"),
+        new("for-you-in-audiobooks", Guid.Parse("2427a654-a87d-4e8c-9b7a-448dbece73a2"), "For You in Audiobooks",
+            SmartListSource.ReadingForYou, SmartListSortBy.DateAddedDesc, 20, 19, "{\"mediaTypes\":[\"Audiobook\"]}"),
+        new("for-you-in-comics", Guid.Parse("76778eef-6e15-4af8-8054-ea06eb7d9610"), "For You in Comics",
+            SmartListSource.ReadingForYou, SmartListSortBy.DateAddedDesc, 20, 20, "{\"mediaTypes\":[\"ComicSeries\"]}")
     ];
 }

@@ -66,8 +66,8 @@ public sealed class WorkerListeningEndToEndTests(VoraApiTestFactory factory) : I
         return new ListeningWork(soundPath, 610, modelPath, new SpeechModelFile("model.bin", model.Length, sha256 ?? Convert.ToHexStringLower(SHA256.HashData(model)), "base"), "en");
     }
 
-    private static Task RegisteredAsync(WebApplicationFactory<Program> host) =>
-        EventuallyAsync(() => Task.FromResult(host.Services.GetRequiredService<IWorkerRegistry>().Connected().Count == 1), "the worker to register");
+    private static Task RegisteredAsync(WebApplicationFactory<Program> host, TestWorker node) =>
+        EventuallyAsync(() => Task.FromResult(host.Services.GetRequiredService<IWorkerRegistry>().Connected().Count == 1), $"{node.Name} to register", () => string.Join('\n', node.Messages));
 
     [Fact]
     public async Task A_worker_gets_the_sound_and_the_model_from_the_server_and_sends_the_words_back()
@@ -75,7 +75,7 @@ public sealed class WorkerListeningEndToEndTests(VoraApiTestFactory factory) : I
         var speech = new Speech((_, _, _, _) => Task.FromResult<byte[]>([7, 8, 9]));
         await using var host = Host();
         await using var node = Worker(host, speech);
-        await RegisteredAsync(host);
+        await RegisteredAsync(host, node);
         var listening = host.Services.GetRequiredService<IWorkerListening>();
 
         listening.CanListen.Should().BeTrue();
@@ -94,7 +94,7 @@ public sealed class WorkerListeningEndToEndTests(VoraApiTestFactory factory) : I
         var speech = new Speech((_, _, _, _) => Task.FromResult<byte[]>([1]));
         await using var host = Host();
         await using var node = Worker(host, speech);
-        await RegisteredAsync(host);
+        await RegisteredAsync(host, node);
         var listening = host.Services.GetRequiredService<IWorkerListening>();
 
         (await listening.ListenAsync(Work([1], [2], sha256: new string('0', 64)), Ct)).Should().BeNull();
@@ -125,7 +125,7 @@ public sealed class WorkerListeningEndToEndTests(VoraApiTestFactory factory) : I
         });
         await using var host = Host();
         await using var node = Worker(host, speech);
-        await RegisteredAsync(host);
+        await RegisteredAsync(host, node);
         using var turnedOff = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 
         var listen = host.Services.GetRequiredService<IWorkerListening>().ListenAsync(Work([1], [2]), turnedOff.Token);
@@ -152,7 +152,7 @@ public sealed class WorkerListeningEndToEndTests(VoraApiTestFactory factory) : I
         });
         await using var host = Host();
         await using var node = Worker(host, speech);
-        await RegisteredAsync(host);
+        await RegisteredAsync(host, node);
         var listening = host.Services.GetRequiredService<IWorkerListening>();
         using var turnedOff = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 
@@ -180,7 +180,7 @@ public sealed class WorkerListeningEndToEndTests(VoraApiTestFactory factory) : I
         });
         await using var host = Host();
         await using var node = Worker(host, speech);
-        await RegisteredAsync(host);
+        await RegisteredAsync(host, node);
 
         var listen = host.Services.GetRequiredService<IWorkerListening>().ListenAsync(Work([1], [2]), Ct);
         await started.Task.WaitAsync(EventuallyLimit, Ct);
@@ -194,7 +194,7 @@ public sealed class WorkerListeningEndToEndTests(VoraApiTestFactory factory) : I
     {
         await using var host = Host();
         await using var node = Worker(host, speech: null);
-        await RegisteredAsync(host);
+        await RegisteredAsync(host, node);
         var listening = host.Services.GetRequiredService<IWorkerListening>();
 
         listening.CanListen.Should().BeFalse();
@@ -220,7 +220,7 @@ public sealed class WorkerListeningEndToEndTests(VoraApiTestFactory factory) : I
             return [1];
         });
         await using var node = Worker(host, speech);
-        await RegisteredAsync(host);
+        await RegisteredAsync(host, node);
 
         (await host.Services.GetRequiredService<IWorkerListening>().ListenAsync(Work([1], [2]), Ct)).Should().Equal(1);
 
