@@ -16,6 +16,8 @@ export interface CalendarEventVM {
     backgroundUrl?: string;
     isInLibrary: boolean;
     isWatchlisted: boolean;
+    // On this profile's watchlist, or in a show or series it is part way through.
+    isFollowed?: boolean;
 }
 
 export const calendarService = {

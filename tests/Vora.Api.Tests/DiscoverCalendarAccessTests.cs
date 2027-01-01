@@ -57,6 +57,27 @@ public sealed class DiscoverCalendarAccessTests : IClassFixture<VoraApiTestFacto
     }
 
     [Fact]
+    public async Task Discover_opens_for_reading_only_for_an_app_that_shows_it_and_a_library_to_fill()
+    {
+        await TurnEverythingOnAsync();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<VoraDbContext>();
+            db.Add(new Vora.Domain.Entities.Library.MediaLibrary { Name = "Books", Type = Vora.Domain.Enums.LibraryType.EBook, FolderPaths = ["/books"] });
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        var older = ClientFor(Guid.NewGuid(), Guid.NewGuid(), isAdmin: true);
+        var newer = ClientFor(Guid.NewGuid(), Guid.NewGuid(), isAdmin: true);
+        newer.DefaultRequestHeaders.Add("X-Vora-Capabilities", "ebooks,reading-discovery");
+
+        (await FlagsAsync(older)).Discover.Should().BeFalse();
+        (await FlagsAsync(newer)).Discover.Should().BeTrue();
+        (await older.GetStringAsync("/api/discovery/config", TestContext.Current.CancellationToken)).Should().NotContain("popular_ebook");
+        (await newer.GetStringAsync("/api/discovery/config", TestContext.Current.CancellationToken)).Should().Contain("popular_ebook").And.Contain("openlibrary_trending").And.NotContain("librivox_popular");
+        (await older.GetAsync("/api/discovery/rows/vora_reading/popular_ebook/items?page=1", TestContext.Current.CancellationToken)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task Taking_only_discover_away_leaves_the_calendar()
     {
         await TurnEverythingOnAsync();

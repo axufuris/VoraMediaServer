@@ -1,20 +1,17 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { discoveryService, type DiscoveryItem, type DiscoveryRowConfig } from '../../../api/Discovery/discoveryService';
 import { watchlistService } from '../../../api/Watchlist/watchlistService';
 import { useWatchlistUpdated } from '../../../hooks/useWatchlistUpdated';
 import PageHeader from '../../../components/Client/Primitives/PageHeader';
-import MediaCard from '../../../components/Client/Primitives/MediaCard';
 import MediaGrid from '../../../components/Client/Primitives/MediaGrid';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
-import { discoveryBadge } from '../../../components/Discovery/discoveryBadge';
+import DiscoveryCard from '../../../components/Discovery/DiscoveryCard';
 import { profileIdForServer } from '../../../api/client';
-import { discoveryTarget } from '../../../utils/discoveryNavigation';
 import { watchlistKey } from '../../../utils/watchlistKey';
 
 export default function DiscoveryViewAllPage() {
     const { serverId, providerId, rowId } = useParams<{ serverId?: string, providerId: string, rowId: string }>();
-    const navigate = useNavigate();
 
     const [items, setItems] = useState<DiscoveryItem[]>([]);
     const [page, setPage] = useState(1);
@@ -125,13 +122,11 @@ export default function DiscoveryViewAllPage() {
                 <MediaGrid>
                     {items.map(item => {
                         return (
-                            <MediaCard
+                            <DiscoveryCard
                                 key={item.externalId}
-                                imageUrl={item.posterUrl}
-                                title={item.title}
-                                captionLines={item.year ? [item.year.toString()] : []}
-                                badge={discoveryBadge(item, watchlistIds.has(watchlistKey(item.providerId, item.externalId)))}
-                                onClick={() => navigate(discoveryTarget({ ...item, providerId: providerId! }, serverId))}
+                                item={item}
+                                serverId={serverId}
+                                onWatchlist={watchlistIds.has(watchlistKey(item.providerId, item.externalId))}
                                 fill
                             />
                         );

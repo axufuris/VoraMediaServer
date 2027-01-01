@@ -1,15 +1,18 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.Books;
+using Vora.Application.Books.Details;
+using Vora.Application.Books.ViewModels;
 using Vora.Application.Comics;
 using Vora.Application.Comics.ViewModels;
 using Vora.Application.Media;
 using Vora.Domain.Entities.Comics;
+using Vora.Domain.Entities.Media;
 using Vora.Domain.Enums;
 
 namespace Vora.Infrastructure.Persistence.Repositories;
 
-public class ComicRepository(VoraDbContext context) : IComicRepository
+public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : IComicRepository
 {
     private const int RecentlyReadIssues = 500;
     private const int TopicsShown = 60;
@@ -92,7 +95,8 @@ public class ComicRepository(VoraDbContext context) : IComicRepository
             Runs = await GetRunsAsync(own, profileId, cancellationToken),
             People = await GetPeopleAsync(own, cancellationToken),
             Topics = await GetTopicsAsync(own, TopicsShown, cancellationToken),
-            UpNext = await GetUpNextAsync(own, profileId, cancellationToken)
+            UpNext = await GetUpNextAsync(own, profileId, cancellationToken),
+            Credits = await GetCreditsAsync(l => l.ExternalId != null && own.Any(i => i.ComicRunId == l.ComicRunId), cancellationToken)
         };
     }
 
@@ -180,9 +184,19 @@ public class ComicRepository(VoraDbContext context) : IComicRepository
             Topics = await GetTopicsAsync(own, TopicsShown, cancellationToken),
             Previous = await beside.Where(i => i.ReadingOrder < item.ReadingOrder).OrderByDescending(i => i.ReadingOrder).Select(IssueItem(profileId)).FirstOrDefaultAsync(cancellationToken),
             Next = await beside.Where(i => i.ReadingOrder > item.ReadingOrder).OrderBy(i => i.ReadingOrder).Select(IssueItem(profileId)).FirstOrDefaultAsync(cancellationToken),
-            State = ComicReadingRules.Describe(issueId, state)
+            State = ComicReadingRules.Describe(issueId, state),
+            Credits = await GetCreditsAsync(l => l.MediaItemId == issueId && l.Supplied.Count > 0, cancellationToken)
         };
     }
+
+    private async Task<List<CatalogCreditVM>> GetCreditsAsync(Expression<Func<CatalogLink, bool>> which, CancellationToken cancellationToken) =>
+        credits.For(await context.CatalogLinks
+            .AsNoTracking()
+            .Where(which)
+            .OrderBy(l => l.ProviderId)
+            .ThenBy(l => l.PageUrl)
+            .Select(l => new CreditedSource(l.ProviderId, l.PageUrl, l.TextSources))
+            .ToListAsync(cancellationToken));
 
     public async Task<List<ComicTopicVM>> ListTopicsAsync(ComicTopicKind kind, Guid? libraryId, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
         (await TopicCounts(InLibrary(Issues(access), libraryId)).Where(t => t.Kind == kind).ToListAsync(cancellationToken))

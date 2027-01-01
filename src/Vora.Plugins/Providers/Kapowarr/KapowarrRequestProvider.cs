@@ -9,7 +9,6 @@ using Vora.Plugins.Providers.RequestServers;
 
 namespace Vora.Plugins.Providers.Kapowarr;
 
-[NotOffered]
 public sealed class KapowarrRequestProvider : ReadingRequestProviderBase
 {
     public const string PluginId = "kapowarr_requester";

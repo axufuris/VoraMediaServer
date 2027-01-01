@@ -8,7 +8,7 @@ namespace Vora.Application.Requests.Approval;
 
 public sealed record ReadingAsk(string ExternalId, string Type, Guid? UserId = null, Guid? ProfileId = null);
 
-public sealed record ReadingFacts(int RequestsThisWeek, string? SeriesBeingRead = null, string? AuthorOnShelf = null);
+public sealed record ReadingFacts(int RequestsThisWeek, string? SeriesBeingRead = null, string? AuthorOnShelf = null, string? ComicOnShelf = null);
 
 public sealed record SeriesOnShelf(string Name, string? Authors, decimal? LastPosition);
 
@@ -16,6 +16,7 @@ public interface IReadingApprovalRepository
 {
     Task<int> CountTitlesRequestedAsync(Guid userId, DateTime since, string exceptExternalId, CancellationToken cancellationToken = default);
     Task<List<string>> GetAuthorsAsync(string nameWord, CancellationToken cancellationToken = default);
+    Task<string?> GetComicSeriesNameAsync(string seriesKey, CancellationToken cancellationToken = default);
     Task<List<SeriesOnShelf>> GetSeriesBeingReadAsync(Guid profileId, CancellationToken cancellationToken = default);
 }
 
@@ -39,8 +40,10 @@ public sealed class ReadingApprovalFacts(
             : 0;
         var facts = new ReadingFacts(others + 1);
 
-        if (!RequestTypes.IsBook(ask.Type) || rules.SendsEvery(ask.Type) || !rules.ApproveNextInSeries && !rules.ApproveKnownAuthors) return facts;
+        var isBook = RequestTypes.IsBook(ask.Type);
+        if (rules.SendsEvery(ask.Type) || !(isBook ? rules.ApproveNextInSeries || rules.ApproveKnownAuthors : rules.ApproveKnownComics)) return facts;
         if (await LookUpAsync(ask, cancellationToken) is not { } title) return facts;
+        if (!isBook) return facts with { ComicOnShelf = BookNames.TitleKey(title.Title) is { Length: > 0 } key ? await shelf.GetComicSeriesNameAsync(key, cancellationToken) : null };
 
         return facts with
         {
@@ -55,7 +58,7 @@ public sealed class ReadingApprovalFacts(
         if (services.GetServices<IVoraPlugin>().OfType<IReadingRequestProvider>().FirstOrDefault(known => known.Id == server.ProviderId) is not { } plugin) return null;
 
         var connection = RequestServerConnection.To(server.Hostname, server.Port, server.UseSsl, server.UrlBase, server.ApiKey);
-        var answer = await plugin.FindTitlesAsync(connection, ask.ExternalId, cancellationToken);
+        var answer = await plugin.FindTitlesAsync(connection, RequestTypes.LookUpTerm(ask.Type, ask.ExternalId), cancellationToken);
         if (answer.Value == null) logger.LogWarning("Couldn't read the details of a requested title from {Server}: {Reason}", server.Name, answer.Message);
         return answer.Value?.FirstOrDefault(title => string.Equals(title.Id, ask.ExternalId, StringComparison.OrdinalIgnoreCase));
     }
