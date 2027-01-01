@@ -45,7 +45,7 @@ public sealed class ComicFileReader(IComicReader comics, IBookCoverStore covers)
     {
         try
         {
-            using var cover = await comics.GetCoverAsync(path, CoverWidth, cancellationToken);
+            using var cover = await comics.GetCoverAsync(path, CoverWidth, cancellationToken: cancellationToken);
             using var content = new MemoryStream();
             await cover.Content.CopyToAsync(content, cancellationToken);
             return covers.Save(content.ToArray(), ExtensionOf(cover.MediaType), path);

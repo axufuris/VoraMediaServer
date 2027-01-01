@@ -1,0 +1,55 @@
+# Comics
+
+A Comic library (`LibraryType.Comic`) holds comics and manga. It shares reading state, history and its removal rule with [ebooks](ebooks.md). How pages come out of a file is in [`comic-files.md`](comic-files.md), and what other services know about a comic is in [`book-and-comic-metadata.md`](book-and-comic-metadata.md).
+
+## The data
+
+- **`ComicSeries`** is what the library page shows. Its `SeriesKey` is the title without case and punctuation, unique in the library.
+- **`ComicRun`** is one numbering of a series: "Volume 2 (2020)". It isn't a `MediaItem`. Most series have one.
+- **`ComicIssue`** is one issue, chapter, manga volume or collected edition (`ComicIssueKind`). Its `IssueKey` is unique in its run, and its files are `MediaPart` rows. A second file of the same issue is another version of it.
+- **`ComicTopic`** is a character, team or story arc, linked to issues. An arc's link holds the issue's number in it.
+- Writers and artists are `Actor`s with their own `MediaCastRole` flags.
+
+Series and issues are `MediaItem`s, so locks, artwork and the trash work as they do elsewhere.
+
+## What a scan adds
+
+`ComicScanManager` reads new and changed files, four at a time. `ComicIdentities` says what a file is.
+
+- `ComicInfo.xml` wins over the file's path. Its `Volume` is a year from 1900 on, and a run's number below that.
+- A range in a name ("Issue 012 - 014") counts only when one file could hold it: a whole number at most 100 further on. Some downloaders write the series' last number there.
+- A name ending in " (1)" is a copy of the same issue.
+- **The run** is found by year, then by number, then a run that has neither. A file that names no run joins the series' only run.
+- Details come from the first version. A moved file keeps its issue.
+- **Order** (`ComicOrder`): collected editions last, then by run, kind and number. It runs over the whole series after each scan and sets `ReadingOrder` and `IsCollected`. Manga volumes are the series itself, unless the series also has single issues.
+- An unreadable file is listed for the admin, as for ebooks.
+
+Comics whose files vanish go to the Media Trash, and a series goes with its last issue. After a purge the place and history are kept under the issue's `ContentIdentity` and come back with the file.
+
+## Who sees what
+
+Comics stay out of every generic list (`MediaAccessRules.Visible`), as books do. Apps that can read them send `X-Vora-Capabilities: comics`. Without it the library list leaves Comic libraries out. Ratings are `ComicAgeRatings`, and a library can have a default one. A series is shown when the profile can open one of its issues, and its counts hold only those.
+
+## Pages
+
+`GET /api/comics/issues/{id}/pages` lists the pages with addresses good for 24 hours. They need no sign-in, because Roku can't send a header with a picture: the address is the permission, for one file of one issue.
+
+- Three sizes: about 240 wide, about 1080 high and about 1600 wide. A double page is twice as wide in the largest one.
+- `largestSide` keeps every picture within that many pixels. A page at least three times as high as wide is a strip (a webtoon) and then comes in `pieceUrls`, to draw one under the other.
+- The server goes through the versions and opens the first that works. When none does, the answer is a 409 that says why.
+- Resized pages are kept in `StoragePaths:ComicPages` (`ComicPageCache`), which can be emptied at any time.
+
+## The place
+
+`ComicReadingRules` holds the rules, `ComicReadingManager` applies them.
+
+- The first page alone saves nothing. The last page finishes the issue.
+- A finished issue is being read again only from a page in its first half, so looking something up near the end changes nothing.
+- The latest reading wins. `secondsAgo` works as it does for ebooks.
+- **Up next** (`upNext`): the issue that is open, else the one after the last one finished, else the first unread one. Collected editions come up only after another collected edition.
+- **Continue Reading** has one entry per series: the open issue, or the next one. Home mixes it with the ebooks ([`smart-lists.md`](smart-lists.md)).
+- A whole series, or everything up to an issue, can be marked as read in one call.
+
+## Tests
+
+`PostgresComicTests` scans real files into a real database and reads them. `ComicIdentityTests` holds the file names people use: add a line there when one is read wrongly.

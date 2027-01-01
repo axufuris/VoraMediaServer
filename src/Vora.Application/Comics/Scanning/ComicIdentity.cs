@@ -107,7 +107,7 @@ public static partial class ComicIdentities
         ComicFileNames.CleanIssue(text?.Trim().TrimStart('#')) is { Length: > 0 and <= LongestNumber } number ? number : null;
 
     private static string? RangeEnd(string? start, string? end) =>
-        ComicFileNames.OrderOf(start) is { } first && ComicFileNames.OrderOf(end) is { } last && last > first && last - first <= WidestRange ? Number(end) : null;
+        ComicFileNames.OrderOf(start) is { } first && ComicFileNames.OrderOf(end) is { } last && decimal.IsInteger(last) && last > first && last - first <= WidestRange ? Number(end) : null;
 
     private static string KeyOf(ComicIssueKind kind, string? number, string? numberEnd, int? volume, int? volumeEnd, string? story, int? year)
     {

@@ -84,7 +84,7 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
 
         try
         {
-            var page = await reader.GetPageAsync(part.Path, index, width, cancellationToken);
+            var page = await reader.GetPageAsync(part.Path, index, width, cancellationToken: cancellationToken);
             return page == null || piece is null or { Of: 1 } ? page : await CutAsync(page, piece, cancellationToken);
         }
         catch (Exception ex) when (ex is BookFileException or IOException or UnauthorizedAccessException)

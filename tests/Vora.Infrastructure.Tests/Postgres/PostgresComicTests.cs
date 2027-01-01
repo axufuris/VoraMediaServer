@@ -242,6 +242,29 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task An_issue_that_comes_back_after_it_was_removed_keeps_its_place_and_history()
+    {
+        await SeedAsync();
+        AddIssue(1);
+        AddIssue(2);
+        await ScanAsync();
+        var gone = (await IssuesAsync())[0].Id;
+        await ReadAsync(gone, 1);
+
+        await using (var db = database.NewContext())
+        {
+            await new MediaRepository(NullLogger<MediaRepository>.Instance, db).DeleteMediaItemAsync(gone, NoSeriesCanvases.Instance);
+        }
+        (await IssuesAsync()).Should().ContainSingle();
+        await ScanAsync();
+
+        var back = (await IssuesAsync())[0];
+        back.Id.Should().NotBe(gone);
+        (await ContinueAsync()).Should().ContainSingle().Which.Issue.Should().BeEquivalentTo(new { back.Id, PageIndex = 1, Progress = 0.5 });
+        (await UseAsync((comics, _) => comics.GetHistoryAsync(_profileId, _everything, 0, 50, Token))).Items.Should().ContainSingle().Which.IssueId.Should().Be(back.Id);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task Looking_back_at_a_finished_issue_keeps_it_finished()
     {
         await SeedAsync();
