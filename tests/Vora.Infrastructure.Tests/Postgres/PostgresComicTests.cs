@@ -7,8 +7,10 @@ using NSubstitute;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using Vora.Application.Analysis;
+using Vora.Application.Books.Details;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Comics;
+using Vora.Application.Comics.Details;
 using Vora.Application.Comics.Panels;
 using Vora.Application.Comics.Pdf;
 using Vora.Application.Comics.Scanning;
@@ -26,7 +28,12 @@ using Vora.Infrastructure.Backups.Sections;
 using Vora.Infrastructure.Persistence;
 using Vora.Infrastructure.Persistence.Repositories;
 using Vora.Infrastructure.Tests.Backups;
+using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
+using CatalogIssueQuery = Vora.Plugins.Dtos.ComicIssueQuery;
+using CatalogSeriesQuery = Vora.Plugins.Dtos.ComicSeriesQuery;
+using ComicIssueQuery = Vora.Application.Comics.ComicIssueQuery;
+using ComicSeriesQuery = Vora.Application.Comics.ComicSeriesQuery;
 
 namespace Vora.Infrastructure.Tests.Postgres;
 
@@ -113,7 +120,7 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
     private async Task<T> UseAsync<T>(Func<ComicRepository, ComicReadingManager, Task<T>> act)
     {
         await using var db = database.NewContext();
-        var comics = new ComicRepository(db);
+        var comics = new ComicRepository(db, new CatalogCredits([], []));
         return await act(comics, new ComicReadingManager(comics, new ReadingStateRepository(db), _notifier));
     }
 
@@ -416,5 +423,148 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
             (await UseAsync((comics, _) => comics.ListSeriesAsync(new ComicSeriesQuery(), _profileId, access, Token))).Total.Should().Be(0);
             (await UseAsync((_, reading) => reading.SavePlaceAsync(_profileId, issue.Id, new ComicPlaceUpdate(1, null), access, Token))).Should().BeNull();
         }
+    }
+
+    private readonly ICatalogRetries _retries = new CatalogRetries();
+
+    private static IComicMetadataProvider Catalog(string id, int[] issues, string series = "500")
+    {
+        var catalog = Substitute.For<IComicMetadataProvider>();
+        catalog.Id.Returns(id);
+        catalog.Name.Returns(id);
+        catalog.Credit.Returns(new CatalogCredit("Data from " + id, "https://example.org/" + id));
+        catalog.IsConfiguredAsync(Arg.Any<CancellationToken>()).Returns(true);
+        catalog.FindSeriesAsync(Arg.Any<CatalogSeriesQuery>(), Arg.Any<CancellationToken>()).Returns(call => CatalogAnswer<ComicSeriesMetadata>.Found(new ComicSeriesMetadata
+        {
+            ProviderId = call.Arg<CatalogSeriesQuery>().ProviderId ?? series, Name = "Harbor Watch", Description = "A harbor at night, says " + id, Publisher = "Example Press", PageUrl = "https://example.org/series"
+        }));
+        catalog.GetSeriesIssuesAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(CatalogAnswer<IReadOnlyList<ComicIssueSummary>>.Found(
+            issues.Select(n => new ComicIssueSummary { ProviderId = $"{id}-{n}", Number = $"{n}" }).ToList()));
+        catalog.FindIssueAsync(Arg.Any<CatalogIssueQuery>(), Arg.Any<CancellationToken>()).Returns(call => CatalogAnswer<ComicIssueMetadata>.Found(new ComicIssueMetadata
+        {
+            ProviderId = call.Arg<CatalogIssueQuery>().ProviderId ?? "?", Number = "1", Title = "Low Tide", Description = "From " + id, AgeRating = "Teen", CoverDate = new DateOnly(2016, 5, 1),
+            Credits = [new ComicCredit("Ada Example", "1", ["Writer"]), new ComicCredit("Bo Example", "2", ["Artist", "Cover"])],
+            Characters = [new ComicReference("9", "The Lamplighter")],
+            TextSources = [new CatalogCredit("Example Wiki", "https://example.org/wiki")]
+        }));
+        return catalog;
+    }
+
+    private async Task<T> DetailsAsync<T>(IComicMetadataProvider[] catalogs, Func<ComicDetailsManager, Task<T>> act)
+    {
+        await using var db = database.NewContext();
+        var media = new MediaRepository(NullLogger<MediaRepository>.Instance, db);
+        var gate = new ReferenceWriteGate();
+        return await act(new ComicDetailsManager(new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), new ComicDetailsRepository(db, gate), new ComicScanRepository(db, media, gate), catalogs, _retries, _notifier, NullLogger<ComicDetailsManager>.Instance));
+    }
+
+    private Task<bool> LookUpAsync(params IComicMetadataProvider[] catalogs) => DetailsAsync(catalogs, async details =>
+    {
+        await details.LookUpLibraryAsync(_libraryId, null, Substitute.For<ITaskProgressReporter>(), Token);
+        return await details.HasWorkAsync(_libraryId, Token);
+    });
+
+    private async Task<ComicIssueDetailsVM> DetailsOfAsync(Guid issue, params IComicMetadataProvider[] catalogs)
+    {
+        await using var db = database.NewContext();
+        return Assert.IsType<ComicIssueDetailsVM>(await new ComicRepository(db, new CatalogCredits([], catalogs)).GetIssueAsync(issue, _profileId, _everything, Token));
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Details_fill_what_the_files_lack_from_one_source_and_are_asked_for_once()
+    {
+        await SeedAsync();
+        AddIssue(1, info: "<Summary>From the file.</Summary>");
+        AddIssue(2);
+        AddIssue(7);
+        await ScanAsync();
+        var first = Catalog("metron_comics", [1, 2, 3]);
+        var second = Catalog("comicvine_comics", [1, 2, 3]);
+
+        Assert.False(await LookUpAsync(second, first));
+        await LookUpAsync(second, first);
+
+        await first.Received(1).FindSeriesAsync(Arg.Any<CatalogSeriesQuery>(), Arg.Any<CancellationToken>());
+        await first.Received(2).FindIssueAsync(Arg.Any<CatalogIssueQuery>(), Arg.Any<CancellationToken>());
+        await second.DidNotReceive().FindSeriesAsync(Arg.Any<CatalogSeriesQuery>(), Arg.Any<CancellationToken>());
+        var issues = await IssuesAsync();
+        Assert.Equal(["From the file.", "From metron_comics", null], issues.Select(i => i.Overview));
+        Assert.Equal(["Teen 13+", "Teen 13+", null], issues.Select(i => i.ContentRating));
+        Assert.Equal(("A harbor at night, says metron_comics", "Example Press"), (issues[0].ComicSeries.Overview, issues[0].ComicSeries.Publisher));
+
+        var shown = await DetailsOfAsync(issues[1].Id, first, second);
+        Assert.Equal(["Ada Example", "Bo Example"], shown.People.Select(p => p.Name).Order());
+        Assert.Equal("The Lamplighter", Assert.Single(shown.Topics).Name);
+        Assert.Equal(new DateOnly(2016, 5, 1), shown.ReleaseDate);
+        Assert.Equal(["Data from metron_comics", "Example Wiki"], shown.Credits.Select(c => c.Text));
+        Assert.Empty((await DetailsOfAsync(issues[2].Id, first, second)).Credits);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_spent_limit_keeps_what_was_found_and_goes_on_later()
+    {
+        await SeedAsync();
+        AddIssue(1);
+        AddIssue(2);
+        await ScanAsync();
+        var catalog = Catalog("metron_comics", [1, 2]);
+        var found = await catalog.FindIssueAsync(new CatalogIssueQuery { ProviderId = "metron_comics-1" }, Token);
+        var later = DateTime.UtcNow.AddHours(3);
+        catalog.FindIssueAsync(Arg.Any<CatalogIssueQuery>(), Arg.Any<CancellationToken>()).Returns(found, CatalogAnswer<ComicIssueMetadata>.Unavailable(CatalogProblem.RateLimited, later));
+
+        Assert.True(await LookUpAsync(catalog));
+        Assert.Equal(["From metron_comics", null], (await IssuesAsync()).Select(i => i.Overview));
+        Assert.Empty(_retries.TakeDue(DateTime.UtcNow));
+        Assert.Equal([_libraryId], _retries.TakeDue(later));
+
+        catalog.FindIssueAsync(Arg.Any<CatalogIssueQuery>(), Arg.Any<CancellationToken>()).Returns(found);
+        Assert.False(await LookUpAsync(catalog));
+        Assert.DoesNotContain(null, (await IssuesAsync()).Select(i => i.Overview));
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_series_picked_by_hand_replaces_everything_the_wrong_one_gave()
+    {
+        await SeedAsync();
+        AddIssue(1);
+        AddIssue(2);
+        await ScanAsync();
+        var wrong = Catalog("metron_comics", [1, 2]);
+        var right = Catalog("comicvine_comics", [1]);
+        await LookUpAsync(wrong);
+        var run = (await IssuesAsync())[0].ComicRunId;
+
+        var chosen = await DetailsAsync([wrong, right], details => details.ChooseAsync(run, "comicvine_comics", "77", Token));
+
+        Assert.Equal(new ComicLookup(CatalogLookupOutcome.Done, _libraryId), chosen);
+        Assert.Equal([null, null], (await IssuesAsync()).Select(i => i.Overview));
+        Assert.False(await LookUpAsync(wrong, right));
+        var issues = await IssuesAsync();
+        Assert.Equal(["From comicvine_comics", null], issues.Select(i => i.Overview));
+        Assert.Equal((null, null), (issues[1].ContentRating, issues[1].StoryTitle));
+        Assert.Empty((await DetailsOfAsync(issues[1].Id)).People);
+        await right.Received().GetSeriesIssuesAsync("77", Arg.Any<CancellationToken>());
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_changed_file_gets_its_say_and_keeps_the_rest()
+    {
+        await SeedAsync();
+        var path = AddIssue(1);
+        AddIssue(2);
+        await ScanAsync();
+        var catalog = Catalog("metron_comics", [1, 2]);
+        await LookUpAsync(catalog);
+
+        File.Delete(path);
+        AddIssue(1, info: "<Summary>Now in the file, at last.</Summary><Web>https://comicvine.gamespot.com/harbor-watch-1/4000-12345/</Web>");
+        await ScanAsync();
+
+        var issue = (await IssuesAsync())[0];
+        Assert.Equal(("Now in the file, at last.", "Low Tide", "12345"), (issue.Overview, issue.StoryTitle, issue.ComicVineId));
+        Assert.Equal(new DateOnly(2016, 5, 1), issue.ReleaseDate);
+        Assert.Equal(2, (await DetailsOfAsync(issue.Id)).People.Count);
+        Assert.False(await LookUpAsync(catalog));
+        Assert.Equal("Now in the file, at last.", (await IssuesAsync())[0].Overview);
     }
 }
