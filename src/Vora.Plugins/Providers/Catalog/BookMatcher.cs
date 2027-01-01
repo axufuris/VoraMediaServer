@@ -19,6 +19,7 @@ internal static class BookMatcher
 
         return best
             .OrderBy(book => DurationGap(query, book))
+            .ThenByDescending(book => book.RatingCount ?? 0)
             .ThenBy(book => YearGap(query, book))
             .First();
     }

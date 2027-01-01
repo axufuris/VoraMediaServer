@@ -12,6 +12,9 @@ public class CatalogMatchingTests
     [InlineData("Pride & Prejudice", "Pride and Prejudice", "Whole")]
     [InlineData("Frankenstein", "Frankenstein: The Modern Prometheus", "MainTitle")]
     [InlineData("Frankenstein: The Modern Prometheus", "Frankenstein", "MainTitle")]
+    [InlineData("Frankenstein", "Frankenstein; or, The Modern Prometheus", "Whole")]
+    [InlineData("Moby Dick or, The Whale", "Moby-Dick", "Whole")]
+    [InlineData("Trick", "Trick or Treat", "None")]
     [InlineData("Saga: First Part", "Saga: Second Part", "None")]
     [InlineData("Emma", "Emma Brown", "None")]
     public void Titles_match_as_a_reader_would(string wanted, string title, string expected) =>
@@ -35,6 +38,18 @@ public class CatalogMatchingTests
         var books = new[] { Book("1", "Saga: First Part"), Book("2", "Saga: Second Part") };
 
         BookMatcher.Pick(new BookQuery { Title = "Saga", Author = "Ann Author" }, books).Should().BeNull();
+    }
+
+    [Fact]
+    public void A_doubled_record_loses_to_the_one_readers_use()
+    {
+        var books = new[]
+        {
+            Book("copy", "Frankenstein") with { FirstPublishedYear = 2017, RatingCount = 1 },
+            Book("real", "Frankenstein; or, The Modern Prometheus") with { FirstPublishedYear = 1818, RatingCount = 238 },
+        };
+
+        BookMatcher.Pick(new BookQuery { Title = "Frankenstein", Author = "Ann Author", Year = 2017 }, books)!.ProviderId.Should().Be("real");
     }
 
     [Fact]
