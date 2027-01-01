@@ -268,7 +268,8 @@ export function usePlaybackController(engine: PlaybackEngine) {
         const started = currentMedia ? `${currentMedia.id}|${currentMedia.textSubtitleTrackId ?? ''}` : null;
         if (startedWithRef.current === started) return;
         startedWithRef.current = started;
-        desiredTextSubRef.current = currentMedia?.textSubtitleTrackId ?? null;
+        const serversPick = currentMedia?.subtitleStrategy === 'BurnIn' ? null : currentMedia?.subtitleTrackId;
+        desiredTextSubRef.current = currentMedia?.textSubtitleTrackId === undefined ? serversPick ?? null : currentMedia.textSubtitleTrackId;
     }, [currentMedia]);
 
     useEffect(() => {
