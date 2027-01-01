@@ -8,11 +8,71 @@ internal static class SentenceSplitter
     private const string Ends = ".!?…؟۔।॥։።";
     private const string FullWidthEnds = "。！？｡";
 
+    private const int LongestSentence = 220;
+    private const int ShortestPart = 50;
+    private const int CommaCost = 60;
+
     private static readonly FrozenSet<string> Abbreviations =
         ("mr mrs ms dr st ste prof sr jr vs no nos vol vols capt cpt col gen lt sgt cpl maj adm cmdr rev hon pres gov sen rep messrs mme mlle mt ft fig figs pp cf ed eds ch sec approx dept est inc ltd "
         + "e.g i.e a.m p.m viz al nr bzw z.b d.h ca usw sra srta núm pág").Split(' ').ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
     public static IReadOnlyList<int> Starts(string text)
+    {
+        var starts = new List<int>();
+        var whole = WholeStarts(text);
+        for (var index = 0; index < whole.Count; index++)
+        {
+            AddPauses(text, whole[index], index + 1 < whole.Count ? whole[index + 1] : text.Length, starts);
+        }
+        return starts;
+    }
+
+    public static IReadOnlyList<(int Start, int End)> Split(string text)
+    {
+        var starts = Starts(text);
+        var sentences = new List<(int, int)>(starts.Count);
+        for (var index = 0; index < starts.Count; index++)
+        {
+            var (start, end) = (starts[index], index + 1 < starts.Count ? starts[index + 1] : text.Length);
+            while (start < end && char.IsWhiteSpace(text[start])) start++;
+            while (end > start && char.IsWhiteSpace(text[end - 1])) end--;
+            if (end > start) sentences.Add((start, end));
+        }
+        return sentences;
+    }
+
+    private static void AddPauses(string text, int start, int end, List<int> starts)
+    {
+        if (end - start <= LongestSentence || BestPause(text, start, end) is not { } pause)
+        {
+            starts.Add(start);
+            return;
+        }
+        AddPauses(text, start, pause, starts);
+        AddPauses(text, pause, end, starts);
+    }
+
+    private static int? BestPause(string text, int start, int end)
+    {
+        var (best, least) = ((int?)null, int.MaxValue);
+        for (var index = start + ShortestPart; index < end - ShortestPart; index++)
+        {
+            if (char.IsWhiteSpace(text[index]) || !char.IsWhiteSpace(text[index - 1])) continue;
+            var before = index - 1;
+            while (before > start && (char.IsWhiteSpace(text[before]) || IsClosing(text, before))) before--;
+            var away = Math.Abs(index - (start + end) / 2);
+            var cost = text[before] switch
+            {
+                ';' or ':' or '!' or '?' or '—' => away,
+                ',' or '–' or '،' => away + CommaCost,
+                _ => int.MaxValue
+            };
+            if (cost < least) (best, least) = (index, cost);
+        }
+        return best;
+    }
+
+    private static List<int> WholeStarts(string text)
     {
         var starts = new List<int>();
         if (text.Length == 0) return starts;
@@ -59,7 +119,7 @@ internal static class SentenceSplitter
 
     private static bool IsClosing(string text, int index) => text[index] switch
     {
-        '"' or '\'' => true,
+        '"' or '\'' or FlowText.Picture => true,
         var character => char.GetUnicodeCategory(character) is UnicodeCategory.ClosePunctuation or UnicodeCategory.FinalQuotePunctuation
             || character is '“' or '«' && (index + 1 >= text.Length || char.IsWhiteSpace(text[index + 1]))
     };

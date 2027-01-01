@@ -172,6 +172,25 @@ CMD ["run"]
 # Stage 5: final
 FROM base AS final
 WORKDIR /app
+
+# whisper.cpp, which listens to an audiobook so its e-book can be read along.
+# Only the program and its libraries, pinned like dovi_tool above. The speech
+# model is downloaded by the server the first time it is needed.
+ARG TARGETARCH
+ARG WHISPER_VERSION=b5907
+RUN case "$TARGETARCH" in \
+        amd64) arch=x64; sha=a6199027fe5b4239c84171d2bca4c0ff44ec86a515494d5a39b237b212d429bd ;; \
+        arm64) arch=arm64; sha=da2e86ac058e1db0281167355428665b82c0d92e4506d186a3894bec55ceefef ;; \
+        *) echo "No whisper.cpp build for $TARGETARCH" >&2; exit 1 ;; \
+    esac && \
+    curl -fsSL -o /tmp/whisper.tar.gz "https://github.com/ggml-org/whisper.cpp/releases/download/${WHISPER_VERSION}/whisper-bin-ubuntu-${arch}.tar.gz" && \
+    echo "${sha}  /tmp/whisper.tar.gz" | sha256sum -c - && \
+    mkdir -p /usr/local/lib/whisper /usr/share/doc/whisper.cpp && \
+    tar -xzf /tmp/whisper.tar.gz -C /usr/local/lib/whisper --strip-components=1 --no-same-owner --wildcards '*/whisper-cli' '*/libwhisper*' '*/libggml*' '*/LICENSE' && \
+    mv /usr/local/lib/whisper/LICENSE /usr/share/doc/whisper.cpp/LICENSE && \
+    ln -s /usr/local/lib/whisper/whisper-cli /usr/local/bin/whisper-cli && \
+    rm /tmp/whisper.tar.gz && \
+    whisper-cli --version
 COPY --from=publish /app/publish .
 COPY --from=ui-build /ui-src/dist ./wwwroot
 RUN mkdir -p /app/data /transcode

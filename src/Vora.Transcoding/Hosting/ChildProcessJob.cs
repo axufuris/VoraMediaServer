@@ -7,7 +7,7 @@ namespace Vora.Transcoding.Hosting;
 
 public static class ChildProcessJob
 {
-    private static readonly string[] BundledTools = ["ffmpeg", "ffprobe", "comskip", "fpcalc", "dovi_tool"];
+    private static readonly string[] BundledTools = ["ffmpeg", "ffprobe", "comskip", "fpcalc", "dovi_tool", "whisper-cli"];
     private static readonly Lock Gate = new();
     private static IntPtr _job;
 
