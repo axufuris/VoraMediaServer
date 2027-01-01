@@ -32,6 +32,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         gosu \
         libchromaprint-tools \
         ca-certificates \
+        espeak-ng \
         tzdata && \
     rm -rf /var/lib/apt/lists/*
 

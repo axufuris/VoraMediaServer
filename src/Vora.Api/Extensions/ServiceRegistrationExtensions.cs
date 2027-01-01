@@ -85,6 +85,7 @@ public static class ServiceRegistrationExtensions
     private const string CorsPolicyName = "AllowReactApp";
     private const string AdminPolicyName = "AdminOnly";
     private const long ComicPagesMaxBytes = 4L * 1024 * 1024 * 1024;
+    private const long SpokenClipsMaxBytes = 1024L * 1024 * 1024;
 
     public static WebApplicationBuilder AddVoraServices(this WebApplicationBuilder builder)
     {
@@ -659,6 +660,17 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Comics.Text.IComicTextModels>(provider => new Vora.Application.Comics.Text.ComicTextModelFolder(Path.Combine(
             StorageRoots.DataFolder(provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<StoragePathsOptions>>().Value), "models", Vora.Application.Comics.Text.ComicTextModelFolder.FolderName)));
         services.AddSingleton<Vora.Application.Comics.Text.IComicTexts, Vora.Application.Comics.Text.ComicTexts>();
+        services.AddSingleton<Vora.Application.Voices.IVoiceFiles>(provider => new Vora.Application.Voices.VoiceFolder(Path.Combine(
+            StorageRoots.DataFolder(provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<StoragePathsOptions>>().Value), "models", Vora.Application.Voices.VoiceFolder.FolderName)));
+        services.AddSingleton(provider => new Vora.Application.Voices.VoiceClipCache(
+            Path.Combine(StorageRoots.DataFolder(provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<StoragePathsOptions>>().Value), "bookcache", "voices"),
+            SpokenClipsMaxBytes,
+            provider.GetRequiredService<ILogger<Vora.Application.Voices.VoiceClipCache>>()));
+        services.AddSingleton<Vora.Application.Voices.IWordSounder>(provider => new Vora.Infrastructure.Voices.EspeakWordSounder(provider.GetRequiredService<ILogger<Vora.Infrastructure.Voices.EspeakWordSounder>>()));
+        services.AddSingleton<Vora.Application.Voices.IPronouncer, Vora.Application.Voices.Pronouncer>();
+        services.AddSingleton<Vora.Application.Voices.ISpeechEngine, Vora.Infrastructure.Voices.KokoroSpeechEngine>();
+        services.AddSingleton<Vora.Application.Voices.IVoiceEncoder, Vora.Infrastructure.Voices.FFmpegVoiceEncoder>();
+        services.AddSingleton<Vora.Application.Voices.IVoiceManager, Vora.Application.Voices.VoiceManager>();
         services.AddSingleton<Vora.Application.Comics.Scanning.IComicFileReader, Vora.Application.Comics.Scanning.ComicFileReader>();
         services.AddScoped<Vora.Application.Comics.Scanning.IComicScanManager, Vora.Application.Comics.Scanning.ComicScanManager>();
         services.AddScoped<Vora.Application.Comics.IComicReadingManager, Vora.Application.Comics.ComicReadingManager>();
