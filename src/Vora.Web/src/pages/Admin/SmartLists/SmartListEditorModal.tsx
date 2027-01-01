@@ -20,6 +20,7 @@ import Button from '../../../components/Client/Primitives/Button';
 import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
 import Checkbox from '../../../components/Admin/Primitives/Checkbox';
 import Segmented from '../../../components/Admin/Primitives/Segmented';
+import { libraryHoldsBooks } from '../../../utils/libraryTypes';
 
 interface SmartListEditorModalProps {
     isOpen: boolean;
@@ -52,7 +53,7 @@ export default function SmartListEditorModal({ isOpen, isEditing, initial, colle
     const sourceInfo = SOURCE_OPTIONS.find(o => o.value === form.source);
     const libraryChoices = form.source === 'RecentlyAddedMusic'
         ? libraries.filter(l => l.type === 'Music')
-        : libraries.filter(l => l.type !== 'Music' && l.type !== 'LiveTv' && l.type !== 'Audiobook');
+        : libraries.filter(l => l.type !== 'Music' && l.type !== 'LiveTv' && !libraryHoldsBooks(l.type));
     const selectedLibraryIds = form.libraryIds.filter(id => libraryChoices.some(l => l.id === id));
 
     const toggleMediaType = (type: string) =>

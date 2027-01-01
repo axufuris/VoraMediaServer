@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BookChapter } from '../api/Books/bookService';
-import { bookProgressPercent, chapterAt, clampSpeed, formatLength, listenLabel, resumeAfterPause, rewindAfterPause, speedLabel } from './bookProgress';
+import { bookProgressPercent, chapterAt, clampSpeed, formatLength, startLabel, resumeAfterPause, rewindAfterPause, speedLabel } from './bookProgress';
 
 const MINUTE = 60_000;
 const chapters: BookChapter[] = [
@@ -11,9 +11,15 @@ const chapters: BookChapter[] = [
 
 describe('bookProgress', () => {
     it('names the button after how far the listener is', () => {
-        expect(listenLabel({ positionSeconds: 0, isFinished: false })).toBe('Listen');
-        expect(listenLabel({ positionSeconds: 90, isFinished: false })).toBe('Continue');
-        expect(listenLabel({ positionSeconds: 90, isFinished: true })).toBe('Listen again');
+        expect(startLabel({ positionSeconds: 0, isFinished: false })).toBe('Listen');
+        expect(startLabel({ positionSeconds: 90, isFinished: false })).toBe('Continue');
+        expect(startLabel({ positionSeconds: 90, isFinished: true })).toBe('Listen again');
+    });
+
+    it('names the button for an e-book in reading words, from the progress alone', () => {
+        expect(startLabel({ format: 'EBook', positionSeconds: 0, progress: 0, isFinished: false })).toBe('Read');
+        expect(startLabel({ format: 'EBook', positionSeconds: 0, progress: 0.2, isFinished: false })).toBe('Continue reading');
+        expect(startLabel({ format: 'EBook', positionSeconds: 0, progress: 1, isFinished: true })).toBe('Read again');
     });
 
     it('draws a progress bar only for a book part way through, never too thin to see', () => {
