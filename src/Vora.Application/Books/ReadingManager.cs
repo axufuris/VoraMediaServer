@@ -29,8 +29,8 @@ public interface IReadingManager
 
 public sealed class ReadingManager(IBookRepository books, IReadingStateRepository reading, IClientNotifier notifier) : IReadingManager
 {
-    private const int SaveAttempts = 3;
     private const int LongestNote = 2000;
+    private readonly ReadingLog log = new(reading, notifier);
 
     public Task<ReadingStateVM?> SaveProgressAsync(Guid profileId, Guid bookId, ListeningUpdate update, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
         ChangeAsync(profileId, bookId, access, async book =>
@@ -48,10 +48,10 @@ public sealed class ReadingManager(IBookRepository books, IReadingStateRepositor
             var ended = ListeningRules.IsAtTheEnd(book, position);
             var wasFinished = state?.IsFinished ?? false;
             var joinsContinueListening = state is null or { IsHiddenFromContinue: true } || wasFinished;
-            state ??= NewState(profileId, bookId);
+            state ??= log.NewState(profileId, bookId);
 
             state.PositionSeconds = position;
-            state.DeviceName = DeviceName(update.DeviceName) ?? state.DeviceName;
+            state.DeviceName = ReadingLog.DeviceName(update.DeviceName) ?? state.DeviceName;
             state.Progress = ListeningRules.ProgressAt(book, position);
             state.PlaybackSpeed = ListeningRules.Speed(update.PlaybackSpeed) ?? state.PlaybackSpeed;
             state.StartedAt ??= now;
@@ -80,9 +80,9 @@ public sealed class ReadingManager(IBookRepository books, IReadingStateRepositor
             if (update.SecondsAgo > 0 && state?.LastReadAt > now) return (state, false);
 
             var startsReading = state is null or { IsHiddenFromContinue: true } or { Locator: null } || wasFinished;
-            state ??= NewState(profileId, bookId);
+            state ??= log.NewState(profileId, bookId);
             state.Locator = update.Locator;
-            state.DeviceName = DeviceName(update.DeviceName) ?? state.DeviceName;
+            state.DeviceName = ReadingLog.DeviceName(update.DeviceName) ?? state.DeviceName;
             state.Progress = progress;
             state.StartedAt ??= now;
             state.LastReadAt = now;
@@ -100,12 +100,8 @@ public sealed class ReadingManager(IBookRepository books, IReadingStateRepositor
             var state = await reading.GetStateAsync(profileId, bookId, cancellationToken);
             if (!finished && state is null) return (null, false);
 
-            state ??= NewState(profileId, bookId);
-            if (finished && await reading.GetOpenHistoryAsync(profileId, bookId, cancellationToken) is { } open)
-            {
-                open.FinishedAt = now;
-                open.IsClosed = true;
-            }
+            state ??= log.NewState(profileId, bookId);
+            if (finished) await log.CloseHistoryAsync(profileId, bookId, now, cancellationToken);
             if (finished != state.IsFinished) await MarkEditionsAsync(profileId, book, state, finished, now, cancellationToken);
             return (state, true);
         }, cancellationToken);
@@ -116,7 +112,7 @@ public sealed class ReadingManager(IBookRepository books, IReadingStateRepositor
             var state = await reading.GetStateAsync(profileId, bookId, cancellationToken);
             if (state == null) return (null, false);
 
-            if (await reading.GetOpenHistoryAsync(profileId, bookId, cancellationToken) is { } open) open.IsClosed = true;
+            await log.CloseHistoryAsync(profileId, bookId, null, cancellationToken);
             if (state.IsFinished) await MarkEditionsAsync(profileId, book, state, finished: false, DateTime.UtcNow, cancellationToken);
             state.PositionSeconds = 0;
             state.Locator = null;
@@ -168,47 +164,25 @@ public sealed class ReadingManager(IBookRepository books, IReadingStateRepositor
     {
         if (await books.GetFactsAsync(bookId, access, cancellationToken) is not { } book) return null;
 
-        for (var attempt = 1; ; attempt++)
+        return await log.SaveAsync(profileId, bookId, async () =>
         {
             var (state, notify) = await change(book);
-            if (await reading.TrySaveAsync(cancellationToken))
-            {
-                if (notify) await notifier.NotifyReadingStateChangedAsync(profileId, bookId);
-                return ListeningRules.Describe(bookId, state);
-            }
-            reading.Discard();
-            if (attempt == SaveAttempts) throw new InvalidOperationException("The place in this book could not be saved.");
-        }
+            return (ListeningRules.Describe(bookId, state), notify);
+        }, cancellationToken);
     }
 
     private async Task<bool> RecordAsync(
         Guid profileId, BookFacts book, UserReadingState state, string? deviceName, bool ended, bool wasFinished, DateTime now, CancellationToken cancellationToken)
     {
         var changesMark = ended != wasFinished;
-        if (!ended || changesMark) await RecordHistoryAsync(profileId, book, state, deviceName, ended, now, cancellationToken);
+        if (!ended || changesMark) await log.RecordHistoryAsync(state, deviceName, ended, now, cancellationToken);
         if (changesMark) await MarkEditionsAsync(profileId, book, state, ended, now, cancellationToken);
         return changesMark;
     }
 
-    private async Task RecordHistoryAsync(Guid profileId, BookFacts book, UserReadingState state, string? deviceName, bool ended, DateTime now, CancellationToken cancellationToken)
-    {
-        var entry = await reading.GetOpenHistoryAsync(profileId, book.Id, cancellationToken);
-        if (entry == null)
-        {
-            entry = new ReadingHistoryEntry { ProfileId = profileId, MediaItemId = book.Id, StartedAt = now };
-            reading.Add(entry);
-        }
-        entry.LastReadAt = now;
-        entry.Progress = ended ? 1 : state.Progress;
-        entry.DeviceName = DeviceName(deviceName) ?? entry.DeviceName;
-        if (!ended) return;
-        entry.FinishedAt = now;
-        entry.IsClosed = true;
-    }
-
     private async Task MarkEditionsAsync(Guid profileId, BookFacts book, UserReadingState state, bool finished, DateTime now, CancellationToken cancellationToken)
     {
-        Mark(state, finished, now);
+        ReadingLog.Mark(state, finished, now);
         if (book.WorkId == null) return;
 
         var known = (await reading.GetEditionStatesAsync(profileId, book, cancellationToken)).Where(s => s.MediaItemId != book.Id).ToDictionary(s => s.MediaItemId);
@@ -217,28 +191,11 @@ public sealed class ReadingManager(IBookRepository books, IReadingStateRepositor
             if (!known.TryGetValue(editionId, out var other))
             {
                 if (!finished) continue;
-                other = NewState(profileId, editionId);
+                other = log.NewState(profileId, editionId);
             }
-            if (other.IsFinished != finished) Mark(other, finished, now);
+            if (other.IsFinished != finished) ReadingLog.Mark(other, finished, now);
         }
     }
-
-    private UserReadingState NewState(Guid profileId, Guid bookId)
-    {
-        var state = new UserReadingState { ProfileId = profileId, MediaItemId = bookId };
-        reading.Add(state);
-        return state;
-    }
-
-    private static void Mark(UserReadingState state, bool finished, DateTime now)
-    {
-        state.IsFinished = finished;
-        state.FinishedAt = finished ? now : null;
-        state.UpdatedAt = now;
-        if (finished) state.TimesFinished++;
-    }
-
-    private static string? DeviceName(string? name) => name is { Length: > 256 } ? name[..256] : name;
 
     internal static string? Note(string? note) =>
         note?.Trim() is { Length: > 0 } text ? text.Length > LongestNote ? text[..LongestNote] : text : null;

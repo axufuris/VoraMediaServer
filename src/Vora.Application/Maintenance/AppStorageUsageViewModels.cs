@@ -20,6 +20,7 @@ public enum AppStorageKind
     GuideCache,
     AudioFingerprints,
     ConvertedBooks,
+    ComicPages,
     EncryptionKeys,
     Other
 }

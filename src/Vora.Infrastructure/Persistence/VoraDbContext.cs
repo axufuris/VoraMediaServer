@@ -18,6 +18,7 @@ using Vora.Domain.Entities.Notifications;
 using Vora.Domain.Entities.Playlists;
 using Vora.Domain.Entities.Posters;
 using Vora.Domain.Entities.Books;
+using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Requests;
 using Vora.Domain.Entities.Settings;
 using Vora.Domain.Entities.SmartLists;
@@ -46,6 +47,11 @@ public class VoraDbContext : DbContext
     public DbSet<Track> Tracks { get; set; }
     public DbSet<Book> Books { get; set; }
     public DbSet<BookSeries> BookSeries { get; set; }
+    public DbSet<ComicSeries> ComicSeries { get; set; }
+    public DbSet<ComicRun> ComicRuns { get; set; }
+    public DbSet<ComicIssue> ComicIssues { get; set; }
+    public DbSet<ComicTopic> ComicTopics { get; set; }
+    public DbSet<ComicIssueTopic> ComicIssueTopics { get; set; }
     public DbSet<BookWork> BookWorks { get; set; }
     public DbSet<UnreadableLibraryFile> UnreadableLibraryFiles { get; set; }
     public DbSet<MediaItemChapter> MediaChapters { get; set; }
@@ -201,6 +207,7 @@ public class VoraDbContext : DbContext
         ConfigureUsers(modelBuilder, converters);
         ConfigureProfiles(modelBuilder, converters);
         ConfigureBooks(modelBuilder);
+        ConfigureComics(modelBuilder);
         ConfigureReading(modelBuilder);
         ConfigureProfileSchedules(modelBuilder);
         ConfigureProfileDeviceSettings(modelBuilder);
@@ -257,7 +264,9 @@ public class VoraDbContext : DbContext
                 .HasValue<Season>("Season")
                 .HasValue<Episode>("Episode")
                 .HasValue<Track>("Track")
-                .HasValue<Book>("Book");
+                .HasValue<Book>("Book")
+                .HasValue<ComicSeries>("ComicSeries")
+                .HasValue<ComicIssue>("ComicIssue");
 
             entity.Property(e => e.Title).IsRequired().HasMaxLength(500);
             entity.Property(e => e.SortTitle).HasMaxLength(500);
@@ -938,7 +947,8 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.Isbn).HasMaxLength(13);
             entity.Property(e => e.Asin).HasMaxLength(10);
             entity.Property(e => e.OpenLibraryWorkId).HasMaxLength(32);
-            entity.Property(e => e.Publisher).HasMaxLength(256);
+            entity.Property(e => e.Publisher).HasColumnName("Publisher").HasMaxLength(256);
+            entity.Property(e => e.PageCount).HasColumnName("PageCount");
             entity.Property(e => e.Language).HasMaxLength(16);
             entity.Property(e => e.FolderPath).HasMaxLength(1024);
             entity.Property(e => e.SeriesPosition).HasPrecision(8, 2);
@@ -995,6 +1005,89 @@ public class VoraDbContext : DbContext
             entity.HasOne(e => e.MediaItem)
                   .WithMany()
                   .HasForeignKey(e => e.MediaItemId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigureComics(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<ComicSeries>(entity =>
+        {
+            entity.Property(e => e.SeriesKey).HasMaxLength(500);
+            entity.Property(e => e.StartYear).HasColumnName("ComicStartYear");
+            entity.Property(e => e.Publisher).HasColumnName("Publisher").HasMaxLength(256);
+            entity.Property(e => e.Direction).HasColumnName("ComicDirection").HasConversion<string>().HasMaxLength(16);
+            entity.Property(e => e.ComicVineId).HasColumnName("ComicVineId").HasMaxLength(32);
+            entity.HasIndex(e => new { e.LibraryId, e.SeriesKey }).IsUnique();
+        });
+
+        modelBuilder.Entity<ComicRun>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Publisher).HasMaxLength(256);
+            entity.Property(e => e.ComicVineId).HasMaxLength(32);
+            entity.HasIndex(e => e.ComicSeriesId);
+
+            entity.HasOne(e => e.ComicSeries)
+                  .WithMany(s => s.Runs)
+                  .HasForeignKey(e => e.ComicSeriesId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ComicIssue>(entity =>
+        {
+            entity.Property(e => e.Kind).HasColumnName("ComicKind").HasConversion<string>().HasMaxLength(16);
+            entity.Property(e => e.IssueKey).HasMaxLength(300);
+            entity.Property(e => e.Number).HasColumnName("ComicNumber").HasMaxLength(32);
+            entity.Property(e => e.NumberEnd).HasColumnName("ComicNumberEnd").HasMaxLength(32);
+            entity.Property(e => e.VolumeNumber).HasColumnName("ComicVolumeNumber");
+            entity.Property(e => e.VolumeNumberEnd).HasColumnName("ComicVolumeNumberEnd");
+            entity.Property(e => e.SortNumber).HasColumnName("ComicSortNumber").HasPrecision(12, 3);
+            entity.Property(e => e.ReadingOrder).HasColumnName("ComicReadingOrder");
+            entity.Property(e => e.IsCollected).HasColumnName("IsCollectedEdition");
+            entity.Property(e => e.StoryTitle).HasMaxLength(500);
+            entity.Property(e => e.Publisher).HasColumnName("Publisher").HasMaxLength(256);
+            entity.Property(e => e.Writers).HasMaxLength(1000);
+            entity.Property(e => e.PageCount).HasColumnName("PageCount");
+            entity.Property(e => e.Direction).HasColumnName("ComicDirection").HasConversion<string>().HasMaxLength(16);
+            entity.Property(e => e.ComicVineId).HasColumnName("ComicVineId").HasMaxLength(32);
+            entity.HasIndex(e => new { e.ComicSeriesId, e.ReadingOrder });
+            entity.HasIndex(e => new { e.ComicRunId, e.IssueKey }).IsUnique();
+
+            entity.HasOne(e => e.ComicSeries)
+                  .WithMany(s => s.Issues)
+                  .HasForeignKey(e => e.ComicSeriesId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.ComicRun)
+                  .WithMany(r => r.Issues)
+                  .HasForeignKey(e => e.ComicRunId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ComicTopic>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Kind).HasConversion<string>().HasMaxLength(16);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(300);
+            entity.Property(e => e.MatchKey).IsRequired().HasMaxLength(300);
+            entity.HasIndex(e => new { e.Kind, e.MatchKey }).IsUnique();
+        });
+
+        modelBuilder.Entity<ComicIssueTopic>(entity =>
+        {
+            entity.HasKey(e => new { e.ComicIssueId, e.ComicTopicId });
+            entity.Property(e => e.Position).HasPrecision(8, 2);
+            entity.HasIndex(e => e.ComicTopicId);
+
+            entity.HasOne(e => e.ComicIssue)
+                  .WithMany(i => i.Topics)
+                  .HasForeignKey(e => e.ComicIssueId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.ComicTopic)
+                  .WithMany(t => t.Issues)
+                  .HasForeignKey(e => e.ComicTopicId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
     }

@@ -85,7 +85,7 @@ public static class SmartListEndpoints
     private static async Task<IResult> GetActiveListsAsync(ClaimsPrincipal user, HttpRequest request, ISmartListManager manager)
     {
         var lists = await manager.GetActiveSmartListsAsync(user.IsAdmin());
-        return Results.Ok(lists.Where(l => l.Source != SmartListSource.ContinueReading || request.ClientShows(ClientCapabilities.Ebooks)));
+        return Results.Ok(lists.Where(l => l.Source != SmartListSource.ContinueReading || request.ClientShows(ClientCapabilities.Ebooks) || request.ClientShows(ClientCapabilities.Comics)));
     }
 
     private static async Task<IResult> GetListItemsAsync(Guid id, ClaimsPrincipal user, ISmartListManager manager)
@@ -100,7 +100,8 @@ public static class SmartListEndpoints
         {
             ExcludedLibraryIds = QueryGuidList.Parse(excludeLibraryIds),
             AudiobookAccess = request.ClientShows(ClientCapabilities.Audiobooks) ? user.GetMediaAccessFilter() : null,
-            EbookAccess = request.ClientShows(ClientCapabilities.Ebooks) ? user.GetMediaAccessFilter() : null
+            EbookAccess = request.ClientShows(ClientCapabilities.Ebooks) ? user.GetMediaAccessFilter() : null,
+            ComicAccess = request.ClientShows(ClientCapabilities.Comics) ? user.GetMediaAccessFilter() : null
         };
         var entries = await manager.GetSmartListEntriesAsync(id, viewer);
         return Results.Ok(entries);

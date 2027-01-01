@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Application.Books;
+using Vora.Application.Comics;
+using Vora.Application.Comics.ViewModels;
 using Vora.Application.Books.ViewModels;
 using Vora.Application.Iptv;
 using Vora.Application.Iptv.Dtos;
@@ -28,6 +30,7 @@ public class SmartListSourceResolverTests
     private readonly IPodcastManager _podcasts = Substitute.For<IPodcastManager>();
     private readonly IMusicManager _music = Substitute.For<IMusicManager>();
     private readonly IBookRepository _books = Substitute.For<IBookRepository>();
+    private readonly IComicRepository _comics = Substitute.For<IComicRepository>();
     private readonly IContinueListeningManager _listening = Substitute.For<IContinueListeningManager>();
     private readonly IIptvRepository _iptv = Substitute.For<IIptvRepository>();
     private readonly SmartListSourceResolver _resolver;
@@ -51,7 +54,7 @@ public class SmartListSourceResolverTests
         _listening.GetEntriesAsync(Arg.Any<Guid>(), Arg.Any<PlaylistAccessFilter>(), Arg.Any<int>()).Returns(new List<SmartListEntryVM>());
         _epg.GetFilteredGuideAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<List<string>>(), Arg.Any<DateTime>(), Arg.Any<DateTime>())
             .Returns(new Dictionary<string, List<IptvProgramDto>>());
-        _resolver = new SmartListSourceResolver(_favorites, _users, _epg, _podcasts, _music, _listening, _books, _iptv, NullLogger<SmartListSourceResolver>.Instance);
+        _resolver = new SmartListSourceResolver(_favorites, _users, _epg, _podcasts, _music, _listening, _books, _comics, _iptv, NullLogger<SmartListSourceResolver>.Instance);
     }
 
     private SmartListViewer Viewer => new(_accountId, _profileId, false, true, new List<Guid>(), new List<string>(), new List<string>(), false, new MusicAccessFilter());
@@ -71,6 +74,29 @@ public class SmartListSourceResolverTests
         entry.Subtitle.Should().Be("Ada Example");
         (await _resolver.ResolveAsync(list, null, Viewer)).Should().BeEmpty();
     }
+
+    [Fact]
+    public async Task Continue_reading_mixes_ebooks_and_comics_by_when_they_were_read()
+    {
+        var access = new MediaAccessFilter();
+        var now = DateTime.UtcNow;
+        var book = new ContinueReadingBookVM { Id = Guid.NewGuid(), Title = "The Paper Lighthouse", LastReadAt = now.AddHours(-1) };
+        var older = Comic("Harbor Watch #1", now.AddHours(-2));
+        var newer = Comic("Paper Lanterns Vol. 3", now);
+        _books.GetUnreadAsync(_profileId, access, 2, Arg.Any<CancellationToken>()).Returns([book]);
+        _comics.GetContinueReadingAsync(_profileId, access, 2, Arg.Any<CancellationToken>()).Returns([newer, older]);
+        var list = new SmartList { Title = "Continue Reading", Source = SmartListSource.ContinueReading, MaxItems = 2 };
+
+        var both = await _resolver.ResolveAsync(list, null, Viewer with { EbookAccess = access, ComicAccess = access });
+        var comicsOnly = await _resolver.ResolveAsync(list, null, Viewer with { ComicAccess = access });
+
+        both.Select(e => (e.Kind, e.Title)).Should().Equal((SmartListEntryKind.Comic, "Paper Lanterns Vol. 3"), (SmartListEntryKind.Ebook, "The Paper Lighthouse"));
+        both[0].Comic.Should().BeSameAs(newer);
+        comicsOnly.Select(e => e.Title).Should().Equal("Paper Lanterns Vol. 3", "Harbor Watch #1");
+    }
+
+    private static ContinueReadingComicVM Comic(string title, DateTime readAt) =>
+        new() { Kind = ComicUpNextKind.Continue, LastReadAt = readAt, Issue = new ComicIssueListItemVM { Id = Guid.NewGuid(), Title = title } };
 
     [Fact]
     public async Task Continue_listening_is_the_profiles_shared_continue_listening_row()
