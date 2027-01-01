@@ -11,7 +11,7 @@ namespace Vora.Infrastructure.Persistence.Repositories;
 
 public class ReadingShelfRepository(VoraDbContext context) : IReadingShelfRepository
 {
-    private const int SmallestPool = 100;
+    private const int SmallestPool = 500;
     private const int RecentlyReadBooks = 500;
     private static readonly TimeSpan AddedTogether = TimeSpan.FromDays(2);
 

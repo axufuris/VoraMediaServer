@@ -31,6 +31,7 @@ public class SmartListSourceResolverTests
     private readonly IMusicManager _music = Substitute.For<IMusicManager>();
     private readonly IBookRepository _books = Substitute.For<IBookRepository>();
     private readonly IComicRepository _comics = Substitute.For<IComicRepository>();
+    private readonly IReadingShelfRepository _shelf = Substitute.For<IReadingShelfRepository>();
     private readonly IContinueListeningManager _listening = Substitute.For<IContinueListeningManager>();
     private readonly IIptvRepository _iptv = Substitute.For<IIptvRepository>();
     private readonly SmartListSourceResolver _resolver;
@@ -54,7 +55,7 @@ public class SmartListSourceResolverTests
         _listening.GetEntriesAsync(Arg.Any<Guid>(), Arg.Any<PlaylistAccessFilter>(), Arg.Any<int>()).Returns(new List<SmartListEntryVM>());
         _epg.GetFilteredGuideAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<List<string>>(), Arg.Any<DateTime>(), Arg.Any<DateTime>())
             .Returns(new Dictionary<string, List<IptvProgramDto>>());
-        _resolver = new SmartListSourceResolver(_favorites, _users, _epg, _podcasts, _music, _listening, _books, _comics, _iptv, NullLogger<SmartListSourceResolver>.Instance);
+        _resolver = new SmartListSourceResolver(_favorites, _users, _epg, _podcasts, _music, _listening, _books, _comics, _shelf, _iptv, NullLogger<SmartListSourceResolver>.Instance);
     }
 
     private SmartListViewer Viewer => new(_accountId, _profileId, false, true, new List<Guid>(), new List<string>(), new List<string>(), false, new MusicAccessFilter());
@@ -97,6 +98,83 @@ public class SmartListSourceResolverTests
 
     private static ContinueReadingComicVM Comic(string title, DateTime readAt) =>
         new() { Kind = ComicUpNextKind.Continue, LastReadAt = readAt, Issue = new ComicIssueListItemVM { Id = Guid.NewGuid(), Title = title } };
+
+    [Fact]
+    public async Task A_reading_row_keeps_the_order_it_was_picked_in_and_drops_what_is_gone()
+    {
+        var access = new MediaAccessFilter();
+        var (book, gone, series, issue) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        _shelf.PickAsync(Arg.Any<ReadingShelfQuery>(), _profileId, access, Arg.Any<CancellationToken>())
+            .Returns([new(issue, ReadingShelfKind.ComicIssue), new(gone, ReadingShelfKind.Audiobook), new(book, ReadingShelfKind.Book), new(series, ReadingShelfKind.ComicSeries)]);
+        _books.GetItemsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), _profileId, access, Arg.Any<CancellationToken>()).Returns([new BookListItemVM { Id = book, Title = "Salt Road", Authors = "Ada Example" }]);
+        _comics.GetSeriesItemsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), _profileId, access, Arg.Any<CancellationToken>()).Returns([new ComicSeriesListItemVM { Id = series, Title = "Harbor Watch" }]);
+        _comics.GetIssueItemsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), _profileId, access, Arg.Any<CancellationToken>()).Returns([new ComicIssueListItemVM { Id = issue, Title = "Paper Lanterns #2" }]);
+        var list = new SmartList { Title = "New", Source = SmartListSource.Reading, MaxItems = 10 };
+
+        var entries = await _resolver.ResolveAsync(list, null, Viewer with { EbookAccess = access, AudiobookAccess = access, ComicAccess = access });
+
+        entries.Select(e => (e.Kind, e.Title)).Should().Equal(
+            (SmartListEntryKind.ComicIssue, "Paper Lanterns #2"), (SmartListEntryKind.Book, "Salt Road"), (SmartListEntryKind.ComicSeries, "Harbor Watch"));
+        entries[1].Subtitle.Should().Be("Ada Example");
+        entries.Should().OnlyContain(e => (e.Book != null) ^ (e.ComicSeries != null) ^ (e.ComicIssue != null));
+    }
+
+    [Fact]
+    public async Task A_reading_row_asks_only_for_the_types_the_app_can_open()
+    {
+        var access = new MediaAccessFilter();
+        var asked = new List<ReadingShelfQuery>();
+        _shelf.PickAsync(Arg.Do<ReadingShelfQuery>(asked.Add), Arg.Any<Guid?>(), access, Arg.Any<CancellationToken>()).Returns([]);
+        var library = Guid.NewGuid();
+        var unpinned = Guid.NewGuid();
+        var list = new SmartList { Title = "New", Source = SmartListSource.Reading, SortBy = SmartListSortBy.Popular, MaxItems = 7, LibraryIds = [library] };
+        var rules = new SmartListRulesDto { MediaTypes = ["Book", "Audiobook", "ComicIssue", "Movie"], Decade = 1990, UnwatchedOnly = true };
+
+        await _resolver.ResolveAsync(list, rules, Viewer with { AudiobookAccess = access, ComicAccess = access, ExcludedLibraryIds = [unpinned] });
+        await _resolver.ResolveAsync(list, null, Viewer with { ComicAccess = access });
+        (await _resolver.ResolveAsync(list, rules, Viewer)).Should().BeEmpty();
+
+        asked.Should().HaveCount(2);
+        asked[0].Kinds.Should().Equal(ReadingShelfKind.Audiobook, ReadingShelfKind.ComicIssue);
+        asked[0].LibraryIds.Should().Equal(library);
+        asked[0].ExcludedLibraryIds.Should().Equal(unpinned);
+        (asked[0].Decade, asked[0].UnreadOnly, asked[0].Sort, asked[0].Limit).Should().Be((1990, true, SmartListSortBy.Popular, 7));
+        asked[1].Kinds.Should().Equal(ReadingShelfKind.ComicSeries);
+    }
+
+    [Theory]
+    [InlineData(SmartListSource.FavoriteReading, ReadingShelfScope.Favorites, false)]
+    [InlineData(SmartListSource.NewFromFavorites, ReadingShelfScope.FromFavorites, true)]
+    public async Task Rows_of_favorites_look_only_at_favorites(SmartListSource source, ReadingShelfScope scope, bool unreadOnly)
+    {
+        var access = new MediaAccessFilter();
+        ReadingShelfQuery? asked = null;
+        _shelf.PickAsync(Arg.Do<ReadingShelfQuery>(q => asked = q), _profileId, access, Arg.Any<CancellationToken>()).Returns([]);
+
+        await _resolver.ResolveAsync(new SmartList { Title = "Mine", Source = source, MaxItems = 5 }, new SmartListRulesDto { Days = 90 }, Viewer with { EbookAccess = access });
+
+        asked.Should().NotBeNull();
+        (asked?.Scope, asked?.UnreadOnly).Should().Be((scope, unreadOnly));
+        asked?.AddedSince.Should().BeCloseTo(DateTime.UtcNow.AddDays(-90), TimeSpan.FromMinutes(1));
+    }
+
+    [Fact]
+    public async Task Next_in_series_adds_the_next_comics_only_when_asked_for_comics()
+    {
+        var access = new MediaAccessFilter();
+        var book = Guid.NewGuid();
+        _shelf.NextBooksAsync(Arg.Any<ReadingShelfQuery>(), _profileId, access, Arg.Any<CancellationToken>()).Returns([new(book, ReadingShelfKind.Book)]);
+        _books.GetItemsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), _profileId, access, Arg.Any<CancellationToken>()).Returns([new BookListItemVM { Id = book, Title = "Second Tide" }]);
+        var next = Comic("Harbor Watch #2", DateTime.UtcNow);
+        next.Kind = ComicUpNextKind.Next;
+        _comics.GetContinueReadingAsync(_profileId, access, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([Comic("Left part way #1", DateTime.UtcNow), next]);
+        var list = new SmartList { Title = "Next", Source = SmartListSource.NextInSeries, MaxItems = 10 };
+        var viewer = Viewer with { EbookAccess = access, ComicAccess = access };
+
+        (await _resolver.ResolveAsync(list, new SmartListRulesDto { MediaTypes = ["Book"] }, viewer)).Select(e => e.Title).Should().Equal("Second Tide");
+        (await _resolver.ResolveAsync(list, null, viewer)).Select(e => e.Title).Should().Equal("Second Tide", "Harbor Watch #2");
+        (await _resolver.ResolveAsync(list, null, viewer with { ProfileId = null })).Should().BeEmpty();
+    }
 
     [Fact]
     public async Task Continue_listening_is_the_profiles_shared_continue_listening_row()
