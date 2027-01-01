@@ -57,7 +57,7 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
                     Direction = comic.Direction,
                     StartPage = Math.Clamp(startPage, 0, Math.Max(0, pages.Count - 1)),
                     ExpiresAt = DateTime.UtcNow.Add(Ttl),
-                    Pages = pages.Select(page => Describe(page, root, side, page.Index == credits, rightToLeft)).ToList()
+                    Pages = pages.Select(page => Describe(page, root, side, page.Index == credits, page.Index == 0 && pages.Count > 1, rightToLeft)).ToList()
                 }, null);
             }
             catch (BookFileException ex)
@@ -139,7 +139,7 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
 
     private static bool IsStrip(ComicPage page) => page.IsReadable && page.Height >= page.Width * StripShape;
 
-    private static ComicPageVM Describe(ComicPage page, string root, int largestSide, bool isCredits, bool rightToLeft)
+    private static ComicPageVM Describe(ComicPage page, string root, int largestSide, bool isCredits, bool isCover, bool rightToLeft)
     {
         var known = page.IsReadable;
         var isStrip = IsStrip(page);
@@ -157,7 +157,7 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
             LargeUrl = Address(root, page.Index, large),
             PieceUrls = pieces == 1 ? [] : Enumerable.Range(0, pieces).Select(i => $"{Address(root, page.Index, large)}&piece={i}&of={pieces}").ToList(),
             IsCredits = isCredits,
-            PanelsUrl = isStrip || isCredits ? null : string.Create(CultureInfo.InvariantCulture, $"{root}/{page.Index}/panels?rightToLeft={(rightToLeft ? "true" : "false")}")
+            PanelsUrl = isStrip || isCredits || isCover ? null : string.Create(CultureInfo.InvariantCulture, $"{root}/{page.Index}/panels?rightToLeft={(rightToLeft ? "true" : "false")}")
         };
     }
 

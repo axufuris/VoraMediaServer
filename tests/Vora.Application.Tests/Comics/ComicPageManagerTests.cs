@@ -149,13 +149,13 @@ public sealed class ComicPageManagerTests : IDisposable
     }
 
     [Fact]
-    public async Task Strips_and_credits_have_no_panels()
+    public async Task Covers_strips_and_credits_have_no_panels()
     {
         Keep(("p1.png", Png(600, 900)), ("p2.png", Png(200, 900)), ("p3.png", Png(600, 900)), ("p4.png", Png(600, 900)), ("zz-thanks.png", Png(600, 900)));
 
         var pages = (await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), Token)).Pages?.Pages ?? [];
 
-        pages.Select(page => page.PanelsUrl != null).Should().Equal(true, false, true, true, false);
+        pages.Select(page => page.PanelsUrl != null).Should().Equal(false, false, true, true, false);
         pages.Select(page => page.IsCredits).Should().Equal(false, false, false, false, true);
     }
 
