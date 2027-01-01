@@ -1,7 +1,8 @@
 import { useCallback } from 'react';
 import { comicService, type ComicMatch, type ComicRun, type ComicSeriesDetails } from '../../api/Comics/comicService';
 import { issueCount } from '../../utils/comicLabels';
-import CatalogMatchModal, { type CatalogMatchOption } from '../Books/CatalogMatchModal';
+import CatalogMatchModal from '../Books/CatalogMatchModal';
+import type { CatalogMatchOption } from '../Books/CatalogOptionList';
 
 type ComicOption = CatalogMatchOption & { match: ComicMatch };
 

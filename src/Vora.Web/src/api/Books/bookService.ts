@@ -107,6 +107,7 @@ export interface CatalogCredit {
 
 export interface BookPersonDetails extends BookPerson {
     biography?: string | null;
+    otherNames?: string[];
     credits?: CatalogCredit[];
 }
 

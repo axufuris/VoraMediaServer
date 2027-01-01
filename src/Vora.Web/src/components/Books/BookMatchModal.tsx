@@ -1,7 +1,8 @@
 import { useCallback } from 'react';
 import { bookService, type BookDetails, type BookMatch } from '../../api/Books/bookService';
 import { formatLength, isEbook } from '../../utils/bookProgress';
-import CatalogMatchModal, { type CatalogMatchOption } from './CatalogMatchModal';
+import CatalogMatchModal from './CatalogMatchModal';
+import type { CatalogMatchOption } from './CatalogOptionList';
 
 type BookOption = CatalogMatchOption & { match: BookMatch };
 

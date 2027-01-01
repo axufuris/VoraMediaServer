@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { BookFormat, BookPerson, BookSeries } from '../../api/Books/bookService';
+import type { NamedKind } from '../../api/Books/readingEditService';
 import type { FavoriteKind } from '../../api/Favorites/favoriteService';
 import { useFavorites } from '../../hooks/useFavorites';
 import { bookCount, coverShape } from '../../utils/bookProgress';
@@ -9,6 +10,8 @@ import { HeartIcon } from '../Client/Primitives/ActionIcons';
 import MediaCard from '../Client/Primitives/MediaCard';
 import MediaGrid from '../Client/Primitives/MediaGrid';
 import { menuSeparator, tidyMenu, type MenuEntry, type MenuPoint } from '../Client/Primitives/menuEntries';
+import { isServerAdmin } from '../../utils/isServerAdmin';
+import { useNameActions } from './Editing/useNameActions';
 import { useBookActions } from './useBookActions';
 
 interface Group {
@@ -25,9 +28,12 @@ interface GroupGridProps {
     serverId?: string;
     onOpen: (id: string, name: string) => void;
     marksFor?: (id: string) => MenuEntry[];
+    namesAs: NamedKind;
+    onChanged?: () => void;
 }
 
-function GroupGrid({ groups, kind, shape, serverId, onOpen, marksFor }: GroupGridProps) {
+function GroupGrid({ groups, kind, shape, serverId, onOpen, marksFor, namesAs, onChanged }: GroupGridProps) {
+    const { entriesFor, dialogs } = useNameActions({ serverId, onChanged });
     const favorites = useFavorites(serverId);
     const marks = (id: string) => marksFor ? [...marksFor(id), menuSeparator('marks')] : [];
     const [menu, setMenu] = useState<{ group: Group; at: MenuPoint } | null>(null);
@@ -44,22 +50,23 @@ function GroupGrid({ groups, kind, shape, serverId, onOpen, marksFor }: GroupGri
                         fill
                         navId={group.id}
                         onClick={() => onOpen(group.id, group.name)}
-                        onMenu={favorites.favorites || marksFor ? at => setMenu({ group, at }) : undefined}
+                        onMenu={favorites.favorites || marksFor || isServerAdmin() ? at => setMenu({ group, at }) : undefined}
                     />
                 ))}
             </MediaGrid>
-            {menu && <ActionMenu at={menu.at} title={menu.group.name} entries={tidyMenu([...marks(menu.group.id), ...favorites.menuFor(kind, menu.group.id)])} onClose={() => setMenu(null)} />}
+            {menu && <ActionMenu at={menu.at} title={menu.group.name} entries={tidyMenu([...marks(menu.group.id), ...favorites.menuFor(kind, menu.group.id), ...entriesFor({ kind: namesAs, id: menu.group.id, name: menu.group.name })])} onClose={() => setMenu(null)} />}
+            {dialogs}
         </>
     );
 }
 
-export function BookSeriesGrid({ series, format, ...rest }: { series: BookSeries[]; format: BookFormat } & Pick<GroupGridProps, 'serverId' | 'onOpen'>) {
+export function BookSeriesGrid({ series, format, ...rest }: { series: BookSeries[]; format: BookFormat } & Pick<GroupGridProps, 'serverId' | 'onOpen' | 'onChanged'>) {
     const { seriesMarks } = useBookActions(rest.serverId);
-    return <GroupGrid {...rest} marksFor={id => seriesMarks(id, format)} kind="series" shape={coverShape(format)} groups={series.map(entry => ({ ...entry, imageUrl: entry.coverUrl }))} />;
+    return <GroupGrid {...rest} marksFor={id => seriesMarks(id, format)} kind="series" namesAs="bookSeries" shape={coverShape(format)} groups={series.map(entry => ({ ...entry, imageUrl: entry.coverUrl }))} />;
 }
 
-export function BookPeopleGrid({ people, ...rest }: { people: BookPerson[] } & Pick<GroupGridProps, 'serverId' | 'onOpen'>) {
-    return <GroupGrid {...rest} kind="people" shape="circle" groups={people} />;
+export function BookPeopleGrid({ people, ...rest }: { people: BookPerson[] } & Pick<GroupGridProps, 'serverId' | 'onOpen' | 'onChanged'>) {
+    return <GroupGrid {...rest} kind="people" namesAs="person" shape="circle" groups={people} />;
 }
 
 export function FavoriteButton({ kind, id, serverId }: { kind: FavoriteKind; id: string; serverId?: string }) {

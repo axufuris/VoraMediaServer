@@ -16,6 +16,7 @@ import { useBookmarks } from '../../../components/Books/useBookmarks';
 import { useWantedBook } from '../../../components/Books/useWantedBook';
 import { wantedLabel } from '../../../components/Books/wantedBook';
 import { BookmarkIcon } from '../../../components/Client/Primitives/ActionIcons';
+import EditReadingDetailsModal from '../../../components/Books/Editing/EditReadingDetailsModal';
 import Button from '../../../components/Client/Primitives/Button';
 import DetailHero, { HeroChip, HeroCredits, HeroIconButton, HeroMoreButton, HeroProgress } from '../../../components/Client/Primitives/DetailHero';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
@@ -89,6 +90,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
     const dialog = useDialog();
     const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const [allChapters, setAllChapters] = useState(false);
+    const [editing, setEditing] = useState(false);
     const [inSeries, setInSeries] = useState<BookListItem[]>([]);
 
     const { seriesId, libraryId } = book;
@@ -127,6 +129,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
         ...actions.menuFor(book, { onBookPage: true }),
         ...(isAdmin ? [
             menuSeparator('admin'),
+            menuAction('edit-details', 'Edit details', () => setEditing(true)),
             menuAction('fix-match', 'Fix match', () => setMatching(true)),
             menuAction('refresh-details', 'Refresh details', () => { void refreshDetails(); }),
             menuAction('link', isEbook(book) ? 'Link an audiobook' : 'Link an e-book', () => setLinking(true)),
@@ -230,6 +233,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
             />
             {linking && <LinkEditionDialog book={book} serverId={serverId} onLinked={onChanged} onClose={() => setLinking(false)} />}
             {matching && <BookMatchModal book={book} serverId={serverId} onClose={() => setMatching(false)} onMatched={onChanged} />}
+            {editing && <EditReadingDetailsModal kind="book" id={book.id} squareCovers={!reads} serverId={serverId} onClose={() => setEditing(false)} onSaved={onChanged} />}
 
             <div className="space-y-10 px-12 pt-4 max-md:px-4">
                 {book.chapters.length > 1 && (

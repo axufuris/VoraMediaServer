@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { comicService, type ComicIssueDetails } from '../../../api/Comics/comicService';
 import CatalogCredits from '../../../components/Books/CatalogCredits';
+import EditReadingDetailsModal from '../../../components/Books/Editing/EditReadingDetailsModal';
 import Button from '../../../components/Client/Primitives/Button';
 import DetailHero, { HeroChip, HeroIconButton, HeroMoreButton, HeroProgress } from '../../../components/Client/Primitives/DetailHero';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
@@ -56,6 +57,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
     const actions = useComicActions(serverId, onChanged);
     const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const { openMenu, menu } = useOpenedMenu();
+    const [editing, setEditing] = useState(false);
     const [versionId, setVersionId] = useState<string | undefined>();
     const beside = [
         { issue: issue.previous, note: 'Previous issue' },
@@ -69,7 +71,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
         formatBytes(each.sizeBytes),
     )))] : [];
     const adminEntries = isAdmin
-        ? [menuSeparator('admin'), menuAction('edit-panels', 'Edit panels', () => actions.editPanels(issue.id, versionId))]
+        ? [menuSeparator('admin'), menuAction('edit-details', 'Edit details', () => setEditing(true)), menuAction('edit-panels', 'Edit panels', () => actions.editPanels(issue.id, versionId))]
         : [];
 
     return (
@@ -129,6 +131,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
                 <CatalogCredits credits={issue.credits} />
             </div>
             {menu}
+            {editing && <EditReadingDetailsModal kind="comicIssue" id={issue.id} serverId={serverId} onClose={() => setEditing(false)} onSaved={onChanged} />}
         </div>
     );
 }

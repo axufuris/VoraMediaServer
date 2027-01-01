@@ -11,6 +11,10 @@ import HistoryButton from '../../../components/Books/HistoryButton';
 import UnreadableFiles from '../../../components/Books/UnreadableFiles';
 import LibraryCollections from '../../../components/Collections/LibraryCollections';
 import LibraryHero from '../../../components/Client/LibraryHero';
+import { useNameActions } from '../../../components/Books/Editing/useNameActions';
+import { HeroMoreButton } from '../../../components/Client/Primitives/DetailHero';
+import { tidyMenu } from '../../../components/Client/Primitives/menuEntries';
+import { isServerAdmin } from '../../../utils/isServerAdmin';
 import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import MediaCard from '../../../components/Client/Primitives/MediaCard';
@@ -112,6 +116,13 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
     const [failure, setFailure] = useState<string | null>(null);
     const [samples, setSamples] = useState<{ total: number; covers: string[] }>({ total: 0, covers: [] });
     const [version, reload] = useComicChanges(library.id);
+    const names = useNameActions({
+        serverId,
+        onChanged: renamed => {
+            if (renamed) setParams(known => ({ ...Object.fromEntries(known), name: renamed }), { replace: true });
+            reload();
+        },
+    });
 
     const query: ComicSeriesQuery = {
         libraryId: library.id,
@@ -227,6 +238,7 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
                             <Button type="button" size="xs" disabled={savingPlaylist} onClick={() => { void saveAsPlaylist(shown.issues); }}>Save as playlist</Button>
                         )}
                         {personId && <FavoriteButton kind="people" id={personId} serverId={serverId} />}
+                        {personId && isAdmin && <HeroMoreButton title={params.get('name') ?? 'Person'} entries={names.entriesFor({ kind: 'person', id: personId, name: params.get('name') ?? '' })} />}
                     </div>
                 )}
                 {tab === 'favorites' && favorites ? (
@@ -236,7 +248,7 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
                         serverId={serverId}
                         version={version}
                         onChanged={reload}
-                        peopleGrid={people => <TileGrid tab="creators" tiles={people.map(creatorTile)} serverId={serverId} onPick={narrowTo} />}
+                        peopleGrid={people => <TileGrid tab="creators" tiles={people.map(creatorTile)} serverId={serverId} onPick={narrowTo} onChanged={reload} />}
                     />
                 ) : tab === 'collections' ? (
                     <LibraryCollections library={library} serverId={serverId} version={version} onChanged={reload} emptyText="Collections group comics with other comics, or with the films and shows made from them." />
@@ -247,7 +259,7 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
                         {Array.from({ length: 18 }, (_, index) => <div key={index} className="vora-skeleton aspect-[2/3]" aria-hidden="true" />)}
                     </MediaGrid>
                 ) : shown.kind === 'tiles' ? (
-                    <TileGrid key={tab} tab={tab} tiles={shown.tiles} serverId={serverId} onPick={narrowTo} />
+                    <TileGrid key={tab} tab={tab} tiles={shown.tiles} serverId={serverId} onPick={narrowTo} onChanged={reload} />
                 ) : shown.kind === 'issues' ? (
                     shown.issues.length > 0
                         ? <ComicIssueGrid issues={shown.issues} serverId={serverId} onChanged={reload} namesSeries />
@@ -270,14 +282,16 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
                     </>
                 )}
             </div>
+            {names.dialogs}
         </div>
     );
 }
 
-function TileGrid({ tab, tiles, serverId, onPick }: { tab: ComicTab; tiles: Tile[]; serverId?: string; onPick: (by: Record<string, string>) => void }) {
+function TileGrid({ tab, tiles, serverId, onPick, onChanged }: { tab: ComicTab; tiles: Tile[]; serverId?: string; onPick: (by: Record<string, string>) => void; onChanged: () => void }) {
     const drawn = useCardsInSteps(tiles.length, 80);
     const { favorites, menuFor } = useFavorites(serverId);
     const { openMenu, menu } = useOpenedMenu();
+    const names = useNameActions({ serverId, onChanged });
     if (tiles.length === 0) {
         const name = TABS.find(each => each.key === tab)?.label.toLowerCase();
         return <EmptyState title={`No ${name} yet`} description="They are read from the comics' files and from the metadata plugins." />;
@@ -295,11 +309,12 @@ function TileGrid({ tab, tiles, serverId, onPick }: { tab: ComicTab; tiles: Tile
                         fill
                         navId={tile.id}
                         onClick={() => onPick(tile.narrowsTo)}
-                        onMenu={tab === 'creators' && favorites ? at => openMenu(tile.title, menuFor('people', tile.id), at) : undefined}
+                        onMenu={tab === 'creators' && (favorites || isServerAdmin()) ? at => openMenu(tile.title, tidyMenu([...menuFor('people', tile.id), ...names.entriesFor({ kind: 'person', id: tile.id, name: tile.title })]), at) : undefined}
                     />
                 ))}
             </MediaGrid>
             {menu}
+            {names.dialogs}
         </>
     );
 }

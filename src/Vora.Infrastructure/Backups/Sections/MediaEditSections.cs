@@ -8,11 +8,14 @@ using Vora.Application.FileSystem;
 using Vora.Application.Metadata;
 using Vora.Application.Settings;
 using Vora.Application.Subtitles;
+using Vora.Domain.Entities.Books;
+using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Common;
 using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Enums;
 using Vora.Infrastructure.Persistence;
+using Vora.Infrastructure.Persistence.Repositories;
 
 namespace Vora.Infrastructure.Backups.Sections;
 
@@ -111,7 +114,13 @@ public sealed class MediaEditRecord
     public List<MediaItemMarker>? Markers { get; set; }
     public List<MediaArtwork>? UploadedArtwork { get; set; }
     public List<MediaEditSubtitle>? Subtitles { get; set; }
+    public MediaEditBookSeries? BookSeries { get; set; }
+    public List<MediaEditCredit>? Credits { get; set; }
 }
+
+public sealed record MediaEditBookSeries(string? Name, string? MatchKey, decimal? Position);
+
+public sealed record MediaEditCredit(string Name, MediaCastRole Roles);
 
 public sealed class MediaEditSubtitle
 {
@@ -174,6 +183,8 @@ public sealed class MediaEditsBackupSection : IBackupSection
                 .ToListAsync(ct))
             .ToLookup(k => k.MediaItemId);
 
+        var series = await LockedSeriesAsync(items.Values, ct);
+        var credits = await LockedCreditsAsync(items.Values, ct);
         var files = await FilesAsync(items.Values.ToList(), albums.Select(a => a.Id).ToList(), artists.Select(a => a.Id).ToList(), ct);
 
         var records = new List<MediaEditRecord>();
@@ -192,7 +203,9 @@ public sealed class MediaEditsBackupSection : IBackupSection
                 UploadedArtwork = uploads.Contains(item.Id) ? uploads[item.Id].ToList() : null,
                 Subtitles = downloads.Contains(item.Id)
                     ? downloads[item.Id].Select(d => new MediaEditSubtitle { PartFilePath = d.FilePath, Track = d.Track }).ToList()
-                    : null
+                    : null,
+                BookSeries = series.GetValueOrDefault(item.Id),
+                Credits = credits.GetValueOrDefault(item.Id)
             });
         }
         foreach (var album in albums)
@@ -239,6 +252,9 @@ public sealed class MediaEditsBackupSection : IBackupSection
         var albums = await _db.Albums.Where(a => albumIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, ct);
         var artists = await _db.Artists.Where(a => artistIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, ct);
 
+        var lockedCast = located.Where(l => l.Record.Credits != null).Select(l => l.Target).ToList();
+        await _db.MediaCastMembers.Include(c => c.Actor).Where(c => lockedCast.Contains(c.MediaItemId)).LoadAsync(ct);
+
         var rematched = 0;
         foreach (var (record, target) in located)
         {
@@ -256,6 +272,7 @@ public sealed class MediaEditsBackupSection : IBackupSection
             entity.LockedFields = entity.LockedFields.Union(record.LockedFields, StringComparer.OrdinalIgnoreCase).ToList();
             if (record.LockedFields.Contains(MediaMatchManager.MatchLock, StringComparer.OrdinalIgnoreCase)) rematched++;
 
+            await ApplyReadingEditsAsync(entity, record, ct);
             if (record.Markers != null) await ReplaceMarkersAsync(target, record.Markers, record.LockedFields.Contains(MarkersLock, StringComparer.OrdinalIgnoreCase), ct);
             if (record.UploadedArtwork != null) await AddUploadedArtworkAsync(target, record.UploadedArtwork, ct);
             if (record.Subtitles != null) await AddSubtitlesAsync(record.Subtitles, locator, tally, ct);
@@ -270,6 +287,58 @@ public sealed class MediaEditsBackupSection : IBackupSection
         }
         return result;
     }
+
+    private async Task<Dictionary<Guid, MediaEditBookSeries>> LockedSeriesAsync(IEnumerable<MediaItem> items, CancellationToken ct)
+    {
+        var ids = items.OfType<Book>().Where(b => b.IsLocked(nameof(Book.Series))).Select(b => b.Id).ToList();
+        return await _db.Books.AsNoTracking()
+            .Where(b => ids.Contains(b.Id))
+            .Select(b => new { b.Id, Name = b.Series == null ? null : b.Series.Name, MatchKey = b.Series == null ? null : b.Series.MatchKey, b.SeriesPosition })
+            .ToDictionaryAsync(b => b.Id, b => new MediaEditBookSeries(b.Name, b.MatchKey, b.SeriesPosition), ct);
+    }
+
+    private async Task<Dictionary<Guid, List<MediaEditCredit>>> LockedCreditsAsync(IEnumerable<MediaItem> items, CancellationToken ct)
+    {
+        var ids = items.Where(i => i is Book or ComicIssue && i.IsLocked(nameof(MediaItem.Cast))).Select(i => i.Id).ToList();
+        var rows = (await _db.MediaCastMembers.AsNoTracking()
+                .Where(c => ids.Contains(c.MediaItemId))
+                .OrderBy(c => c.Order)
+                .Select(c => new { c.MediaItemId, c.Actor.Name, c.Roles })
+                .ToListAsync(ct))
+            .ToLookup(c => c.MediaItemId);
+        return ids.ToDictionary(id => id, id => rows[id].Select(c => new MediaEditCredit(c.Name, c.Roles)).ToList());
+    }
+
+    private async Task ApplyReadingEditsAsync(LockableEntity entity, MediaEditRecord record, CancellationToken ct)
+    {
+        if (entity is Book placed && record.BookSeries is { } place)
+        {
+            placed.SeriesId = place is { Name: { } name, MatchKey: { } key } ? await BookSeriesIdAsync(name, key, ct) : null;
+            placed.SeriesPosition = place.Position;
+        }
+        if (record.Credits is not { } credits) return;
+        if (entity is Book book)
+        {
+            await new BookReferences(_db).SetPeopleAsync(book, NamesIn(credits, MediaCastRole.Author), NamesIn(credits, MediaCastRole.Narrator), MediaCastRole.Author | MediaCastRole.Narrator, ct);
+        }
+        else if (entity is ComicIssue issue)
+        {
+            var roles = Enum.GetValues<MediaCastRole>().Where(role => role != MediaCastRole.None).ToList();
+            await new ComicReferences(_db).SetPeopleAsync(issue, credits.SelectMany(c => roles.Where(role => c.Roles.HasFlag(role)).Select(role => (c.Name, role))), ct);
+        }
+    }
+
+    private async Task<Guid> BookSeriesIdAsync(string name, string key, CancellationToken ct)
+    {
+        var known = await _db.BookSeries.Where(s => s.MatchKey == key || s.OtherNames.Any(n => n.MatchKey == key)).OrderBy(s => s.Id).Select(s => (Guid?)s.Id).FirstOrDefaultAsync(ct);
+        if (known is { } id) return id;
+        var added = new BookSeries { Name = name, MatchKey = key };
+        _db.BookSeries.Add(added);
+        await _db.SaveChangesAsync(ct);
+        return added.Id;
+    }
+
+    private static List<string> NamesIn(List<MediaEditCredit> credits, MediaCastRole role) => credits.Where(c => c.Roles.HasFlag(role)).Select(c => c.Name).ToList();
 
     private static void RehomeLocalArtwork(MediaItem item, Guid savedAs)
     {
