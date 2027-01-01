@@ -10,6 +10,8 @@ import MediaGrid from '../../components/Client/Primitives/MediaGrid';
 import PageHeader from '../../components/Client/Primitives/PageHeader';
 import EmptyState from '../../components/Client/Primitives/EmptyState';
 import { formatDate, parseServerDate, yearOf } from '../../utils/serverTime';
+import BookSearchResult from '../../components/Books/BookSearchResult';
+import { bookPersonPath } from '../../utils/bookSearchLabels';
 import LiveTvSearchList from '../../components/Search/LiveTvSearchList';
 import { useLiveTvSearchActions } from '../../components/Search/useLiveTvSearchActions';
 
@@ -122,7 +124,12 @@ export default function SearchPage() {
         navigate(`${basePath}/discovery/${providerId}/${type}/${externalId}`);
     };
 
-    const hasResults = results.movies.length > 0 || results.tvShows.length > 0 || results.actors.length > 0 || results.collections.length > 0 || (results.music?.length ?? 0) > 0 || results.liveTv.length > 0 || discoveryResults.length > 0;
+    const bookShelves = [{ title: 'Books', books: results.books }, { title: 'Audiobooks', books: results.audiobooks }];
+    const refresh = () => {
+        searchService.searchAllServers(query).then(setResults).catch(error => console.error('Could not search again', error));
+    };
+
+    const hasResults = results.books.length > 0 || results.audiobooks.length > 0 || results.bookPeople.length > 0 || results.movies.length > 0 || results.tvShows.length > 0 || results.actors.length > 0 || results.collections.length > 0 || (results.music?.length ?? 0) > 0 || results.liveTv.length > 0 || discoveryResults.length > 0;
 
     return (
         <div className="min-h-full pb-16">
@@ -190,19 +197,13 @@ export default function SearchPage() {
                     </MediaGrid>
                 )}
 
-                {results.actors.length > 0 && (
-                    <MediaGrid title="People">
-                            {results.actors.map(a => (
-                                <PersonCard
-                                    key={`${a.serverId}-${a.id}`}
-                                    name={a.name}
-                                    role={showServerLabels ? a.serverName : undefined}
-                                    imageUrl={a.profileImageUrl}
-                                    onClick={() => navigateToActor(a.serverId, a.id)}
-                                />
-                            ))}
+                {bookShelves.map(shelf => shelf.books.length > 0 && (
+                    <MediaGrid key={shelf.title} title={shelf.title}>
+                        {shelf.books.map(book => (
+                            <BookSearchResult key={`${book.serverId}-${book.id}`} book={book} showServer={showServerLabels} onChanged={refresh} />
+                        ))}
                     </MediaGrid>
-                )}
+                ))}
 
                 {results.collections.length > 0 && (
                     <MediaGrid title="Collections">
@@ -240,6 +241,34 @@ export default function SearchPage() {
 
                 {results.liveTv.length > 0 && (
                     <LiveTvSearchList results={results.liveTv} actions={liveTv} showServerLabels={showServerLabels} />
+                )}
+
+                {results.actors.length > 0 && (
+                    <MediaGrid title="People">
+                            {results.actors.map(a => (
+                                <PersonCard
+                                    key={`${a.serverId}-${a.id}`}
+                                    name={a.name}
+                                    role={showServerLabels ? a.serverName : undefined}
+                                    imageUrl={a.profileImageUrl}
+                                    onClick={() => navigateToActor(a.serverId, a.id)}
+                                />
+                            ))}
+                    </MediaGrid>
+                )}
+
+                {results.bookPeople.length > 0 && (
+                    <MediaGrid title="Authors & Creators">
+                        {results.bookPeople.map(person => (
+                            <PersonCard
+                                key={`${person.serverId}-${person.id}`}
+                                name={person.name}
+                                role={[...person.roles, ...(showServerLabels ? [person.serverName] : [])].join(' • ')}
+                                imageUrl={person.imageUrl}
+                                onClick={() => navigate(bookPersonPath(person))}
+                            />
+                        ))}
+                    </MediaGrid>
                 )}
 
                 {discoveryResults.length > 0 && (

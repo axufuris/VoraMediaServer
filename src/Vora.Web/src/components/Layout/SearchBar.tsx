@@ -9,6 +9,8 @@ import type { TaggedLiveTvSearchResult } from '../../api/Discovery/searchService
 import { useLiveTvSearchActions } from '../Search/useLiveTvSearchActions';
 import { liveTvResultKey, liveTvSubtitle, liveTvTitle } from '../../utils/liveTvSearchLabels';
 import { secureImageUrl } from '../../utils/secureImageUrl';
+import { isEbook } from '../../utils/bookProgress';
+import { bookPersonPath } from '../../utils/bookSearchLabels';
 import IconButton from '../Client/Primitives/IconButton';
 
 const NO_LIVE_TV: TaggedLiveTvSearchResult[] = [];
@@ -108,7 +110,7 @@ export default function SearchBar() {
     };
 
     const totalLocalResults = localResults ?
-        localResults.movies.length + localResults.tvShows.length + localResults.actors.length + localResults.collections.length + (localResults.music?.length ?? 0) + localResults.liveTv.length
+        localResults.movies.length + localResults.tvShows.length + localResults.actors.length + localResults.collections.length + (localResults.music?.length ?? 0) + localResults.liveTv.length + localResults.books.length + localResults.audiobooks.length + localResults.bookPeople.length
         : 0;
 
     const showServerLabels = (localResults?.serverCount ?? 0) > 1;
@@ -210,8 +212,15 @@ export default function SearchBar() {
                                 {localResults?.tvShows.slice(0, 3).map(s => (
                                     <DropdownItem key={`s-${s.serverId}-${s.id}`} title={s.title} subtitle={appendServer('Show', s.serverName)} imageUrl={s.posterUrl} onClick={() => handleItemClick(`/server/${s.serverId}/media/${s.id}`)} />
                                 ))}
-                                {localResults?.actors.slice(0, 3).map(a => (
-                                    <DropdownItem key={`a-${a.serverId}-${a.id}`} title={a.name} subtitle={appendServer('Actor', a.serverName)} imageUrl={a.profileImageUrl} isRound onClick={() => handleItemClick(`/server/${a.serverId}/actor/${a.id}`)} />
+                                {[...(localResults?.books.slice(0, 3) ?? []), ...(localResults?.audiobooks.slice(0, 3) ?? [])].map(book => (
+                                    <DropdownItem
+                                        key={`book-${book.serverId}-${book.id}`}
+                                        title={book.title}
+                                        subtitle={appendServer([isEbook(book) ? 'Book' : 'Audiobook', book.authors].filter(Boolean).join(' • '), book.serverName)}
+                                        imageUrl={book.coverUrl}
+                                        isSquare={!isEbook(book)}
+                                        onClick={() => handleItemClick(`/server/${book.serverId}/book/${book.id}`)}
+                                    />
                                 ))}
                                 {localResults?.collections.slice(0, 3).map(c => (
                                     <DropdownItem key={`c-${c.serverId}-${c.id}`} title={c.title} subtitle={appendServer('Collection', c.serverName)} imageUrl={c.posterUrl} onClick={() => handleItemClick(`/server/${c.serverId}/collection/${c.id}`)} />
@@ -236,6 +245,13 @@ export default function SearchBar() {
                                         isLogo
                                         onClick={() => openLiveTv(r)}
                                     />
+                                ))}
+
+                                {localResults?.actors.slice(0, 3).map(a => (
+                                    <DropdownItem key={`a-${a.serverId}-${a.id}`} title={a.name} subtitle={appendServer('Actor', a.serverName)} imageUrl={a.profileImageUrl} isRound onClick={() => handleItemClick(`/server/${a.serverId}/actor/${a.id}`)} />
+                                ))}
+                                {localResults?.bookPeople.slice(0, 3).map(person => (
+                                    <DropdownItem key={`bp-${person.serverId}-${person.id}`} title={person.name} subtitle={appendServer(person.roles.join(', '), person.serverName)} imageUrl={person.imageUrl} isRound onClick={() => handleItemClick(bookPersonPath(person))} />
                                 ))}
 
                                 {discoveryResults.length > 0 && (
@@ -288,14 +304,14 @@ export default function SearchBar() {
     );
 }
 
-function DropdownItem({ title, subtitle, imageUrl, isRound, isLogo, onClick }: { title: string, subtitle: string, imageUrl?: string, isRound?: boolean, isLogo?: boolean, onClick: () => void }) {
+function DropdownItem({ title, subtitle, imageUrl, isRound, isSquare, isLogo, onClick }: { title: string, subtitle: string, imageUrl?: string | null, isRound?: boolean, isSquare?: boolean, isLogo?: boolean, onClick: () => void }) {
     return (
         <li
             onClick={onClick}
             className="flex cursor-pointer items-center gap-3 px-4 py-2 vora-row-interactive"
         >
             <div
-                className={`flex shrink-0 items-center justify-center overflow-hidden ${isRound ? 'h-12 w-12 rounded-full' : isLogo ? 'h-10 w-14 rounded' : 'h-14 w-10 rounded'}`}
+                className={`flex shrink-0 items-center justify-center overflow-hidden ${isRound ? 'h-12 w-12 rounded-full' : isLogo ? 'h-10 w-14 rounded' : isSquare ? 'h-10 w-10 rounded' : 'h-14 w-10 rounded'}`}
                 style={{ background: 'var(--vora-bg-sunken)', border: isRound ? 'none' : '1px solid var(--vora-border-subtle)' }}
             >
                 {imageUrl ? (

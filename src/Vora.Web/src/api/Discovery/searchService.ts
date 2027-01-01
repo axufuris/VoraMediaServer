@@ -1,5 +1,6 @@
 import { apiClient } from '../client';
 import { serverVault } from '../../utils/serverVault';
+import type { BookListItem } from '../Books/bookService';
 import type { IptvChannelVM } from '../Iptv/iptvAdminService';
 import type { IptvProgramDto } from '../Iptv/iptvClientService';
 import { liveTvResultKey } from '../../utils/liveTvSearchLabels';
@@ -37,6 +38,16 @@ export interface MusicSearchResult {
     albumId?: string;
 }
 
+export interface BookPersonSearchResult {
+    id: string;
+    name: string;
+    imageUrl?: string | null;
+    roles: string[];
+    libraryId: string;
+    libraryType: string;
+    titles: number;
+}
+
 export interface LiveTvSearchResult {
     channel: IptvChannelVM;
     program?: IptvProgramDto | null;
@@ -54,6 +65,9 @@ export interface GlobalSearchResponse {
     collections: CollectionSearchResult[];
     music: MusicSearchResult[];
     liveTv?: LiveTvSearchResult[];
+    books?: BookListItem[];
+    audiobooks?: BookListItem[];
+    bookPeople?: BookPersonSearchResult[];
 }
 
 export interface ServerOrigin {
@@ -65,6 +79,8 @@ export type TaggedMediaSearchResult = MediaSearchResult & ServerOrigin;
 export type TaggedActorSearchResult = ActorSearchResult & ServerOrigin;
 export type TaggedCollectionSearchResult = CollectionSearchResult & ServerOrigin;
 export type TaggedMusicSearchResult = MusicSearchResult & ServerOrigin;
+export type TaggedBookSearchResult = BookListItem & ServerOrigin;
+export type TaggedBookPersonSearchResult = BookPersonSearchResult & ServerOrigin;
 export type TaggedLiveTvSearchResult = LiveTvSearchResult & ServerOrigin;
 
 export interface AggregatedGlobalSearchResponse {
@@ -75,6 +91,9 @@ export interface AggregatedGlobalSearchResponse {
     collections: TaggedCollectionSearchResult[];
     music: TaggedMusicSearchResult[];
     liveTv: TaggedLiveTvSearchResult[];
+    books: TaggedBookSearchResult[];
+    audiobooks: TaggedBookSearchResult[];
+    bookPeople: TaggedBookPersonSearchResult[];
     failedServerIds: string[];
     serverCount: number;
 }
@@ -93,7 +112,7 @@ export const searchService = {
     searchAllServers: async (query: string): Promise<AggregatedGlobalSearchResponse> => {
         const servers = serverVault.getServers();
         if (servers.length === 0) {
-            return { query, movies: [], tvShows: [], actors: [], collections: [], music: [], liveTv: [], failedServerIds: [], serverCount: 0 };
+            return { query, movies: [], tvShows: [], actors: [], collections: [], music: [], liveTv: [], books: [], audiobooks: [], bookPeople: [], failedServerIds: [], serverCount: 0 };
         }
 
         const probes = await Promise.allSettled(
@@ -106,6 +125,9 @@ export const searchService = {
         const collections: TaggedCollectionSearchResult[] = [];
         const music: TaggedMusicSearchResult[] = [];
         const liveTv: TaggedLiveTvSearchResult[] = [];
+        const books: TaggedBookSearchResult[] = [];
+        const audiobooks: TaggedBookSearchResult[] = [];
+        const bookPeople: TaggedBookPersonSearchResult[] = [];
         const failedServerIds: string[] = [];
 
         const seenMovie = new Set<string>();
@@ -157,6 +179,9 @@ export const searchService = {
                     music.push({ ...m, ...origin });
                 }
             }
+            books.push(...(data.books ?? []).map(book => ({ ...book, ...origin })));
+            audiobooks.push(...(data.audiobooks ?? []).map(book => ({ ...book, ...origin })));
+            bookPeople.push(...(data.bookPeople ?? []).map(person => ({ ...person, ...origin })));
             for (const r of data.liveTv ?? []) {
                 const tagged = { ...r, ...origin };
                 const key = liveTvResultKey(tagged);
@@ -166,6 +191,6 @@ export const searchService = {
             }
         }
 
-        return { query, movies, tvShows, actors, collections, music, liveTv, failedServerIds, serverCount: servers.length };
+        return { query, movies, tvShows, actors, collections, music, liveTv, books, audiobooks, bookPeople, failedServerIds, serverCount: servers.length };
     }
 };
