@@ -554,6 +554,8 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Books.Details.IBookDetailsRepository, BookDetailsRepository>();
         services.AddScoped<Vora.Application.Comics.Details.IComicDetailsRepository, ComicDetailsRepository>();
         services.AddScoped<Vora.Application.Books.IBookRepository, BookRepository>();
+        services.AddScoped<Vora.Application.Books.ISpoilerGuard, SpoilerGuard>();
+        services.AddScoped<Vora.Application.Books.UpNext.IBookUpNextRepository, BookUpNextRepository>();
         services.AddScoped<Vora.Application.Comics.Scanning.IComicScanRepository, ComicScanRepository>();
         services.AddScoped<Vora.Application.Comics.IComicRepository, ComicRepository>();
         services.AddScoped<IRequestedBookRepository, RequestedBookRepository>();
@@ -729,6 +731,8 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Comics.IComicReadingManager, Vora.Application.Comics.ComicReadingManager>();
         services.AddScoped<Vora.Application.Comics.IComicPageManager, Vora.Application.Comics.ComicPageManager>();
         services.AddSingleton<Vora.Application.Dictionary.DictionaryCache>();
+        services.AddSingleton<Vora.Application.Books.UpNext.BookSeriesCache>();
+        services.AddScoped<Vora.Application.Books.UpNext.IBookUpNextManager, Vora.Application.Books.UpNext.BookUpNextManager>();
         services.AddScoped<Vora.Application.Dictionary.IDictionaryManager, Vora.Application.Dictionary.DictionaryManager>();
         services.AddScoped<Vora.Application.Comics.Panels.IComicPageEditor, Vora.Application.Comics.Panels.ComicPageEditor>();
         services.AddSingleton<Vora.Application.Books.Scanning.IEbookReader, Vora.Application.Books.Scanning.EbookReader>();
@@ -1095,6 +1099,7 @@ public static class ServiceRegistrationExtensions
             Vora.Plugins.Providers.Metron.MetronComicProvider.HttpClientName,
             Vora.Plugins.Providers.ComicVine.ComicVineComicProvider.HttpClientName,
             Vora.Plugins.Providers.Wiktionary.WiktionaryDictionaryProvider.HttpClientName,
+            Vora.Plugins.Providers.Wikidata.WikidataSeriesProvider.HttpClientName,
             Vora.Plugins.Providers.LibriVox.LibriVoxDiscoveryProvider.HttpClientName,
             Vora.Plugins.Providers.AniList.AniListDiscoveryProvider.HttpClientName,
         })

@@ -24,6 +24,7 @@ interface PluginReleaseData {
 
 const TYPE_LABELS: Record<string, string> = {
     BookMetadata: 'Book details',
+    BookSeries: 'Book series',
     Chronology: 'Story order',
     Collection_Sync: 'Collections',
     ComicMetadata: 'Comic details',

@@ -31,6 +31,7 @@ public interface IReadingStateRepository
     Task<UserReadingState?> GetStateAsync(Guid profileId, Guid bookId, CancellationToken cancellationToken = default);
     Task<List<UserReadingState>> GetStatesAsync(Guid profileId, IReadOnlyCollection<Guid> itemIds, CancellationToken cancellationToken = default);
     Task<List<UserReadingState>> GetEditionStatesAsync(Guid profileId, BookFacts book, CancellationToken cancellationToken = default);
+    Task<bool> SharesMarksAsync(Guid profileId, CancellationToken cancellationToken = default);
     Task<List<Guid>> GetOtherEditionIdsAsync(BookFacts book, CancellationToken cancellationToken = default);
     Task<ReadingHistoryEntry?> GetOpenHistoryAsync(Guid profileId, Guid bookId, CancellationToken cancellationToken = default);
     Task CloseHistoryAsync(Guid profileId, IReadOnlyCollection<Guid> itemIds, DateTime finishedAt, CancellationToken cancellationToken = default);

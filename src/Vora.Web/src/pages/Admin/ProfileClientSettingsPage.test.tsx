@@ -29,6 +29,7 @@ const settings: ClientSettingsVM = {
     playback: { autoSkipIntro: false, autoSkipCredits: false, autoPlayNext: true, upNextOrder: 'InOrder', episodeLayout: 'Row', minimumCreditsSceneSeconds: 15 },
     tracks: { audioLanguage: 'fra', subtitleLanguage: null, subtitleMode: null, preferHearingImpairedSubtitles: false, serverLanguage: 'eng', serverSubtitleMode: 'Default' },
     librarySort: { sort: null, descending: false },
+    reading: { spoilerGuard: false, linkedEditionsShareMarks: true, autoPlayNextBook: false },
 };
 
 const users = [{ id: 'u-parent', displayName: 'The Parents', profiles: [{ id: 'p-sam', name: 'Sam' }] }] as unknown as UserVM[];

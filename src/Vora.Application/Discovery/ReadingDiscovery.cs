@@ -43,6 +43,7 @@ public sealed class ReadingDiscovery(
     IReadingImportRepository shelf,
     IRequestRepository requests,
     ILibraryRepository libraries,
+    ISpoilerGuard spoilers,
     IEnumerable<IDiscoveryProvider> providers,
     ILogger<ReadingDiscovery> logger) : IReadingDiscovery
 {
@@ -84,9 +85,10 @@ public sealed class ReadingDiscovery(
 
         if (rowId.StartsWith(Popular, StringComparison.Ordinal))
         {
-            return Held(row.Section, row.Section == DiscoverySections.Comic
-                ? await repository.GetPopularComicsAsync(viewer.Access, RowSize, cancellationToken)
-                : await repository.GetPopularBooksAsync(FormatOf(row.Section), viewer.Access, RowSize, cancellationToken));
+            if (row.Section == DiscoverySections.Comic) return Held(row.Section, await repository.GetPopularComicsAsync(viewer.Access, RowSize, cancellationToken));
+            var books = await repository.GetPopularBooksAsync(FormatOf(row.Section), viewer.Access, RowSize, cancellationToken);
+            var hidden = await spoilers.FindHiddenAsync(profileId, books.Select(book => book.Id).ToList(), cancellationToken);
+            return Held(row.Section, books.Select(book => hidden.Contains(book.Id) ? book with { PosterUrl = null } : book));
         }
 
         if (profileId is not { } profile) return [];

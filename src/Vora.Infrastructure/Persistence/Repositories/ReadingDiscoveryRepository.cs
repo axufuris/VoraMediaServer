@@ -69,6 +69,7 @@ public sealed class ReadingDiscoveryRepository(VoraDbContext context) : IReading
 
         var seriesIds = finished.Select(series => series.Series).ToList();
         var candidates = await Openable(access)
+            .Unfinished(context, profileId)
             .Where(book => book.Format == format && seriesIds.Contains(book.SeriesId) && book.SeriesPosition != null)
             .Where(book => !context.UserReadingStates.Any(state => state.ProfileId == profileId && state.MediaItemId == book.Id && (state.Progress > 0 || state.TimesFinished > 0)))
             .OrderBy(book => book.SeriesPosition).ThenBy(book => book.Id)
