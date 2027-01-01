@@ -189,6 +189,7 @@ public class ServerSetting
     // limit caps what one profile can spend on it.
     public bool EnableAiMusicPlaylists { get; set; }
     public bool EnableAiPlaylistRequests { get; set; } = true;
+    public bool EnableBookRecaps { get; set; } = true;
     public int AiPlaylistRequestsPerDay { get; set; } = 10;
     public double AiPlaylistMatchWindow { get; set; } = 0.04;
     public DateTime? WeeklyMixLastRefreshedAt { get; set; }

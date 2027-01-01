@@ -157,6 +157,7 @@ public static class WebApplicationExtensions
         app.MapDictionaryEndpoints();
         app.MapComicEndpoints();
         app.MapReadAlongEndpoints();
+        app.MapRecapEndpoints();
         app.MapAiPlaylistEndpoints();
         app.MapOverlayTemplateEndpoints();
         app.MapPlaylistEndpoints();

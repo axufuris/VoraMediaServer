@@ -674,6 +674,10 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Books.ReadAlong.IReadAlongMaker, Vora.Application.Books.ReadAlong.ReadAlongMaker>();
         services.AddSingleton<Vora.Application.Books.ReadAlong.IReadAlongMeter, Vora.Application.Books.ReadAlong.ReadAlongMeter>();
         services.AddScoped<Vora.Application.Books.ReadAlong.IReadAlongManager, Vora.Application.Books.ReadAlong.ReadAlongManager>();
+        services.AddSingleton<Vora.Application.Books.Recaps.IRecapNotes, Vora.Application.Books.Recaps.RecapNotes>();
+        services.AddSingleton<Vora.Application.Books.Recaps.IRecapJobs, Vora.Application.Books.Recaps.RecapJobs>();
+        services.AddScoped<Vora.Application.Books.Recaps.IRecapWriter, Vora.Application.Books.Recaps.RecapWriter>();
+        services.AddScoped<Vora.Application.Books.Recaps.IRecapManager, Vora.Application.Books.Recaps.RecapManager>();
         services.AddScoped<Vora.Application.Books.IEditionManager, Vora.Application.Books.EditionManager>();
         services.AddHttpClient(Vora.Application.Books.ReadAlong.SpeechModelStore.ClientName);
         services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookTagReader, Vora.Application.Books.Scanning.AudiobookTagReader>();

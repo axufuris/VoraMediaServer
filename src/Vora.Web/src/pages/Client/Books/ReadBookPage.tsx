@@ -6,6 +6,7 @@ import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import BookReader from '../../../components/Reader/BookReader';
 import { useOwnNarration } from '../../../components/Reader/useOwnNarration';
+import { useBookRecap } from '../../../components/Reader/useBookRecap';
 import { useReaderNotes } from '../../../components/Reader/useReaderNotes';
 import { useReadingPlace } from '../../../components/Reader/useReadingPlace';
 import { usePlayer } from '../../../contexts/usePlayer';
@@ -104,6 +105,7 @@ function OpenReader({ open, serverId, onClose, onFailed }: OpenReaderProps) {
     const readingAlong = useReadingAlong();
     const renewals = useRef(0);
     const notes = useReaderNotes(book.id, book.title, serverId);
+    const recap = useBookRecap(book.id, serverId);
     const { dictionary } = useFeatureFlags();
     const lookUp = useCallback((word: string, language?: string) => dictionaryService.lookUp(word, language, serverId), [serverId]);
 
@@ -145,6 +147,7 @@ function OpenReader({ open, serverId, onClose, onFailed }: OpenReaderProps) {
             onRetry={renewAddress}
             canSearch
             notes={notes}
+            recap={recap}
             readAlong={readAlong}
             onNarration={setOwnNarration}
             startReadingAlong={open.startReadingAlong}
