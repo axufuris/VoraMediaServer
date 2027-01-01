@@ -85,7 +85,7 @@ public static class EbookEndpoints
         });
     }
 
-    private static async Task<IResult> ReadAsync(string token, string? path, HttpContext http, IEbookOpener opener, IStreamingTokenSigner signer, CancellationToken ct)
+    private static async Task<IResult> ReadAsync(string token, string? path, [FromQuery] int? side, HttpContext http, IEbookOpener opener, IStreamingTokenSigner signer, CancellationToken ct)
     {
         if (path == null
             || !signer.TryVerify(token, ReadScope, out var payload)
@@ -102,10 +102,16 @@ public static class EbookEndpoints
         if (path == "manifest.json") return Results.Json(ebook.Manifest, contentType: EbookManifest.MediaType);
         if (path == "positions.json") return Results.Json(ebook.Positions, contentType: EbookPositions.MediaType);
 
-        const string contentFolder = "content/";
-        return path.StartsWith(contentFolder, StringComparison.Ordinal) && await opener.ReadAsync(ebook, path[contentFolder.Length..], ct) is { } content
-            ? Results.Bytes(content.Content, content.ContentType, enableRangeProcessing: true)
-            : Results.NotFound();
+        var folderEnd = path.IndexOf('/') + 1;
+        var pathInBook = path[folderEnd..];
+        var content = path[..folderEnd] switch
+        {
+            "content/" => await opener.ReadAsync(ebook, pathInBook, ct),
+            "document/" => await opener.ReadDocumentAsync(ebook, pathInBook, ct),
+            "picture/" => await opener.ReadTvPictureAsync(ebook, pathInBook, side, ct),
+            _ => null
+        };
+        return content == null ? Results.NotFound() : Results.Bytes(content.Content, content.ContentType, enableRangeProcessing: true);
     }
 
     private static async Task<IResult> ListAnnotationsAsync(Guid bookId, ClaimsPrincipal user, IAnnotationManager manager, CancellationToken ct) =>

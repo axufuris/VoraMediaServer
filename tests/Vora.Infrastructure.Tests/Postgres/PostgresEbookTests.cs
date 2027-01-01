@@ -200,6 +200,25 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_tv_reads_a_page_as_a_document()
+    {
+        await SeedAsync();
+        AddEpub($"{Author}/Salt.epub", "Salt");
+        await ScanAsync();
+        var id = (await BooksAsync()).Single().Id;
+
+        await using var db = database.NewContext();
+        var opener = new EbookOpener(new BookRepository(db), new EbookShelf(), Options.Create(new StoragePathsOptions { ConvertedBooks = Path.Combine(_root, "converted") }), NullLogger<EbookOpener>.Instance);
+        var book = await opener.OpenAsync(id, (await opener.FindReadableFileAsync(id, Token)).FileId ?? Guid.Empty, Token) ?? throw new InvalidOperationException("The book did not open.");
+
+        var document = await opener.ReadDocumentAsync(book, "one.xhtml", Token);
+        document?.ContentType.Should().Be(Application.Books.Reading.Documents.ReadingDocument.MediaType);
+        Encoding.UTF8.GetString(document?.Content ?? []).Should().Contain("Words");
+        (await opener.ReadDocumentAsync(book, "two.xhtml", Token)).Should().BeNull();
+        (await opener.ReadTvPictureAsync(book, "one.xhtml", null, Token)).Should().BeNull();
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task The_latest_reading_wins_and_a_late_save_never_moves_it_back()
     {
         await SeedAsync();
