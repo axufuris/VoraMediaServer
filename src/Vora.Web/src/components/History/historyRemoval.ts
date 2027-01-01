@@ -8,16 +8,18 @@ export interface HistoryEntry {
     ids: string[];
 }
 
-export type HistoryKind = 'watch' | 'music' | 'books';
+export type HistoryKind = 'watch' | 'music' | 'audiobooks' | 'ebooks';
 
 const EFFECT: Record<HistoryKind, string> = {
     watch: 'Most Watched and Popular. Watched marks, resume points and Continue Watching stay as they are.',
     music: 'Recently Played, top songs and Popular. Likes, ratings and playlists stay as they are.',
-    books: 'your listening history. Your place in the book, its finished mark and its bookmarks stay as they are.',
+    audiobooks: 'your listening history. Your place in the book, its finished mark and its bookmarks stay as they are.',
+    ebooks: 'your reading history. Your place in the book, its finished mark and its bookmarks stay as they are.',
 };
 
 export function confirmationText(entry: HistoryEntry, kind: HistoryKind): string {
-    const plays = entry.ids.length === 1 ? 'This play' : `These ${entry.ids.length} plays`;
+    const [one, many] = kind === 'ebooks' ? ['entry', 'entries'] : ['play', 'plays'];
+    const plays = entry.ids.length === 1 ? `This ${one}` : `These ${entry.ids.length} ${many}`;
     const verbs = entry.ids.length === 1 ? 'is deleted from the history and stops' : 'are deleted from the history and stop';
     return `${entry.title}\n\n${plays} ${verbs} counting in ${EFFECT[kind]}\n\nThis can't be undone.`;
 }
@@ -54,7 +56,7 @@ export async function removeWithConfirmation(
                     : 'This is still playing. Remove it once it has stopped.',
             });
         } else if (result.removed === 0) {
-            await dialog.alert({ title: 'Nothing removed', message: 'This play is no longer in the history, or it belongs to another profile.' });
+            await dialog.alert({ title: 'Nothing removed', message: 'It is no longer in the history, or it belongs to another profile.' });
         }
         return true;
     } catch (error) {
