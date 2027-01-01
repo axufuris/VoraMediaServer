@@ -1,24 +1,26 @@
 import { useState } from 'react';
-import type { BookFormat } from '../../api/Books/bookService';
 import Chip from '../Client/Primitives/Chip';
 import { TextField } from '../Client/Primitives/Field';
 import MenuItem from '../Client/Primitives/MenuItem';
-import { sortsFor, startsDescending, STATUSES, type BookView } from './bookView';
+import { STATUSES, type LibraryView } from './bookView';
 
-interface BookToolbarProps {
-    format: BookFormat;
-    view: BookView;
-    onChange: (view: BookView) => void;
+interface BookToolbarProps<S extends string> {
+    sorts: readonly { value: S; label: string }[];
+    startsDescending: (sort: S) => boolean;
+    noun: string;
+    nouns?: string;
+    view: LibraryView<S>;
+    onChange: (view: LibraryView<S>) => void;
     search: string;
     onSearch: (search: string) => void;
     count: number;
 }
 
-export default function BookToolbar({ format, view, onChange, search, onSearch, count }: BookToolbarProps) {
+export default function BookToolbar<S extends string>({ sorts, startsDescending, noun, nouns = `${noun}s`, view, onChange, search, onSearch, count }: BookToolbarProps<S>) {
     return (
         <div className="mb-6 flex flex-wrap items-center gap-2">
             <ChoiceMenu label="Show" options={STATUSES} value={view.status} onChoose={status => onChange({ ...view, status })} />
-            <ChoiceMenu label="Sort" options={sortsFor(format)} value={view.sort} onChoose={sort => onChange({ ...view, sort, descending: startsDescending(sort) })} />
+            <ChoiceMenu label="Sort" options={sorts} value={view.sort} onChoose={sort => onChange({ ...view, sort, descending: startsDescending(sort) })} />
             <Chip
                 size="lg"
                 type="button"
@@ -34,13 +36,13 @@ export default function BookToolbar({ format, view, onChange, search, onSearch, 
                 type="search"
                 fieldSize="sm"
                 aria-label="Search this library"
-                placeholder="Search books"
+                placeholder={`Search ${nouns}`}
                 value={search}
                 onChange={event => onSearch(event.target.value)}
                 className="w-56 max-md:w-full"
             />
             <span className="ml-auto text-sm" style={{ color: 'var(--vora-text-muted)' }} role="status">
-                {count.toLocaleString()} {count === 1 ? 'book' : 'books'}
+                {count.toLocaleString()} {count === 1 ? noun : nouns}
             </span>
         </div>
     );

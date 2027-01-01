@@ -9,6 +9,7 @@ public static class RequestApprovalReasons
     public const string EBooksRequireApproval = "EBOOKS_REQUIRE_APPROVAL";
     public const string AudiobooksRequireApproval = "AUDIOBOOKS_REQUIRE_APPROVAL";
     public const string ComicsRequireApproval = "COMICS_REQUIRE_APPROVAL";
+    public const string WeeklyLimitReached = "WEEKLY_LIMIT_REACHED";
     public const string CouldNotSend = "COULD_NOT_SEND";
     public const string MetadataUnavailable = "METADATA_UNAVAILABLE";
     public const string MetadataIncomplete = "METADATA_INCOMPLETE";
