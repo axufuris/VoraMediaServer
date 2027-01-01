@@ -5,7 +5,7 @@ namespace Vora.Application.Books;
 
 public static class AudiobookStreaming
 {
-    public const double SegmentSeconds = 10.24;
+    public const double SegmentSeconds = 2.56;
     public const int OriginalKbps = 128;
     public const string PlaylistName = "index.m3u8";
     public const string FileName = "book";
@@ -33,7 +33,7 @@ public static class AudiobookStreaming
     public static string Playlist(double lengthSeconds)
     {
         var count = SegmentCount(lengthSeconds);
-        var playlist = new StringBuilder("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:11\n#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-PLAYLIST-TYPE:VOD\n");
+        var playlist = new StringBuilder("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:3\n#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-PLAYLIST-TYPE:VOD\n");
         for (var i = 0; i < count; i++)
         {
             var seconds = i == count - 1 ? Math.Max(0.01, lengthSeconds - i * SegmentSeconds) : SegmentSeconds;
