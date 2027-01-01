@@ -6,12 +6,14 @@ import BookRecapsSettings from '../../components/Admin/Ai/BookRecapsSettings';
 import HealthBadge from '../../components/Admin/Primitives/HealthBadge';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
 
+const sentTo = (status: AiStatus) => (status.isOpenAi ? 'OpenAI' : status.host);
+
 function StatusLine({ status }: { status: AiStatus | null }) {
     if (!status) return null;
     if (!status.configured) {
         return <HealthBadge tone="neutral" showDot={false}>Not set up</HealthBadge>;
     }
-    const where = status.isOpenAi ? 'OpenAI' : status.host;
+    const where = sentTo(status);
     return status.embeddings
         ? <HealthBadge tone="ok">Using {where}</HealthBadge>
         : <HealthBadge tone="warn">Using {where}, without recommendations or AI playlists</HealthBadge>;
@@ -45,7 +47,7 @@ export default function AiSettingsPage() {
                     </div>
                     <AiSettingsForm serverId={serverId} idPrefix="ai-settings" onSaved={loadStatus} />
                 </section>
-                <BookRecapsSettings serverId={serverId} />
+                <BookRecapsSettings serverId={serverId} sentTo={status?.configured ? sentTo(status) : undefined} />
             </div>
         </div>
     );

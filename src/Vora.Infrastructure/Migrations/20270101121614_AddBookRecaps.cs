@@ -22,7 +22,7 @@ namespace Vora.Infrastructure.Migrations
                 table: "ServerSettings",
                 type: "boolean",
                 nullable: false,
-                defaultValue: true);
+                defaultValue: false);
         }
 
         /// <inheritdoc />

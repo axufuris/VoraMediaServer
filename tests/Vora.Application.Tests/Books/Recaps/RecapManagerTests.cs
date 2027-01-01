@@ -23,7 +23,7 @@ public class RecapManagerTests
     private readonly ISystemSettingsRepository _settings = Substitute.For<ISystemSettingsRepository>();
     private readonly IRecapWriter _writer = Substitute.For<IRecapWriter>();
     private readonly UserProfile _me = new() { Name = "Me", BookRecapsEnabled = true };
-    private readonly ServerSetting _server = new();
+    private readonly ServerSetting _server = new() { EnableBookRecaps = true };
     private readonly Guid _book = Guid.NewGuid();
     private readonly MediaAccessFilter _access = MediaAccessFilter.Everything;
     private readonly RecapManager _manager;
@@ -80,6 +80,14 @@ public class RecapManagerTests
         (await Start())!.State.Should().Be(RecapState.None);
 
         await _writer.DidNotReceiveWithAnyArgs().WriteAsync(default, default, default, default!, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task It_is_not_offered_until_an_admin_turns_it_on()
+    {
+        _server.EnableBookRecaps = new ServerSetting().EnableBookRecaps;
+
+        (await Get())!.IsAvailable.Should().BeFalse();
     }
 
     [Fact]

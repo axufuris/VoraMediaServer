@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { systemSettingsAdminService } from '../../../api/System/systemSettingsAdminService';
 import Switch from '../../Client/Primitives/Switch';
 
-export default function BookRecapsSettings({ serverId }: { serverId?: string }) {
+export default function BookRecapsSettings({ serverId, sentTo }: { serverId?: string; sentTo?: string }) {
     const [isOn, setIsOn] = useState<boolean | null>(null);
     const [saving, setSaving] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
@@ -41,7 +41,7 @@ export default function BookRecapsSettings({ serverId }: { serverId?: string }) 
                     Lets readers ask for a recap of an e-book and a list of who is who, up to the page they are on. Each profile has to turn recaps on for itself first.
                 </p>
                 <p className="mt-2 text-[13px] text-[var(--vora-text-muted)]">
-                    What leaves this server: the text of the book up to that page, sent to the connection above when a reader asks. Titles, names, notes and highlights are not sent. A long book is sent once in parts of about 6,000 tokens, and only the new pages after that. A model you run yourself needs room for about 8,000 tokens.
+                    What leaves this server: the text of the book up to that page, sent to {sentTo ?? 'the AI connection above'} when a reader asks. It is off until you turn it on. Titles, names, notes and highlights are not sent. A long book is sent once in parts of about 6,000 tokens, and only the new pages after that. A model you run yourself needs room for about 8,000 tokens.
                 </p>
                 {problem && <p role="alert" className="mt-2 text-xs text-[var(--vora-danger-text)]">{problem}</p>}
             </div>

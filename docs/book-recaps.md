@@ -21,7 +21,7 @@ A recap is made in the background (`RecapJobs`), one at a time per profile, and 
 
 ## Who can use it
 
-- **The server**: `ServerSetting.EnableBookRecaps`, on by default, on the AI page. Without an AI connection that can chat, nothing is offered.
+- **The server**: `ServerSetting.EnableBookRecaps`, off until an admin turns it on, on the AI page, which names where the text goes. Without an AI connection that can chat, nothing is offered.
 - **The profile**: `UserProfile.BookRecapsEnabled`, off until the profile turns it on in the panel, which first says what is sent and where. Turning it off forgets the recaps written for it.
 
 What leaves the server is the book's text up to the page, and nothing about the reader. Calls go through `IOpenAiClient` as `book_recaps`, so the monthly limit, house rules and usage page cover them.
