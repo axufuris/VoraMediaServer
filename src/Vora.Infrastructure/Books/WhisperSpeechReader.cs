@@ -49,8 +49,8 @@ public sealed class WhisperSpeechReader(ILogger<WhisperSpeechReader> logger) : I
     public static List<string> SoundArguments(string listPath, double skipSeconds, double lengthSeconds, string soundPath) =>
     [
         "-hide_banner", "-nostdin", "-loglevel", "error", "-y",
-        "-ss", Number(skipSeconds), "-f", "concat", "-safe", "0", "-i", listPath, "-t", Number(lengthSeconds),
-        "-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", soundPath
+        "-copyts", "-f", "concat", "-safe", "0", "-i", listPath, "-t", Number(lengthSeconds),
+        "-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1", "-af", FFmpegAudiobookSegments.CutTo(skipSeconds), "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", soundPath
     ];
 
     public static List<string> SpeechArguments(SpeechRequest request, string soundPath, string outputPath, int threads) =>
