@@ -58,6 +58,7 @@ describe('lazyPage', () => {
         );
 
         expect(await screen.findByText("This page couldn't be shown")).toBeInTheDocument();
+        expect(screen.getByText(/files didn't arrive/)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
     });
 

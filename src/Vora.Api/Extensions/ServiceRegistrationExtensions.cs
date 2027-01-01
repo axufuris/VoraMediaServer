@@ -677,6 +677,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Books.Details.ICatalogCredits, Vora.Application.Books.Details.CatalogCredits>();
         services.AddScoped<Vora.Application.Books.Details.IBookDetailsManager, Vora.Application.Books.Details.BookDetailsManager>();
         services.AddScoped<Vora.Application.ReaderApps.IReaderAppRepository, Vora.Infrastructure.Persistence.Repositories.ReaderAppRepository>();
+        services.AddScoped<Vora.Application.BookDownloads.IBookDownloadManager, Vora.Application.BookDownloads.BookDownloadManager>();
         services.AddScoped<Vora.Application.ReaderApps.IReaderAppKeyManager, Vora.Application.ReaderApps.ReaderAppKeyManager>();
         services.AddScoped<Vora.Application.ReaderApps.IReaderAppFiles, Vora.Application.ReaderApps.ReaderAppFiles>();
         services.AddScoped<Vora.Application.ReaderApps.IKoreaderSyncManager, Vora.Application.ReaderApps.KoreaderSyncManager>();

@@ -22,7 +22,8 @@ public class EmailTemplateManager : IEmailTemplateManager
             [EmailTemplateKey.RequestAvailable] = ("Request available", "Sent when a previously requested media item lands in the library."),
             [EmailTemplateKey.TestEmail] = ("Test email", "Sent from the admin email settings test button."),
             [EmailTemplateKey.EmailChange] = ("Email change confirmation", "Sent to a new address to confirm an account email change."),
-            [EmailTemplateKey.EmailChangedNotice] = ("Email changed notice", "Sent to the previous address after an account email change is applied.")
+            [EmailTemplateKey.EmailChangedNotice] = ("Email changed notice", "Sent to the previous address after an account email change is applied."),
+            [EmailTemplateKey.BookDelivery] = ("Book for an e-reader", "Carries a book or comic to the e-reader address a profile saved. E-readers ignore the text.")
         };
 
     private readonly IEmailTemplateRepository _templateRepo;

@@ -64,6 +64,11 @@ public static class EmailTemplateVariables
                 new() { Name = UserName, Description = "The display name of the user whose email changed." },
                 new() { Name = NewEmail, Description = "The new email address the account was changed to." },
                 new() { Name = ServerName, Description = "The configured server name." }
+            },
+            [EmailTemplateKey.BookDelivery] = new List<EmailTemplateVariable>
+            {
+                new() { Name = MediaTitle, Description = "The title of the book or comic." },
+                new() { Name = ServerName, Description = "The configured server name." }
             }
         };
 
