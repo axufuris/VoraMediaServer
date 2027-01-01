@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
 using Vora.Application.Books.Scanning;
+using Vora.Application.Comics.Names;
 using Vora.Application.Libraries;
 using Vora.Application.Logging;
 using Vora.Application.Media;
@@ -28,13 +29,16 @@ public sealed class ComicScanManager(
     IMediaRepository media,
     ISeriesMultiAudioCanvases canvases,
     IComicFileReader reader,
+    ComicTwins twins,
     ComicPageCache pages,
     IClientNotifier notifier,
     IBookArrivals arrivals,
     IFileGenreFiller genres,
+    IReadingRulesHistory rules,
     ILogger<ComicScanManager> logger) : IComicScanManager
 {
     private const int FilesReadAtOnce = 4;
+    private const int FilesReadAgainAtOnce = 2;
     private static readonly TimeSpan SameMoment = TimeSpan.FromSeconds(1);
 
     private sealed record ScanTarget(string Name, List<string> Folders, string? Pattern, List<string> Exclude);
@@ -86,58 +90,70 @@ public sealed class ComicScanManager(
         using var inLibrary = logger.BeginScope(new LogSubject { Library = target.Name, LibraryId = libraryId, Job = ReadingJobs.Scan });
         var known = (await comics.GetKnownFilesAsync(libraryId)).GroupBy(f => f.FilePath, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         var refused = (await refusals.GetUnreadableFilesAsync(libraryId, cancellationToken)).ToDictionary(f => f.FilePath, StringComparer.Ordinal);
+        var readThisWaySince = await rules.InUseSinceAsync(ReadingRules.Comics);
         var due = files
-            .Where(file => force || IsDue(file.Path, known.GetValueOrDefault(file.Path), refused.GetValueOrDefault(file.Path)))
+            .Where(file => force || IsDue(file.Path, known.GetValueOrDefault(file.Path), refused.GetValueOrDefault(file.Path), readThisWaySince))
             .OrderBy(file => file.Path, NaturalPathComparer.Instance)
             .ToList();
 
+        var volumes = due.Count == 0 ? ComicVolumesOnDisk.None : VolumesOnDisk(target, files.Select(file => file.Path).Concat(known.Keys));
+
+        var atOnce = due.Exists(file => !known.ContainsKey(file.Path)) ? FilesReadAtOnce : FilesReadAgainAtOnce;
         int added = 0, updated = 0, failed = 0, done = 0;
         var changed = new ConcurrentBag<Guid>();
         var series = new ConcurrentDictionary<Guid, bool>();
+        var nowFirst = new ConcurrentDictionary<string, bool>(StringComparer.Ordinal);
         using var saving = new SemaphoreSlim(1, 1);
 
         try
         {
-            await Parallel.ForEachAsync(due, new ParallelOptions { MaxDegreeOfParallelism = FilesReadAtOnce, CancellationToken = cancellationToken }, async (file, ct) =>
+            foreach (var round in due.GroupBy(file => ComicFileNames.CopyNumberOf(file.Path)).OrderBy(copies => copies.Key))
             {
-                using var inFile = logger.BeginScope(new LogSubject { Item = Path.GetFileName(file.Path), ItemId = known.GetValueOrDefault(file.Path)?.BookId });
-                progress.Report($"Reading {Path.GetFileName(file.Path)}… ({Volatile.Read(ref done) + 1}/{due.Count})");
-                try
+                await Parallel.ForEachAsync(round, new ParallelOptions { MaxDegreeOfParallelism = atOnce, CancellationToken = cancellationToken }, async (file, ct) =>
                 {
-                    var reading = await reader.ReadAsync(libraryId, file.Root, file.Path, target.Pattern, ct);
-                    await saving.WaitAsync(ct);
+                    using var inFile = logger.BeginScope(new LogSubject { Item = Path.GetFileName(file.Path), ItemId = known.GetValueOrDefault(file.Path)?.BookId });
+                    progress.Report($"Reading {Path.GetFileName(file.Path)}… ({Volatile.Read(ref done) + 1}/{due.Count})");
                     try
                     {
-                        if (reading.Record is { } record)
+                        var onlyReadAgain = !force && known.TryGetValue(file.Path, out var before) && !HasChanged(file.Path, before);
+                        var reading = await reader.ReadAsync(libraryId, file.Root, file.Path, volumes, target.Pattern, withCover: !onlyReadAgain, ct);
+                        await saving.WaitAsync(ct);
+                        try
                         {
-                            var saved = await comics.SaveAsync(record, ct);
-                            changed.Add(saved.Id);
-                            foreach (var id in saved.ChangedSeriesIds) series.TryAdd(id, true);
-                            if (saved.IsNew) added++;
-                            else updated++;
-                            if (refused.ContainsKey(file.Path)) await refusals.ForgetUnreadableFilesAsync(libraryId, [file.Path], ct);
+                            if (reading.Record is { } record)
+                            {
+                                var saved = await comics.SaveAsync(await twins.PlaceAsync(record, ct), ct);
+                                if (saved.NeedsCover && await reader.ReadCoverAsync(file.Path, ct) is { } cover) await comics.SetCoverAsync(saved.Id, cover, ct);
+                                if (saved.NowFirst is { } first) nowFirst.TryAdd(first, true);
+                                changed.Add(saved.Id);
+                                foreach (var id in saved.ChangedSeriesIds) series.TryAdd(id, true);
+                                if (saved.IsNew) added++;
+                                else updated++;
+                                if (refused.ContainsKey(file.Path)) await refusals.ForgetUnreadableFilesAsync(libraryId, [file.Path], ct);
+                            }
+                            else
+                            {
+                                Interlocked.Increment(ref failed);
+                                await RefuseAsync(libraryId, file.Path, reading.WhyNot ?? "The file could not be read.", ct);
+                            }
                         }
-                        else
+                        finally
                         {
-                            Interlocked.Increment(ref failed);
-                            await RefuseAsync(libraryId, file.Path, reading.WhyNot ?? "The file could not be read.", ct);
+                            saving.Release();
                         }
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        Interlocked.Increment(ref failed);
+                        logger.LogError(ex, "Could not add the comic {FilePath}.", file.Path);
                     }
                     finally
                     {
-                        saving.Release();
+                        Interlocked.Increment(ref done);
                     }
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    Interlocked.Increment(ref failed);
-                    logger.LogError(ex, "Could not add the comic {FilePath}.", file.Path);
-                }
-                finally
-                {
-                    Interlocked.Increment(ref done);
-                }
-            });
+                });
+            }
+            await ReadFirstFilesAsync(libraryId, target, nowFirst.Keys, volumes, cancellationToken);
         }
         finally
         {
@@ -158,19 +174,48 @@ public sealed class ComicScanManager(
         return result;
     }
 
+    private async Task ReadFirstFilesAsync(Guid libraryId, ScanTarget target, IEnumerable<string> paths, ComicVolumesOnDisk volumes, CancellationToken cancellationToken)
+    {
+        foreach (var path in paths)
+        {
+            if (target.Folders.Where(folder => LibraryFolders.Contains(folder, path)).MaxBy(folder => folder.Length) is not { } root || !ComicsIn(root, [path], target).Any()) continue;
+            try
+            {
+                var reading = await reader.ReadAsync(libraryId, root, path, volumes, target.Pattern, cancellationToken: cancellationToken);
+                if (reading.Record is { } record) await comics.SaveAsync(await twins.PlaceAsync(record, cancellationToken), cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogError(ex, "Could not read the comic {FilePath} again after another file left it.", path);
+            }
+        }
+    }
+
+    private static ComicVolumesOnDisk VolumesOnDisk(ScanTarget target, IEnumerable<string> paths) =>
+        new(paths.Distinct(StringComparer.Ordinal)
+            .Select(path => target.Folders.Where(folder => LibraryFolders.Contains(folder, path)).MaxBy(folder => folder.Length) is { } root && ComicsIn(root, [path], target).Any() ? Path.GetRelativePath(root, path) : null)
+            .OfType<string>(), target.Pattern);
+
     private async Task RefuseAsync(Guid libraryId, string path, string reason, CancellationToken cancellationToken)
     {
         logger.LogWarning("Left {FilePath} out of its comic library: {Reason}", path, reason);
         await refusals.SaveUnreadableFileAsync(libraryId, new UnreadableBookFile(path, LinkedFiles.SizeOnDisk(path) ?? 0, File.GetLastWriteTimeUtc(path), reason, DateTime.UtcNow), cancellationToken);
     }
 
-    private static bool IsDue(string path, KnownBookFile? known, UnreadableBookFile? refused)
+    private static bool IsDue(string path, KnownBookFile? known, UnreadableBookFile? refused, DateTime readThisWaySince)
+    {
+        if (refused != null)
+        {
+            return refused.SizeBytes != (LinkedFiles.SizeOnDisk(path) ?? 0) || (refused.ModifiedAt - File.GetLastWriteTimeUtc(path)).Duration() > SameMoment;
+        }
+        return known is not { LastAnalyzedAt: { } analyzed } || analyzed < readThisWaySince || HasChanged(path, known);
+    }
+
+    private static bool HasChanged(string path, KnownBookFile known)
     {
         var size = LinkedFiles.SizeOnDisk(path);
         var written = File.GetLastWriteTimeUtc(path);
-        if (refused != null) return refused.SizeBytes != (size ?? 0) || (refused.ModifiedAt - written).Duration() > SameMoment;
-        if (known is not { LastAnalyzedAt: { } analyzed }) return true;
-        return (size != null && size != known.SizeBytes) || (written > analyzed && written <= DateTime.UtcNow);
+        return known.LastAnalyzedAt is not { } analyzed || (size != null && size != known.SizeBytes) || (written > analyzed && written <= DateTime.UtcNow);
     }
 
     private async Task<int> RemoveMissingFilesAsync(Guid libraryId, Func<string, bool> covers, CancellationToken cancellationToken)

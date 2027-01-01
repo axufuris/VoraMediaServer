@@ -744,6 +744,10 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Voices.IVoiceEncoder, Vora.Infrastructure.Voices.FFmpegVoiceEncoder>();
         services.AddSingleton<Vora.Application.Voices.IVoiceManager, Vora.Application.Voices.VoiceManager>();
         services.AddSingleton<Vora.Application.Comics.Scanning.IComicFileReader, Vora.Application.Comics.Scanning.ComicFileReader>();
+        services.AddSingleton<Vora.Application.Comics.Scanning.IComicComparer, Vora.Application.Comics.Scanning.ComicComparer>();
+        services.AddScoped<Vora.Application.Comics.Scanning.ComicTwins>();
+        services.AddScoped<Vora.Application.Comics.Scanning.ComicMisnamedFiles>();
+        services.AddScoped<Vora.Application.Books.Scanning.IReadingRulesHistory, Vora.Application.Books.Scanning.ReadingRulesHistory>();
         services.AddScoped<Vora.Application.Comics.Scanning.IComicScanManager, Vora.Application.Comics.Scanning.ComicScanManager>();
         services.AddScoped<Vora.Application.Comics.Details.IComicDetailsManager, Vora.Application.Comics.Details.ComicDetailsManager>();
         services.AddScoped<Vora.Application.Comics.IComicReadingManager, Vora.Application.Comics.ComicReadingManager>();
