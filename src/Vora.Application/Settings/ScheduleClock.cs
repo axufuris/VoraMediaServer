@@ -1,3 +1,5 @@
+using System.Security;
+
 namespace Vora.Application.Settings;
 
 // Every scheduled job compares "the time now" against a time an admin typed
@@ -53,7 +55,8 @@ public static class ScheduleClock
             zone = TimeZoneInfo.FindSystemTimeZoneById(id);
             return true;
         }
-        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException)
+        // A folder of zones, such as "America", is a SecurityException on Linux.
+        catch (Exception ex) when (ex is TimeZoneNotFoundException or InvalidTimeZoneException or SecurityException)
         {
             zone = TimeZoneInfo.Utc;
             return false;
