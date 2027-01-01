@@ -2808,6 +2808,9 @@ public partial class MediaRepository : IMediaRepository
         return libraries.Where(l => l.Type.HasVideoContent()).Select(l => l.Id).ToList();
     }
 
+    public Task<bool> IsHomeVideoLibraryAsync(Guid libraryId) =>
+        _context.MediaLibraries.AnyAsync(l => l.Id == libraryId && l.Type == LibraryType.HomeVideo);
+
     public async Task<List<PendingOverlay>> GetItemsPendingOverlayGenerationAsync(Guid libraryId, IReadOnlyDictionary<string, DateTime> templateUpdatedAt, int currentLayoutVersion)
     {
         var query = _context.MediaItems
