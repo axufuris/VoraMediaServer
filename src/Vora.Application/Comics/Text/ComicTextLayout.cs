@@ -32,7 +32,7 @@ public static class ComicTextLayout
         public int Size => IsUpright ? Box.Width : Box.Height;
     }
 
-    public static IReadOnlyList<ComicTextRegion> Arrange(byte[] picture, IReadOnlyList<ComicTextLine> found, IReadOnlyList<ComicPanel> panels, bool rightToLeft, bool isDoublePage)
+    public static IReadOnlyList<ComicTextRegion> Group(byte[] picture, IReadOnlyList<ComicTextLine> found)
     {
         using var image = Image.Load<Rgb24>(FirstFrame, picture);
         if (image.Width > WorkingWidth) image.Mutate(page => page.Resize(WorkingWidth, 0));
@@ -41,11 +41,27 @@ public static class ComicTextLayout
         if (lines.Count == 0) return [];
 
         var usual = lines.Select(line => line.Size).Order().ElementAt(lines.Count / 2);
-        var regions = Grouped(lines, shape)
+        return Grouped(lines, shape)
             .Select(group => Describe(group, shape, usual, image.Bounds))
             .OfType<ComicTextRegion>()
             .ToList();
-        return InOrder(regions, panels, rightToLeft, isDoublePage);
+    }
+
+    public static IReadOnlyList<ComicTextRegion> InOrder(IReadOnlyList<ComicTextRegion> regions, IReadOnlyList<ComicPanel> panels, bool rightToLeft, bool isDoublePage)
+    {
+        if (panels.Count == 0) return Sorted(regions, isDoublePage).ToList();
+        return regions
+            .Select(region => region with { Panel = PanelOf(region.Place, panels) })
+            .GroupBy(region => region.Panel)
+            .OrderBy(group => group.Key)
+            .SelectMany(group => Sorted([.. group], false))
+            .ToList();
+
+        IEnumerable<ComicTextRegion> Sorted(IReadOnlyList<ComicTextRegion> some, bool acrossTwoPages)
+        {
+            var byPlace = some.ToLookup(region => region.Place);
+            return ComicPanelOrder.Sort(byPlace.Select(each => each.Key).ToList(), rightToLeft, acrossTwoPages).SelectMany(place => byPlace[place]);
+        }
     }
 
     private static Line? OnPage(ComicTextLine line, Rectangle page)
@@ -139,23 +155,6 @@ public static class ComicTextLayout
                 : Shared(first.Box.Top, first.Box.Bottom, line.Box.Top, line.Box.Bottom) >= Math.Min(first.Size, line.Size) * SameLine).ToList();
             foreach (var line in row.OrderBy(line => first.IsUpright ? line.Box.Top : line.Box.Left)) yield return line;
             waiting.RemoveAll(row.Contains);
-        }
-    }
-
-    private static List<ComicTextRegion> InOrder(List<ComicTextRegion> regions, IReadOnlyList<ComicPanel> panels, bool rightToLeft, bool isDoublePage)
-    {
-        if (panels.Count == 0) return Sorted(regions, isDoublePage).ToList();
-        return regions
-            .Select(region => region with { Panel = PanelOf(region.Place, panels) })
-            .GroupBy(region => region.Panel)
-            .OrderBy(group => group.Key)
-            .SelectMany(group => Sorted([.. group], false))
-            .ToList();
-
-        IEnumerable<ComicTextRegion> Sorted(List<ComicTextRegion> some, bool acrossTwoPages)
-        {
-            var byPlace = some.ToLookup(region => region.Place);
-            return ComicPanelOrder.Sort(byPlace.Select(each => each.Key).ToList(), rightToLeft, acrossTwoPages).SelectMany(place => byPlace[place]);
         }
     }
 
