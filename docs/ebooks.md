@@ -14,6 +14,7 @@ An Ebook library (`LibraryType.EBook`) holds books to read. It shares its tables
 
 `EbookScanManager` lists the files and reads only new and changed ones, four at a time. EPUB files go first, so the other formats of a title find their book already there.
 
+- **Each book is saved in one transaction** (`BookScanRepository`, comics too): a save waits for the disk once instead of three or four times, and a book that fails leaves no work, series or author behind.
 - **A new file joins a book** when the work and language match and either every file of that book is gone (it was moved), or the book has files in the same folder and none of this format.
 - **Names** (`EbookReader`, `EbookIdentities`). Calibre's `metadata.opf` beside the file wins, then the file's own details, then its path. In a folder with several books, `metadata.opf` counts only for the book whose title it names. A title a program left behind (`Microsoft Word - draft.doc`, `Unknown`) is not used. A one-word title that matches the file name is used unless it looks like a file name (`tpl_v2`, `lighthouse`).
 - **Paths** (`LocalEbookPatterns`): `Author/Title (12)/file`, `Author/Series/02 - Title`, `Author/Title`, `Author - Title`, `Author - [Series 03] - Title` and the like. A library's own pattern is tried first and needs a `Title` or `FileTitle` group.
