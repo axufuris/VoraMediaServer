@@ -175,6 +175,17 @@ describe('BookReader notes', () => {
         await waitFor(() => expect(state.engine!.clearSelection).toHaveBeenCalled());
     });
 
+    it('looks a selected word up in the book\'s dictionary, and offers nothing for a long passage', async () => {
+        const onLookUp = vi.fn(async () => ({ word: 'whale', creditText: 'From here', creditUrl: 'https://example.com', meanings: [{ word: 'whale', definitions: [{ text: 'A large cetacean.' }] }] }));
+        await openBook({ notes: notesWith(), onLookUp });
+        act(() => state.events!.selected({ ...selection, text: 'Call me Ishmael, whoever you are' }));
+        expect(screen.queryByRole('button', { name: 'Look up' })).not.toBeInTheDocument();
+        act(() => state.events!.selected({ ...selection, text: 'whale ' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Look up' }));
+        expect(await screen.findByText('A large cetacean.')).toBeInTheDocument();
+        expect(onLookUp).toHaveBeenCalledWith('whale', undefined);
+    });
+
     it('adds a note to the selected text, and one about the page without any text', async () => {
         const notes = notesWith();
         await openBook({ notes });

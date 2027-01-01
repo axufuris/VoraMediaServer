@@ -29,6 +29,7 @@ export interface ReaderMatch {
 }
 
 export interface ReaderOpened {
+    language?: string;
     title: string;
     contents: ContentsEntry[];
     pages: number;
@@ -135,6 +136,7 @@ export class ReaderCore {
         this.opening = false;
         return {
             title: this.book.manifest.metadata.title,
+            language: [this.book.manifest.metadata.language].flat()[0],
             contents: this.contents,
             pages: this.book.positions.length,
             fixed: this.book.manifest.metadata.layout === 'fixed',

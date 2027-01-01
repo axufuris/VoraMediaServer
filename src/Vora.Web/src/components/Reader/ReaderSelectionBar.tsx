@@ -10,11 +10,12 @@ interface ReaderSelectionBarProps {
     selection: ReaderSelection;
     background: string;
     onHighlight: (color: MarkColor) => void;
+    onLookUp?: () => void;
     onNote: () => void;
     onCopy: () => void;
 }
 
-export default function ReaderSelectionBar({ selection, background, onHighlight, onNote, onCopy }: ReaderSelectionBarProps) {
+export default function ReaderSelectionBar({ selection, background, onHighlight, onLookUp, onNote, onCopy }: ReaderSelectionBarProps) {
     const barRef = useRef<HTMLDivElement>(null);
     const [at, setAt] = useState({ left: 0, top: 0 });
     const { left, top, width, height } = selection.box;
@@ -41,6 +42,7 @@ export default function ReaderSelectionBar({ selection, background, onHighlight,
             className="vora-panel absolute z-[15] flex w-max items-center gap-1 rounded-[var(--vora-shape-dialog)] p-1 text-[var(--vora-text-primary)]"
         >
             <MarkColorPicker background={background} labelFor={color => `Highlight in ${color.toLowerCase()}`} onPick={onHighlight} />
+            {onLookUp && <Button type="button" variant="ghost" size="sm" onClick={onLookUp}>Look up</Button>}
             <Button type="button" variant="ghost" size="sm" onClick={onNote}>Note</Button>
             <Button type="button" variant="ghost" size="sm" onClick={onCopy}>Copy</Button>
         </div>

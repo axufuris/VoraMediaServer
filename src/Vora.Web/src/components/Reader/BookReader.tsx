@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useFullscreen } from '../Player/Controls/useFullscreen';
 import type { Annotation } from '../../api/Books/annotationService';
+import { canLookUp, type DictionaryEntry } from '../../api/Books/dictionaryService';
 import { useDialog } from '../../dialogs';
 import { copyText } from '../../utils/copyText';
 import { topModalCard } from '../../hooks/useModalEscape';
@@ -14,6 +15,7 @@ import CloseButton from '../Client/Primitives/CloseButton';
 import IconButton from '../Client/Primitives/IconButton';
 import { BookmarkIcon, ContentsIcon, FullScreenIcon, HelpIcon, LeftIcon, LookIcon, NotesIcon, RightIcon, SearchIcon } from './ReaderIcons';
 import ReaderContentsPanel from './ReaderContentsPanel';
+import ReaderDictionaryPanel from './ReaderDictionaryPanel';
 import ReaderLookPanel from './ReaderLookPanel';
 import ReaderNotesPanel from './ReaderNotesPanel';
 import { bookmarkAt, placedNotes, savedPlace } from './readerNotes';
@@ -42,6 +44,7 @@ interface BookReaderProps {
     canSearch?: boolean;
     readAlong?: ReadAlongPlayer;
     notes?: ReaderNotes;
+    onLookUp?: (word: string, language?: string) => Promise<DictionaryEntry>;
 }
 
 type Panel = 'contents' | 'notes' | 'search' | 'look';
@@ -51,7 +54,7 @@ const NOTICE_MS = 6000;
 const NOTE_PREVIEW = 200;
 const CHANGED_FILE = "This book's file has changed, so this is the closest place we could find.";
 
-export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, notes }: BookReaderProps) {
+export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, notes, onLookUp }: BookReaderProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const pageRef = useRef<HTMLDivElement>(null);
     const coreRef = useRef<ReaderCore | null>(null);
@@ -69,13 +72,14 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
     const [following, setFollowing] = useState(true);
     const [notice, setNotice] = useState<string | null>(null);
     const [selection, setSelection] = useState<ReaderSelection | undefined>();
+    const [lookedUp, setLookedUp] = useState<string | null>(null);
     const [found, setFound] = useState<ReadingLocator | null>(null);
     const [unplaced, setUnplaced] = useState<string[]>([]);
     const dialog = useDialog();
     const [dragged, setDragged] = useState<number | null>(null);
     const toggleFullscreen = useFullscreen(rootRef);
 
-    const busy = panel !== null || tips || webLink !== null || failure !== null || !opened;
+    const busy = panel !== null || lookedUp !== null || tips || webLink !== null || failure !== null || !opened;
     const barsVisible = barsShown || busy;
 
     const showBars = useCallback(() => {
@@ -231,6 +235,8 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
         setAttempt(count => count + 1);
         onRetry?.();
     };
+    const language = opened?.language;
+    const lookUp = useCallback((word: string) => onLookUp ? onLookUp(word, language) : Promise.reject(new Error('There is no dictionary')), [language, onLookUp]);
     const closePanel = () => setPanel(null);
     const travel = (work: (core: ReaderCore) => Promise<string>) => {
         closePanel();
@@ -401,8 +407,9 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                 />
             )}
             {panel === 'look' && opened && <ReaderLookPanel preferences={preferences} onChange={changePreferences} fixed={opened.fixed} onClose={closePanel} />}
-            {selection && notes && !panel && !tips && (
-                <ReaderSelectionBar selection={selection} background={background} onHighlight={color => void highlight(selection, color)} onNote={() => void addNote(selection)} onCopy={() => void copy(selection)} />
+            {lookedUp && <ReaderDictionaryPanel word={lookedUp} lookUp={lookUp} onClose={() => setLookedUp(null)} />}
+            {selection && notes && !panel && !lookedUp && !tips && (
+                <ReaderSelectionBar selection={selection} background={background} onHighlight={color => void highlight(selection, color)} onLookUp={onLookUp && canLookUp(selection.text) ? () => setLookedUp(selection.text.trim()) : undefined} onNote={() => void addNote(selection)} onCopy={() => void copy(selection)} />
             )}
             {tips && <ReaderTips canReadAlong={opened?.canReadAlong === true && readAlong !== undefined} canSearch={canSearch} canMark={notes !== undefined} onClose={() => { changePreferences({ tipsSeen: true }); setTips(false); }} />}
             {webLink && <ReaderWebLink address={webLink} onClose={() => setWebLink(null)} />}

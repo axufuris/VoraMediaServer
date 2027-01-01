@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { dictionaryService } from '../../../api/Books/dictionaryService';
 import { bookService, type BookDetails, type ReadingState } from '../../../api/Books/bookService';
 import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
@@ -7,6 +8,7 @@ import BookReader from '../../../components/Reader/BookReader';
 import { useReaderNotes } from '../../../components/Reader/useReaderNotes';
 import { useReadingPlace } from '../../../components/Reader/useReadingPlace';
 import { useDialog } from '../../../dialogs';
+import { useFeatureFlags } from '../../../hooks/useFeatureFlags';
 import { errorDetail } from '../../../utils/apiError';
 
 const RENEWALS_IN_A_ROW = 2;
@@ -63,6 +65,8 @@ function OpenReader({ open, serverId, onClose, onFailed }: OpenReaderProps) {
     const [start, setStart] = useState({ locator: book.isFinished ? null : book.state.locator ?? null, opening: 0 });
     const renewals = useRef(0);
     const notes = useReaderNotes(book.id, serverId);
+    const { dictionary } = useFeatureFlags();
+    const lookUp = useCallback((word: string, language?: string) => dictionaryService.lookUp(word, language, serverId), [serverId]);
 
     const askToMove = useCallback(async (state: ReadingState) => {
         const goes = await dialog.confirm({
@@ -102,6 +106,7 @@ function OpenReader({ open, serverId, onClose, onFailed }: OpenReaderProps) {
             onRetry={renewAddress}
             canSearch
             notes={notes}
+            onLookUp={dictionary ? lookUp : undefined}
         />
     );
 }
