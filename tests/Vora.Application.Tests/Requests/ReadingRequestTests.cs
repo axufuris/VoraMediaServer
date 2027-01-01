@@ -40,6 +40,7 @@ public class ReadingRequestTests
     private readonly RequestServerVM _server;
     private readonly RequestManager _manager;
     private readonly ReadingRequestManager _reading;
+    private readonly IReadingApprovalRepository _shelf = Substitute.For<IReadingApprovalRepository>();
 
     public ReadingRequestTests()
     {
@@ -65,9 +66,77 @@ public class ReadingRequestTests
         var services = Substitute.For<IServiceProvider>();
         services.GetService(typeof(IEnumerable<IVoraPlugin>)).Returns(new IVoraPlugin[] { _plugin });
         services.GetService(typeof(IAdminNotificationManager)).Returns(_notices);
-        var approval = new RequestApprovalManager(settings, _users, _requests, services, NullLogger<RequestApprovalManager>.Instance);
+        var approval = new RequestApprovalManager(settings, _users, _requests, new ReadingApprovalFacts(_shelf, _requests, [_plugin], NullLogger<ReadingApprovalFacts>.Instance), services, NullLogger<RequestApprovalManager>.Instance);
         _manager = new RequestManager(_requests, Substitute.For<IMediaRepository>(), _users, _email, Substitute.For<IClientNotifier>(), NullLogger<RequestManager>.Instance, services, approval, _books);
+        _shelf.GetAuthorsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([]);
+        _shelf.GetSeriesBeingReadAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([]);
         _reading = new ReadingRequestManager(_manager, _requests, _books, _users, _libraries, approval, [_plugin]);
+    }
+
+    private void AsksConditionally(Action<RequestApprovalRules>? change = null, params SeriesPlace[] series)
+    {
+        var rules = RequestApprovalRules.Recommended();
+        rules.AutoApproveEBooks = false;
+        change?.Invoke(rules);
+        _settings.RequestApprovalMode = RequestApprovalMode.Conditional;
+        _settings.RequestApprovalRules = rules.ToJson();
+        _plugin.FindTitlesAsync(Arg.Any<RequestServerConnection>(), "hc:501", Arg.Any<CancellationToken>())
+            .Returns(RequestAnswer<IReadOnlyList<RequestTitle>>.Of([new RequestTitle { Id = "hc:501", Title = Title, Creator = Author, Series = series }]));
+    }
+
+    [Theory]
+    [InlineData(4, true)]
+    [InlineData(2, true)]
+    [InlineData(5, false)]
+    public async Task Sends_the_next_book_of_a_series_the_profile_is_reading(int position, bool isSent)
+    {
+        AsksConditionally(rules => rules.ApproveKnownAuthors = false, new SeriesPlace("Harbour Tales", position));
+        _shelf.GetSeriesBeingReadAsync(_profile.Id, Arg.Any<CancellationToken>()).Returns([new SeriesOnShelf("The Harbour Tales", Author, 3)]);
+
+        (await RequestAsync(Ask("EBook")))?.RequestStatus.Should().Be(isSent ? RequestStatus.Processing : RequestStatus.Pending);
+    }
+
+    [Fact]
+    public async Task Does_not_take_another_authors_series_of_the_same_name_for_it()
+    {
+        AsksConditionally(null, new SeriesPlace("Harbour Tales", 4));
+        _shelf.GetSeriesBeingReadAsync(_profile.Id, Arg.Any<CancellationToken>()).Returns([new SeriesOnShelf("Harbour Tales", "Bo Sample", 3)]);
+
+        (await RequestAsync(Ask("EBook")))?.RequestStatus.Should().Be(RequestStatus.Pending);
+    }
+
+    [Theory]
+    [InlineData(Author, true)]
+    [InlineData("Ada Example Smith", false)]
+    public async Task Sends_a_book_by_an_author_in_the_library(string shelved, bool isSent)
+    {
+        AsksConditionally();
+        _shelf.GetAuthorsAsync("Example", Arg.Any<CancellationToken>()).Returns([shelved]);
+
+        (await RequestAsync(Ask("EBook")))?.RequestStatus.Should().Be(isSent ? RequestStatus.Processing : RequestStatus.Pending);
+    }
+
+    [Fact]
+    public async Task Believes_the_request_server_and_not_the_app_about_the_author()
+    {
+        AsksConditionally();
+        _shelf.GetAuthorsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(["Bo Sample"]);
+        var ask = Ask("EBook");
+        ask.Author = "Bo Sample";
+
+        (await RequestAsync(ask))?.RequestStatus.Should().Be(RequestStatus.Pending);
+    }
+
+    [Theory]
+    [InlineData(9, true)]
+    [InlineData(10, false)]
+    public async Task Holds_a_request_over_the_weekly_limit_whatever_it_is_for(int others, bool isSent)
+    {
+        AsksConditionally(rules => rules.AutoApproveEBooks = true);
+        _shelf.CountTitlesRequestedAsync(_account.Id, Arg.Any<DateTime>(), "hc:501", Arg.Any<CancellationToken>()).Returns(others);
+
+        (await RequestAsync(Ask("EBook")))?.RequestStatus.Should().Be(isSent ? RequestStatus.Processing : RequestStatus.Pending);
+        if (!isSent) _saved.Should().ContainSingle().Which.ApprovalReasons.Should().Equal(RequestApprovalReasons.WeeklyLimitReached);
     }
 
     private static RequestServerVM Server(string type, string settings = "{}") => new()
