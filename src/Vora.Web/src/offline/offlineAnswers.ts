@@ -12,7 +12,7 @@ import { findDownload, getDownloads, openDownloads } from './downloadManager';
 import { isDownloadServer, offlineProfileId, readSaved, writeSaved } from './offlineMode';
 import { changeNoted, noteProgress, type ProgressNote } from './progressList';
 import { answerVideo, answerVideoPlayer } from './videoAnswers';
-import { afterAudiobookPlace, afterComicPlace, afterEbookPlace, afterEpisodePlace, afterFinished, afterStartOver, afterUnfinished } from './readingRules';
+import { afterAudiobookPlace, afterComicPlace, afterEbookPlace, afterEpisodePlace, afterFinished, afterUnfinished } from './readingRules';
 
 const LOCAL = 'local-';
 const YEAR_MS = 365 * 24 * 60 * 60_000;
@@ -45,14 +45,6 @@ async function saveBookPlace(asked: AskedTitle): Promise<Answer> {
     const { chapters } = await detailsOf<BookDetails>(asked.profileId, asked.title);
     const place = afterAudiobookPlace(state, asked.title.info.lengthSeconds, chapters, body, nowStamp());
     return note(asked, { action: 'Place', positionSeconds: body.positionSeconds }, place);
-}
-
-async function startOver(asked: AskedTitle): Promise<Answer> {
-    const { state, info } = asked.title;
-    if (!state) return notHere();
-    const answer = await note(asked, { action: 'Unfinished' }, afterStartOver(state));
-    if (info.type === 'Audiobook') await note(asked, { action: 'Place', positionSeconds: 0 }, afterStartOver(state));
-    return answer;
 }
 
 interface Marked {
@@ -141,7 +133,6 @@ async function bookAnswer(asked: AskedTitle): Promise<Answer> {
         case 'POST progress': return saveBookPlace(asked);
         case 'POST finished': return markFinished(asked);
         case 'POST unfinished': return markUnfinished(asked);
-        case 'POST start-over': return startOver(asked);
         default: return notHere();
     }
 }
@@ -224,7 +215,6 @@ async function comicAnswer(asked: AskedTitle): Promise<Answer> {
         }
         case 'POST finished': return markFinished(asked);
         case 'DELETE finished': return markUnfinished(asked);
-        case 'POST start-over': return startOver(asked);
         default: return notHere();
     }
 }

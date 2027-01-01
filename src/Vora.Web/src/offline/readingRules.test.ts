@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ReadingState } from '../api/Books/bookService';
 import type { ComicReadingState } from '../api/Comics/comicService';
-import { afterAudiobookPlace, afterComicPlace, afterEbookPlace, afterFinished, afterStartOver, afterUnfinished, afterVideoPlace } from './readingRules';
+import { afterAudiobookPlace, afterComicPlace, afterEbookPlace, afterFinished, afterUnfinished, afterVideoPlace } from './readingRules';
 
 const NOW = '2027-01-01T12:00:00Z';
 const book: ReadingState = { bookId: 'b', positionSeconds: 0, progress: 0, isFinished: false, timesFinished: 0 };
@@ -59,10 +59,12 @@ describe('the places saved without the server', () => {
         expect(afterUnfinished(afterFinished({ ...comic, pageIndex: 9, progress: 0.5 }, NOW))).toMatchObject({ isFinished: false, progress: 0, pageIndex: 0 });
     });
 
-    it('starts over from nothing', () => {
-        expect(afterStartOver({ ...book, progress: 0.5, positionSeconds: 400, locator: '{}' })).toMatchObject({ progress: 0, positionSeconds: 0, locator: null });
-        expect(afterEbookPlace(afterStartOver({ ...book, locator: '{}', lastListenedAt: NOW }), { locator: '{}', progress: 0 }, NOW)).toMatchObject({ progress: 0, locator: '{}' });
-        expect(afterStartOver({ ...comic, pageIndex: 9, progress: 0.5 })).toMatchObject({ progress: 0, pageIndex: 0 });
+    it('saves the first page or second of a title that was started over only for an audiobook', () => {
+        const before = { lastListenedAt: NOW, lastReadAt: NOW, timesFinished: 1 };
+        expect(afterEbookPlace({ ...book, ...before }, { locator: '{}', progress: 0 }, NOW)).toBeNull();
+        expect(afterComicPlace({ ...comic, ...before }, 10, 0, NOW)).toBeNull();
+        expect(afterAudiobookPlace({ ...book, ...before }, 1000, [], { positionSeconds: 1, playbackSpeed: 1 }, NOW)).toMatchObject({ positionSeconds: 1 });
+        expect(afterComicPlace({ ...comic, pageIndex: 4, progress: 0.5 }, 10, 0, NOW)).toMatchObject({ pageIndex: 0 });
     });
 
     it('keeps the place in a video as the server does', () => {

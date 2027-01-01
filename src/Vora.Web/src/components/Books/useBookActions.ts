@@ -126,7 +126,7 @@ export function useBookActions(serverId?: string, onChanged?: () => void, list?:
                         ? menuAction('unread', 'Mark as unread', () => { void actions.markUnfinished(book.id); })
                         : menuAction('read', 'Mark as read', () => { void actions.markFinished(book.id); }),
                     ...(!offline && seriesId && (book.seriesPosition ?? 0) > 1 ? [menuAction('through', 'Mark this and earlier as read', () => markSeries(seriesId, true, { throughBookId: book.id }))] : []),
-                    ...(started && !book.isProtected ? [menuAction('start-over', 'Start over', () => { void actions.startOver(book); })] : []),
+                    ...(!offline && started && !book.isProtected ? [menuAction('start-over', 'Start over', () => { void actions.startOver(book); })] : []),
                     ...(!offline && addToPlaylist ? [menuAction('playlist', 'Add to playlist…', () => addToPlaylist({ id: book.id, kind: bookPlaylistKind(book.format), serverId }))] : []),
                     ...(!offline && addToCollection && book.libraryId ? [collectionEntry(addToCollection, { id: book.id, libraryId: book.libraryId, serverId })] : []),
                     ...(offline || options?.onBookPage ? [] : favoriteEntries('titles', book.id)),

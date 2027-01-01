@@ -24,7 +24,7 @@ const marksAfter = (state: Marks, finished: boolean, now: string): Marks => ({
 });
 
 export function afterEbookPlace(state: ReadingState, place: { locator: string; progress: number }, now: string): ReadingState | null {
-    const savesNothing = state.isFinished ? place.progress < READING_AGAIN_FROM : !state.lastListenedAt && place.progress < PEEK_BEFORE;
+    const savesNothing = state.isFinished ? place.progress < READING_AGAIN_FROM : !state.locator && place.progress < PEEK_BEFORE;
     if (savesNothing) return null;
     return { ...state, ...marksAfter(state, place.progress >= EBOOK_FINISHED_FROM, now), startedAt: state.startedAt ?? now, locator: place.locator, progress: place.progress, lastListenedAt: now };
 }
@@ -40,7 +40,7 @@ function endOfAudiobook(lengthSeconds: number, chapters: BookChapter[]): number 
 export function afterAudiobookPlace(
     state: ReadingState, lengthSeconds: number, chapters: BookChapter[], place: { positionSeconds: number; playbackSpeed: number }, now: string,
 ): ReadingState | null {
-    if (place.positionSeconds < HEARD_FROM_SECONDS && (state.isFinished || !state.lastListenedAt)) return null;
+    if (place.positionSeconds < HEARD_FROM_SECONDS && (state.isFinished || (!state.lastListenedAt && state.timesFinished === 0))) return null;
     const end = endOfAudiobook(lengthSeconds, chapters);
     const finished = lengthSeconds > 0 && place.positionSeconds >= end;
     return {
@@ -83,7 +83,7 @@ export function afterVideoPlace(state: EpisodeState, lengthSeconds: number, posi
 export function afterComicPlace(state: ComicReadingState, pageCount: number, pageIndex: number, now: string): ComicReadingState | null {
     const atTheEnd = pageIndex >= pageCount - 1;
     const progress = pageCount <= 1 ? 1 : Math.min(1, pageIndex / (pageCount - 1));
-    const savesNothing = !atTheEnd && (state.isFinished ? pageIndex === 0 || progress >= 0.5 : pageIndex === 0 && !state.lastReadAt);
+    const savesNothing = !atTheEnd && (state.isFinished ? pageIndex === 0 || progress >= 0.5 : pageIndex === 0 && !state.pageIndex && !state.progress);
     if (savesNothing) return null;
     return { ...state, ...marksAfter(state, atTheEnd, now), startedAt: state.startedAt ?? now, pageIndex, progress, lastReadAt: now };
 }
@@ -97,6 +97,3 @@ const withoutPlace = (state: Reading) => ({ progress: 0, ...('pageIndex' in stat
 
 export const afterUnfinished = <T extends Reading>(state: T): T =>
     ({ ...state, isFinished: false, finishedAt: null, ...('bookId' in state ? {} : withoutPlace(state)) });
-
-export const afterStartOver = <T extends Reading>(state: T): T =>
-    ({ ...afterUnfinished(state), ...withoutPlace(state), startedAt: null, ...('bookId' in state ? { locator: null } : {}) });

@@ -99,7 +99,7 @@ export function useComicActions(serverId?: string, onChanged?: () => void, playl
                     ? menuAction('unread', 'Mark as unread', () => { void actions.markIssue(issue.id, false); })
                     : menuAction('finished', 'Mark as read', () => { void actions.markIssue(issue.id, true); }),
                 ...(!isOffline() && issue.readingOrder > 0 ? [menuAction('through', 'Mark this and earlier as read', () => { void actions.markSeries(issue.seriesId, true, issue.id); })] : []),
-                ...(issueStarted(issue) || issue.isFinished ? [menuAction('start-over', 'Start over', () => { void actions.startOver(issue.id); })] : []),
+                ...(!isOffline() && (issueStarted(issue) || issue.isFinished) ? [menuAction('start-over', 'Start over', () => { void actions.startOver(issue.id); })] : []),
                 ...(!isOffline() && addToPlaylist ? [menuAction('playlist', 'Add to playlist…', () => addToPlaylist({ id: issue.id, kind: 'comics', serverId }))] : []),
                 ...(!isOffline() && addToCollection && issue.libraryId ? [collectionEntry(addToCollection, { id: issue.id, libraryId: issue.libraryId, serverId })] : []),
                 ...(downloadComesLater ? [] : download(issue)),

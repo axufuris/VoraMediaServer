@@ -56,14 +56,6 @@ describe('answering without the server', () => {
         expect(fake.read(`media-${BOOK}`, 'state.json')).toMatchObject({ isFinished: false, timesFinished: 1, positionSeconds: 200 });
     });
 
-    it('sends a start over of a finished book as unfinished and then its first place', async () => {
-        await answerOffline({ method: 'POST', path: `/books/${BOOK}/finished` });
-        await answerOffline({ method: 'POST', path: `/books/${BOOK}/start-over` });
-
-        expect(list(fake)).toMatchObject([{ action: 'Finished' }, { action: 'Unfinished' }, { action: 'Place', positionSeconds: 0 }]);
-        expect(fake.read(`media-${BOOK}`, 'state.json')).toMatchObject({ isFinished: false, positionSeconds: 0, progress: 0 });
-    });
-
     it('adds a bookmark that can be taken back until it is sent', async () => {
         const mark = await answerOffline({ method: 'POST', path: `/books/${BOOK}/bookmarks`, body: { positionSeconds: 30, note: 'here' } }) as Bookmark;
         expect(mark).toMatchObject({ chapterTitle: 'One', note: 'here' });
