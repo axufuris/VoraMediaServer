@@ -84,8 +84,9 @@ public sealed class OfflineRepository(VoraDbContext context) : IOfflineRepositor
     public Task<OfflineSubtitle?> GetSubtitleAsync(Guid trackId, CancellationToken cancellationToken = default) =>
         context.MediaSubtitleTracks
             .AsNoTracking()
-            .Where(t => t.Id == trackId && t.ExternalFilePath != null)
-            .Select(t => new OfflineSubtitle(t.Id, t.MediaPartId, t.MediaPart.FilePath, t.ExternalFilePath ?? string.Empty, t.Codec))
+            .Where(t => t.Id == trackId)
+            .Select(t => new OfflineSubtitle(t.Id, t.MediaPartId, t.MediaPart.FilePath, t.ExternalFilePath, t.Codec, t.StreamIndex,
+                t.MediaPart.SubtitleTracks.Count(other => other.ExternalFilePath == null && other.StreamIndex < t.StreamIndex)))
             .FirstOrDefaultAsync(cancellationToken);
 
     public Task<ClientDevice?> GetDeviceAsync(string deviceId, CancellationToken cancellationToken = default) =>

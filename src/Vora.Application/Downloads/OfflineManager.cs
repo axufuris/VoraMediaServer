@@ -5,6 +5,7 @@ using Vora.Application.Books;
 using Vora.Application.Books.Reading;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Comics;
+using Vora.Application.Downloads.Copies;
 using Vora.Application.Media;
 using Vora.Application.Settings;
 using Vora.Application.Streaming;
@@ -19,7 +20,7 @@ namespace Vora.Application.Downloads;
 
 public sealed record OfflineViewer(Guid ProfileId, string? DeviceId, MediaAccessFilter Access, bool IsAdmin, OfflineQuality BestQuality);
 
-public sealed record OfflineFile(string Path, string ContentType, string? Identity);
+public sealed record OfflineFile(string Path, string ContentType, string? Identity, OfflineCopyPick? Copy = null);
 
 public interface IOfflineManager
 {
@@ -33,6 +34,7 @@ public sealed class OfflineManager(
     IComicRepository comics,
     IEbookOpener opener,
     IOfflinePackages packages,
+    IOfflineCopyManager copies,
     IAudioTranscodeService audio,
     ISubtitleExtractionService subtitles,
     IStreamingTokenSigner signer,
@@ -41,7 +43,6 @@ public sealed class OfflineManager(
     public const int MostToCheck = 1000;
     public const int MostToPrepare = 50;
     public const string FileIsGone = "The file can't be found. It may have been moved or its drive may be offline.";
-    public const string SmallerCopyNeeded = "This file is larger than you may save, and smaller copies can't be made yet.";
 
     private const string Scope = "offline";
     private const string Route = "/api/downloads/file/";
@@ -50,9 +51,11 @@ public sealed class OfflineManager(
     private const string FromPackage = "package";
     private const string FromSubtitle = "subtitle";
     private const string FromConversion = "audio";
+    private const string FromCopy = "copy";
     private const string ConvertedFormat = "mp3";
     private const int MusicKbps = 192;
     private const int RetryAfterSeconds = 5;
+    private const int RetryCopyAfterSeconds = 15;
     private static readonly TimeSpan Ttl = TimeSpan.FromHours(24);
     private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(8);
 
@@ -100,6 +103,11 @@ public sealed class OfflineManager(
         if (!signer.TryVerify(token, Scope, out var payload)) return null;
 
         var folder = StreamManager.ResolveTempDirectory(await settings.GetSettingsAsync());
+        if (payload.Split('|') is [FromCopy, var copyText, var requestText] && Guid.TryParse(copyText, out var copyId) && Guid.TryParse(requestText, out var requestId))
+        {
+            return await copies.OpenAsync(copyId, cancellationToken) is { } made ? new OfflineFile(made, OfflineContentTypes.For(made), null, new OfflineCopyPick(copyId, requestId)) : null;
+        }
+
         var path = payload.Split('|') switch
         {
             [FromLibrary, var id] when Guid.TryParse(id, out var partId) => await offline.GetPartPathAsync(partId, cancellationToken),
@@ -170,7 +178,7 @@ public sealed class OfflineManager(
                 await PrepareAudioAsync(work, answer, title, InOrder(title).Where(p => item.VersionId == null || p.Id == item.VersionId).Take(1).ToList(), MusicKbps, cancellationToken);
                 break;
             case Movie or Episode:
-                PrepareVideo(work, answer, item, title);
+                await PrepareVideoAsync(work, answer, item, title, cancellationToken);
                 break;
             default:
                 answer.Status = OfflineStatus.NotFound;
@@ -297,9 +305,10 @@ public sealed class OfflineManager(
         }
     }
 
-    private void PrepareVideo(Work work, OfflineTitleVM answer, OfflinePrepareItem item, MediaItem title)
+    private async Task PrepareVideoAsync(Work work, OfflineTitleVM answer, OfflinePrepareItem item, MediaItem title, CancellationToken cancellationToken)
     {
-        var limit = (OfflineQuality)Math.Max((int)item.Quality, (int)work.Viewer.BestQuality);
+        var best = work.Viewer.BestQuality;
+        var limit = (OfflineQuality)Math.Max((int)item.Quality, (int)best);
         var versions = title.MediaParts.Where(p => HasFile(p.FilePath) && (item.VersionId == null || p.Id == item.VersionId)).ToList();
         if (versions.Count == 0)
         {
@@ -307,24 +316,89 @@ public sealed class OfflineManager(
             return;
         }
 
-        var part = versions.Where(p => Fits(p, limit)).OrderByDescending(PixelsOf).ThenByDescending(p => p.OverallBitrate).ThenBy(p => p.Id).FirstOrDefault();
-        if (part == null)
+        answer.Choices = await ChoicesAsync(work, versions, best, cancellationToken);
+        var (file, problem) = item.Quality == OfflineQuality.Original && Largest(versions, best) is { } original
+            ? (original, null)
+            : (AsItIs(work, versions, limit), null as string);
+        if (file == null && OfflineCopyRules.PickSource(versions, limit) is { } source)
         {
-            NotPossible(answer, SmallerCopyNeeded);
+            var copy = await copies.GetAsync(new OfflineCopyOrder(source, title.Id, limit, OfflineVersions.Of(PartOf(source)), work.Viewer.ProfileId, work.Device?.Id), cancellationToken);
+            if (copy.Problem == null && copy.Copy is { } made)
+            {
+                answer.Version = made.SourceVersion;
+                if (!copy.IsReady)
+                {
+                    Preparing(answer, made.EstimatedBytes);
+                    answer.Progress = copy.Progress;
+                    answer.RetryAfterSeconds = RetryCopyAfterSeconds;
+                    return;
+                }
+                AddVideo(answer, source, $"{FromCopy}|{made.Id:N}|{copy.RequestId:N}", OfflineCopyFiles.Extension, made.SizeBytes ?? made.EstimatedBytes);
+                AddSubtitles(answer, source, withEmbedded: true);
+                return;
+            }
+            problem = copy.Problem;
+        }
+
+        file ??= Largest(versions, limit);
+        if (file == null)
+        {
+            NotPossible(answer, problem ?? OfflinePackages.CouldNotBeMade);
             return;
         }
 
-        var size = part.FileSizeBytes ?? new FileInfo(part.FilePath).Length;
-        answer.Version = OfflineVersions.Of(PartOf(part));
+        answer.Version = OfflineVersions.Of(PartOf(file));
+        AddVideo(answer, file, $"{FromLibrary}|{file.Id:N}", Path.GetExtension(file.FilePath).ToLowerInvariant(), SizeOf(file));
+        AddSubtitles(answer, file, withEmbedded: false);
+    }
+
+    private async Task<List<OfflineChoiceVM>> ChoicesAsync(Work work, List<MediaPart> versions, OfflineQuality best, CancellationToken cancellationToken)
+    {
+        var choices = new List<OfflineChoiceVM>();
+        var offered = new HashSet<Guid>();
+        if (Largest(versions, best) is { } original)
+        {
+            offered.Add(original.Id);
+            choices.Add(new OfflineChoiceVM { Quality = OfflineQuality.Original, SizeBytes = SizeOf(original), PlaysHere = PlaysOn(work.Device, original) });
+        }
+
+        foreach (var quality in new[] { OfflineQuality.P1080, OfflineQuality.P720 }.Where(q => q >= best))
+        {
+            if (AsItIs(work, versions, quality) is { } file)
+            {
+                if (offered.Add(file.Id)) choices.Add(new OfflineChoiceVM { Quality = quality, SizeBytes = SizeOf(file), PlaysHere = PlaysOn(work.Device, file) });
+            }
+            else if (OfflineCopyRules.PickSource(versions, quality) is { } source && await copies.WhyNotAsync(source, quality) == null)
+            {
+                var made = (await copies.FindAsync(source.Id, quality, OfflineVersions.Of(PartOf(source)), cancellationToken))?.SizeBytes;
+                choices.Add(new OfflineChoiceVM { Quality = quality, SizeBytes = made ?? OfflineCopyRules.EstimateBytes(source, quality), IsEstimate = made == null, PlaysHere = PlaysCopies(work.Device) });
+            }
+        }
+        return choices;
+    }
+
+    private static MediaPart? Largest(IEnumerable<MediaPart> versions, OfflineQuality limit) =>
+        versions.Where(p => OfflineCopyRules.FitsPicture(p, limit)).OrderByDescending(PixelsOf).ThenByDescending(p => p.OverallBitrate).ThenBy(p => p.Id).FirstOrDefault();
+
+    private static MediaPart? AsItIs(Work work, IEnumerable<MediaPart> versions, OfflineQuality quality) =>
+        Largest(versions.Where(p => OfflineCopyRules.IsLight(p, quality) && PlaysOn(work.Device, p) != false), quality);
+
+    private void AddVideo(OfflineTitleVM answer, MediaPart part, string payload, string ending, long size)
+    {
         Ready(answer, size);
-        answer.Choices.Add(new OfflineChoiceVM { Quality = OfflineQuality.Original, SizeBytes = size, PlaysHere = PlaysOn(work.Device, part) });
-        var ending = Path.GetExtension(part.FilePath).ToLowerInvariant();
-        var video = File(OfflineFileRole.Video, $"video{ending}", $"{FromLibrary}|{part.Id:N}", size, OfflineContentTypes.For(part.FilePath));
+        var name = $"video{ending}";
+        var video = File(OfflineFileRole.Video, name, payload, size, OfflineContentTypes.For(name));
         video.PartIndex = 0;
         video.StartSeconds = 0;
         video.DurationSeconds = part.Duration?.TotalSeconds;
         answer.Files.Add(video);
-        foreach (var track in part.SubtitleTracks.Where(t => t.ExternalFilePath != null && HasFile(t.ExternalFilePath)).OrderBy(t => t.Language).ThenBy(t => t.Id))
+    }
+
+    private void AddSubtitles(OfflineTitleVM answer, MediaPart part, bool withEmbedded)
+    {
+        var tracks = part.SubtitleTracks.Where(t => t.ExternalFilePath != null && HasFile(t.ExternalFilePath));
+        if (withEmbedded) tracks = tracks.Concat(OfflineCopyRules.EmbeddedText(part));
+        foreach (var track in tracks.OrderBy(t => t.Language).ThenBy(t => t.Id))
         {
             var isPicture = BestPathDecisionManager.IsImageSubtitleCodec(track.Codec);
             var name = $"subtitle-{track.Id:N}{(isPicture ? Path.GetExtension(track.ExternalFilePath) : ".vtt")}";
@@ -342,7 +416,8 @@ public sealed class OfflineManager(
         if (await offline.GetSubtitleAsync(trackId, cancellationToken) is not { } track) return null;
         return BestPathDecisionManager.IsImageSubtitleCodec(track.Codec)
             ? track.FilePath
-            : await subtitles.GetOrExtractWebVttAsync(SubtitleSource.External(track.VideoPath, track.FilePath), folder, track.PartId, track.Id, cancellationToken);
+            : await subtitles.GetOrExtractWebVttAsync(
+                track.FilePath is { } file ? SubtitleSource.External(track.VideoPath, file) : SubtitleSource.Embedded(track.VideoPath, track.StreamIndex, track.Ordinal), folder, track.PartId, track.Id, cancellationToken);
     }
 
     private static OfflineTitleVM Podcast(OfflinePrepareItem item, PodcastEpisode episode)
@@ -443,16 +518,7 @@ public sealed class OfflineManager(
     private static HashSet<string>? Formats(List<string>? formats) =>
         formats == null ? null : formats.Select(f => f.Trim().TrimStart('.').ToLowerInvariant()).ToHashSet(StringComparer.Ordinal);
 
-    private static bool Fits(MediaPart part, OfflineQuality limit)
-    {
-        var width = CoverImageTracks.MainVideoTrack(part.VideoTracks)?.Width;
-        return limit switch
-        {
-            OfflineQuality.P1080 => width is null or <= 1920,
-            OfflineQuality.P720 => width is null or <= 1280,
-            _ => true
-        };
-    }
+    private static long SizeOf(MediaPart part) => part.FileSizeBytes ?? new FileInfo(part.FilePath).Length;
 
     private static long PixelsOf(MediaPart part) =>
         CoverImageTracks.MainVideoTrack(part.VideoTracks) is { Width: { } width, Height: { } height } ? (long)width * height : 0;
@@ -465,6 +531,11 @@ public sealed class OfflineManager(
         return device.SupportedVideoCodecs.Contains(codec, StringComparer.OrdinalIgnoreCase)
             && part.Container.Split(',').Any(container => device.SupportedContainers.Contains(container.Trim(), StringComparer.OrdinalIgnoreCase));
     }
+
+    private static bool? PlaysCopies(ClientDevice? device) =>
+        device is null || device.SupportedVideoCodecs.Count == 0 || device.SupportedContainers.Count == 0
+            ? null
+            : device.SupportedVideoCodecs.Contains("h264", StringComparer.OrdinalIgnoreCase) && device.SupportedContainers.Contains("mp4", StringComparer.OrdinalIgnoreCase);
 
     private static bool HasFile([NotNullWhen(true)] string? path) => !string.IsNullOrWhiteSpace(path) && System.IO.File.Exists(path);
 

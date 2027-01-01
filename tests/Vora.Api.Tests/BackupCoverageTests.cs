@@ -127,6 +127,8 @@ public class BackupCoverageTests : IClassFixture<VoraApiTestFactory>
         ["AuthRefreshTokens"] = Secret,
         ["ApiKeys"] = Secret,
         ["ReaderAppKeys"] = Secret,
+        ["OfflineCopies"] = "Smaller copies made for saving offline, which are made again when somebody asks.",
+        ["OfflineCopyRequests"] = "Who is waiting for a smaller copy; the app asks again.",
         ["OfflineEntries"] = "The keys of progress already received from devices, kept so that none counts twice; the progress itself is backed up with the profile.",
         ["RegistrationTickets"] = Secret,
         ["InvitationTickets"] = Secret,

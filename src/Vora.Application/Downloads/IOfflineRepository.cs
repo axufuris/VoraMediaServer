@@ -19,7 +19,7 @@ public sealed record OfflinePart(Guid Id, long? SizeBytes);
 
 public sealed record OfflineRecording(Guid Id, Guid ProfileId, string Title, string? FilePath, long SizeBytes);
 
-public sealed record OfflineSubtitle(Guid Id, Guid PartId, string VideoPath, string FilePath, string? Codec);
+public sealed record OfflineSubtitle(Guid Id, Guid PartId, string VideoPath, string? FilePath, string? Codec, int StreamIndex, int Ordinal);
 
 public sealed record OfflinePlay(DateTime StartedAt, DateTime EndedAt, double PlayedSeconds, double PositionSeconds);
 

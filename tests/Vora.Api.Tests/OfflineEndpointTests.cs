@@ -5,6 +5,7 @@ using System.Security.Claims;
 using NSubstitute;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Downloads;
+using Vora.Application.Downloads.Copies;
 using Vora.Domain.Enums;
 
 namespace Vora.Api.Tests;
@@ -13,6 +14,7 @@ public sealed class OfflineEndpointTests(VoraApiTestFactory factory) : IClassFix
 {
     private readonly IOfflineManager _manager = Substitute.For<IOfflineManager>();
     private readonly IOfflineProgressManager _progress = Substitute.For<IOfflineProgressManager>();
+    private readonly IOfflineCopyManager _copies = Substitute.For<IOfflineCopyManager>();
     private readonly Guid _accountId = Guid.NewGuid();
     private readonly Guid _profileId = Guid.NewGuid();
     private readonly string _path = Path.GetTempFileName();
@@ -28,7 +30,7 @@ public sealed class OfflineEndpointTests(VoraApiTestFactory factory) : IClassFix
         return client;
     }
 
-    private HttpClient Visitor() => factory.SharedServer(stubs => stubs.Replace(_manager).Replace(_progress)).CreateClient();
+    private HttpClient Visitor() => factory.SharedServer(stubs => stubs.Replace(_manager).Replace(_progress).Replace(_copies)).CreateClient();
 
     [Theory]
     [InlineData("check")]
@@ -111,6 +113,24 @@ public sealed class OfflineEndpointTests(VoraApiTestFactory factory) : IClassFix
         rest.StatusCode.Should().Be(HttpStatusCode.PartialContent);
         (await rest.Content.ReadAsStringAsync(Token)).Should().Be("456789");
         changed.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Theory]
+    [InlineData(null, null, true)]
+    [InlineData(4, null, true)]
+    [InlineData(4, 9, true)]
+    [InlineData(0, 4, false)]
+    public async Task A_smaller_copy_is_collected_once_its_end_has_been_sent(int? from, int? to, bool isWhole)
+    {
+        await File.WriteAllTextAsync(_path, "0123456789", Token);
+        var pick = new OfflineCopyPick(Guid.NewGuid(), Guid.NewGuid());
+        _manager.OpenFileAsync("copy", Arg.Any<CancellationToken>()).Returns(new OfflineFile(_path, "video/mp4", null, pick));
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/downloads/file/copy");
+        if (from != null) request.Headers.Range = new RangeHeaderValue(from, to);
+
+        (await Visitor().SendAsync(request, Token)).IsSuccessStatusCode.Should().BeTrue();
+
+        await _copies.Received(1).SentAsync(pick.CopyId, pick.RequestId, isWhole, Arg.Any<CancellationToken>());
     }
 
     [Fact]

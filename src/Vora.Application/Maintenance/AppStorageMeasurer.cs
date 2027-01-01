@@ -64,6 +64,7 @@ public sealed class AppStorageMeasurer : IAppStorageMeasurer
         (AppStorageKind.ComicPages, folders.ComicPages),
         (AppStorageKind.ReadAlong, folders.ReadAlong),
         (AppStorageKind.SpeechModels, folders.Models),
+        (AppStorageKind.OfflineCopies, folders.OfflineCopies),
         (AppStorageKind.EncryptionKeys, folders.DataProtection),
         (AppStorageKind.Other, folders.DataFolder)
     ];

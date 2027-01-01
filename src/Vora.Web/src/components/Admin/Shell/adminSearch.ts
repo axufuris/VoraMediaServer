@@ -68,6 +68,7 @@ const SETTINGS: AdminSearchEntry[] = [
     setting('HDR and Dolby Vision', 'settings', 'playback', ['tone mapping', 'hdr10']),
     setting('Subtitles for foreign audio', 'settings', 'playback', ['forced subtitles']),
     setting('How long downloads work without the server', 'settings', 'playback', ['offline', 'downloads', 'save for offline']),
+    setting('Space for smaller copies', 'settings', 'playback', ['offline', 'downloads', 'save for offline', '720p', '1080p', 'disk space']),
     setting('Public address', 'settings', 'remote', ['external url', 'domain', 'website address']),
     setting('Storage used', 'settings', 'storage', ['disk space']),
     setting('Unused files', 'settings', 'storage', ['clean up', 'delete files']),
