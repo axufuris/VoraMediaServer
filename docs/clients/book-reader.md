@@ -38,6 +38,8 @@ reader reports `chapterFailed` with the place. Ask for a new address and open th
 - **Progress** is where the page starts, and 1 on the last page of the book.
 - **Read-along**: the app plays the sound and calls `speakAt(seconds)`. The core lights the sentence and turns the page.
   Turning a page by hand stops following until `setFollowing(true)`. Tapping a sentence reports `spokenChosen`.
+  `speakHere(savedSeconds)` says where to start: the audiobook's own place when that is on the page, or else the first
+  sentence on it.
 - **Nothing in a book runs**: chapters are cleaned again on arrival (`cleanChapter.ts`), and links to
   websites (`data-vora-link`, http and https only) are reported to the app, which asks before opening one.
 - **Selecting text** (long press or mouse) reports `selected` with `text` (at most 4,000 characters, cut at a whole word),

@@ -30,7 +30,7 @@ export function placeQuestion(book: BookDetails, place: CarriedPlace) {
     const at = `${place.isExact ? '' : 'about '}${Math.round(place.progress * 100)}%`;
     return {
         title: isEbook(book) ? 'Keep reading from where you listened?' : 'Keep listening from where you read?',
-        message: isEbook(book) ? `You got to ${at} in the audiobook.` : `You got to ${at} in the e-book.`,
+        message: `That is ${at} of the way through this ${isEbook(book) ? 'book' : 'audiobook'}.`,
         confirmText: 'Go there',
         cancelText: 'Stay here',
     };
