@@ -13,6 +13,7 @@ interface ReaderLookPanelProps {
     onChange: (change: Partial<ReaderPreferences>) => void;
     fixed: boolean;
     onClose: () => void;
+    children?: ReactNode;
 }
 
 interface Choice<T> {
@@ -82,11 +83,12 @@ function ThemeSwatch({ theme }: { theme: ReaderThemeChoice }) {
     return <span aria-hidden="true" style={style} className="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-[var(--vora-shape-pill)] border border-[var(--vora-border-strong)] text-[0.625rem] font-bold">A</span>;
 }
 
-export default function ReaderLookPanel({ preferences, onChange, fixed, onClose }: ReaderLookPanelProps) {
+export default function ReaderLookPanel({ preferences, onChange, fixed, onClose, children }: ReaderLookPanelProps) {
     const size = TEXT_SCALES.indexOf(preferences.textScale);
     return (
         <ReaderPanel title="Text and pages" onClose={onClose}>
             <div className="flex flex-col gap-5 overflow-y-auto px-5 pb-5 pt-2">
+                {children}
                 <Setting label="Theme">
                     {THEMES.map(({ value, label }) => (
                         <Chip key={value} type="button" size="sm" selected={preferences.theme === value} aria-pressed={preferences.theme === value} onClick={() => onChange({ theme: value })}>

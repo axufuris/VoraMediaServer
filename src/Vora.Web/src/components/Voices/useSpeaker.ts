@@ -7,7 +7,7 @@ export const DEVICE_VOICE = 'device';
 
 export interface Speaker {
     speak: (utterance: Utterance) => Promise<void>;
-    prepare: (utterance: Utterance) => void;
+    prepare: (utterance: Utterance) => Promise<void>;
     stop: () => void;
 }
 
@@ -59,9 +59,9 @@ export function useSpeaker(vora?: VoraVoices): Speaker {
                     await speakOnDevice({ ...utterance, voice: '' });
                 }
             },
-            prepare: utterance => {
+            prepare: async utterance => {
                 const voice = voraVoiceFor(utterance, vora);
-                if (vora && voice) vora.ask(utterance.text, voice).catch(() => undefined);
+                if (vora && voice) await vora.ask(utterance.text, voice).catch(() => undefined);
             },
             stop: () => {
                 turn++;

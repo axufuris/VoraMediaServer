@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { comicService, type ComicIssueDetails } from '../../../api/Comics/comicService';
 import CatalogCredits from '../../../components/Books/CatalogCredits';
-import { HIDDEN_OVERVIEW } from '../../../components/Books/spoilers';
+import { HIDDEN_OVERVIEW, hiddenCoverIcon } from '../../../components/Books/spoilers';
 import Button from '../../../components/Client/Primitives/Button';
 import DetailHero, { HeroChip, HeroIconButton, HeroMoreButton, HeroProgress } from '../../../components/Client/Primitives/DetailHero';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
@@ -82,6 +82,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
                 softBackdrop
                 transitionKey={issue.id}
                 posterSrc={issue.coverUrl}
+                posterPlaceholderIcon={issue.hidesSpoilers ? hiddenCoverIcon : undefined}
                 eyebrow={<Button type="button" variant="link" size="sm" className="-ml-1.5" onClick={() => actions.openSeries(issue.seriesId)}>{issue.seriesTitle}</Button>}
                 title={issue.title}
                 subtitle={issue.storyTitle}

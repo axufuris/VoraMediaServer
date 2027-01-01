@@ -156,4 +156,18 @@ public class AuthExtensionsTests
         Principal(("blockUnrated", "false")).BlockUnratedContent().Should().BeFalse();
         Principal().BlockUnratedContent().Should().BeFalse();
     }
+
+    [Theory]
+    [InlineData(true, null, true)]
+    [InlineData(false, null, false)]
+    [InlineData(false, "True", true)]
+    [InlineData(false, "False", false)]
+    public void CanDownloadBookFiles_is_true_for_an_admin_whose_token_is_older_than_the_permission(bool isAdmin, string? claim, bool expected)
+    {
+        var user = claim is null
+            ? Principal(("isAdmin", isAdmin.ToString()))
+            : Principal(("isAdmin", isAdmin.ToString()), ("canDownloadBookFiles", claim));
+
+        user.CanDownloadBookFiles().Should().Be(expected);
+    }
 }

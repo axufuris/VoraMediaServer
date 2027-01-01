@@ -118,7 +118,7 @@ export default function PlaybackTab({ activeProfileId, serverId, onSaved }: { ac
         <div className="space-y-6">
             <AudioSubtitleSection serverId={serverId} />
 
-            <VoiceChoicesCard owner="mine" serverId={serverId} description="Used when a comic is read aloud, on every device you read on. A voice picked in the reader itself counts for that device only." />
+            <VoiceChoicesCard owner="mine" serverId={serverId} description="Used when a book or comic is read aloud, on every device you read on. A voice picked in the reader itself counts for that device only." />
 
             <DesktopPlayerSection />
 
