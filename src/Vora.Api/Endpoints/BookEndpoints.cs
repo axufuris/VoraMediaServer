@@ -131,7 +131,7 @@ public static class BookEndpoints
 
     private static async Task<IResult> ListAsync(
         [FromQuery] Guid? libraryId, [FromQuery] BookFormat? format, [FromQuery] Guid? seriesId, [FromQuery] Guid? personId, [FromQuery] string? search,
-        [FromQuery] ReadingStatus? status, [FromQuery] bool? favorite, [FromQuery] BookSort? sort, [FromQuery] bool? descending, [FromQuery] int? skip, [FromQuery] int? take,
+        [FromQuery] ReadingStatus? status, [FromQuery] bool? favorite, [FromQuery] bool? unmatched, [FromQuery] BookSort? sort, [FromQuery] bool? descending, [FromQuery] int? skip, [FromQuery] int? take,
         ClaimsPrincipal user, IBookRepository books, CancellationToken ct) =>
         Results.Ok(await books.ListAsync(new BookListQuery
         {
@@ -142,6 +142,7 @@ public static class BookEndpoints
             Search = search,
             Status = status,
             FavoritesOnly = favorite ?? false,
+            UnmatchedOnly = unmatched == true && user.IsAdmin(),
             Sort = sort ?? BookSort.Title,
             Descending = descending ?? false,
             Skip = skip ?? 0,

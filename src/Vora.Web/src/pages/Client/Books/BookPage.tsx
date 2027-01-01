@@ -253,7 +253,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
             />
             {linking && <LinkEditionDialog book={book} serverId={serverId} onLinked={onChanged} onClose={() => setLinking(false)} />}
             {downloading && <BookDownloadDialog itemId={book.id} title={book.title} serverId={serverId} onClose={() => setDownloading(false)} />}
-            {matching && <BookMatchModal book={book} serverId={serverId} onClose={() => setMatching(false)} onMatched={onChanged} />}
+            {matching && <BookMatchModal book={{ ...book, author: book.people.find(person => person.isAuthor)?.name ?? '' }} serverId={serverId} onClose={() => setMatching(false)} onMatched={onChanged} />}
             {editing && <EditReadingDetailsModal kind="book" id={book.id} squareCovers={!reads} serverId={serverId} onClose={() => setEditing(false)} onSaved={onChanged} />}
 
             <div className="space-y-10 px-12 pt-4 max-md:px-4">

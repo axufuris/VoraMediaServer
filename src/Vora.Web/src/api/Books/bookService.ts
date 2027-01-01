@@ -261,6 +261,7 @@ export interface BookQuery {
     personId?: string;
     search?: string;
     status?: BookStatus;
+    unmatched?: boolean;
     favorite?: boolean;
     sort?: BookSort;
     descending?: boolean;
