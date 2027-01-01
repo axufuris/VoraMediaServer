@@ -196,19 +196,25 @@ public static class UserEndpoints
         [FromQuery] int pageSize,
         [FromQuery] string? search,
         [FromQuery] string? typeFilter,
+        ClaimsPrincipal user,
         IUserManager manager)
     {
         if (page < 1) page = 1;
         if (pageSize < 1 || pageSize > 100) pageSize = 25;
 
         var result = await manager.GetUserPlayHistoryAsync(userId, profileId, page, pageSize, search ?? string.Empty, typeFilter ?? "All");
-        return Results.Ok(new PlayHistoryPageVM { Data = result.Data, Total = result.Total });
+        return Results.Ok(new PlayHistoryPageVM
+        {
+            Data = result.Data,
+            Total = result.Total,
+            CanRemove = user.CanRemoveHistory(),
+        });
     }
 
     private static async Task<IResult> RemovePlayHistoryAsync(Guid userId, [FromBody] RemoveHistoryRequest body, ClaimsPrincipal user, IStreamManager streams)
     {
+        if (!user.CanRemoveHistory()) return Results.Forbid();
         var onlyProfileId = user.IsAdmin() ? null : user.GetProfileId();
-        if (!user.IsAdmin() && onlyProfileId is null) return Results.Forbid();
         if (!body.IsValid)
         {
             return Results.Problem($"Pick between 1 and {RemoveHistoryRequest.MaxEntries} entries.", statusCode: StatusCodes.Status400BadRequest);

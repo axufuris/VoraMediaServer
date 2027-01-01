@@ -1,11 +1,14 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using NSubstitute;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Media;
 using Vora.Application.Streaming;
 using Vora.Application.Streaming.ViewModels;
+using Vora.Application.Users;
+using Vora.Application.Users.ViewModels;
 
 namespace Vora.Api.Tests;
 
@@ -64,6 +67,39 @@ public class RemoveHistoryEndpointTests : IClassFixture<VoraApiTestFactory>
 
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         await _streams.DidNotReceiveWithAnyArgs().RemoveHistoryAsync(default!, default);
+    }
+
+    public static TheoryData<string, bool> Limits => new()
+    {
+        { "none", true },
+        { "ratings", false },
+        { "unrated", false },
+        { "libraries", true },
+        { "admin", true },
+    };
+
+    // A rating limit is what marks a child's profile.
+    [Theory]
+    [MemberData(nameof(Limits))]
+    public async Task A_childs_profile_cannot_remove_plays_and_is_told_so(string limit, bool allowed)
+    {
+        var users = Substitute.For<IUserManager>();
+        users.GetUserPlayHistoryAsync(default, default, default, default, default!, default!).ReturnsForAnyArgs((new List<UserProfileHistoryDto>(), 0));
+        var client = _factory.SharedServer(stubs => stubs.Replace(_streams).Replace(users)).CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", JwtTestHelpers.IssueProfileToken(
+            _account,
+            _profile,
+            isAdmin: limit == "admin",
+            hasAllLibraryAccess: limit != "libraries",
+            hasAllRatings: limit != "ratings",
+            extraClaims: limit == "unrated" ? [new Claim("blockUnrated", "True")] : null));
+
+        var page = await client.GetFromJsonAsync<PlayHistoryPageVM>($"/api/users/{_account}/play-history?page=1&pageSize=25", TestContext.Current.CancellationToken);
+        using var removal = await client.PostAsJsonAsync($"/api/users/{_account}/play-history/remove", new { ids = new[] { _entry } }, TestContext.Current.CancellationToken);
+
+        page!.CanRemove.Should().Be(allowed);
+        removal.StatusCode.Should().Be(allowed ? HttpStatusCode.OK : HttpStatusCode.Forbidden);
+        await _streams.ReceivedWithAnyArgs(allowed ? 1 : 0).RemoveHistoryAsync(default!, default);
     }
 
     [Fact]
