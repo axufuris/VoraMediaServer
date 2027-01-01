@@ -12,6 +12,8 @@ interface ChapterText {
 
 const CONTEXT = 32;
 const QUOTE = 60;
+const LONGEST_PASSAGE = 4000;
+const LONGEST_WORD = 100;
 
 function textOf(chapter: Document): ChapterText {
     const pieces: Piece[] = [];
@@ -111,6 +113,33 @@ export function quoteOfElement(chapter: Document, element: Element): ReadingQuot
     let from = inside[0].start;
     let to = last.start + last.node.length;
     while (from < to && !text[from].trim()) from++;
+    while (to > from && !text[to - 1].trim()) to--;
+    return quoteBetween(text, from, to);
+}
+
+function passageEnd(text: string, from: number, to: number): number {
+    if (to - from <= LONGEST_PASSAGE) return to;
+    const cut = from + LONGEST_PASSAGE;
+    const word = text.slice(cut - LONGEST_WORD, cut).search(/\s\S*$/);
+    if (word >= 0) return cut - LONGEST_WORD + word;
+    return /[\uD800-\uDBFF]/.test(text[cut - 1]) ? cut - 1 : cut;
+}
+
+export function shortened(passage: string): string {
+    const text = passage.replace(/[\u00AD\u200B\u2060\uFEFF]/g, '').trim();
+    return text.slice(0, passageEnd(text, 0, text.length)).trimEnd();
+}
+
+export function quoteOfRange(chapter: Document, range: Range): ReadingQuote | undefined {
+    const { text, pieces } = textOf(chapter);
+    const inside = pieces.filter(p => range.intersectsNode(p.node));
+    if (!inside.length) return undefined;
+    const first = inside[0];
+    const last = inside[inside.length - 1];
+    let from = first.start + (first.node === range.startContainer ? range.startOffset : 0);
+    let to = last.start + (last.node === range.endContainer ? range.endOffset : last.node.length);
+    while (from < to && !text[from].trim()) from++;
+    to = passageEnd(text, from, to);
     while (to > from && !text[to - 1].trim()) to--;
     return quoteBetween(text, from, to);
 }

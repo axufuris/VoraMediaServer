@@ -92,6 +92,12 @@ export interface ReaderTap {
     elementIds: string[];
 }
 
+export interface ReaderSelection {
+    text: string;
+    locator: ReadingLocator;
+    box: { left: number; top: number; width: number; height: number };
+}
+
 export type Arrival = 'exact' | 'near' | 'missing';
 
 export const withoutFragment = (href: string): string => href.split('#')[0];

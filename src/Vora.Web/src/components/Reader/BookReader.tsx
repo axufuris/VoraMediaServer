@@ -1,20 +1,28 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useFullscreen } from '../Player/Controls/useFullscreen';
+import type { Annotation } from '../../api/Books/annotationService';
+import { useDialog } from '../../dialogs';
+import { copyText } from '../../utils/copyText';
 import { topModalCard } from '../../hooks/useModalEscape';
 import { createReadiumEngine } from '../../reader/ReadiumEngine';
 import { loadReadingBook, ReaderCore, type ReaderOpened, type ReaderPosition } from '../../reader/ReaderCore';
-import type { ReaderLook, ReadingLocator } from '../../reader/readingTypes';
+import { markColorOn, underlineColorOn, type MarkColor } from '../../reader/markColors';
+import type { ReaderLook, ReaderMark, ReaderSelection, ReadingLocator } from '../../reader/readingTypes';
 import { PauseIcon, PlayIcon } from '../Client/Primitives/ActionIcons';
 import Button from '../Client/Primitives/Button';
 import CloseButton from '../Client/Primitives/CloseButton';
 import IconButton from '../Client/Primitives/IconButton';
-import { ContentsIcon, FullScreenIcon, HelpIcon, LeftIcon, LookIcon, RightIcon, SearchIcon } from './ReaderIcons';
+import { BookmarkIcon, ContentsIcon, FullScreenIcon, HelpIcon, LeftIcon, LookIcon, NotesIcon, RightIcon, SearchIcon } from './ReaderIcons';
 import ReaderContentsPanel from './ReaderContentsPanel';
 import ReaderLookPanel from './ReaderLookPanel';
+import ReaderNotesPanel from './ReaderNotesPanel';
+import { bookmarkAt, placedNotes, savedPlace } from './readerNotes';
 import ReaderSearchPanel from './ReaderSearchPanel';
+import ReaderSelectionBar from './ReaderSelectionBar';
 import ReaderTips from './ReaderTips';
 import ReaderWebLink from './ReaderWebLink';
 import { colorsFor, useReaderPreferences } from './readerPreferences';
+import type { ReaderNotes } from './useReaderNotes';
 
 export interface ReadAlongPlayer {
     seconds: number;
@@ -33,24 +41,17 @@ interface BookReaderProps {
     chapter?: string;
     canSearch?: boolean;
     readAlong?: ReadAlongPlayer;
+    notes?: ReaderNotes;
 }
 
-type Panel = 'contents' | 'search' | 'look';
+type Panel = 'contents' | 'notes' | 'search' | 'look';
 
 const HIDE_AFTER_MS = 3000;
 const NOTICE_MS = 6000;
+const NOTE_PREVIEW = 200;
 const CHANGED_FILE = "This book's file has changed, so this is the closest place we could find.";
 
-function savedPlace(locator: string | null): ReadingLocator | undefined {
-    try {
-        const place = JSON.parse(locator ?? 'null') as ReadingLocator | null;
-        return place?.href ? { ...place, locations: place.locations ?? {} } : undefined;
-    } catch {
-        return undefined;
-    }
-}
-
-export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong }: BookReaderProps) {
+export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, notes }: BookReaderProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const pageRef = useRef<HTMLDivElement>(null);
     const coreRef = useRef<ReaderCore | null>(null);
@@ -67,6 +68,10 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
     const [barsShown, setBarsShown] = useState(true);
     const [following, setFollowing] = useState(true);
     const [notice, setNotice] = useState<string | null>(null);
+    const [selection, setSelection] = useState<ReaderSelection | undefined>();
+    const [found, setFound] = useState<ReadingLocator | null>(null);
+    const [unplaced, setUnplaced] = useState<string[]>([]);
+    const dialog = useDialog();
     const [dragged, setDragged] = useState<number | null>(null);
     const toggleFullscreen = useFullscreen(rootRef);
 
@@ -86,6 +91,18 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
     }, []);
     useEffect(() => () => window.clearTimeout(hideTimer.current), []);
 
+    const items = notes?.items;
+    const placed = useMemo(() => placedNotes(items ?? []), [items]);
+    const pageBookmark = bookmarkAt(placed, position?.place);
+    const changingBookmark = useRef(false);
+    const toggleBookmark = async () => {
+        if (!notes || !position || changingBookmark.current) return;
+        changingBookmark.current = true;
+        if (pageBookmark) await notes.remove(pageBookmark);
+        else await notes.add({ kind: 'Bookmark', locator: JSON.stringify(position.place) });
+        changingBookmark.current = false;
+    };
+
     const onKey = (event: KeyboardEvent) => {
         const core = coreRef.current;
         const inFrame = (event.view ?? window) !== window;
@@ -99,7 +116,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
         };
         if ((event.ctrlKey || event.metaKey) && key === 'f') return canSearch ? act(() => setPanel('search')) : undefined;
         if (event.ctrlKey || event.metaKey || event.altKey) return;
-        if (key === 'escape') return act(onClose);
+        if (key === 'escape') return act(() => (selection ? coreRef.current?.clearSelection() : onClose()));
         if (onControl && ['arrowleft', 'arrowright', ' ', 'enter'].includes(key) && event.target instanceof HTMLInputElement) return;
         if (onControl && [' ', 'enter'].includes(key)) return;
         const turn = (work: () => Promise<boolean> | undefined) => act(() => {
@@ -111,6 +128,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
         else if (key === 'arrowright') turn(() => core?.turnTowards('right'));
         else if (key === 'pagedown' || (key === ' ' && !event.shiftKey)) turn(() => core?.next());
         else if (key === 'pageup' || key === ' ') turn(() => core?.previous());
+        else if (key === 'b' && notes) act(() => void toggleBookmark());
         else if (key === 'f') act(() => void toggleFullscreen());
     };
 
@@ -142,6 +160,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                     },
                     savePlace: (at, progress) => handlers.current.onProgress(JSON.stringify(at), progress),
                     menuTapped: toggleBars,
+                    selected: setSelection,
                     spokenChosen: part => handlers.current.readAlong?.onSeek(part.begin),
                     followChanged: setFollowing,
                     chapterFailed: failed => {
@@ -207,6 +226,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
     const retry = () => {
         setFailure(null);
         setOpened(null);
+        setSelection(undefined);
         setAttempt(count => count + 1);
         onRetry?.();
     };
@@ -223,11 +243,55 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
         setColors({ '--vora-reader-background': background, '--vora-reader-text': text } as CSSProperties);
     }, [preferences.theme]);
 
+    const background = String(colors['--vora-reader-background' as keyof CSSProperties] ?? '#ffffff');
+
+    useEffect(() => {
+        const core = coreRef.current;
+        if (!core || !opened) return;
+        let current = true;
+        const marks: ReaderMark[] = placed
+            .filter(({ note }) => note.quotedText)
+            .map(({ note, place }) => {
+                const color = note.color ?? 'Yellow';
+                return note.kind === 'Note'
+                    ? { id: note.id, kind: 'underline', color: underlineColorOn(color, background), locator: place }
+                    : { id: note.id, kind: 'highlight', color: markColorOn(color, background), locator: place };
+            });
+        if (found) marks.push({ id: 'found', kind: 'highlight', color: lookFor().colors.highlight, locator: found });
+        core.setMarks(marks)
+            .then(missing => { if (current) setUnplaced(missing); })
+            .catch((error: Error) => console.error('The highlights could not be drawn', error));
+        return () => { current = false; };
+    }, [background, found, lookFor, opened, placed]);
+
+    const highlight = async (chosen: ReaderSelection, color: MarkColor) => {
+        if (await notes?.add({ kind: 'Highlight', locator: JSON.stringify(chosen.locator), quotedText: chosen.text, color })) coreRef.current?.clearSelection();
+    };
+    const askForNote = async (title: string, message: string, before = ''): Promise<string | null> => {
+        const words = await dialog.prompt({ title, message, placeholder: 'Your note', defaultValue: before, multiline: true, confirmText: 'Save' });
+        return words === null ? null : words.trim();
+    };
+    const addNote = async (chosen?: ReaderSelection) => {
+        const place = chosen?.locator ?? position?.place;
+        if (!place) return;
+        const words = await askForNote('Add a note', chosen ? chosen.text.slice(0, NOTE_PREVIEW) : 'About this page.');
+        if (!words) return;
+        if (await notes?.add({ kind: 'Note', locator: JSON.stringify(place), quotedText: chosen?.text ?? null, note: words, color: chosen ? 'Yellow' : null })) coreRef.current?.clearSelection();
+    };
+    const editNote = async (note: Annotation) => {
+        const words = await askForNote(note.note ? 'Edit note' : 'Add a note', note.quotedText?.slice(0, NOTE_PREVIEW) ?? '', note.note ?? '');
+        if (words !== null) await notes?.update(note, { note: words || null });
+    };
+    const copy = async (chosen: ReaderSelection) => {
+        setNotice(await copyText(chosen.text) ? 'Copied.' : "Couldn't copy the text.");
+        coreRef.current?.clearSelection();
+    };
+
     const progress = dragged ?? position?.progress ?? 0;
     const percent = `${Math.round(progress * 100)}%`;
     const left = position && !opened?.fixed && position.pagesLeftInChapter > 0 ? `${position.pagesLeftInChapter} min left in chapter` : '';
     const where = position?.page ? `Page ${position.page} of ${position.pages}` : '';
-    const bar = 'absolute inset-x-0 z-10 flex items-center gap-2 border-[var(--vora-border-subtle)] bg-[var(--vora-bg-raised)] px-4 text-[var(--vora-text-primary)] transition-opacity duration-200 motion-reduce:transition-none max-md:px-2';
+    const bar = 'absolute inset-x-0 z-10 flex items-center gap-2 max-md:gap-0.5 border-[var(--vora-border-subtle)] bg-[var(--vora-bg-raised)] px-4 text-[var(--vora-text-primary)] transition-opacity duration-200 motion-reduce:transition-none max-md:px-2';
 
     return (
         <div
@@ -235,10 +299,10 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
             data-vora-client=""
             className="fixed inset-0 z-[200] overflow-hidden"
             style={colors}
-            onMouseMove={showBars}
+            onPointerMove={event => { if (event.pointerType === 'mouse') showBars(); }}
         >
             <div className="absolute inset-0 bg-[var(--vora-reader-background)]" />
-            <div ref={pageRef} className="absolute inset-x-0 bottom-16 top-14 px-6 max-md:px-1" />
+            <div ref={pageRef} className="absolute inset-x-0 bottom-16 top-14 select-none px-6 max-md:px-1" />
 
             <p aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 flex h-12 items-center justify-between px-6 text-xs text-[var(--vora-reader-text)] opacity-70">
                 <span>{where}</span><span>{left}</span><span>{opened ? percent : ''}</span>
@@ -256,10 +320,14 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                     </Button>
                 )}
                 <IconButton type="button" className="h-10 w-10" aria-label="Contents" title="Contents" disabled={!opened} onClick={() => setPanel('contents')}><ContentsIcon /></IconButton>
+                {notes && (
+                    <IconButton type="button" className="h-10 w-10" aria-label={pageBookmark ? 'Remove the bookmark from this page' : 'Bookmark this page'} title={pageBookmark ? 'Remove the bookmark from this page' : 'Bookmark this page'} aria-pressed={pageBookmark !== undefined} disabled={!position} onClick={() => void toggleBookmark()}><BookmarkIcon filled={pageBookmark !== undefined} /></IconButton>
+                )}
+                {notes && <IconButton type="button" className="h-10 w-10" aria-label="Notes and bookmarks" title="Notes and bookmarks" disabled={!opened} onClick={() => setPanel('notes')}><NotesIcon /></IconButton>}
                 {canSearch && <IconButton type="button" className="h-10 w-10" aria-label="Search this book" title="Search this book" disabled={!opened} onClick={() => setPanel('search')}><SearchIcon /></IconButton>}
                 <IconButton type="button" className="h-10 w-10" aria-label="Text and pages" title="Text and pages" disabled={!opened} onClick={() => setPanel('look')}><LookIcon /></IconButton>
                 <IconButton type="button" className="h-10 w-10 max-md:hidden" aria-label="Full screen" title="Full screen" onClick={() => void toggleFullscreen()}><FullScreenIcon /></IconButton>
-                <IconButton type="button" className="h-10 w-10" aria-label="Reading tips" title="Reading tips" onClick={() => setTips(true)}><HelpIcon /></IconButton>
+                <IconButton type="button" className="h-10 w-10 max-md:hidden" aria-label="Reading tips" title="Reading tips" onClick={() => setTips(true)}><HelpIcon /></IconButton>
             </header>
 
             <footer data-reader-bar="" inert={!barsVisible} className={`${bar} bottom-0 h-16 border-t ${barsVisible ? '' : 'pointer-events-none opacity-0'}`}>
@@ -306,19 +374,36 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
             {panel === 'contents' && opened && (
                 <ReaderContentsPanel contents={opened.contents} current={position?.contentsIndex ?? -1} onPick={entry => travel(core => core.goToEntry(entry))} onStart={() => travel(core => core.goToStart())} onClose={closePanel} />
             )}
+            {panel === 'notes' && opened && notes && (
+                <ReaderNotesPanel
+                    notes={placed}
+                    unplaced={unplaced}
+                    contents={opened.contents}
+                    background={background}
+                    onPick={place => travel(core => core.goTo(place))}
+                    onAddNote={() => void addNote()}
+                    onEdit={note => void editNote(note)}
+                    onColor={(note, color) => void notes.update(note, { color })}
+                    onRemove={note => void notes.remove(note)}
+                    onClose={closePanel}
+                />
+            )}
             {panel === 'search' && opened && (
                 <ReaderSearchPanel
                     search={words => coreRef.current?.search(words) ?? noMatches()}
                     onPick={match => travel(async core => {
                         const arrival = await core.goTo(match.locator);
-                        void core.setMarks([{ id: 'found', kind: 'highlight', color: lookFor().colors.highlight, locator: match.locator }]);
+                        setFound(match.locator);
                         return arrival;
                     })}
                     onClose={closePanel}
                 />
             )}
             {panel === 'look' && opened && <ReaderLookPanel preferences={preferences} onChange={changePreferences} fixed={opened.fixed} onClose={closePanel} />}
-            {tips && <ReaderTips canReadAlong={opened?.canReadAlong === true && readAlong !== undefined} canSearch={canSearch} onClose={() => { changePreferences({ tipsSeen: true }); setTips(false); }} />}
+            {selection && notes && !panel && !tips && (
+                <ReaderSelectionBar selection={selection} background={background} onHighlight={color => void highlight(selection, color)} onNote={() => void addNote(selection)} onCopy={() => void copy(selection)} />
+            )}
+            {tips && <ReaderTips canReadAlong={opened?.canReadAlong === true && readAlong !== undefined} canSearch={canSearch} canMark={notes !== undefined} onClose={() => { changePreferences({ tipsSeen: true }); setTips(false); }} />}
             {webLink && <ReaderWebLink address={webLink} onClose={() => setWebLink(null)} />}
         </div>
     );
