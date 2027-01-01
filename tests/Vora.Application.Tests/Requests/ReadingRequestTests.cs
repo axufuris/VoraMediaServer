@@ -146,6 +146,23 @@ public class ReadingRequestTests
     }
 
     [Fact]
+    public async Task A_request_for_both_formats_counts_for_each_of_them()
+    {
+        _plugin.FindTitlesAsync(Arg.Any<RequestServerConnection>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(RequestAnswer<IReadOnlyList<RequestTitle>>.Of([
+            new RequestTitle { Id = "hc:501", Title = Title, Creator = Author, Formats = [Asked.EBook, Asked.Audiobook] }]));
+        _server.ProviderSettingsJson = """{"letPersonChoose":true}""";
+        await RequestAsync(Ask("EBook", both: true));
+
+        (await _reading.SearchAsync(_profile.Id, "Audiobook", "paper", TestContext.Current.CancellationToken))!.Titles.Single().RequestStatus.Should().Be(RequestStatus.Processing);
+        (await RequestAsync(Ask("Audiobook")))!.RequestStatus.Should().Be(RequestStatus.Processing);
+        _saved.Should().ContainSingle();
+
+        _saved.Single().Status = RequestStatus.Available;
+        await RequestAsync(Ask("Audiobook"));
+        _saved.Should().HaveCount(2);
+    }
+
+    [Fact]
     public async Task A_format_already_on_the_shelf_is_not_asked_for_again()
     {
         _server.ProviderSettingsJson = """{"letPersonChoose":true}""";
@@ -274,6 +291,18 @@ public class ReadingRequestTests
 
         progress!.Stage.Should().Be(RequestStage.Downloading);
         progress.Percent.Should().Be(40);
+    }
+
+    [Theory]
+    [InlineData(RequestStage.Available, RequestStage.NotRequested, RequestStage.NotRequested)]
+    [InlineData(RequestStage.Searching, RequestStage.NeedsAttention, RequestStage.NeedsAttention)]
+    public async Task Progress_of_both_formats_is_the_one_furthest_behind(RequestStage first, RequestStage second, RequestStage shown)
+    {
+        await RequestAsync(Ask("EBook"));
+        _plugin.GetStateAsync(Arg.Any<RequestServerConnection>(), Arg.Any<ReadingRequest>(), Arg.Any<CancellationToken>())
+            .Returns(RequestAnswer<IReadOnlyList<RequestPartState>>.Of([new RequestPartState { Stage = first }, new RequestPartState { Stage = second }]));
+
+        (await _manager.GetProgressAsync(_saved.Single().Id, TestContext.Current.CancellationToken))!.Stage.Should().Be(shown);
     }
 
     [Theory]

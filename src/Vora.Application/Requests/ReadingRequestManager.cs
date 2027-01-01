@@ -4,6 +4,7 @@ using Vora.Application.Requests.Approval;
 using Vora.Application.Requests.Dtos;
 using Vora.Application.Requests.ViewModels;
 using Vora.Application.Users;
+using Vora.Domain.Entities.Requests;
 using Vora.Domain.Enums;
 using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
@@ -57,6 +58,9 @@ public sealed class ReadingRequestManager(
             .Where(title => title.Id.Length <= LongestId && (formats.Count == 0 || title.Formats.Contains(formats[0])))
             .ToList();
         var requested = await repository.GetRequestsAsync(titles.Select(title => title.Id), taker.Type);
+        var withOther = RequestTypes.IsBook(taker.Type)
+            ? await repository.GetRequestsAsync(titles.Select(title => title.Id), OtherFormat(taker.Type))
+            : [];
 
         var found = new List<RequestableTitleVM>();
         foreach (var title in titles)
@@ -73,7 +77,7 @@ public sealed class ReadingRequestManager(
                 CoverUrl = title.CoverUrl,
                 HasBothFormats = title.Formats.Distinct().Count() > 1,
                 MediaItemId = await OnShelfAsync(taker.Type, title.Id, title.Title, title.Creator, cancellationToken),
-                RequestStatus = requested.TryGetValue(title.Id, out var request) ? request.Status : null
+                RequestStatus = (requested.GetValueOrDefault(title.Id) ?? OpenForBoth(withOther.GetValueOrDefault(title.Id)))?.Status
             });
         }
         return new RequestableTitlesVM { Titles = found };
@@ -95,21 +99,30 @@ public sealed class ReadingRequestManager(
         }
         if (missing.Count == 0) return new WatchlistRequestVM { RequestStatus = RequestStatus.Available };
 
-        var separate = missing.Count < 2;
+        var asked = new List<MediaRequest?>();
         foreach (var type in missing)
         {
-            separate |= await repository.GetRequestAsync(dto.ExternalId, type) != null;
+            asked.Add(await HeldByAsync(dto.ExternalId.Trim(), type));
         }
-        if (!separate) return await SendAsync(profileId, dto, taker, taker.Type, bothFormats: true, chooses);
+        if (missing.Count == 2 && asked.All(request => request == null)) return await SendAsync(profileId, dto, taker, taker.Type, bothFormats: true, chooses);
 
         WatchlistRequestVM? outcome = null;
-        foreach (var type in missing)
+        foreach (var type in missing.Zip(asked, (type, request) => request?.Type ?? type).Distinct())
         {
             var sent = await SendAsync(profileId, dto, taker, type, bothFormats: false, chooses);
             if (outcome == null || sent?.CouldNotSend == true) outcome = sent;
         }
         return outcome;
     }
+
+    private async Task<MediaRequest?> HeldByAsync(string externalId, string type)
+    {
+        if (await repository.GetRequestAsync(externalId, type) is { } own) return own;
+        return RequestTypes.IsBook(type) ? OpenForBoth(await repository.GetRequestAsync(externalId, OtherFormat(type))) : null;
+    }
+
+    private static MediaRequest? OpenForBoth(MediaRequest? request) =>
+        request is { Status: RequestStatus.Pending or RequestStatus.Approved or RequestStatus.Processing } && ReadingRequestDetails.Read(request.DetailsJson).BothFormats ? request : null;
 
     private static bool LetsPersonChoose(Taker taker) => RequestTypes.IsBook(taker.Type) && Setting(taker.Server, "letPersonChoose");
 

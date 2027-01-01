@@ -4,7 +4,7 @@ import type { RequestProgressVM } from '../../../api/Discovery/requestAdminServi
 export function progressText({ stage, percent, have, wanted }: RequestProgressVM): string {
     const count = have != null && wanted != null && wanted > 1 ? `, ${have} of ${wanted} there` : '';
     switch (stage) {
-        case 'NotRequested': return 'No longer on the request server';
+        case 'NotRequested': return 'Not on the request server';
         case 'Requested': return `Waiting to be searched for${count}`;
         case 'Searching': return `Looking for a copy${count}`;
         case 'Downloading': return `Downloading${percent != null ? ` ${Math.round(percent)}%` : ''}${count}`;

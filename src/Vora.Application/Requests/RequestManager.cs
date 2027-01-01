@@ -374,7 +374,8 @@ public class RequestManager : IRequestManager
 
         var answer = await plugin.GetStateAsync(Connection(server), ReadingRequestFor(request), cancellationToken);
         if (answer.Value == null) return new RequestProgressVM { Stage = RequestStage.Requested, Message = answer.Message };
-        return answer.Value.Count == 0 ? null : RequestProgressVM.From(answer.Value[0]);
+        var furthestBehind = answer.Value.OrderByDescending(part => part.Stage == RequestStage.NeedsAttention).ThenBy(part => part.Stage).FirstOrDefault();
+        return furthestBehind == null ? null : RequestProgressVM.From(furthestBehind);
     }
 
     public async Task<List<RequestServerVM>> GetAllServersAsync() => await _requestRepo.GetAllServersAsync();
