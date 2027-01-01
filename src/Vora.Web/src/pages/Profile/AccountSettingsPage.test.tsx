@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import AccountSettingsPage from './AccountSettingsPage';
+import * as serverSettingOptions from '../../utils/serverSettingOptions';
 import { StorageKeys } from '../../utils/storageKeys';
 import { serverVault } from '../../utils/serverVault';
 import type { UserVM } from '../../api/Users/userService';
@@ -25,7 +26,7 @@ vi.mock('../../api/Media/libraryService', () => ({
     libraryService: { getLibraries: () => Promise.resolve([]) },
 }));
 vi.mock('../../api/Users/profileService', () => ({
-    profileService: { createProfile: () => Promise.resolve(), updateProfile: (...args: unknown[]) => updateProfile(...args), deleteProfile: () => Promise.resolve() },
+    profileService: { createProfile: () => Promise.resolve(), updateProfile: (...args: unknown[]) => updateProfile(...args), deleteProfile: () => Promise.resolve(), getMyAccessHours: () => Promise.resolve({ isLimited: false, isOpen: true, timeZone: 'America/Chicago' }) },
 }));
 vi.mock('../../api/Users/userImageService', () => ({
     userImageService: { uploadImage: () => Promise.resolve('') },
@@ -52,8 +53,9 @@ vi.mock('../../components/LibraryMigration/ReadingServerImportPanel', () => ({ d
 vi.mock('../../components/LibraryMigration/PlexImportPanel', () => ({
     default: ({ serverId }: { serverId?: string }) => <section>Import from Plex{serverId ? ` on ${serverId}` : ''}</section>,
 }));
+const alertDialog = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock('../../dialogs', () => ({
-    useDialog: () => ({ alert: () => Promise.resolve(), confirm: () => Promise.resolve(true), prompt: () => Promise.resolve(null) }),
+    useDialog: () => ({ alert: alertDialog, confirm: () => Promise.resolve(true), prompt: () => Promise.resolve(null) }),
 }));
 
 const renderPage = () => render(
@@ -149,6 +151,22 @@ describe('AccountSettingsPage', () => {
         fireEvent.click(unlisted);
         expect(unlisted).toBeChecked();
         expect(within(screen.getByRole('group', { name: 'TV Shows' })).queryByLabelText('FSK 6')).toBeNull();
+    });
+
+    it('says what the allowed hours do and in which time zone, and why a time was refused', async () => {
+        vi.spyOn(serverSettingOptions, 'browserTimeZone').mockReturnValue('America/Chicago');
+        const kid = { id: 'profile-2', name: 'Kid', isAdmin: false, hasPin: false, accessSchedules: [{ dayOfWeek: 1, startTime: '20:00', endTime: '02:00', timeZone: 'Asia/Tokyo' }] };
+        getUserAccount.mockResolvedValue({ ...account, profiles: [...account.profiles, kid] } as unknown as UserVM);
+        renderPage();
+
+        fireEvent.click(await screen.findByText('Kid'));
+        fireEvent.click(await screen.findByText('Schedule'));
+        expect(await screen.findByText(/Times are in your time zone \(America\/Chicago\)/)).toBeInTheDocument();
+        expect(screen.getByText('Shown in your time zone. It was set in Asia/Tokyo.')).toBeInTheDocument();
+
+        updateProfile.mockRejectedValueOnce(new Error('"" isn\'t a time. Write it like 08:00.'));
+        fireEvent.click(screen.getByRole('button', { name: 'Save Profile' }));
+        await waitFor(() => expect(alertDialog).toHaveBeenCalledWith('Failed to save profile: "" isn\'t a time. Write it like 08:00.'));
     });
 
     it('offers the Plex import at the bottom, under the profiles', async () => {

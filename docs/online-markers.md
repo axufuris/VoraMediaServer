@@ -25,7 +25,7 @@ Feature settings belong to the server, never to a provider: whether a provider i
   - With an online source and no marker provider plugin on, the fields say so.
   - **Episode Ordering** (`MediaLibrary.EpisodeOrder`) is read as whose numbers the file names follow, so it picks the ids sent with season and episode.
 - **Server** (Scanning & Analysis → Intros & Credits):
-  - `OnlineMarkersSyncTime` (03:00, in the schedule time zone).
+  - `OnlineMarkersSyncTime` (03:00, [in the time zone of whoever set it](schedules.md)).
   - `OnlineMarkersRefreshDays` (30, 0–365). 0 asks a title only once.
 - **Per provider** (Plugins page, the generic plugin form). TheIntroDB has:
   - `is_enabled` (the plugin switch). On unless an admin switched it off: a plugin with no saved `is_enabled` is on (`PluginSwitch`), so a new server has TheIntroDB on with no key and sharing off, and a server where an admin turned it off (`"false"` saved) keeps it off. Nothing is seeded.

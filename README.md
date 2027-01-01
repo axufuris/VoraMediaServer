@@ -184,12 +184,12 @@ Key environment variables:
   with a shorter one or the placeholder). Generate once and keep it
   stable; rotating it invalidates every existing session.
 - `TZ` — the container's time zone, e.g. `America/Chicago`. Without
-  it a container runs on **UTC**, and every scheduled time in the
-  admin settings (nightly scan, intro/credit detection, thumbnail
-  generation, IPTV syncs, poster overlays) is read against UTC — so
-  "02:00" runs at 02:00 UTC, which is the previous evening in the
-  Americas. Either set this, or pick a zone under **Settings →
-  General → Time zone for schedules**, which overrides it.
+  it a container runs on **UTC**. Times you set in Vora (the nightly
+  scan, backups, a profile's allowed hours) are in your own time zone,
+  whatever the server's is. The server's decides when a day starts and
+  ends, and when the jobs run that nobody has set a time for. Either
+  set this, or pick a zone under **Settings → General → Server time
+  zone**, which overrides it.
 - `StoragePaths__*` — locations inside the container for
   user-uploaded artwork, the original-artwork download cache, the IPTV
   EPG cache, DVR recordings, user profile images, uploaded plugins,

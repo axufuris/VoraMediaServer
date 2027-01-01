@@ -27,7 +27,7 @@ The stamps rotate, so every token and refresh token of that account or profile d
 
 Permissions are therefore fixed when a token is issued, and an admin edit makes the old token fail within about 30 seconds instead of leaving it stale. The hub also sends `UserAccessUpdated` / `ProfileAccessUpdated` so a client can tell the viewer.
 
-`accessSchedules` is data only: the server never checks it. The web client reads it in `MainLayout` and shows a locked screen outside the profile's windows. Android, Roku and tvOS edit schedules but do not enforce them.
+`accessSchedules` only tells a client that the profile has allowed hours. The server goes by the saved hours, not by the token, so a change counts for tokens issued earlier too. See [`users-and-access.md`](users-and-access.md#allowed-hours).
 
 ## API keys
 

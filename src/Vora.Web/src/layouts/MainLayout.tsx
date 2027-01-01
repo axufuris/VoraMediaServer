@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState, useCallback } from 'r
 import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { libraryService } from '../api/Media/libraryService';
 import { authService } from '../api/Auth/authService';
-import { profileIdForServer, tokenClaimsForServer, userIdForServer } from '../api/client';
+import { profileIdForServer, userIdForServer } from '../api/client';
 import { useSignalREvent, disconnectSignalR } from '../hooks/useSignalREvent';
 import GlobalVideoPlayer from '../components/Player/GlobalVideoPlayer';
 import DesktopPlaybackHost from '../components/Player/DesktopPlaybackHost';
@@ -21,17 +21,20 @@ import LiveTvPlayer from '../components/Player/LiveTvPlayer';
 import AudiobookPlayer from '../components/Player/Audiobook/AudiobookPlayer';
 import LiveRadioPlayer from '../components/Player/LiveRadioPlayer';
 import NowPlayingFullscreen from '../components/Player/NowPlayingFullscreen';
+import AllowedHoursNotice from '../components/Admin/AllowedHoursNotice';
 import ProgramReminderNotices from '../components/Iptv/ProgramReminderNotices';
 import { useDialog } from '../dialogs';
 
 import { profileDeviceSettingsService } from '../api/Users/profileDeviceSettingsService';
 import { usePlaybackPrefsSync } from '../hooks/usePlaybackPrefsSync';
 import MainLayoutSidebar from './parts/MainLayoutSidebar';
+import OutsideHoursScreen from './parts/OutsideHoursScreen';
 import MainLayoutUserMenu from './parts/MainLayoutUserMenu';
 import { useSidebarCollapsed } from './parts/useSidebarCollapsed';
 import { useSidebarPinned } from './parts/useSidebarPinned';
 import { useIsInstalledApp } from '../hooks/useIsInstalledApp';
 import { homePathFor, isAtHome } from '../utils/homePath';
+import { useAccessHours } from '../hooks/useAccessHours';
 import { useFeatureFlags } from '../hooks/useFeatureFlags';
 import { useScrollRestoration } from '../hooks/useScrollRestoration';
 import type { FeatureFlagsVM } from '../api/System/featureFlagsService';
@@ -40,7 +43,6 @@ import AddToCollectionProvider from '../components/Collections/AddToCollectionPr
 import AddToPlaylistProvider from '../components/Collections/AddToPlaylistProvider';
 import MediaItemMenuProvider from '../components/Media/ItemMenu/MediaItemMenuProvider';
 import { SidebarItemsContext } from './sidebarItems';
-import Button from '../components/Client/Primitives/Button';
 import { ClientTemplateContext } from '../theme/useClientTemplate';
 
 const isNavItemEnabled = (item: NavItem, flags: FeatureFlagsVM): boolean => {
@@ -67,59 +69,67 @@ export interface NavItem {
     order: number;
 }
 
-interface ParsedSchedule {
-    dayOfWeek: number;
-    startTime: string;
-    endTime: string;
-}
-
-const blockedBySchedule = (serverId?: string): boolean => {
-    const claims = tokenClaimsForServer(serverId);
-    if (!claims) return false;
-
-    try {
-        const schedules = JSON.parse(typeof claims.accessSchedules === 'string' && claims.accessSchedules ? claims.accessSchedules : "[]");
-
-        if (!schedules || schedules.length === 0) return false;
-
-        const now = new Date();
-        const currentDay = now.getDay();
-        const currentMinutes = now.getHours() * 60 + now.getMinutes();
-
-        const todaySchedules = schedules.filter((s: ParsedSchedule) => s.dayOfWeek === currentDay);
-        if (todaySchedules.length === 0) return true;
-
-        const isWithin = todaySchedules.some((s: ParsedSchedule) => {
-            const [sh, sm] = s.startTime.split(':').map(Number);
-            const [eh, em] = s.endTime.split(':').map(Number);
-            const startMins = sh * 60 + sm;
-            const endMins = eh * 60 + em;
-            return currentMinutes >= startMins && currentMinutes < endMins;
-        });
-
-        return !isWithin;
-    } catch {
-        return false;
-    }
-};
-
 export default function MainLayout() {
     const dialog = useDialog();
     const { serverId } = useParams<{ serverId?: string }>();
     const navigate = useNavigate();
+    const currentUserId = userIdForServer(serverId);
+    const activeProfileId = profileIdForServer(serverId) ?? '';
+    const hours = useAccessHours(serverId);
+
+    useSignalREvent("UserAccessUpdated", useCallback(async (updatedUserId: string) => {
+        if (currentUserId && updatedUserId.toLowerCase() === currentUserId.toLowerCase()) {
+            await dialog.alert("Your account permissions have been updated by an administrator. Please re-select your profile to apply the changes.");
+            localStorage.removeItem('profile_token');
+            navigate('/profiles', { state: { manualSwitch: true } });
+        }
+    }, [currentUserId, navigate, dialog]));
+
+    useSignalREvent("ProfileAccessUpdated", useCallback(async (updatedProfileId: string) => {
+        if (activeProfileId && updatedProfileId.toLowerCase() === activeProfileId.toLowerCase()) {
+            await dialog.alert("Your profile permissions have been updated by an administrator. Please re-select your profile to apply the changes.");
+            localStorage.removeItem('profile_token');
+            navigate('/profiles', { state: { manualSwitch: true } });
+        }
+    }, [activeProfileId, navigate, dialog]));
+
+    const handleSignOut = async () => {
+        if (await dialog.confirm("Are you sure you want to sign out? This will disconnect all servers from this client.")) {
+            serverVault.clearVault();
+            authService.logout();
+        }
+    };
+
+    const handleSwitchProfile = () => {
+        localStorage.removeItem('profile_token');
+        localStorage.removeItem('auto_login_profile_id');
+        // Tear down the shared SignalR connection — otherwise it keeps the
+        // outgoing profile's token and fires events for the wrong identity
+        // until the next full page reload.
+        disconnectSignalR();
+        navigate('/profiles', { state: { manualSwitch: true } });
+    };
+
+    // The page is only mounted while the profile may use Vora, so it loads afresh once the hours open.
+    if (hours === 'asking') return <div data-vora-client="" className="h-screen bg-[var(--vora-bg-canvas)]" />;
+    if (hours !== 'open') return <OutsideHoursScreen message={hours.message} serverId={serverId} onSwitchProfile={handleSwitchProfile} onSignOut={handleSignOut} />;
+    return <OpenLayout onSwitchProfile={handleSwitchProfile} onSignOut={handleSignOut} />;
+}
+
+interface OpenLayoutProps {
+    onSwitchProfile: () => void;
+    onSignOut: () => void;
+}
+
+function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSignOut }: OpenLayoutProps) {
+    const navigate = useNavigate();
+    const { serverId } = useParams<{ serverId?: string }>();
     const scrollContainerRef = useScrollRestoration();
 
     const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
     const isServerAdmin = localStorage.getItem('is_server_admin') === 'true';
     const profileName = localStorage.getItem('profile_name') || 'User';
-    const currentUserId = userIdForServer(serverId);
     const activeProfileId = profileIdForServer(serverId) ?? '';
-
-    const [schedule, setSchedule] = useState(() => ({ serverId, blocked: blockedBySchedule(serverId) }));
-    if (schedule.serverId !== serverId) {
-        setSchedule({ serverId, blocked: blockedBySchedule(serverId) });
-    }
-    const isBlockedBySchedule = schedule.blocked;
 
     const { currentMedia, isMinimized } = usePlayer();
     const desktop = useDesktopPlayback();
@@ -164,22 +174,6 @@ export default function MainLayout() {
 
     const flags = useFeatureFlags();
     const sidebarItems = useMemo(() => ({ items: navItems, loaded: navLoaded || !activeProfileId }), [navItems, navLoaded, activeProfileId]);
-
-    useSignalREvent("UserAccessUpdated", useCallback(async (updatedUserId: string) => {
-        if (currentUserId && updatedUserId.toLowerCase() === currentUserId.toLowerCase()) {
-            await dialog.alert("Your account permissions have been updated by an administrator. Please re-select your profile to apply the changes.");
-            localStorage.removeItem('profile_token');
-            navigate('/profiles', { state: { manualSwitch: true } });
-        }
-    }, [currentUserId, navigate, dialog]));
-
-    useSignalREvent("ProfileAccessUpdated", useCallback(async (updatedProfileId: string) => {
-        if (activeProfileId && updatedProfileId.toLowerCase() === activeProfileId.toLowerCase()) {
-            await dialog.alert("Your profile permissions have been updated by an administrator. Please re-select your profile to apply the changes.");
-            localStorage.removeItem('profile_token');
-            navigate('/profiles', { state: { manualSwitch: true } });
-        }
-    }, [activeProfileId, navigate, dialog]));
 
     const loadNav = useCallback(async () => {
         const read = ++navRead.current;
@@ -313,14 +307,6 @@ export default function MainLayout() {
     };
 
     useEffect(() => {
-        const interval = setInterval(() => {
-            const blocked = blockedBySchedule(serverId);
-            setSchedule(prev => (prev.serverId === serverId && prev.blocked === blocked ? prev : { serverId, blocked }));
-        }, 30000);
-        return () => clearInterval(interval);
-    }, [serverId]);
-
-    useEffect(() => {
         const checkCapabilities = async () => {
             const currentUserId = localStorage.getItem('user_id') || 'anon';
             const cacheKey = `hardware_scanned_${serverId || 'local'}_${currentUserId}`;
@@ -349,37 +335,6 @@ export default function MainLayout() {
         const timer = window.setInterval(measure, CONNECTION_SPEED_TTL_MS);
         return () => window.clearInterval(timer);
     }, [serverId]);
-
-    const handleSignOut = async () => {
-        if (await dialog.confirm("Are you sure you want to sign out? This will disconnect all servers from this client.")) {
-            serverVault.clearVault();
-            authService.logout();
-        }
-    };
-
-    const handleSwitchProfile = () => {
-        localStorage.removeItem('profile_token');
-        localStorage.removeItem('auto_login_profile_id');
-        // Tear down the shared SignalR connection — otherwise it keeps the
-        // outgoing profile's token and fires events for the wrong identity
-        // until the next full page reload.
-        disconnectSignalR();
-        navigate('/profiles', { state: { manualSwitch: true } });
-    };
-
-    if (isBlockedBySchedule) {
-        return (
-            <div data-vora-client="" className="flex flex-col h-screen bg-[var(--vora-bg-canvas)] text-[var(--vora-text-primary)] items-center justify-center p-8 text-center z-50">
-                <svg className="w-24 h-24 text-[var(--vora-accent-500)] mb-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                <h1 className="text-4xl font-bold mb-4">Outside Allowed Timeframe</h1>
-                <p className="text-[var(--vora-text-muted)] text-lg mb-8 max-w-md">Your profile is currently restricted by a time schedule. Please come back later or switch to a different profile.</p>
-                <div className="flex gap-4">
-                    <Button onClick={handleSwitchProfile}>Switch Profile</Button>
-                    <Button onClick={handleSignOut}>Sign Out of Client</Button>
-                </div>
-            </div>
-        );
-    }
 
     const gatedNavItems = navItems.filter(i => isNavItemEnabled(i, flags));
     const pinnedItems = gatedNavItems.filter(i => i.isPinned);
@@ -464,6 +419,7 @@ export default function MainLayout() {
 
             <NowPlayingFullscreen />
             {flags.liveTv && <ProgramReminderNotices />}
+            {isServerAdmin && <AllowedHoursNotice serverId={serverId} />}
             </MediaItemMenuProvider>
             </AddToCollectionProvider>
             </AddToPlaylistProvider>

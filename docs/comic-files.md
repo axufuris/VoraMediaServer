@@ -4,7 +4,7 @@
 
 ## Reading
 
-`IComicReader` (`ComicReader`) gives the format, page count, cover and `ComicInfo.xml` (`ReadAsync`), the measured pages in natural order (`GetPagesAsync`), one page (`GetPageAsync`) and the cover (`GetCoverAsync`).
+`IComicReader` (`ComicReader`) gives the format, page count, cover and `ComicInfo.xml` (`ReadAsync`), the measured pages in natural order (`GetPagesAsync`), one page (`GetPageAsync`) and the cover (`GetCoverAsync`). Measuring reads only the first 16 KB of a page (256 KB when the size comes later), four pages at once and without read-ahead, so a large comic on a network share opens quickly.
 
 - `ReadAsync` is the fast one for scans. `GetPagesAsync` has to look at every page, so call it when a comic is first opened and keep the result.
 - A width goes up to the next of `ComicPageWidths.Steps`. Pages are never made larger. Without a width the original bytes come back.

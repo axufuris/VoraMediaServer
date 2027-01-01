@@ -57,6 +57,7 @@ public static class WebApplicationExtensions
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseMiddleware<DeviceTrackingMiddleware>();
+        app.UseMiddleware<AccessHoursMiddleware>();
 
         return app;
     }
@@ -196,7 +197,7 @@ public static class WebApplicationExtensions
         app.MapUserImageEndpoints();
         app.MapVideoThumbnailEndpoints();
 
-        app.MapHub<VoraHub>("/hubs/Vora", VoraHubConnections.Configure).RequireAuthorization();
+        app.MapHub<VoraHub>("/hubs/Vora", VoraHubConnections.Configure).RequireAuthorization().OpenOutsideHours();
         app.MapTranscodeWorkers();
         app.MapHealthChecks("/health").AllowAnonymous();
         app.MapFallback("/api/{**rest}", () => Results.NotFound()).AllowAnonymous();

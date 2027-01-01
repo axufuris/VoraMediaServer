@@ -12,6 +12,7 @@ internal static class ComicPicture
 {
     public const string Jpeg = "image/jpeg";
     public const int HeadLength = 256 * 1024;
+    public static readonly IReadOnlyList<int> HeadLengths = [16 * 1024, HeadLength];
     public const string Avif = "image/avif";
     private const int JpegQuality = 85;
     private static readonly DecoderOptions FirstFrame = new() { MaxFrames = 1 };

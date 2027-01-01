@@ -101,7 +101,7 @@ public class UserManagerTests
             hasAllLibraryAccess: false, blockUnrated: true,
             allowedLibraries: new List<Guid>(),
             hasAllIptvAccess: false, allowedIptvPlaylists: new List<Guid>(),
-            schedules: new List<ProfileScheduleVM>(),
+            allowedHours: new List<ProfileScheduleVM>(),
             canAddCustomPodcastFeeds: false,
             canRecordLiveTv: false,
             showtimesLocation: null);

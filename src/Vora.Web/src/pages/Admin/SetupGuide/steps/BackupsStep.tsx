@@ -6,6 +6,7 @@ import { useWindowsInstall } from '../../../../hooks/useWindowsInstall';
 import type { SetupStepProps } from '../setupContext';
 import { useStepSaver } from '../setupSaver';
 import { FieldLabel, Hint, SetupCard, StatusMessage, StepHeading, WhyNote } from '../SetupParts';
+import BackupZoneNote from '../../../../components/Admin/Primitives/BackupZoneNote';
 import SwitchRow from '../../../../components/Admin/Primitives/SwitchRow';
 import { SelectField, TextField } from '../../../../components/Client/Primitives/Field';
 
@@ -101,6 +102,7 @@ export function BackupsStep({ serverId }: SetupStepProps) {
                                 </div>
                             </div>
                         )}
+                        {backup.autoBackupEnabled && <BackupZoneNote settings={backup} />}
                     </SetupCard>
                     <WhyNote>
                         Backups are saved to <span className="font-mono text-[var(--vora-text-primary)]">{backup.effectiveDirectory}</span>{windowsInstall
@@ -108,7 +110,7 @@ export function BackupsStep({ serverId }: SetupStepProps) {
                             : ' inside the container. Make sure that folder is on a mounted volume, or the backups disappear when the container is rebuilt.'}
                     </WhyNote>
                     <Hint>
-                        Choose what goes into each backup, make one now or restore one under <Link to={resolveAdminPath('/admin/backups', serverId)} className="font-semibold text-[var(--vora-accent-text)] hover:underline">Backup & Restore</Link>. Times follow the time zone set in Your server.
+                        Choose what goes into each backup, make one now or restore one under <Link to={resolveAdminPath('/admin/backups', serverId)} className="font-semibold text-[var(--vora-accent-text)] hover:underline">Backup & Restore</Link>.
                     </Hint>
                 </>
             )}
