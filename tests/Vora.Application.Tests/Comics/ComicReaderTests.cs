@@ -128,6 +128,26 @@ public sealed class ComicReaderTests : IDisposable
         Directory.GetFiles(CacheFolder, "*.page", SearchOption.AllDirectories).Should().ContainSingle();
     }
 
+    [Theory]
+    [InlineData("a.cbz")]
+    [InlineData("a.cbt")]
+    public async Task Pages_are_measured_however_late_in_the_picture_their_size_comes(string name)
+    {
+        int[] notes = [0, 1, 5, 0, 1, 5, 0];
+        var files = notes.Select((count, i) => ($"{i}.jpg", WithNotes(TestPictures.Jpeg(100 + i, 150), count))).ToArray();
+        var path = Save(name, name.EndsWith("cbt") ? TestComics.Tar(files) : TestComics.Zip(files));
+
+        var pages = await Reader().GetPagesAsync(path, Token);
+
+        pages.Select(page => (page.Width, page.Height)).Should().Equal(notes.Select((_, i) => (100 + i, 150)));
+    }
+
+    private static byte[] WithNotes(byte[] jpeg, int count)
+    {
+        byte[] note = [0xFF, 0xFE, 0xEA, 0x62, .. new byte[60_000]];
+        return [.. jpeg[..2], .. Enumerable.Repeat(note, count).SelectMany(bytes => bytes), .. jpeg[2..]];
+    }
+
     [Fact]
     public async Task A_page_is_never_made_larger()
     {
