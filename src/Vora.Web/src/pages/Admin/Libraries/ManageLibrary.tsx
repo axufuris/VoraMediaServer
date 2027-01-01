@@ -18,7 +18,7 @@ import { errorDetail } from '../../../utils/apiError';
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
 import FieldLabel from '../../../components/Admin/Primitives/FieldLabel';
 import WithInfo from '../../../components/Admin/Primitives/WithInfo';
-import { LIBRARY_INFO } from '../../../components/Admin/Libraries/libraryFieldInfo';
+import { bookLibraryTexts, LIBRARY_INFO } from '../../../components/Admin/Libraries/libraryFieldInfo';
 import Button from '../../../components/Client/Primitives/Button';
 import { SelectField, TextArea, TextField } from '../../../components/Client/Primitives/Field';
 import Checkbox from '../../../components/Admin/Primitives/Checkbox';
@@ -403,6 +403,8 @@ export default function ManageLibrary() {
     const isMusic = library.type.toLowerCase() === 'music';
     const isEbook = library.type.toLowerCase() === 'ebook';
     const isBooks = libraryHoldsBooks(library.type);
+    const isComic = library.type.toLowerCase() === 'comic';
+    const bookTexts = bookLibraryTexts(library.type);
     const showVideoOptions = library.type.toLowerCase() === 'movie' || library.type.toLowerCase() === 'tvshow';
     const showVideoPreviewThumbnails = library.type.toLowerCase() === 'movie' || library.type.toLowerCase() === 'tvshow' || library.type.toLowerCase() === 'homevideo';
     const backUrl = serverId ? `/admin/server/${serverId}/libraries` : '/admin/libraries';
@@ -584,9 +586,9 @@ export default function ManageLibrary() {
                             </div>
                         )}
 
-                        {isBooks && <DefaultAgeRatingField value={library.defaultAgeRating} onChange={rating => handleChange('defaultAgeRating', rating)} />}
+                        {isBooks && <DefaultAgeRatingField info={bookTexts?.defaultAgeRating} value={library.defaultAgeRating} onChange={rating => handleChange('defaultAgeRating', rating)} />}
 
-                        {isBooks && (
+                        {isBooks && !isComic && (
                             <ReadAlongFields
                                 isEbookLibrary={library.type.toLowerCase() === 'ebook'}
                                 isOn={library.enableReadAlong ?? true}
@@ -634,7 +636,7 @@ export default function ManageLibrary() {
                                         onChange={setNewPath}
                                         onBrowseSelect={addPath}
                                         onEnter={handleAddPath}
-                                        placeholder="Pick or paste a folder (e.g. /media/movies)"
+                                        placeholder={`Pick or paste a folder (e.g. ${bookTexts?.folderExample ?? '/media/movies'})`}
                                         serverId={serverId}
                                         modalTitle="Add library folder"
                                     />
@@ -687,11 +689,11 @@ export default function ManageLibrary() {
                                 value={(library.excludeFilters ?? []).join(', ')}
                                 onChange={e => handleChange('excludeFilters', e.target.value.split(',').map(s => s.trim()).filter(Boolean))}
                                 spellCheck={false}
-                                placeholder="e.g. .TDARR, .sample, WIP"
+                                placeholder={isBooks ? 'e.g. .part, sample, WIP' : 'e.g. .TDARR, .sample, WIP'}
                                 className="font-mono text-xs"
                             />
                             <p className="text-xs text-[var(--vora-text-muted)]">
-                                Comma-separated. Any file whose name contains one of these (case-insensitive) is skipped by the scanner — useful for files still being transcoded (e.g. <span className="font-mono">.TDARR</span>). Rename the file to have it picked up.
+                                Comma-separated. Any file whose name contains one of these (case-insensitive) is skipped by the scanner — {isBooks ? 'useful for samples, or files still being downloaded or converted' : <>useful for files still being transcoded (e.g. <span className="font-mono">.TDARR</span>)</>}. Rename the file to have it picked up.
                             </p>
                         </div>
 
@@ -700,7 +702,7 @@ export default function ManageLibrary() {
                     <div className="vora-card p-6 space-y-6">
                         <SectionHeading>Options</SectionHeading>
                         <div className="bg-[var(--vora-info-soft)] border border-[var(--vora-info-500)]/30 p-3 rounded-md transition-colors hover:bg-[var(--vora-info-soft)]/70">
-                            <WithInfo label="Real-Time Folder Watching" info={LIBRARY_INFO.watching}>
+                            <WithInfo label="Real-Time Folder Watching" info={bookTexts?.watching ?? LIBRARY_INFO.watching}>
                                 <label className="flex items-center gap-3 cursor-pointer select-none">
                                     <Checkbox
                                         checked={library.enableRealTimeWatching}

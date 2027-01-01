@@ -298,12 +298,12 @@ of its own.
 
 | Library | Files it takes | A layout that reads well |
 | --- | --- | --- |
-| E-books | EPUB, AZW3, MOBI (also `.azw`, `.kf8`, `.prc`) | `Author/Title/` or `Author/Series/02 - Title/`; a Calibre library works as it is |
+| E-books | EPUB, AZW3, MOBI (also `.azw`, `.kf8`, `.prc`), PDF | `Author/Title/` or `Author/Series/02 - Title/`; a Calibre library works as it is |
 | Audiobooks | M4B, M4A, MP3, FLAC, OGG, Opus, AAC, WMA, WAV | `Author/Title/` or `Author/Series/3 - Title/`, one folder for each book |
 | Comics | CBZ, CBR, CB7, CBT, PDF | `Series (2016)/Series 012.cbz`; a `ComicInfo.xml` inside wins over the name |
 
 E-books with copy protection are listed but can't be opened in Vora.
-PDF files in an e-book library are skipped.
+A PDF e-book is shown page by page, without text size, search or read-along.
 
 - **Covers and details** come from the files first. Open Library and
   Audnexus fill in books and audiobooks without a key. For comics, add a
@@ -976,7 +976,8 @@ in addition to the keys shown.
 | `anilist_discovery` | AniList (manga rows on Discover) | — |
 | `metron_comics` | Metron (comics) | `api_token` |
 | `comicvine_comics` | Comic Vine (comics) | `api_key` *(free, non-commercial use only)* |
-| `wiktionary_dictionary` | Wiktionary (dictionary) | — |
+| `wiktionary_dictionary` | Wiktionary (dictionary) | `contact` *(filled in with Vora's GitHub page)* |
+| `wikidata_series` | Wikidata (which book series follows another) | `contact` *(filled in with Vora's GitHub page)* |
 | `audiobookshelf_history` | Audiobookshelf (reading history import) | `server_address` |
 | `komga_history` | Komga (reading history import) | `server_address` |
 | `kavita_history` | Kavita (reading history import) | `server_address` |

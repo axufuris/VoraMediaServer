@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { logPath } from '../../../components/Admin/logLinks';
 import { readAlongService, type ReadAlongOverview, type ReadAlongProblem, type SpeechModel } from '../../../api/Books/readAlongService';
 import ModelPackCards from '../../../components/Admin/Features/ModelPackCards';
 import HealthBadge from '../../../components/Admin/Primitives/HealthBadge';
@@ -153,9 +154,12 @@ export default function ReadAlongPage() {
                                                     {problem.error ?? (problem.status === 'NoMatch' ? "The audiobook's words don't match the e-book, so read-along isn't offered." : coverageWarning(problem.coverage))}
                                                 </span>
                                             </span>
+                                            <span className="flex flex-wrap items-center gap-3">
+                                            {problem.status === 'Failed' && <Link to={logPath({ itemId: problem.ebookId, item: problem.title }, serverId)} aria-label={`View log of ${problem.title}`} className="text-xs font-semibold text-[var(--vora-text-secondary)] hover:underline">View log</Link>}
                                             {overview.isOn && problem.status !== 'Ready' && (
                                                 <Button type="button" size="xs" disabled={saving} aria-label={`Try ${problem.title} again`} onClick={() => { void retryOne(problem); }}>Try again</Button>
                                             )}
+                                            </span>
                                         </li>
                                     ))}
                                 </ul>

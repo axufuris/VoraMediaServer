@@ -33,13 +33,13 @@ All email config lives on `ServerSetting`. Admin edits through **Admin → Setti
 | `EmailDispatchWorker` | Singleton (`BackgroundService`) | drains the queue, retries with backoff `1s → 5s → 30s`, writes to `EmailDeliveryLog` |
 | `IEmailSecretProtector` / `DataProtectionEmailSecretProtector` | Singleton | `IDataProtector` wrapper |
 
-`IEmailService.SendAsync` is the normal path — renders, writes a `Queued` log row, enqueues. `SendImmediateAsync` is for the admin test button — synchronous, returns the actual send result.
+`IEmailService.SendAsync` is the normal path — renders, writes a `Queued` log row, enqueues. `SendImmediateAsync` is for the admin test button and for sending a book to an e-reader — synchronous, returns the actual send result.
 
 All DI registration lives in `AddVoraEmail(IConfiguration)` inside `ServiceRegistrationExtensions`. The worker is registered in `AddVoraWorkers`. The repositories in `AddVoraRepositories`.
 
 ## Templates
 
-Four built-in keys (`Vora.Domain.Enums.EmailTemplateKey`):
+Built-in keys (`Vora.Domain.Enums.EmailTemplateKey`):
 
 | Key | Sent by |
 | --- | --- |
@@ -47,6 +47,8 @@ Four built-in keys (`Vora.Domain.Enums.EmailTemplateKey`):
 | `AdminInvite` | `InvitationManager.CreateInvitationAsync` |
 | `RequestAvailable` | `RequestNotificationService.NotifyRequestAvailableAsync` (hooked into `RequestManager.ResolveRequestAsync`) |
 | `TestEmail` | `EmailSettingsManager.SendTestAsync` |
+| `EmailChange`, `EmailChangedNotice` | an account changing its email address |
+| `BookDelivery` | `BookDownloadManager.SendAsync`, with the book as its attachment (`docs/book-downloads.md`) |
 
 Each template ships as three embedded resources under `Vora.Application/Email/Templates/`: `<Key>.subject.txt`, `<Key>.html`, `<Key>.txt`. All three must be marked `<EmbeddedResource>` in `Vora.Application.csproj`.
 

@@ -18,7 +18,7 @@ import SkipMarkerFields from '../../../components/Admin/Libraries/SkipMarkerFiel
 import { looksOnline } from '../../../components/Admin/Libraries/markerSources';
 import FieldLabel from '../../../components/Admin/Primitives/FieldLabel';
 import WithInfo from '../../../components/Admin/Primitives/WithInfo';
-import { LIBRARY_INFO } from '../../../components/Admin/Libraries/libraryFieldInfo';
+import { bookLibraryTexts, LIBRARY_INFO } from '../../../components/Admin/Libraries/libraryFieldInfo';
 import Button from '../../../components/Client/Primitives/Button';
 import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
 import Checkbox from '../../../components/Admin/Primitives/Checkbox';
@@ -197,6 +197,8 @@ export default function CreateLibrary() {
 
     const isTvShow = library.type === 2;
     const isBooks = BOOK_TYPES.includes(library.type);
+    const isComic = library.type === 8;
+    const bookTexts = bookLibraryTexts(libraryTypeName);
     const showVideoOptions = library.type === 1 || library.type === 2;
     const showVideoPreviewThumbnails = library.type === 1 || library.type === 2 || library.type === 4;
     const backUrl = serverId ? `/admin/server/${serverId}/libraries` : '/admin/libraries';
@@ -234,7 +236,7 @@ export default function CreateLibrary() {
                                     type="text"
                                     value={library.name}
                                     onChange={e => handleChange('name', e.target.value)}
-                                    placeholder="e.g. Movies, Kids TV"
+                                    placeholder={bookTexts?.nameExample ?? 'e.g. Movies, Kids TV'}
                                 />
                             </div>
                             <div>
@@ -296,9 +298,9 @@ export default function CreateLibrary() {
                             </div>
                         )}
 
-                        {isBooks && <DefaultAgeRatingField value={library.defaultAgeRating} onChange={rating => handleChange('defaultAgeRating', rating)} />}
+                        {isBooks && <DefaultAgeRatingField info={bookTexts?.defaultAgeRating} value={library.defaultAgeRating} onChange={rating => handleChange('defaultAgeRating', rating)} />}
 
-                        {isBooks && (
+                        {isBooks && !isComic && (
                             <ReadAlongFields
                                 isEbookLibrary={library.type === 6}
                                 isOn={library.enableReadAlong ?? true}
@@ -345,7 +347,7 @@ export default function CreateLibrary() {
                                         onChange={setNewPath}
                                         onBrowseSelect={path => { void addPath(path); }}
                                         onEnter={handleAddPath}
-                                        placeholder="Pick or paste a folder (e.g. /media/movies)"
+                                        placeholder={`Pick or paste a folder (e.g. ${bookTexts?.folderExample ?? '/media/movies'})`}
                                         serverId={serverId}
                                         modalTitle="Add library folder"
                                     />
@@ -380,7 +382,7 @@ export default function CreateLibrary() {
                     <div className="vora-card p-6 space-y-6">
                         <SectionHeading>Options</SectionHeading>
                         <div className="bg-[var(--vora-info-soft)] border border-[var(--vora-info-500)]/30 p-3 rounded-md transition-colors hover:bg-[var(--vora-info-soft)]/70">
-                            <WithInfo label="Real-Time Folder Watching" info={LIBRARY_INFO.watching}>
+                            <WithInfo label="Real-Time Folder Watching" info={bookTexts?.watching ?? LIBRARY_INFO.watching}>
                                 <label className="flex items-center gap-3 cursor-pointer select-none">
                                     <Checkbox
                                         checked={library.enableRealTimeWatching}

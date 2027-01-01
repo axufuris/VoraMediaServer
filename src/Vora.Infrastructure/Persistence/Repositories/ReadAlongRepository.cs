@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.Books.ReadAlong;
+using Vora.Application.Books.Scanning;
 using Vora.Domain.Entities.Books;
 using Vora.Domain.Enums;
 
@@ -18,7 +19,7 @@ public class ReadAlongRepository(VoraDbContext context) : IReadAlongRepository
 
     private IQueryable<ReadAlongPair> Pairs(IQueryable<Book> shelf, Guid? bookId) =>
         from ebook in shelf.AsNoTracking()
-        where ebook.Format == BookFormat.EBook && !ebook.IsProtected && ebook.MissingSince == null && ebook.WorkId != null
+        where ebook.Format == BookFormat.EBook && !ebook.IsProtected && ebook.MissingSince == null && ebook.WorkId != null && ebook.MediaParts.Any(p => p.Container != EbookFormats.Pdf)
         from audiobook in shelf
         where audiobook.Format == BookFormat.Audiobook && audiobook.MissingSince == null && audiobook.WorkId == ebook.WorkId
             && (bookId == null || ebook.Id == bookId || audiobook.Id == bookId)

@@ -48,7 +48,10 @@ public class VoraDbContext : DbContext
     public DbSet<Track> Tracks { get; set; }
     public DbSet<Book> Books { get; set; }
     public DbSet<BookSeries> BookSeries { get; set; }
+    public DbSet<BookSeriesName> BookSeriesNames { get; set; }
+    public DbSet<PersonName> PersonNames { get; set; }
     public DbSet<ComicSeries> ComicSeries { get; set; }
+    public DbSet<ComicSeriesName> ComicSeriesNames { get; set; }
     public DbSet<ComicRun> ComicRuns { get; set; }
     public DbSet<ComicIssue> ComicIssues { get; set; }
     public DbSet<ComicTopic> ComicTopics { get; set; }
@@ -1014,6 +1017,30 @@ public class VoraDbContext : DbContext
             entity.HasIndex(e => e.MatchKey).IsUnique();
         });
 
+        modelBuilder.Entity<BookSeriesName>(entity =>
+        {
+            entity.Property(e => e.Name).HasMaxLength(500);
+            entity.Property(e => e.MatchKey).HasMaxLength(500);
+            entity.HasIndex(e => e.MatchKey).IsUnique();
+
+            entity.HasOne(e => e.BookSeries)
+                  .WithMany(s => s.OtherNames)
+                  .HasForeignKey(e => e.BookSeriesId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PersonName>(entity =>
+        {
+            entity.Property(e => e.Name).HasMaxLength(500);
+            entity.Property(e => e.MatchKey).HasMaxLength(500);
+            entity.HasIndex(e => e.MatchKey).IsUnique();
+
+            entity.HasOne(e => e.Actor)
+                  .WithMany()
+                  .HasForeignKey(e => e.ActorId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<BookWork>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -1066,6 +1093,18 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.Direction).HasColumnName("ComicDirection").HasConversion<string>().HasMaxLength(16);
             entity.Property(e => e.ComicVineId).HasColumnName("ComicVineId").HasMaxLength(32);
             entity.HasIndex(e => new { e.LibraryId, e.SeriesKey }).IsUnique();
+        });
+
+        modelBuilder.Entity<ComicSeriesName>(entity =>
+        {
+            entity.Property(e => e.Name).HasMaxLength(500);
+            entity.Property(e => e.SeriesKey).HasMaxLength(500);
+            entity.HasIndex(e => new { e.LibraryId, e.SeriesKey }).IsUnique();
+
+            entity.HasOne(e => e.ComicSeries)
+                  .WithMany(s => s.OtherNames)
+                  .HasForeignKey(e => e.ComicSeriesId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ComicRun>(entity =>
@@ -1241,6 +1280,7 @@ public class VoraDbContext : DbContext
         {
             entity.Property(e => e.Name).IsRequired().HasMaxLength(64);
             entity.Property(e => e.ProfileImageUrl).HasMaxLength(1024);
+            entity.Property(e => e.EReaderAddress).HasMaxLength(254);
             entity.Property(e => e.PinHash).HasMaxLength(256);
             entity.Property(e => e.SecurityStamp).IsRequired().HasMaxLength(32);
             entity.Property(e => e.LastFmSessionKey).HasMaxLength(128);

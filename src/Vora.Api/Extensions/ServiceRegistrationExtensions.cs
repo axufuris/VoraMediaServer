@@ -369,6 +369,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.CollectionsBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.SmartListsBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.DedupeRulesBackupSection>();
+        services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.ReadingNamesBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.MediaEditsBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.ComicPageEditsBackupSection>();
 
@@ -571,6 +572,8 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Favorites.IFavoritesManager, Vora.Application.Favorites.FavoritesManager>();
         services.AddScoped<Vora.Application.Books.IAnnotationRepository, AnnotationRepository>();
         services.AddScoped<Vora.Application.Books.IEditionRepository, EditionRepository>();
+        services.AddScoped<Vora.Application.Books.Editing.IReadingEditRepository, ReadingEditRepository>();
+        services.AddScoped<Vora.Application.Books.Editing.IReadingNameRepository, ReadingNameRepository>();
         services.AddScoped<Vora.Application.Books.ReadAlong.IReadAlongRepository, ReadAlongRepository>();
         services.AddScoped<Vora.Application.Books.Import.IReadingImportRepository, ReadingImportRepository>();
         services.AddScoped<Vora.Application.Maintenance.IStorageReferenceRepository, StorageReferenceRepository>();
@@ -674,13 +677,20 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Books.Details.ICatalogCredits, Vora.Application.Books.Details.CatalogCredits>();
         services.AddScoped<Vora.Application.Books.Details.IBookDetailsManager, Vora.Application.Books.Details.BookDetailsManager>();
         services.AddScoped<Vora.Application.ReaderApps.IReaderAppRepository, Vora.Infrastructure.Persistence.Repositories.ReaderAppRepository>();
+        services.AddScoped<Vora.Application.BookDownloads.IBookDownloadManager, Vora.Application.BookDownloads.BookDownloadManager>();
         services.AddScoped<Vora.Application.ReaderApps.IReaderAppKeyManager, Vora.Application.ReaderApps.ReaderAppKeyManager>();
         services.AddScoped<Vora.Application.ReaderApps.IReaderAppFiles, Vora.Application.ReaderApps.ReaderAppFiles>();
         services.AddScoped<Vora.Application.ReaderApps.IKoreaderSyncManager, Vora.Application.ReaderApps.KoreaderSyncManager>();
         services.AddScoped<Vora.Application.ReaderApps.Opds.IOpdsCatalog, Vora.Application.ReaderApps.Opds.OpdsCatalog>();
         services.AddScoped<Vora.Application.Books.IAnnotationManager, Vora.Application.Books.AnnotationManager>();
         services.AddScoped<Vora.Application.Books.Reading.IEbookOpener, Vora.Application.Books.Reading.EbookOpener>();
+        services.AddScoped<Vora.Application.Books.Reading.IBookPageManager, Vora.Application.Books.Reading.BookPageManager>();
         services.AddScoped<Vora.Application.Books.IReadingManager, Vora.Application.Books.ReadingManager>();
+        services.AddSingleton<Vora.Application.Books.Activity.IReadingActivity, Vora.Application.Books.Activity.ReadingActivity>();
+        services.AddScoped<Vora.Application.Books.Activity.IReadingActivityRepository, Vora.Infrastructure.Persistence.Repositories.ReadingActivityRepository>();
+        services.AddScoped<Vora.Application.Books.Activity.IReadingNowManager, Vora.Application.Books.Activity.ReadingNowManager>();
+        services.AddSingleton<Vora.Application.Books.Activity.IReaderErrorLimiter, ReaderErrorLimiter>();
+        services.AddScoped<Vora.Application.Books.Activity.IReaderErrorManager, Vora.Application.Books.Activity.ReaderErrorManager>();
         services.AddScoped<Vora.Application.Books.Stats.IReadingStatsManager, Vora.Application.Books.Stats.ReadingStatsManager>();
         services.AddScoped<Vora.Application.Books.Import.IReadingImportManager, Vora.Application.Books.Import.ReadingImportManager>();
         services.AddScoped<Vora.Application.Books.Import.IReadingServerImport, Vora.Application.Books.Import.ReadingServerImport>();
@@ -698,6 +708,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Books.Recaps.IRecapWriter, Vora.Application.Books.Recaps.RecapWriter>();
         services.AddScoped<Vora.Application.Books.Recaps.IRecapManager, Vora.Application.Books.Recaps.RecapManager>();
         services.AddScoped<Vora.Application.Books.IEditionManager, Vora.Application.Books.EditionManager>();
+        services.AddScoped<Vora.Application.Books.Editing.IReadingEditManager, Vora.Application.Books.Editing.ReadingEditManager>();
         services.AddHttpClient(Vora.Application.ModelFiles.ModelFileStore.ClientName);
         services.AddSingleton(provider => new Vora.Application.ModelFiles.ModelPacks(
             [Vora.Application.Comics.Text.ComicTextModelFolder.Pack, Vora.Application.Voices.VoiceCatalog.Pack],

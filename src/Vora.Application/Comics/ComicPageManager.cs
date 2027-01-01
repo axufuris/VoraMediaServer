@@ -4,6 +4,7 @@ using Vora.Application.Books.Files;
 using Vora.Application.Comics.Panels;
 using Vora.Application.Comics.Text;
 using Vora.Application.Comics.ViewModels;
+using Vora.Application.Logging;
 using Vora.Application.Media;
 using Vora.Application.Streaming;
 using Vora.Domain.Entities.Comics;
@@ -31,12 +32,8 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
 
     private const string Scope = "comic";
     private const string WithText = "text";
-    private const int SmallWidth = 240;
-    private const int MediumHeight = 1080;
-    private const int LargeWidth = 1600;
     private const int StripWidth = 1200;
     private const double StripShape = 3;
-    private const int SmallestSide = 512;
     private static readonly TimeSpan Ttl = TimeSpan.FromHours(24);
 
     public async Task<ComicPagesAnswer> GetPagesAsync(Guid issueId, Guid? versionId, int? largestSide, int startPage, MediaAccessFilter access, bool canReadAloud, CancellationToken cancellationToken = default)
@@ -47,13 +44,14 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
         foreach (var file in (await comics.GetFilesAsync(issueId, cancellationToken)).Where(f => versionId == null || f.Id == versionId))
         {
             if (!File.Exists(file.Path)) continue;
+            using var inComic = logger.BeginScope(About(issueId, file.Path, ReadingJobs.Reading));
             try
             {
                 var pages = await reader.GetPagesAsync(file.Path, cancellationToken);
                 var credits = ComicCreditsPage.IndexIn(pages);
                 var corrected = await edits.ListAsync(issueId, cancellationToken);
                 var rightToLeft = comic.Direction == ComicDirection.RightToLeft;
-                var side = largestSide is { } limit ? Math.Max(limit, SmallestSide) : int.MaxValue;
+                var side = largestSide is { } limit ? Math.Max(limit, ComicPageWidths.SmallestSide) : int.MaxValue;
                 var hasText = canReadAloud && texts.AreOffered;
                 var root = $"/api/comics/pages/{signer.Sign(Scope, hasText ? $"{issueId:N}|{file.Id:N}|{WithText}" : $"{issueId:N}|{file.Id:N}", Ttl)}";
                 return new ComicPagesAnswer(new ComicPagesVM
@@ -85,6 +83,7 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
         if (piece is { } wanted && (wanted.Of is < 1 or > MostPieces || wanted.Index < 0 || wanted.Index >= wanted.Of)) return null;
         if (await FileForAsync(token, index, cancellationToken) is not { } part) return null;
 
+        using var inComic = logger.BeginScope(About(part.IssueId, part.Path, ReadingJobs.Reading));
         try
         {
             var page = await reader.GetPageAsync(part.Path, index, width, cancellationToken: cancellationToken);
@@ -101,6 +100,7 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
     {
         if (await FileForAsync(token, index, cancellationToken) is not { } part) return null;
 
+        using var inComic = logger.BeginScope(About(part.IssueId, part.Path, ReadingJobs.Panels));
         try
         {
             if ((await reader.GetPagesAsync(part.Path, cancellationToken)).ElementAtOrDefault(index) is not { } page) return null;
@@ -122,6 +122,7 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
     {
         if (!texts.AreOffered || await FileForAsync(token, index, cancellationToken) is not { HasText: true } part) return null;
 
+        using var inComic = logger.BeginScope(About(part.IssueId, part.Path, ReadingJobs.Text));
         try
         {
             if ((await reader.GetPagesAsync(part.Path, cancellationToken)).ElementAtOrDefault(index) is not { } page) return null;
@@ -147,6 +148,8 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
             return null;
         }
     }
+
+    private static LogSubject About(Guid issueId, string path, string job) => new() { Item = Path.GetFileName(path), ItemId = issueId, Job = job };
 
     private async Task<(IReadOnlyList<ComicPanel> Panels, bool IsEdited)> PanelsOnAsync(Guid issueId, string path, ComicPage page, bool rightToLeft, CancellationToken cancellationToken)
     {
@@ -185,8 +188,8 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
     {
         var known = page.IsReadable;
         var isStrip = IsStrip(page);
-        var medium = !known || isStrip ? StepWithin(page, StripWidth, largestSide, fitsHeight: false) : StepWithin(page, page.Width * MediumHeight / page.Height, largestSide);
-        var large = isStrip ? StepWithin(page, StripWidth, largestSide, fitsHeight: false) : StepWithin(page, page.IsDoublePage ? LargeWidth * 2 : LargeWidth, largestSide);
+        var medium = !known || isStrip ? ComicPageWidths.StepWithin(page, StripWidth, largestSide, fitsHeight: false) : ComicPageWidths.StepWithin(page, page.Width * ComicPageWidths.MediumHeight / page.Height, largestSide);
+        var large = isStrip ? ComicPageWidths.StepWithin(page, StripWidth, largestSide, fitsHeight: false) : ComicPageWidths.StepWithin(page, page.IsDoublePage ? ComicPageWidths.LargeWidth * 2 : ComicPageWidths.LargeWidth, largestSide);
         var pieces = isStrip && largestSide < int.MaxValue ? PiecesFor(page, large, largestSide) : 1;
         return new ComicPageVM
         {
@@ -194,7 +197,7 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
             Width = page.Width,
             Height = page.Height,
             IsDoublePage = page.IsDoublePage,
-            SmallUrl = Address(root, page.Index, SmallWidth),
+            SmallUrl = Address(root, page.Index, ComicPageWidths.SmallWidth),
             MediumUrl = Address(root, page.Index, medium),
             LargeUrl = Address(root, page.Index, large),
             PieceUrls = pieces == 1 ? [] : Enumerable.Range(0, pieces).Select(i => $"{Address(root, page.Index, large)}&piece={i}&of={pieces}").ToList(),
@@ -209,15 +212,6 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
     {
         var drawn = (double)page.Height * Math.Min(width, page.Width) / page.Width;
         return Math.Clamp((int)Math.Ceiling(drawn / largestSide), 1, MostPieces);
-    }
-
-    private static int StepWithin(ComicPage page, int width, int largestSide, bool fitsHeight = true)
-    {
-        var wanted = ComicPageWidths.StepFor(width);
-        if (largestSide == int.MaxValue) return wanted;
-        return ComicPageWidths.Steps.LastOrDefault(
-            step => step <= wanted && step <= largestSide && (!fitsHeight || page.Width <= 0 || (double)page.Height * step / page.Width <= largestSide),
-            ComicPageWidths.Steps[0]);
     }
 
     private static string Address(string root, int index, int width) => string.Create(CultureInfo.InvariantCulture, $"{root}/{index}?w={width}");

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
 using Vora.Application.Libraries;
+using Vora.Application.Logging;
 using Vora.Application.Media;
 using Vora.Application.Posters;
 using Vora.Application.Requests;
@@ -75,7 +76,9 @@ public sealed class AudiobookScanManager(
     private async Task<BookScanResult> ScanAsync(
         Guid libraryId, ScanTarget target, IReadOnlyList<string> reachable, List<AudiobookUnit> units, bool force, ITaskProgressReporter progress, CancellationToken cancellationToken)
     {
+        using var inLibrary = logger.BeginScope(new LogSubject { Library = target.Name, LibraryId = libraryId, Job = ReadingJobs.Scan });
         var known = await books.GetKnownFilesAsync(libraryId);
+        var bookOf = known.GroupBy(file => file.FilePath, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().BookId, StringComparer.Ordinal);
         var due = force ? units : WithChanges(units, known);
         var sharedFolders = units.GroupBy(unit => unit.Folder, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
 
@@ -85,6 +88,7 @@ public sealed class AudiobookScanManager(
 
         await Parallel.ForEachAsync(due, new ParallelOptions { MaxDegreeOfParallelism = FilesReadAtOnce, CancellationToken = cancellationToken }, async (unit, ct) =>
         {
+            using var inBook = logger.BeginScope(new LogSubject { Item = unit.Label, ItemId = unit.Files.Select(file => bookOf.TryGetValue(file, out var id) ? id : (Guid?)null).FirstOrDefault(id => id != null) });
             progress.Report($"Reading {unit.Label}… ({Volatile.Read(ref done) + 1}/{due.Count})");
             try
             {

@@ -4,7 +4,10 @@ using Vora.Domain.Entities.Users;
 
 namespace Vora.Application.Books.Import;
 
-public sealed record ShelfComic(Guid Id, Guid SeriesId, string SeriesKey, int? SeriesYear, int? RunYear, string IssueKey, string? Number, int? VolumeNumber, string? ComicVineId, int? PageCount);
+public sealed record ShelfComic(Guid Id, Guid SeriesId, string SeriesKey, int? SeriesYear, int? RunYear, string IssueKey, string? Number, int? VolumeNumber, string? ComicVineId, int? PageCount)
+{
+    public IReadOnlyList<string> OtherSeriesKeys { get; init; } = [];
+}
 
 public sealed record ShelfFile(Guid ItemId, string Path, long Size);
 

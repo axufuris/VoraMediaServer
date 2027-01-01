@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
 using Vora.Api.Middleware;
 using Vora.Application.Books;
+using Vora.Application.Books.Activity;
 using Vora.Application.Books.Details;
 using Vora.Application.Books.ReadAlong;
 using Vora.Application.Books.Stats;
@@ -25,6 +26,7 @@ public class SaveListeningDto
     public string? Locator { get; set; }
     public double? Progress { get; set; }
     public double? SecondsAgo { get; set; }
+    public string? Voice { get; set; }
 }
 
 public class SaveBookmarkDto
@@ -224,17 +226,21 @@ public static class BookEndpoints
             : Results.NotFound();
     }
 
-    private static Task<IResult> SaveProgressAsync(Guid bookId, [FromBody] SaveListeningDto body, ClaimsPrincipal user, HttpRequest request, IReadingManager manager, CancellationToken ct) =>
+    private static Task<IResult> SaveProgressAsync(Guid bookId, [FromBody] SaveListeningDto body, ClaimsPrincipal user, HttpRequest request, IReadingManager manager, IReadingActivity activity, CancellationToken ct) =>
         WithProfileAsync(user, async profileId =>
         {
-            var device = request.ReadDeviceIdentity().DeviceName;
+            var device = request.ReadReadingDevice();
             if (body.Locator == null)
             {
-                return OrNotFound(await manager.SaveProgressAsync(profileId, bookId, new ListeningUpdate(body.PositionSeconds, body.PlaybackSpeed, device), user.GetMediaAccessFilter(), ct));
+                var heard = await manager.SaveProgressAsync(profileId, bookId, new ListeningUpdate(body.PositionSeconds, body.PlaybackSpeed, device.DeviceName), user.GetMediaAccessFilter(), ct);
+                if (heard != null) activity.Note(new ReadingMoment { ProfileId = profileId, ItemId = bookId, Kind = ReadingKind.Audiobook, Device = device, Progress = heard.Progress, PositionSeconds = heard.PositionSeconds, PlaybackSpeed = heard.PlaybackSpeed }, body.SecondsAgo);
+                return OrNotFound(heard);
             }
-            return EbookRules.IsLocator(body.Locator)
-                ? OrNotFound(await manager.SavePlaceAsync(profileId, bookId, new ReadingUpdate(body.Locator, body.Progress ?? 0, device, body.SecondsAgo), user.GetMediaAccessFilter(), ct))
-                : Results.Problem("The place in the book is not a locator.", statusCode: StatusCodes.Status400BadRequest);
+            if (!EbookRules.IsLocator(body.Locator)) return Results.Problem("The place in the book is not a locator.", statusCode: StatusCodes.Status400BadRequest);
+            var progress = EbookRules.Progress(body.Progress ?? 0);
+            var read = await manager.SavePlaceAsync(profileId, bookId, new ReadingUpdate(body.Locator, progress, device.DeviceName, body.SecondsAgo), user.GetMediaAccessFilter(), ct);
+            if (read != null) activity.Note(new ReadingMoment { ProfileId = profileId, ItemId = bookId, Kind = ReadingKind.EBook, Device = device, Progress = progress, Place = EbookPlaceSummary.Of(body.Locator), Voice = body.Voice }, body.SecondsAgo);
+            return OrNotFound(read);
         });
 
     private static Task<IResult> SetFinishedAsync(Guid bookId, bool finished, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) =>

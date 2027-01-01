@@ -17,6 +17,7 @@ export default function ComicPageImage({ page, size, wanted = true, onMeasured, 
     const [loading, setLoading] = useState<Loading>('waiting');
     const [attempt, setAttempt] = useState(0);
     const number = page.index + 1;
+    const isSharper = loading === 'shown' && page.sharpAddress !== undefined && size.width * window.devicePixelRatio > (page.sharpFrom ?? Infinity);
 
     const retry = () => {
         setLoading('waiting');
@@ -50,6 +51,7 @@ export default function ComicPageImage({ page, size, wanted = true, onMeasured, 
                     className="relative block h-full w-full select-none"
                 />
             )}
+            {isSharper && <img src={page.sharpAddress} alt="" draggable={false} className="absolute inset-0 h-full w-full select-none" />}
             {loading === 'shown' && children}
         </div>
     );

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { readingActivityService } from '../../../api/Books/readingActivityService';
 import { comicService, type ComicIssueDetails, type ComicPages, type ComicReadingState } from '../../../api/Comics/comicService';
 import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
@@ -9,6 +10,7 @@ import { toReaderPages } from '../../../components/Comics/readerPages';
 import { onSavedComic } from '../../../components/Comics/savedPlace';
 import { isStripComic, rememberStripView, stripView } from '../../../components/Comics/stripViews';
 import { useComicPlace } from '../../../components/Comics/useComicPlace';
+import { usePageAddresses } from '../../../components/Comics/usePageAddresses';
 import { useVoraVoices } from '../../../components/Voices/useVoraVoices';
 import { useDialog } from '../../../dialogs';
 import { PLAYLIST_PARAM, useNextInPlaylist, type NextInPlaylist } from '../../../hooks/useNextInPlaylist';
@@ -17,7 +19,6 @@ import { issueStarted } from '../../../utils/comicLabels';
 
 const FAILED = "The server couldn't open this comic";
 const FAR_IN = 5;
-const ADDRESSES_KEPT_MS = 60 * 60_000;
 
 interface OpenComic {
     issue: ComicIssueDetails;
@@ -116,9 +117,9 @@ interface OpenReaderProps extends OpenComic {
 
 function OpenReader({ issue, pages: opened, serverId, next, onClose, onNext }: OpenReaderProps) {
     const dialog = useDialog();
-    const [pages, setPages] = useState(opened.pages);
+    const reportPage = useCallback((page: number) => readingActivityService.report({ kind: 'page', message: 'The page could not be shown, also not with a new address.', itemId: issue.id, position: `page ${page + 1}` }, serverId), [issue.id, serverId]);
+    const [pages, renewAddresses] = usePageAddresses(opened.pages, useCallback(async () => (await comicService.getPages(issue.id, opened.versionId, serverId)).pages, [issue.id, opened.versionId, serverId]), reportPage);
     const [start, setStart] = useState({ page: opened.startPage, opening: 0 });
-    const renewal = useRef<{ busy: boolean; at: number; failed: Set<number> }>({ busy: false, at: 0, failed: new Set() });
 
     const readerPages = useMemo(() => toReaderPages(pages), [pages]);
 
@@ -132,23 +133,8 @@ function OpenReader({ issue, pages: opened, serverId, next, onClose, onNext }: O
         if (goes) setStart(before => ({ page: state.pageIndex, opening: before.opening + 1 }));
         return goes;
     }, [dialog]);
-    const savePage = useComicPlace({ issueId: issue.id, serverId, opened: issue.state, onMovedElsewhere: askToMove });
-
-    const renewAddresses = (page: number) => {
-        const last = renewal.current;
-        if (last.busy) return;
-        if (Date.now() - last.at > ADDRESSES_KEPT_MS) last.failed.clear();
-        if (last.failed.has(page)) return;
-        last.failed.add(page);
-        last.busy = true;
-        comicService.getPages(issue.id, opened.versionId, serverId)
-            .then(fresh => {
-                last.at = Date.now();
-                setPages(fresh.pages);
-            })
-            .catch(error => console.warn('Failed to renew the page addresses', error))
-            .finally(() => { last.busy = false; });
-    };
+    const voice = useRef<string | null>(null);
+    const savePage = useComicPlace({ issueId: issue.id, serverId, voice, opened: issue.state, onMovedElsewhere: askToMove });
 
     const voraVoices = useVoraVoices(serverId);
     const findPanels = useCallback((address: string, rightToLeft: boolean) => comicService.getPanels(address, rightToLeft, serverId), [serverId]);
@@ -163,6 +149,7 @@ function OpenReader({ issue, pages: opened, serverId, next, onClose, onNext }: O
             startPage={start.page}
             rightToLeft={opened.direction === 'RightToLeft'}
             onProgress={savePage}
+            onAloudChange={name => { voice.current = name; }}
             onClose={onClose}
             onPageFailed={renewAddresses}
             findPanels={findPanels}

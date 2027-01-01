@@ -22,7 +22,7 @@ public sealed class ReadingServerMatcher
         _books = books;
         _bookById = shelf.ToDictionary(book => book.Id);
         _comicById = comics.ToDictionary(comic => comic.Id);
-        _comicsBySeries = comics.ToLookup(comic => comic.SeriesKey);
+        _comicsBySeries = comics.SelectMany(comic => comic.OtherSeriesKeys.Append(comic.SeriesKey).Select(key => (Key: key, Comic: comic))).ToLookup(named => named.Key, named => named.Comic);
         _comicsByComicVine = comics.Where(comic => comic.ComicVineId != null).ToLookup(comic => comic.ComicVineId ?? string.Empty);
         _byFile = files.ToLookup(file => (FileName(file.Path), file.Size), file => file.ItemId);
     }

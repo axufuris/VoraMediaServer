@@ -3,10 +3,14 @@ using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Vora.Application.Books.Stats;
 using Vora.Application.Books;
+using Vora.Application.Books.Activity;
 using Vora.Application.Books.Files;
 using Vora.Application.Books.Reading;
+using Vora.Application.Books.Scanning;
 using Vora.Application.Comics;
+using Vora.Application.Logging;
 using Vora.Application.Media;
 using Vora.Application.Settings;
 using Vora.Domain.Entities.ReaderApps;
@@ -66,6 +70,7 @@ public sealed partial class KoreaderSyncManager(
     IEbookShelf shelf,
     IOptions<StoragePathsOptions> paths,
     TimeProvider clock,
+    IReadingActivity activity,
     ILogger<KoreaderSyncManager> logger) : IKoreaderSyncManager
 {
     public const int LongestProgress = 2000;
@@ -73,6 +78,7 @@ public sealed partial class KoreaderSyncManager(
     public const int LongestDeviceId = 64;
 
     private const string Vora = "Vora";
+    private const string AppName = "KOReader";
 
     public async Task<KoreaderPlaceVM> GetPlaceAsync(Guid profileId, string document, MediaAccessFilter access, CancellationToken cancellationToken = default)
     {
@@ -115,18 +121,34 @@ public sealed partial class KoreaderSyncManager(
 
         percentage = Math.Clamp(percentage, 0, 1);
         var device = Shortened(place.Device.Trim(), LongestDevice);
+        var reader = new ReadingDevice(place.DeviceId, AppName, device);
         if (await files.FindAsync(document, access, cancellationToken) is { } file)
         {
             if (file.IsComic)
             {
                 if (int.TryParse(progress, CultureInfo.InvariantCulture, out var page) && page >= 1)
                 {
-                    await comics.SavePlaceAsync(profileId, file.ItemId, new ComicPlaceUpdate(page - 1, device), access, cancellationToken);
+                    if (await comics.SavePlaceAsync(profileId, file.ItemId, new ComicPlaceUpdate(page - 1, device), access, cancellationToken) != null)
+                    {
+                        activity.Note(new ReadingMoment { ProfileId = profileId, ItemId = file.ItemId, Kind = ReadingKind.Comic, Device = reader, Progress = percentage, PageIndex = page - 1 });
+                    }
                 }
             }
-            else if (await FromBookAsync(file, book => KoreaderPlaces.PlaceIn(book, progress, percentage), cancellationToken) is { } found)
+            else if (file.Container == EbookFormats.Pdf)
             {
-                await books.SavePlaceAsync(profileId, file.ItemId, new ReadingUpdate(found.Locator, found.Progress, device), access, cancellationToken);
+                if (int.TryParse(progress, CultureInfo.InvariantCulture, out var page) && page >= 1)
+                {
+                    var locator = BookPagePlaces.LocatorFor(page - 1, percentage);
+                    if (await books.SavePlaceAsync(profileId, file.ItemId, new ReadingUpdate(locator, percentage, device), access, cancellationToken) != null)
+                    {
+                        activity.Note(new ReadingMoment { ProfileId = profileId, ItemId = file.ItemId, Kind = ReadingKind.EBook, Device = reader, Progress = percentage, Place = EbookPlaceSummary.Of(locator) });
+                    }
+                }
+            }
+            else if (await FromBookAsync(file, book => KoreaderPlaces.PlaceIn(book, progress, percentage), cancellationToken) is { } found
+                && await books.SavePlaceAsync(profileId, file.ItemId, new ReadingUpdate(found.Locator, found.Progress, device), access, cancellationToken) != null)
+            {
+                activity.Note(new ReadingMoment { ProfileId = profileId, ItemId = file.ItemId, Kind = ReadingKind.EBook, Device = reader, Progress = found.Progress, Place = EbookPlaceSummary.Of(found.Locator) });
             }
         }
 
@@ -158,9 +180,12 @@ public sealed partial class KoreaderSyncManager(
 
     private async Task<KoreaderPlaceVM?> BookPlaceAsync(Guid profileId, RecognisedFile file, DateTime? since, MediaAccessFilter access, CancellationToken cancellationToken)
     {
-        if (file.Container != "epub") return null;
+        if (file.Container is not ("epub" or EbookFormats.Pdf)) return null;
         if (await books.GetStateAsync(profileId, file.ItemId, access, cancellationToken) is not { LastListenedAt: { } readAt, Locator: { } locator } state || readAt <= since) return null;
-        if (await FromBookAsync(file, book => KoreaderPlaces.PointerTo(book, locator), cancellationToken) is not { } pointer) return null;
+        var pointer = file.Container == EbookFormats.Pdf
+            ? (BookPagePlaces.PageIn(locator) + 1)?.ToString(CultureInfo.InvariantCulture)
+            : await FromBookAsync(file, book => KoreaderPlaces.PointerTo(book, locator), cancellationToken);
+        if (pointer == null) return null;
         return new KoreaderPlaceVM
         {
             Progress = pointer,
@@ -172,6 +197,7 @@ public sealed partial class KoreaderSyncManager(
 
     private async Task<T?> FromBookAsync<T>(RecognisedFile file, Func<Ebook, T?> find, CancellationToken cancellationToken) where T : class
     {
+        using var inBook = logger.BeginScope(new LogSubject { Item = Path.GetFileName(file.Path), ItemId = file.ItemId, Job = ReadingJobs.ReaderApp });
         try
         {
             return await Task.Run(() => find(shelf.Open(file.Path, StorageRoots.ConvertedBooks(paths.Value), cancellationToken)), cancellationToken);

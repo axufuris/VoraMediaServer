@@ -107,7 +107,7 @@ public partial class ComicScanRepository(VoraDbContext context, IMediaRepository
         if (isPreferred || (record.Info != null && !HasDetails(issue)))
         {
             var catalogDetails = match == null ? [] : await TakeBackFromCatalogsAsync(issue, record, isAnotherIssue, cancellationToken);
-            ApplyDetails(issue, record, catalogDetails);
+            ApplyDetails(issue, record, series, catalogDetails);
             await ApplyPeopleAsync(issue, record.Info, catalogDetails, cancellationToken);
             await ApplyTopicsAsync(issue, record.Info, catalogDetails, cancellationToken);
             if (!issue.IsLocked(nameof(ComicIssue.Keywords)) && FileGenres.Clean(record.Info?.Genres ?? []) is { Count: > 0 } genres) issue.Keywords = genres;
@@ -166,13 +166,13 @@ public partial class ComicScanRepository(VoraDbContext context, IMediaRepository
         issue.OriginalPosterUrl = record.CoverUrl;
     }
 
-    private static void ApplyDetails(ComicIssue issue, ComicScanRecord record, List<string> catalogDetails)
+    private static void ApplyDetails(ComicIssue issue, ComicScanRecord record, ComicSeries series, List<string> catalogDetails)
     {
         var identity = record.Identity;
         var info = record.Info;
         if (!issue.IsLocked(nameof(ComicIssue.Title)))
         {
-            issue.Title = Limit(identity.Title, LongestTitle);
+            issue.Title = Limit(ComicTitles.Under(series.Title, identity.Series, identity.Title), LongestTitle);
             if (!issue.IsLocked(nameof(ComicIssue.SortTitle))) issue.SortTitle = BookNames.SortTitle(issue.Title);
         }
         issue.ComicVineId = ComicVineIssue(info) ?? issue.ComicVineId;
@@ -202,6 +202,8 @@ public partial class ComicScanRepository(VoraDbContext context, IMediaRepository
     private async Task<ComicSeries> EnsureSeriesAsync(ComicScanRecord record, CancellationToken cancellationToken)
     {
         var key = Limit(record.Identity.SeriesKey, LongestTitle);
+        var renamed = await context.ComicSeriesNames.Where(n => n.LibraryId == record.LibraryId && n.SeriesKey == key).Select(n => n.ComicSeries).FirstOrDefaultAsync(cancellationToken);
+        if (renamed != null) return renamed;
         if (await context.ComicSeries.FirstOrDefaultAsync(s => s.LibraryId == record.LibraryId && s.SeriesKey == key, cancellationToken) is { } known) return known;
 
         var title = Limit(record.Identity.Series, LongestTitle);
@@ -214,10 +216,7 @@ public partial class ComicScanRepository(VoraDbContext context, IMediaRepository
     {
         var runs = await context.ComicRuns.Where(r => r.ComicSeriesId == seriesId).OrderBy(r => r.StartYear).ThenBy(r => r.VolumeNumber).ThenBy(r => r.Id).ToListAsync(cancellationToken);
         var (year, number) = (identity.RunYear, identity.RunNumber);
-        var run = runs.FirstOrDefault(r => year != null && r.StartYear == year && Agrees(r.VolumeNumber, number))
-            ?? runs.FirstOrDefault(r => number != null && r.VolumeNumber == number && Agrees(r.StartYear, year))
-            ?? runs.FirstOrDefault(r => r.StartYear == null && r.VolumeNumber == null)
-            ?? (year == null && number == null && runs.Count == 1 ? runs[0] : null);
+        var run = ComicRunChoice.From(runs, year, number);
         if (run == null)
         {
             run = new ComicRun { ComicSeriesId = seriesId };
@@ -228,8 +227,6 @@ public partial class ComicScanRepository(VoraDbContext context, IMediaRepository
         await context.SaveChangesAsync(cancellationToken);
         return run;
     }
-
-    private static bool Agrees(int? one, int? other) => one == null || other == null || one == other;
 
     private async Task ApplyPeopleAsync(ComicIssue issue, ComicInfo? info, List<string> catalogDetails, CancellationToken cancellationToken)
     {

@@ -42,13 +42,13 @@ public sealed class ReadingWatchlistRepository(VoraDbContext context) : IReading
         ReadAsync(context.MediaItems.AsNoTracking()
             .Where(MediaAccessRules.Openable(access))
             .OfType<ComicSeries>()
-            .Where(series => seriesKeys.Contains(series.SeriesKey) || series.Runs.Any(run => run.ComicVineId != null && comicVineIds.Contains(run.ComicVineId))), cancellationToken);
+            .Where(series => seriesKeys.Contains(series.SeriesKey) || series.OtherNames.Any(name => seriesKeys.Contains(name.SeriesKey)) || series.Runs.Any(run => run.ComicVineId != null && comicVineIds.Contains(run.ComicVineId))), cancellationToken);
 
     private async Task<List<ComicOnWatchlist>> ReadAsync(IQueryable<ComicSeries> wanted, CancellationToken cancellationToken)
     {
         var found = await wanted
             .OrderBy(series => series.Id)
-            .Select(series => new { series.Id, series.Title, series.SeriesKey, series.PosterUrl })
+            .Select(series => new { series.Id, series.Title, series.SeriesKey, series.PosterUrl, OtherKeys = series.OtherNames.Select(name => name.SeriesKey).ToList() })
             .ToListAsync(cancellationToken);
         if (found.Count == 0) return [];
 
@@ -63,7 +63,7 @@ public sealed class ReadingWatchlistRepository(VoraDbContext context) : IReading
                 StartYear = run.StartYear ?? (run.VolumeNumber == null || run.VolumeNumber == 1 ? run.ComicSeries.StartYear : null)
             })
             .ToListAsync(cancellationToken)).ToLookup(run => run.ComicSeriesId, run => new ComicRunOnShelf(run.ComicVineId, run.StartYear));
-        return found.Select(series => new ComicOnWatchlist(series.Id, series.Title, series.SeriesKey, series.PosterUrl, runs[series.Id].ToList())).ToList();
+        return found.Select(series => new ComicOnWatchlist(series.Id, series.Title, series.SeriesKey, series.PosterUrl, runs[series.Id].ToList()) { OtherKeys = series.OtherKeys }).ToList();
     }
 
     public async Task AddAsync(UserWatchlistItem entry, CancellationToken cancellationToken = default)

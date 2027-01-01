@@ -152,11 +152,14 @@ public static class WebApplicationExtensions
         app.MapMediaEndpoints();
         app.MapMusicEndpoints();
         app.MapBookEndpoints();
+        app.MapReadingEditEndpoints();
         app.MapReadingImportEndpoints();
+        app.MapReadingActivityEndpoints();
         app.MapFavoriteEndpoints();
         app.MapEbookEndpoints();
         app.MapDictionaryEndpoints();
         app.MapReaderAppEndpoints();
+        app.MapBookDownloadEndpoints();
         app.MapComicEndpoints();
         app.MapVoiceEndpoints();
         app.MapReadAlongEndpoints();

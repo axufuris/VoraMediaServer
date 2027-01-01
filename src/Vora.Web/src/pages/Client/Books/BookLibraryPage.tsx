@@ -9,6 +9,7 @@ import FavoriteBooks from '../../../components/Books/FavoriteBooks';
 import { LibraryReadingForYou } from '../../../components/Media/ReadingForYou';
 import UnreadableFiles from '../../../components/Books/UnreadableFiles';
 import BookPersonHeader from '../../../components/Books/BookPersonHeader';
+import { useNameActions } from '../../../components/Books/Editing/useNameActions';
 import HistoryButton from '../../../components/Books/HistoryButton';
 import BookToolbar from '../../../components/Books/BookToolbar';
 import { readBookView, sortsFor, startsDescending, type BookView } from '../../../components/Books/bookView';
@@ -78,6 +79,13 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
         if (id.toLowerCase() === library.id.toLowerCase()) reload();
     }, [library.id, reload]));
     const { seriesMarks } = useBookActions(serverId, reload);
+    const names = useNameActions({
+        serverId,
+        onChanged: renamed => {
+            if (renamed) setParams(known => ({ ...Object.fromEntries(known), name: renamed }), { replace: true });
+            reload();
+        },
+    });
     useSignalREvent('ReadingStateChanged', reload);
 
     const query: BookQuery = {
@@ -204,11 +212,12 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
                                 <h2 className="m-0 text-2xl font-semibold" style={{ color: 'var(--vora-text-primary)' }}>{params.get('name') ?? 'Books'}</h2>
                                 <Button type="button" size="xs" onClick={() => chooseTab('books')}>Show all books</Button>
                                 {seriesId && <FavoriteButton kind="series" id={seriesId} serverId={serverId} />}
-                                {seriesId && <HeroMoreButton title={params.get('name') ?? 'Series'} entries={seriesMarks(seriesId, format)} />}
+                                {seriesId && <HeroMoreButton title={params.get('name') ?? 'Series'} entries={[...seriesMarks(seriesId, format), ...names.entriesFor({ kind: 'bookSeries', id: seriesId, name: params.get('name') ?? 'Series' })]} />}
                                 {personId && <FavoriteButton kind="people" id={personId} serverId={serverId} />}
+                                {personId && isAdmin && <HeroMoreButton title={params.get('name') ?? 'Person'} entries={names.entriesFor({ kind: 'person', id: personId, name: params.get('name') ?? '' })} />}
                             </div>
                         )}
-                        {personId && <BookPersonHeader key={personId} personId={personId} serverId={serverId} />}
+                        {personId && <BookPersonHeader key={`${personId}-${version}`} personId={personId} serverId={serverId} />}
                         {(picked.books.length > 0 || filtered) && (
                             <BookToolbar sorts={sortsFor(format)} startsDescending={startsDescending} noun="book" view={view} onChange={chooseView} search={search} onSearch={setSearch} count={picked.books.length} />
                         )}
@@ -229,14 +238,15 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
                     <LibraryCollections library={library} serverId={serverId} version={version} onChanged={reload} emptyText="Collections group books with other books, or with the films and shows made from them." />
                 ) : tab === 'series' && series ? (
                     series.length === 0 ? <EmptyState title="No series yet" description="Books that belong to a series are grouped here." /> : (
-                        <BookSeriesGrid series={series} format={format} serverId={serverId} onOpen={openSeries} />
+                        <BookSeriesGrid series={series} format={format} serverId={serverId} onOpen={openSeries} onChanged={reload} />
                     )
                 ) : shownPeople && shownPeople.length > 0 ? (
-                    <BookPeopleGrid people={shownPeople} serverId={serverId} onOpen={openPerson} />
+                    <BookPeopleGrid people={shownPeople} serverId={serverId} onOpen={openPerson} onChanged={reload} />
                 ) : (
                     <EmptyState title={tab === 'authors' ? 'No authors yet' : 'No narrators yet'} description="They are read from the books' files and folders." />
                 )}
             </div>
+            {names.dialogs}
         </div>
     );
 }

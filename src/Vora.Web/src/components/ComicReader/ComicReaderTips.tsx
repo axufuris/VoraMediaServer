@@ -1,5 +1,6 @@
 import Button from '../Client/Primitives/Button';
 import { Modal, ModalHeader } from '../Common/Modal';
+import type { ReadingKind } from './comicPages';
 
 const PAGE_TIPS: [string, string][] = [
     ['← → Page Up, Page Down or Space', 'Turn the page'],
@@ -22,17 +23,15 @@ const GUIDED_TIPS: [string, string][] = [
 ];
 const GUIDED_KEY_TIP: [string, string] = ['G', 'Guided View on or off'];
 const READ_ALOUD_TIP: [string, string] = ['R', 'Read aloud on or off'];
-const KEY_TIPS: [string, string][] = [
-    ['F', 'Full screen'],
-    ['Esc', 'Close the comic'],
-];
+const BOOKMARK_TIP: [string, string] = ['B', 'Bookmark this page'];
+const FULL_SCREEN_TIP: [string, string] = ['F', 'Full screen'];
 
-export default function ComicReaderTips({ scrolls, guided, canReadAloud, onClose }: { scrolls: boolean; guided?: boolean; canReadAloud: boolean; onClose: () => void }) {
+export default function ComicReaderTips({ scrolls, guided, canReadAloud, canBookmark, kind, onClose }: { scrolls: boolean; guided?: boolean; canReadAloud: boolean; canBookmark: boolean; kind: ReadingKind; onClose: () => void }) {
     return (
         <Modal isOpen onClose={onClose} zIndex="z-[210]" label="Reading tips" closeOnBackdropClick>
             <ModalHeader title="Reading tips" onClose={onClose} />
             <dl className="flex flex-col gap-3 overflow-y-auto p-5 text-sm">
-                {[...(scrolls ? WEBTOON_TIPS : guided ? GUIDED_TIPS : PAGE_TIPS), ...(scrolls || guided === undefined ? [] : [GUIDED_KEY_TIP]), ...(canReadAloud ? [READ_ALOUD_TIP] : []), ...KEY_TIPS].map(([keys, does]) => (
+                {[...(scrolls ? WEBTOON_TIPS : guided ? GUIDED_TIPS : PAGE_TIPS), ...(scrolls || guided === undefined ? [] : [GUIDED_KEY_TIP]), ...(canReadAloud ? [READ_ALOUD_TIP] : []), ...(canBookmark ? [BOOKMARK_TIP] : []), FULL_SCREEN_TIP, ['Esc', `Close the ${kind}`]].map(([keys, does]) => (
                     <div key={keys} className="flex justify-between gap-6">
                         <dt className="text-[var(--vora-text-secondary)]">{keys}</dt>
                         <dd className="text-right">{does}</dd>

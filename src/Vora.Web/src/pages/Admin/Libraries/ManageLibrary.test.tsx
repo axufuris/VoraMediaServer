@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import ManageLibrary from './ManageLibrary';
+import { bookLibraryTexts } from '../../../components/Admin/Libraries/libraryFieldInfo';
 import type { MediaLibrary } from '../../../api/Media/libraryService';
 
 const mocks = vi.hoisted(() => ({
@@ -67,7 +68,7 @@ const renderManage = async (type = 'Movie') => {
             </Routes>
         </MemoryRouter>,
     );
-    await screen.findByRole('button', { name: 'Refresh metadata' });
+    await screen.findAllByRole('button', { name: 'Save changes' });
 };
 
 describe('ManageLibrary metadata buttons', () => {
@@ -154,7 +155,7 @@ describe('ManageLibrary local files', () => {
                 </Routes>
             </MemoryRouter>,
         );
-        await screen.findByRole('button', { name: 'Refresh metadata' });
+        await screen.findAllByRole('button', { name: 'Save changes' });
 
         expect(screen.getByLabelText('Read NFO files')).toHaveValue('2');
         expect(screen.getByLabelText('Prefer local artwork')).toBeChecked();
@@ -206,7 +207,7 @@ describe('ManageLibrary folders', () => {
                 </Routes>
             </MemoryRouter>,
         );
-        await screen.findByRole('button', { name: 'Refresh metadata' });
+        await screen.findAllByRole('button', { name: 'Save changes' });
 
         fireEvent.click(screen.getByRole('button', { name: 'Browse' }));
         fireEvent.click(screen.getByRole('button', { name: 'Select /media/tv' }));
@@ -231,7 +232,7 @@ describe('ManageLibrary intro detection', () => {
                 </Routes>
             </MemoryRouter>,
         );
-        await screen.findByRole('button', { name: 'Refresh metadata' });
+        await screen.findAllByRole('button', { name: 'Save changes' });
 
         const box = screen.getByLabelText('Enable intro detection (studio logos and opening titles)');
         expect(box).toBeChecked();
@@ -255,5 +256,34 @@ describe('ManageLibrary intro detection', () => {
         await renderManage('Music');
 
         expect(screen.queryByLabelText(/Enable intro detection/)).toBeNull();
+    });
+});
+
+describe('ManageLibrary texts for books and comics', () => {
+    beforeEach(() => {
+        Object.values(mocks).forEach(m => m.mockReset());
+    });
+
+    it('leaves read-along off a comic library, where it does nothing', async () => {
+        await renderManage('Comic');
+
+        expect(screen.queryByLabelText('Analyze for read-along')).not.toBeInTheDocument();
+        expect(screen.getByPlaceholderText('Pick or paste a folder (e.g. /media/comics)')).toBeInTheDocument();
+    });
+
+    it.each(['EBook', 'Audiobook'])('offers read-along on an %s library', async type => {
+        await renderManage(type);
+
+        expect(screen.getByLabelText('Analyze for read-along')).toBeInTheDocument();
+    });
+});
+
+describe('bookLibraryTexts', () => {
+    it('speaks of the kind of library it is for', () => {
+        expect(bookLibraryTexts('Comic')?.defaultAgeRating).toContain('every comic in this library');
+        expect(bookLibraryTexts('Audiobook')?.defaultAgeRating).toContain('every audiobook in this library');
+        expect(bookLibraryTexts('Comic')?.watching).not.toMatch(/Radarr|Sonarr|Chaptarr/);
+        expect(bookLibraryTexts('EBook')?.watching).toContain('Chaptarr');
+        expect(bookLibraryTexts('Movie')).toBeUndefined();
     });
 });
