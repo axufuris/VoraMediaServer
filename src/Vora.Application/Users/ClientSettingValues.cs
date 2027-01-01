@@ -42,6 +42,19 @@ public sealed record PlaybackBehaviour(
     };
 }
 
+public sealed record ReadingPreferences(bool SpoilerGuard, bool LinkedEditionsShareMarks, bool AutoPlayNextBook)
+{
+    public ReadingPreferences Updated(ReadingPreferencesVM prefs) =>
+        new(prefs.SpoilerGuard ?? SpoilerGuard, prefs.LinkedEditionsShareMarks ?? LinkedEditionsShareMarks, prefs.AutoPlayNextBook ?? AutoPlayNextBook);
+
+    public ReadingPreferencesVM ToViewModel() => new()
+    {
+        SpoilerGuard = SpoilerGuard,
+        LinkedEditionsShareMarks = LinkedEditionsShareMarks,
+        AutoPlayNextBook = AutoPlayNextBook
+    };
+}
+
 public sealed record LibrarySortChoice(LibrarySortField? Sort, bool Descending)
 {
     public static LibrarySortChoice From(LibrarySortVM sort)

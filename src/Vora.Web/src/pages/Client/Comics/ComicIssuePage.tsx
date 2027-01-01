@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { comicService, type ComicIssueDetails } from '../../../api/Comics/comicService';
 import CatalogCredits from '../../../components/Books/CatalogCredits';
 import EditReadingDetailsModal from '../../../components/Books/Editing/EditReadingDetailsModal';
+import { HIDDEN_OVERVIEW } from '../../../components/Books/spoilers';
 import Button from '../../../components/Client/Primitives/Button';
 import DetailHero, { HeroChip, HeroIconButton, HeroMoreButton, HeroProgress } from '../../../components/Client/Primitives/DetailHero';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
@@ -113,7 +114,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
                     </>
                 }
                 notice={issueStarted(issue) && <HeroProgress percent={issue.progress * 100}>{pagePlace(issue)}</HeroProgress>}
-                overview={issue.overview}
+                overview={issue.hidesSpoilers ? HIDDEN_OVERVIEW : issue.overview}
                 overviewLines={5}
             />
 

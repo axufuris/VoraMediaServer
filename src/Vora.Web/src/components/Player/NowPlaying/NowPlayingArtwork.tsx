@@ -16,7 +16,7 @@ export function NowPlayingArtwork({ artworkKey, posterUrl, title, subtitle, meta
             <div className="flex flex-1 shrink-0 items-end pb-6 max-md:pb-4">
                 <div
                     key={artworkKey}
-                    className="aspect-square w-[min(420px,55vh)] overflow-hidden max-md:w-[min(calc(100vw-2rem),40vh)]"
+                    className="aspect-square w-[clamp(8rem,calc(100vh-28rem),420px)] overflow-hidden max-md:w-[min(calc(100vw-2rem),40vh)]"
                     style={{
                         borderRadius: 'var(--vora-radius-lg)',
                         boxShadow: 'var(--vora-shadow-overlay)',

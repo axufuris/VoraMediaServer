@@ -14,7 +14,7 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20270101152008_AddOtherReadingNames")]
+    [Migration("20270101154222_AddOtherReadingNames")]
     partial class AddOtherReadingNames
     {
         /// <inheritdoc />
@@ -4113,6 +4113,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("NewProfileAutoPlayNext")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("NewProfileAutoPlayNextBook")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("NewProfileAutoSkipCredits")
                         .HasColumnType("boolean");
 
@@ -4128,10 +4131,16 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("NewProfileLibrarySortDescending")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("NewProfileLinkedEditionsShareMarks")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("NewProfileMinimumCreditsSceneSeconds")
                         .HasColumnType("integer");
 
                     b.Property<bool>("NewProfilePreferHearingImpairedSubtitles")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("NewProfileSpoilerGuard")
                         .HasColumnType("boolean");
 
                     b.Property<string>("NewProfileSubtitleLanguage")
@@ -6169,6 +6178,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("AutoPlayNext")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("AutoPlayNextBook")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("AutoSkipCredits")
                         .HasColumnType("boolean");
 
@@ -6226,6 +6238,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("LibrarySortDescending")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("LinkedEditionsShareMarks")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("ListenBrainzToken")
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)");
@@ -6278,6 +6293,9 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<string>("ShowtimesLocation")
                         .HasColumnType("text");
+
+                    b.Property<bool>("SpoilerGuard")
+                        .HasColumnType("boolean");
 
                     b.Property<int?>("SubtitleMode")
                         .HasColumnType("integer");

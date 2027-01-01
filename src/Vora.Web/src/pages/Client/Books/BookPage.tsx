@@ -10,6 +10,9 @@ import ChapterList from '../../../components/Books/ChapterList';
 import { placeElsewhere, placeQuestion, readableAlong } from '../../../components/Books/placeElsewhere';
 import LinkEditionDialog from '../../../components/Books/LinkEditionDialog';
 import ReadAlongNotes from '../../../components/Books/ReadAlongNotes';
+import BookUpNextCard from '../../../components/Books/BookUpNextCard';
+import { HIDDEN_OVERVIEW } from '../../../components/Books/spoilers';
+import { useBookUpNext } from '../../../components/Books/useBookUpNext';
 import { useBookActions } from '../../../components/Books/useBookActions';
 import { onSavedPlace } from '../../../components/Books/savedPlace';
 import { useBookmarks } from '../../../components/Books/useBookmarks';
@@ -85,6 +88,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
     const actions = useBookActions(serverId, onChanged);
     const { isWanted, toggle: toggleWanted } = useWantedBook(book, serverId);
     const bookmarks = useBookmarks(book.id, serverId);
+    const upNext = useBookUpNext(book.id, serverId, book.isFinished);
     const [linking, setLinking] = useState(false);
     const [matching, setMatching] = useState(false);
     const dialog = useDialog();
@@ -228,7 +232,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                             : `${timeLeftLabel(book.lengthSeconds - book.positionSeconds)}${currentChapter ? ` · ${currentChapter.title}` : ''}`}
                     </HeroProgress>
                 )}
-                overview={book.overview}
+                overview={book.hidesSpoilers ? HIDDEN_OVERVIEW : book.overview}
                 overviewLines={5}
             />
             {linking && <LinkEditionDialog book={book} serverId={serverId} onLinked={onChanged} onClose={() => setLinking(false)} />}
@@ -236,6 +240,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
             {editing && <EditReadingDetailsModal kind="book" id={book.id} squareCovers={!reads} serverId={serverId} onClose={() => setEditing(false)} onSaved={onChanged} />}
 
             <div className="space-y-10 px-12 pt-4 max-md:px-4">
+                {upNext && <BookUpNextCard upNext={upNext} serverId={serverId} />}
                 {book.chapters.length > 1 && (
                     <section>
                         <SectionHeader title="Chapters" subtitle={`${book.chapters.length} chapters`} underline />

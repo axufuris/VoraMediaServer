@@ -55,6 +55,7 @@ export interface ComicIssueItem {
     progress: number;
     isFinished: boolean;
     addedAt: string;
+    hidesSpoilers?: boolean;
 }
 
 export interface ComicRun {

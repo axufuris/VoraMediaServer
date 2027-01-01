@@ -1,6 +1,6 @@
 # Book and comic metadata
 
-Where the details of audiobooks, ebooks and comics come from: four built-in plugins behind two interfaces. Nothing outside `Vora.Plugins` talks to these services.
+Where the details of audiobooks, ebooks and comics come from: four built-in plugins behind two interfaces. Nothing outside `Vora.Plugins` talks to these services. Which series follows another comes from Wikidata, `docs/reading-up-next.md`.
 
 ## The plugins
 
