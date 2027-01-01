@@ -10,6 +10,7 @@ public sealed class ComicReader(ComicPageCache cache, IPdfPages pdf, IAvifDecode
 {
     private const int RememberedComics = 64;
     private const int LockCount = 64;
+    private const int MeasuredAtOnce = 4;
     private const int FullSize = int.MaxValue;
     private const double PdfPointsPerInch = 72;
     private const double PdfDotsPerInch = 200;
@@ -156,11 +157,11 @@ public sealed class ComicReader(ComicPageCache cache, IPdfPages pdf, IAvifDecode
         }
         else
         {
-            await Task.Run(() =>
+            await Task.WhenAll(Enumerable.Range(0, Math.Min(MeasuredAtOnce, layout.Entries.Count)).Select(first => Task.Run(() =>
             {
-                using var archive = ComicArchive.Open(layout.Stamp.Path, layout.Format, _limits);
-                for (var i = 0; i < layout.Entries.Count; i++) sizes[i] = SizeOf(archive, layout.Entries[i], cancellationToken);
-            }, cancellationToken);
+                using var archive = ComicArchive.Open(layout.Stamp.Path, layout.Format, _limits, inSmallPieces: true);
+                for (var i = first; i < layout.Entries.Count; i += MeasuredAtOnce) sizes[i] = SizeOf(archive, layout.Entries[i], cancellationToken);
+            }, cancellationToken)));
         }
         layout.Sizes = sizes;
         return sizes;
@@ -168,7 +169,10 @@ public sealed class ComicReader(ComicPageCache cache, IPdfPages pdf, IAvifDecode
 
     private static (int Width, int Height) SizeOf(ComicArchive archive, ComicEntry entry, CancellationToken cancellationToken)
     {
-        if (entry.Length > ComicPicture.HeadLength && ComicPicture.SizeOf(archive.ReadHead(entry, ComicPicture.HeadLength, cancellationToken)) is { } early) return early;
+        foreach (var length in ComicPicture.HeadLengths)
+        {
+            if (entry.Length > length && ComicPicture.SizeOf(archive.ReadHead(entry, length, cancellationToken)) is { } early) return early;
+        }
         return ComicPicture.SizeOf(archive.Read(entry, cancellationToken)) ?? default;
     }
 
@@ -264,16 +268,16 @@ public sealed class ComicReader(ComicPageCache cache, IPdfPages pdf, IAvifDecode
 
     private Layout ReadArchive(ComicFileStamp stamp, BookFileFormat format, CancellationToken cancellationToken)
     {
-        using var archive = ComicArchive.Open(stamp.Path, format, _limits);
+        using var archive = ComicArchive.Open(stamp.Path, format, _limits, inSmallPieces: true);
         var entries = ComicArchive.PagesIn(archive.Entries, _limits);
         if (entries.Count == 0) throw new BookFileException(BookFileProblem.NotABook, "The archive holds no pictures.");
 
-        var info = ReadInfo(archive, cancellationToken);
+        var info = ReadInfo(archive, stamp.Path, format, cancellationToken);
         var cover = info?.Pages.FirstOrDefault(page => page.Type == "FrontCover" && page.Image < entries.Count)?.Image ?? 0;
         return new Layout(stamp, format, entries, entries.Select(entry => entry.Name).ToList(), info, cover, archive.MustReadInOrder);
     }
 
-    private ComicInfo? ReadInfo(ComicArchive archive, CancellationToken cancellationToken)
+    private ComicInfo? ReadInfo(ComicArchive archive, string path, BookFileFormat format, CancellationToken cancellationToken)
     {
         var entry = archive.Entries
             .Where(item => item.Name.Split('/')[^1].Equals(ComicInfo.FileName, StringComparison.OrdinalIgnoreCase) && item.Length <= _limits.MaxInfoBytes)
@@ -282,7 +286,11 @@ public sealed class ComicReader(ComicPageCache cache, IPdfPages pdf, IAvifDecode
         try
         {
             byte[]? content = null;
-            if (archive.MustReadInOrder) archive.ReadInOrder(item => item == entry, (_, read) => content = read, cancellationToken);
+            if (archive.MustReadInOrder)
+            {
+                using var inOrder = ComicArchive.Open(path, format, _limits);
+                inOrder.ReadInOrder(item => item == entry, (_, read) => content = read, cancellationToken);
+            }
             else content = archive.Read(entry, cancellationToken);
             return content == null ? null : ComicInfo.Read(content, _limits);
         }

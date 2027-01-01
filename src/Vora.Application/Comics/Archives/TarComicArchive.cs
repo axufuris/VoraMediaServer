@@ -9,9 +9,9 @@ internal sealed class TarComicArchive : ComicArchive
     private readonly Dictionary<string, (long Offset, long Length)> _places = new(StringComparer.Ordinal);
     private readonly List<ComicEntry> _entries = [];
 
-    public TarComicArchive(string path, ComicLimits limits)
+    public TarComicArchive(FileStream file, ComicLimits limits)
     {
-        _file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        _file = file;
         try
         {
             ReadEntries(limits);
