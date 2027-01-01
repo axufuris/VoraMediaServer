@@ -367,6 +367,35 @@ describe('the playback controller', () => {
         expect(state.player.changeStreams).not.toHaveBeenCalled();
     });
 
+    it('shows the text subtitle the title was started with', async () => {
+        const { engine } = fakeEngine('desktop', true);
+        renderController(engine, playerState({ ...episode, textSubtitleTrackId: 'sub-srt' }));
+
+        await waitFor(() => expect(engine.showTextSubtitle).toHaveBeenCalledWith(
+            expect.objectContaining({ sessionId: 'session-1', trackId: 'sub-srt' }),
+            expect.any(Function),
+        ));
+    });
+
+    it('keeps a subtitle picked while watching when the stream starts again', async () => {
+        const { engine } = fakeEngine('desktop', true);
+        const state = playerState({ ...episode, textSubtitleTrackId: 'sub-srt' });
+        const view = renderController(engine, state);
+        await waitFor(() => expect(view.result.current.mediaDetails).not.toBeNull());
+        await act(() => view.result.current.selectSubtitle('sub-other'));
+        vi.mocked(engine.showTextSubtitle).mockClear();
+
+        const restarted = { ...episode, textSubtitleTrackId: 'sub-srt', sessionId: 'session-2', streamUrl: '/api/streaming/play/session-2?t=signed' };
+        state.player = { ...state.player, currentMedia: restarted, sessionId: 'session-2' };
+        view.rerender();
+
+        await waitFor(() => expect(engine.showTextSubtitle).toHaveBeenCalledWith(
+            expect.objectContaining({ sessionId: 'session-2', trackId: 'sub-other' }),
+            expect.any(Function),
+        ));
+        expect(engine.showTextSubtitle).toHaveBeenCalledTimes(1);
+    });
+
     it('treats the end of the file reported by the engine as finished', () => {
         const { engine, events } = fakeEngine('desktop', true);
         const view = renderController(engine, playerState(episode));
