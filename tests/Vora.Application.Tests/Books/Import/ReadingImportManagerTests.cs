@@ -112,6 +112,7 @@ public class ReadingImportManagerTests
         OwnIssue("The Paper Comet", "1", year: 2015);
         var linked = OwnIssue("Somewhere Else", "9", comicVineId: "4321");
         var volume = OwnIssue("Tin Garden", null, volume: 3);
+        var numbered = OwnIssue("Salt Roads", null, volume: 2);
         var comic = Title(ReadTitleKind.Comic, "An issue");
 
         var result = await ImportAsync(
@@ -119,14 +120,17 @@ public class ReadingImportManagerTests
             comic with { Series = "Paper Comet", Number = "1" },
             comic with { Series = "Unknown", Number = "2", ComicVineId = "4321", PageIndex = 40 },
             comic with { Series = "Tin Garden", Volume = 3, PageIndex = 7 },
-            comic with { Series = "Tin Garden", Volume = 3, Number = "12" });
+            comic with { Series = "Tin Garden", Volume = 3, Number = "12" },
+            comic with { Series = "Tin Garden", Number = "3" },
+            comic with { Series = "Salt Roads", Number = "2", Path = "/data/Renamed/Renamed v02.cbz" });
 
-        result.Should().BeEquivalentTo(new { Books = 5, Comics = 5, InLibrary = 3, NotInLibrary = 2, NewlyRead = 1, DatesAdded = 1, Started = 2, PlacesAdded = 2 });
-        result.Missing.Select(missing => missing.Title).Should().BeEquivalentTo("Paper Comet #1", "Tin Garden #12");
+        result.Should().BeEquivalentTo(new { Books = 7, Comics = 7, InLibrary = 4, NotInLibrary = 3, NewlyRead = 1, DatesAdded = 1, Started = 3, PlacesAdded = 2 });
+        result.Missing.Select(missing => missing.Title).Should().BeEquivalentTo("Paper Comet #1", "Tin Garden #12", "Tin Garden #3");
+        _states.Should().Contain(state => state.MediaItemId == numbered.Id);
         _states.Single(state => state.MediaItemId == first.Id).IsFinished.Should().BeTrue();
         _states.Single(state => state.MediaItemId == linked.Id).PageIndex.Should().Be(19);
         _states.Single(state => state.MediaItemId == volume.Id).PageIndex.Should().Be(7);
-        await _watchlist.Received(3).TakeComicOffAsync(_profile, Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        await _watchlist.Received(4).TakeComicOffAsync(_profile, Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

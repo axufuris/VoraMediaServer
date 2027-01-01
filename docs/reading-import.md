@@ -41,7 +41,7 @@ Kavita rates a whole series, so its rating comes over only for a book that is al
 `ReadingServerMatcher` adds what only a server knows:
 
 1. **The same file:** same name and same size in bytes, when that leads to one title. This is what finds most titles when both servers share a folder.
-2. **A comic** by its Comic Vine id, then by reading its file name the way a scan would, then by series and number. A volume without a number is found by its volume. Runs with the same number are told apart by year, and two that still fit are not guessed between.
+2. **A comic** by its Comic Vine id, then by reading its file name the way a scan would, then by series and number. A volume without a number is found by its volume, and a number is read as a volume only when the file name says it is one. Runs with the same number are told apart by year, and two that still fit are not guessed between.
 3. **A PDF** can be either, so a comic is tried first and then a book.
 
 ## What changes

@@ -63,9 +63,9 @@ public sealed class ReadingServerMatcher
     {
         if (title.ComicVineId is { } id && _comicsByComicVine[id].ToList() is { Count: 1 } linked) return linked[0];
 
-        if (title.Path is { } path)
+        var named = title.Path is { } path ? ComicIdentities.Resolve(string.Join('/', path.Split(Slashes, StringSplitOptions.RemoveEmptyEntries).TakeLast(2)), null) : null;
+        if (named != null)
         {
-            var named = ComicIdentities.Resolve(string.Join('/', path.Split(Slashes, StringSplitOptions.RemoveEmptyEntries).TakeLast(2)), null);
             if (Only(_comicsBySeries[named.SeriesKey].Where(comic => comic.IssueKey == named.IssueKey), named.RunYear) is { } byName) return byName;
         }
 
@@ -73,8 +73,8 @@ public sealed class ReadingServerMatcher
         var (name, year) = SplitYear(series);
         var inSeries = _comicsBySeries[BookNames.TitleKey(name)].ToList();
         if (ComicFileNames.CleanIssue(title.Number?.TrimStart('#')) is { } number && Only(inSeries.Where(comic => comic.Number == number), title.SeriesYear ?? year) is { } byNumber) return byNumber;
-        var volume = title.Volume ?? (int.TryParse(title.Number, out var whole) ? whole : null);
-        return volume == null || title.Volume != null && title.Number != null ? null : Only(inSeries.Where(comic => comic.Number == null && comic.VolumeNumber == volume), null);
+        var volume = title.Number == null ? title.Volume : named is { Number: null } ? named.VolumeNumber : null;
+        return volume == null ? null : Only(inSeries.Where(comic => comic.Number == null && comic.VolumeNumber == volume), null);
     }
 
     private static ShelfComic? Only(IEnumerable<ShelfComic> comics, int? year)
