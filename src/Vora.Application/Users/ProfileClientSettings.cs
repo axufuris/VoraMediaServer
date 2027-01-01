@@ -37,9 +37,15 @@ public static class ProfileClientSettings
         profile.PreferHearingImpairedSubtitles = tracks.PreferHearingImpaired;
     }
 
-    public static ReadingPreferences ReadingOf(this UserProfile profile) => new(profile.SpoilerGuard);
+    public static ReadingPreferences ReadingOf(this UserProfile profile) =>
+        new(profile.SpoilerGuard, profile.LinkedEditionsShareMarks, profile.AutoPlayNextBook);
 
-    public static void Apply(this UserProfile profile, ReadingPreferences reading) => profile.SpoilerGuard = reading.SpoilerGuard;
+    public static void Apply(this UserProfile profile, ReadingPreferences reading)
+    {
+        profile.SpoilerGuard = reading.SpoilerGuard;
+        profile.LinkedEditionsShareMarks = reading.LinkedEditionsShareMarks;
+        profile.AutoPlayNextBook = reading.AutoPlayNextBook;
+    }
 
     public static LibrarySortChoice LibrarySortOf(this UserProfile profile) => new(
         profile.LibrarySort,

@@ -38,6 +38,8 @@ export interface SortForm {
 
 export interface ReadingForm {
     spoilerGuard: boolean;
+    linkedEditionsShareMarks: boolean;
+    autoPlayNextBook: boolean;
 }
 
 export interface ClientSettingsForm {
@@ -82,7 +84,7 @@ export const sortRequestFrom = (form: SortForm): LibrarySortVM => ({
     descending: form.sortBy !== ServerDefault && form.descending,
 });
 
-export const readingFormFrom = (preferences: ReadingPreferencesVM): ReadingForm => ({ spoilerGuard: preferences.spoilerGuard });
+export const readingFormFrom = (preferences: ReadingPreferencesVM): ReadingForm => ({ ...preferences });
 
 export const clientSettingsFormFrom = (settings: ClientSettingsVM): ClientSettingsForm => ({
     playback: playbackFormFrom(settings.playback),

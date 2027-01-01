@@ -3909,9 +3909,6 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("NewProfilePreferHearingImpairedSubtitles")
                         .HasColumnType("boolean");
 
-                    b.Property<bool>("NewProfileSpoilerGuard")
-                        .HasColumnType("boolean");
-
                     b.Property<string>("NewProfileSubtitleLanguage")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");
@@ -5912,9 +5909,6 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<string>("ShowtimesLocation")
                         .HasColumnType("text");
-
-                    b.Property<bool>("SpoilerGuard")
-                        .HasColumnType("boolean");
 
                     b.Property<int?>("SubtitleMode")
                         .HasColumnType("integer");

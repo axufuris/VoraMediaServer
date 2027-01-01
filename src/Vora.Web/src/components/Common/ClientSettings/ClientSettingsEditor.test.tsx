@@ -8,7 +8,7 @@ const settings: ClientSettingsVM = {
     playback: { autoSkipIntro: false, autoSkipCredits: false, autoPlayNext: true, upNextOrder: 'WhereILeftOff', episodeLayout: 'Row', minimumCreditsSceneSeconds: 15 },
     tracks: { audioLanguage: null, subtitleLanguage: null, subtitleMode: null, preferHearingImpairedSubtitles: false, serverLanguage: 'deu', serverSubtitleMode: 'Smart' },
     librarySort: { sort: null, descending: false },
-    reading: { spoilerGuard: false },
+    reading: { spoilerGuard: false, linkedEditionsShareMarks: true, autoPlayNextBook: false },
 };
 
 const renderEditor = (onSave: (request: SaveClientSettingsRequest) => Promise<ClientSettingsVM>, onSaved = vi.fn()) =>
@@ -40,7 +40,7 @@ describe('ClientSettingsEditor', () => {
             playback: { ...settings.playback, autoSkipIntro: true },
             tracks: { ...settings.tracks, audioLanguage: 'spa' },
             librarySort: { sort: 'DateAdded', descending: true },
-            reading: { spoilerGuard: true },
+            reading: { spoilerGuard: true, linkedEditionsShareMarks: true, autoPlayNextBook: false },
         };
         const onSave = vi.fn().mockResolvedValue(saved);
         const onSaved = vi.fn();
@@ -57,7 +57,7 @@ describe('ClientSettingsEditor', () => {
             playback: { autoSkipIntro: true, autoSkipCredits: false, autoPlayNext: true, upNextOrder: 'WhereILeftOff', episodeLayout: 'Row', minimumCreditsSceneSeconds: 15 },
             tracks: { audioLanguage: 'spa', subtitleLanguage: null, subtitleMode: null, preferHearingImpairedSubtitles: false },
             librarySort: { sort: 'DateAdded', descending: true },
-            reading: { spoilerGuard: true },
+            reading: { spoilerGuard: true, linkedEditionsShareMarks: true, autoPlayNextBook: false },
         }));
         await waitFor(() => expect(onSaved).toHaveBeenCalledWith(saved));
         expect(screen.getByRole('button', { name: 'Save defaults' })).toBeDisabled();

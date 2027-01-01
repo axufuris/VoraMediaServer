@@ -229,6 +229,8 @@ public class ServerSetting
     public EpisodeLayout NewProfileEpisodeLayout { get; set; } = EpisodeLayout.Row;
     public int NewProfileMinimumCreditsSceneSeconds { get; set; } = 15;
     public bool NewProfileSpoilerGuard { get; set; }
+    public bool NewProfileLinkedEditionsShareMarks { get; set; } = true;
+    public bool NewProfileAutoPlayNextBook { get; set; }
     public string? NewProfileAudioLanguage { get; set; }
     public string? NewProfileSubtitleLanguage { get; set; }
     public SubtitleMode? NewProfileSubtitleMode { get; set; }

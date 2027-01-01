@@ -73,7 +73,7 @@ export default function ClientSettingsEditor({ settings, onSave, onSaved, saveLa
             <Group title="Library sort order" description="How movie, TV and home video libraries are sorted when they are opened.">
                 <LibrarySortFields form={form.sort} onChange={patch => change('sort', patch)} />
             </Group>
-            <Group title="Reading" description="What a series of books or comics shows before the reader gets there. Each one shows again when they reach it.">
+            <Group title="Reading" description="How finished books are marked, what happens when an audiobook ends, and what a series shows before the reader gets there.">
                 <ReadingFields form={form.reading} onChange={patch => change('reading', patch)} />
             </Group>
             <div className="flex justify-end">

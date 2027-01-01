@@ -102,6 +102,8 @@ export interface SaveTrackPreferencesRequest {
 
 export interface ReadingPreferencesVM {
     spoilerGuard: boolean;
+    linkedEditionsShareMarks: boolean;
+    autoPlayNextBook: boolean;
 }
 
 export interface ClientSettingsVM {

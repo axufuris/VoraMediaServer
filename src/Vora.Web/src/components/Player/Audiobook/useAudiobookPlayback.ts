@@ -26,6 +26,7 @@ export interface AudiobookPlayback {
     error: string | null;
     isLoading: boolean;
     hasEnded: boolean;
+    stoppedByTimer: boolean;
     setSpeed: (speed: number) => void;
     seekTo: (seconds: number) => void;
     previousChapter: () => void;
@@ -55,6 +56,9 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
     const [attempt, setAttempt] = useState(0);
     const [ready, setReady] = useState(false);
     const [hasEnded, setHasEnded] = useState(false);
+    const [stoppedByTimer, setStoppedByTimer] = useState(false);
+    const timerRef = useRef({ sleepTimer, cancelSleepTimer });
+    useEffect(() => { timerRef.current = { sleepTimer, cancelSleepTimer }; }, [sleepTimer, cancelSleepTimer]);
 
     const positionRef = useRef(0);
     const readyRef = useRef(false);
@@ -216,6 +220,9 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
         };
         const onEnded = () => {
             positionRef.current = book.lengthSeconds;
+            const atChapterEnd = timerRef.current.sleepTimer?.kind === 'endOfTrack';
+            if (atChapterEnd) timerRef.current.cancelSleepTimer();
+            setStoppedByTimer(atChapterEnd);
             void save().then(() => { if (video.ended) setHasEnded(true); });
         };
         const onLeaving = () => save(true);
@@ -319,5 +326,5 @@ export function useAudiobookPlayback(media: PlayableMedia): AudiobookPlayback {
 
     useVoiceProcessing({ videoRef, boostVoices: settings.boostVoices, skipSilence: settings.skipSilence, isPlaying, speed });
 
-    return { chapters, chapter, position, length, speed, error, isLoading, hasEnded, setSpeed, seekTo, previousChapter, nextChapter, hasNextChapter };
+    return { chapters, chapter, position, length, speed, error, isLoading, hasEnded, stoppedByTimer, setSpeed, seekTo, previousChapter, nextChapter, hasNextChapter };
 }

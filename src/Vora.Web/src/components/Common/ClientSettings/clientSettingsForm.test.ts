@@ -16,7 +16,7 @@ const settings: ClientSettingsVM = {
     playback: { autoSkipIntro: true, autoSkipCredits: false, autoPlayNext: false, upNextOrder: 'WhereILeftOff', episodeLayout: 'List', minimumCreditsSceneSeconds: 40 },
     tracks: { audioLanguage: 'spa', subtitleLanguage: null, subtitleMode: 'Always', preferHearingImpairedSubtitles: true, serverLanguage: 'eng', serverSubtitleMode: 'Smart' },
     librarySort: { sort: 'DateAdded', descending: true },
-    reading: { spoilerGuard: true },
+    reading: { spoilerGuard: true, linkedEditionsShareMarks: true, autoPlayNextBook: false },
 };
 
 describe('the client settings form', () => {

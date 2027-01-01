@@ -49,6 +49,8 @@ public class UserProfile
     public EpisodeLayout EpisodeLayout { get; set; } = EpisodeLayout.Row;
     public int MinimumCreditsSceneSeconds { get; set; } = 15;
     public bool SpoilerGuard { get; set; }
+    public bool LinkedEditionsShareMarks { get; set; } = true;
+    public bool AutoPlayNextBook { get; set; }
 
     public string? PreferredAudioLanguage { get; set; }
     public string? PreferredSubtitleLanguage { get; set; }

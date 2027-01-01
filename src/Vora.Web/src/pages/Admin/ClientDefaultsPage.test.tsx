@@ -19,7 +19,7 @@ const defaults: ClientDefaultsVM = {
     playback: { autoSkipIntro: false, autoSkipCredits: false, autoPlayNext: true, upNextOrder: 'WhereILeftOff', episodeLayout: 'Row', minimumCreditsSceneSeconds: 15 },
     tracks: { audioLanguage: null, subtitleLanguage: null, subtitleMode: null, preferHearingImpairedSubtitles: false, serverLanguage: 'eng', serverSubtitleMode: 'Smart' },
     librarySort: { sort: null, descending: false },
-    reading: { spoilerGuard: false },
+    reading: { spoilerGuard: false, linkedEditionsShareMarks: true, autoPlayNextBook: false },
     device: { bitrate: 0, maxResolution: 0, skipBackSeconds: 10, skipForwardSeconds: 30, volumeStepPercent: 5, soundOnClick: true, soundOnNavOpen: true, soundOnMove: true, confirmExit: true, autoPlayTrailers: true, continueWatchingTiles: 'Posters', titleLogos: true },
 };
 

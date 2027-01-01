@@ -38,7 +38,7 @@ export default function ReadingSection({ serverId }: { serverId?: string }) {
         <section className="vora-card p-6">
             <h2 className="m-0 mb-1 text-base font-semibold text-[var(--vora-text-primary)]">Reading</h2>
             <p className="m-0 mb-5 text-sm text-[var(--vora-text-muted)]">
-                Each one shows again when you reach it. A series you haven&apos;t started always shows everything.
+                How finished books are marked, what happens when an audiobook ends, and what a series shows before you get there. A series you haven&apos;t started always shows everything.
             </p>
             <ReadingFields form={form} onChange={patch => { setForm({ ...form, ...patch }); setDirty(true); }} />
             <div className="mt-5 flex justify-end">

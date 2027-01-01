@@ -33,7 +33,12 @@ public sealed class ClientDefaultsManager(ISystemSettingsRepository settingsRepo
         if (playback is not null) Store(settings, playback);
         if (tracks is not null) Store(settings, tracks);
         if (sort is not null) Store(settings, sort);
-        if (reading is not null) settings.NewProfileSpoilerGuard = reading.SpoilerGuard;
+        if (reading is not null)
+        {
+            settings.NewProfileSpoilerGuard = reading.SpoilerGuard;
+            settings.NewProfileLinkedEditionsShareMarks = reading.LinkedEditionsShareMarks;
+            settings.NewProfileAutoPlayNextBook = reading.AutoPlayNextBook;
+        }
         if (device is not null) Store(settings, device);
 
         await settingsRepository.SaveChangesAsync();
@@ -124,7 +129,8 @@ public sealed class ClientDefaultsManager(ISystemSettingsRepository settingsRepo
         settings.NewProfilePreferHearingImpairedSubtitles = tracks.PreferHearingImpaired;
     }
 
-    private static ReadingPreferences ReadingOf(ServerSetting settings) => new(settings.NewProfileSpoilerGuard);
+    private static ReadingPreferences ReadingOf(ServerSetting settings) =>
+        new(settings.NewProfileSpoilerGuard, settings.NewProfileLinkedEditionsShareMarks, settings.NewProfileAutoPlayNextBook);
 
     private static LibrarySortChoice LibrarySortOf(ServerSetting settings) => new(
         settings.NewProfileLibrarySort,

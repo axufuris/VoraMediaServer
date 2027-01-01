@@ -1,9 +1,12 @@
 using Microsoft.EntityFrameworkCore;
+using NSubstitute;
 using Vora.Application.Books;
 using Vora.Application.Books.Details;
 using Vora.Application.Books.UpNext;
 using Vora.Application.Comics;
+using Vora.Application.Analysis;
 using Vora.Application.Media;
+using Vora.Application.Watchlist;
 using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Library;
@@ -87,6 +90,35 @@ public sealed class PostgresUpNextTests(PostgresDatabase database) : IClassFixtu
         await ReadAsync(_books[1].Id, finished: true);
         (await HiddenBooksAsync()).Should().Equal(false, false, false, true);
         (await HiddenBooksAsync(Guid.NewGuid())).Should().Equal(false, false, false, false);
+    }
+
+    [Theory(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Linked_editions_share_a_mark_unless_the_profile_turned_that_off(bool shares)
+    {
+        await SeedAsync();
+        var spoken = new Book { Title = _books[0].Title, LibraryId = _audiobooks, Format = BookFormat.Audiobook, Authors = "Ada Example" };
+        await using (var db = database.NewContext())
+        {
+            var work = new BookWork { Title = spoken.Title, MatchKey = spoken.Title };
+            spoken.WorkId = work.Id;
+            db.AddRange(work, spoken);
+            await db.SaveChangesAsync(Token);
+            await db.Books.Where(b => b.Id == _books[0].Id).ExecuteUpdateAsync(s => s.SetProperty(b => b.WorkId, work.Id), Token);
+            await db.UserProfiles.Where(p => p.Id == _profileId).ExecuteUpdateAsync(s => s.SetProperty(p => p.LinkedEditionsShareMarks, shares), Token);
+        }
+
+        var watchlist = Substitute.For<IReadingWatchlist>();
+        await using (var db = database.NewContext())
+        {
+            var manager = new ReadingManager(new BookRepository(db, new CatalogCredits([], [])), new ReadingStateRepository(db), watchlist, Substitute.For<IClientNotifier>());
+            (await manager.SetFinishedAsync(_profileId, _books[0].Id, true, Everything, Token))?.IsFinished.Should().BeTrue();
+        }
+
+        await using var after = database.NewContext();
+        (await after.UserReadingStates.AnyAsync(s => s.ProfileId == _profileId && s.MediaItemId == spoken.Id && s.IsFinished, Token)).Should().Be(shares);
+        await watchlist.Received(1).TakeOffAsync(_profileId, _books[0].Id, shares, Arg.Any<CancellationToken>());
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]

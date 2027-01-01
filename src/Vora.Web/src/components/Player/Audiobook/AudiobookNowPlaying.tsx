@@ -18,6 +18,7 @@ import { NowPlayingIconButton, NowPlayingPill, NowPlayingPlayButton, NowPlayingS
 import { NowPlayingShell } from '../NowPlaying/NowPlayingShell';
 import SleepTimerPicker from '../NowPlaying/SleepTimerPicker';
 import { bookIcon } from './bookIcon';
+import type { NextBook } from './useNextBook';
 import type { AudiobookPlayback } from './useAudiobookPlayback';
 
 type SidePanel = 'chapters' | 'bookmarks';
@@ -42,6 +43,7 @@ interface AudiobookNowPlayingProps {
     media: PlayableMedia;
     posterUrl?: string;
     playback: AudiobookPlayback;
+    nextBook: NextBook;
     isPlaying: boolean;
     volume: number;
     onVolumeChange: (value: number) => void;
@@ -50,7 +52,7 @@ interface AudiobookNowPlayingProps {
     onClose: () => void;
 }
 
-export default function AudiobookNowPlaying({ media, posterUrl, playback, isPlaying, volume, onVolumeChange, onTogglePlay, onMinimize, onClose }: AudiobookNowPlayingProps) {
+export default function AudiobookNowPlaying({ media, posterUrl, playback, nextBook, isPlaying, volume, onVolumeChange, onTogglePlay, onMinimize, onClose }: AudiobookNowPlayingProps) {
     const playButtonRef = useRef<HTMLButtonElement>(null);
     const skips = usePlayerKeySteps(media.serverId);
     const bookmarks = useBookmarks(media.id, media.serverId);
@@ -136,7 +138,7 @@ export default function AudiobookNowPlaying({ media, posterUrl, playback, isPlay
             <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center px-8 pb-4 max-md:px-4">
                 {playback.hasEnded && !error && (
                     <div className="max-h-[60%] shrink-0 overflow-y-auto">
-                        <FinishedBook bookId={media.id} title={media.title} serverId={media.serverId} onLeaving={onMinimize} />
+                        <FinishedBook title={media.title} upNext={nextBook.upNext} serverId={media.serverId} secondsLeft={nextBook.secondsLeft} onStay={nextBook.cancel} onLeaving={() => { nextBook.cancel(); onMinimize(); }} />
                     </div>
                 )}
                 <NowPlayingArtwork
