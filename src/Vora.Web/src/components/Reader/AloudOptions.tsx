@@ -15,8 +15,8 @@ export default function AloudOptions({ settings, onChange, voraVoices, language 
     const deviceVoices = useDeviceVoices().filter(voice => !language || voice.lang.toLowerCase().startsWith(language));
     const fromVora = language ? undefined : voraVoices;
     return (
-        <section aria-label="Read aloud" className="flex flex-col gap-5">
-            <h3 className="text-sm font-semibold">Read aloud</h3>
+        <section aria-label="Read along" className="flex flex-col gap-5">
+            <h3 className="text-sm font-semibold">Read along</h3>
             <div role="group" aria-label="Speed" className="flex flex-col gap-2">
                 <span className="text-sm text-[var(--vora-text-secondary)]">Speed</span>
                 <div className="flex flex-wrap gap-2">

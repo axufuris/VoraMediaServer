@@ -255,7 +255,9 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
     const atEnd = useRef(false);
     useEffect(() => { atEnd.current = position?.atEnd === true; }, [position]);
     useEffect(() => {
-        if (readToTheEnd && atEnd.current) void coreRef.current?.next();
+        if (!readToTheEnd) return;
+        coreRef.current?.stopSpeaking();
+        if (atEnd.current) void coreRef.current?.next();
     }, [readToTheEnd]);
 
     const startedAlong = useRef(false);

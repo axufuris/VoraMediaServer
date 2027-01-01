@@ -16,7 +16,7 @@ const PACK_TEXT: Record<string, { title: string; detail: string }> = {
     },
     voices: {
         title: "Vora's voices",
-        detail: 'Nine English voices that sound the same on every device. Without them, comics are read with the voices of the browser. The speech is made on this server and nothing is sent anywhere.',
+        detail: 'Nine English voices that sound the same on every device. They read comics, and e-books that have no audiobook. Without them, the voices of the browser are used. The speech is made on this server and nothing is sent anywhere.',
     },
 };
 
