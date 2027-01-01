@@ -76,7 +76,7 @@ public sealed partial class LibriVoxDiscoveryProvider : IDiscoveryProvider
         if (Rows.FirstOrDefault(row => row.Row == rowId) is not { Row: not null } row) return [];
         var language = await LanguageAsync();
         var filter = row.Subject == null ? language : $"{language} AND subject:({row.Subject})";
-        return await ListAsync($"row:{rowId}:{page}:{language}", filter, row.Sort, PageSize, page, cancellationToken);
+        return OneOfEach(await ListAsync($"row:{rowId}:{page}:{language}", filter, row.Sort, PageSize, page, cancellationToken));
     }
 
     public async Task<DiscoveryItemDetailsDto?> GetItemDetailsAsync(string externalId, string type, CancellationToken cancellationToken = default)
@@ -107,7 +107,7 @@ public sealed partial class LibriVoxDiscoveryProvider : IDiscoveryProvider
     {
         var words = CatalogNames.SearchWords(author);
         if (words.Length is 0 or > LongestQuery) return [];
-        return await ListAsync($"by:{words}", $"creator:(\"{words}\")", MostPlayed, AuthorWorks, 1, cancellationToken);
+        return OneOfEach(await ListAsync($"by:{words}", $"creator:(\"{words}\")", MostPlayed, AuthorWorks, 1, cancellationToken));
     }
 
     private async Task<IReadOnlyList<DiscoveryItemDto>> ListAsync(string key, string filter, string sort, int limit, int page, CancellationToken cancellationToken)
@@ -123,6 +123,9 @@ public sealed partial class LibriVoxDiscoveryProvider : IDiscoveryProvider
                 .ToList() as IReadOnlyList<DiscoveryItemDto>);
         }, cancellationToken) ?? [];
     }
+
+    private static IEnumerable<DiscoveryItemDto> OneOfEach(IEnumerable<DiscoveryItemDto> recordings) =>
+        recordings.DistinctBy(recording => (CatalogNames.SearchWords(recording.Title), recording.Authors.FirstOrDefault()?.Name));
 
     private DiscoveryItemDto? Item(JsonElement recording)
     {

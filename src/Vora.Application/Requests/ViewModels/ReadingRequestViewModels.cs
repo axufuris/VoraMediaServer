@@ -28,6 +28,12 @@ public sealed class RequestableTitleVM
     public RequestStatus? RequestStatus { get; init; }
 }
 
+public sealed class RequestableMatchVM
+{
+    public RequestableTitleVM? Title { get; init; }
+    public string? Message { get; init; }
+}
+
 public sealed class RequestableTitlesVM
 {
     public IReadOnlyList<RequestableTitleVM> Titles { get; init; } = [];
