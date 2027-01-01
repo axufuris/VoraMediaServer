@@ -44,11 +44,12 @@ public partial class ComicScanRepository(VoraDbContext context, IMediaRepository
             .ToListAsync(cancellationToken);
     }
 
-    public Task<List<FiledComic>> GetFiledComicsAsync(Guid libraryId, CancellationToken cancellationToken = default) =>
-        context.ComicIssues
-            .AsNoTracking()
-            .Where(i => i.LibraryId == libraryId && i.MissingSince == null)
-            .SelectMany(i => i.MediaParts.Select(p => new FiledComic(i.Id, i.ComicSeriesId, p.FilePath, i.Title, i.IssueKey, i.Kind, i.Number, i.ComicRun.VolumeNumber, i.ComicRun.StartYear)))
+    public async Task<List<FiledComic>> GetFiledComicsAsync(Guid libraryId, CancellationToken cancellationToken = default) =>
+        await (from part in context.MediaParts.AsNoTracking()
+               join issue in context.ComicIssues on part.MediaItemId equals issue.Id
+               join run in context.ComicRuns on issue.ComicRunId equals run.Id
+               where issue.LibraryId == libraryId && issue.MissingSince == null
+               select new FiledComic(issue.Id, issue.ComicSeriesId, part.FilePath, issue.Title, issue.IssueKey, issue.Kind, issue.Number, run.VolumeNumber, run.StartYear))
             .ToListAsync(cancellationToken);
 
     public Task<List<Guid>> GetLibrariesReadBeforeAsync(DateTime moment, CancellationToken cancellationToken = default) =>
