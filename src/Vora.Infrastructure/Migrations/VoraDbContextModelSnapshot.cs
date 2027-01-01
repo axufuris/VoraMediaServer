@@ -6211,6 +6211,10 @@ namespace Vora.Infrastructure.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<string>("EReaderAddress")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
                     b.Property<string>("EbookVoice")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");

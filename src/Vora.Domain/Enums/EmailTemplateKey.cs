@@ -7,5 +7,6 @@ public enum EmailTemplateKey
     RequestAvailable,
     TestEmail,
     EmailChange,
-    EmailChangedNotice
+    EmailChangedNotice,
+    BookDelivery
 }

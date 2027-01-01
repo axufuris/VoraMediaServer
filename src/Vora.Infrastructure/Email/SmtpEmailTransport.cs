@@ -42,6 +42,11 @@ public class SmtpEmailTransport : IEmailTransport
             HtmlBody = email.HtmlBody,
             TextBody = email.TextBody
         };
+        if (email.Attachment is { } attachment)
+        {
+            await using var file = File.OpenRead(attachment.Path);
+            await builder.Attachments.AddAsync(attachment.FileName, file, ContentType.Parse(attachment.MediaType), cancellationToken);
+        }
         message.Body = builder.ToMessageBody();
 
         using var client = new SmtpClient
