@@ -8,11 +8,16 @@ import EmptyState from '../../../components/Admin/Primitives/EmptyState';
 import { reorderListProps, reorderRowProps, useTouchReorder } from '../../../hooks/useTouchReorder';
 import Button from '../../../components/Client/Primitives/Button';
 import Switch from '../../../components/Client/Primitives/Switch';
+import { TabStrip } from '../../../components/Client/Primitives/Tabs';
+import { READING_TYPES, SECTION_NAMES, sectionOf, type DiscoverSection } from '../../../utils/readingType';
+
+const SECTIONS: DiscoverSection[] = ['Screen', ...READING_TYPES];
 
 export default function DiscoveryPage() {
     const dialog = useDialog();
     const { serverId } = useParams<{ serverId?: string }>();
     const [configs, setConfigs] = useState<DiscoveryRowConfig[]>([]);
+    const [picked, setPicked] = useState<DiscoverSection>('Screen');
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
 
@@ -33,11 +38,15 @@ export default function DiscoveryPage() {
         loadConfigs();
     }, [serverId]);
 
+    const sections = SECTIONS.filter(known => configs.some(row => sectionOf(row) === known));
+    const section = sections.find(known => known === picked) ?? sections[0] ?? 'Screen';
+    const sectionRows = configs.filter(row => sectionOf(row) === section);
+
     const moveRow = (from: number, to: number) => {
-        const _configs = [...configs];
-        const draggedItemContent = _configs.splice(from, 1)[0];
-        _configs.splice(to, 0, draggedItemContent);
-        setConfigs(_configs);
+        const ordered = [...sectionRows];
+        const [dragged] = ordered.splice(from, 1);
+        ordered.splice(to, 0, dragged);
+        setConfigs(configs.map(row => (sectionOf(row) === section ? ordered.shift() ?? row : row)));
     };
 
     const touch = useTouchReorder(moveRow);
@@ -51,11 +60,8 @@ export default function DiscoveryPage() {
         moveRow(from, to);
     };
 
-    const toggleEnabled = (index: number) => {
-        const newConfigs = [...configs];
-        newConfigs[index].isEnabled = !newConfigs[index].isEnabled;
-        setConfigs(newConfigs);
-    };
+    const toggleEnabled = (toggled: DiscoveryRowConfig) =>
+        setConfigs(configs.map(row => (row === toggled ? { ...row, isEnabled: !row.isEnabled } : row)));
 
     const handleSave = async () => {
         setIsSaving(true);
@@ -81,7 +87,7 @@ export default function DiscoveryPage() {
                     featureKey="discover"
                     label="Enable Discover"
                     description="Shows people new and popular titles that may not be in your library. When it is off, Discover is gone from every app. You can still set up the rows below."
-                    unavailableHint="People do not see it yet: add a TMDB or MyAnimeList API key under Plugins first."
+                    unavailableHint="People do not see it yet: add a TMDB or MyAnimeList API key under Plugins, or a book, audiobook or comic library."
                     serverId={serverId}
                 />
 
@@ -98,13 +104,16 @@ export default function DiscoveryPage() {
                             <div className="vora-card">
                                 <EmptyState
                                     title="No rows yet"
-                                    description="Add a TMDB or MyAnimeList key, or turn on In theaters, under Plugins."
+                                    description="Add a TMDB or MyAnimeList key, or turn on In theaters, under Plugins. Rows for books and comics appear once you have a library for them."
                                 />
                             </div>
                         ) : (
                             <>
+                                {sections.length > 1 && (
+                                    <TabStrip className="mb-4" tabs={sections.map(key => ({ key, label: SECTION_NAMES[key] }))} active={section} onChange={setPicked} />
+                                )}
                                 <div {...reorderListProps} className="mb-2 columns-[36rem] gap-3">
-                                    {configs.map((config, index) => (
+                                    {sectionRows.map((config, index) => (
                                         <div
                                             key={config.id}
                                             {...reorderRowProps(index)}
@@ -126,7 +135,7 @@ export default function DiscoveryPage() {
                                                 </div>
                                             </div>
 
-                                            <Switch checked={config.isEnabled} onChange={() => toggleEnabled(index)} aria-label={`Show ${config.name}`} />
+                                            <Switch checked={config.isEnabled} onChange={() => toggleEnabled(config)} aria-label={`Show ${config.name}`} />
                                         </div>
                                     ))}
                                 </div>

@@ -27,6 +27,13 @@ public sealed class ReadingApprovalRepository(VoraDbContext context) : IReadingA
             .ToListAsync(cancellationToken);
     }
 
+    public Task<string?> GetComicSeriesNameAsync(string seriesKey, CancellationToken cancellationToken = default) =>
+        context.ComicSeries.AsNoTracking()
+            .Where(series => series.SeriesKey == seriesKey && series.Issues.Any(issue => issue.MissingSince == null))
+            .OrderBy(series => series.Id)
+            .Select(series => (string?)series.Title)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public Task<List<SeriesOnShelf>> GetSeriesBeingReadAsync(Guid profileId, CancellationToken cancellationToken = default) =>
         context.BookSeries.AsNoTracking()
             .Where(series => series.Books.Any(book => context.UserReadingStates.Any(state =>

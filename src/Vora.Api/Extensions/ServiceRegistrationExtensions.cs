@@ -360,6 +360,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.SmartListsBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.DedupeRulesBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.MediaEditsBackupSection>();
+        services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.ComicPageEditsBackupSection>();
 
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.IptvPlaylistsBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.IptvChannelSettingsBackupSection>();
@@ -525,6 +526,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<ITitleKeywordRepository, TitleKeywordRepository>();
         services.AddScoped<IDeviceRepository, DeviceRepository>();
         services.AddScoped<IDiscoveryRepository, DiscoveryRepository>();
+        services.AddScoped<IReadingDiscoveryRepository, ReadingDiscoveryRepository>();
         services.AddScoped<IWatchlistRepository, WatchlistRepository>();
         services.AddScoped<IReadingWatchlistRepository, ReadingWatchlistRepository>();
         services.AddScoped<IEmailDeliveryLogRepository, EmailDeliveryLogRepository>();
@@ -547,6 +549,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Comics.IComicRepository, ComicRepository>();
         services.AddScoped<IRequestedBookRepository, RequestedBookRepository>();
         services.AddScoped<IReadingApprovalRepository, ReadingApprovalRepository>();
+        services.AddScoped<Vora.Application.Comics.Panels.IComicPageEditRepository, ComicPageEditRepository>();
         services.AddScoped<Vora.Application.Books.IReadingStateRepository, ReadingStateRepository>();
         services.AddScoped<Vora.Application.Books.IAnnotationRepository, AnnotationRepository>();
         services.AddScoped<Vora.Application.Books.Import.IReadingImportRepository, ReadingImportRepository>();
@@ -634,6 +637,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IDashboardManager, DashboardManager>();
         services.AddScoped<IDeviceManager, DeviceManager>();
         services.AddScoped<IDiscoveryManager, DiscoveryManager>();
+        services.AddScoped<IReadingDiscovery, ReadingDiscovery>();
         services.AddScoped<IWatchlistManager, WatchlistManager>();
         services.AddScoped<IReadingWatchlist, ReadingWatchlist>();
         services.AddScoped<IDvrManager, DvrManager>();
@@ -671,6 +675,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Comics.Details.IComicDetailsManager, Vora.Application.Comics.Details.ComicDetailsManager>();
         services.AddScoped<Vora.Application.Comics.IComicReadingManager, Vora.Application.Comics.ComicReadingManager>();
         services.AddScoped<Vora.Application.Comics.IComicPageManager, Vora.Application.Comics.ComicPageManager>();
+        services.AddScoped<Vora.Application.Comics.Panels.IComicPageEditor, Vora.Application.Comics.Panels.ComicPageEditor>();
         services.AddSingleton<Vora.Application.Books.Scanning.IEbookReader, Vora.Application.Books.Scanning.EbookReader>();
         services.AddScoped<Vora.Application.Books.Scanning.IEbookScanManager, Vora.Application.Books.Scanning.EbookScanManager>();
         services.AddSingleton<Vora.Application.Books.Reading.IEbookShelf, Vora.Application.Books.Reading.EbookShelf>();
@@ -1027,6 +1032,8 @@ public static class ServiceRegistrationExtensions
             Vora.Plugins.Providers.Audnexus.AudnexusBookProvider.HttpClientName,
             Vora.Plugins.Providers.Metron.MetronComicProvider.HttpClientName,
             Vora.Plugins.Providers.ComicVine.ComicVineComicProvider.HttpClientName,
+            Vora.Plugins.Providers.LibriVox.LibriVoxDiscoveryProvider.HttpClientName,
+            Vora.Plugins.Providers.AniList.AniListDiscoveryProvider.HttpClientName,
         })
         {
             services.AddHttpClient(catalogue, client =>

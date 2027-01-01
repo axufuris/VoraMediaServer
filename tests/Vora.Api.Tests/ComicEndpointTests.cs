@@ -4,8 +4,10 @@ using System.Net.Http.Json;
 using NSubstitute;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Comics;
+using Vora.Application.Comics.Panels;
 using Vora.Application.Comics.ViewModels;
 using Vora.Application.Media;
+using Vora.Domain.Entities.Comics;
 
 namespace Vora.Api.Tests;
 
@@ -14,14 +16,15 @@ public class ComicEndpointTests(VoraApiTestFactory factory) : IClassFixture<Vora
     private readonly IComicRepository _comics = Substitute.For<IComicRepository>();
     private readonly IComicPageManager _pages = Substitute.For<IComicPageManager>();
     private readonly IComicReadingManager _reading = Substitute.For<IComicReadingManager>();
+    private readonly IComicPageEditor _editor = Substitute.For<IComicPageEditor>();
     private readonly Guid _issue = Guid.NewGuid();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    private HttpClient CreateClient(bool signedIn = true)
+    private HttpClient CreateClient(bool signedIn = true, bool isAdmin = false)
     {
-        var client = factory.SharedServer(stubs => stubs.Replace(_comics).Replace(_pages).Replace(_reading)).CreateClient();
-        if (signedIn) client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", JwtTestHelpers.IssueProfileToken(Guid.NewGuid(), Guid.NewGuid(), isAdmin: false));
+        var client = factory.SharedServer(stubs => stubs.Replace(_comics).Replace(_pages).Replace(_reading).Replace(_editor)).CreateClient();
+        if (signedIn) client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", JwtTestHelpers.IssueProfileToken(Guid.NewGuid(), Guid.NewGuid(), isAdmin));
         return client;
     }
 
@@ -81,6 +84,25 @@ public class ComicEndpointTests(VoraApiTestFactory factory) : IClassFixture<Vora
         page.Headers.CacheControl?.Private.Should().BeTrue();
         (await page.Content.ReadAsByteArrayAsync(Token)).Should().Equal(1, 2, 3);
         refused.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Only_an_admin_corrects_the_panels_of_a_page()
+    {
+        var file = Guid.NewGuid();
+        var address = $"/api/comics/issues/{_issue}/versions/{file}/pages/3/panels";
+        var body = new { panels = new[] { new { left = 0.1, top = 0.2, width = 0.3, height = 0.4 } } };
+        _editor.SavePanelsAsync(default, default, default, default, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>())
+            .ReturnsForAnyArgs(ComicPageEditOutcome.Saved, ComicPageEditOutcome.BadPanels, ComicPageEditOutcome.NotFound);
+
+        (await CreateClient().PutAsJsonAsync(address, body, Token)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var admin = CreateClient(isAdmin: true);
+        (await admin.PutAsJsonAsync(address, body, Token)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await admin.PutAsJsonAsync(address, body, Token)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await admin.PutAsJsonAsync(address, body, Token)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        await _editor.Received(3).SavePanelsAsync(
+            _issue, file, 3, Arg.Is<List<ComicPanel>?>(panels => panels != null && panels.SequenceEqual(new[] { new ComicPanel(0.1, 0.2, 0.3, 0.4) })), Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

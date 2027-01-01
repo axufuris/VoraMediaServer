@@ -39,6 +39,7 @@ Implementations live in `Vora.Infrastructure/Backups/Sections/`. `EntityTableBac
 | `library.media-edits` | hand-made changes on rows a scan rebuilds — see **Metadata edits** below |
 | `library.collections` | admin-made `Collections` (`SystemGenerated = false`), their `CollectionItems` and the images uploaded for them (`CollectionArtwork` with `IsUserUploaded`; the image files are not in the zip) |
 | `library.smart-lists` | `SmartLists` (home rows) |
+| `library.comic-pages` | `ComicPageEdits`: the panels an admin set by hand, matched to their issue by identity |
 | `library.dedupe-rules` | `MediaDedupeSettings`, `MediaDedupeIgnoredGroups` |
 | `iptv.playlists`, `iptv.epg-sources`, `iptv.tuner-profiles`, `iptv.recording-schedules` | the IPTV/DVR configuration tables. A playlist's provider login travels as it is stored: the username, the headers and the password **ciphertext**, which only opens with the DataProtection keys it was sealed with (see below) |
 | `iptv.channel-settings` | the admin's per-channel choices: hidden channels (`IsHiddenByAdmin`) and TV/radio overrides (`Kind` + `KindOverriddenByAdmin`), keyed by playlist id + external channel id and applied onto the channels the playlist has loaded |

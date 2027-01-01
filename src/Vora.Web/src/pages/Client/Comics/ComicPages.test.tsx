@@ -25,6 +25,7 @@ const show = (path: string) => render(
                 <Route path="/comic-series/:id" element={<ComicSeriesPage />} />
                 <Route path="/comic/:id" element={<ComicIssuePage />} />
                 <Route path="/read-comic/:id" element={<Reader />} />
+                <Route path="/edit-panels/:id" element={<p>Editing the panels</p>} />
             </Routes>
         </MemoryRouter>
     </DialogProvider>,
@@ -156,6 +157,19 @@ describe('ComicIssuePage', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Read' }));
 
         expect(screen.getByText('Reading i2 from v2')).toBeInTheDocument();
+    });
+
+    it('opens the panel editor for an admin only, on the file that was picked', async () => {
+        const first = show('/comic/i2');
+        fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+        expect(screen.queryByRole('menuitem', { name: 'Edit panels' })).toBeNull();
+        first.unmount();
+
+        localStorage.setItem(StorageKeys.isServerAdmin, 'true');
+        show('/comic/i2');
+        fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Edit panels' }));
+        expect(screen.getByText('Editing the panels')).toBeInTheDocument();
     });
 
     it('says when an issue is not there', async () => {

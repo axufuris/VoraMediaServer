@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using SixLabors.ImageSharp;
 using Vora.Application.Books.Files;
+using Vora.Domain.Entities.Comics;
 
 namespace Vora.Application.Comics.Panels;
 

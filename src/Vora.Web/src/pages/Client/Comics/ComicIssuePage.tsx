@@ -6,7 +6,7 @@ import Button from '../../../components/Client/Primitives/Button';
 import DetailHero, { HeroChip, HeroIconButton, HeroMoreButton, HeroProgress } from '../../../components/Client/Primitives/DetailHero';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import MediaRow, { MediaRowItem } from '../../../components/Client/Primitives/MediaRow';
-import { menuChoice, menuSubmenu } from '../../../components/Client/Primitives/menuEntries';
+import { menuAction, menuChoice, menuSeparator, menuSubmenu } from '../../../components/Client/Primitives/menuEntries';
 import ComicCreditRows from '../../../components/Comics/ComicCreditRows';
 import ComicIssueCard from '../../../components/Comics/ComicIssueCard';
 import { useComicActions } from '../../../components/Comics/useComicActions';
@@ -16,6 +16,7 @@ import { renderNavIcon } from '../../../layouts/parts/navIcons';
 import { errorDetail, isMissingOrForbidden } from '../../../utils/apiError';
 import { issueStarted, pagePlace, readLabel } from '../../../utils/comicLabels';
 import { formatBytes } from '../../../utils/formatBytes';
+import { StorageKeys } from '../../../utils/storageKeys';
 import { formatDate } from '../../../utils/serverTime';
 
 export default function ComicIssuePage() {
@@ -63,6 +64,9 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
         () => setVersionId(each.id),
         formatBytes(each.sizeBytes),
     )))] : [];
+    const adminEntries = localStorage.getItem(StorageKeys.isServerAdmin) === 'true'
+        ? [menuSeparator('admin'), menuAction('edit-panels', 'Edit panels', () => actions.editPanels(issue.id, versionId))]
+        : [];
 
     return (
         <div className="min-h-full pb-20">
@@ -96,7 +100,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
                         >
                             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                         </HeroIconButton>
-                        <HeroMoreButton title={issue.title} entries={[...actions.issueMarks(issue), ...versions]} />
+                        <HeroMoreButton title={issue.title} entries={[...actions.issueMarks(issue), ...versions, ...adminEntries]} />
                     </>
                 }
                 notice={issueStarted(issue) && <HeroProgress percent={issue.progress * 100}>{pagePlace(issue)}</HeroProgress>}
