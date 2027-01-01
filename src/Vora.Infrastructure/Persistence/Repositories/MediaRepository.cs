@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using System.Linq.Expressions;
+using Vora.Application.Books;
 using Vora.Application.Libraries.ViewModels;
 using Vora.Application.Media;
 using Vora.Application.Media.Dtos;
@@ -2407,9 +2408,10 @@ public partial class MediaRepository : IMediaRepository
 
         var ratings = await _context.UserMediaRatings.AsNoTracking().Where(r => r.MediaItemId == id).ToListAsync();
         var states = await _context.UserMediaStates.AsNoTracking().Where(s => s.MediaItemId == id).ToListAsync();
-        if (ratings.Count == 0 && states.Count == 0) return;
+        var reading = await ReadingOfAsync(id);
+        if (ratings.Count == 0 && states.Count == 0 && reading.Count == 0) return;
 
-        var profileIds = ratings.Select(r => r.ProfileId).Concat(states.Select(s => s.ProfileId)).Distinct().ToList();
+        var profileIds = ratings.Select(r => r.ProfileId).Concat(states.Select(s => s.ProfileId)).Concat(reading.Keys).Distinct().ToList();
 
         var existing = await _context.PreservedUserMediaData
             .Where(p => p.ContentKey == contentKey && profileIds.Contains(p.ProfileId))
@@ -2425,6 +2427,7 @@ public partial class MediaRepository : IMediaRepository
                 byProfile[profileId] = archive;
             }
             archive.ArchivedAt = DateTime.UtcNow;
+            if (reading.TryGetValue(profileId, out var read)) archive.ReadingJson = read.ToJson();
 
             var rating = ratings.FirstOrDefault(r => r.ProfileId == profileId);
             if (rating != null && (archive.RatedAt == null || rating.RatedAt >= archive.RatedAt))
@@ -2516,10 +2519,50 @@ public partial class MediaRepository : IMediaRepository
                 }
             }
 
+            if (PreservedReading.From(archive.ReadingJson) is { } read) await RestoreReadingAsync(archive.ProfileId, id, read);
+
             _context.PreservedUserMediaData.Remove(archive);
         }
 
         await _context.SaveChangesAsync();
+    }
+
+    private async Task<Dictionary<Guid, PreservedReading>> ReadingOfAsync(Guid id)
+    {
+        var states = await _context.UserReadingStates.AsNoTracking().Where(s => s.MediaItemId == id).ToListAsync();
+        var history = await _context.ReadingHistory.AsNoTracking().Where(h => h.MediaItemId == id).ToListAsync();
+        var annotations = await _context.UserAnnotations.AsNoTracking().Where(a => a.MediaItemId == id).ToListAsync();
+
+        return states.Select(s => s.ProfileId).Concat(history.Select(h => h.ProfileId)).Concat(annotations.Select(a => a.ProfileId)).Distinct()
+            .ToDictionary(profileId => profileId, profileId => new PreservedReading(
+                states.FirstOrDefault(s => s.ProfileId == profileId),
+                history.Where(h => h.ProfileId == profileId).ToList(),
+                annotations.Where(a => a.ProfileId == profileId).ToList()));
+    }
+
+    private async Task RestoreReadingAsync(Guid profileId, Guid id, PreservedReading read)
+    {
+        if (read.State != null && !await _context.UserReadingStates.AnyAsync(s => s.ProfileId == profileId && s.MediaItemId == id))
+        {
+            read.State.Id = Guid.NewGuid();
+            read.State.ProfileId = profileId;
+            read.State.MediaItemId = id;
+            _context.UserReadingStates.Add(read.State);
+        }
+        foreach (var entry in read.History)
+        {
+            entry.Id = Guid.NewGuid();
+            entry.ProfileId = profileId;
+            entry.MediaItemId = id;
+            _context.ReadingHistory.Add(entry);
+        }
+        foreach (var annotation in read.Annotations)
+        {
+            annotation.Id = Guid.NewGuid();
+            annotation.ProfileId = profileId;
+            annotation.MediaItemId = id;
+            _context.UserAnnotations.Add(annotation);
+        }
     }
 
     private static DateTime LastChangedAt(DateTime? lastPlayedAt, DateTime? stateChangedAt)
@@ -2666,7 +2709,7 @@ public partial class MediaRepository : IMediaRepository
 
         var found = await _context.MediaItems
             .AsNoTracking()
-            .ApplyAccessFilters(access)
+            .Where(MediaAccessRules.Openable(access))
             .Where(m => ids.Contains(m.Id))
             .Select(m => m.Id)
             .ToListAsync();

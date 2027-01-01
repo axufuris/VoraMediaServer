@@ -25,7 +25,7 @@ public class ContinueListeningManagerTests
 
     public ContinueListeningManagerTests()
     {
-        _manager = new ContinueListeningManager(_music, _podcasts, _settings);
+        _manager = new ContinueListeningManager(_music, _podcasts, Substitute.For<Vora.Application.Books.IBookRepository>(), _settings);
         _settings.GetSettingsAsync().Returns(_ => _serverSettings);
         _music.GetItemsAsync(_profileId, Arg.Any<PlaylistAccessFilter>(), Arg.Any<int>()).Returns(call => _songs.Take(call.ArgAt<int>(2)).ToList());
         _podcasts.GetUnfinishedEpisodesAsync(_profileId, Arg.Any<int>()).Returns(call => _episodes.Take(call.ArgAt<int>(1)).ToList());

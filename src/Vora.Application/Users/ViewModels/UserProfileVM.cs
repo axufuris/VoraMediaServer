@@ -19,6 +19,8 @@ public class UserProfileVM
     public List<string> AllowedMovieRatings { get; set; } = new();
     public List<string> AllowedTvRatings { get; set; } = new();
     public List<string> AllowedMusicRatings { get; set; } = new();
+    public List<string> AllowedBookRatings { get; set; } = new();
+    public List<string> AllowedComicRatings { get; set; } = new();
     public List<ProfileScheduleVM> AccessSchedules { get; set; } = new();
     public bool CanRecordLiveTv { get; set; }
     public bool CanAddCustomPodcastFeeds { get; set; }
@@ -49,6 +51,8 @@ public class UserProfileVM
             AllowedMovieRatings = p.AllowedMovieRatings,
             AllowedTvRatings = p.AllowedTvRatings,
             AllowedMusicRatings = p.AllowedMusicRatings,
+            AllowedBookRatings = p.AllowedBookRatings,
+            AllowedComicRatings = p.AllowedComicRatings,
             CanRecordLiveTv = p.CanRecordLiveTv,
             CanAddCustomPodcastFeeds = p.CanAddCustomPodcastFeeds,
             LastFmUsername = p.LastFmUsername,

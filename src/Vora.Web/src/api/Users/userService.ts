@@ -18,6 +18,13 @@ export interface UserVM extends AccessGrant {
     profiles: UserProfileVM[];
 }
 
+export interface PlayHistoryPageVM {
+    data: UserProfileHistoryDto[];
+    total: number;
+    // False for a child's profile; missing from an older server, which allows it.
+    canRemove?: boolean;
+}
+
 export interface UserProfileHistoryDto {
     sessionId: string;
     title: string;
@@ -103,8 +110,8 @@ export const userService = {
         await apiClient.post(`/users/${userId}/password-reset-email`, null, { serverId });
     },
 
-    getPlayHistory: async (userId: string, profileId: string | null, page: number, pageSize: number, search: string, typeFilter: string, serverId?: string): Promise<{ data: UserProfileHistoryDto[], total: number }> => {
-        const response = await apiClient.get<{ data: UserProfileHistoryDto[], total: number }>(`/users/${userId}/play-history`, {
+    getPlayHistory: async (userId: string, profileId: string | null, page: number, pageSize: number, search: string, typeFilter: string, serverId?: string): Promise<PlayHistoryPageVM> => {
+        const response = await apiClient.get<PlayHistoryPageVM>(`/users/${userId}/play-history`, {
             params: { profileId, page, pageSize, search, typeFilter },
             serverId
         });

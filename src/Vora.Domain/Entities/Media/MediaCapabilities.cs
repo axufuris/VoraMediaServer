@@ -1,4 +1,5 @@
 ﻿using System.Linq.Expressions;
+using Vora.Domain.Entities.Books;
 
 namespace Vora.Domain.Entities.Media;
 
@@ -36,7 +37,7 @@ public static class MediaCapabilities
     // the show's mapping, so both belong, while a track's metadata comes from its
     // tags and its artwork from MusicManager, so it does not.
     public static readonly Expression<Func<MediaItem, bool>> SupportsMetadataEnrichment =
-        m => !(m is Track);
+        m => !(m is Track) && !(m is Book);
 
     public static readonly Expression<Func<MediaItem, bool>> HasLinkedVideos =
         m => m is Movie || m is TvShow || m is Season;
@@ -50,7 +51,7 @@ public static class MediaCapabilities
     // Owns MediaParts: a file on disk, a runtime, something to stream. The
     // containers above it own none.
     public static readonly Expression<Func<MediaItem, bool>> HasPlayableParts =
-        m => m is Movie || m is Episode || m is Track;
+        m => m is Movie || m is Episode || m is Track || m is Book;
 
     // A vanished file trashes this rather than deleting it, so its ratings and
     // watch state survive until the retention window closes. Music is the
@@ -75,7 +76,7 @@ public static class MediaCapabilities
         m => m is TvShow || m is Season || m is Episode;
 
     public static readonly Expression<Func<MediaItem, bool>> IsListedInItsLibrary =
-        m => m is Movie || m is TvShow || m is Track;
+        m => m is Movie || m is TvShow || m is Track || m is Book;
 
     // Asks a capability of a MediaItem reached through a navigation property, by
     // rebinding the parameter rather than invoking the expression — EF cannot

@@ -15,9 +15,9 @@ public interface IUserManager
     Task<List<UserVM>> GetAllUsersAsync();
     Task<UserVM?> GetUserAccountAsync(Guid userId);
     Task<bool> ValidateProfilePinAsync(Guid profileId, string pin);
-    Task<Guid> CreateManagedProfileAsync(Guid primaryUserId, string name, string? imageUrl, string? pin, List<string> allowedMovieRatings, List<string> allowedTvRatings, List<string> allowedMusicRatings, bool hasAllLibraryAccess, bool blockUnrated, List<Guid> allowedLibraries, bool hasAllIptvAccess, List<Guid> allowedIptvPlaylists, List<ProfileScheduleVM> schedules, bool canAddCustomPodcastFeeds, bool canRecordLiveTv, string? showtimesLocation);
+    Task<Guid> CreateManagedProfileAsync(Guid primaryUserId, string name, string? imageUrl, string? pin, List<string> allowedMovieRatings, List<string> allowedTvRatings, List<string> allowedMusicRatings, bool hasAllLibraryAccess, bool blockUnrated, List<Guid> allowedLibraries, bool hasAllIptvAccess, List<Guid> allowedIptvPlaylists, List<ProfileScheduleVM> schedules, bool canAddCustomPodcastFeeds, bool canRecordLiveTv, string? showtimesLocation, List<string>? allowedBookRatings = null, List<string>? allowedComicRatings = null);
     Task UpdateUserAccountAsync(Guid userId, Guid callingAccountId, bool callerIsAdmin, string displayName, string? newPassword, bool? emailNotifyOnRequestAvailable = null);
-    Task UpdateManagedProfileAsync(Guid profileId, string name, string? imageUrl, string? pin, List<string> allowedMovieRatings, List<string> allowedTvRatings, List<string> allowedMusicRatings, bool hasAllLibraryAccess, bool blockUnrated, List<Guid> allowedLibraries, bool hasAllIptvAccess, List<Guid> allowedIptvPlaylists, List<ProfileScheduleVM> schedules, bool canAddCustomPodcastFeeds, bool? canRecordLiveTv, string? showtimesLocation);
+    Task UpdateManagedProfileAsync(Guid profileId, string name, string? imageUrl, string? pin, List<string> allowedMovieRatings, List<string> allowedTvRatings, List<string> allowedMusicRatings, bool hasAllLibraryAccess, bool blockUnrated, List<Guid> allowedLibraries, bool hasAllIptvAccess, List<Guid> allowedIptvPlaylists, List<ProfileScheduleVM> schedules, bool canAddCustomPodcastFeeds, bool? canRecordLiveTv, string? showtimesLocation, List<string>? allowedBookRatings = null, List<string>? allowedComicRatings = null);
     Task DeleteManagedProfileAsync(Guid profileId);
     Task<bool> IsMainProfileAsync(Guid accountId, Guid profileId);
     Task UpdateOwnProfileDetailsAsync(Guid profileId, string name, string? imageUrl, string? pin);
@@ -92,7 +92,9 @@ public class UserManager(
         List<ProfileScheduleVM> schedules,
         bool canAddCustomPodcastFeeds,
         bool canRecordLiveTv,
-        string? showtimesLocation)
+        string? showtimesLocation,
+        List<string>? allowedBookRatings = null,
+        List<string>? allowedComicRatings = null)
     {
         var profile = new UserProfile
         {
@@ -102,6 +104,8 @@ public class UserManager(
             AllowedMovieRatings = allowedMovieRatings ?? new List<string>(),
             AllowedTvRatings = allowedTvRatings ?? new List<string>(),
             AllowedMusicRatings = allowedMusicRatings ?? new List<string>(),
+            AllowedBookRatings = allowedBookRatings ?? new List<string>(),
+            AllowedComicRatings = allowedComicRatings ?? new List<string>(),
             HasAllLibraryAccess = hasAllLibraryAccess,
             BlockUnratedContent = blockUnrated,
             AllowedLibraryIds = allowedLibraries ?? new List<Guid>(),
@@ -186,7 +190,9 @@ public class UserManager(
         List<ProfileScheduleVM> schedules,
         bool canAddCustomPodcastFeeds,
         bool? canRecordLiveTv,
-        string? showtimesLocation)
+        string? showtimesLocation,
+        List<string>? allowedBookRatings = null,
+        List<string>? allowedComicRatings = null)
     {
         var profile = await repository.GetProfileByIdAsync(profileId)
             ?? throw new InvalidOperationException("Profile not found.");
@@ -196,7 +202,7 @@ public class UserManager(
             imageService.DeleteImage(profile.ProfileImageUrl);
         }
 
-        ApplyProfileUpdates(profile, name, imageUrl, pin, allowedMovieRatings, allowedTvRatings, allowedMusicRatings, hasAllLibraryAccess, blockUnrated, allowedLibraries, hasAllIptvAccess, allowedIptvPlaylists, canAddCustomPodcastFeeds, canRecordLiveTv, showtimesLocation);
+        ApplyProfileUpdates(profile, name, imageUrl, pin, allowedMovieRatings, allowedTvRatings, allowedMusicRatings, hasAllLibraryAccess, blockUnrated, allowedLibraries, hasAllIptvAccess, allowedIptvPlaylists, canAddCustomPodcastFeeds, canRecordLiveTv, showtimesLocation, allowedBookRatings, allowedComicRatings);
         profile.SecurityStamp = Guid.NewGuid().ToString("N");
 
         try
@@ -393,13 +399,17 @@ public class UserManager(
         List<Guid> allowedIptvPlaylists,
         bool canAddCustomPodcastFeeds,
         bool? canRecordLiveTv,
-        string? showtimesLocation)
+        string? showtimesLocation,
+        List<string>? allowedBookRatings = null,
+        List<string>? allowedComicRatings = null)
     {
         profile.Name = name;
         profile.ProfileImageUrl = imageUrl;
         profile.AllowedMovieRatings = allowedMovieRatings ?? new List<string>();
         profile.AllowedTvRatings = allowedTvRatings ?? new List<string>();
         profile.AllowedMusicRatings = allowedMusicRatings ?? new List<string>();
+        profile.AllowedBookRatings = allowedBookRatings ?? profile.AllowedBookRatings;
+        profile.AllowedComicRatings = allowedComicRatings ?? profile.AllowedComicRatings;
         profile.HasAllLibraryAccess = hasAllLibraryAccess;
         profile.BlockUnratedContent = blockUnrated;
         profile.AllowedLibraryIds = allowedLibraries ?? new List<Guid>();

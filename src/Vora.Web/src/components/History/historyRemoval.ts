@@ -21,6 +21,14 @@ export function confirmationText(entry: HistoryEntry, kind: HistoryKind): string
     return `${entry.title}\n\n${plays} ${verbs} counting in ${EFFECT[kind]}\n\nThis can't be undone.`;
 }
 
+function failureText(status: number | undefined): string {
+    if (status === 403) return "This profile can't remove plays from the history. Ask an admin to do it.";
+    if (status === 404) return 'This server needs an update before it can remove plays from the history.';
+    return 'Something went wrong. Please try again.';
+}
+
+// Resolves to whether the page should load again: something may have gone, or
+// the profile lost the permission and its rows lose the option.
 export async function removeWithConfirmation(
     dialog: Pick<DialogApi, 'confirm' | 'alert'>,
     entry: HistoryEntry,
@@ -50,12 +58,12 @@ export async function removeWithConfirmation(
         return true;
     } catch (error) {
         console.error('Failed to remove from history:', error);
-        const outdated = getResponseStatus(error) === 404;
+        const status = getResponseStatus(error);
         await dialog.alert({
             title: 'Could not remove it',
-            message: outdated ? 'This server needs an update before it can remove plays from the history.' : 'Something went wrong. Please try again.',
+            message: failureText(status),
             tone: 'danger',
         });
-        return false;
+        return status === 403;
     }
 }

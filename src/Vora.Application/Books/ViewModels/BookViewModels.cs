@@ -1,0 +1,160 @@
+using Vora.Domain.Enums;
+
+namespace Vora.Application.Books.ViewModels;
+
+public class BookListItemVM
+{
+    public Guid Id { get; set; }
+    public Guid LibraryId { get; set; }
+    public BookFormat Format { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? Subtitle { get; set; }
+    public string? CoverUrl { get; set; }
+    public string? Authors { get; set; }
+    public string? Narrators { get; set; }
+    public Guid? SeriesId { get; set; }
+    public string? SeriesName { get; set; }
+    public decimal? SeriesPosition { get; set; }
+    public int? Year { get; set; }
+    public double LengthSeconds { get; set; }
+    public int Editions { get; set; }
+    public double PositionSeconds { get; set; }
+    public double Progress { get; set; }
+    public bool IsFinished { get; set; }
+    public DateTime AddedAt { get; set; }
+}
+
+public class BookPageVM
+{
+    public int Total { get; set; }
+    public List<BookListItemVM> Items { get; set; } = [];
+}
+
+public class BookDetailsVM : BookListItemVM
+{
+    public string? Overview { get; set; }
+    public string? Publisher { get; set; }
+    public string? Language { get; set; }
+    public string? Isbn { get; set; }
+    public string? Asin { get; set; }
+    public string? AgeRating { get; set; }
+    public bool IsAbridged { get; set; }
+    public List<BookPersonVM> People { get; set; } = [];
+    public List<BookChapterVM> Chapters { get; set; } = [];
+    public List<BookEditionVM> OtherEditions { get; set; } = [];
+    public ReadingStateVM State { get; set; } = new();
+}
+
+public class BookPersonVM
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? ImageUrl { get; set; }
+    public bool IsAuthor { get; set; }
+    public bool IsNarrator { get; set; }
+    public int Books { get; set; }
+}
+
+public class BookChapterVM
+{
+    public int Index { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public double StartSeconds { get; set; }
+    public double EndSeconds { get; set; }
+}
+
+public class BookEditionVM
+{
+    public Guid Id { get; set; }
+    public BookFormat Format { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? Narrators { get; set; }
+    public string? CoverUrl { get; set; }
+    public double LengthSeconds { get; set; }
+    public bool IsAbridged { get; set; }
+    public double Progress { get; set; }
+    public DateTime? LastListenedAt { get; set; }
+}
+
+public class BookSeriesVM
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? CoverUrl { get; set; }
+    public string? Authors { get; set; }
+    public int Books { get; set; }
+}
+
+public class ReadingStateVM
+{
+    public Guid BookId { get; set; }
+    public double PositionSeconds { get; set; }
+    public double Progress { get; set; }
+    public bool IsFinished { get; set; }
+    public int TimesFinished { get; set; }
+    public double? PlaybackSpeed { get; set; }
+    public DateTime? StartedAt { get; set; }
+    public DateTime? FinishedAt { get; set; }
+    public DateTime? LastListenedAt { get; set; }
+}
+
+public class BookmarkVM
+{
+    public Guid Id { get; set; }
+    public double PositionSeconds { get; set; }
+    public string? Note { get; set; }
+    public string? ChapterTitle { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public class ReadingHistoryVM
+{
+    public Guid Id { get; set; }
+    public Guid BookId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? Authors { get; set; }
+    public string? CoverUrl { get; set; }
+    public DateTime StartedAt { get; set; }
+    public DateTime LastListenedAt { get; set; }
+    public DateTime? FinishedAt { get; set; }
+    public double Progress { get; set; }
+    public string? DeviceName { get; set; }
+}
+
+public class ReadingHistoryPageVM
+{
+    public int Total { get; set; }
+    public bool CanRemove { get; set; }
+    public List<ReadingHistoryVM> Items { get; set; } = [];
+}
+
+public class ContinueListeningBookVM
+{
+    public Guid Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? CoverUrl { get; set; }
+    public string? Authors { get; set; }
+    public string? Narrators { get; set; }
+    public string? ChapterTitle { get; set; }
+    public double PositionSeconds { get; set; }
+    public double LengthSeconds { get; set; }
+    public double SecondsLeft { get; set; }
+    public double Progress { get; set; }
+    public DateTime LastListenedAt { get; set; }
+}
+
+public class BookStreamVM
+{
+    public string Url { get; set; } = string.Empty;
+    public BookStreamKind Kind { get; set; }
+    public string ContentType { get; set; } = string.Empty;
+    public double LengthSeconds { get; set; }
+    public double Speed { get; set; } = 1;
+    public DateTime ExpiresAt { get; set; }
+}
+
+public enum BookStreamKind
+{
+    File,
+    Hls
+}

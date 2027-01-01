@@ -37,6 +37,7 @@ public class TaskRecipeRoundTripTests
         new(nameof(ITaskQueueManager.QueueScanMediaItem), q => q.QueueScanMediaItem(Item, "Heat", true, Library)),
         new(nameof(ITaskQueueManager.QueueScanNewFile), q => q.QueueScanNewFile(Library, "/media/movies/Heat (1995)/Heat.mkv")),
         new(nameof(ITaskQueueManager.QueueScanNewMusicFile), q => q.QueueScanNewMusicFile(Library, "/media/music/song.flac")),
+        new(nameof(ITaskQueueManager.QueueScanAudiobookFolder), q => q.QueueScanAudiobookFolder(Library, "/media/music/song.flac")),
         new(nameof(ITaskQueueManager.QueueRereadChangedFiles), q => q.QueueRereadChangedFiles(Library, ["/media/movies/Heat (1995)/Heat.mkv", "/media/movies/Ronin (1998)/Ronin.mkv"])),
         new(nameof(ITaskQueueManager.QueueRefreshMediaItemMetadata), q => q.QueueRefreshMediaItemMetadata(Item, null, true, null)),
         new(nameof(ITaskQueueManager.QueueRefreshMatchedMediaItem), q => q.QueueRefreshMatchedMediaItem(Item, Library, true, ExternalIdSet.From("1399", "tt0944947", "121361"), Other)),

@@ -218,7 +218,7 @@ public class SmartListSourceResolver(
             BlockUnratedContent = viewer.BlockUnrated
         };
 
-        return await continueListening.GetEntriesAsync(profileId, access, list.MaxItems);
+        return await continueListening.GetEntriesAsync(profileId, access, list.MaxItems, audiobooks: viewer.AudiobookAccess);
     }
 
     private async Task<List<SmartListEntryVM>> ResolveRecordingsAsync(SmartList list, SmartListRulesDto? rules, SmartListViewer viewer)

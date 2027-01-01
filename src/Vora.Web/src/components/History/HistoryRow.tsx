@@ -6,14 +6,16 @@ import type { HistoryRemoval } from './useHistoryRemoval';
 
 interface HistoryRowProps extends HTMLAttributes<HTMLTableRowElement> {
     entry: HistoryEntry;
-    removal: HistoryRemoval;
+    removal: HistoryRemoval | null;
 }
 
 // A table row of a history page: a right-click or a long press opens its menu,
 // and the button at its end removes it. The row keeps text selection for a
-// mouse, so an address or a title can still be copied.
+// mouse, so an address or a title can still be copied. Without a removal it is
+// a plain row.
 export default function HistoryRow({ entry, removal, className, children, ...rest }: HistoryRowProps) {
-    const trigger = useMenuTrigger(at => removal.openMenu(entry, at));
+    const trigger = useMenuTrigger(at => removal?.openMenu(entry, at));
+    if (!removal) return <tr {...rest} className={className}>{children}</tr>;
     return (
         <tr {...rest} {...trigger} style={{ WebkitTouchCallout: 'none' }} className={`[@media(pointer:coarse)]:select-none ${className ?? ''}`.trim()}>
             {children}

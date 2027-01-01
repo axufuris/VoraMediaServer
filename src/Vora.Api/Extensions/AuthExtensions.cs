@@ -75,6 +75,16 @@ public static class AuthExtensions
         return user.FindAll("allowedMusicRating").Select(c => c.Value).ToList();
     }
 
+    public static List<string> GetAllowedBookRatings(this ClaimsPrincipal user)
+    {
+        return user.FindAll("allowedBookRating").Select(c => c.Value).ToList();
+    }
+
+    public static List<string> GetAllowedComicRatings(this ClaimsPrincipal user)
+    {
+        return user.FindAll("allowedComicRating").Select(c => c.Value).ToList();
+    }
+
     public static bool BlockUnratedContent(this ClaimsPrincipal user)
     {
         var claim = user.FindFirst("blockUnrated");
@@ -97,6 +107,8 @@ public static class AuthExtensions
 
     public static MediaAccessFilter GetMediaAccessFilter(this ClaimsPrincipal user) => new()
     {
+        AllowedBookRatings = user.GetAllowedBookRatings(),
+        AllowedComicRatings = user.GetAllowedComicRatings(),
         HasAllLibraryAccess = user.HasAllLibraryAccess(),
         AllowedLibraryIds = user.GetAllowedLibraryIds(),
         AllowedMovieRatings = user.GetAllowedMovieRatings(),
@@ -134,6 +146,14 @@ public static class AuthExtensions
         var claim = user.FindFirst("canAddCustomPodcastFeeds");
         return claim != null && bool.TryParse(claim.Value, out var value) && value;
     }
+
+    // Nothing on a profile says it is a child's; a rating limit is what marks
+    // one. Such a profile keeps its history, and only a server admin clears it.
+    public static bool CanRemoveHistory(this ClaimsPrincipal user) =>
+        user.IsAdmin() || (user.GetProfileId() is not null && !user.HasRatingLimits());
+
+    private static bool HasRatingLimits(this ClaimsPrincipal user) =>
+        DeniedBy(user, "hasAllRatings") || user.BlockUnratedContent();
 
     public static bool CanUseDiscover(this ClaimsPrincipal user) => !DeniedBy(user, "canUseDiscover");
 
