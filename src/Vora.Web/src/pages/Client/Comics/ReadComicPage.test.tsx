@@ -116,6 +116,21 @@ describe('saving the page', () => {
         expect(mocks.savePlaceWhileLeaving).toHaveBeenCalledWith('i1', { pageIndex: 1 }, undefined);
     });
 
+    it('sends the page once when another address is loaded, even during a save', async () => {
+        show();
+        await screen.findByText(/from page 1/);
+        await later(0);
+        mocks.savePlace.mockReturnValue(new Promise(() => undefined));
+        act(() => mocks.reader.current.onProgress(1, 0.6));
+        await later(10);
+        act(() => mocks.reader.current.onProgress(2, 0.9));
+
+        act(() => { window.dispatchEvent(new Event('pagehide')); });
+        act(() => setHidden(true));
+
+        expect(mocks.savePlaceWhileLeaving.mock.calls).toEqual([['i1', { pageIndex: 2 }, undefined]]);
+    });
+
     it('tries again with the age of the page when a save fails', async () => {
         vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         mocks.savePlace.mockRejectedValueOnce(new Error('offline'));
