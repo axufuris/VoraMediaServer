@@ -85,7 +85,7 @@ export default function ProfileClientSettingsPage() {
                                         onSaved={() => showToast(`Saved the client settings for ${loaded.profileName}.`)}
                                     />
                                 </section>
-                                <VoiceChoicesCard owner={`profiles/${profileId}`} serverId={serverId} description="What this profile hears when a comic is read aloud, on every device it reads on." />
+                                <VoiceChoicesCard owner={`profiles/${profileId}`} serverId={serverId} description="What this profile hears when a book or comic is read aloud, on every device it reads on." />
                             </div>
                         ) : (
                             <section className="flex flex-col gap-5">

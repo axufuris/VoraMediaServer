@@ -47,6 +47,8 @@ const mocks = vi.hoisted(() => ({
     setDefaultTemplate: vi.fn(),
     getPlaylists: vi.fn(),
     getCatalog: vi.fn(),
+    getReadAlong: vi.fn(),
+    saveReadAlong: vi.fn(),
     confirm: vi.fn(),
 }));
 
@@ -79,11 +81,12 @@ vi.mock('../../../api/Users/accessTemplateService', () => ({ accessTemplateServi
 vi.mock('../../../api/System/clientTemplateService', () => ({ clientTemplateService: { getAdminTemplates: mocks.getClientTemplates, getDefault: mocks.getDefaultTemplate, setDefault: mocks.setDefaultTemplate } }));
 vi.mock('../../../api/Iptv/iptvAdminService', () => ({ iptvAdminService: { getPlaylists: mocks.getPlaylists } }));
 vi.mock('../../../api/Iptv/iptvEpgAdminService', () => ({ iptvEpgAdminService: { getSources: () => Promise.resolve([]) } }));
+vi.mock('../../../api/Books/readAlongService', () => ({ readAlongService: { getOverview: mocks.getReadAlong, saveSettings: mocks.saveReadAlong } }));
 vi.mock('../../../api/Podcasts/podcastService', () => ({ podcastService: { getCatalog: mocks.getCatalog } }));
 vi.mock('../../../dialogs', () => ({ useDialog: () => ({ confirm: mocks.confirm, alert: () => Promise.resolve(), prompt: () => Promise.resolve(null) }) }));
 
 const guide = (overrides: Partial<SetupGuideVM> = {}): SetupGuideVM => ({
-    status: 'InProgress', step: 'welcome', moviesAndShows: true, music: true, liveTv: false, internetRadio: false, podcasts: false, homeVideos: false, ...overrides,
+    status: 'InProgress', step: 'welcome', moviesAndShows: true, music: true, liveTv: false, internetRadio: false, podcasts: false, homeVideos: false, ebooks: false, audiobooks: false, comics: false, ...overrides,
 });
 
 const settings = { serverName: 'Vora QA', metadataLanguage: 'eng', scheduleTimeZone: '', streamingProfile: 1, useHardwareAcceleration: true, useHardwareEncoding: true, hardwareAccelerationType: 'Auto', hardwareTranscodingDevice: 'Auto', runDetections: 0, detectionScheduleTime: '03:00', analyzeUseHardwareDecode: true, videoThumbnailGeneration: 0, videoThumbnailScheduleTime: '04:00', videoThumbnailUseHardwareDecode: true, enableAiMusicPlaylists: false, registrationMode: 2, preExtractSubtitlesOnScan: true, enableNightlyScan: false, nightlyScanTime: '02:00', internetUploadSpeedMbps: 0, maxRemoteStreamBitrateMbps: 0 } as ServerSettings;
@@ -138,6 +141,8 @@ describe('SetupGuidePage', () => {
         mocks.getRemoteStatus.mockResolvedValue({ ...remote });
         mocks.updateRemote.mockImplementation((request: UpdateRemoteAccessRequest) => Promise.resolve({ ...remote, ...request, reachable: true }));
         mocks.getBackupSettings.mockResolvedValue({ ...backups });
+        mocks.getReadAlong.mockResolvedValue({ isOn: false, canListen: true, model: 'base' });
+        mocks.saveReadAlong.mockImplementation((isOn: boolean, model: string) => Promise.resolve({ isOn, model, canListen: true }));
         mocks.updateBackupSettings.mockImplementation((saved: BackupSettingsVM) => Promise.resolve(saved));
         mocks.getAiStatus.mockResolvedValue({ configured: false, embeddings: false, isOpenAi: true, host: 'api.openai.com' });
         mocks.getRequestServers.mockResolvedValue([]);
@@ -675,5 +680,56 @@ describe('SetupGuidePage', () => {
 
         await screen.findByRole('heading', { name: 'Your server' });
         expect(sessionStorage.getItem('setup_guide_prompted_local')).toBe('true');
+    });
+
+    it('picks books and comics and saves the answer without turning anything on', async () => {
+        mocks.getGuide.mockResolvedValue(guide({ step: 'content' }));
+        renderGuide();
+        fireEvent.click(await screen.findByRole('button', { name: /^E-books/ }));
+        fireEvent.click(screen.getByRole('button', { name: /^Audiobooks/ }));
+        fireEvent.click(screen.getByRole('button', { name: /Save and continue/ }));
+        await waitFor(() => expect(mocks.saveGuide).toHaveBeenCalledWith(expect.objectContaining({ ebooks: true, audiobooks: true, comics: false }), undefined));
+        expect(mocks.updateFeatureFlags).not.toHaveBeenCalled();
+        expect(mocks.saveReadAlong).not.toHaveBeenCalled();
+    });
+
+    it('saves the Audible store only when it was changed', async () => {
+        mocks.getGuide.mockResolvedValue(guide({ step: 'books', audiobooks: true }));
+        mocks.getPlugins.mockResolvedValue([plugin('openlibrary_books', false), plugin('audnexus_books', false)]);
+        mocks.getPluginSettings.mockResolvedValue([field('region', 'Audible region')]);
+        renderGuide();
+        const store = await screen.findByLabelText('Audible store');
+        await waitFor(() => expect(store).toBeEnabled());
+        expect(store).toHaveValue('us');
+        fireEvent.change(store, { target: { value: 'de' } });
+        fireEvent.click(screen.getByRole('button', { name: /Save and continue/ }));
+        await waitFor(() => expect(mocks.updatePluginSettings).toHaveBeenCalledWith('audnexus_books', { region: 'de' }, undefined));
+    });
+
+    it('leaves read-along off unless the admin turns it on', async () => {
+        mocks.getGuide.mockResolvedValue(guide({ step: 'readalong', ebooks: true, audiobooks: true }));
+        renderGuide();
+        const toggle = await screen.findByRole('switch', { name: 'Make read-along for books in both formats' });
+        expect(toggle).not.toBeChecked();
+        fireEvent.click(screen.getByRole('button', { name: /Save and continue/ }));
+        await screen.findByRole('heading', { name: 'Reading apps' });
+        expect(mocks.saveReadAlong).not.toHaveBeenCalled();
+
+        fireEvent.click(screen.getByRole('button', { name: '← Back' }));
+        fireEvent.click(await screen.findByRole('switch', { name: 'Make read-along for books in both formats' }));
+        fireEvent.click(screen.getByRole('button', { name: /Save and continue/ }));
+        await waitFor(() => expect(mocks.saveReadAlong).toHaveBeenCalledWith(true, 'base', undefined));
+    });
+
+    it('turns reading apps on and says who can download e-books', async () => {
+        mocks.getGuide.mockResolvedValue(guide({ step: 'readerapps', ebooks: true }));
+        renderGuide();
+        const toggle = await screen.findByRole('switch', { name: 'Allow reading apps' });
+        expect(toggle).not.toBeChecked();
+        expect(screen.queryByText('Allow book downloads')).not.toBeInTheDocument();
+        fireEvent.click(toggle);
+        expect(screen.getByText('Allow book downloads')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: /Save and continue/ }));
+        await waitFor(() => expect(mocks.updateFeatureFlags).toHaveBeenCalledWith(expect.objectContaining({ readerApps: true }), undefined));
     });
 });

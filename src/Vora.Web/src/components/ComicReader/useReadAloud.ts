@@ -45,7 +45,7 @@ export function useReadAloud({ on, speaker, scene, voiceFor, onDone, onStuck, up
         const wait = (ms: number) => new Promise<void>(resolve => { timer = window.setTimeout(resolve, ms); });
         const prepareNext = (texts: PlacedText[]) => {
             const text = [...texts, ...(latest.current.upcoming ?? [])].find(each => spokenText(each.text));
-            if (text) speaker.prepare({ ...latest.current.voiceFor(text), text: spokenText(text.text) });
+            if (text) void speaker.prepare({ ...latest.current.voiceFor(text), text: spokenText(text.text) });
         };
         const read = async () => {
             const { texts: toRead = [], quietMs } = latest.current.scene;
