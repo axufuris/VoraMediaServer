@@ -57,6 +57,7 @@
     <EmbeddedResource Include="Email\Templates\EmailChangedNotice.subject.txt" />
     <EmbeddedResource Include="Email\Templates\EmailChangedNotice.html" />
     <EmbeddedResource Include="Email\Templates\EmailChangedNotice.txt" />
+    <EmbeddedResource Include="Voices\Words\*.json.gz" />
   </ItemGroup>
 
   <ItemGroup>

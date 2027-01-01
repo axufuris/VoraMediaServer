@@ -7,6 +7,7 @@ import ReadAlongPage from './ReadAlongPage';
 
 const mocks = vi.hoisted(() => ({ getOverview: vi.fn(), saveSettings: vi.fn(), removeModel: vi.fn(), make: vi.fn(), retryFailed: vi.fn() }));
 vi.mock('../../../api/Books/readAlongService', () => ({ readAlongService: mocks }));
+vi.mock('../../../components/Admin/Features/ModelPackCards', () => ({ default: () => null }));
 
 const overview = (changes: Partial<ReadAlongOverview> = {}): ReadAlongOverview => ({
     isOn: false, canListen: true, model: 'base', modelsFolder: '/app/data/models',

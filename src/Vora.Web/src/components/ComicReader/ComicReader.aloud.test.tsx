@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ComicReader from './ComicReader';
 import { SETTINGS_KEY } from './comicReaderSettings';
 import { madeUpPages } from './madeUpPages';
@@ -129,4 +129,77 @@ it('is not offered without a voice or without text', () => {
     expect(screen.queryByRole('button', { name: 'Read aloud' })).toBeNull();
     press('r');
     expect(findText).not.toHaveBeenCalled();
+});
+
+describe("Vora's voices", () => {
+    class MadeUpAudio {
+        src = '';
+        playbackRate = 1;
+        onended: (() => void) | null = null;
+        onerror: (() => void) | null = null;
+        pause = vi.fn();
+        play = vi.fn().mockResolvedValue(undefined);
+    }
+    let audio: MadeUpAudio;
+    const ask = vi.fn();
+    const voraVoices = {
+        list: { areReady: true, defaultVoice: 'heart', voices: [{ id: 'heart', name: 'Heart', language: 'en-US' }, { id: 'george', name: 'George', language: 'en-GB' }] }, ask,
+    };
+    const choose = (settings: object) => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ tipsSeen: true, ...settings }));
+
+    beforeEach(() => {
+        vi.stubGlobal('Audio', class { constructor() { return audio = new MadeUpAudio(); } });
+        ask.mockImplementation((text: string, voice: string) => Promise.resolve({ url: `/${voice}/${text}`, seconds: 1, words: [], expiresAt: '' }));
+    });
+
+    it('reads speech and captions with different voices and asks for the next text early', async () => {
+        choose({ speed: 1.25 });
+        await open({ voraVoices });
+
+        expect(audio).toMatchObject({ src: '/heart/Hello.', playbackRate: 1.25 });
+        expect(ask).toHaveBeenLastCalledWith('Later', 'george');
+        expect(spoken).toHaveLength(0);
+
+        act(() => audio.onended?.());
+        await pass(300);
+        expect(audio.src).toBe('/george/Later');
+    });
+
+    it('uses the voice that was picked, also when that is the device', async () => {
+        choose({ dialogueVoice: 'vora:george', narratorVoice: 'device' });
+        await open({ voraVoices });
+        expect(audio.src).toBe('/george/Hello.');
+
+        act(() => audio.onended?.());
+        await pass(300);
+        expect(spoken[0].text).toBe('Later');
+    });
+
+    it('goes on with the device when the server cannot speak', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        ask.mockRejectedValue(new Error('gone'));
+        await open({ voraVoices });
+
+        expect(spoken[0].text).toBe('Hello.');
+    });
+
+    it('leaves Japanese to the device', async () => {
+        findText.mockResolvedValue([say('こんにちは')]);
+        await open({ voraVoices });
+
+        expect(ask).not.toHaveBeenCalled();
+        expect(spoken[0].lang).toBe('ja');
+    });
+
+    it('works in a browser without a voice of its own, and stops when told', async () => {
+        vi.stubGlobal('speechSynthesis', undefined);
+        Reflect.deleteProperty(window, 'speechSynthesis');
+        await open({ voraVoices });
+        expect(audio.src).toBe('/heart/Hello.');
+
+        press('r');
+        await pass(1000);
+        expect(audio.pause).toHaveBeenCalled();
+        expect(audio.src).toBe('/heart/Hello.');
+    });
 });

@@ -68,6 +68,16 @@ function Expand-ZipEntries {
     }
 }
 
+function Expand-Msi {
+    param(
+        [Parameter(Mandatory)] [string] $Msi,
+        [Parameter(Mandatory)] [string] $Destination
+    )
+    New-Item -ItemType Directory -Force -Path $Destination | Out-Null
+    $unpack = Start-Process -FilePath 'msiexec.exe' -ArgumentList '/a', "`"$Msi`"", '/qn', "TARGETDIR=`"$Destination`"" -Wait -PassThru
+    if ($unpack.ExitCode -ne 0) { throw "Unpacking $Msi failed (msiexec exit $($unpack.ExitCode))." }
+}
+
 function Find-VcVars {
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
     if (-not (Test-Path -LiteralPath $vswhere)) { throw 'Visual Studio with the C++ tools is needed to build pgvector; vswhere.exe was not found.' }
@@ -132,4 +142,4 @@ function Install-InnoSetup {
     $iscc
 }
 
-Export-ModuleMember -Function Read-Dependencies, Get-Sha256, Get-VerifiedDownload, Expand-ZipEntries, Find-VcVars, Get-PeMachine, Invoke-Tool, Install-InnoSetup
+Export-ModuleMember -Function Read-Dependencies, Get-Sha256, Get-VerifiedDownload, Expand-ZipEntries, Expand-Msi, Find-VcVars, Get-PeMachine, Invoke-Tool, Install-InnoSetup

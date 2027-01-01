@@ -48,7 +48,7 @@ It is safe to call again at any time:
 - The audio is listened to in parts of ten minutes, and the words of each part are kept. After a stop or a restart only the missing parts are done.
 - When the e-book file changes, or `ReadAlongMap.CurrentVersion` does, the kept words are matched again without listening. That takes seconds.
 
-One book at a time is enough: whisper.cpp uses half the processor, eight threads at most, at a lower priority. It can be a `SpeechReaderException` (no whisper.cpp, or it failed), a `SpeechModelException` (no model; its message says how to copy one by hand) or a `BookFileException`.
+One book at a time is enough: whisper.cpp uses half the processor, eight threads at most, at a lower priority. It can be a `SpeechReaderException` (no whisper.cpp, or it failed), a `ModelFileException` (no model; its message says how to copy one by hand) or a `BookFileException`.
 
 `IReadAlongStore.Find(bookPath, BookFingerprint.Of(bookPath), BookFingerprint.Of(audio), folder)` only looks for a map.
 
@@ -74,10 +74,22 @@ One book at a time is enough: whisper.cpp uses half the processor, eight threads
 
 `SaveBeside(bookPath, map)` writes `Title.vora-readalong.json.gz` next to the e-book, one file for all its narrations, and `RemoveBeside` deletes it. `Find` looks there too, so the times survive a new server or a moved library. Books are known by size and content (`BookFingerprint`), not by name or date. A file that doesn't fit or makes no sense is ignored.
 
+## Files an admin downloads
+
+`ModelPacks` (`Vora.Application/ModelFiles`) looks after files that are too big to ship and that nobody should wait for while reading: `comic-text` (31 MB, reads speech balloons) and `voices` (330 MB, Vora's voices). The admin page shows the size before anything is downloaded.
+
+| Endpoint (admin) | |
+|---|---|
+| `GET /api/read-along/packs` | `isReady`, `hasFiles`, `progress` (0 to 1 while downloading, else null), `error`, the folder and the files |
+| `POST /api/read-along/packs/{id}/download` | 202. One pack at a time, in the background, and asking twice is harmless. A restart stops it; the next Download goes on where it was. |
+| `DELETE /api/read-along/packs/{id}` | 204, or 409 while it is being downloaded |
+
+`ModelFileStore` does the downloading for packs and speech models alike. A new pack is a `ModelPack` with a pinned address per file (a revision, never `main`), its name in `ModelPackCards.tsx`, and a line in `adminSearch.ts`.
+
 ## whisper.cpp and its models
 
 - The program is pinned by version and SHA-256 in `src/Vora.Api/Dockerfile` (the `speech` stage both images start from, amd64 and arm64) and `installer/windows/dependencies.json`. It runs on the processor only. **Raise both together.**
-- Models aren't shipped. `SpeechModelStore` downloads the chosen one the first time it is needed, goes on after a broken download and checks the SHA-256. All are multilingual.
+- Models aren't shipped. `ModelFileStore` downloads the chosen one the first time it is needed, goes on after a broken download and checks the SHA-256. All are multilingual.
 
 | Id | Download | Speed |
 | --- | --- | --- |
