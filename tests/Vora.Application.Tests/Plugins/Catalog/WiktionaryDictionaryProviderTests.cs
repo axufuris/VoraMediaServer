@@ -88,6 +88,17 @@ public sealed class WiktionaryDictionaryProviderTests
     }
 
     [Fact]
+    public async Task A_form_whose_root_cannot_be_fetched_is_answered_but_not_as_whole()
+    {
+        _host.Answer("/definition/ran", Ran).Answer("/definition/run", "{}", HttpStatusCode.BadGateway);
+
+        var entry = (await _provider.LookUpAsync("ran", "en", Token)).Value!;
+
+        entry.IsWhole.Should().BeFalse();
+        entry.Meanings.Should().HaveCount(2);
+    }
+
+    [Fact]
     public async Task A_word_can_hold_any_sign()
     {
         await _provider.LookUpAsync("a/b?c#d", "en", Token);

@@ -45,7 +45,7 @@ public sealed class DictionaryManager(IEnumerable<IDictionaryProvider> providers
                     continue;
                 }
                 entry = answer.Value;
-                cache.Keep(provider.Id, word, code, entry);
+                if (entry is not { IsWhole: false }) cache.Keep(provider.Id, word, code, entry);
             }
             if (entry != null) return new DictionaryResult(DictionaryOutcome.Found, DictionaryEntryVM.From(entry, provider.Credit));
         }

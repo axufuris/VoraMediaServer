@@ -15,9 +15,10 @@ public sealed partial class WiktionaryDictionaryProvider : IDictionaryProvider, 
     public const string BaseUrl = "https://en.wiktionary.org/";
     public const int MostMeanings = 12;
     public const int MostDefinitions = 10;
+    public static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(3);
     private const int MostTextLength = 600;
     private const string NoRealLanguage = "Translingual";
-    private static readonly CatalogGate SharedGate = new(new CatalogGateOptions(TimeSpan.FromMilliseconds(100)));
+    private static readonly CatalogGate SharedGate = new(new CatalogGateOptions(TimeSpan.FromMilliseconds(100)) { LongestWait = LongestWait });
 
     private readonly CatalogClient _client;
 
@@ -60,7 +61,11 @@ public sealed partial class WiktionaryDictionaryProvider : IDictionaryProvider, 
             if (answer.Value is not { } groups) continue;
 
             var wanted = groups.Where(group => group.Code == language).ToList();
-            if (wanted.Count > 0) return CatalogAnswer<DictionaryEntry>.Found(Entry(spelling, await WithRootsAsync(spelling, wanted, language, cancellationToken)));
+            if (wanted.Count > 0)
+            {
+                var (meanings, whole) = await WithRootsAsync(spelling, wanted, language, cancellationToken);
+                return CatalogAnswer<DictionaryEntry>.Found(Entry(spelling, meanings) with { IsWhole = whole });
+            }
             elsewhere ??= Entry(spelling, groups.Select(group => Meaning(spelling, group)));
         }
         return elsewhere == null ? CatalogAnswer<DictionaryEntry>.NotFound() : CatalogAnswer<DictionaryEntry>.Found(elsewhere);
@@ -69,10 +74,11 @@ public sealed partial class WiktionaryDictionaryProvider : IDictionaryProvider, 
     public Task<PluginConnectionTestResult> TestConnectionAsync(IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken = default) =>
         _client.TestAsync(new CatalogRequest(Address("book"), "wiktionary"), cancellationToken);
 
-    private async Task<List<DictionaryMeaning>> WithRootsAsync(string word, List<Group> groups, string language, CancellationToken cancellationToken)
+    private async Task<(List<DictionaryMeaning> Meanings, bool Whole)> WithRootsAsync(string word, List<Group> groups, string language, CancellationToken cancellationToken)
     {
         var meanings = new List<DictionaryMeaning>();
         string? root = null;
+        var whole = true;
         List<Group> rootGroups = [];
         foreach (var group in groups)
         {
@@ -81,13 +87,15 @@ public sealed partial class WiktionaryDictionaryProvider : IDictionaryProvider, 
             if (root == null)
             {
                 root = formOf;
-                rootGroups = (await GetAsync(formOf, cancellationToken)).Value?.Where(other => other.Code == language).ToList() ?? [];
+                var answer = await GetAsync(formOf, cancellationToken);
+                whole = answer.Status != CatalogStatus.Unavailable;
+                rootGroups = answer.Value?.Where(other => other.Code == language).ToList() ?? [];
             }
             if (root != formOf) continue;
             meanings.AddRange(rootGroups.Where(other => other.PartOfSpeech == group.PartOfSpeech).Select(other => Meaning(formOf, other)));
             rootGroups.RemoveAll(other => other.PartOfSpeech == group.PartOfSpeech);
         }
-        return meanings;
+        return (meanings, whole);
     }
 
     private async Task<CatalogAnswer<List<Group>>> GetAsync(string word, CancellationToken cancellationToken)
