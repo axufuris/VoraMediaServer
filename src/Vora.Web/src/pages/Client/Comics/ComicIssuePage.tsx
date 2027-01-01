@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { comicService, type ComicIssueDetails } from '../../../api/Comics/comicService';
+import CatalogCredits from '../../../components/Books/CatalogCredits';
 import Button from '../../../components/Client/Primitives/Button';
 import DetailHero, { HeroChip, HeroIconButton, HeroMoreButton, HeroProgress } from '../../../components/Client/Primitives/DetailHero';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
@@ -118,6 +119,7 @@ function LoadedIssue({ issue, serverId, onChanged }: { issue: ComicIssueDetails;
                     </MediaRow>
                 )}
                 <ComicCreditRows topics={issue.topics} people={issue.people} libraryId={issue.libraryId} serverId={serverId} ofOneIssue />
+                <CatalogCredits credits={issue.credits} />
             </div>
             {menu}
         </div>

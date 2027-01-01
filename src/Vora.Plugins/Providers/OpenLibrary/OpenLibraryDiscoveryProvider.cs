@@ -87,7 +87,7 @@ public sealed class OpenLibraryDiscoveryProvider : IDiscoveryProvider
     public async Task<DiscoveryItemDetailsDto?> GetItemDetailsAsync(string externalId, string type, CancellationToken cancellationToken = default)
     {
         if (!Sections.Contains(type)) return null;
-        var book = await _shelf.GetAsync($"book:{externalId}", () => _books.FindBookAsync(new BookQuery { ProviderId = externalId, Title = string.Empty }, cancellationToken), cancellationToken);
+        var book = await _shelf.GetAsync($"book:{externalId}", loading => _books.FindBookAsync(new BookQuery { ProviderId = externalId, Title = string.Empty }, loading), cancellationToken);
         if (book == null) return null;
 
         var series = book.Series.FirstOrDefault();
@@ -113,7 +113,7 @@ public sealed class OpenLibraryDiscoveryProvider : IDiscoveryProvider
 
     public async Task<DiscoveryActorDto?> GetActorDetailsAsync(string externalId, CancellationToken cancellationToken = default)
     {
-        var author = await _shelf.GetAsync($"author:{externalId}", () => _books.GetAuthorAsync(externalId, null, cancellationToken), cancellationToken);
+        var author = await _shelf.GetAsync($"author:{externalId}", loading => _books.GetAuthorAsync(externalId, null, loading), cancellationToken);
         if (author == null) return null;
 
         return new DiscoveryActorDto
@@ -145,9 +145,9 @@ public sealed class OpenLibraryDiscoveryProvider : IDiscoveryProvider
     }
 
     private async Task<IReadOnlyList<DiscoveryItemDto>> ListAsync(string key, string address, string list, CancellationToken cancellationToken) =>
-        await _shelf.GetAsync<IReadOnlyList<DiscoveryItemDto>>(key, async () =>
+        await _shelf.GetAsync<IReadOnlyList<DiscoveryItemDto>>(key, async loading =>
         {
-            var answer = await _client.GetAsync(new CatalogRequest(address, "openlibrary"), cancellationToken);
+            var answer = await _client.GetAsync(new CatalogRequest(address, "openlibrary"), loading);
             return answer.Map(json => json.Root.Items(list)
                 .Select(OpenLibraryBookProvider.ReadSearchResult)
                 .OfType<BookMetadata>()
