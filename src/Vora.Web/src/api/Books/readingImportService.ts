@@ -22,6 +22,7 @@ export interface ReadingImport {
     ratingsAdded: number;
     ratingsKept: number;
     wantToRead: number;
+    wantToReadAdded: number;
     missing: MissingBook[];
 }
 

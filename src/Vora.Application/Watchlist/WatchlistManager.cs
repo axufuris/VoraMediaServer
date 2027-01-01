@@ -17,6 +17,7 @@ public class WatchlistRequest
     public string? ProviderId { get; set; }
     public string Type { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
+    public string? Author { get; set; }
     public string? PosterUrl { get; set; }
     public DateOnly? ExpectedReleaseDate { get; set; }
     public DateOnly? ReleaseDate { get; set; }
@@ -44,6 +45,7 @@ public class WatchlistManager(
     IMediaRepository mediaRepository,
     IRequestRepository requestRepository,
     IDiscoveryManager discovery,
+    IReadingWatchlist reading,
     IClientNotifier notifier,
     ILogger<WatchlistManager> logger) : IWatchlistManager
 {
@@ -56,8 +58,14 @@ public class WatchlistManager(
     public async Task<List<WatchlistItemVM>> GetWatchlistAsync(Guid profileId, MediaViewer? viewer = null)
     {
         viewer ??= MediaViewer.Everyone;
-        var items = await repository.GetWatchlistAsync(profileId);
+        var saved = await repository.GetWatchlistAsync(profileId);
+        var books = await reading.DescribeAsync(saved.Where(i => RequestTypes.IsBook(i.Type)).ToList(), viewer);
+        var titles = await DescribeAsync(saved.Where(i => !RequestTypes.IsBook(i.Type)).ToList(), viewer);
+        return books.Count == 0 ? titles : titles.Concat(books).OrderByDescending(i => i.AddedAt).ToList();
+    }
 
+    private async Task<List<WatchlistItemVM>> DescribeAsync(List<UserWatchlistItem> items, MediaViewer viewer)
+    {
         // Rows added before a title was in the library carry no MediaItemId.
         // Resolve them on read so the client can link locally without needing a
         // backfill pass.
@@ -196,6 +204,9 @@ public class WatchlistManager(
 
     public async Task<bool> ToggleAsync(Guid profileId, WatchlistRequest request)
     {
+        if (request.MediaItemId is Guid bookId && await reading.GetBookAsync(bookId) is { } book) return await reading.ToggleAsync(profileId, book);
+        if (request.MediaItemId is null && RequestTypes.IsBook(request.Type)) return await reading.ToggleAsync(profileId, request);
+
         bool added;
         try
         {
@@ -289,6 +300,8 @@ public class WatchlistManager(
 
     public async Task<bool> IsInWatchlistAsync(Guid profileId, string? externalId, string? providerId, Guid? mediaItemId)
     {
+        if (mediaItemId is Guid bookId && await reading.GetBookAsync(bookId) is { } book) return await reading.HoldsAsync(profileId, book);
+
         var title = await ResolveToShowOrMovieAsync(new WatchlistRequest
         {
             ExternalId = externalId,

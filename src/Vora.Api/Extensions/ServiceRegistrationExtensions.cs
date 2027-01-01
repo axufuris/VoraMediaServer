@@ -525,6 +525,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IDeviceRepository, DeviceRepository>();
         services.AddScoped<IDiscoveryRepository, DiscoveryRepository>();
         services.AddScoped<IWatchlistRepository, WatchlistRepository>();
+        services.AddScoped<IReadingWatchlistRepository, ReadingWatchlistRepository>();
         services.AddScoped<IEmailDeliveryLogRepository, EmailDeliveryLogRepository>();
         services.AddScoped<IEmailTemplateRepository, EmailTemplateRepository>();
         services.AddScoped<IInvitationRepository, InvitationRepository>();
@@ -629,6 +630,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IDeviceManager, DeviceManager>();
         services.AddScoped<IDiscoveryManager, DiscoveryManager>();
         services.AddScoped<IWatchlistManager, WatchlistManager>();
+        services.AddScoped<IReadingWatchlist, ReadingWatchlist>();
         services.AddScoped<IDvrManager, DvrManager>();
         services.AddScoped<IEmailSettingsManager, EmailSettingsManager>();
         services.AddScoped<IEmailTemplateManager, EmailTemplateManager>();

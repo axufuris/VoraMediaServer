@@ -1,4 +1,5 @@
 using Vora.Application.Media;
+using Vora.Domain.Entities.Discovery;
 using Vora.Domain.Entities.Users;
 
 namespace Vora.Application.Books.Import;
@@ -9,9 +10,12 @@ public interface IReadingImportRepository
     Task<List<UserReadingState>> GetStatesAsync(Guid profileId, IReadOnlyCollection<Guid> bookIds, CancellationToken cancellationToken = default);
     Task<List<ReadingHistoryEntry>> GetFinishedReadsAsync(Guid profileId, IReadOnlyCollection<Guid> bookIds, CancellationToken cancellationToken = default);
     Task<List<UserMediaRating>> GetRatingsAsync(Guid profileId, IReadOnlyCollection<Guid> bookIds, CancellationToken cancellationToken = default);
+    Task<List<UserWatchlistItem>> GetWantedAsync(Guid profileId, CancellationToken cancellationToken = default);
     void Add(UserReadingState state);
     void Add(ReadingHistoryEntry entry);
     void Add(UserMediaRating rating);
+    void Add(UserWatchlistItem entry);
+    void Remove(UserWatchlistItem entry);
     Task<bool> TrySaveAsync(CancellationToken cancellationToken = default);
     void Discard();
 }
