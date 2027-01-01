@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Vora.Application.Artwork.Drawn;
 using Vora.Application.Media;
 using Vora.Application.Media.SmartPlaylists;
 using Vora.Application.Playlists;
@@ -39,7 +40,9 @@ public class PlaylistRepository : IPlaylistRepository
                 .Select(i => i.MediaItem.PosterUrl
                     ?? (i.MediaItem is Vora.Domain.Entities.Media.Track
                         ? ((Vora.Domain.Entities.Media.Track)i.MediaItem).Album!.ArtworkUrl
-                        : null))
+                        : i.MediaItem is Vora.Domain.Entities.Books.Book || i.MediaItem is Vora.Domain.Entities.Comics.ComicIssue
+                            ? DrawnCoverAddress.Prefix + i.MediaItemId.ToString() + DrawnCoverAddress.Extension
+                            : null))
                 .Where(u => u != null)
                 .Select(u => u!)
                 .Take(PlaylistSummaryVM.MosaicCandidates)
@@ -280,7 +283,7 @@ public class PlaylistRepository : IPlaylistRepository
                        i.MediaItem is Vora.Domain.Entities.Books.Book book ? (book.Format == Vora.Domain.Enums.BookFormat.Audiobook ? "Audiobook" : "Book") :
                        i.MediaItem is Vora.Domain.Entities.Comics.ComicIssue ? "ComicIssue" : "Unknown",
                 ContentRating = hasTvMeta && !string.IsNullOrEmpty(meta.ContentRating) ? meta.ContentRating : i.MediaItem.ContentRating,
-                PosterUrl = i.MediaItem.PosterUrl,
+                PosterUrl = i.MediaItem.PosterUrl ?? (i.MediaItem is Vora.Domain.Entities.Books.Book or Vora.Domain.Entities.Comics.ComicIssue ? DrawnCoverAddress.For(i.MediaItemId, i.MediaItem.Title) : null),
                 BackgroundUrl = i.MediaItem.BackgroundUrl,
                 DurationMinutes = i.MediaItem.Analysis?.Duration.HasValue == true ? (int)i.MediaItem.Analysis.Duration.Value.TotalMinutes : (int?)null,
                 IsPlayed = !hasTrackMeta && (state?.IsPlayed ?? false),

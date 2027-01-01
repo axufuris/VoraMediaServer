@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using Vora.Application.Artwork.Drawn;
 using Vora.Application.Analysis;
 using Vora.Application.Books.Import;
 using Vora.Application.Media;
@@ -88,7 +89,7 @@ public sealed class ReadingWatchlist(
             Type = row.Type,
             Title = row.Entry.Title,
             Author = row.Entry.Author,
-            PosterUrl = row.ItemId is { } id && covers.TryGetValue(id, out var cover) ? cover : row.Entry.PosterUrl,
+            PosterUrl = row.ItemId is { } id && covers.TryGetValue(id, out var cover) ? cover : row.Entry.PosterUrl ?? (row.ItemId is { } held ? DrawnCoverAddress.For(held, row.Entry.Title) : null),
             ReleaseDate = row.ItemId is { } itemId && dates.TryGetValue(itemId, out var date) ? date : row.Entry.ReleaseDate,
             AddedAt = row.Entry.AddedAt,
             MediaItemId = row.ItemId,
@@ -250,5 +251,5 @@ public sealed class ReadingWatchlist(
     private static string Shorten(string text) => text.Length > LongestText ? text[..LongestText] : text;
 
     private static string? Address(string? address) =>
-        address is { Length: > 0 and <= LongestAddress } && (address.StartsWith('/') || Uri.TryCreate(address, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)) ? address : null;
+        address is { Length: > 0 and <= LongestAddress } && !DrawnCoverAddress.Is(address) && (address.StartsWith('/') || Uri.TryCreate(address, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)) ? address : null;
 }

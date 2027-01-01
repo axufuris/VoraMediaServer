@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Vora.Application.Artwork.Drawn;
 using Vora.Application.Books;
 using Vora.Application.Books.Details;
 using Vora.Application.Books.ViewModels;
@@ -94,7 +95,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
                 Kind = ComicSearchResultKind.Series,
                 SeriesId = s.Id,
                 Title = s.Title,
-                CoverUrl = s.PosterUrl,
+                CoverUrl = s.PosterUrl ?? DrawnCoverAddress.For(s.Id, s.Title),
                 Year = s.StartYear,
                 Publisher = s.Publisher,
                 Issues = issues.Count(i => i.ComicSeriesId == s.Id && !i.IsCollected),
@@ -124,7 +125,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
                     SeriesId = i.ComicSeriesId,
                     Title = i.Title,
                     StoryTitle = i.StoryTitle,
-                    CoverUrl = i.PosterUrl,
+                    CoverUrl = i.PosterUrl ?? DrawnCoverAddress.For(i.Id, i.Title),
                     Year = i.ReleaseDate == null ? null : i.ReleaseDate.Value.Year,
                     Publisher = i.Publisher,
                     Progress = context.UserReadingStates.Where(s => s.ProfileId == profileId && s.MediaItemId == i.Id).Select(s => s.Progress).FirstOrDefault(),
@@ -303,11 +304,11 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         var rows = await Series(access)
             .Where(s => s.Publisher != null && (libraryId == null || s.LibraryId == libraryId))
             .OrderBy(s => s.SortTitle ?? s.Title)
-            .Select(s => new { s.Publisher, s.PosterUrl })
+            .Select(s => new { s.Id, s.Title, s.Publisher, s.PosterUrl })
             .ToListAsync(cancellationToken);
         return rows
             .GroupBy(r => r.Publisher ?? string.Empty)
-            .Select(g => new ComicPublisherVM { Name = g.Key, Series = g.Count(), CoverUrl = g.Select(r => r.PosterUrl).FirstOrDefault(url => url != null) })
+            .Select(g => new ComicPublisherVM { Name = g.Key, Series = g.Count(), CoverUrl = g.Select(r => r.PosterUrl).FirstOrDefault(url => url != null) ?? DrawnCoverAddress.For(g.First().Id, g.First().Title) })
             .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
@@ -357,7 +358,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
                     SeriesId = r.Issue.ComicSeriesId,
                     SeriesTitle = r.Issue.ComicSeries.Title,
                     Title = r.Issue.Title,
-                    CoverUrl = r.Issue.PosterUrl,
+                    CoverUrl = r.Issue.PosterUrl ?? DrawnCoverAddress.For(r.Issue.Id, r.Issue.Title),
                     StartedAt = r.Entry.StartedAt,
                     LastReadAt = r.Entry.LastReadAt,
                     FinishedAt = r.Entry.FinishedAt,
@@ -557,7 +558,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         Id = s.Id,
         LibraryId = s.LibraryId,
         Title = s.Title,
-        CoverUrl = s.PosterUrl,
+        CoverUrl = s.PosterUrl ?? DrawnCoverAddress.For(s.Id, s.Title),
         StartYear = s.StartYear,
         Publisher = s.Publisher,
         Issues = issues.Count(i => i.ComicSeriesId == s.Id && !i.IsCollected),
@@ -585,7 +586,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         VolumeNumber = i.VolumeNumber,
         VolumeNumberEnd = i.VolumeNumberEnd,
         StoryTitle = i.StoryTitle,
-        CoverUrl = i.PosterUrl,
+        CoverUrl = i.PosterUrl ?? DrawnCoverAddress.For(i.Id, i.Title),
         ReleaseDate = i.ReleaseDate,
         ReadingOrder = i.ReadingOrder,
         PageCount = i.PageCount ?? 0,

@@ -1,0 +1,44 @@
+# Drawn covers
+
+A book, audiobook, comic series or comic issue without a cover gets one that the server draws: its title, its author (an issue shows its series and number), and a picture for its kind. Every app gets it as an ordinary cover address, so none of them has to know about it.
+
+## Never stored
+
+`MediaItem.PosterUrl` stays null. The address is made when a list is read:
+
+```csharp
+CoverUrl = b.PosterUrl ?? DrawnCoverAddress.For(b.Id, b.Title)
+```
+
+So a cover from the file, a provider or an admin replaces it the moment it is saved, and everything that asks "has this book a cover?" (the scan, Fix match, Refresh details) still looks at `PosterUrl`. A watchlist entry never saves a drawn address either.
+
+**A new list of books or comics needs the same fallback**, in its last `Select`, where EF runs the call itself. Inside a subquery that SQL has to run, build the address from `DrawnCoverAddress.Prefix`, the id and `Extension`, as `PlaylistRepository` does for the pictures on a playlist's tile; the version is optional.
+
+## The address
+
+`/api/artwork/vora/drawn/{id}.jpg?v={version}`
+
+- It starts like a [Vora poster](vora-posters.md) because the released apps already send those through `/api/artwork/thumb`.
+- It holds the title's id, never its words, so nobody can have the server draw a text of their own. An id that is not a book or comic answers 404.
+- The version is a hash of the title. The author is not in it, so clients keep the picture for a day, not forever.
+- It needs no sign-in, like every other picture.
+
+## Drawing
+
+`DrawnCovers` reads what the cover says, `DrawnCoverArtist` draws it, and `ArtworkThumbnailService` keeps the result in its cache at each size asked for. The cache is keyed by the words and `DrawnCover.DesignVersion`, so a corrected author gives a new picture. **Raise `DesignVersion` when the design changes.**
+
+| Kind | Size | Picture |
+|---|---|---|
+| E-book | 800 x 1200 | fanned pages |
+| Audiobook | 800 x 800 | a sound wave |
+| Comic | 800 x 1200 | a burst on dots |
+
+- The color comes from the author (the title when there is none), so an author's books belong together. The same title is always drawn the same.
+- The title starts large and shrinks until it fits without breaking a word. A title that is still too long ends in an ellipsis.
+- The web leaves drawn covers out of the collage behind a library's heading (`isDrawnCover`).
+
+## Fonts
+
+Titles are set in Literata, the reader's own font (SIL OFL 1.1, its licence is beside the files in `Assets/Fonts`). ImageSharp can't read every letter of the variable font, so the files are one fixed weight cut from the reader's copies with `tools/build-cover-fonts.py` (Python with `fonttools` and `brotli`).
+
+Literata has Latin, Greek and Cyrillic letters. Other alphabets use a font of the machine: the Docker image has DejaVu, which adds Arabic and some others, and Windows has fonts for nearly all. **A title no font can write, such as a Japanese one in Docker, gets the picture without words**, never empty boxes.

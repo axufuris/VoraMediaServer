@@ -18,3 +18,5 @@ export function thumbUrl(src: string | undefined | null, width: number, kind: Th
 
     return `/api/artwork/thumb?w=${width}&kind=${kind}&src=${encodeURIComponent(src)}`;
 }
+
+export const isDrawnCover = (src: string): boolean => src.startsWith('/api/artwork/vora/drawn/');
