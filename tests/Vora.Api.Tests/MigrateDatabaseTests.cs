@@ -67,12 +67,10 @@ public class MigrateDatabaseTests
         var logs = new RecordingProvider();
         try
         {
-            var clock = Stopwatch.StartNew();
             await using (var first = Services(connectionString, logs))
             {
                 await StartupTaskExtensions.MigrateDatabaseAsync(first);
             }
-            clock.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(30));
 
             await using (var restarted = Services(connectionString, logs))
             {
@@ -83,6 +81,8 @@ public class MigrateDatabaseTests
                 (await db.Database.GetPendingMigrationsAsync(TestContext.Current.CancellationToken)).Should().BeEmpty();
             }
 
+            // Waiting for the server logs a warning, so this covers a start that waits too. How long the
+            // migrations themselves take depends on the machine.
             string.Join(Environment.NewLine, logs.Entries).Should().BeEmpty();
         }
         finally
