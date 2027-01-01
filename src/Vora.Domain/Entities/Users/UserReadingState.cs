@@ -21,6 +21,7 @@ public class UserReadingState
     public int TimesFinished { get; set; }
     public bool IsHiddenFromContinue { get; set; }
     public double? PlaybackSpeed { get; set; }
+    public string? DeviceName { get; set; }
 
     public DateTime? StartedAt { get; set; }
     public DateTime? FinishedAt { get; set; }

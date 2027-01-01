@@ -5,6 +5,7 @@ using Vora.Application.Libraries.ViewModels;
 using Vora.Application.SmartLists;
 using Vora.Application.SmartLists.Requests;
 using Vora.Application.SmartLists.ViewModels;
+using Vora.Domain.Enums;
 
 namespace Vora.Api.Endpoints;
 
@@ -81,10 +82,10 @@ public static class SmartListEndpoints
             .Produces(StatusCodes.Status404NotFound);
     }
 
-    private static async Task<IResult> GetActiveListsAsync(ClaimsPrincipal user, ISmartListManager manager)
+    private static async Task<IResult> GetActiveListsAsync(ClaimsPrincipal user, HttpRequest request, ISmartListManager manager)
     {
         var lists = await manager.GetActiveSmartListsAsync(user.IsAdmin());
-        return Results.Ok(lists);
+        return Results.Ok(lists.Where(l => l.Source != SmartListSource.ContinueReading || request.ClientShows(ClientCapabilities.Ebooks)));
     }
 
     private static async Task<IResult> GetListItemsAsync(Guid id, ClaimsPrincipal user, ISmartListManager manager)
@@ -98,7 +99,8 @@ public static class SmartListEndpoints
         var viewer = Viewer(user) with
         {
             ExcludedLibraryIds = QueryGuidList.Parse(excludeLibraryIds),
-            AudiobookAccess = request.ClientShows(ClientCapabilities.Audiobooks) ? user.GetMediaAccessFilter() : null
+            AudiobookAccess = request.ClientShows(ClientCapabilities.Audiobooks) ? user.GetMediaAccessFilter() : null,
+            EbookAccess = request.ClientShows(ClientCapabilities.Ebooks) ? user.GetMediaAccessFilter() : null
         };
         var entries = await manager.GetSmartListEntriesAsync(id, viewer);
         return Results.Ok(entries);

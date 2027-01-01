@@ -86,5 +86,5 @@ public class ReadingStateRepository(VoraDbContext context) : IReadingStateReposi
         await Bookmarks(profileId, bookId).Where(a => a.Id == bookmarkId).ExecuteDeleteAsync(cancellationToken) > 0;
 
     private IQueryable<UserAnnotation> Bookmarks(Guid profileId, Guid bookId) =>
-        context.UserAnnotations.Where(a => a.ProfileId == profileId && a.MediaItemId == bookId && a.Kind == AnnotationKind.Bookmark);
+        context.UserAnnotations.Where(a => a.ProfileId == profileId && a.MediaItemId == bookId && a.Kind == AnnotationKind.Bookmark && a.PositionSeconds != null);
 }

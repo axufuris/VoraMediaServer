@@ -34,8 +34,8 @@ public class BookRepository(VoraDbContext context) : IBookRepository
         books = query.Status switch
         {
             ReadingStatus.Finished => books.Where(b => states.Any(s => s.MediaItemId == b.Id && s.IsFinished)),
-            ReadingStatus.InProgress => books.Where(b => states.Any(s => s.MediaItemId == b.Id && !s.IsFinished && s.PositionSeconds > 0)),
-            ReadingStatus.NotStarted => books.Where(b => !states.Any(s => s.MediaItemId == b.Id && (s.IsFinished || s.PositionSeconds > 0))),
+            ReadingStatus.InProgress => books.Where(b => states.Any(s => s.MediaItemId == b.Id && !s.IsFinished && (s.PositionSeconds > 0 || s.Progress > 0))),
+            ReadingStatus.NotStarted => books.Where(b => !states.Any(s => s.MediaItemId == b.Id && (s.IsFinished || s.PositionSeconds > 0 || s.Progress > 0))),
             _ => books
         };
 
@@ -58,7 +58,7 @@ public class BookRepository(VoraDbContext context) : IBookRepository
         var extra = await context.Books
             .AsNoTracking()
             .Where(b => b.Id == bookId)
-            .Select(b => new { b.Overview, b.Publisher, b.Language, b.Isbn, b.Asin, b.IsAbridged, b.WorkId, Rating = b.ContentRating ?? b.Library.DefaultAgeRating })
+            .Select(b => new { b.Overview, b.Publisher, b.Language, b.Isbn, b.Asin, b.IsAbridged, b.IsProtected, Files = b.MediaParts.OrderBy(p => p.PartNumber).Select(p => p.Container).ToList(), b.WorkId, Rating = b.ContentRating ?? b.Library.DefaultAgeRating })
             .FirstAsync(cancellationToken);
         var state = profileId == null
             ? null
@@ -91,6 +91,8 @@ public class BookRepository(VoraDbContext context) : IBookRepository
             Asin = extra.Asin,
             AgeRating = extra.Rating,
             IsAbridged = extra.IsAbridged,
+            IsProtected = extra.IsProtected,
+            FileFormats = item.Format == BookFormat.EBook ? extra.Files.OfType<string>().Distinct().ToList() : [],
             State = ListeningRules.Describe(bookId, state),
             People = await context.MediaCastMembers
                 .AsNoTracking()
@@ -130,9 +132,9 @@ public class BookRepository(VoraDbContext context) : IBookRepository
         };
     }
 
-    public async Task<List<BookSeriesVM>> ListSeriesAsync(Guid? libraryId, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    public async Task<List<BookSeriesVM>> ListSeriesAsync(Guid? libraryId, BookFormat? format, MediaAccessFilter access, CancellationToken cancellationToken = default)
     {
-        var rows = await OnePerWork(InLibrary(Openable(access), libraryId))
+        var rows = await OnePerWork(OfFormat(InLibrary(Openable(access), libraryId), format))
             .Where(b => b.SeriesId != null)
             .Select(b => new { b.SeriesId, Name = b.Series == null ? string.Empty : b.Series.Name, b.SeriesPosition, b.Title, b.PosterUrl, b.Authors })
             .ToListAsync(cancellationToken);
@@ -155,10 +157,10 @@ public class BookRepository(VoraDbContext context) : IBookRepository
             .ToList();
     }
 
-    public async Task<List<BookPersonVM>> ListPeopleAsync(Guid? libraryId, BookPersonRole role, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    public async Task<List<BookPersonVM>> ListPeopleAsync(Guid? libraryId, BookPersonRole role, BookFormat? format, MediaAccessFilter access, CancellationToken cancellationToken = default)
     {
         var wanted = role == BookPersonRole.Author ? MediaCastRole.Author : MediaCastRole.Narrator;
-        var books = OnePerWork(InLibrary(Openable(access), libraryId), everyNarration: role == BookPersonRole.Narrator).Select(b => b.Id);
+        var books = OnePerWork(OfFormat(InLibrary(Openable(access), libraryId), format), everyNarration: role == BookPersonRole.Narrator).Select(b => b.Id);
         var people = await context.MediaCastMembers
             .AsNoTracking()
             .Where(c => (c.Roles & wanted) != 0 && books.Contains(c.MediaItemId))
@@ -206,6 +208,26 @@ public class BookRepository(VoraDbContext context) : IBookRepository
         return rows;
     }
 
+    public Task<List<ContinueReadingBookVM>> GetUnreadAsync(Guid profileId, MediaAccessFilter access, int limit, CancellationToken cancellationToken = default) =>
+        context.UserReadingStates
+            .AsNoTracking()
+            .Where(s => s.ProfileId == profileId && !s.IsFinished && !s.IsHiddenFromContinue && s.Locator != null && s.LastReadAt != null)
+            .Join(Openable(access).Where(b => b.Format == BookFormat.EBook), s => s.MediaItemId, b => b.Id, (s, b) => new { State = s, Book = b })
+            .OrderByDescending(r => r.State.LastReadAt)
+            .Take(limit)
+            .Select(r => new ContinueReadingBookVM
+            {
+                Id = r.Book.Id,
+                Title = r.Book.Title,
+                CoverUrl = r.Book.PosterUrl,
+                Authors = r.Book.Authors,
+                SeriesName = r.Book.Series == null ? null : r.Book.Series.Name,
+                SeriesPosition = r.Book.SeriesPosition,
+                Progress = r.State.Progress,
+                LastReadAt = r.State.LastReadAt ?? DateTime.MinValue
+            })
+            .ToListAsync(cancellationToken);
+
     public async Task<BookFacts?> GetFactsAsync(Guid bookId, MediaAccessFilter access, CancellationToken cancellationToken = default)
     {
         var book = await Openable(access)
@@ -214,12 +236,14 @@ public class BookRepository(VoraDbContext context) : IBookRepository
             {
                 b.WorkId,
                 b.LengthSeconds,
+                b.Format,
+                b.IsProtected,
                 Last = context.MediaChapters.Where(c => c.MediaItemId == b.Id).OrderByDescending(c => c.Position).Select(c => new { c.Title, c.StartSeconds }).FirstOrDefault()
             })
             .FirstOrDefaultAsync(cancellationToken);
         return book == null
             ? null
-            : new BookFacts(bookId, book.WorkId, book.LengthSeconds ?? 0, book.Last != null && ListeningRules.IsCredits(book.Last.Title) ? book.Last.StartSeconds : null);
+            : new BookFacts(bookId, book.WorkId, book.LengthSeconds ?? 0, book.Last != null && ListeningRules.IsCredits(book.Last.Title) ? book.Last.StartSeconds : null, book.Format, book.IsProtected);
     }
 
     public async Task<List<BookFile>> GetFilesAsync(Guid bookId, CancellationToken cancellationToken = default)
@@ -229,17 +253,17 @@ public class BookRepository(VoraDbContext context) : IBookRepository
             .Where(b => b.Id == bookId)
             .SelectMany(b => b.MediaParts)
             .OrderBy(p => p.PartNumber)
-            .Select(p => new { p.FilePath, p.Duration, Codec = p.AudioTracks.OrderBy(t => t.Id).Select(t => t.Codec).FirstOrDefault() })
+            .Select(p => new { p.Id, p.FilePath, p.Duration, Codec = p.AudioTracks.OrderBy(t => t.Id).Select(t => t.Codec).FirstOrDefault() })
             .ToListAsync(cancellationToken);
-        return parts.Select(p => new BookFile(p.FilePath, p.Duration?.TotalSeconds ?? 0, p.Codec)).ToList();
+        return parts.Select(p => new BookFile(p.FilePath, p.Duration?.TotalSeconds ?? 0, p.Codec, p.Id)).ToList();
     }
 
-    public async Task<ReadingHistoryPageVM> GetHistoryAsync(Guid profileId, MediaAccessFilter access, int skip, int take, CancellationToken cancellationToken = default)
+    public async Task<ReadingHistoryPageVM> GetHistoryAsync(Guid profileId, BookFormat? format, MediaAccessFilter access, int skip, int take, CancellationToken cancellationToken = default)
     {
         var rows = context.ReadingHistory
             .AsNoTracking()
             .Where(h => h.ProfileId == profileId)
-            .Join(Openable(access), h => h.MediaItemId, b => b.Id, (h, b) => new { Entry = h, Book = b });
+            .Join(OfFormat(Openable(access), format), h => h.MediaItemId, b => b.Id, (h, b) => new { Entry = h, Book = b });
 
         return new ReadingHistoryPageVM
         {
@@ -253,6 +277,7 @@ public class BookRepository(VoraDbContext context) : IBookRepository
                 {
                     Id = r.Entry.Id,
                     BookId = r.Book.Id,
+                    Format = r.Book.Format,
                     Title = r.Book.Title,
                     Authors = r.Book.Authors,
                     CoverUrl = r.Book.PosterUrl,
@@ -271,6 +296,9 @@ public class BookRepository(VoraDbContext context) : IBookRepository
 
     private static IQueryable<Book> InLibrary(IQueryable<Book> books, Guid? libraryId) =>
         libraryId is { } id ? books.Where(b => b.LibraryId == id) : books;
+
+    private static IQueryable<Book> OfFormat(IQueryable<Book> books, BookFormat? format) =>
+        format is { } wanted ? books.Where(b => b.Format == wanted) : books;
 
     private static IQueryable<Book> OnePerWork(IQueryable<Book> shelf, bool everyNarration = false) =>
         everyNarration

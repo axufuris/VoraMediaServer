@@ -13,8 +13,8 @@ namespace Vora.Application.Books.Scanning;
 
 public interface IAudiobookScanManager
 {
-    Task<AudiobookScanResult> ScanLibraryAsync(Guid libraryId, bool force, ITaskProgressReporter progress, CancellationToken cancellationToken = default);
-    Task<AudiobookScanResult> ScanFolderOfAsync(Guid libraryId, string filePath, CancellationToken cancellationToken = default);
+    Task<BookScanResult> ScanLibraryAsync(Guid libraryId, bool force, ITaskProgressReporter progress, CancellationToken cancellationToken = default);
+    Task<BookScanResult> ScanFolderOfAsync(Guid libraryId, string filePath, CancellationToken cancellationToken = default);
 }
 
 public sealed class AudiobookScanManager(
@@ -31,21 +31,21 @@ public sealed class AudiobookScanManager(
 
     private sealed record ScanTarget(string Name, LibraryType Type, List<string> Folders, string? Pattern, List<string> Exclude);
 
-    public async Task<AudiobookScanResult> ScanLibraryAsync(Guid libraryId, bool force, ITaskProgressReporter progress, CancellationToken cancellationToken = default)
+    public async Task<BookScanResult> ScanLibraryAsync(Guid libraryId, bool force, ITaskProgressReporter progress, CancellationToken cancellationToken = default)
     {
-        if (await GetTargetAsync(libraryId) is not { } target) return AudiobookScanResult.Nothing;
+        if (await GetTargetAsync(libraryId) is not { } target) return BookScanResult.Nothing;
 
         var folders = target.Folders.Where(LibraryFolders.CanOpen).ToList();
         var units = folders.SelectMany(root => AudiobookFolders.Group(root, AudioFilesIn(root, root, target))).ToList();
         return await ScanAsync(libraryId, target, folders, units, force, progress, cancellationToken);
     }
 
-    public async Task<AudiobookScanResult> ScanFolderOfAsync(Guid libraryId, string filePath, CancellationToken cancellationToken = default)
+    public async Task<BookScanResult> ScanFolderOfAsync(Guid libraryId, string filePath, CancellationToken cancellationToken = default)
     {
-        if (await GetTargetAsync(libraryId) is not { } target) return AudiobookScanResult.Nothing;
-        if (target.Folders.Where(folder => IsInside(folder, filePath)).MaxBy(folder => folder.Length) is not { } root || !LibraryFolders.CanOpen(root))
+        if (await GetTargetAsync(libraryId) is not { } target) return BookScanResult.Nothing;
+        if (target.Folders.Where(folder => LibraryFolders.Contains(folder, filePath)).MaxBy(folder => folder.Length) is not { } root || !LibraryFolders.CanOpen(root))
         {
-            return AudiobookScanResult.Nothing;
+            return BookScanResult.Nothing;
         }
 
         var folder = AudiobookFolders.BookFolder(root, filePath);
@@ -67,7 +67,7 @@ public sealed class AudiobookScanManager(
         ResilientDirectory.EnumerateFiles(folder, (skipped, ex) => logger.LogWarning(ex, "Could not read {Folder} in audiobook library {Library}; skipping it.", skipped, target.Name))
             .Where(file => LibraryMediaFiles.IsSupportedFor(file, target.Type) && !LibraryFileFilter.IsExcluded(Path.GetRelativePath(root, file), target.Exclude));
 
-    private async Task<AudiobookScanResult> ScanAsync(
+    private async Task<BookScanResult> ScanAsync(
         Guid libraryId, ScanTarget target, IReadOnlyList<string> reachable, List<AudiobookUnit> units, bool force, ITaskProgressReporter progress, CancellationToken cancellationToken)
     {
         var known = await books.GetKnownFilesAsync(libraryId);
@@ -114,7 +114,7 @@ public sealed class AudiobookScanManager(
         });
 
         var missing = await RemoveMissingFilesAsync(libraryId, reachable, cancellationToken);
-        var result = new AudiobookScanResult(added, updated, missing, failed, changed.ToList());
+        var result = new BookScanResult(added, updated, missing, failed, changed.ToList());
         if (result.ChangedAnything) await notifier.NotifyLibraryUpdatedAsync(libraryId);
 
         logger.LogInformation(
@@ -145,7 +145,7 @@ public sealed class AudiobookScanManager(
     {
         var gone = (await books.GetKnownFilesAsync(libraryId))
             .Select(file => file.FilePath)
-            .Where(path => reachable.Any(folder => IsInside(folder, path)) && !File.Exists(path))
+            .Where(path => reachable.Any(folder => LibraryFolders.Contains(folder, path)) && !File.Exists(path))
             .ToList();
 
         foreach (var path in gone)
@@ -154,13 +154,5 @@ public sealed class AudiobookScanManager(
             await media.MarkMediaMissingByFilePathAsync(path, canvases);
         }
         return gone.Count;
-    }
-
-    private static bool IsInside(string folder, string path)
-    {
-        var trimmed = folder.TrimEnd('/', '\\');
-        return path.Length > trimmed.Length
-            && path.StartsWith(trimmed, StringComparison.Ordinal)
-            && path[trimmed.Length] is '/' or '\\';
     }
 }

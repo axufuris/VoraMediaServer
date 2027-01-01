@@ -70,7 +70,7 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 
-    private async Task<AudiobookScanResult> ScanAsync(string? only = null)
+    private async Task<BookScanResult> ScanAsync(string? only = null)
     {
         await using var db = database.NewContext();
         var media = new MediaRepository(NullLogger<MediaRepository>.Instance, db);

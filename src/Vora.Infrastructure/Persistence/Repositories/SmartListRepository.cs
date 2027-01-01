@@ -178,7 +178,7 @@ public class SmartListRepository(VoraDbContext context) : ISmartListRepository
         var lists = await context.Set<SmartList>()
             .AsNoTracking()
             .Where(l => l.ShowOnHomepage && (isAdmin || l.ShowToFriends))
-            .OrderBy(l => l.DisplayOrder)
+            .OrderBy(l => l.DisplayOrder).ThenBy(l => l.Title)
             .Select(l => new
             {
                 l.Id,
@@ -208,7 +208,7 @@ public class SmartListRepository(VoraDbContext context) : ISmartListRepository
     public Task<List<SmartListAdminVM>> GetAllAdminListsAsync() =>
         context.Set<SmartList>()
             .AsNoTracking()
-            .OrderBy(l => l.DisplayOrder)
+            .OrderBy(l => l.DisplayOrder).ThenBy(l => l.Title)
             .Select(SmartListAdminVM.Projection)
             .ToListAsync();
 
