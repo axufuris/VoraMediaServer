@@ -3,11 +3,14 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Vora.Application.Analysis;
 using Vora.Application.Books.Import;
+using Vora.Application.Books.Reading;
 using Vora.Application.Watchlist;
 using Vora.Domain.Entities.Discovery;
 using Vora.Application.Media;
 using Vora.Domain.Entities.Users;
 using Vora.Domain.Enums;
+using Vora.Plugins.Dtos;
+using BookFormat = Vora.Domain.Enums.BookFormat;
 
 namespace Vora.Application.Tests.Books.Import;
 
@@ -22,12 +25,18 @@ public class ReadingImportManagerTests
     private readonly List<UserMediaRating> _ratings = [];
     private readonly List<UserWatchlistItem> _wanted = [];
     private readonly IReadingImportRepository _books = Substitute.For<IReadingImportRepository>();
+    private readonly IEbookPlaces _places = Substitute.For<IEbookPlaces>();
+    private readonly IReadingWatchlist _watchlist = Substitute.For<IReadingWatchlist>();
+    private readonly List<ShelfComic> _comics = [];
+    private readonly List<ShelfFile> _files = [];
     private readonly IClientNotifier _notifier = Substitute.For<IClientNotifier>();
     private readonly ReadingImportManager _manager;
 
     public ReadingImportManagerTests()
     {
         _books.GetShelfAsync(Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(_ => _shelf.ToList());
+        _books.GetComicShelfAsync(Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(_ => _comics.ToList());
+        _books.GetFilesAsync(Arg.Any<CancellationToken>()).Returns(_ => _files.ToList());
         _books.GetStatesAsync(_profile, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns(_ => _states.ToList());
         _books.GetFinishedReadsAsync(_profile, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns(_ => _history.ToList());
         _books.GetRatingsAsync(_profile, Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns(_ => _ratings.ToList());
@@ -38,7 +47,7 @@ public class ReadingImportManagerTests
         _books.When(b => b.Add(Arg.Any<UserWatchlistItem>())).Do(call => _wanted.Add(call.Arg<UserWatchlistItem>()));
         _books.When(b => b.Remove(Arg.Any<UserWatchlistItem>())).Do(call => _wanted.Remove(call.Arg<UserWatchlistItem>()));
         _books.TrySaveAsync(Arg.Any<CancellationToken>()).Returns(true);
-        _manager = new ReadingImportManager(_books, _notifier, NullLogger<ReadingImportManager>.Instance);
+        _manager = new ReadingImportManager(_books, _places, _watchlist, _notifier, NullLogger<ReadingImportManager>.Instance);
     }
 
     private ShelfBook Own(string title, string author = "Ada Example", BookFormat format = BookFormat.EBook, string? isbn = null, Guid? work = null)
@@ -53,6 +62,90 @@ public class ReadingImportManagerTests
 
     private async Task<ReadingImportVM> ImportAsync(string row, bool replaceRatings = false, bool save = true) =>
         (await _manager.RunAsync(_profile, $"{ReadingExportTests.StoryGraphHeader}\n{row}\n", replaceRatings, save, new MediaAccessFilter { HasAllLibraryAccess = true }, TestContext.Current.CancellationToken))!;
+
+    private ShelfComic OwnIssue(string series, string? number, int? volume = null, int? pages = 20, int? year = null, string? comicVineId = null, string? issueKey = null)
+    {
+        var comic = new ShelfComic(Guid.NewGuid(), Guid.NewGuid(), Application.Books.BookNames.TitleKey(series), year, year, issueKey ?? $"made-up|{number}|{volume}", number, volume, comicVineId, pages);
+        _comics.Add(comic);
+        return comic;
+    }
+
+    private Task<ReadingImportVM> ImportAsync(params ReadTitle[] titles) =>
+        _manager.RunAsync(_profile, "Made-up server", new ReadingHistory(titles), false, true, new MediaAccessFilter { HasAllLibraryAccess = true }, TestContext.Current.CancellationToken);
+
+    private static ReadTitle Title(ReadTitleKind kind, string title, double progress = 0.5) => new() { Kind = kind, Title = title, Authors = ["Ada Example"], Progress = progress, LastReadAt = new DateTime(2024, 3, 2, 20, 15, 0, DateTimeKind.Utc) };
+
+    [Theory]
+    [InlineData(3600, 900)]
+    [InlineData(7200, 1800)]
+    public async Task An_audiobook_keeps_its_second_when_the_recording_is_the_same_and_its_share_when_it_is_not(double elsewhere, double second)
+    {
+        _shelf.Add(new ShelfBook(Guid.NewGuid(), BookFormat.Audiobook, "Salt", "Ada Example", null, null, "B000TEST01", 3610));
+
+        var result = await ImportAsync(Title(ReadTitleKind.Audiobook, "Another name", second / elsewhere) with { Asin = "b000test01", PositionSeconds = second, LengthSeconds = elsewhere });
+
+        result.Should().BeEquivalentTo(new { ServerName = "Made-up server", Source = (ReadingExportSource?)null, InLibrary = 1, Started = 1, PlacesAdded = 1 });
+        var state = _states.Should().ContainSingle().Subject;
+        state.PositionSeconds.Should().BeApproximately(elsewhere == 3600 ? 900 : 902.5, 0.001);
+        state.LastReadAt.Should().Be(new DateTime(2024, 3, 2, 20, 15, 0, DateTimeKind.Utc));
+    }
+
+    [Fact]
+    public async Task A_book_opens_where_its_share_falls_and_a_known_place_is_never_moved()
+    {
+        var salt = Own("Salt");
+        var stone = Own("Stone");
+        _states.Add(new UserReadingState { ProfileId = _profile, MediaItemId = stone.Id, Progress = 0.1, Locator = "{}" });
+        _places.FindAsync(salt.Id, 0.5, Arg.Any<CancellationToken>()).Returns(new EbookPlaceFound("""{"href":"two.xhtml"}""", 0.48));
+
+        var result = await ImportAsync(Title(ReadTitleKind.Book, "Salt"), Title(ReadTitleKind.Book, "Stone"));
+
+        result.Should().BeEquivalentTo(new { InLibrary = 2, Started = 1, PlacesAdded = 1 });
+        _states[1].Should().BeEquivalentTo(new { MediaItemId = salt.Id, Progress = 0.48, Locator = """{"href":"two.xhtml"}""" });
+        _states[0].Progress.Should().Be(0.1);
+    }
+
+    [Fact]
+    public async Task Issues_are_found_by_number_year_and_Comic_Vine_and_never_guessed()
+    {
+        var first = OwnIssue("The Paper Comet", "1", year: 2001);
+        OwnIssue("The Paper Comet", "1", year: 2015);
+        var linked = OwnIssue("Somewhere Else", "9", comicVineId: "4321");
+        var volume = OwnIssue("Tin Garden", null, volume: 3);
+        var comic = Title(ReadTitleKind.Comic, "An issue");
+
+        var result = await ImportAsync(
+            comic with { Series = "Paper Comet (2001)", Number = "001", IsFinished = true, FinishedAt = new DateTime(2024, 1, 5, 9, 0, 0, DateTimeKind.Utc) },
+            comic with { Series = "Paper Comet", Number = "1" },
+            comic with { Series = "Unknown", Number = "2", ComicVineId = "4321", PageIndex = 40 },
+            comic with { Series = "Tin Garden", Volume = 3, PageIndex = 7 },
+            comic with { Series = "Tin Garden", Volume = 3, Number = "12" });
+
+        result.Should().BeEquivalentTo(new { Books = 5, Comics = 5, InLibrary = 3, NotInLibrary = 2, NewlyRead = 1, DatesAdded = 1, Started = 2, PlacesAdded = 2 });
+        result.Missing.Select(missing => missing.Title).Should().BeEquivalentTo("Paper Comet #1", "Tin Garden #12");
+        _states.Single(state => state.MediaItemId == first.Id).IsFinished.Should().BeTrue();
+        _states.Single(state => state.MediaItemId == linked.Id).PageIndex.Should().Be(19);
+        _states.Single(state => state.MediaItemId == volume.Id).PageIndex.Should().Be(7);
+        await _watchlist.Received(3).TakeComicOffAsync(_profile, Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task The_same_file_is_the_same_title_whatever_it_is_called()
+    {
+        var comic = OwnIssue("Paper Comet", "1");
+        var book = Own("Salt");
+        _files.Add(new ShelfFile(comic.Id, @"D:\comics\Comet 001.cbz", 1234));
+        _files.Add(new ShelfFile(book.Id, "/books/salt.pdf", 99));
+        _files.Add(new ShelfFile(Guid.NewGuid(), "/hidden/secret.pdf", 5));
+
+        var result = await ImportAsync(
+            Title(ReadTitleKind.Comic, "Other") with { Path = "/data/Comet 001.cbz", Size = 1234 },
+            Title(ReadTitleKind.Unknown, "Other") with { Path = "/data/Salt.pdf", Size = 99, IsFinished = true },
+            Title(ReadTitleKind.Unknown, "Other") with { Path = "/data/secret.pdf", Size = 5 });
+
+        result.Should().BeEquivalentTo(new { InLibrary = 2, NotInLibrary = 1, Comics = 1 });
+        _states.Select(state => state.MediaItemId).Should().BeEquivalentTo([comic.Id, book.Id]);
+    }
 
     [Fact]
     public async Task A_read_book_is_marked_with_its_dates_and_a_second_import_adds_nothing()

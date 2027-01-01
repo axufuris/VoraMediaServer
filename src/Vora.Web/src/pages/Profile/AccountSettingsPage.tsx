@@ -16,6 +16,7 @@ import ProviderAccessList from '../../components/Common/ProviderAccessList';
 import Spinner from '../../components/Common/Spinner';
 import PlexImportPanel from '../../components/LibraryMigration/PlexImportPanel';
 import ReadingImportPanel from '../../components/LibraryMigration/ReadingImportPanel';
+import ReadingServerImportPanel from '../../components/LibraryMigration/ReadingServerImportPanel';
 import LinkedSignIns from '../../components/Account/LinkedSignIns';
 import LinkDeviceCard from '../../components/Account/LinkDeviceCard';
 import ListenBrainzConnectionPanel from '../../components/Account/ListenBrainzConnectionPanel';
@@ -172,6 +173,7 @@ export default function AccountSettingsPage() {
                         <LinkDeviceCard />
                         <PlexImportPanel serverId={serverId} />
                         <ReadingImportPanel serverId={serverId} />
+                        <ReadingServerImportPanel serverId={serverId} />
                     </div>
                 )}
             </div>
@@ -275,6 +277,7 @@ export default function AccountSettingsPage() {
                 <LinkDeviceCard />
                 <PlexImportPanel serverId={serverId} />
                 <ReadingImportPanel serverId={serverId} />
+                <ReadingServerImportPanel serverId={serverId} />
             </div>
 
             {shownProfile && (

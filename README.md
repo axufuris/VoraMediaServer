@@ -890,6 +890,9 @@ in addition to the keys shown.
 | `metron_comics` | Metron (comics) | `api_token` |
 | `comicvine_comics` | Comic Vine (comics) | `api_key` *(free, non-commercial use only)* |
 | `wiktionary_dictionary` | Wiktionary (dictionary) | — |
+| `audiobookshelf_history` | Audiobookshelf (reading history import) | `server_address` |
+| `komga_history` | Komga (reading history import) | `server_address` |
+| `kavita_history` | Kavita (reading history import) | `server_address` |
 | `openai_recommendations` | AI Smart Recommendations (holds the AI connection for every AI feature) | `base_url`, `api_key`, `chat_model`, `collections_model`, `music_playlists_model`, `embedding_model`, `schedule_time`, `monthly_token_limit` |
 | `local_imagesharp_overlays` | Vora Native Overlays | `enable_schedule`, `schedule_time` |
 | `local_metadata` | Local Assets (NFO & Images) | — |
