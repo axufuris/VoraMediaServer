@@ -284,9 +284,11 @@ function DiscoveryRow({ config, serverId, watchlistIds }: { config: DiscoveryRow
                 <p className="m-0 text-sm" style={{ color: 'var(--vora-danger-text)' }}>
                     Couldn't load this row: {errorMessage}
                 </p>
-                <p className="m-0 mt-1 text-xs" style={{ color: 'var(--vora-text-muted)' }}>
-                    Check the provider's API key and connectivity in admin Plugins settings.
-                </p>
+                {sectionOf(config) === 'Screen' && (
+                    <p className="m-0 mt-1 text-xs" style={{ color: 'var(--vora-text-muted)' }}>
+                        Check the provider's API key and connectivity in admin Plugins settings.
+                    </p>
+                )}
             </div>
         );
     }
