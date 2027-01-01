@@ -108,6 +108,7 @@ export class ReaderCore {
     private look: ReaderLook;
     private unsaved: { place: ReadingLocator; progress: number } | undefined;
     private savedSpot = '';
+    private openedAtEnd: ReadingLocator | undefined;
     private lastSave = 0;
     private saveTimer = 0;
     private moves = 0;
@@ -292,6 +293,7 @@ export class ReaderCore {
         const next = this.unsaved;
         this.unsaved = undefined;
         if (!next) return;
+        this.openedAtEnd = undefined;
         this.lastSave = Date.now();
         this.savedSpot = JSON.stringify(next.place);
         this.events.savePlace?.(next.place, next.progress);
@@ -321,7 +323,12 @@ export class ReaderCore {
     private async turn(direction: 'next' | 'previous'): Promise<boolean> {
         this.leaveSpoken();
         const turned = await this.engine[direction]();
-        if (!turned && !this.closed) this.events.bookEnd?.(direction === 'next' ? 'end' : 'start');
+        if (turned || this.closed) return turned;
+        if (direction === 'next' && this.openedAtEnd) {
+            this.unsaved = { place: this.openedAtEnd, progress: 1 };
+            this.savePlaceNow();
+        }
+        this.events.bookEnd?.(direction === 'next' ? 'end' : 'start');
         return turned;
     }
 
@@ -403,6 +410,8 @@ export class ReaderCore {
         const spot = JSON.stringify(place);
         if (this.moves === 1) {
             this.savedSpot = spot;
+            // Opening saves nothing, so a book opened on its last page is finished by turning past it.
+            if (atEnd) this.openedAtEnd = place;
             return;
         }
         if (spot === this.savedSpot || !progress) {
