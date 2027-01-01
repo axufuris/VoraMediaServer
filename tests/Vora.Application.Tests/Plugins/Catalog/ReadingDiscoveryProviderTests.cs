@@ -1,6 +1,8 @@
 using System.Net;
 using Microsoft.Extensions.Caching.Memory;
+using Vora.Plugins.Dtos;
 using Vora.Plugins.Providers.AniList;
+using Vora.Plugins.Providers.Catalog;
 using Vora.Plugins.Providers.LibriVox;
 using Vora.Plugins.Providers.OpenLibrary;
 
@@ -31,6 +33,22 @@ public sealed class ReadingDiscoveryProviderTests : IDisposable
         book.Should().BeEquivalentTo(new { ExternalId = "OL1W", ProviderId = OpenLibraryDiscoveryProvider.PluginId, Type = "EBook", Title = "Harbour", Year = 1999 });
         book.Authors.Should().ContainSingle().Which.Should().Be(new Vora.Plugins.Dtos.DiscoveryCreatorDto("Ada Example", "OL1A"));
         _host.Requests.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task A_row_left_before_it_answers_is_still_kept_for_the_next_visit()
+    {
+        var shelf = new CatalogShelf("made_up", "Made Up", _cache);
+        var answer = new TaskCompletionSource<CatalogAnswer<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var visit = new CancellationTokenSource();
+
+        var left = shelf.GetAsync("row", _ => answer.Task, visit.Token);
+        var next = shelf.GetAsync<string>("row", _ => throw new InvalidOperationException("Asked twice"), Token);
+        await visit.CancelAsync();
+        await FluentActions.Awaiting(() => left).Should().ThrowAsync<OperationCanceledException>();
+        answer.SetResult(CatalogAnswer<string>.Found("Harbour"));
+
+        (await next).Should().Be("Harbour");
     }
 
     [Fact]
