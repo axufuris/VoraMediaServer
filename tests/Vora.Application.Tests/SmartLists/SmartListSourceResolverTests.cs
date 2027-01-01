@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Application.Books;
+using Vora.Application.Comics;
 using Vora.Application.Books.ViewModels;
 using Vora.Application.Iptv;
 using Vora.Application.Iptv.Dtos;
@@ -28,6 +29,7 @@ public class SmartListSourceResolverTests
     private readonly IPodcastManager _podcasts = Substitute.For<IPodcastManager>();
     private readonly IMusicManager _music = Substitute.For<IMusicManager>();
     private readonly IBookRepository _books = Substitute.For<IBookRepository>();
+    private readonly IComicRepository _comics = Substitute.For<IComicRepository>();
     private readonly IContinueListeningManager _listening = Substitute.For<IContinueListeningManager>();
     private readonly IIptvRepository _iptv = Substitute.For<IIptvRepository>();
     private readonly SmartListSourceResolver _resolver;
@@ -51,7 +53,7 @@ public class SmartListSourceResolverTests
         _listening.GetEntriesAsync(Arg.Any<Guid>(), Arg.Any<PlaylistAccessFilter>(), Arg.Any<int>()).Returns(new List<SmartListEntryVM>());
         _epg.GetFilteredGuideAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<List<string>>(), Arg.Any<DateTime>(), Arg.Any<DateTime>())
             .Returns(new Dictionary<string, List<IptvProgramDto>>());
-        _resolver = new SmartListSourceResolver(_favorites, _users, _epg, _podcasts, _music, _listening, _books, _iptv, NullLogger<SmartListSourceResolver>.Instance);
+        _resolver = new SmartListSourceResolver(_favorites, _users, _epg, _podcasts, _music, _listening, _books, _comics, _iptv, NullLogger<SmartListSourceResolver>.Instance);
     }
 
     private SmartListViewer Viewer => new(_accountId, _profileId, false, true, new List<Guid>(), new List<string>(), new List<string>(), false, new MusicAccessFilter());

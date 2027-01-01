@@ -1,0 +1,144 @@
+using System.Globalization;
+using Microsoft.Extensions.Logging;
+using Vora.Application.Books.Files;
+using Vora.Application.Comics.ViewModels;
+using Vora.Application.Media;
+using Vora.Application.Streaming;
+
+namespace Vora.Application.Comics;
+
+public sealed record ComicPagesAnswer(ComicPagesVM? Pages, string? WhyNot);
+
+public sealed record ComicPiece(int Index, int Of);
+
+public interface IComicPageManager
+{
+    Task<ComicPagesAnswer> GetPagesAsync(Guid issueId, Guid? versionId, int? largestSide, int startPage, MediaAccessFilter access, CancellationToken cancellationToken = default);
+    Task<ComicPageImage?> OpenPageAsync(string token, int index, int? width, ComicPiece? piece, CancellationToken cancellationToken = default);
+}
+
+public sealed class ComicPageManager(IComicRepository comics, IComicReader reader, IStreamingTokenSigner signer, ILogger<ComicPageManager> logger) : IComicPageManager
+{
+    public const string FileIsGone = "The comic's file can't be found. It may have been moved or its drive may be offline.";
+    public const string CouldNotBeRead = "The comic's file could not be read.";
+    public const int MostPieces = 64;
+
+    private const string Scope = "comic";
+    private const int SmallWidth = 240;
+    private const int MediumHeight = 1080;
+    private const int LargeWidth = 1600;
+    private const int StripWidth = 1200;
+    private const double StripShape = 3;
+    private const int SmallestSide = 512;
+    private static readonly TimeSpan Ttl = TimeSpan.FromHours(24);
+
+    public async Task<ComicPagesAnswer> GetPagesAsync(Guid issueId, Guid? versionId, int? largestSide, int startPage, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        if (await comics.GetFactsAsync(issueId, access, cancellationToken) is not { } comic) return new ComicPagesAnswer(null, null);
+
+        string? whyNot = null;
+        foreach (var file in (await comics.GetFilesAsync(issueId, cancellationToken)).Where(f => versionId == null || f.Id == versionId))
+        {
+            if (!File.Exists(file.Path)) continue;
+            try
+            {
+                var pages = await reader.GetPagesAsync(file.Path, cancellationToken);
+                var side = largestSide is { } limit ? Math.Max(limit, SmallestSide) : int.MaxValue;
+                var root = $"/api/comics/pages/{signer.Sign(Scope, $"{issueId:N}|{file.Id:N}", Ttl)}";
+                return new ComicPagesAnswer(new ComicPagesVM
+                {
+                    IssueId = issueId,
+                    VersionId = file.Id,
+                    Direction = comic.Direction,
+                    StartPage = Math.Clamp(startPage, 0, Math.Max(0, pages.Count - 1)),
+                    ExpiresAt = DateTime.UtcNow.Add(Ttl),
+                    Pages = pages.Select(page => Describe(page, root, side)).ToList()
+                }, null);
+            }
+            catch (BookFileException ex)
+            {
+                logger.LogWarning("Could not open {FilePath} for reading: {Reason}", file.Path, ex.Message);
+                whyNot ??= ex.Message;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                logger.LogWarning(ex, "Could not open {FilePath} for reading.", file.Path);
+                whyNot ??= CouldNotBeRead;
+            }
+        }
+        return new ComicPagesAnswer(null, whyNot ?? FileIsGone);
+    }
+
+    public async Task<ComicPageImage?> OpenPageAsync(string token, int index, int? width, ComicPiece? piece, CancellationToken cancellationToken = default)
+    {
+        if (index < 0
+            || piece is { } wanted && (wanted.Of is < 1 or > MostPieces || wanted.Index < 0 || wanted.Index >= wanted.Of)
+            || !signer.TryVerify(token, Scope, out var payload)
+            || payload.Split('|') is not [var issue, var file]
+            || !Guid.TryParse(issue, out var issueId)
+            || !Guid.TryParse(file, out var fileId)
+            || (await comics.GetFilesAsync(issueId, cancellationToken)).FirstOrDefault(f => f.Id == fileId) is not { } part)
+        {
+            return null;
+        }
+
+        try
+        {
+            var page = await reader.GetPageAsync(part.Path, index, width, cancellationToken);
+            return page == null || piece is null or { Of: 1 } ? page : await CutAsync(page, piece, cancellationToken);
+        }
+        catch (Exception ex) when (ex is BookFileException or IOException or UnauthorizedAccessException)
+        {
+            logger.LogWarning("Could not read page {Page} of {FilePath}: {Reason}", index + 1, part.Path, ex.Message);
+            return null;
+        }
+    }
+
+    private static async Task<ComicPageImage> CutAsync(ComicPageImage page, ComicPiece piece, CancellationToken cancellationToken)
+    {
+        if (!ComicPicture.CanDecode(page.MediaType)) return page;
+        using (page)
+        {
+            using var whole = new MemoryStream();
+            await page.Content.CopyToAsync(whole, cancellationToken);
+            return new ComicPageImage(new MemoryStream(ComicPicture.CutToJpeg(whole.ToArray(), piece.Index, piece.Of)), ComicPicture.Jpeg);
+        }
+    }
+
+    private static ComicPageVM Describe(ComicPage page, string root, int largestSide)
+    {
+        var known = page is { Width: > 0, Height: > 0 };
+        var isStrip = known && page.Height >= page.Width * StripShape;
+        var medium = !known || isStrip ? StepWithin(page, StripWidth, largestSide, fitsHeight: false) : StepWithin(page, page.Width * MediumHeight / page.Height, largestSide);
+        var large = isStrip ? StepWithin(page, StripWidth, largestSide, fitsHeight: false) : StepWithin(page, page.IsDoublePage ? LargeWidth * 2 : LargeWidth, largestSide);
+        var pieces = isStrip && largestSide < int.MaxValue ? PiecesFor(page, large, largestSide) : 1;
+        return new ComicPageVM
+        {
+            Index = page.Index,
+            Width = page.Width,
+            Height = page.Height,
+            IsDoublePage = page.IsDoublePage,
+            SmallUrl = Address(root, page.Index, SmallWidth),
+            MediumUrl = Address(root, page.Index, medium),
+            LargeUrl = Address(root, page.Index, large),
+            PieceUrls = pieces == 1 ? [] : Enumerable.Range(0, pieces).Select(i => $"{Address(root, page.Index, large)}&piece={i}&of={pieces}").ToList()
+        };
+    }
+
+    private static int PiecesFor(ComicPage page, int width, int largestSide)
+    {
+        var drawn = (double)page.Height * Math.Min(width, page.Width) / page.Width;
+        return Math.Clamp((int)Math.Ceiling(drawn / largestSide), 1, MostPieces);
+    }
+
+    private static int StepWithin(ComicPage page, int width, int largestSide, bool fitsHeight = true)
+    {
+        var wanted = ComicPageWidths.StepFor(width);
+        if (largestSide == int.MaxValue) return wanted;
+        return ComicPageWidths.Steps.LastOrDefault(
+            step => step <= wanted && step <= largestSide && (!fitsHeight || page.Width <= 0 || (double)page.Height * step / page.Width <= largestSide),
+            ComicPageWidths.Steps[0]);
+    }
+
+    private static string Address(string root, int index, int width) => string.Create(CultureInfo.InvariantCulture, $"{root}/{index}?w={width}");
+}
