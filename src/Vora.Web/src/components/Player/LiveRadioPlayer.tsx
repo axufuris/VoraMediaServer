@@ -11,12 +11,12 @@ import { podcastService } from '../../api/Podcasts/podcastService';
 import { serverVault } from '../../utils/serverVault';
 import { profileIdForServer, userIdForServer } from '../../api/client';
 import { PlayPauseButton, SkipButton, VolumeControl, MaximizeButton, CloseButton } from './Controls/PlayerButtons';
+import PlayerBarArtwork from './Controls/PlayerBarArtwork';
 import RadioNowPlaying from './RadioNowPlaying';
 import PodcastNowPlaying from './PodcastNowPlaying';
 import { secureImageUrl } from '../../utils/secureImageUrl';
 import { useLivePermissions } from './useLivePermissions';
 import { SleepTimerBadge } from './NowPlaying/SleepTimerChip';
-import { useIsPhone } from '../../hooks/useIsPhone';
 import IconButton from '../Client/Primitives/IconButton';
 
 const EPISODE_ERROR = 'This episode could not be played. Its podcast host may be offline or blocking playback.';
@@ -33,7 +33,6 @@ export default function LiveRadioPlayer() {
     const { currentMedia, isPlaying, isMinimized, volume, togglePlayPause, setMinimized, closePlayer, setVolume, videoRef, playMedia, skipForward, skipBackward, seek, nextTrack, previousTrack, hasNext, hasPrevious, setFullscreen, isFullscreen, playIfWanted, holdPlayWish } = usePlayer();
     const { currentTime, duration } = usePlayerTime();
     const skips = usePlayerKeySteps(currentMedia?.serverId);
-    const isPhone = useIsPhone();
 
     const playerContainerRef = useRef<HTMLDivElement>(null);
     const tuningRef = useRef<{ pause: () => void; resume: () => void } | null>(null);
@@ -439,21 +438,11 @@ export default function LiveRadioPlayer() {
             {!hiddenForFullscreen && (showBar ? (
                 <div className="flex h-full w-full items-center justify-between px-6 max-md:gap-2 max-md:px-3">
                     <div className="flex min-w-0 flex-1 items-center gap-4 max-md:gap-3">
-                        <button
-                            type="button"
-                            className="flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-md p-0 transition-all hover:ring-2 max-md:h-12 max-md:w-12"
-                            onClick={expandPlayer}
-                            onMouseDown={isPhone ? undefined : event => event.preventDefault()}
-                            tabIndex={isPhone ? undefined : -1}
-                            aria-hidden={isPhone ? undefined : true}
-                            title="Expand player"
-                            aria-label="Expand player"
-                            style={{ background: 'var(--vora-bg-sunken)', border: '1px solid var(--vora-border-subtle)' }}
-                        >
-                            {currentMedia.posterUrl
-                                ? <img src={currentMedia.posterUrl} alt="" className="max-h-full max-w-full object-contain" />
-                                : <svg width="32" height="32" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" style={{ color: 'var(--vora-text-disabled)' }}><path d="M12 1a9 9 0 00-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2a7 7 0 1114 0v2h-4v8h3c1.66 0 3-1.34 3-3v-7a9 9 0 00-9-9z" /></svg>}
-                        </button>
+                        <PlayerBarArtwork
+                            posterUrl={currentMedia.posterUrl}
+                            onExpand={expandPlayer}
+                            fallbackIcon={<svg width="32" height="32" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true" style={{ color: 'var(--vora-text-disabled)' }}><path d="M12 1a9 9 0 00-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2a7 7 0 1114 0v2h-4v8h3c1.66 0 3-1.34 3-3v-7a9 9 0 00-9-9z" /></svg>}
+                        />
                         <div className="flex flex-col overflow-hidden">
                             <span
                                 className="cursor-pointer truncate font-semibold hover:underline"

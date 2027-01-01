@@ -1,0 +1,233 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { useLatestCallback } from '../../hooks/useLatestCallback';
+import { topModalCard } from '../../hooks/useModalEscape';
+import { useFocusReturn, useFocusTrap } from '../../hooks/useModalFocus';
+import CloseButton from '../Client/Primitives/CloseButton';
+import IconButton from '../Client/Primitives/IconButton';
+import { useFullscreen } from '../Player/Controls/useFullscreen';
+import ComicEnding from './ComicEnding';
+import ComicPageStrip from './ComicPageStrip';
+import ComicPageView from './ComicPageView';
+import { FullScreenIcon, HelpIcon, LeftIcon, PagesIcon, RightIcon } from './ComicReaderIcons';
+import ComicReaderPanel from './ComicReaderPanel';
+import ComicReaderTips from './ComicReaderTips';
+import ComicScrollView, { type PageJump } from './ComicScrollView';
+import { addressesAround, buildSpreads, spreadHolding, type ComicReaderPage, type PageSize, type PageSizes } from './comicPages';
+import { useComicReaderSettings } from './comicReaderSettings';
+import { steppedZoom } from './pageFit';
+import type { TurnSide } from './usePageGestures';
+import { usePagesAhead } from './usePagesAhead';
+import { useReaderBars } from './useReaderBars';
+import { useViewSize } from './useViewSize';
+
+interface ComicReaderProps {
+    title: string;
+    pages: ComicReaderPage[];
+    startPage?: number;
+    rightToLeft?: boolean;
+    onProgress: (page: number, progress: number) => void;
+    onClose: () => void;
+    onNext?: () => void;
+}
+
+const SCREEN_STEP = 0.85;
+const ARROW_STEP_PX = 100;
+const NO_PAGES: string[] = [];
+
+export default function ComicReader({ title, pages, startPage = 0, rightToLeft: startsRightToLeft = false, onProgress, onClose, onNext }: ComicReaderProps) {
+    const rootRef = useRef<HTMLDivElement>(null);
+    const viewRef = useRef<HTMLDivElement>(null);
+    const view = useViewSize(viewRef);
+    const [settings, changeSettings] = useComicReaderSettings();
+    const [rightToLeft, setRightToLeft] = useState(startsRightToLeft);
+    const [page, setPage] = useState(() => Math.max(0, pages.findIndex(each => each.index === startPage)));
+    const [jump, setJump] = useState<PageJump>(() => ({ page, id: 0 }));
+    const [seen, setSeen] = useState<number | null>(null);
+    const [ended, setEnded] = useState(false);
+    const [zoom, setZoom] = useState(1);
+    const [measured, setMeasured] = useState<PageSizes>({});
+    const [panelOpen, setPanelOpen] = useState(false);
+    const [tipsOpen, setTipsOpen] = useState(!settings.tipsSeen);
+    const bars = useReaderBars(rootRef);
+    const toggleFullscreen = useFullscreen(rootRef);
+    const fullscreen = useCallback(() => void toggleFullscreen().catch(() => undefined), [toggleFullscreen]);
+    useFocusTrap(rootRef, true);
+    useFocusReturn(true);
+
+    const scrolls = settings.view === 'webtoon';
+    const inPairs = settings.view === 'spreads' && view.width > view.height;
+    const spreads = useMemo(() => buildSpreads(pages, inPairs, measured), [pages, inPairs, measured]);
+    const at = spreadHolding(spreads, page);
+    const spread = scrolls ? [page] : spreads[at] ?? NO_SPREAD;
+    const barsShown = bars.shown || panelOpen || tipsOpen || pages.length === 0;
+    const pagesRead = scrolls ? seen : spread[spread.length - 1] + 1;
+
+    usePagesAhead(scrolls || pages.length === 0 ? NO_PAGES : addressesAround(pages, spread));
+
+    const reportProgress = useLatestCallback(onProgress);
+    const shownPage = pages[spread[0]]?.index;
+    useEffect(() => {
+        if (shownPage !== undefined && pagesRead !== null) reportProgress(shownPage, pagesRead / pages.length);
+    }, [shownPage, pagesRead, pages.length, reportProgress]);
+
+    useLayoutEffect(() => { rootRef.current?.focus({ preventScroll: true }); }, []);
+    useEffect(() => {
+        const root = rootRef.current;
+        if (!barsShown && root && (document.activeElement === document.body || document.activeElement?.closest('[data-reader-bar]'))) root.focus({ preventScroll: true });
+    }, [barsShown]);
+
+    const goTo = (target: number) => {
+        setEnded(false);
+        setZoom(1);
+        setPage(target);
+        setJump(before => ({ page: target, id: before.id + 1 }));
+    };
+    const turn = (by: 1 | -1) => {
+        if (pages.length === 0) return;
+        if (scrolls) return goTo(Math.min(pages.length - 1, Math.max(0, page + by)));
+        if (ended) return by < 0 ? setEnded(false) : undefined;
+        const next = spreads[at + by];
+        if (next) goTo(next[0]);
+        else if (by > 0) {
+            setZoom(1);
+            setEnded(true);
+        }
+    };
+    const turnTowards = (side: TurnSide) => turn((side === 'right') !== (rightToLeft && !scrolls) ? 1 : -1);
+    const turnFromPage = (side: TurnSide) => {
+        bars.hide();
+        turnTowards(side);
+    };
+
+    const scrollOn = (by: 1 | -1) => {
+        const node = viewRef.current;
+        if (!node) return;
+        const room = by > 0 ? node.scrollHeight - node.clientHeight - node.scrollTop : node.scrollTop;
+        if (scrolls || (!ended && room > 4)) node.scrollBy({ top: by * node.clientHeight * SCREEN_STEP });
+        else turn(by);
+    };
+
+    const onKeyDown = useLatestCallback((event: KeyboardEvent) => {
+        if (topModalCard()) return;
+        if (event.key === 'Tab') {
+            if (!barsShown) flushSync(bars.show);
+            return;
+        }
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        const onControl = event.target instanceof Element && event.target.closest('button') !== null;
+        if (onControl && (event.key === ' ' || event.key === 'Enter')) return;
+        const act = (work: () => void, hidesBars = false) => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (hidesBars) bars.hide();
+            work();
+        };
+        switch (event.key) {
+            case 'Escape': return act(onClose);
+            case 'ArrowLeft': return act(() => turnTowards('left'), true);
+            case 'ArrowRight': return act(() => turnTowards('right'), true);
+            case 'ArrowUp': return act(() => viewRef.current?.scrollBy({ top: -ARROW_STEP_PX }));
+            case 'ArrowDown': return act(() => viewRef.current?.scrollBy({ top: ARROW_STEP_PX }));
+            case 'PageUp': return act(() => scrollOn(-1), true);
+            case 'PageDown': return act(() => scrollOn(1), true);
+            case ' ': return act(() => scrollOn(event.shiftKey ? -1 : 1), true);
+            case 'Home': return act(() => goTo(0), true);
+            case 'End': return act(() => goTo(pages.length - 1), true);
+            case '+':
+            case '=': return act(() => setZoom(now => steppedZoom(now, 1)));
+            case '-': return act(() => setZoom(now => steppedZoom(now, -1)));
+            case '0': return act(() => setZoom(1));
+            case 'f':
+            case 'F': return act(fullscreen);
+        }
+    });
+    useEffect(() => {
+        window.addEventListener('keydown', onKeyDown, true);
+        return () => window.removeEventListener('keydown', onKeyDown, true);
+    }, [onKeyDown]);
+
+    const onMeasured = useCallback((which: number, size: PageSize) => setMeasured(before => ({ ...before, [which]: size })), []);
+    const onPlace = useCallback((which: number, pagesSeen: number) => {
+        setPage(which);
+        setSeen(pagesSeen);
+    }, []);
+    const changeView = (change: Partial<typeof settings>) => {
+        if (change.view && change.view !== settings.view) {
+            setSeen(null);
+            goTo(page);
+        }
+        changeSettings(change);
+    };
+
+    const numbers = spread.map(each => (pages[each]?.index ?? 0) + 1).join('–');
+    const where = pages.length === 0 ? '' : ended ? 'The end' : `Page ${numbers} of ${pages.length}`;
+    const ending = <ComicEnding title={title} onBack={scrolls ? undefined : () => setEnded(false)} onNext={onNext} onClose={onClose} />;
+    const atStart = page === 0 || at === 0;
+    const bar = `absolute inset-x-0 z-10 flex items-center gap-2 border-[var(--vora-border-subtle)] bg-[var(--vora-bg-raised)] px-4 text-[var(--vora-text-primary)] transition-opacity duration-200 motion-reduce:transition-none max-md:px-2 ${barsShown ? '' : 'pointer-events-none opacity-0'}`;
+
+    return (
+        <div
+            ref={rootRef}
+            data-vora-client=""
+            role="region"
+            aria-label={title}
+            tabIndex={-1}
+            onPointerMove={bars.onPointerMove}
+            className="fixed inset-0 z-[200] overflow-hidden bg-[var(--vora-bg-canvas)] outline-none!"
+        >
+            <div ref={viewRef} data-comic-view="" className="absolute inset-0 touch-pan-x touch-pan-y overflow-auto overscroll-contain [scrollbar-width:none]">
+                {pages.length === 0 && <p className="flex h-full items-center justify-center text-sm text-[var(--vora-text-muted)]">This comic has no pages.</p>}
+                {pages.length > 0 && scrolls && (
+                    <ComicScrollView viewRef={viewRef} view={view} pages={pages} measured={measured} jump={jump} zoom={zoom} onZoom={setZoom} onTap={bars.toggle} onPlace={onPlace} onMeasured={onMeasured} ending={ending} />
+                )}
+                {pages.length > 0 && !scrolls && !ended && (
+                    <ComicPageView
+                        viewRef={viewRef} view={view} pages={pages} spread={spread} measured={measured} fit={settings.fit} rightToLeft={rightToLeft}
+                        zoom={zoom} onZoom={setZoom} onTurn={turnFromPage} onTap={bars.toggle} onMeasured={onMeasured}
+                    />
+                )}
+                {ended && !scrolls && <div className="flex min-h-full items-center justify-center">{ending}</div>}
+            </div>
+
+            <p role="status" className="sr-only">{where}</p>
+
+            <header data-reader-bar="" inert={!barsShown} className={`${bar} top-0 h-14 border-b`}>
+                <CloseButton type="button" aria-label="Close comic" onClick={onClose} />
+                <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{title}</p>
+                    <p className="truncate text-xs text-[var(--vora-text-muted)]">{where}{zoom > 1 && ` · ${Math.round(zoom * 100)}%`}</p>
+                </div>
+                <IconButton type="button" className="h-10 w-10" aria-label="View options" title="View options" onClick={() => setPanelOpen(true)}><PagesIcon /></IconButton>
+                <IconButton type="button" className="h-10 w-10 max-md:hidden" aria-label="Full screen" title="Full screen" onClick={fullscreen}><FullScreenIcon /></IconButton>
+                <IconButton type="button" className="h-10 w-10" aria-label="Reading tips" title="Reading tips" onClick={() => setTipsOpen(true)}><HelpIcon /></IconButton>
+            </header>
+
+            {pages.length > 0 && (
+                <footer data-reader-bar="" inert={!barsShown} className={`${bar} bottom-0 border-t pb-[env(safe-area-inset-bottom)]`}>
+                    <TurnButton side="left" next={rightToLeft && !scrolls} disabled={!(rightToLeft && !scrolls) && atStart && !ended} onTurn={turnTowards} />
+                    <ComicPageStrip pages={pages} measured={measured} current={ended ? NO_SPREAD : spread} rightToLeft={rightToLeft && !scrolls} onPick={goTo} />
+                    <TurnButton side="right" next={!rightToLeft || scrolls} disabled={rightToLeft && !scrolls && atStart && !ended} onTurn={turnTowards} />
+                </footer>
+            )}
+
+            {panelOpen && (
+                <ComicReaderPanel
+                    settings={settings} onChange={changeView} rightToLeft={rightToLeft} onRightToLeft={setRightToLeft}
+                    zoom={zoom} onZoomStep={direction => setZoom(now => steppedZoom(now, direction))} onZoomReset={() => setZoom(1)} onClose={() => setPanelOpen(false)}
+                />
+            )}
+            {tipsOpen && <ComicReaderTips scrolls={scrolls} onClose={() => { changeSettings({ tipsSeen: true }); setTipsOpen(false); }} />}
+        </div>
+    );
+}
+
+const NO_SPREAD: number[] = [];
+
+function TurnButton({ side, next, disabled, onTurn }: { side: TurnSide; next: boolean; disabled: boolean; onTurn: (side: TurnSide) => void }) {
+    return (
+        <IconButton type="button" className="h-10 w-10 shrink-0 max-md:hidden" aria-label={next ? 'Next page' : 'Previous page'} disabled={disabled} onClick={() => onTurn(side)}>
+            {side === 'left' ? <LeftIcon /> : <RightIcon />}
+        </IconButton>
+    );
+}

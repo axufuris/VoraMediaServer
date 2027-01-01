@@ -10,6 +10,7 @@ import { useSignalREvent } from '../../hooks/useSignalREvent';
 import RecommendationRow from '../../components/Media/RecommendationRow';
 import { useDialog } from '../../dialogs';
 import EmptyState from '../../components/Client/Primitives/EmptyState';
+import BookLibraryPage from './Books/BookLibraryPage';
 import LibraryHero from '../../components/Client/LibraryHero';
 import Tabs from '../../components/Client/Primitives/Tabs';
 import MediaCard from '../../components/Client/Primitives/MediaCard';
@@ -366,6 +367,39 @@ function RecommendationsPanel({ providers, libraryId, serverId }: { providers: s
 }
 
 export default function LibraryPage() {
+    const { serverId, id } = useParams<{ serverId?: string, id: string }>();
+    const [opened, setOpened] = useState<{ key: string; library: MediaLibrary | null } | null>(null);
+    const key = `${serverId ?? ''}|${id ?? ''}`;
+
+    useEffect(() => {
+        if (!id) return;
+        let current = true;
+        libraryService.getLibraryById(id, serverId)
+            .then(library => { if (current) setOpened({ key, library }); })
+            .catch(() => { if (current) setOpened({ key, library: null }); });
+        return () => { current = false; };
+    }, [id, serverId, key]);
+
+    if (opened?.key !== key) return <LibrarySkeleton />;
+    if (opened.library?.type === 'Audiobook') return <BookLibraryPage key={key} library={opened.library} serverId={serverId} />;
+    return <TitleLibraryPage />;
+}
+
+function LibrarySkeleton() {
+    return (
+        <div>
+            <div className="vora-skeleton mb-8 h-[280px] w-full" />
+            <div className="px-8 max-md:px-4">
+                <div className="vora-skeleton mb-6 h-10 w-64" />
+                <MediaGrid>
+                    {Array.from({ length: 18 }, (_, i) => <div key={i} className="vora-skeleton aspect-[2/3]" />)}
+                </MediaGrid>
+            </div>
+        </div>
+    );
+}
+
+function TitleLibraryPage() {
     const dialog = useDialog();
     const { serverId, id } = useParams<{ serverId?: string, id: string }>();
     const navigate = useNavigate();
@@ -605,17 +639,7 @@ export default function LibraryPage() {
     };
 
     if (loading || !sortPreferenceLoaded) {
-        return (
-            <div>
-                <div className="vora-skeleton mb-8 h-[280px] w-full" />
-                <div className="px-8 max-md:px-4">
-                    <div className="vora-skeleton mb-6 h-10 w-64" />
-                    <MediaGrid>
-                        {Array.from({ length: 18 }, (_, i) => <div key={i} className="vora-skeleton aspect-[2/3]" />)}
-                    </MediaGrid>
-                </div>
-            </div>
-        );
+        return <LibrarySkeleton />;
     }
     if (!library) {
         return loadFailure ? (

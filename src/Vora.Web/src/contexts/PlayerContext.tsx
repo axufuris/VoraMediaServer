@@ -573,7 +573,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const onLoadedMetadata = () => {
             setDuration(video.duration);
             const media = currentMediaRef.current;
-            if (media?.startPosition && media.startPosition > 0) {
+            if (media?.playbackContextType !== 'Audiobook' && media?.startPosition && media.startPosition > 0) {
                 video.currentTime = media.startPosition;
             }
         };

@@ -1,6 +1,6 @@
 # Audiobooks
 
-An Audiobook library (`LibraryType.Audiobook`) holds spoken books. It is the first of the book types: e-books and comics share the same tables and the `LibraryType.HoldsBooks()` rules, but `CanBeCreated()` leaves them out until their own part is built.
+An Audiobook library (`LibraryType.Audiobook`) holds spoken books. It is the first of the book types: [ebooks](ebooks.md) and comics share the same tables and the `LibraryType.HoldsBooks()` rules. `CanBeCreated()` leaves comics out until their own part is built.
 
 ## The data
 
@@ -38,6 +38,15 @@ Books whose files vanish go to the Media Trash like videos. A purge keeps readin
 `ListeningRules` holds the rules: a book never started is not saved before 30 seconds; it is finished in its last 30 seconds or once its closing credits chapter begins; starting again after that opens a new history row. `ReadingManager` sends `ReadingStateChanged` to the profile's other devices.
 
 History can be removed by any profile without a rating limit, the same rule as viewing history. The server decides and says so in `canRemove`.
+
+## In the web app
+
+- `LibraryPage` opens `BookLibraryPage` for an Audiobook library (tabs Books, Series, Authors, Narrators). The tab, series and person are in the address, so Back works. `BookPage` is `/book/:id`, `ListeningHistoryPage` is `/listening-history`; both also live under `/server/:serverId`.
+- A book is played by `AudiobookPlayer` (`playbackContextType` `Audiobook`), not by the music player. `useAudiobookPlayback` opens the book, asks for a stream address, and saves the place every 15 seconds and on pause, seek, a new chapter, the end and leaving the page. When a stream breaks it asks once for a new address and goes on from the same place.
+- The seek bar is the current chapter. The time left in the whole book is under it.
+- **Going back a little after a pause** (`resumeAfterPause`): 3 to 30 seconds, more the longer the pause, never past the start of the chapter. It can be switched off in the player's Audio panel, beside quality, skip silence and boost voices. These are per device; speed is per book and follows the listener.
+- `useBookActions` holds what a book's menu, page and Home tile can do. Add an action there.
+- Smart lists and collections do not offer Audiobook libraries.
 
 ## Tests
 

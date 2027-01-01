@@ -1,0 +1,43 @@
+import { useCallback, useState } from 'react';
+import type { PageFit } from './pageFit';
+
+export type ComicView = 'single' | 'spreads' | 'webtoon';
+
+export interface ComicReaderSettings {
+    view: ComicView;
+    fit: PageFit;
+    tipsSeen: boolean;
+}
+
+export const SETTINGS_KEY = 'comic_reader_settings';
+const VIEWS: ComicView[] = ['single', 'spreads', 'webtoon'];
+const FITS: PageFit[] = ['page', 'width', 'height', 'original'];
+const DEFAULTS: ComicReaderSettings = { view: 'single', fit: 'page', tipsSeen: false };
+
+export function readSettings(): ComicReaderSettings {
+    try {
+        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') as Partial<ComicReaderSettings> | null;
+        return {
+            view: VIEWS.find(view => view === saved?.view) ?? DEFAULTS.view,
+            fit: FITS.find(fit => fit === saved?.fit) ?? DEFAULTS.fit,
+            tipsSeen: saved?.tipsSeen === true,
+        };
+    } catch {
+        return DEFAULTS;
+    }
+}
+
+function saveSettings(settings: ComicReaderSettings) {
+    try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch { /* storage is full or blocked, so the choice lasts until the reader closes */ }
+}
+
+export function useComicReaderSettings(): [ComicReaderSettings, (change: Partial<ComicReaderSettings>) => void] {
+    const [settings, setSettings] = useState(readSettings);
+    const change = useCallback((next: Partial<ComicReaderSettings>) => {
+        setSettings(before => ({ ...before, ...next }));
+        saveSettings({ ...readSettings(), ...next });
+    }, []);
+    return [settings, change];
+}

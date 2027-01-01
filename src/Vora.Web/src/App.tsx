@@ -26,6 +26,8 @@ import ExternalSignInPage from './pages/Auth/ExternalSignInPage';
 import ProfileSelectionPage from './pages/Profile/ProfileSelectionPage';
 
 const ClientLibraryPage = lazyPage(() => import('./pages/Client/LibraryPage'));
+const BookPage = lazyPage(() => import('./pages/Client/Books/BookPage'));
+const ListeningHistoryPage = lazyPage(() => import('./pages/Client/Books/ListeningHistoryPage'));
 const LibraryDashboard = lazyPage(() => import('./pages/Client/LibraryDashboard'));
 const ManageLibrary = lazyPage(() => import('./pages/Admin/Libraries/ManageLibrary'));
 const ClientMediaDetailsPage = lazyPage(() => import('./pages/Client/Media/MediaDetailsPage'));
@@ -245,6 +247,8 @@ export default function App() {
                         <Route path="playlist/:id" element={<ClientPlaylistDetailsPage />} />
                         <Route path="smart-playlist/:id" element={<SmartPlaylistDetailsPage />} />
                         <Route path="media/:id" element={<ClientMediaDetailsPage />} />
+                        <Route path="book/:id" element={<BookPage />} />
+                        <Route path="listening-history" element={<ListeningHistoryPage />} />
                         <Route path="collection/:id" element={<ClientCollectionDetailsPage />} />
                         <Route path="/actor/:id" element={<ClientActorDetailsPage />} />
                         <Route path="discovery" element={<ClientDiscoveryPage />} />
@@ -265,6 +269,8 @@ export default function App() {
                             <Route path="search" element={<SearchPage />} />
                             <Route path="library/:id" element={<ClientLibraryPage />} />
                             <Route path="media/:id" element={<ClientMediaDetailsPage />} />
+                            <Route path="book/:id" element={<BookPage />} />
+                            <Route path="listening-history" element={<ListeningHistoryPage />} />
                             <Route path="collection/:id" element={<ClientCollectionDetailsPage />} />
                             <Route path="actor/:id" element={<ClientActorDetailsPage />} />
                             <Route path="playlists" element={<ClientPlaylistsPage />} />

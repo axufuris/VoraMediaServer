@@ -111,6 +111,11 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # The reader the phone, tablet and TV apps bundle. It fails when a Readium update changes a line
+      # the build fixes for older Android WebViews.
+      - name: Build the app reader
+        run: npm run build:reader
+
       # test:run, not test — the latter is `vitest` in watch mode and would
       # hang the runner until it timed out.
       - name: Test

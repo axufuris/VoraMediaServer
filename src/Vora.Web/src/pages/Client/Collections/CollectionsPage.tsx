@@ -42,7 +42,7 @@ export default function CollectionsPage() {
     const sidebar = useSidebarItems();
     const shownLibraries = useMemo(() => {
         if (!libraries || !sidebar.loaded) return null;
-        return libraries.filter(lib => lib.type !== 'Music' && !isLibraryUnpinned(sidebar.items, lib));
+        return libraries.filter(lib => lib.type !== 'Music' && lib.type !== 'Audiobook' && !isLibraryUnpinned(sidebar.items, lib));
     }, [libraries, sidebar]);
 
     const activeTab = requestedTab === 'global' || !shownLibraries || shownLibraries.some(lib => lib.id === requestedTab)

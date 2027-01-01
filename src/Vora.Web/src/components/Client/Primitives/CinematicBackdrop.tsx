@@ -21,6 +21,7 @@ interface CinematicBackdropProps {
     mask?: BackdropMask;
     parallax?: boolean;
     fill?: boolean;
+    soft?: boolean;
     transitionKey?: string | number;
     className?: string;
     // Drawn over the artwork, inside the same masks: a trailer playing in
@@ -41,7 +42,7 @@ const HEIGHT_BY_INTENSITY: Record<BackdropIntensity, string> = {
     ambient: '30vh',
 };
 
-export default function CinematicBackdrop({ src, intensity = 'detail', mask = 'scrim', parallax, fill, transitionKey, className, children }: CinematicBackdropProps) {
+export default function CinematicBackdrop({ src, intensity = 'detail', mask = 'scrim', parallax, fill, soft, transitionKey, className, children }: CinematicBackdropProps) {
     const [currentSrc, setCurrentSrc] = useState<string | null>(src ?? null);
     const [opacity, setOpacity] = useState<number>(src ? 1 : 0);
     const lastKeyRef = useRef<string | number | undefined>(transitionKey);
@@ -80,7 +81,7 @@ export default function CinematicBackdrop({ src, intensity = 'detail', mask = 's
         <div ref={containerRef} className="absolute inset-0 will-change-transform">
             <div
                 data-testid="backdrop-art"
-                className="absolute inset-0"
+                className={soft ? 'absolute -inset-16 blur-3xl' : 'absolute inset-0'}
                 style={{
                     transition: 'opacity 560ms var(--vora-ease-out, ease-out)',
                     opacity,

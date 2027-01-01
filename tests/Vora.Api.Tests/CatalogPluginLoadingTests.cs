@@ -3,9 +3,13 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Api.Extensions;
 using Vora.Plugins.Interfaces;
 using Vora.Plugins.Providers.Audnexus;
+using Vora.Plugins.Providers.Chaptarr;
 using Vora.Plugins.Providers.ComicVine;
+using Vora.Plugins.Providers.Kapowarr;
 using Vora.Plugins.Providers.Metron;
 using Vora.Plugins.Providers.OpenLibrary;
+using Vora.Plugins.Providers.Radarr;
+using Vora.Plugins.Providers.Sonarr;
 
 namespace Vora.Api.Tests;
 
@@ -13,6 +17,24 @@ public class CatalogPluginLoadingTests
 {
     [Fact]
     public void The_loader_registers_the_book_and_comic_providers()
+    {
+        var services = Load();
+
+        Registered<IBookMetadataProvider>(services).Should().BeEquivalentTo([typeof(OpenLibraryBookProvider), typeof(AudnexusBookProvider)]);
+        Registered<IComicMetadataProvider>(services).Should().BeEquivalentTo([typeof(MetronComicProvider), typeof(ComicVineComicProvider)]);
+    }
+
+    [Fact]
+    public void Book_and_comic_request_servers_are_not_offered_yet()
+    {
+        var services = Load();
+
+        Registered<IRequestProvider>(services).Should().BeEquivalentTo([typeof(RadarrRequestProvider), typeof(SonarrRequestProvider)]);
+        Registered<IVoraPlugin>(services).Should().NotContain(type => type != null && type.IsDefined(typeof(NotOfferedAttribute), false));
+        Registered<ICalendarProvider>(services).Should().Contain(typeof(RadarrCalendarProvider)).And.NotContain([typeof(ChaptarrCalendarProvider), typeof(KapowarrCalendarProvider)]);
+    }
+
+    private static ServiceCollection Load()
     {
         var services = new ServiceCollection();
         var folder = Directory.CreateTempSubdirectory("vora-plugins-");
@@ -24,9 +46,7 @@ public class CatalogPluginLoadingTests
         {
             folder.Delete();
         }
-
-        Registered<IBookMetadataProvider>(services).Should().BeEquivalentTo([typeof(OpenLibraryBookProvider), typeof(AudnexusBookProvider)]);
-        Registered<IComicMetadataProvider>(services).Should().BeEquivalentTo([typeof(MetronComicProvider), typeof(ComicVineComicProvider)]);
+        return services;
     }
 
     private static IEnumerable<Type?> Registered<T>(IServiceCollection services) =>

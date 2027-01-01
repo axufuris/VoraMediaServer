@@ -121,7 +121,7 @@ public static class PluginLoaderExtensions
     }
 
     private static bool IsConcretePlugin(Type type) =>
-        typeof(IVoraPlugin).IsAssignableFrom(type) && !type.IsInterface && !type.IsAbstract;
+        typeof(IVoraPlugin).IsAssignableFrom(type) && !type.IsInterface && !type.IsAbstract && !type.IsDefined(typeof(NotOfferedAttribute), inherit: false);
 
     private static IEnumerable<Type> SafeGetTypes(Assembly assembly)
     {

@@ -24,12 +24,13 @@ import Button from '../../components/Client/Primitives/Button';
 import CloseButton from '../../components/Client/Primitives/CloseButton';
 import IconButton from '../../components/Client/Primitives/IconButton';
 import { TabStrip } from '../../components/Client/Primitives/Tabs';
+import { AGE_RATINGS } from '../../utils/bookProgress';
 import { Modal } from '../../components/Common/Modal';
 import { SelectField, TextField } from '../../components/Client/Primitives/Field';
 function newProfileDraft(): UserProfileVM {
     return {
         id: 'NEW', name: '', isAdmin: false, hasPin: false,
-        allowedMovieRatings: [], allowedTvRatings: [], allowedMusicRatings: [],
+        allowedMovieRatings: [], allowedTvRatings: [], allowedMusicRatings: [], allowedBookRatings: [],
         blockUnratedContent: false, hasAllLibraryAccess: true, allowedLibraryIds: [],
         hasAllIptvAccess: true, allowedIptvPlaylistIds: [], accessSchedules: [],
         canRecordLiveTv: false,
@@ -318,10 +319,12 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
         (profile.allowedMovieRatings?.length ?? 0) === 0
         && (profile.allowedTvRatings?.length ?? 0) === 0
         && (profile.allowedMusicRatings?.length ?? 0) === 0
+        && (profile.allowedBookRatings?.length ?? 0) === 0
     );
     const [editAllowedMovieRatings, setEditAllowedMovieRatings] = useState([...(profile.allowedMovieRatings || [])]);
     const [editAllowedTvRatings, setEditAllowedTvRatings] = useState([...(profile.allowedTvRatings || [])]);
     const [editAllowedMusicRatings, setEditAllowedMusicRatings] = useState([...(profile.allowedMusicRatings || [])]);
+    const [editAllowedBookRatings, setEditAllowedBookRatings] = useState([...(profile.allowedBookRatings || [])]);
     const [editBlockUnrated, setEditBlockUnrated] = useState(profile.blockUnratedContent);
     const [editHasAllLibs, setEditHasAllLibs] = useState(profile.hasAllLibraryAccess);
     const [editAllowedLibs, setEditAllowedLibs] = useState([...(profile.allowedLibraryIds || [])]);
@@ -359,11 +362,12 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
             const finalMovieRatings = editAllowAllRatings ? [] : editAllowedMovieRatings;
             const finalTvRatings = editAllowAllRatings ? [] : editAllowedTvRatings;
             const finalMusicRatings = editAllowAllRatings ? [] : editAllowedMusicRatings;
+            const finalBookRatings = editAllowAllRatings ? [] : editAllowedBookRatings;
 
             if (profile.id === 'NEW') {
-                await profileService.createProfile(user.id, editName, editImageUrl, finalPin || undefined, finalMovieRatings, finalTvRatings, finalMusicRatings, editHasAllLibs, editBlockUnrated, editAllowedLibs, editHasAllIptv, editAllowedIptv, editSchedules, editCanRecordLiveTv, editCanAddCustomPodcastFeeds, serverId);
+                await profileService.createProfile(user.id, editName, editImageUrl, finalPin || undefined, finalMovieRatings, finalTvRatings, finalMusicRatings, editHasAllLibs, editBlockUnrated, editAllowedLibs, editHasAllIptv, editAllowedIptv, editSchedules, editCanRecordLiveTv, editCanAddCustomPodcastFeeds, serverId, null, finalBookRatings);
             } else {
-                await profileService.updateProfile(profile.id, editName, editImageUrl, finalPin, finalMovieRatings, finalTvRatings, finalMusicRatings, editHasAllLibs, editBlockUnrated, editAllowedLibs, editHasAllIptv, editAllowedIptv, editSchedules, editCanRecordLiveTv, editCanAddCustomPodcastFeeds, serverId);
+                await profileService.updateProfile(profile.id, editName, editImageUrl, finalPin, finalMovieRatings, finalTvRatings, finalMusicRatings, editHasAllLibs, editBlockUnrated, editAllowedLibs, editHasAllIptv, editAllowedIptv, editSchedules, editCanRecordLiveTv, editCanAddCustomPodcastFeeds, serverId, null, finalBookRatings);
             }
             onClose();
             onRefresh();
@@ -489,6 +493,7 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
                                             setEditAllowedMovieRatings([]);
                                             setEditAllowedTvRatings([]);
                                             setEditAllowedMusicRatings([]);
+                                            setEditAllowedBookRatings([]);
                                         }
                                     }} className="accent-[var(--vora-accent-500)] w-4 h-4" />
                                     <span className="text-sm font-bold text-[var(--vora-accent-text)]">Allow All</span>
@@ -498,7 +503,7 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
                             {!editAllowAllRatings && (
                                 <div className="space-y-4">
                                     <p className="text-xs text-[var(--vora-text-disabled)]">
-                                        Movies, TV and music are limited separately. Leave a section with nothing selected to allow everything in it.
+                                        Movies, TV, music and books are limited separately. Leave a section with nothing selected to allow everything in it.
                                     </p>
                                     <div>
                                         <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-disabled)] mb-2">Movies</label>
@@ -530,6 +535,18 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
                                             {['Clean', 'Explicit'].map(rating => (
                                                 <label key={rating} className={`flex items-center justify-center p-2 rounded border cursor-pointer select-none transition-colors ${editAllowedMusicRatings.includes(rating) ? 'bg-[var(--vora-accent-soft)] border-[var(--vora-accent-500)] text-[var(--vora-accent-text)] font-bold' : 'bg-[var(--vora-bg-sunken)] border-[var(--vora-border-subtle)] text-[var(--vora-text-muted)] hover:bg-[var(--vora-bg-surface)] hover:text-[var(--vora-text-primary)]'}`}>
                                                     <input type="checkbox" className="hidden" checked={editAllowedMusicRatings.includes(rating)} onChange={(e) => setEditAllowedMusicRatings(prev => e.target.checked ? [...prev, rating] : prev.filter(r => r !== rating))} />
+                                                    {rating}
+                                                </label>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-xs font-bold uppercase tracking-widest text-[var(--vora-text-disabled)] mb-2">Books</label>
+                                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-[var(--vora-bg-canvas)] p-3 rounded-md border border-[var(--vora-border-subtle)]">
+                                            {AGE_RATINGS.map(rating => (
+                                                <label key={rating} className={`flex items-center justify-center p-2 rounded border cursor-pointer select-none transition-colors ${editAllowedBookRatings.includes(rating) ? 'bg-[var(--vora-accent-soft)] border-[var(--vora-accent-500)] text-[var(--vora-accent-text)] font-bold' : 'bg-[var(--vora-bg-sunken)] border-[var(--vora-border-subtle)] text-[var(--vora-text-muted)] hover:bg-[var(--vora-bg-surface)] hover:text-[var(--vora-text-primary)]'}`}>
+                                                    <input type="checkbox" className="hidden" checked={editAllowedBookRatings.includes(rating)} onChange={(e) => setEditAllowedBookRatings(prev => e.target.checked ? [...prev, rating] : prev.filter(r => r !== rating))} />
                                                     {rating}
                                                 </label>
                                             ))}

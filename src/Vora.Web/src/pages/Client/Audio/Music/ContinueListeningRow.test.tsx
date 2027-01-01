@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import type { SmartListEntry } from '../../../../api/Collections/smartListService';
 import type { MusicResumeItemVM } from '../../../../api/Music/musicService';
 
@@ -11,6 +12,7 @@ const mocks = vi.hoisted(() => ({
     hideEpisode: vi.fn(),
     confirm: vi.fn(),
     alert: vi.fn(),
+    hideBook: vi.fn(),
 }));
 
 vi.mock('../../../../contexts/usePlayer', () => ({ usePlayer: () => ({ playMedia: mocks.playMedia, playQueue: mocks.playQueue }) }));
@@ -18,6 +20,7 @@ vi.mock('../../../../api/Music/musicService', () => ({
     musicService: { getResumeQueue: mocks.getResumeQueue, hideResume: mocks.hideResume, getTrackStreamUrl: (id: string) => `/stream/${id}` },
 }));
 vi.mock('../../../../api/Podcasts/podcastService', () => ({ podcastService: { hideFromContinueListening: mocks.hideEpisode } }));
+vi.mock('../../../../api/Books/bookService', () => ({ bookService: { hideFromContinueListening: mocks.hideBook } }));
 vi.mock('../../../../dialogs', () => ({ useDialog: () => ({ confirm: mocks.confirm, alert: mocks.alert }) }));
 vi.mock('../../../../utils/serverVault', () => ({
     serverVault: { getServer: () => ({ id: 's1', url: 'https://vora.test' }), getActiveServer: () => ({ id: 's1', url: 'https://vora.test' }) },
@@ -53,10 +56,22 @@ const episode: SmartListEntry = {
     },
 };
 
+const audiobook: SmartListEntry = {
+    kind: 'Audiobook',
+    id: 'b1',
+    title: 'Night Train',
+    subtitle: 'Ada Writer',
+    imageUrl: '/cover.jpg',
+    audiobook: {
+        id: 'b1', title: 'Night Train', coverUrl: '/cover.jpg', authors: 'Ada Writer', positionSeconds: 400, lengthSeconds: 1200, secondsLeft: 800,
+        progress: 0.33, lastListenedAt: '2026-12-20T20:00:00Z',
+    },
+};
+
 const renderRow = (entries: SmartListEntry[]) => {
     const onOpenList = vi.fn();
     const onChanged = vi.fn();
-    const view = render(<ContinueListeningRow entries={entries} serverId="s1" onOpenList={onOpenList} onChanged={onChanged} />);
+    const view = render(<MemoryRouter><ContinueListeningRow entries={entries} serverId="s1" onOpenList={onOpenList} onChanged={onChanged} /></MemoryRouter>);
     return { ...view, onOpenList, onChanged };
 };
 
@@ -67,6 +82,26 @@ describe('ContinueListeningRow', () => {
         mocks.confirm.mockResolvedValue(true);
         mocks.hideResume.mockResolvedValue(undefined);
         mocks.hideEpisode.mockResolvedValue(undefined);
+    });
+
+    it('plays an audiobook straight away and says how much is left', () => {
+        renderRow([audiobook]);
+
+        expect(screen.getByText('13 min left')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: /^Night Train/ }));
+
+        expect(mocks.playMedia).toHaveBeenCalledWith(expect.objectContaining({ id: 'b1', playbackContextType: 'Audiobook', serverId: 's1' }));
+    });
+
+    it('takes an audiobook off the row from its menu', async () => {
+        mocks.hideBook.mockResolvedValue({});
+        const { onChanged } = renderRow([audiobook]);
+
+        fireEvent.contextMenu(screen.getByText('Night Train'));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Remove from Continue Listening' }));
+
+        await waitFor(() => expect(onChanged).toHaveBeenCalled());
+        expect(mocks.hideBook).toHaveBeenCalledWith('b1', 's1');
     });
 
     it('draws nothing when there is nothing to continue', () => {
