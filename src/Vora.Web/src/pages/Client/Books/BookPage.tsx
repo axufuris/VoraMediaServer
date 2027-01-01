@@ -175,12 +175,12 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                         >
                             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                         </HeroIconButton>
-<<<<<<< HEAD
+<<<<<<< 9c7ba760
 =======
                         <HeroIconButton label={wantedLabel(book.format, isWanted)} active={isWanted} onClick={() => { void toggleWanted(); }}>
                             <BookmarkIcon size={20} filled={isWanted} />
                         </HeroIconButton>
->>>>>>> b903d818833bb7da1d300957a97d61fd3e292fe4
+>>>>>>> origin/books-metadata
                         <HeroMoreButton title={book.title} entries={[...actions.menuFor(book, { onBookPage: true }), ...adminEntries]} />
                     </>
                 }

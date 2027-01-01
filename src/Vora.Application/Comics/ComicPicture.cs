@@ -67,7 +67,7 @@ internal static class ComicPicture
         return result.ToArray();
     }
 
-<<<<<<< HEAD
+<<<<<<< 9c7ba760
 =======
     private static RotateMode TurnOf(AvifDetails avif) => avif.TurnsLeft switch
     {
@@ -84,7 +84,7 @@ internal static class ComicPicture
         _ => FlipMode.None
     };
 
->>>>>>> b903d818833bb7da1d300957a97d61fd3e292fe4
+>>>>>>> origin/books-metadata
     private static (int Width, int Height)? Identify(ReadOnlySpan<byte> content)
     {
         try

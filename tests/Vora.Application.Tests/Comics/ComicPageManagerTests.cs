@@ -23,11 +23,11 @@ public sealed class ComicPageManagerTests : IDisposable
     public ComicPageManagerTests()
     {
         var signer = new StreamingTokenSigner(Microsoft.Extensions.Options.Options.Create(new Application.Auth.JwtOptions { SecretKey = new string('k', 64) }), NullLogger<StreamingTokenSigner>.Instance);
-<<<<<<< HEAD
+<<<<<<< 9c7ba760
         var reader = new ComicReader(new ComicPageCache(Path.Combine(_root, "cache"), 100_000_000, NullLogger<ComicPageCache>.Instance), Substitute.For<IPdfPages>());
 =======
         var reader = new ComicReader(new ComicPageCache(Path.Combine(_root, "cache"), 100_000_000, NullLogger<ComicPageCache>.Instance), Substitute.For<IPdfPages>(), Substitute.For<IAvifDecoder>());
->>>>>>> b903d818833bb7da1d300957a97d61fd3e292fe4
+>>>>>>> origin/books-metadata
         _comics.GetFactsAsync(_issue, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(new ComicFacts(_issue, Guid.NewGuid(), 3, ComicDirection.LeftToRight));
         _manager = new ComicPageManager(_comics, reader, signer, NullLogger<ComicPageManager>.Instance);
     }

@@ -97,11 +97,11 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
     {
         await using var db = database.NewContext();
         var books = new BookRepository(db, new Vora.Application.Books.Details.CatalogCredits([], []));
-<<<<<<< HEAD
+<<<<<<< 9c7ba760
         return await act(books, new ReadingManager(books, new ReadingStateRepository(db), _notifier));
 =======
         return await act(books, new ReadingManager(books, new ReadingStateRepository(db), Substitute.For<Vora.Application.Watchlist.IReadingWatchlist>(), _notifier));
->>>>>>> b903d818833bb7da1d300957a97d61fd3e292fe4
+>>>>>>> origin/books-metadata
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
