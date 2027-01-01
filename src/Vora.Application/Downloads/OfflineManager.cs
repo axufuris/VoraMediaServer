@@ -8,6 +8,7 @@ using Vora.Application.Comics;
 using Vora.Application.Media;
 using Vora.Application.Settings;
 using Vora.Application.Streaming;
+using Vora.Application.Users.AccessHours;
 using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Media;
@@ -36,7 +37,8 @@ public sealed class OfflineManager(
     IAudioTranscodeService audio,
     ISubtitleExtractionService subtitles,
     IStreamingTokenSigner signer,
-    ISystemSettingsRepository settings) : IOfflineManager
+    ISystemSettingsRepository settings,
+    IProfileHours hours) : IOfflineManager
 {
     public const int MostToCheck = 1000;
     public const int MostToPrepare = 50;
@@ -51,6 +53,8 @@ public sealed class OfflineManager(
     private const string FromSubtitle = "subtitle";
     private const string FromConversion = "audio";
     private const string ConvertedFormat = "mp3";
+    private const int MostDaysOfHours = 90;
+    private const string AppleLossless = "alac";
     private const int MusicKbps = 192;
     private const int RetryAfterSeconds = 5;
     private static readonly TimeSpan Ttl = TimeSpan.FromHours(24);
@@ -66,7 +70,8 @@ public sealed class OfflineManager(
             RemoveAll = removeAll,
             DeviceKey = deviceKey,
             ValidForSeconds = days > 0 ? (long)TimeSpan.FromDays(days).TotalSeconds : null,
-            BestQuality = viewer.BestQuality
+            BestQuality = viewer.BestQuality,
+            OpenTimes = hours.OpenTimes(viewer.ProfileId, days > 0 ? Math.Min(days, MostDaysOfHours) : MostDaysOfHours)
         };
         if (isAllowed && !removeAll) answer.Items = await StatesAsync(viewer, request.Items, cancellationToken);
         return answer;
@@ -251,7 +256,7 @@ public sealed class OfflineManager(
             var source = new FileInfo(part.FilePath);
             var ending = source.Extension.TrimStart('.').ToLowerInvariant();
             var size = source.Length;
-            if (work.Plays(ending))
+            if (work.Plays(ending) && (!IsAppleLossless(title, part) || work.Plays(AppleLossless)))
             {
                 answer.Files.Add(Audio(part, index, ending, $"{FromLibrary}|{part.Id:N}", size, startsAt, seconds));
             }
@@ -433,6 +438,9 @@ public sealed class OfflineManager(
     private static List<MediaPart> InOrder(MediaItem title) => title.MediaParts.OrderBy(p => p.PartNumber).ThenBy(p => p.Id).ToList();
 
     private static string TypeOf(MediaItem title) => title is Book book ? book.Format.ToString() : title.GetType().Name;
+
+    private static bool IsAppleLossless(MediaItem title, MediaPart part) =>
+        part.AudioTracks.Any(track => track.Codec == AppleLossless) || title is Track { AudioCodec: AppleLossless };
 
     private static bool IsPdf(MediaPart part) => Path.GetExtension(part.FilePath).Equals($".{EbookFormats.Pdf}", StringComparison.OrdinalIgnoreCase);
 

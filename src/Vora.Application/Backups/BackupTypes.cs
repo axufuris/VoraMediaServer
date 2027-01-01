@@ -35,6 +35,9 @@ public sealed class BackupSettings
     public int Minute { get; set; }
     public DayOfWeek DayOfWeek { get; set; } = DayOfWeek.Sunday;
     public int DayOfMonth { get; set; } = 1;
+
+    // The IANA zone the time was set in. Empty is the server's.
+    public string? TimeZone { get; set; }
     public int MaxToKeep { get; set; } = 10;
     public string? OverrideDirectory { get; set; }
     public DateTime? LastSuccessfulRunUtc { get; set; }

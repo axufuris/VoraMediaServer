@@ -7,9 +7,9 @@ internal sealed class ZipComicArchive : ComicArchive
     private readonly BookArchive _zip;
     private readonly long _maxPageBytes;
 
-    public ZipComicArchive(string path, ComicLimits limits)
+    public ZipComicArchive(FileStream file, ComicLimits limits)
     {
-        _zip = BookArchive.Open(path, limits.ForBookArchive());
+        _zip = BookArchive.Open(file, limits.ForBookArchive());
         _maxPageBytes = limits.MaxPageBytes;
         Entries = _zip.Entries.Select(entry => new ComicEntry(entry.Name, entry.Length)).ToList();
     }

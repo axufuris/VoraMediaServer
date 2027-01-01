@@ -1,33 +1,37 @@
 using Vora.Application.Backups.ViewModels;
+using Vora.Application.Settings.Schedules;
 
 namespace Vora.Application.Backups;
 
 public static class BackupSettingsMapper
 {
-    public static BackupSettingsVM ToVM(BackupSettings s, string effectiveDirectory, List<AvailableSectionVM> available, TimeZoneInfo scheduleZone, DateTime nowUtc)
+    public static BackupSettingsVM ToVM(BackupSettings s, string effectiveDirectory, List<AvailableSectionVM> available, ScheduleView view)
     {
+        var runsIn = view.ZoneOf(s.TimeZone);
+        var times = BackupTimes.Show(s, view, view.ShownIn);
         return new BackupSettingsVM
         {
             AutoBackupEnabled = s.AutoBackupEnabled,
             Cadence = s.Cadence.ToString(),
-            Hour = s.Hour,
-            Minute = s.Minute,
-            DayOfWeek = s.DayOfWeek.ToString(),
-            DayOfMonth = s.DayOfMonth,
+            Hour = times.Hour,
+            Minute = times.Minute,
+            DayOfWeek = times.DayOfWeek.ToString(),
+            DayOfMonth = times.DayOfMonth,
             MaxToKeep = s.MaxToKeep,
             OverrideDirectory = s.OverrideDirectory,
             EffectiveDirectory = effectiveDirectory,
             LastSuccessfulRunUtc = s.LastSuccessfulRunUtc,
-            NextScheduledRunUtc = BackupScheduleEvaluator.GetDisplayedNextRunUtc(s, nowUtc, scheduleZone),
-            ScheduleTimeZone = scheduleZone.Id,
+            NextScheduledRunUtc = BackupScheduleEvaluator.GetDisplayedNextRunUtc(s, view.UtcNow, runsIn),
+            ScheduleTimeZone = times.Zone.Id,
+            SetInTimeZone = runsIn.Id,
             IncludedSectionKeys = BackupSectionSelection.IncludedKeys(s, available.Select(a => a.Key)),
             AvailableSections = available
         };
     }
 
-    public static BackupSettings FromVM(BackupSettingsVM vm, BackupSettings existing, IEnumerable<string> availableKeys)
+    public static BackupSettings FromVM(BackupSettingsVM vm, BackupSettings existing, IEnumerable<string> availableKeys, ScheduleView view)
     {
-        return new BackupSettings
+        var updated = new BackupSettings
         {
             AutoBackupEnabled = vm.AutoBackupEnabled,
             Cadence = Enum.TryParse<BackupCadence>(vm.Cadence, true, out var cadence) ? cadence : BackupCadence.Daily,
@@ -40,5 +44,7 @@ public static class BackupSettingsMapper
             LastSuccessfulRunUtc = existing.LastSuccessfulRunUtc,
             ExcludedSectionKeys = BackupSectionSelection.ExcludedKeys(vm.IncludedSectionKeys, availableKeys)
         };
+        BackupTimes.Apply(updated, existing, vm.ScheduleTimeZone, view);
+        return updated;
     }
 }

@@ -10,4 +10,7 @@ public class PluginSettingFieldVM
     public string Placeholder { get; set; } = string.Empty;
     public bool Required { get; set; }
     public List<string> Options { get; set; } = new();
+
+    // For a time of day: the zone it was set in.
+    public string? TimeZone { get; set; }
 }

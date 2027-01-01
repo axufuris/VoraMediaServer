@@ -60,7 +60,7 @@ export function ServerStep({ serverId, settings, onSettings }: SetupStepProps) {
     const zones = suggestion && !SCHEDULE_TIME_ZONES.includes(suggestion) ? [suggestion, ...SCHEDULE_TIME_ZONES] : SCHEDULE_TIME_ZONES;
     return (
         <>
-            <StepHeading eyebrow="Basics" title="Your server" lead="These are shown in the apps and decide when scheduled jobs run." />
+            <StepHeading eyebrow="Basics" title="Your server" lead="These are shown in the apps and decide when a day starts on this server." />
             <SetupCard>
                 <div>
                     <FieldLabel htmlFor="setup-server-name">Server name</FieldLabel>
@@ -75,7 +75,7 @@ export function ServerStep({ serverId, settings, onSettings }: SetupStepProps) {
                     <Hint>Titles and descriptions are fetched in this language. Anything without a translation stays in its original language.</Hint>
                 </div>
                 <div>
-                    <FieldLabel htmlFor="setup-time-zone">Time zone</FieldLabel>
+                    <FieldLabel htmlFor="setup-time-zone">Server time zone</FieldLabel>
                     <SelectField id="setup-time-zone" className="max-w-md" value={settings.scheduleTimeZone || ''} onChange={e => onSettings({ scheduleTimeZone: e.target.value })}>
                         <option value="">{windowsInstall ? "Server default (this PC's time zone)" : 'Server default (container clock)'}</option>
                         {zones.map(tz => <option key={tz} value={tz}>{tz.replace(/_/g, ' ')}</option>)}
@@ -86,7 +86,7 @@ export function ServerStep({ serverId, settings, onSettings }: SetupStepProps) {
                             <Button type="button" onClick={() => onSettings({ scheduleTimeZone: suggestion })} variant="link">Use it</Button>
                         </p>
                     )}
-                    <Hint>Every scheduled time in Vora (nightly scan, intro detection, thumbnails, guide updates) follows this clock.{windowsInstall ? '' : ' The container clock is usually UTC.'}</Hint>
+                    <Hint>Decides when a day starts and ends, and when the jobs run that you don't set a time for yourself. Times you set are in your own time zone.{windowsInstall ? '' : ' The container clock is usually UTC.'}</Hint>
                 </div>
             </SetupCard>
         </>

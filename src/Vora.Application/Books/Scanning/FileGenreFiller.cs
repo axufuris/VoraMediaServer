@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
+using Vora.Application.Logging;
 using Vora.Plugins.Interfaces;
 
 namespace Vora.Application.Books.Scanning;
@@ -24,6 +25,7 @@ public sealed class FileGenreFiller(IFileGenreRepository titles, ILogger<FileGen
 
     public async Task FillAsync(Guid libraryId, Func<string, CancellationToken, Task<IReadOnlyList<string>?>> read, ITaskProgressReporter progress, CancellationToken cancellationToken = default)
     {
+        using var inLibrary = logger.BeginScope(new LogSubject { LibraryId = libraryId, Job = ReadingJobs.Genres });
         var awaiting = await titles.GetAwaitingAsync(libraryId, cancellationToken);
         int done = 0, filled = 0;
         foreach (var batch in awaiting.Chunk(SavedAtOnce))
@@ -32,6 +34,7 @@ public sealed class FileGenreFiller(IFileGenreRepository titles, ILogger<FileGen
             var found = new ConcurrentDictionary<Guid, IReadOnlyList<string>>();
             await Parallel.ForEachAsync(batch, new ParallelOptions { MaxDegreeOfParallelism = FilesReadAtOnce, CancellationToken = cancellationToken }, async (title, ct) =>
             {
+                using var inTitle = logger.BeginScope(new LogSubject { Item = Path.GetFileName(title.FilePath), ItemId = title.Id });
                 try
                 {
                     if (File.Exists(title.FilePath) && await read(title.FilePath, ct) is { } genres) found[title.Id] = genres;

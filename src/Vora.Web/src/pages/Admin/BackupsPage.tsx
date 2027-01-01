@@ -20,6 +20,7 @@ import RestoreResultView from '../../components/Admin/Backups/RestoreResultView'
 import BackupFolderMapping from '../../components/Admin/Backups/BackupFolderMapping';
 import { folderMappings, initialFolderTargets, type FolderTargets } from '../../components/Admin/Backups/backupFolders';
 import { formatBackupSize, formatRowCount, groupBackupSections } from '../../components/Admin/Backups/backupSections';
+import BackupZoneNote from '../../components/Admin/Primitives/BackupZoneNote';
 import InfoTip from '../../components/Admin/Primitives/InfoTip';
 import Button from '../../components/Client/Primitives/Button';
 import CloseButton from '../../components/Client/Primitives/CloseButton';
@@ -579,9 +580,7 @@ function SettingsTab({ serverId }: { serverId?: string }) {
 
                     {settings.cadence !== 'Off' && (
                         <div className="grid grid-cols-2 gap-3">
-                            <p className="col-span-2 text-xs text-[var(--vora-text-muted)]">
-                                Times follow the server time zone{settings.scheduleTimeZone ? ` (${settings.scheduleTimeZone})` : ''}, set under Settings.
-                            </p>
+                            <div className="col-span-2"><BackupZoneNote settings={settings} /></div>
                             <div>
                                 <label className="block text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide mb-1">Hour</label>
                                 <TextField type="number" min={0} max={23} value={settings.hour} onChange={e => update('hour', Math.max(0, Math.min(23, Number(e.target.value))))} />

@@ -10,6 +10,7 @@ using Vora.Application.Media;
 using Vora.Application.Metadata;
 using Vora.Application.Posters;
 using Vora.Application.Settings;
+using Vora.Application.Settings.Schedules;
 using Vora.Application.Tasks;
 using Vora.Application.Thumbnails;
 using Vora.Domain.Entities.Library;
@@ -105,11 +106,21 @@ public class ScheduledJobWorker : BackgroundService
 
         var settings = await settingsRepo.GetSettingsAsync();
 
-        // Read against the admin's own clock, not the container's. Every time on
-        // the settings page is a wall-clock time somebody typed meaning their
-        // own night; a container with no TZ set would otherwise compare them
-        // against UTC.
-        var now = ScheduleClock.Now(settings.ScheduleTimeZone, DateTime.UtcNow);
+        // Each time is read against the clock of the zone it was set in, not the
+        // container's, which is UTC unless someone gave it a zone.
+        var utcNow = DateTime.UtcNow;
+        DateTime Now(TimeZoneInfo zone) => TimeZoneInfo.ConvertTimeFromUtc(utcNow, zone);
+        bool IsDue(DailyScheduleGate gate, TimeSpan time, TimeZoneInfo zone) => gate.IsDue(time, Now(zone), zone.Id);
+
+        var nightly = settings.ZoneOf(ServerSchedules.NightlyScan);
+        var detection = settings.ZoneOf(ServerSchedules.Detection);
+        var thumbnails = settings.ZoneOf(ServerSchedules.VideoThumbnails);
+        var markers = settings.ZoneOf(ServerSchedules.OnlineMarkers);
+        var healthCheck = settings.ZoneOf(ServerSchedules.IptvHealthCheck);
+        var server = ScheduleClock.Resolve(settings.ScheduleTimeZone);
+        var view = new ScheduleView(server, null, utcNow);
+        var ai = view.ZoneOf(await settingsRepo.GetPluginSettingAsync("openai_recommendations", ServerSchedules.PluginZoneKey("schedule_time")));
+        var overlays = view.ZoneOf(await settingsRepo.GetPluginSettingAsync("local_imagesharp_overlays", ServerSchedules.PluginZoneKey("schedule_time")));
 
         var aiScheduleStr = await settingsRepo.GetPluginSettingAsync("openai_recommendations", "schedule_time");
         var aiParsed = TimeSpan.TryParse(string.IsNullOrWhiteSpace(aiScheduleStr) ? "02:00" : aiScheduleStr, out var aiTime);
@@ -117,7 +128,7 @@ public class ScheduledJobWorker : BackgroundService
         var overlayScheduleStr = await settingsRepo.GetPluginSettingAsync("local_imagesharp_overlays", "schedule_time");
         var overlayParsed = TimeSpan.TryParse(string.IsNullOrWhiteSpace(overlayScheduleStr) ? "03:00" : overlayScheduleStr, out var overlayTime);
 
-        if (_nightlyScan.IsDue(settings.NightlyScanTime, now) && settings.EnableNightlyScan)
+        if (IsDue(_nightlyScan, settings.NightlyScanTime, nightly) && settings.EnableNightlyScan)
         {
             _logger.LogInformation("Triggering Scheduled Nightly Library Scan.");
 
@@ -132,10 +143,10 @@ public class ScheduledJobWorker : BackgroundService
 
             taskQueue.QueueOverlayOrphanSweep();
 
-            _nightlyScan.MarkRan(now);
+            _nightlyScan.MarkRan(Now(nightly));
         }
 
-        if (_trashPurge.IsDue(settings.NightlyScanTime, now) && settings.EnableTrashAutoPurge && settings.MissingMediaRetentionDays > 0)
+        if (IsDue(_trashPurge, settings.NightlyScanTime, nightly) && settings.EnableTrashAutoPurge && settings.MissingMediaRetentionDays > 0)
         {
             var mediaManager = scope.ServiceProvider.GetRequiredService<IMediaManager>();
             var purged = await mediaManager.PurgeExpiredTrashAsync(settings.MissingMediaRetentionDays);
@@ -144,7 +155,7 @@ public class ScheduledJobWorker : BackgroundService
                 _logger.LogInformation("Purged {Count} expired missing media item(s) past the {Days}-day retention window.", purged, settings.MissingMediaRetentionDays);
             }
 
-            _trashPurge.MarkRan(now);
+            _trashPurge.MarkRan(Now(nightly));
         }
 
         // Daily, but cheap on any day but the first: the refresher only asks about
@@ -152,11 +163,11 @@ public class ScheduledJobWorker : BackgroundService
         // tied to EnableNightlyScan — popularity has nothing to do with whether
         // the library is rescanned, and the refresher is a no-op when no listening
         // provider is configured.
-        if (_musicPopularity.IsDue(settings.NightlyScanTime, now))
+        if (IsDue(_musicPopularity, settings.NightlyScanTime, nightly))
         {
             taskQueue.QueueRefreshMusicPopularity();
             taskQueue.QueueRateMusicContent();
-            _musicPopularity.MarkRan(now);
+            _musicPopularity.MarkRan(Now(nightly));
         }
 
         // Queued before analysis on purpose: the two share the library-maint
@@ -166,7 +177,7 @@ public class ScheduledJobWorker : BackgroundService
         bool shouldRunThumbnails = settings.VideoThumbnailGeneration == Domain.Enums.DetectionTrigger.OnSchedule ||
                                    settings.VideoThumbnailGeneration == Domain.Enums.DetectionTrigger.OnAdditionAndSchedule;
 
-        if (_videoThumbnails.IsDue(settings.VideoThumbnailScheduleTime, now) && shouldRunThumbnails)
+        if (IsDue(_videoThumbnails, settings.VideoThumbnailScheduleTime, thumbnails) && shouldRunThumbnails)
         {
             _logger.LogInformation("Triggering Scheduled Video Thumbnail Generation.");
 
@@ -186,13 +197,13 @@ public class ScheduledJobWorker : BackgroundService
                 taskQueue.QueueGenerateLibraryVideoThumbnails(lib.Id, lib.Name, isScheduleTrigger: true);
             }
 
-            _videoThumbnails.MarkRan(now);
+            _videoThumbnails.MarkRan(Now(thumbnails));
         }
 
         bool shouldRunDetections = settings.RunDetections == Domain.Enums.DetectionTrigger.OnSchedule ||
                                    settings.RunDetections == Domain.Enums.DetectionTrigger.OnAdditionAndSchedule;
 
-        if (_silenceDetection.IsDue(settings.DetectionScheduleTime, now) && shouldRunDetections)
+        if (IsDue(_silenceDetection, settings.DetectionScheduleTime, detection) && shouldRunDetections)
         {
             _logger.LogInformation("Triggering Scheduled Silence Detection.");
 
@@ -203,17 +214,17 @@ public class ScheduledJobWorker : BackgroundService
                 taskQueue.QueueAnalyzeLibraryMediaContent(lib.Id, lib.Name, isScheduleTrigger: true);
             }
 
-            _silenceDetection.MarkRan(now);
+            _silenceDetection.MarkRan(Now(detection));
         }
 
-        if (_onlineMarkers.IsDue(settings.OnlineMarkersSyncTime, now))
+        if (IsDue(_onlineMarkers, settings.OnlineMarkersSyncTime, markers))
         {
             var onlineMarkers = scope.ServiceProvider.GetRequiredService<Vora.Application.Analysis.OnlineMarkers.IOnlineMarkerManager>();
             if (await onlineMarkers.HasDailyWorkAsync()) taskQueue.QueueSyncOnlineMarkers();
-            _onlineMarkers.MarkRan(now);
+            _onlineMarkers.MarkRan(Now(markers));
         }
 
-        if (_chronologySync.IsDue(settings.NightlyScanTime, now) && settings.EnableNightlyScan)
+        if (IsDue(_chronologySync, settings.NightlyScanTime, nightly) && settings.EnableNightlyScan)
         {
             _logger.LogInformation("Triggering Scheduled Chronology Auto-Syncs.");
 
@@ -227,10 +238,10 @@ public class ScheduledJobWorker : BackgroundService
                 }
             }
 
-            _chronologySync.MarkRan(now);
+            _chronologySync.MarkRan(Now(nightly));
         }
 
-        if (_contentSync.IsDue(settings.NightlyScanTime, now) && settings.EnableNightlyScan)
+        if (IsDue(_contentSync, settings.NightlyScanTime, nightly) && settings.EnableNightlyScan)
         {
             _logger.LogInformation("Triggering Scheduled Collection Auto-Fills.");
 
@@ -244,10 +255,10 @@ public class ScheduledJobWorker : BackgroundService
                 }
             }
 
-            _contentSync.MarkRan(now);
+            _contentSync.MarkRan(Now(nightly));
         }
 
-        if (aiParsed && _aiEmbed.IsDue(aiTime, now))
+        if (aiParsed && IsDue(_aiEmbed, aiTime, ai))
         {
             var isAiEnabled = await settingsRepo.GetPluginSettingAsync("openai_recommendations", "is_enabled");
             if (isAiEnabled != "false")
@@ -263,10 +274,10 @@ public class ScheduledJobWorker : BackgroundService
                 taskQueue.QueueGenerateAiPlaylists();
             }
 
-            _aiEmbed.MarkRan(now);
+            _aiEmbed.MarkRan(Now(ai));
         }
 
-        if (overlayParsed && _overlaySync.IsDue(overlayTime, now))
+        if (overlayParsed && IsDue(_overlaySync, overlayTime, overlays))
         {
             var isOverlayEnabledStr = await settingsRepo.GetPluginSettingAsync("local_imagesharp_overlays", "enable_schedule");
 
@@ -281,19 +292,19 @@ public class ScheduledJobWorker : BackgroundService
                 }
             }
 
-            _overlaySync.MarkRan(now);
+            _overlaySync.MarkRan(Now(overlays));
         }
 
-        if (_iptvSync.IsDue(settings.IptvSyncTime, now))
+        if (IsDue(_iptvSync, settings.IptvSyncTime, server))
         {
             _logger.LogInformation("Triggering Scheduled IPTV Channel and EPG Sync.");
 
             taskQueue.QueueIptvScheduledSync();
 
-            _iptvSync.MarkRan(now);
+            _iptvSync.MarkRan(Now(server));
         }
 
-        if (_iptvHealthCheck.IsDue(settings.IptvHealthCheckTime, now))
+        if (IsDue(_iptvHealthCheck, settings.IptvHealthCheckTime, healthCheck))
         {
             var iptvManager = scope.ServiceProvider.GetRequiredService<IIptvManager>();
             var playlists = await iptvManager.GetAllPlaylistsAsync();
@@ -307,7 +318,7 @@ public class ScheduledJobWorker : BackgroundService
                 }
             }
 
-            _iptvHealthCheck.MarkRan(now);
+            _iptvHealthCheck.MarkRan(Now(healthCheck));
         }
 
     }

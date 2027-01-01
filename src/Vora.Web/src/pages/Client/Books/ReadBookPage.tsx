@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { dictionaryService } from '../../../api/Books/dictionaryService';
 import { bookService, type BookDetails, type BookPages, type ReadingState } from '../../../api/Books/bookService';
+import { readingActivityService } from '../../../api/Books/readingActivityService';
 import FinishedEbook from '../../../components/Reader/FinishedEbook';
 import Button from '../../../components/Client/Primitives/Button';
 import EmptyState from '../../../components/Client/Primitives/EmptyState';
@@ -12,6 +13,7 @@ import PageBookReader from '../../../components/Reader/PageBookReader';
 import { pageFor } from '../../../components/Reader/pagePlaces';
 import { useOwnNarration } from '../../../components/Reader/useOwnNarration';
 import { useBookRecap } from '../../../components/Reader/useBookRecap';
+import { useBookTranslation } from '../../../components/Reader/useBookTranslation';
 import { useReaderNotes } from '../../../components/Reader/useReaderNotes';
 import { useReadingPlace } from '../../../components/Reader/useReadingPlace';
 import { spokenLanguage, useVoiceNarration } from '../../../components/Reader/useVoiceNarration';
@@ -130,7 +132,10 @@ function OpenReader({ open, serverId, onClose, onFailed, next }: OpenReaderProps
     const [baseUrl, setBaseUrl] = useState(open.baseUrl);
     const [start, setStart] = useState({ locator: open.startLocator, opening: 0 });
     const [ownNarration, setOwnNarration] = useState<string | null>(null);
-    const ownSound = useOwnNarration(ownNarration, () => void dialog.alert("This book's recording can't be played."));
+    const ownSound = useOwnNarration(ownNarration, () => {
+        readingActivityService.report({ kind: 'narration', message: "The book's own recording could not be played.", itemId: book.id }, serverId);
+        void dialog.alert("This book's recording can't be played.");
+    });
     const recorded = useReadAlong(open.narration, serverId) ?? ownSound;
     const voraVoices = useVoraVoices(serverId);
     const [aloudSettings, changeAloudSettings] = useAloudSettings();
@@ -138,13 +143,17 @@ function OpenReader({ open, serverId, onClose, onFailed, next }: OpenReaderProps
     const aloud = useVoiceNarration({
         address: open.narration || ownNarration ? null : baseUrl,
         settings: aloudSettings, voraVoices, language,
-        onFailed: () => void dialog.alert("This book can't be read aloud right now. Try again in a moment."),
+        onFailed: () => {
+            readingActivityService.report({ kind: 'narration', message: 'The book could not be read aloud.', itemId: book.id }, serverId);
+            void dialog.alert("This book can't be read aloud right now. Try again in a moment.");
+        },
     });
     const { currentMedia, isMinimized } = usePlayer();
     const readingAlong = useReadingAlong();
     const renewals = useRef(0);
     const notes = useReaderNotes(book.id, book.title, serverId);
     const recap = useBookRecap(book.id, serverId);
+    const translation = useBookTranslation(book.id, serverId);
     const { dictionary } = useFeatureFlags();
     const lookUp = useCallback((word: string, language?: string) => dictionaryService.lookUp(word, language, serverId), [serverId]);
 
@@ -191,9 +200,11 @@ function OpenReader({ open, serverId, onClose, onFailed, next }: OpenReaderProps
             readAlong={recorded ?? aloud}
             aloudOptions={!recorded && aloud ? <AloudOptions settings={aloudSettings} onChange={changeAloudSettings} voraVoices={voraVoices} language={language} /> : undefined}
             onNarration={setOwnNarration}
+            onProblem={(kind, message, position) => readingActivityService.report({ kind, message, itemId: book.id, position }, serverId)}
             startReadingAlong={open.startReadingAlong}
             abovePlayer={currentMedia !== null && isMinimized && currentMedia.id !== readingAlong}
             onLookUp={dictionary ? lookUp : undefined}
+            translation={translation}
             next={next}
         />
     );

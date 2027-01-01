@@ -59,7 +59,7 @@ function setting(label: string, page: TabPageKey, tab: string, keywords: string[
 const SETTINGS: AdminSearchEntry[] = [
     setting('Server name', 'settings', 'general', ['rename']),
     setting('Language for titles and descriptions', 'settings', 'general', ['metadata language']),
-    setting('Time zone', 'settings', 'general', ['clock']),
+    setting('Server time zone', 'settings', 'general', ['clock', 'time zone for schedules']),
     setting('Server updates', 'settings', 'general', ['version', 'upgrade', 'automatic updates']),
     setting('Setup guide', 'settings', 'general', ['wizard', 'first run']),
     setting('Which version plays', 'settings', 'playback', ['streaming profile', 'direct play', 'bitrate', 'quality']),

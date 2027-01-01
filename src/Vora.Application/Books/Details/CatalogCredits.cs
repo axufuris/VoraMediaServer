@@ -17,7 +17,9 @@ public sealed class CatalogCredits(IEnumerable<IBookMetadataProvider> books, IEn
 
     public List<CatalogCreditVM> For(IEnumerable<CreditedSource> sources)
     {
-        var credits = books.Select(p => (p.Id, p.Credit)).Concat(comics.Select(p => (p.Id, p.Credit))).ToDictionary(p => p.Id, p => p.Credit);
+        var credits = books.Select(p => (p.Id, p.Credit)).Concat(comics.Select(p => (p.Id, Credit: (CatalogCredit?)p.Credit)))
+            .Where(p => p.Credit != null)
+            .ToDictionary(p => p.Id, p => p.Credit!);
         return sources
             .Where(source => credits.ContainsKey(source.ProviderId))
             .SelectMany(source => source.TextSources

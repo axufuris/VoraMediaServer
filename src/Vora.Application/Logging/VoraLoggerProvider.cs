@@ -4,12 +4,13 @@ using Microsoft.Extensions.Logging;
 namespace Vora.Application.Logging;
 
 [ProviderAlias("Vora")]
-public sealed class VoraLoggerProvider : ILoggerProvider
+public sealed class VoraLoggerProvider : ILoggerProvider, ISupportExternalScope
 {
     private readonly ILogBuffer _buffer;
     private readonly LogFileSink _fileSink;
     private readonly LogLevelOverrideProvider _levels;
     private readonly ConcurrentDictionary<string, VoraLogger> _loggers = new(StringComparer.Ordinal);
+    private IExternalScopeProvider _scopes = new LoggerExternalScopeProvider();
 
     public VoraLoggerProvider(ILogBuffer buffer, LogFileSink fileSink, LogLevelOverrideProvider levels)
     {
@@ -19,7 +20,9 @@ public sealed class VoraLoggerProvider : ILoggerProvider
     }
 
     public ILogger CreateLogger(string categoryName) =>
-        _loggers.GetOrAdd(categoryName, name => new VoraLogger(name, _buffer, _fileSink, _levels));
+        _loggers.GetOrAdd(categoryName, name => new VoraLogger(name, _buffer, _fileSink, _levels, () => _scopes));
+
+    public void SetScopeProvider(IExternalScopeProvider scopeProvider) => _scopes = scopeProvider;
 
     public void Dispose()
     {
@@ -32,16 +35,18 @@ public sealed class VoraLoggerProvider : ILoggerProvider
         private readonly ILogBuffer _buffer;
         private readonly LogFileSink _fileSink;
         private readonly LogLevelOverrideProvider _levels;
+        private readonly Func<IExternalScopeProvider> _scopes;
 
-        public VoraLogger(string category, ILogBuffer buffer, LogFileSink fileSink, LogLevelOverrideProvider levels)
+        public VoraLogger(string category, ILogBuffer buffer, LogFileSink fileSink, LogLevelOverrideProvider levels, Func<IExternalScopeProvider> scopes)
         {
             _category = category;
             _buffer = buffer;
             _fileSink = fileSink;
             _levels = levels;
+            _scopes = scopes;
         }
 
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => NullScope.Instance;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => _scopes().Push(state);
 
         public bool IsEnabled(LogLevel logLevel)
         {
@@ -63,10 +68,20 @@ public sealed class VoraLoggerProvider : ILoggerProvider
                 EventId: eventId.Id,
                 Message: message,
                 Exception: exception?.ToString(),
-                Scope: null);
+                Scope: Subject());
 
             _buffer.Append(entry);
             _fileSink.Enqueue(entry);
+        }
+
+        private LogSubject? Subject()
+        {
+            LogSubject? subject = null;
+            _scopes().ForEachScope<object?>((scope, _) =>
+            {
+                if (scope is LogSubject inner) subject = LogSubject.Within(subject, inner);
+            }, null);
+            return subject;
         }
 
         private static VoraLogLevel Map(LogLevel level) => level switch
@@ -79,11 +94,5 @@ public sealed class VoraLoggerProvider : ILoggerProvider
             LogLevel.Critical => VoraLogLevel.Critical,
             _ => VoraLogLevel.Information
         };
-    }
-
-    private sealed class NullScope : IDisposable
-    {
-        public static NullScope Instance { get; } = new();
-        public void Dispose() { }
     }
 }

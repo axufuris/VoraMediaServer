@@ -184,12 +184,12 @@ Key environment variables:
   with a shorter one or the placeholder). Generate once and keep it
   stable; rotating it invalidates every existing session.
 - `TZ` — the container's time zone, e.g. `America/Chicago`. Without
-  it a container runs on **UTC**, and every scheduled time in the
-  admin settings (nightly scan, intro/credit detection, thumbnail
-  generation, IPTV syncs, poster overlays) is read against UTC — so
-  "02:00" runs at 02:00 UTC, which is the previous evening in the
-  Americas. Either set this, or pick a zone under **Settings →
-  General → Time zone for schedules**, which overrides it.
+  it a container runs on **UTC**. Times you set in Vora (the nightly
+  scan, backups, a profile's allowed hours) are in your own time zone,
+  whatever the server's is. The server's decides when a day starts and
+  ends, and when the jobs run that nobody has set a time for. Either
+  set this, or pick a zone under **Settings → General → Server time
+  zone**, which overrides it.
 - `StoragePaths__*` — locations inside the container for
   user-uploaded artwork, the original-artwork download cache, the IPTV
   EPG cache, DVR recordings, user profile images, uploaded plugins,
@@ -976,7 +976,8 @@ in addition to the keys shown.
 | `anilist_discovery` | AniList (manga rows on Discover) | — |
 | `metron_comics` | Metron (comics) | `api_token` |
 | `comicvine_comics` | Comic Vine (comics) | `api_key` *(free, non-commercial use only)* |
-| `wiktionary_dictionary` | Wiktionary (dictionary) | — |
+| `wiktionary_dictionary` | Wiktionary (dictionary) | `contact` *(filled in with Vora's GitHub page)* |
+| `wikidata_series` | Wikidata (which book series follows another) | `contact` *(filled in with Vora's GitHub page)* |
 | `audiobookshelf_history` | Audiobookshelf (reading history import) | `server_address` |
 | `komga_history` | Komga (reading history import) | `server_address` |
 | `kavita_history` | Kavita (reading history import) | `server_address` |

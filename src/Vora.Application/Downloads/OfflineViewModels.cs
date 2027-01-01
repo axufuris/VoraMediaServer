@@ -1,3 +1,4 @@
+using Vora.Application.Users.AccessHours;
 using Vora.Domain.Enums;
 
 namespace Vora.Application.Downloads;
@@ -73,6 +74,7 @@ public class OfflineCheckVM
     public string? DeviceKey { get; set; }
     public long? ValidForSeconds { get; set; }
     public OfflineQuality BestQuality { get; set; }
+    public IReadOnlyList<OpenTime>? OpenTimes { get; set; }
     public List<OfflineItemStateVM> Items { get; set; } = [];
 }
 

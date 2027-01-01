@@ -11,6 +11,8 @@ import { dropIndex } from '../../utils/navOrder';
 import { reorderListProps, reorderRowProps, useTouchReorder } from '../../hooks/useTouchReorder';
 import IconButton from '../../components/Client/Primitives/IconButton';
 import Button from '../../components/Client/Primitives/Button';
+import NavLabel from './NavLabel';
+import { navName } from './navName';
 
 interface MainLayoutSidebarProps {
     navItems: NavItem[];
@@ -80,8 +82,8 @@ export default function MainLayoutSidebar({
     const folded = rail && !peeking;
     const nameTag = useNavNameTag(iconsOnly && rail);
     const tooltip = (name: string) => (folded && !iconsOnly ? name : undefined);
-    const foldedLink = folded ? 'md:justify-center md:px-0' : '';
-    const foldedLabel = folded ? 'md:sr-only' : undefined;
+    const hasFoldButton = !isEditingNav && !iconsOnly && !autoHide && !foldsAway;
+    const hasPin = pin !== undefined && !isEditingNav && !iconsOnly && !autoHide && !shrinks;
 
     useEffect(() => {
         if (!refocusKey.current) return;
@@ -173,116 +175,110 @@ export default function MainLayoutSidebar({
             data-testid="sidebar-panel"
             className={`vora-nav-frame z-20 flex w-64 flex-col transition-all duration-300 ${folded ? 'md:w-[4.5rem]' : ''}${foldsAway ? ' md:absolute md:inset-y-0 md:left-0' : ''}${peeking || isOut ? ' md:shadow-[var(--vora-shadow-overlay)]' : ''}${hides ? ` md:absolute md:inset-y-0 md:left-0 ${isOut ? COMING_OUT : GOING_BACK}` : ''}`}
         >
-            <div className={`flex items-center justify-between p-6 ${folded ? 'md:flex-col md:gap-4 md:px-0 md:py-5' : ''}`}>
-                <div className="flex items-center">
+            <div className={`relative h-20 shrink-0 overflow-hidden transition-[height] duration-300 ${!rail || !(hasPin || hasFoldButton) ? '' : hasPin && hasFoldButton ? 'md:h-36' : 'md:h-[6.5rem]'}`}>
+                <div className="absolute left-[21px] top-6 flex h-8 items-center">
                     <VoraLogo size={28} />
                     <h1
-                        className={`m-0 text-2xl font-semibold tracking-wide ${folded ? 'md:sr-only' : ''}`}
+                        className={`m-0 text-2xl font-semibold tracking-wide transition-opacity duration-200 ${folded ? 'md:opacity-0' : ''}`}
                         style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.02em' }}
                         aria-label="Vora"
                     >
                         ora
                     </h1>
                 </div>
-                {!isEditingNav && !iconsOnly && !autoHide && !shrinks && (
-                    <div className={`flex items-center gap-1 ${folded ? 'md:flex-col' : ''}`}>
-                        {pin && (
-                            <IconButton shape="square"
-                                type="button"
-                                onClick={() => {
-                                    setPeek({ hovered: false, focused: false });
-                                    pin.onToggle();
-                                }}
-                                aria-label="Pin sidebar"
-                                aria-pressed={pin.pinned}
-                                title={pin.pinned ? 'Unpin the sidebar so it folds away on its own' : 'Pin the sidebar so it stays as it is'}
-                                className="h-8 w-8 shrink-0 max-md:hidden"
-                                style={{
-                                    color: pin.pinned ? 'var(--vora-accent-text)' : 'var(--vora-text-muted)',
-                                    background: pin.pinned ? 'var(--vora-accent-soft)' : undefined,
-                                }}
-                            >
-                                <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="M12 17v5" />
-                                    <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
-                                </svg>
-                            </IconButton>
-                        )}
-                        {!foldsAway && (
-                            <IconButton shape="square"
-                                type="button"
-                                onClick={onToggleCollapsed}
-                                aria-label={folded ? 'Expand sidebar' : 'Collapse sidebar'}
-                                aria-expanded={!folded}
-                                title={folded ? 'Expand sidebar' : 'Collapse sidebar'}
-                                className="h-8 w-8 shrink-0 max-md:hidden"
-                                style={{ color: 'var(--vora-text-muted)' }}
-                            >
-                                <svg className={`h-5 w-5 transition-transform ${folded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">
-                                    <polyline points="7 7 2 12 7 17" />
-                                    <line x1="10" y1="6" x2="21" y2="6" />
-                                    <line x1="13" y1="12" x2="21" y2="12" />
-                                    <line x1="10" y1="18" x2="21" y2="18" />
-                                </svg>
-                            </IconButton>
-                        )}
-                    </div>
+                {hasPin && (
+                    <IconButton shape="square"
+                        type="button"
+                        onClick={() => {
+                            setPeek({ hovered: false, focused: false });
+                            pin.onToggle();
+                        }}
+                        aria-label="Pin sidebar"
+                        aria-pressed={pin.pinned}
+                        title={pin.pinned ? 'Unpin the sidebar so it folds away on its own' : 'Pin the sidebar so it stays as it is'}
+                        className={`absolute h-8 w-8 transition-all duration-300 max-md:hidden ${rail ? 'right-5 top-[60px]' : hasFoldButton ? 'right-14 top-6' : 'right-5 top-6'}`}
+                        style={{
+                            color: pin.pinned ? 'var(--vora-accent-text)' : 'var(--vora-text-muted)',
+                            background: pin.pinned ? 'var(--vora-accent-soft)' : undefined,
+                        }}
+                    >
+                        <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12 17v5" />
+                            <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+                        </svg>
+                    </IconButton>
+                )}
+                {hasFoldButton && (
+                    <IconButton shape="square"
+                        type="button"
+                        onClick={onToggleCollapsed}
+                        aria-label={folded ? 'Expand sidebar' : 'Collapse sidebar'}
+                        aria-expanded={!folded}
+                        title={folded ? 'Expand sidebar' : 'Collapse sidebar'}
+                        className={`absolute right-5 h-8 w-8 transition-all duration-300 max-md:hidden ${!folded ? 'top-6' : hasPin ? 'top-24' : 'top-[60px]'}`}
+                        style={{ color: 'var(--vora-text-muted)' }}
+                    >
+                        <svg className={`h-5 w-5 transition-transform ${folded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                            <polyline points="7 7 2 12 7 17" />
+                            <line x1="10" y1="6" x2="21" y2="6" />
+                            <line x1="13" y1="12" x2="21" y2="12" />
+                            <line x1="10" y1="18" x2="21" y2="18" />
+                        </svg>
+                    </IconButton>
                 )}
             </div>
 
             {!isEditingNav ? (
                 <>
-                    <div className={`mb-4 space-y-1 px-4 ${folded ? 'md:px-2' : ''}`}>
+                    <div className="mb-4 space-y-1 px-3">
                         <NavLink
                             to="/"
                             end
                             title={tooltip('Home')}
                             data-nav-name="Home"
-                            className={({ isActive }) => `flex items-center gap-3 rounded-md px-3 py-2 text-sm font-semibold transition-colors ${foldedLink} ${isActive ? '' : 'vora-row-interactive hover:text-[var(--vora-text-primary)]'}`}
+                            className={({ isActive }) => `flex items-center gap-3 overflow-hidden rounded-md px-[13px] py-2 text-sm font-semibold transition-colors ${isActive ? '' : 'vora-row-interactive hover:text-[var(--vora-text-primary)]'}`}
                             style={({ isActive }) => navItemStyle(isActive)}
                         >
-                            <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
+                            <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M3 12 12 3l9 9" />
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M5 10v10h4v-6h6v6h4V10" />
                             </svg>
-                            <span className={foldedLabel}>Home</span>
+                            <NavLabel text="Home" isFolded={folded} />
                         </NavLink>
                     </div>
 
-                    <div className={`flex-1 overflow-y-auto px-4 ${folded ? 'md:px-2' : ''}`}>
+                    <div className={`flex-1 overflow-y-auto overflow-x-hidden px-3 ${folded ? 'md:[scrollbar-width:none]' : ''}`}>
                         <div className="space-y-1">
                             {[...pinnedItems].sort((a, b) => a.order - b.order).map(item => {
-                                const icon = renderNavIconOrDefault(item.type === 'library' ? item.mediaType : item.id, 'w-5 h-5');
+                                const icon = renderNavIconOrDefault(item.type === 'library' ? item.mediaType : item.id, 'w-5 h-5 shrink-0');
+                                const name = navName(item, pinnedItems);
                                 return (
                                     <NavLink
                                         key={`${item.serverId || 'local'}-${item.id}`}
                                         to={item.path}
-                                        title={tooltip(item.title)}
-                                        data-nav-name={item.serverName ? `${item.title} · ${item.serverName}` : item.title}
-                                        className={({ isActive }) => `flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors ${foldedLink} ${isActive ? '' : 'vora-row-interactive hover:text-[var(--vora-text-primary)]'}`}
+                                        title={tooltip(name)}
+                                        data-nav-name={name}
+                                        className={({ isActive }) => `flex items-center gap-3 overflow-hidden rounded-md px-[13px] py-2.5 text-sm font-medium transition-colors ${isActive ? '' : 'vora-row-interactive hover:text-[var(--vora-text-primary)]'}`}
                                         style={({ isActive }) => navItemStyle(isActive)}
                                     >
                                         {icon}
-                                        <span className={`min-w-0 flex-1 ${foldedLabel ?? ''}`}>
-                                            <span className="block">{item.title}</span>
-                                            {item.serverName && <span className="block text-[10px] font-normal" style={{ color: 'var(--vora-text-disabled)' }}>{item.serverName}</span>}
-                                        </span>
+                                        <NavLabel text={name} isFolded={folded} />
                                     </NavLink>
                                 );
                             })}
                         </div>
                     </div>
 
-                    <div className={`p-4 ${folded ? 'md:px-2' : ''}`} style={{ borderTop: '1px solid var(--vora-border-subtle)' }}>
+                    <div className="px-3 py-4" style={{ borderTop: '1px solid var(--vora-border-subtle)' }}>
                         <button
                             type="button"
                             onClick={() => onToggleEditNav(true)}
                             title={tooltip('Edit Navigation')}
                             data-nav-name="Edit Navigation"
-                            className={`flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors vora-row-interactive hover:text-[var(--vora-text-primary)] ${foldedLink}`}
+                            className="flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-md px-[13px] py-2 text-left text-sm font-medium transition-colors vora-row-interactive hover:text-[var(--vora-text-primary)]"
                             style={{ color: 'var(--vora-text-muted)' }}
                         >
-                            <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
+                            <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
                                 <line x1="4" y1="21" x2="4" y2="14" />
                                 <line x1="4" y1="10" x2="4" y2="3" />
                                 <line x1="12" y1="21" x2="12" y2="12" />
@@ -293,7 +289,7 @@ export default function MainLayoutSidebar({
                                 <line x1="9" y1="8" x2="15" y2="8" />
                                 <line x1="17" y1="16" x2="23" y2="16" />
                             </svg>
-                            <span className={foldedLabel}>Edit Navigation</span>
+                            <NavLabel text="Edit Navigation" isFolded={folded} />
                         </button>
                     </div>
                 </>

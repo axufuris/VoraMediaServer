@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Chip from '../Client/Primitives/Chip';
 import { TextField } from '../Client/Primitives/Field';
 import MenuItem from '../Client/Primitives/MenuItem';
-import { STATUSES, type LibraryView } from './bookView';
+import { statusesFor, type LibraryView } from './bookView';
 
 interface BookToolbarProps<S extends string> {
     sorts: readonly { value: S; label: string }[];
@@ -14,12 +14,14 @@ interface BookToolbarProps<S extends string> {
     search: string;
     onSearch: (search: string) => void;
     count: number;
+    isAdmin?: boolean;
+    onSelect?: () => void;
 }
 
-export default function BookToolbar<S extends string>({ sorts, startsDescending, noun, nouns = `${noun}s`, view, onChange, search, onSearch, count }: BookToolbarProps<S>) {
+export default function BookToolbar<S extends string>({ sorts, startsDescending, noun, nouns = `${noun}s`, view, onChange, search, onSearch, count, isAdmin = false, onSelect }: BookToolbarProps<S>) {
     return (
         <div className="mb-6 flex flex-wrap items-center gap-2">
-            <ChoiceMenu label="Show" options={STATUSES} value={view.status} onChoose={status => onChange({ ...view, status })} />
+            <ChoiceMenu label="Show" options={statusesFor(isAdmin)} value={view.status} onChoose={status => onChange({ ...view, status })} />
             <ChoiceMenu label="Sort" options={sorts} value={view.sort} onChoose={sort => onChange({ ...view, sort, descending: startsDescending(sort) })} />
             <Chip
                 size="lg"
@@ -41,6 +43,7 @@ export default function BookToolbar<S extends string>({ sorts, startsDescending,
                 onChange={event => onSearch(event.target.value)}
                 className="w-56 max-md:w-full"
             />
+            {onSelect && count > 0 && <Chip size="lg" type="button" onClick={onSelect}>Select</Chip>}
             <span className="ml-auto text-sm" style={{ color: 'var(--vora-text-muted)' }} role="status">
                 {count.toLocaleString()} {count === 1 ? noun : nouns}
             </span>

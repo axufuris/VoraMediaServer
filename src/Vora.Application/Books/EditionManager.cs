@@ -3,6 +3,7 @@ using Vora.Application.Books.Reading;
 using Vora.Application.Books.Files;
 using Vora.Application.Books.ReadAlong;
 using Vora.Application.Books.ViewModels;
+using Vora.Application.Logging;
 using Vora.Application.Media;
 using Vora.Application.Tasks;
 using Vora.Domain.Enums;
@@ -55,6 +56,7 @@ public sealed class EditionManager(
             || await readAlong.FindMapAsync(ebookId, fileId, audiobookId, cancellationToken) is not { } map
             || await opener.OpenAsync(ebookId, fileId, cancellationToken) is not { } ebook) return place;
 
+        using var inBook = logger.BeginScope(new LogSubject { Item = Path.GetFileName(ebook.FilePath), ItemId = ebookId, Job = ReadingJobs.ReadAlong });
         try
         {
             var pages = await Task.Run(() => ebook.Sentences(cancellationToken), cancellationToken);

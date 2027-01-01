@@ -8,6 +8,7 @@ using Vora.Application.Books;
 using Vora.Application.Iptv;
 using Vora.Application.Maintenance;
 using Vora.Application.Settings;
+using Vora.Application.Settings.Schedules;
 using Vora.Application.Streaming;
 using Vora.Application.Tasks;
 using Vora.Application.Tasks.ViewModels;
@@ -66,7 +67,7 @@ public sealed class ServerUpdateRunnerTests : IDisposable
 
     private ServerUpdateManager Manager() =>
         new(_kit.Install, new RunningServerVersion(UpdateTestKit.Running), _kit.State, _kit.Checker, _runner, _host,
-            new ServerActivity(_streams, _iptv, _tasks, _live, _reading, _kit.Clock), _settings, _notifier);
+            new ServerActivity(_streams, _iptv, _tasks, _live, _reading, _kit.Clock), _settings, _notifier, new ScheduleViewer(_settings, Substitute.For<IViewerTimeZone>(), _kit.Clock));
 
     [Fact]
     public async Task An_update_copies_the_database_backs_up_downloads_then_hands_a_signed_request_to_the_update_service()

@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.StaticFiles;
 using Vora.Api.Extensions;
+using Vora.Api.Middleware;
 using Vora.Application.Templates;
 using Vora.Application.Themes;
 
@@ -15,9 +16,10 @@ public static class ThemeEndpoints
     {
         var group = routes.MapGroup("/api/admin/themes").WithTags("Admin Themes");
 
-        group.MapGet("/active", GetActiveAsync).RequireAuthorization().Produces<ActiveThemeVM>();
+        group.MapGet("/active", GetActiveAsync).RequireAuthorization().OpenOutsideHours().Produces<ActiveThemeVM>();
         group.MapGet("/{themeId}/manifest", GetManifest)
             .RequireAuthorization()
+            .OpenOutsideHours()
             .Produces(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 

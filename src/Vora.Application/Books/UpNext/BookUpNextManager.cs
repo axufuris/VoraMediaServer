@@ -54,14 +54,14 @@ public sealed class BookUpNextManager(
             SeriesName = known?.Name ?? next.Name,
             HasMissingBooks = facts.Books > position,
             PageUrl = next.PageUrl,
-            Credit = new CatalogCreditVM { Text = credit.Text, Url = credit.Url }
+            Credit = credit == null ? null : new CatalogCreditVM { Text = credit.Text, Url = credit.Url }
         };
     }
 
     private async Task<BookListItemVM?> ReadAsync(Guid bookId, Guid profileId, MediaAccessFilter access, CancellationToken cancellationToken) =>
         (await books.GetItemsAsync([bookId], profileId, access, cancellationToken)).FirstOrDefault();
 
-    private async Task<(BookSeriesFacts Facts, CatalogCredit Credit)?> FindFactsAsync(string name, string author, CancellationToken cancellationToken)
+    private async Task<(BookSeriesFacts Facts, CatalogCredit? Credit)?> FindFactsAsync(string name, string author, CancellationToken cancellationToken)
     {
         var key = BookNames.SeriesKey(name, author);
         foreach (var provider in providers)

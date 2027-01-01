@@ -23,7 +23,7 @@ The server keeps no list of what a device has saved. The app sends its list and 
 | Title | Files |
 | --- | --- |
 | Film, episode, home video, recording | The original file of one version, the best that is allowed, and each subtitle beside it. A version over the account's best quality is left out; when every version is, the answer is `NotPossible` |
-| Audiobook, song | Each file as it is when the app named its ending in `audioFormats`, else an MP3 made by the server |
+| Audiobook, song | Each file as it is when the app named its ending in `audioFormats`, else an MP3 made by the server. Apple Lossless shares its endings with AAC, so it is only sent as it is when the app also names `alac` |
 | Podcast episode | The feed's own address; the server never fetches it |
 | E-book, comic | One ZIP made by the server |
 
@@ -34,6 +34,10 @@ Covers and backdrops are the title's artwork address, which can be on another si
 ## The file address
 
 `GET /api/downloads/file/{token}` is anonymous, because a download can outlive the sign-in token it was asked with. The token is sealed for 24 hours in the `offline` scope and names one file of one title, never a path. It answers ranges and an `ETag`, so `Range` with `If-Range` continues a broken download, and a changed file starts over.
+
+## Allowed hours
+
+Outside a profile's allowed hours the check and the progress still answer (`OpenOutsideHours`), so an app never takes the hours for a lost permission and removes its downloads. `openTimes` in the check lists when the profile is open in the coming days, in UTC (as long as downloads open without the server, 90 days at most; `null` for a profile without hours), so an app can hold to the hours while it has no connection. Preparing is refused, and the file addresses stop a minute after the hours end like every signed address.
 
 ## Progress
 

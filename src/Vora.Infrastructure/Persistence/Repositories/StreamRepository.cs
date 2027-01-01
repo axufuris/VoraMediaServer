@@ -160,6 +160,17 @@ SELECT ""Id"" AS ""Value"" FROM ended WHERE ""WasPlaying""")
             .ToListAsync();
     }
 
+    public async Task<List<(Guid SessionId, Guid ProfileId)>> GetActiveSessionsOfProfilesAsync(IReadOnlyCollection<Guid> profileIds)
+    {
+        var profiles = profileIds.Select(id => (Guid?)id).ToList();
+        var sessions = await context.StreamSessions
+            .AsNoTracking()
+            .Where(s => s.EndedAt == null && profiles.Contains(s.UserProfileId))
+            .Select(s => new { s.Id, s.UserProfileId })
+            .ToListAsync();
+        return sessions.Select(s => (s.Id, s.UserProfileId.GetValueOrDefault())).ToList();
+    }
+
     public async Task<bool> StopVideoSessionAsync(Guid sessionId)
     {
         var now = DateTime.UtcNow;

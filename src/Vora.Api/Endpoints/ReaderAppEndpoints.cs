@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Authentication;
 using Vora.Api.Extensions;
+using Vora.Api.Middleware;
 using Vora.Application.Books.Files;
 using Vora.Application.Comics;
 using Vora.Application.ReaderApps;
@@ -41,7 +42,7 @@ public static class ReaderAppEndpoints
         var signedIn = sync.MapGroup(string.Empty).RequireAuthorization(ReaderAppAuthenticationHandler.PolicyName);
         signedIn.MapGet("/users/auth", () => Results.Json(new { authorized = "OK" }));
         signedIn.MapGet("/syncs/progress/{document}", GetPlaceAsync);
-        signedIn.MapPut("/syncs/progress", SavePlaceAsync);
+        signedIn.MapPut("/syncs/progress", SavePlaceAsync).OpenOutsideHours();
         return routes;
     }
 

@@ -1540,6 +1540,9 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("HideProtectedBooks")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("LocalMetadataMode")
                         .HasColumnType("integer");
 
@@ -3983,6 +3986,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("EnableBookRecaps")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("EnableBookTranslation")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("EnableDailyMixes")
                         .HasColumnType("boolean");
 
@@ -4277,6 +4283,12 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<string>("SubtitleSearchProviderId")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<string>("TimeZonesBySchedule")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValueSql("'{}'");
 
                     b.Property<int>("TimeshiftMaxSessionHours")
                         .HasColumnType("integer");
@@ -5583,6 +5595,13 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<TimeSpan>("StartTime")
                         .HasColumnType("interval");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("");
 
                     b.Property<Guid>("UserProfileId")
                         .HasColumnType("uuid");

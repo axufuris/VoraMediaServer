@@ -1,5 +1,6 @@
 using Vora.Application.Analysis;
 using Vora.Application.Settings;
+using Vora.Application.Settings.Schedules;
 using Vora.Application.Updates.ViewModels;
 using Vora.Domain.Entities.Settings;
 
@@ -23,7 +24,8 @@ public sealed class ServerUpdateManager(
     IServerUpdateHost host,
     IServerActivity activity,
     ISystemSettingsRepository settings,
-    IClientNotifier notifier) : IServerUpdateManager
+    IClientNotifier notifier,
+    IScheduleViewer schedules) : IServerUpdateManager
 {
     public bool CanUpdate => install.CanUpdate;
 
@@ -52,7 +54,7 @@ public sealed class ServerUpdateManager(
                 Succeeded = string.Equals(attempt.To, running.Version, StringComparison.Ordinal)
             },
             UpdateLogFolder = host.UpdateLogFolder,
-            Automatic = Automatic(await settings.GetSettingsAsync())
+            Automatic = Automatic(await settings.GetSettingsAsync(), await schedules.GetAsync())
         };
     }
 
@@ -92,21 +94,34 @@ public sealed class ServerUpdateManager(
 
         var saved = await settings.GetSettingsForUpdateAsync();
         saved.AutomaticUpdatesEnabled = request.Enabled;
-        saved.AutomaticUpdateWindowStart = start;
-        saved.AutomaticUpdateWindowEnd = end;
+        var view = await schedules.GetAsync();
+        if (Shown(saved, view) != new AutomaticUpdateWindow(start, end))
+        {
+            saved.AutomaticUpdateWindowStart = start;
+            saved.AutomaticUpdateWindowEnd = end;
+            saved.SetZone(ServerSchedules.AutomaticUpdates, view);
+        }
         await settings.SaveChangesAsync();
         await notifier.NotifyServerUpdateChangedAsync();
         return await GetStatusAsync();
     }
 
-    private AutomaticUpdateVM Automatic(ServerSetting saved)
+    private static AutomaticUpdateWindow Shown(ServerSetting saved, ScheduleView view)
     {
+        var zone = saved.TimeZonesBySchedule.GetValueOrDefault(ServerSchedules.AutomaticUpdates);
+        return new AutomaticUpdateWindow(view.Show(saved.AutomaticUpdateWindowStart, zone).Time, view.Show(saved.AutomaticUpdateWindowEnd, zone).Time);
+    }
+
+    private AutomaticUpdateVM Automatic(ServerSetting saved, ScheduleView view)
+    {
+        var window = Shown(saved, view);
         var record = AutomaticUpdateRecord.Read(install.UpdatesFolder);
         return new AutomaticUpdateVM
         {
             Enabled = saved.AutomaticUpdatesEnabled,
-            WindowStart = AutomaticUpdateWindow.Clock(saved.AutomaticUpdateWindowStart),
-            WindowEnd = AutomaticUpdateWindow.Clock(saved.AutomaticUpdateWindowEnd),
+            WindowStart = AutomaticUpdateWindow.Clock(window.Start),
+            WindowEnd = AutomaticUpdateWindow.Clock(window.End),
+            TimeZone = saved.ZoneOf(ServerSchedules.AutomaticUpdates).Id,
             LastAttempt = record is null ? null : new AutomaticUpdateAttemptVM
             {
                 Version = record.Version,
