@@ -4,7 +4,7 @@ using Vora.Application.Workers;
 
 namespace Vora.Infrastructure.Workers;
 
-public sealed class TranscodeWorkerWatchdog(IWorkerRegistry registry, IWorkerJobs jobs, TimeProvider clock, ILogger<TranscodeWorkerWatchdog> logger) : BackgroundService
+public sealed class TranscodeWorkerWatchdog(IWorkerRegistry registry, IWorkerJobs jobs, IWorkerListening listening, TimeProvider clock, ILogger<TranscodeWorkerWatchdog> logger) : BackgroundService
 {
     public static readonly TimeSpan SweepInterval = TimeSpan.FromSeconds(1);
 
@@ -19,7 +19,9 @@ public sealed class TranscodeWorkerWatchdog(IWorkerRegistry registry, IWorkerJob
                 {
                     foreach (var gone in registry.RemoveSilentWorkers())
                     {
-                        jobs.WorkerLeft(gone.ConnectionId, $"transcode worker {gone.Name} stopped sending heartbeats");
+                        var reason = $"transcode worker {gone.Name} stopped sending heartbeats";
+                        jobs.WorkerLeft(gone.ConnectionId, reason);
+                        listening.WorkerLeft(gone.ConnectionId, reason);
                     }
                 }
                 catch (Exception ex)

@@ -39,7 +39,7 @@ Server (all off by default; `WorkersOptions`, the `Workers` section):
 | --- | --- |
 | `Workers__Enabled` | `true` to accept workers. Off, nothing for workers is registered or mapped: `/hubs/workers`, `/api/admin/workers` and `/api/workers/jobs/…` are 404 like any unknown route. |
 | `Workers__JoinToken` | shared secret a worker must present; required when enabled (enabled without it, the server logs one warning at startup and stays off); never logged. |
-| `Workers__Dispatch` | `true` to send playback transcodes to workers. Needs the two above. Off, workers can connect and are listed, but every transcode runs on the server and the job routes are not mapped. |
+| `Workers__Dispatch` | `true` to send playback transcodes, and listening for read-along, to workers. Needs the two above. Off, workers can connect and are listed, but every transcode runs on the server and the job routes are not mapped. |
 
 Worker (all read by `run`; the command line takes them too, `--Vora:ServerUrl=…`):
 
@@ -48,6 +48,7 @@ Worker (all read by `run`; the command line takes them too, `--Vora:ServerUrl=�
 | `Vora__ServerUrl`, `Vora__JoinToken` | where to connect (`http://` or `https://`; a path base is kept, the hub is `<url>/hubs/workers`) and the shared secret. Required |
 | `Vora__WorkerName` | shown in logs and status; defaults to the host name |
 | `Vora__MaxGpuTranscodes`, `Vora__MaxCpuTranscodes` | slots it offers, default 2 and 0, whole numbers of 0 or more; 0 offers none of that kind |
+| `Vora__ListenToBooks` | `false` to never listen to audiobooks; default `true`, when whisper.cpp runs on the worker |
 | `Vora__PathMappings` | server path `=>` worker path, one per line, same format as the webhook path mappings; the longest prefix that ends at a folder boundary wins |
 | `Vora__TempDirectory` | where ffmpeg writes before segments are uploaded (`jobs/<job id>/`, deleted when the job ends), and the self-test's folder; default `<system temp>/vora-worker` (`/tmp/vora-worker` in the image) |
 
@@ -83,7 +84,7 @@ Add `Workers__Dispatch=true` on the server and restart; it logs `Playback transc
 
 ## Protocol
 
-- **Transport:** a SignalR hub at `/hubs/workers` (`WorkerHub`), mapped only when workers are on, JSON with enums as strings. `WorkerProtocol.Version` is **2**; a worker of another protocol is refused at registration.
+- **Transport:** a SignalR hub at `/hubs/workers` (`WorkerHub`), mapped only when workers are on, JSON with enums as strings. `WorkerProtocol.Version` is **3**; a worker of another protocol is refused at registration.
 - **Sign-in:** the join token is the worker's bearer token (`Authorization: Bearer …`, or `access_token` on a WebSocket), checked by its own scheme (`WorkerJoinTokenHandler`, `TranscodeWorker`) used only by the hub's policy: SHA-256 of both, `FixedTimeEquals`, 401 and a warning naming the address (never the token), 10 wrong tokens from an address in 5 minutes give 429 until the window ends. A user token can't open the hub, and the join token signs in nowhere else.
 - **Worker to server:** `Register(WorkerRegistration)` → `WorkerRegistrationResult`; `Heartbeat(WorkerHeartbeat)` every 5 s with its running jobs; `JobStarted` (job, the final argument list with the job token shown as `***`, the accelerator used, whether it encodes on it); `JobProgress` (job, fps, speed); `JobExited` (job, exit code, last 20 stderr lines, stopped, handed back). The server takes a job message only from the connection the job was sent to.
 - **Server to worker:** `StartJob` (job id, the server's launch number, media item id, the `PlaybackDecisionVM`, `TranscodeOptions`, the `SegmentLaunch`, the segment and playlist file **names**, the source as `JobInput`: server path, size and the source URL, `JobHardware` (`GpuEncode`, `GpuDecode` or `Cpu`) and the job token); `PauseJob` / `ResumeJob` (client results: the worker answers whether ffmpeg took the key); `StopJob`.
@@ -100,6 +101,15 @@ Add `Workers__Dispatch=true` on the server and restart; it logs `Playback transc
 - **Upload before exit:** the worker uploads each finished `.ts` once, in order, deleting it after a success (an encode's `.ts` appears when ffmpeg renames its temp file; a copy's `.part` is published from ffmpeg's list first, as the server does), and sends `JobExited` only after the last upload. A segment the server will not take turns a clean exit into a hand-back, so the server never records the wrong end of the file. The server reads no other file ffmpeg writes on a worker.
 - **Failure:** a worker that disconnects, or misses three heartbeats, hands back each of its jobs (`WorkerJobs.WorkerLeft`). A handed-back job restarts from the first segment not yet on the server, on another worker (never the one that handed it back) or on the server through its own slots (`MoveOffWorkerAsync`, the way `RetryOnCpuAsync` restarts), with waiting players kept waiting. A GPU failure on a worker retries on the CPU: that worker's, when it offers a CPU slot, else the server's; the session stays on the CPU. A CPU failure is not retried, as on the server.
 - **Drain:** SIGTERM makes a worker refuse new jobs, kill its running ones, upload what they finished (within 20 s) and report them as handed back, then disconnect; the server moves them on. A lost connection kills the worker's jobs without a word: the server has already moved them.
+
+## Listening to audiobooks
+
+[Read-along](read-along.md) turns ten minutes of an audiobook at a time into words. `WhisperSpeechReader` makes the sound file, about 19 MB, and asks `WorkerListening` for a worker before it listens itself.
+
+- **Who is asked:** a connected worker whose registration says `ListensToBooks`, with the fewest jobs running. One part at a time per worker. It takes no transcode slot, because whisper.cpp runs on half the processor at a low priority.
+- **The job:** `StartListening` (job id, the model's name, size and SHA-256, the language, a token). The worker fetches `GET /api/workers/listening/{jobId}/model` when it doesn't have that model, then `…/sound`, runs whisper.cpp and sends its output to `PUT …/words`. `StopJob` ends it. The token works as it does for transcodes: these three addresses only, and only while the job runs.
+- **The worker never downloads from the internet** and needs no path mappings. It keeps one model in `<temp>/models/` and checks it against the SHA-256.
+- **Failure:** `ListeningFailed` gives the part back. The server then listens to that part itself, and passes that worker over for 15 minutes. A worker that leaves or shuts down gives its part back at once.
 
 ## Status on the server
 

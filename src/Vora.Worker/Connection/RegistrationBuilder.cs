@@ -35,6 +35,11 @@ internal sealed class RegistrationBuilder(IMachine machine, ILogger<Registration
                 RunSettings.EnvironmentName(RunSettings.MaxCpuTranscodesKey));
         }
 
+        var listens = settings.ListenToBooks && await machine.SpeechToolRunsAsync(cancellationToken);
+        logger.LogInformation(
+            "Listening to audiobooks: {Listening}.",
+            listens ? "yes" : settings.ListenToBooks ? "no, whisper.cpp does not run here" : $"no, {RunSettings.EnvironmentName(RunSettings.ListenToBooksKey)} is false");
+
         return new WorkerRegistration(
             settings.WorkerName,
             WorkerVersion.Current.Version,
@@ -43,6 +48,7 @@ internal sealed class RegistrationBuilder(IMachine machine, ILogger<Registration
             accelerators,
             settings.MaxGpuTranscodes,
             settings.MaxCpuTranscodes,
-            settings.PathMappings);
+            settings.PathMappings,
+            listens);
     }
 }

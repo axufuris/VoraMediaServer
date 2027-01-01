@@ -26,6 +26,24 @@ public static class WorkerJobEndpoints
             .Produces(StatusCodes.Status206PartialContent, contentType: SourceContentType)
             .Produces(StatusCodes.Status404NotFound);
 
+        var listening = routes.MapGroup(WorkerProtocol.ListeningPath + "/{jobId:guid}").WithTags("Workers").AllowAnonymous().ExcludeFromDescription();
+
+        listening.MapGet("/sound", (Guid jobId, HttpRequest request, IWorkerListening jobs) => Serve(jobs.SoundFor(jobId, JobToken(request))))
+            .WithName("ServeWorkerSound")
+            .Produces(StatusCodes.Status200OK, contentType: SourceContentType)
+            .Produces(StatusCodes.Status404NotFound);
+
+        listening.MapGet("/model", (Guid jobId, HttpRequest request, IWorkerListening jobs) => Serve(jobs.ModelFor(jobId, JobToken(request))))
+            .WithName("ServeWorkerSpeechModel")
+            .Produces(StatusCodes.Status200OK, contentType: SourceContentType)
+            .Produces(StatusCodes.Status404NotFound);
+
+        listening.MapPut("/words", ReceiveWordsAsync)
+            .WithName("ReceiveWorkerWords")
+            .Produces(StatusCodes.Status204NoContent)
+            .Produces(StatusCodes.Status404NotFound)
+            .Produces(StatusCodes.Status413PayloadTooLarge);
+
         return group;
     }
 
@@ -36,8 +54,20 @@ public static class WorkerJobEndpoints
             bodyLimit.MaxRequestBodySize = WorkerProtocol.MaxSegmentBytes;
         }
 
-        var receipt = await jobs.ReceiveSegmentAsync(jobId, JobToken(context.Request), fileName, context.Request.Body, cancellationToken);
-        return receipt switch
+        return ResultOf(await jobs.ReceiveSegmentAsync(jobId, JobToken(context.Request), fileName, context.Request.Body, cancellationToken));
+    }
+
+    private static async Task<IResult> ReceiveWordsAsync(Guid jobId, HttpContext context, IWorkerListening jobs, CancellationToken cancellationToken)
+    {
+        if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } bodyLimit)
+        {
+            bodyLimit.MaxRequestBodySize = WorkerProtocol.MaxWordsBytes;
+        }
+        return ResultOf(await jobs.ReceiveWordsAsync(jobId, JobToken(context.Request), context.Request.Body, cancellationToken));
+    }
+
+    private static IResult ResultOf(SegmentReceipt receipt) =>
+        receipt switch
         {
             SegmentReceipt.Stored => Results.NoContent(),
             SegmentReceipt.BadName => Results.BadRequest(),
@@ -45,15 +75,13 @@ public static class WorkerJobEndpoints
             SegmentReceipt.Failed => Results.StatusCode(StatusCodes.Status503ServiceUnavailable),
             _ => Results.NotFound()
         };
-    }
 
-    private static IResult ServeSource(Guid jobId, HttpRequest request, IWorkerJobs jobs)
-    {
-        var path = jobs.SourceFor(jobId, JobToken(request));
-        return path is not null && File.Exists(path)
+    private static IResult ServeSource(Guid jobId, HttpRequest request, IWorkerJobs jobs) => Serve(jobs.SourceFor(jobId, JobToken(request)));
+
+    private static IResult Serve(string? path) =>
+        path is not null && File.Exists(path)
             ? LibraryFileResult.For(path, SourceContentType)
             : Results.NotFound();
-    }
 
     private static string? JobToken(HttpRequest request) => request.Headers[WorkerProtocol.JobTokenHeader].ToString() is { Length: > 0 } token ? token : null;
 }
