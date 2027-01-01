@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
 using Vora.Application.Books;
+using Vora.Application.Books.ReadAlong;
 using Vora.Application.Books.Reading;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Books.ViewModels;
@@ -31,6 +32,7 @@ public static class EbookEndpoints
 {
     private const string Markdown = "text/markdown; charset=utf-8";
     private const string ReadScope = "ebook";
+    private const string OwnNarration = "own";
     private const string ContentPolicy = "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
     private static readonly TimeSpan ReadTtl = TimeSpan.FromHours(24);
 
@@ -72,9 +74,11 @@ public static class EbookEndpoints
     private static async Task<IResult> GetStateAsync(Guid bookId, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) =>
         user.GetProfileId() is { } profileId ? OrNotFound(await manager.GetStateAsync(profileId, bookId, user.GetMediaAccessFilter(), ct)) : Results.Forbid();
 
-    private static async Task<IResult> GetReadUrlAsync(Guid bookId, ClaimsPrincipal user, IBookRepository books, IEbookOpener opener, IStreamingTokenSigner signer, CancellationToken ct)
+    private static async Task<IResult> GetReadUrlAsync(Guid bookId, [FromQuery] Guid? audiobookId, ClaimsPrincipal user, IBookRepository books, IEbookOpener opener, IReadAlongManager readAlong, IStreamingTokenSigner signer, CancellationToken ct)
     {
-        if (await books.GetFactsAsync(bookId, user.GetMediaAccessFilter(), ct) is not { Format: BookFormat.EBook }) return Results.NotFound();
+        var access = user.GetMediaAccessFilter();
+        if (await books.GetFactsAsync(bookId, access, ct) is not { Format: BookFormat.EBook }) return Results.NotFound();
+        if (audiobookId is { } wanted && (!user.CanUseReadAlong() || await books.GetFactsAsync(wanted, access, ct) is not { Format: BookFormat.Audiobook })) return Results.NotFound();
 
         var opening = await opener.FindReadableFileAsync(bookId, ct);
         if (opening.FileId is not { } fileId)
@@ -82,20 +86,26 @@ public static class EbookEndpoints
             return Results.Problem(opening.WhyNot, statusCode: StatusCodes.Status409Conflict, title: "This book can't be opened");
         }
 
+        if (audiobookId is { } audiobook && await readAlong.FindMapAsync(bookId, fileId, audiobook, ct) == null)
+        {
+            return Results.Problem("Read-along isn't ready for this audiobook.", statusCode: StatusCodes.Status409Conflict, title: "This book can't be read along");
+        }
+
+        var narrator = audiobookId?.ToString("N") ?? (user.CanUseReadAlong() ? OwnNarration : "");
         return Results.Ok(new EbookAddressVM
         {
-            BaseUrl = $"/api/books/read/{signer.Sign(ReadScope, $"{bookId:N}|{fileId:N}", ReadTtl)}/",
+            BaseUrl = $"/api/books/read/{signer.Sign(ReadScope, $"{bookId:N}|{fileId:N}|{narrator}", ReadTtl)}/",
             ExpiresAt = DateTime.UtcNow.Add(ReadTtl)
         });
     }
 
     private static async Task<IResult> ReadAsync(
-        string token, string? path, [FromQuery] int? side, HttpContext http, IEbookOpener opener, IStreamingTokenSigner signer,
+        string token, string? path, [FromQuery] int? side, HttpContext http, IEbookOpener opener, IReadAlongManager readAlong, IStreamingTokenSigner signer,
         IEbookNarrationSound narration, IAudiobookSegments segments, ISystemSettingsRepository settings, CancellationToken ct)
     {
         if (path == null
             || !signer.TryVerify(token, ReadScope, out var payload)
-            || payload.Split('|') is not [var book, var file]
+            || payload.Split('|') is not [var book, var file, var narrator]
             || !Guid.TryParse(book, out var bookId)
             || !Guid.TryParse(file, out var fileId)
             || await opener.OpenAsync(bookId, fileId, ct) is not { } ebook)
@@ -105,10 +115,20 @@ public static class EbookEndpoints
 
         http.Response.Headers.ContentSecurityPolicy = ContentPolicy;
         http.Response.Headers.CacheControl = "private, max-age=3600";
-        if (path == "manifest.json") return Results.Json(ebook.Manifest, contentType: EbookManifest.MediaType);
+        Guid? audiobookId = Guid.TryParse(narrator, out var parsed) ? parsed : null;
+        if (path == "manifest.json")
+        {
+            var manifest = audiobookId != null ? ebook.Manifest.ReadByAnAudiobook() : narrator == OwnNarration ? ebook.Manifest : ebook.Manifest.WithoutNarration();
+            return Results.Json(manifest, contentType: EbookManifest.MediaType);
+        }
         if (path == "positions.json") return Results.Json(ebook.Positions, contentType: EbookPositions.MediaType);
+        if (audiobookId is { } audiobook && path == EbookNarrationAddresses.TimesName)
+        {
+            return await readAlong.FindMapAsync(bookId, fileId, audiobook, ct) is { } map ? Results.Json(map.Pages, contentType: EbookNarrationAddresses.TimesType) : Results.NotFound();
+        }
         if (path == EbookNarrationAddresses.TimesName || path.StartsWith(EbookNarrationAddresses.SoundFolder, StringComparison.Ordinal))
         {
+            if (narrator != OwnNarration) return Results.NotFound();
             return await ReadNarrationAsync(bookId, ebook, path, narration, segments, StreamManager.ResolveTempDirectory(await settings.GetSettingsAsync()), ct);
         }
 
@@ -116,8 +136,8 @@ public static class EbookEndpoints
         var pathInBook = path[folderEnd..];
         var content = path[..folderEnd] switch
         {
-            "content/" => await opener.ReadAsync(ebook, pathInBook, ct),
-            "document/" => await opener.ReadDocumentAsync(ebook, pathInBook, ct),
+            "content/" => await opener.ReadAsync(ebook, pathInBook, audiobookId != null, ct),
+            "document/" => await opener.ReadDocumentAsync(ebook, pathInBook, audiobookId != null, ct),
             "picture/" => await opener.ReadTvPictureAsync(ebook, pathInBook, side, ct),
             _ => null
         };

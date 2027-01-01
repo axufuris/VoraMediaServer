@@ -4,6 +4,7 @@ import { thumbUrl } from '../../../utils/thumbnails';
 import { CloseButton, MaximizeButton, PlayPauseButton, SkipButton, VolumeControl } from '../Controls/PlayerButtons';
 import PlayerBarArtwork from '../Controls/PlayerBarArtwork';
 import { SleepTimerBadge } from '../NowPlaying/SleepTimerChip';
+import { useReadingAlong } from '../../Reader/readingAlong';
 import AudiobookNowPlaying from './AudiobookNowPlaying';
 import { bookIcon } from './bookIcon';
 import { useAudiobookPlayback } from './useAudiobookPlayback';
@@ -20,12 +21,14 @@ function BookPlayer({ media }: { media: PlayableMedia }) {
     const skips = usePlayerKeySteps(media.serverId);
     const posterUrl = thumbUrl(media.posterUrl, 780);
     const { position, seekTo, chapter, chapters, error } = playback;
+    const isReadAlong = useReadingAlong() === media.id && !error;
     const line = [chapters.length > 1 ? chapter?.title : null, media.subtitle].filter(Boolean).join(' · ');
 
     return (
         <div
             data-vora-player=""
-            className={`transition-all duration-300 ease-in-out ${isMinimized ? 'fixed bottom-0 left-0 right-0 z-[99999] flex h-24 flex-col vora-glass' : 'fixed inset-0 z-[99999]'}`}
+            hidden={isReadAlong}
+            className={`transition-all duration-300 ease-in-out ${isReadAlong ? 'hidden' : isMinimized ? 'fixed bottom-0 left-0 right-0 z-[99999] flex h-24 flex-col vora-glass' : 'fixed inset-0 z-[99999]'}`}
             style={isMinimized ? { borderTop: '1px solid var(--vora-border-subtle)' } : { background: 'var(--vora-bg-canvas)' }}
         >
             <video ref={videoRef} playsInline crossOrigin="anonymous" className="hidden" />

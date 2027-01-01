@@ -31,6 +31,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         var shelf = Series(access);
         if (query.LibraryId is { } libraryId) shelf = shelf.Where(s => s.LibraryId == libraryId);
         if (query.Publisher is { } publisher) shelf = shelf.Where(s => s.Publisher == publisher);
+        if (query.FavoritesOnly) shelf = shelf.Where(s => context.ProfileFavorites.Any(f => f.ProfileId == profileId && f.MediaItemId == s.Id));
         if (query.PersonId is { } personId) shelf = shelf.Where(s => issues.Any(i => i.ComicSeriesId == s.Id && i.Cast.Any(c => c.ActorId == personId)));
         if (query.TopicId is { } topicId) shelf = shelf.Where(s => issues.Any(i => i.ComicSeriesId == s.Id && i.Topics.Any(t => t.ComicTopicId == topicId)));
 
@@ -141,7 +142,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         var extra = await context.ComicSeries
             .AsNoTracking()
             .Where(s => s.Id == seriesId)
-            .Select(s => new { s.Overview, s.Direction, Rating = s.ContentRating ?? s.Library.DefaultAgeRating })
+            .Select(s => new { s.Overview, s.Direction, Rating = s.ContentRating ?? s.Library.DefaultAgeRating, s.ServerAdminRating, MyRating = context.UserMediaRatings.Where(r => r.ProfileId == profileId && r.MediaItemId == s.Id).Select(r => (decimal?)r.Rating).FirstOrDefault() })
             .FirstAsync(cancellationToken);
         var own = issues.Where(i => i.ComicSeriesId == seriesId);
 
@@ -160,6 +161,8 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             LastReadAt = item.LastReadAt,
             Overview = extra.Overview,
             AgeRating = extra.Rating,
+            MyRating = extra.MyRating,
+            ServerAdminRating = extra.ServerAdminRating,
             Direction = extra.Direction ?? ComicDirection.LeftToRight,
             Runs = await GetRunsAsync(own, profileId, cancellationToken),
             People = await GetPeopleAsync(own, cancellationToken),
@@ -174,6 +177,8 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
         var issues = Issues(access);
         if (query.SeriesId is { } seriesId) issues = issues.Where(i => i.ComicSeriesId == seriesId);
         if (query.RunId is { } runId) issues = issues.Where(i => i.ComicRunId == runId);
+        if (query.LibraryId is { } libraryId) issues = issues.Where(i => i.LibraryId == libraryId);
+        if (query.FavoritesOnly) issues = issues.Where(i => context.ProfileFavorites.Any(f => f.ProfileId == profileId && f.MediaItemId == i.Id));
         if (query.PersonId is { } personId) issues = issues.Where(i => i.Cast.Any(c => c.ActorId == personId));
         if (query.TopicId is { } topicId) issues = issues.Where(i => i.Topics.Any(t => t.ComicTopicId == topicId));
         if (query.Collected is { } collected) issues = issues.Where(i => i.IsCollected == collected);
@@ -214,6 +219,8 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
                 i.Publisher,
                 Direction = i.Direction ?? i.ComicSeries.Direction,
                 Rating = i.ContentRating ?? i.ComicSeries.ContentRating ?? i.Library.DefaultAgeRating,
+                i.ServerAdminRating,
+                MyRating = context.UserMediaRatings.Where(r => r.ProfileId == profileId && r.MediaItemId == i.Id).Select(r => (decimal?)r.Rating).FirstOrDefault(),
                 Versions = i.MediaParts.OrderBy(p => p.PartNumber).Select(p => new ComicVersionVM { Id = p.Id, Format = p.Container, SizeBytes = p.FileSizeBytes ?? 0 }).ToList()
             })
             .FirstAsync(cancellationToken);
@@ -247,6 +254,8 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             Overview = extra.Overview,
             Publisher = extra.Publisher,
             AgeRating = extra.Rating,
+            MyRating = extra.MyRating,
+            ServerAdminRating = extra.ServerAdminRating,
             Direction = extra.Direction ?? ComicDirection.LeftToRight,
             Versions = extra.Versions,
             People = await GetPeopleAsync(own, cancellationToken),
@@ -272,10 +281,16 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-    public async Task<List<ComicPersonVM>> ListPeopleAsync(Guid? libraryId, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
-        (await GetPeopleAsync(InLibrary(Issues(access), libraryId), cancellationToken))
-            .OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
+    public async Task<List<ComicPersonVM>> ListPeopleAsync(Guid? libraryId, MediaAccessFilter access, Guid? favoritesOf = null, CancellationToken cancellationToken = default)
+    {
+        var people = await GetPeopleAsync(InLibrary(Issues(access), libraryId), cancellationToken);
+        if (favoritesOf != null)
+        {
+            var favorites = await context.ProfileFavorites.Where(f => f.ProfileId == favoritesOf && f.ActorId != null).Select(f => f.ActorId).ToHashSetAsync(cancellationToken);
+            people = people.Where(p => favorites.Contains(p.Id)).ToList();
+        }
+        return people.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
 
     public async Task<List<ComicPublisherVM>> ListPublishersAsync(Guid? libraryId, MediaAccessFilter access, CancellationToken cancellationToken = default)
     {

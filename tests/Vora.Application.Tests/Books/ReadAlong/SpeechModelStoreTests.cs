@@ -87,18 +87,27 @@ public sealed class SpeechModelStoreTests : IDisposable
         (await ((Func<Task>)Get).Should().ThrowAsync<SpeechModelException>()).WithMessage($"*{_model.Address}*{_model.Sha256}*");
     }
 
+    [Fact]
+    public async Task A_site_that_never_answers_counts_as_out_of_reach()
+    {
+        _site.TimesOut = true;
+        await ((Func<Task>)Get).Should().ThrowAsync<SpeechModelException>();
+    }
+
     private sealed class Site(byte[] content) : HttpMessageHandler, IHttpClientFactory
     {
         public byte[] Content { get; set; } = content;
         public int? StopsAfter { get; set; }
         public bool CanResume { get; set; } = true;
         public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
+        public bool TimesOut { get; set; }
         public List<long?> Asked { get; } = [];
 
         public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            if (TimesOut) throw new TaskCanceledException("The request timed out.");
             var from = request.Headers.Range?.Ranges.Single().From;
             Asked.Add(from);
             if (Status != HttpStatusCode.OK) return Task.FromResult(new HttpResponseMessage(Status));

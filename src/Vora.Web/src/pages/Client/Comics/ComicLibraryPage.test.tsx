@@ -11,6 +11,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../../api/Media/libraryService', () => ({ libraryService: { getLibraryById: mocks.getLibraryById, getLibraryMedia: mocks.getLibraryMedia } }));
+const favorites = vi.hoisted(() => ({ getFavorites: vi.fn(), addFavorite: vi.fn(), removeFavorite: vi.fn() }));
+
+vi.mock('../../../api/Favorites/favoriteService', () => ({ favoriteService: favorites }));
 vi.mock('../../../api/Comics/comicService', () => ({ comicService: mocks }));
 vi.mock('../../../hooks/useSignalREvent', () => ({ useSignalREvent: () => undefined }));
 
@@ -32,6 +35,8 @@ const show = (search = '') => render(
 
 beforeEach(() => {
     vi.clearAllMocks();
+    favorites.getFavorites.mockResolvedValue({ titles: ['s2'], series: [], people: [] });
+    favorites.addFavorite.mockResolvedValue(undefined);
     localStorage.clear();
     const series = [madeUpSeries({ unread: 7 }), madeUpSeries({ id: 's2', title: 'Tin Orchard', issues: 3, unread: 0 })];
     mocks.getLibraryById.mockResolvedValue({ id: 'lib-1', name: 'Shelf', type: 'Comic', folderPaths: [] });
@@ -86,6 +91,18 @@ describe('ComicLibraryPage', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Read Harbor Watch' }));
         expect(await screen.findByText('Reading i8')).toBeInTheDocument();
+    });
+
+    it('keeps the marked series, issues and creators under Favorites', async () => {
+        favorites.getFavorites.mockResolvedValue({ titles: ['s2', 'i1'], series: [], people: ['p1'] });
+        mocks.getPeople.mockResolvedValue([{ id: 'p1', name: 'Cy Example', roles: ['Writer'], issues: 3, series: 1 }]);
+        show('?tab=favorites');
+
+        expect(await screen.findByText('Tin Orchard')).toBeInTheDocument();
+        expect(screen.queryByText('2016 · 42 issues')).toBeNull();
+        expect(screen.getByText('#1')).toBeInTheDocument();
+        expect(screen.getByText('Cy Example')).toBeInTheDocument();
+        expect(mocks.getAllIssues).toHaveBeenCalledWith({ libraryId: 'lib-1', favorite: true }, undefined);
     });
 
     it('offers only what would change something', async () => {

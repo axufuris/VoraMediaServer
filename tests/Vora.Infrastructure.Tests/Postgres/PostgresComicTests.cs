@@ -266,6 +266,11 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         (await shelf.FindComicSeriesAsync(RequestedComic.Of("1", "The " + name, 2016), Token)).Should().Be(series.Id);
         (await shelf.FindComicSeriesAsync(RequestedComic.Of("1", name, 2020), Token)).Should().BeNull();
         (await shelf.FindComicSeriesAsync(RequestedComic.Of("1", name, 2017), Token)).Should().BeNull();
+        (await shelf.FindComicSeriesAsync(RequestedComic.Of(known + "#1", name + " #1", 2020), Token)).Should().Be(series.Id);
+        (await shelf.FindComicSeriesAsync(RequestedComic.Of(known + "#2", name + " #2", 2020), Token)).Should().BeNull();
+        (await shelf.FindComicSeriesAsync(RequestedComic.Of("1#1", name + " #1", 2016), Token)).Should().Be(series.Id);
+        var runId = await db.ComicRuns.Where(r => r.ComicSeriesId == series.Id && r.StartYear == 2020).Select(r => r.Id).SingleAsync(Token);
+        (await shelf.GetComicRunAsync(runId, Token)).Should().BeEquivalentTo(new { SeriesTitle = name, ComicVineId = known, Year = 2020, Issues = new[] { new { Number = "1" } } });
         (await shelf.FindComicSeriesAsync(RequestedComic.Of("1", name, null), Token)).Should().BeNull();
         (await new ReadingApprovalRepository(db).GetComicSeriesNameAsync(RequestedComic.Of("1", name, null).SeriesKey, Token)).Should().Be(name);
         await _arrivals.Received(1).ArrivedAsync(_libraryId, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2), Arg.Any<CancellationToken>());
@@ -293,7 +298,7 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         var arcs = await UseAsync((comics, _) => comics.ListTopicsAsync(ComicTopicKind.StoryArc, _libraryId, _everything, Token));
         var arc = arcs.Should().ContainSingle().Subject;
         (await UseAsync((comics, _) => comics.ListIssuesAsync(new ComicIssueQuery { TopicId = arc.Id }, _profileId, _everything, Token))).Total.Should().Be(1);
-        (await UseAsync((comics, _) => comics.ListPeopleAsync(_libraryId, _everything, Token))).Should().HaveCount(2);
+        (await UseAsync((comics, _) => comics.ListPeopleAsync(_libraryId, _everything, cancellationToken: Token))).Should().HaveCount(2);
         (await UseAsync((comics, _) => comics.ListPublishersAsync(_libraryId, _everything, Token))).Should().ContainSingle().Which.Series.Should().Be(1);
     }
 
@@ -343,6 +348,27 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
 
         await SaveAsync([], null);
         (await KeptAsync()).Should().ContainSingle().Which.Panels.Should().BeEmpty();
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task An_issue_and_its_series_show_the_viewers_own_rating()
+    {
+        await SeedAsync();
+        AddIssue(1);
+        await ScanAsync();
+        var issue = (await IssuesAsync()).Single();
+        await using (var db = database.NewContext())
+        {
+            var ratings = new UserMediaStateRepository(db);
+            await ratings.SetMediaRatingAsync(_profileId, issue.Id, 7m, isAdmin: false);
+            await ratings.SetMediaRatingAsync(_profileId, issue.ComicSeriesId, 8m, isAdmin: false);
+        }
+
+        var shownIssue = await UseAsync((comics, _) => comics.GetIssueAsync(issue.Id, _profileId, _everything, Token));
+        var shownSeries = await UseAsync((comics, _) => comics.GetSeriesAsync(issue.ComicSeriesId, _profileId, _everything, Token));
+
+        (shownIssue?.MyRating, shownIssue?.ServerAdminRating).Should().Be((7m, null));
+        (shownSeries?.MyRating, shownSeries?.ServerAdminRating).Should().Be((8m, null));
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]

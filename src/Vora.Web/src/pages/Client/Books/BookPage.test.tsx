@@ -1,15 +1,19 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { announceSavedPlace } from '../../../components/Books/savedPlace';
 import { DialogProvider } from '../../../dialogs';
 import BookPage from './BookPage';
 
-const mocks = vi.hoisted(() => ({ getBook: vi.fn(), getBooks: vi.fn(), getBookmarks: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getBook: vi.fn(), getBooks: vi.fn(), getBookmarks: vi.fn(), markSeries: vi.fn() }));
+const media = vi.hoisted(() => ({ setRating: vi.fn() }));
 const watchlist = vi.hoisted(() => ({ check: vi.fn(), toggle: vi.fn() }));
+const favorites = vi.hoisted(() => ({ getFavorites: vi.fn(), addFavorite: vi.fn(), removeFavorite: vi.fn() }));
 
 vi.mock('../../../api/Books/bookService', () => ({ bookService: mocks }));
+vi.mock('../../../api/Media/mediaService', () => ({ mediaService: media }));
 vi.mock('../../../api/Watchlist/watchlistService', () => ({ watchlistService: watchlist }));
+vi.mock('../../../api/Favorites/favoriteService', () => ({ favoriteService: favorites }));
 vi.mock('../../../hooks/useSignalREvent', () => ({ useSignalREvent: () => undefined }));
 vi.mock('../../../contexts/usePlayer', () => ({
     usePlayer: () => ({ currentMedia: null, isPlaying: false, playMedia: vi.fn(), seek: vi.fn(), setMinimized: vi.fn(), togglePlayPause: vi.fn() }),
@@ -23,19 +27,27 @@ class NoopResizeObserver {
     disconnect() {}
 }
 
+function Arrived() {
+    const { pathname, state: sent } = useLocation();
+    return <p>{`${pathname} ${JSON.stringify(sent)}`}</p>;
+}
+
 const renderPage = () => render(
     <DialogProvider>
         <MemoryRouter initialEntries={['/server/s1/book/b1']}>
-            <Routes><Route path="/server/:serverId/book/:id" element={<BookPage />} /></Routes>
+            <Routes><Route path="/server/:serverId/book/:id" element={<BookPage />} /><Route path="*" element={<Arrived />} /></Routes>
         </MemoryRouter>
     </DialogProvider>,
 );
 
 beforeEach(() => {
+    vi.clearAllMocks();
     vi.stubGlobal('ResizeObserver', NoopResizeObserver);
     watchlist.check.mockResolvedValue(false);
     watchlist.toggle.mockResolvedValue(true);
     mocks.getBookmarks.mockResolvedValue([]);
+    favorites.getFavorites.mockResolvedValue({ titles: [], series: [], people: [] });
+    favorites.addFavorite.mockResolvedValue(undefined);
     mocks.getBook.mockResolvedValue({
         id: 'b1', libraryId: 'lib', format: 'Audiobook', title: 'Night Train', lengthSeconds: 1200, editions: 1, positionSeconds: 0, progress: 0, isFinished: false,
         addedAt: '2026-12-01T00:00:00Z', isAbridged: false, people: [], otherEditions: [], chapters: [], state,
@@ -72,6 +84,20 @@ describe('BookPage', () => {
         expect(screen.getByText('42% read')).toBeInTheDocument();
         expect(screen.getByText('AZW3')).toBeInTheDocument();
         expect(screen.queryByText(/min left/)).toBeNull();
+    });
+
+    it('opens the e-book to read along from either edition, once the timings are ready', async () => {
+        const other = { id: 'a1', format: 'Audiobook', title: 'Paper Boats', lengthSeconds: 600, isAbridged: false, progress: 0, readAlong: { status: 'Ready' } };
+        mocks.getBook.mockResolvedValue({ ...ebook, otherEditions: [other] });
+        const { unmount } = renderPage();
+        fireEvent.click(await screen.findByRole('button', { name: 'Read along' }));
+        expect(await screen.findByText('/server/s1/read/b1 {"readAlong":"a1"}')).toBeInTheDocument();
+        unmount();
+
+        mocks.getBook.mockResolvedValue({ ...ebook, otherEditions: [{ ...other, readAlong: { status: 'Making' } }] });
+        renderPage();
+        await screen.findByRole('button', { name: 'Continue reading' });
+        expect(screen.queryByRole('button', { name: 'Read along' })).toBeNull();
     });
 
     it('says why a copy protected book has no Read button', async () => {
@@ -119,5 +145,39 @@ describe('BookPage', () => {
         expect(screen.getByText('Fix match')).toBeInTheDocument();
         expect(screen.getByText('Refresh details')).toBeInTheDocument();
         localStorage.removeItem('is_server_admin');
+    });
+
+    it('marks a favorite with the heart', async () => {
+        renderPage();
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Add to favorites' }));
+
+        expect(await screen.findByRole('button', { name: 'Remove from favorites' })).toBeInTheDocument();
+        expect(favorites.addFavorite).toHaveBeenCalledWith('titles', 'b1', 's1');
+    });
+
+    it('keeps your own rating on the page and lets you change it', async () => {
+        mocks.getBook.mockResolvedValue({ ...ebook, myRating: 8, serverAdminRating: 6 });
+        renderPage();
+
+        expect(await screen.findByLabelText(/Your rating/)).toBeInTheDocument();
+        expect(screen.getByLabelText(/Server admin's rating/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Change your rating' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'Rate 10 of 10' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+        await waitFor(() => expect(media.setRating).toHaveBeenCalledWith('b1', 10, 's1'));
+        await waitFor(() => expect(mocks.getBook).toHaveBeenCalledTimes(2));
+    });
+
+    it('marks a book and the ones before it in its series', async () => {
+        mocks.getBooks.mockResolvedValue({ total: 0, items: [] });
+        mocks.getBook.mockResolvedValue({ ...ebook, seriesId: 's-1', seriesName: 'Harbour Lights', seriesPosition: 3 });
+        renderPage();
+
+        fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark this and earlier as read' }));
+
+        await waitFor(() => expect(mocks.markSeries).toHaveBeenCalledWith('s-1', true, { throughBookId: 'b1' }, 's1'));
     });
 });

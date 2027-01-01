@@ -79,12 +79,31 @@ public sealed class KapowarrRequestProvider : ReadingRequestProviderBase
                 .ToList());
     }
 
+    public override async Task<RequestAnswer<IReadOnlyList<RequestIssue>>> GetIssuesAsync(RequestServerConnection server, string id, CancellationToken cancellationToken = default)
+    {
+        if (ComicVineId(id) is not { } volumeId) return RequestAnswer<IReadOnlyList<RequestIssue>>.Failed(RequestProblem.NotFound, $"{ServerName} finds comics by their Comic Vine id, and this one has none.");
+        var found = await FindVolumeAsync(server, volumeId, cancellationToken);
+        if (found.Value == null) return found.Without<IReadOnlyList<RequestIssue>>();
+        var isMonitored = found.Value.Body.Flag("monitored") == true;
+        return RequestAnswer<IReadOnlyList<RequestIssue>>.Of(found.Value.Body.Items("issues")
+            .Where(issue => issue.Text("issue_number") != null)
+            .Select(issue => new RequestIssue
+            {
+                Number = issue.Text("issue_number") ?? string.Empty,
+                Title = issue.Text("title"),
+                Date = issue.Date("date"),
+                IsOnServer = HasFile(issue),
+                IsWanted = isMonitored && issue.Flag("monitored") == true,
+            })
+            .ToList());
+    }
+
     public override async Task<IReadOnlyList<RequestPartResult>> RequestAsync(RequestServerConnection server, ReadingRequest request, string settingsJson, CancellationToken cancellationToken = default)
     {
         var settings = RequestServerJson.Settings(settingsJson);
         var searches = settings.Flag("searchOnAdd") ?? true;
         var keepsUp = !request.IsCollectedEdition && (settings.Flag("monitorNewIssues") ?? true);
-        var issues = request.IssueIds.Distinct().ToList();
+        var issues = request.IssueNumbers.Distinct().ToList();
         if (ComicVineId(request.Id) is not { } id) return Parts(issues, RequestProblem.NotFound, $"{ServerName} finds comics by their Comic Vine id, and this one has none.");
 
         var found = await FindVolumeAsync(server, id, cancellationToken);
@@ -128,7 +147,7 @@ public sealed class KapowarrRequestProvider : ReadingRequestProviderBase
 
     public override async Task<RequestAnswer<IReadOnlyList<RequestPartState>>> GetStateAsync(RequestServerConnection server, ReadingRequest request, CancellationToken cancellationToken = default)
     {
-        var wanted = request.IssueIds.Distinct().ToList();
+        var wanted = request.IssueNumbers.Distinct().ToList();
         if (ComicVineId(request.Id) is not { } id) return NotRequested(wanted);
         var found = await FindVolumeAsync(server, id, cancellationToken);
         if (found.Problem == RequestProblem.NotFound) return NotRequested(wanted);
@@ -140,7 +159,7 @@ public sealed class KapowarrRequestProvider : ReadingRequestProviderBase
         var downloads = queue.Value.Body.List().Where(item => item.Whole("volume_id") == volume.Whole("id")).ToList();
         var issues = volume.Items("issues").ToList();
         if (wanted.Count == 0) return RequestAnswer<IReadOnlyList<RequestPartState>>.Of([RunState(volume, issues, downloads, _releases.Today)]);
-        return RequestAnswer<IReadOnlyList<RequestPartState>>.Of(wanted.Select(issueId => IssueState(volume, issues, downloads, issueId)).ToList());
+        return RequestAnswer<IReadOnlyList<RequestPartState>>.Of(wanted.Select(number => IssueState(volume, issues, downloads, number)).ToList());
     }
 
     public override async Task<RequestAnswer<IReadOnlyList<UpcomingRelease>>> GetUpcomingAsync(RequestServerConnection server, DateOnly from, DateOnly to, CancellationToken cancellationToken = default)
@@ -224,23 +243,23 @@ public sealed class KapowarrRequestProvider : ReadingRequestProviderBase
     {
         var issues = volume.Items("issues").ToList();
         var results = new List<RequestPartResult>();
-        foreach (var issueId in wanted)
+        foreach (var number in wanted)
         {
-            if (FindIssue(issues, issueId) is not { } issue)
+            if (FindIssue(issues, number) is not { } issue)
             {
-                results.Add(Part(issueId, RequestProblem.NotFound, $"{ServerName} doesn't list this issue yet."));
+                results.Add(Part(number, RequestProblem.NotFound, $"{ServerName} doesn't list this issue yet."));
                 continue;
             }
             if (HasFile(issue))
             {
-                results.Add(Part(issueId, RequestProblem.None, null));
+                results.Add(Part(number, RequestProblem.None, null));
                 continue;
             }
             var id = issue.Whole("id");
             var changed = await SendAsync(server, HttpMethod.Put, $"issues/{id}", new JsonObject { ["monitored"] = true }, null, cancellationToken);
             if (changed.Value != null && searches)
                 await SearchAsync(server, new JsonObject { ["cmd"] = "auto_search_issue", ["volume_id"] = volume.Whole("id"), ["issue_id"] = id }, cancellationToken);
-            results.Add(Part(issueId, changed.Problem, changed.Message));
+            results.Add(Part(number, changed.Problem, changed.Message));
         }
         return results;
     }
@@ -290,13 +309,13 @@ public sealed class KapowarrRequestProvider : ReadingRequestProviderBase
         return state with { Have = have, Wanted = wanted.Count };
     }
 
-    private static RequestPartState IssueState(JsonElement volume, IReadOnlyList<JsonElement> issues, IReadOnlyList<JsonElement> downloads, string issueId)
+    private static RequestPartState IssueState(JsonElement volume, IReadOnlyList<JsonElement> issues, IReadOnlyList<JsonElement> downloads, string number)
     {
-        if (FindIssue(issues, issueId) is not { } issue) return new RequestPartState { IssueId = issueId, Stage = RequestStage.NotRequested };
-        if (HasFile(issue)) return new RequestPartState { IssueId = issueId, Stage = RequestStage.Available };
+        if (FindIssue(issues, number) is not { } issue) return new RequestPartState { IssueNumber = number, Stage = RequestStage.NotRequested };
+        if (HasFile(issue)) return new RequestPartState { IssueNumber = number, Stage = RequestStage.Available };
         var state = Downloading(downloads.Where(item => item.Whole("issue_id") == issue.Whole("id")).ToList())
             ?? new RequestPartState { Stage = volume.Flag("monitored") == true && issue.Flag("monitored") == true ? RequestStage.Searching : RequestStage.NotRequested };
-        return state with { IssueId = issueId };
+        return state with { IssueNumber = number };
     }
 
     private static RequestPartState? Downloading(IReadOnlyList<JsonElement> downloads)
@@ -311,14 +330,14 @@ public sealed class KapowarrRequestProvider : ReadingRequestProviderBase
     private static RequestAnswer<IReadOnlyList<RequestPartState>> NotRequested(IReadOnlyList<string> issues) =>
         RequestAnswer<IReadOnlyList<RequestPartState>>.Of(issues.Count == 0
             ? [new RequestPartState { Stage = RequestStage.NotRequested }]
-            : issues.Select(id => new RequestPartState { IssueId = id, Stage = RequestStage.NotRequested }).ToList());
+            : issues.Select(number => new RequestPartState { IssueNumber = number, Stage = RequestStage.NotRequested }).ToList());
 
     private static IReadOnlyList<RequestPartResult> Parts(IReadOnlyList<string> issues, (RequestProblem Problem, string? Message) outcome) => Parts(issues, outcome.Problem, outcome.Message);
 
     private static IReadOnlyList<RequestPartResult> Parts(IReadOnlyList<string> issues, RequestProblem problem, string? message) =>
         issues.Count == 0 ? [Part(null, problem, message)] : issues.Select(id => Part(id, problem, message)).ToList();
 
-    private static RequestPartResult Part(string? issueId, RequestProblem problem, string? message) => new() { IssueId = issueId, Problem = problem, Message = message };
+    private static RequestPartResult Part(string? number, RequestProblem problem, string? message) => new() { IssueNumber = number, Problem = problem, Message = message };
 
     private static List<RequestServerChoice> Folders(JsonElement folders) =>
         folders.List()
@@ -326,11 +345,11 @@ public sealed class KapowarrRequestProvider : ReadingRequestProviderBase
             .Select(folder => new RequestServerChoice(folder.Text("id")!, folder.Text("folder") ?? folder.Text("id")!, []))
             .ToList();
 
-    private static JsonElement? FindIssue(IReadOnlyList<JsonElement> issues, string issueId)
+    private static JsonElement? FindIssue(IReadOnlyList<JsonElement> issues, string number)
     {
-        if (ComicVineId(issueId) is not { } id) return null;
+        var wanted = ComicMatcher.IssueNumber(number);
         foreach (var issue in issues)
-            if (issue.Text("comicvine_id") == id) return issue;
+            if (wanted != null && string.Equals(ComicMatcher.IssueNumber(issue.Text("issue_number")), wanted, StringComparison.OrdinalIgnoreCase)) return issue;
         return null;
     }
 

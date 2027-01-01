@@ -12,13 +12,22 @@ A book is asked for by title. A comic is asked for by *run*: one Comic Vine volu
 - **Sending.** A request that couldn't be sent waits with the reason `COULD_NOT_SEND` and the app's own words, and admins get a notice. `PUT /api/requests/{id}/approve` answers 400 with `{ message }`. `GET /api/requests/{id}/progress` asks the app how far it has got; for both formats it answers with the one furthest behind, which is also how a format the app refused shows up.
 - **Arrival.** `AudiobookScanManager` and `EbookScanManager` tell `IBookArrivals.ArrivedAsync` which books a scan added or changed. `RequestedBook` matches by ASIN or Open Library id, else by title **and** an author; a request for both formats is done when both are there. `ComicScanManager` tells it too: a comic request is done when the first issue of that run is in a library. `RequestedComic` matches the run's Comic Vine id, and a run without one by series name **and** start year. The hourly reconcile catches an id filled in after the scan.
 
+## Single missing issues
+
+`GET /api/requests/reading/missing-issues?runId=` lists the issues of a comic run that aren't in the library, for a profile that may request comics (404 for anyone else). The web's series page asks for it once the page is drawn, and shows the *Missing from this series* row when there are some.
+
+- **Where the list comes from** (`ComicIssueListings`): Kapowarr's own copy of the run when it has one; otherwise the source the library matched the run to (Metron or Comic Vine), kept 12 hours. With neither there is no row, never an error.
+- **Which run**: its Comic Vine id, else the one title Kapowarr finds with that series name **and** start year. Two such titles are not guessed between.
+- **What is left out**: an issue on the shelf, one file holding several issues included (`ComicIssueNumbers`), and one Kapowarr already has the file of. One Kapowarr is already looking for shows as requested. Numbers are compared as the scan writes them, so `001` is `1`.
+- **The request** is a `Comic` whose `ExternalId` is the run's id, `#` and the number (`18166#3`, `ComicIssueRequest`), titled `Harbor Watch #3`, sent to the same `POST /api/requests/reading`. Each issue is a request of its own, apart from one for the whole run. It doesn't put the series on the watchlist, and it is done when that issue is in a library. Kapowarr adds the run with nothing monitored if it lacks it, then monitors and searches for that issue alone.
+
 ## On the web
 
 `pages/Client/Discovery/BookRequestsPage.tsx` at `/discovery/books`, opened by *Request a book* on Discover when something can be requested. The queue card shows the author, the formats and the progress; the server form is `components/Admin/Settings/ReadingServerFields.tsx`. On the calendar a book stays on the day it names, whatever the viewer's time zone. It opens when it is in the library; otherwise, and on a right-click or long press, its menu offers *Want to Read* or *Want to Listen*; for a comic issue that is its series.
 
 ## What a profile follows on the calendar
 
-`GET /api/calendar` sends `isFollowed` on every entry, for *Only what I follow*. `CalendarFollows` sets it for the asking profile: a title on its own watchlist (`isWatchlisted` on a film or episode is anyone's), a show it has watched some of, a book of a series it has started (the series as Chaptarr names it, with a shared author), or an issue of a comic series it has started or wants (by Comic Vine id). It also links a coming book to the copy on the shelf in the same format, and sets a book's and a comic issue's `isWatchlisted` for this profile alone.
+`GET /api/calendar` sends `isFollowed` on every entry, for *Only what I follow*. `CalendarFollows` sets it for the asking profile: a title on its own watchlist (`isWatchlisted` on a film or episode is anyone's), a show it has watched some of, a book of a series it has started or marked as a favorite (the series as Chaptarr names it, with a shared author) or by a favorite author, or an issue of a comic series it has started, wants or marked (by Comic Vine id). `bookSeriesId` is the book's series when the library has it, so an entry can offer *Add series to favorites*; for a comic that is `libraryItemId`. A series the library doesn't have can't be a favorite. It also links a coming book to the copy on the shelf in the same format, and sets a book's and a comic issue's `isWatchlisted` for this profile alone.
 
 ## The pieces
 
@@ -32,6 +41,7 @@ A book is asked for by title. A comic is asked for by *run*: one Comic Vine volu
 
 - `TestConnectionAsync`, and `GetChoicesAsync` (root folders and quality profiles, each with the formats it takes).
 - `FindTitlesAsync`: titles to request, with the id to request them by.
+- `GetIssuesAsync`: the issues of a run the app already has; `NotFound` when it lacks the run.
 - `RequestAsync`: one `RequestPartResult` for each format or issue, accepted or with a `RequestProblem` and a sentence to show.
 - `GetStateAsync`: one `RequestPartState` for each, from `NotRequested` through `Requested`, `Searching`, `Downloading` and `Importing` to `Available`, or `NeedsAttention`.
 - `GetUpcomingAsync`: dated releases for the calendar.
@@ -93,5 +103,5 @@ Since then the whole path (search, request, approve, refusal, progress, arrival)
 
 ## Still to do
 
-- Comics: the path from search to arrival is covered by tests with made-up servers only. Asking for single missing issues is built in the provider (`ReadingRequest.IssueIds`) but nothing in Vora offers it yet.
+- Comics: the path from search to arrival has only been tried against made-up servers.
 - The search and request page on the phone and TV apps, and the book types on their calendars. An app that shows them sends `reading-calendar` in `X-Vora-Capabilities`.

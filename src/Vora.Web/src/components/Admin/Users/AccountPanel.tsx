@@ -122,6 +122,7 @@ function AccessTab({ user, libraries, iptvPlaylists, templates, serverApprovalMo
                 <AccessRow label="Discover" value={user.isAdmin || user.canUseDiscover ? 'Yes' : 'No'} />
                 <AccessRow label="Release calendar" value={user.isAdmin || user.canUseReleaseCalendar ? 'Yes' : 'No'} />
                 <AccessRow label="Subtitle downloads" value={user.isAdmin || user.canSearchSubtitles ? 'Yes' : 'No'} />
+                <AccessRow label="Read-along" value={user.isAdmin || user.canUseReadAlong ? 'Yes' : 'No'} />
             </dl>
             <p className="text-xs text-[var(--vora-text-muted)]">A profile can be limited further, by ratings or a schedule, from that profile's own settings.</p>
             <Button type="button" onClick={onEditAccess} variant="primary">Edit access</Button>

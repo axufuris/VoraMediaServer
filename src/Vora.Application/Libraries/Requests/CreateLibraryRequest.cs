@@ -23,6 +23,8 @@ public class CreateLibraryRequest
     public string? ArtworkProviderId { get; set; }
     public int LocalMetadataMode { get; set; }
     public bool PreferLocalArtwork { get; set; }
+    public bool EnableReadAlong { get; set; } = true;
+    public bool SaveReadAlongBesideBooks { get; set; }
 
     public int EpisodeSorting { get; set; }
     public int EpisodeOrder { get; set; }

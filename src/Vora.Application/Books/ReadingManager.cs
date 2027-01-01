@@ -18,6 +18,7 @@ public interface IReadingManager
     Task<ReadingStateVM?> SavePlaceAsync(Guid profileId, Guid bookId, ReadingUpdate update, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<ReadingStateVM?> SaveProgressAsync(Guid profileId, Guid bookId, ListeningUpdate update, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<ReadingStateVM?> SetFinishedAsync(Guid profileId, Guid bookId, bool finished, MediaAccessFilter access, CancellationToken cancellationToken = default);
+    Task<bool> SetSeriesFinishedAsync(Guid profileId, Guid seriesId, bool finished, BookFormat? format, Guid? throughBookId, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<ReadingStateVM?> StartOverAsync(Guid profileId, Guid bookId, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<ReadingStateVM?> HideFromContinueListeningAsync(Guid profileId, Guid bookId, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<List<BookmarkVM>?> GetBookmarksAsync(Guid profileId, Guid bookId, MediaAccessFilter access, CancellationToken cancellationToken = default);
@@ -106,7 +107,19 @@ public sealed class ReadingManager(IBookRepository books, IReadingStateRepositor
         return saved;
     }
 
-    public async Task<ReadingStateVM?> SetFinishedAsync(Guid profileId, Guid bookId, bool finished, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    public Task<ReadingStateVM?> SetFinishedAsync(Guid profileId, Guid bookId, bool finished, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
+        MarkAsync(profileId, bookId, finished, notify: true, access, cancellationToken);
+
+    public async Task<bool> SetSeriesFinishedAsync(Guid profileId, Guid seriesId, bool finished, BookFormat? format, Guid? throughBookId, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        if (await books.GetIdsToMarkAsync(profileId, seriesId, finished, format, throughBookId, access, cancellationToken) is not { } ids) return false;
+
+        foreach (var id in ids) await MarkAsync(profileId, id, finished, notify: false, access, cancellationToken);
+        if (ids.Count > 0) await notifier.NotifyReadingStateChangedAsync(profileId, throughBookId ?? ids[^1]);
+        return true;
+    }
+
+    private async Task<ReadingStateVM?> MarkAsync(Guid profileId, Guid bookId, bool finished, bool notify, MediaAccessFilter access, CancellationToken cancellationToken)
     {
         var saved = await ChangeAsync(profileId, bookId, access, async book =>
         {
@@ -117,7 +130,7 @@ public sealed class ReadingManager(IBookRepository books, IReadingStateRepositor
             state ??= log.NewState(profileId, bookId);
             if (finished) await log.CloseHistoryAsync(profileId, bookId, now, cancellationToken);
             if (finished != state.IsFinished) await MarkEditionsAsync(profileId, book, state, finished, now, cancellationToken);
-            return (state, true);
+            return (state, notify);
         }, cancellationToken);
         if (finished && saved != null) await watchlist.TakeOffAsync(profileId, bookId, withOtherEditions: true, cancellationToken);
         return saved;

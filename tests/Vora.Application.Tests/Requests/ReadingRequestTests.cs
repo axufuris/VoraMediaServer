@@ -43,6 +43,7 @@ public class ReadingRequestTests
     private readonly RequestServerVM _server;
     private readonly RequestManager _manager;
     private readonly ReadingRequestManager _reading;
+    private readonly IComicIssueListings _listings = Substitute.For<IComicIssueListings>();
     private readonly IReadingApprovalRepository _shelf = Substitute.For<IReadingApprovalRepository>();
 
     public ReadingRequestTests()
@@ -73,7 +74,7 @@ public class ReadingRequestTests
         _manager = new RequestManager(_requests, Substitute.For<IMediaRepository>(), _users, _email, Substitute.For<IClientNotifier>(), NullLogger<RequestManager>.Instance, services, approval, _books);
         _shelf.GetAuthorsAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns([]);
         _shelf.GetSeriesBeingReadAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns([]);
-        _reading = new ReadingRequestManager(_manager, _requests, _books, _users, _libraries, approval, _watchlist, [_plugin]);
+        _reading = new ReadingRequestManager(_manager, _requests, _books, _users, _libraries, approval, _watchlist, _listings, [_plugin]);
     }
 
     private void AsksConditionally(Action<RequestApprovalRules>? change = null, params SeriesPlace[] series)
@@ -198,6 +199,50 @@ public class ReadingRequestTests
 
         _saved.Single().Status.Should().Be(RequestStatus.Available);
         await _email.Received(1).NotifyRequestAvailableAsync(_saved.Single(), series, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task One_missing_issue_is_asked_for_alone_and_done_when_that_issue_arrives()
+    {
+        TakesComics();
+        AsksConditionally(rules => rules.ApproveKnownComics = true);
+        _shelf.GetComicSeriesNameAsync(BookNames.TitleKey("Harbor Watch"), Arg.Any<CancellationToken>()).Returns("Harbor Watch");
+        var ask = AskForComic();
+        (ask.ExternalId, ask.Title) = ("18166#3", "Harbor Watch #3");
+
+        (await RequestAsync(ask))?.RequestStatus.Should().Be(RequestStatus.Processing);
+
+        await _plugin.Received(1).RequestAsync(Arg.Any<RequestServerConnection>(), Arg.Is<ReadingRequest>(r => r.Id == "18166" && r.IssueNumbers.SequenceEqual(new[] { "3" })), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await _watchlist.DidNotReceiveWithAnyArgs().AddAsync(default, new WatchlistRequest(), Arg.Any<CancellationToken>());
+
+        _books.FindComicSeriesAsync(new RequestedComic("18166", BookNames.TitleKey("Harbor Watch"), 2016), Arg.Any<CancellationToken>()).Returns(Guid.NewGuid());
+        await _manager.ArrivedAsync(Guid.NewGuid(), [Guid.NewGuid()], TestContext.Current.CancellationToken);
+        _saved.Single().Status.Should().Be(RequestStatus.Processing);
+
+        _books.FindComicSeriesAsync(new RequestedComic("18166", BookNames.TitleKey("Harbor Watch"), 2016, "3"), Arg.Any<CancellationToken>()).Returns(Guid.NewGuid());
+        await _manager.ArrivedAsync(Guid.NewGuid(), [Guid.NewGuid()], TestContext.Current.CancellationToken);
+        _saved.Single().Status.Should().Be(RequestStatus.Available);
+    }
+
+    [Fact]
+    public async Task Missing_issues_leave_out_what_the_library_or_the_request_app_has()
+    {
+        TakesComics();
+        var run = new ComicRunToComplete(Guid.NewGuid(), "Harbor Watch", "18166", 2016, [new("001", null), new("4", "6")]);
+        _books.GetComicRunAsync(run.Id, Arg.Any<CancellationToken>()).Returns(run);
+        _listings.GetAsync(run, _plugin, Arg.Any<RequestServerConnection>(), Arg.Any<CancellationToken>()).Returns(new ComicIssueListing("18166",
+        [
+            new("10", "Last light", null, null, false, false), new("1", null, null, null, false, false), new("2", null, null, null, false, true),
+            new("3", null, null, null, true, true), new("5", null, null, null, false, false), new("1.MU", null, null, null, false, false)
+        ]));
+        _saved.Add(new MediaRequest { ExternalId = "18166#10", Type = "Comic", Title = "Harbor Watch #10", Status = RequestStatus.Pending });
+
+        var missing = await _reading.GetMissingIssuesAsync(_profile.Id, run.Id, TestContext.Current.CancellationToken);
+
+        missing?.Titles.Select(title => (title.ExternalId, title.Title, title.RequestStatus)).Should().Equal(
+            ("18166#1.MU", "Harbor Watch #1.MU", null), ("18166#2", "Harbor Watch #2", RequestStatus.Processing), ("18166#10", "Harbor Watch #10", RequestStatus.Pending));
+        _profile.HasAllLibraryAccess = false;
+        (await _reading.GetMissingIssuesAsync(_profile.Id, run.Id, TestContext.Current.CancellationToken)).Should().BeNull();
     }
 
     [Theory]

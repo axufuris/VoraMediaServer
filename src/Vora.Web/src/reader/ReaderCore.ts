@@ -124,6 +124,7 @@ export class ReaderCore {
         this.startEngine = () => createEngine(container, book, this.look, {
             moved: (locator, atEnd) => this.moved(locator, atEnd),
             tapped: tap => this.tapped(tap),
+            dragged: () => this.leaveSpoken(),
             swiped: side => void this.turnTowards(side),
             selected: selection => events.selected?.(selection && { ...selection, locator: this.named(selection.locator) }),
             linkOpened: address => events.linkOpened?.(address),
@@ -253,6 +254,16 @@ export class ReaderCore {
     stopSpeaking(): void {
         this.speaking = -1;
         void this.engine.setMarks(READ_ALONG, []);
+    }
+
+    async speakHere(savedSeconds?: number): Promise<SpokenPart | undefined> {
+        const { spoken } = this.book;
+        if (!spoken.length) return undefined;
+        const saved = savedSeconds === undefined ? -1 : spokenAt(spoken, savedSeconds);
+        this.speaking = saved >= 0 && this.engine.shows(spoken[saved].href, spoken[saved].fragment) ? saved : this.firstSpokenHere();
+        this.markSpoken();
+        await this.setFollowing(true);
+        return spoken[this.speaking];
     }
 
     async setFollowing(following: boolean): Promise<void> {

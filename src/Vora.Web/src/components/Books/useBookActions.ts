@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { bookService, type BookFormat, type ReadingState } from '../../api/Books/bookService';
 import { usePlayer } from '../../contexts/usePlayer';
 import { useDialog } from '../../dialogs';
+import { useFavorites } from '../../hooks/useFavorites';
 import { bookPlayable, type PlayableBook } from '../../utils/playables';
 import { hasStarted, isEbook, startLabel } from '../../utils/bookProgress';
 import { menuAction, menuSeparator, type MenuEntry } from '../Client/Primitives/menuEntries';
@@ -13,6 +14,8 @@ export interface ActionableBook extends PlayableBook {
     progress?: number;
     format?: BookFormat;
     isProtected?: boolean;
+    seriesId?: string | null;
+    seriesPosition?: number | null;
 }
 
 type StartableBook = PlayableBook & { format?: BookFormat };
@@ -26,12 +29,14 @@ export interface BookActions {
     markUnfinished: (bookId: string) => Promise<boolean>;
     startOver: (book: StartableBook) => Promise<boolean>;
     hide: (bookId: string) => Promise<boolean>;
+    seriesMarks: (seriesId: string, format: BookFormat) => MenuEntry[];
     menuFor: (book: ActionableBook, options?: { onBookPage?: boolean }) => MenuEntry[];
 }
 
 export function useBookActions(serverId?: string, onChanged?: () => void): BookActions {
     const navigate = useNavigate();
     const dialog = useDialog();
+    const { menuFor: favoriteEntries } = useFavorites(serverId);
     const { currentMedia, isPlaying, playMedia, seek, setMinimized, togglePlayPause } = usePlayer();
 
     const listen = useCallback((book: PlayableBook, atSeconds?: number) => {
@@ -53,9 +58,9 @@ export function useBookActions(serverId?: string, onChanged?: () => void): BookA
         else listen(book, atSeconds);
     }, [listen, navigate, serverId]);
 
-    const send = useCallback(async (request: (bookId: string, serverId?: string) => Promise<ReadingState>, bookId: string) => {
+    const attempt = useCallback(async (change: () => Promise<ReadingState | void>) => {
         try {
-            await request(bookId, serverId);
+            await change();
             onChanged?.();
             return true;
         } catch (error) {
@@ -63,9 +68,11 @@ export function useBookActions(serverId?: string, onChanged?: () => void): BookA
             await dialog.alert({ title: 'Could not save that', message: 'Please try again.', tone: 'danger' });
             return false;
         }
-    }, [dialog, onChanged, serverId]);
+    }, [dialog, onChanged]);
 
     return useMemo<BookActions>(() => {
+        const send = (request: (bookId: string, serverId?: string) => Promise<ReadingState>, bookId: string) => attempt(() => request(bookId, serverId));
+        const markSeries = (seriesId: string, finished: boolean, which: { format?: BookFormat; throughBookId?: string }) => { void attempt(() => bookService.markSeries(seriesId, finished, which, serverId)); };
         const actions: BookActions = {
             serverId,
             start,
@@ -79,8 +86,13 @@ export function useBookActions(serverId?: string, onChanged?: () => void): BookA
                 return reset;
             },
             hide: bookId => send(bookService.hideFromContinueListening, bookId),
+            seriesMarks: (seriesId, format) => [
+                menuAction('read-all', 'Mark all as read', () => markSeries(seriesId, true, { format })),
+                menuAction('unread-all', 'Mark all as unread', () => markSeries(seriesId, false, { format })),
+            ],
             menuFor: (book, options) => {
                 const started = hasStarted(book) || book.isFinished;
+                const { seriesId } = book;
                 return [
                     ...(options?.onBookPage ? [] : [
                         ...(book.isProtected ? [] : [menuAction('start', startLabel(book), () => start(book))]),
@@ -90,10 +102,12 @@ export function useBookActions(serverId?: string, onChanged?: () => void): BookA
                     book.isFinished
                         ? menuAction('unread', 'Mark as unread', () => { void actions.markUnfinished(book.id); })
                         : menuAction('read', 'Mark as read', () => { void actions.markFinished(book.id); }),
+                    ...(seriesId && (book.seriesPosition ?? 0) > 1 ? [menuAction('through', 'Mark this and earlier as read', () => markSeries(seriesId, true, { throughBookId: book.id }))] : []),
                     ...(started && !book.isProtected ? [menuAction('start-over', 'Start over', () => { void actions.startOver(book); })] : []),
+                    ...(options?.onBookPage ? [] : favoriteEntries('titles', book.id)),
                 ];
             },
         };
         return actions;
-    }, [listen, open, send, serverId, start]);
+    }, [attempt, favoriteEntries, listen, open, serverId, start]);
 }

@@ -8,7 +8,7 @@ import { findQuote, firstShownQuote, quoteOfElement, quoteOfRange, shortened } f
 import { cleanChapter, parseChapter } from './cleanChapter';
 import type { ReaderEngine, ReaderEngineFactory } from './ReaderEngine';
 import { addReaderFont, FONT_FAMILIES } from './readerFonts';
-import { LONG_PRESS_MS, watchMargins } from './marginTouch';
+import { DRAG_PX, LONG_PRESS_MS, watchMargins } from './marginTouch';
 import { selectionOn } from './markColors';
 import { fragmentOf, withoutFragment, type Arrival, type ReaderMark, type ReaderSelection, type ReadingLocator } from './readingTypes';
 
@@ -94,7 +94,7 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
     let look = firstLook;
     let navigator: EpubNavigator | undefined;
     let place: ReadingLocator | undefined;
-    let pressed: { x: number; y: number; target: Element | undefined; dismissing: boolean; at: number; held: boolean } | undefined;
+    let pressed: { x: number; y: number; target: Element | undefined; dismissing: boolean; at: number; held: boolean; fromX: number; fromY: number; dragged: boolean } | undefined;
     let selecting = 0;
     let mouseDown = false;
     let toldSelection = '';
@@ -261,13 +261,28 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
             openWebLink(webLink);
         }, true);
         view.document.addEventListener('selectionchange', noteSelection);
+        const dragged = (): void => {
+            if (!pressed || pressed.dragged || view.getSelection()?.isCollapsed === false) return;
+            pressed.dragged = true;
+            events.dragged();
+        };
+        view.addEventListener('pointermove', event => {
+            if (!pressed || event.pointerType === 'mouse') return;
+            const across = Math.abs(event.clientX - pressed.fromX);
+            const down = Math.abs(event.clientY - pressed.fromY);
+            if (Math.max(across, down) >= DRAG_PX && (look.layout === 'scroll' || across > down)) dragged();
+        }, true);
+        view.addEventListener('wheel', () => { if (look.layout === 'scroll') events.dragged(); }, { passive: true });
         const released = (event: PointerEvent): void => {
             mouseDown = false;
             if (pressed && event.pointerType !== 'mouse') pressed.held = Date.now() - pressed.at >= LONG_PRESS_MS;
             noteSelection();
         };
         view.addEventListener('pointerup', released, true);
-        view.addEventListener('pointercancel', released, true);
+        view.addEventListener('pointercancel', event => {
+            if (look.layout === 'scroll' && pressed && Date.now() - pressed.at < LONG_PRESS_MS) dragged();
+            released(event);
+        }, true);
         view.addEventListener('pointerdown', event => {
             mouseDown = event.pointerType === 'mouse' && event.button === 0;
             const box = frame.getBoundingClientRect();
@@ -280,6 +295,9 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
                 dismissing: hasSelection(),
                 at: Date.now(),
                 held: false,
+                fromX: event.clientX,
+                fromY: event.clientY,
+                dragged: false,
             };
         }, true);
     };
@@ -313,6 +331,7 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
         tapped: (x, y) => events.tapped({ x, y, elementIds: [] }),
         swiped: side => events.swiped(side),
         scrolled: pixels => {
+            events.dragged();
             const view = viewOf(shownFrame());
             if (!view) return;
             if (verticalView()) scrollerOf(view).scrollLeft -= pixels;

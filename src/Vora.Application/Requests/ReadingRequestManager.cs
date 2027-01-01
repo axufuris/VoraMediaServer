@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Vora.Application.Books;
+using Vora.Application.Comics.Names;
 using Vora.Application.Libraries;
 using Vora.Application.Requests.Approval;
 using Vora.Application.Requests.Dtos;
@@ -18,6 +19,7 @@ public interface IReadingRequestManager
     Task<IReadOnlyList<ReadingRequestTypeVM>> GetTypesAsync(Guid profileId);
     Task<RequestableTitlesVM?> SearchAsync(Guid profileId, string type, string query, CancellationToken cancellationToken = default);
     Task<RequestableMatchVM?> MatchAsync(Guid profileId, string type, string title, string? author, CancellationToken cancellationToken = default);
+    Task<RequestableTitlesVM?> GetMissingIssuesAsync(Guid profileId, Guid runId, CancellationToken cancellationToken = default);
     Task<WatchlistRequestVM?> RequestAsync(Guid profileId, CreateReadingRequestDto dto, CancellationToken cancellationToken = default);
 }
 
@@ -29,6 +31,7 @@ public sealed class ReadingRequestManager(
     ILibraryRepository libraries,
     IRequestApprovalManager approval,
     IReadingWatchlist watchlist,
+    IComicIssueListings listings,
     IEnumerable<IVoraPlugin> plugins) : IReadingRequestManager
 {
     private const int LongestId = 64;
@@ -101,6 +104,37 @@ public sealed class ReadingRequestManager(
         return new RequestableMatchVM { Message = found?.Message };
     }
 
+    public async Task<RequestableTitlesVM?> GetMissingIssuesAsync(Guid profileId, Guid runId, CancellationToken cancellationToken = default)
+    {
+        if (await TakerAsync(profileId, RequestTypes.Comic) is not { } taker || await books.GetComicRunAsync(runId, cancellationToken) is not { } run) return null;
+        if (run.Issues.Count == 0) return new RequestableTitlesVM();
+
+        var listing = await listings.GetAsync(run, taker.Plugin, Connection(taker.Server), cancellationToken);
+        if (listing.RunId is not { } comicVineId) return new RequestableTitlesVM { Message = listing.Message };
+        var missing = listing.Issues
+            .Where(issue => !issue.IsOnServer)
+            .Select(issue => (Number: ComicIssueRequest.Clean(issue.Number), Issue: issue))
+            .Where(listed => listed.Number is { } number && !run.Issues.Any(shelved => shelved.Holds(number)))
+            .DistinctBy(listed => listed.Number)
+            .OrderBy(listed => ComicFileNames.OrderOf(listed.Number) ?? decimal.MaxValue)
+            .ThenBy(listed => listed.Number, StringComparer.Ordinal)
+            .Select(listed => new RequestableTitleVM
+            {
+                ExternalId = ComicIssueRequest.IdOf(comicVineId, listed.Number ?? string.Empty),
+                Title = ComicIssueRequest.TitleOf(run.SeriesTitle, listed.Number ?? string.Empty),
+                IssueNumber = listed.Number,
+                Year = run.Year,
+                Description = listed.Issue.Title,
+                ReleaseDate = listed.Issue.Date,
+                CoverUrl = listed.Issue.CoverUrl,
+                RequestStatus = listed.Issue.IsWanted ? RequestStatus.Processing : null
+            })
+            .ToList();
+        var requested = await repository.GetRequestsAsync(missing.Select(title => title.ExternalId), taker.Type);
+        foreach (var title in missing) title.RequestStatus = requested.GetValueOrDefault(title.ExternalId)?.Status ?? title.RequestStatus;
+        return new RequestableTitlesVM { Titles = missing };
+    }
+
     private static bool IsSameTitle(string type, string title, string? author, RequestableTitleVM candidate)
     {
         if (!RequestTypes.IsBook(type)) return BookNames.TitleKey(title) is { Length: > 0 } key && key == BookNames.TitleKey(candidate.Title);
@@ -115,6 +149,9 @@ public sealed class ReadingRequestManager(
         if (takers.FirstOrDefault(known => known.Type == RequestTypes.Canonical(dto.Type)) is not { } taker) return null;
         if (dto.ProviderId is { Length: > 0 } provider && provider != taker.Server.ProviderId) return null;
         if (string.IsNullOrWhiteSpace(dto.ExternalId) || dto.ExternalId.Length > LongestId || string.IsNullOrWhiteSpace(dto.Title)) return null;
+
+        var isOneIssue = taker.Type == RequestTypes.Comic && dto.ExternalId.Contains('#');
+        if (isOneIssue && ComicIssueRequest.Read(dto.ExternalId).Number == null) return null;
 
         var chooses = LetsPersonChoose(taker);
         var wanted = chooses && dto.BothFormats && TakesBoth(takers, taker) ? new[] { taker.Type, OtherFormat(taker.Type) } : [taker.Type];
@@ -136,7 +173,7 @@ public sealed class ReadingRequestManager(
             ? await SendAsync(profileId, dto, taker, taker.Type, bothFormats: true, chooses)
             : await SendEachAsync(profileId, dto, taker, missing.Zip(asked, (type, request) => request?.Type ?? type).Distinct(), chooses);
 
-        if (outcome != null) await KeepOnWatchlistAsync(profileId, dto, taker, cancellationToken);
+        if (outcome != null && !isOneIssue) await KeepOnWatchlistAsync(profileId, dto, taker, cancellationToken);
         return outcome;
     }
 

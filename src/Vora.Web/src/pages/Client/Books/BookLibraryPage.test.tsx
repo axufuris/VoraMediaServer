@@ -11,15 +11,21 @@ const mocks = vi.hoisted(() => ({
     getBooks: vi.fn(),
     getAllBooks: vi.fn(),
     getSeries: vi.fn(),
-    getPeople: vi.fn(),
+    getPeople: vi.fn(), markSeries: vi.fn(),
     playMedia: vi.fn(),
+    getFavorites: vi.fn(),
+    addFavorite: vi.fn(),
+    removeFavorite: vi.fn(),
 }));
 
 vi.mock('../../../api/Media/libraryService', () => ({
     libraryService: { getLibraryById: mocks.getLibraryById, getLibraryMedia: mocks.getLibraryMedia },
 }));
 vi.mock('../../../api/Books/bookService', () => ({
-    bookService: { getBooks: mocks.getBooks, getAllBooks: mocks.getAllBooks, getSeries: mocks.getSeries, getPeople: mocks.getPeople },
+    bookService: { getBooks: mocks.getBooks, getAllBooks: mocks.getAllBooks, getSeries: mocks.getSeries, getPeople: mocks.getPeople, markSeries: mocks.markSeries },
+}));
+vi.mock('../../../api/Favorites/favoriteService', () => ({
+    favoriteService: { getFavorites: mocks.getFavorites, addFavorite: mocks.addFavorite, removeFavorite: mocks.removeFavorite },
 }));
 vi.mock('../../../hooks/useSignalREvent', () => ({ useSignalREvent: () => undefined }));
 vi.mock('../../../contexts/usePlayer', () => ({
@@ -52,6 +58,8 @@ beforeEach(() => {
     mocks.getLibraryById.mockResolvedValue({ id: 'lib-1', name: 'Spoken', type: 'Audiobook', folderPaths: [] });
     mocks.getBooks.mockResolvedValue({ total: 2, items: books });
     mocks.getAllBooks.mockResolvedValue({ total: 2, items: books });
+    mocks.getFavorites.mockResolvedValue({ titles: ['a'], series: ['s-1'], people: ['p-1'] });
+    mocks.removeFavorite.mockResolvedValue(undefined);
     mocks.getSeries.mockResolvedValue([{ id: 's-1', name: 'Rails', books: 3 }]);
     mocks.getPeople.mockResolvedValue([{ id: 'p-1', name: 'Nora Voice', isAuthor: false, isNarrator: true, books: 1 }]);
 });
@@ -75,6 +83,9 @@ describe('BookLibraryPage', () => {
 
         await waitFor(() => expect(lastQuery()).toMatchObject({ seriesId: 's-1', sort: 'Series' }));
         expect(await screen.findByRole('heading', { name: 'Rails' })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'More' }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark all as read' }));
+        await waitFor(() => expect(mocks.markSeries).toHaveBeenCalledWith('s-1', true, { format: 'Audiobook' }, undefined));
         fireEvent.click(screen.getByRole('button', { name: 'Show all books' }));
         await waitFor(() => expect(lastQuery()?.seriesId).toBeUndefined());
     });
@@ -112,5 +123,22 @@ describe('BookLibraryPage', () => {
         fireEvent.click(await screen.findByRole('menuitem', { name: 'Continue' }));
 
         expect(mocks.playMedia).toHaveBeenCalledWith(expect.objectContaining({ id: 'b', playbackContextType: 'Audiobook' }));
+    });
+
+    it('keeps favorite books, series and people on a tab of their own', async () => {
+        renderPage();
+        fireEvent.click(await screen.findByRole('tab', { name: 'Favorites' }));
+
+        expect(await screen.findByText('Rails')).toBeInTheDocument();
+        expect(screen.getByText('Night Train')).toBeInTheDocument();
+        expect(screen.queryByText('Long Walk')).not.toBeInTheDocument();
+        expect(screen.getAllByText('Nora Voice')).toHaveLength(1);
+        expect(lastQuery()).toMatchObject({ libraryId: 'lib-1', favorite: true });
+
+        fireEvent.contextMenu(screen.getByText('Rails'));
+        fireEvent.click(await screen.findByText('Remove from favorites'));
+
+        await waitFor(() => expect(screen.queryByText('Rails')).not.toBeInTheDocument());
+        expect(mocks.removeFavorite).toHaveBeenCalledWith('series', 's-1', undefined);
     });
 });

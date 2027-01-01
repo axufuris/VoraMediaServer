@@ -1,4 +1,5 @@
 import { apiClient, sendWhileLeaving } from '../client';
+import type { BookReadAlong } from './readAlongService';
 import type { RemovedHistoryVM } from '../Media/historyService';
 import { serverAddress } from '../../utils/serverAddress';
 
@@ -60,6 +61,7 @@ export interface BookEdition {
     isAbridged: boolean;
     progress: number;
     lastListenedAt?: string | null;
+    readAlong?: BookReadAlong | null;
 }
 
 export interface ReadingState {
@@ -83,6 +85,8 @@ export interface BookDetails extends BookListItem {
     isbn?: string | null;
     asin?: string | null;
     ageRating?: string | null;
+    myRating?: number | null;
+    serverAdminRating?: number | null;
     isAbridged: boolean;
     isProtected?: boolean;
     fileFormats?: string[];
@@ -223,6 +227,7 @@ export interface BookQuery {
     personId?: string;
     search?: string;
     status?: BookStatus;
+    favorite?: boolean;
     sort?: BookSort;
     descending?: boolean;
     skip?: number;
@@ -253,11 +258,11 @@ export const bookService = {
     getBook: async (bookId: string, serverId?: string): Promise<BookDetails> =>
         (await apiClient.get<BookDetails>(`/books/${bookId}`, { serverId })).data,
 
-    getSeries: async (libraryId: string, serverId?: string): Promise<BookSeries[]> =>
-        (await apiClient.get<BookSeries[]>('/books/series', { params: { libraryId }, serverId })).data,
+    getSeries: async (libraryId: string, serverId?: string, favorite?: boolean): Promise<BookSeries[]> =>
+        (await apiClient.get<BookSeries[]>('/books/series', { params: { libraryId, favorite }, serverId })).data,
 
-    getPeople: async (libraryId: string, role: BookRole, serverId?: string): Promise<BookPerson[]> =>
-        (await apiClient.get<BookPerson[]>('/books/people', { params: { libraryId, role }, serverId })).data,
+    getPeople: async (libraryId: string, role: BookRole, serverId?: string, favorite?: boolean): Promise<BookPerson[]> =>
+        (await apiClient.get<BookPerson[]>('/books/people', { params: { libraryId, role, favorite }, serverId })).data,
 
     getPerson: async (personId: string, serverId?: string): Promise<BookPersonDetails> =>
         (await apiClient.get<BookPersonDetails>(`/books/people/${personId}`, { serverId })).data,
@@ -284,8 +289,8 @@ export const bookService = {
     saveProgressWhileLeaving: (bookId: string, positionSeconds: number, playbackSpeed: number, serverId?: string): void =>
         sendWhileLeaving('POST', `/books/${bookId}/progress`, { positionSeconds, playbackSpeed }, serverId),
 
-    getEbookAddress: async (bookId: string, serverId?: string): Promise<EbookAddress> => {
-        const { data } = await apiClient.get<EbookAddress>(`/books/${bookId}/read-url`, { serverId, timeout: FIRST_OPENING_MS });
+    getEbookAddress: async (bookId: string, serverId?: string, audiobookId?: string): Promise<EbookAddress> => {
+        const { data } = await apiClient.get<EbookAddress>(`/books/${bookId}/read-url`, { params: audiobookId ? { audiobookId } : {}, serverId, timeout: FIRST_OPENING_MS });
         return { ...data, baseUrl: serverAddress(data.baseUrl, serverId) };
     },
 
@@ -300,6 +305,10 @@ export const bookService = {
 
     getUnreadableFiles: async (libraryId: string, serverId?: string): Promise<UnreadableFile[]> =>
         (await apiClient.get<UnreadableFile[]>('/books/unreadable-files', { params: { libraryId }, serverId })).data,
+
+    markSeries: async (seriesId: string, finished: boolean, which: { format?: BookFormat; throughBookId?: string }, serverId?: string): Promise<void> => {
+        await apiClient.post(`/books/series/${seriesId}/finished`, { finished, ...which }, { serverId });
+    },
 
     markFinished: mark('finished'),
     markUnfinished: mark('unfinished'),

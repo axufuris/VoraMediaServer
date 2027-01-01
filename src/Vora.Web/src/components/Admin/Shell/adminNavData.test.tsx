@@ -8,7 +8,7 @@ describe('the admin menu', () => {
         expect(groups).toEqual([
             ['Overview', ['Dashboard', 'History', 'Requests']],
             ['Media', ['Libraries', 'Scanning & Analysis', 'Home Screen Rows', 'Poster Overlays', 'Duplicates', 'Media Trash']],
-            ['Features', ['Live TV & DVR', 'Internet Radio', 'Podcasts', 'Discover', 'For You']],
+            ['Features', ['Live TV & DVR', 'Internet Radio', 'Podcasts', 'Read-Along', 'Discover', 'For You']],
             ['People', ['Users & Access', 'Devices', 'New Profile Defaults']],
             ['Appearance', ['Client Templates', 'Admin Themes']],
             ['Server', ['Settings', 'AI', 'Plugins', 'Webhooks & API Keys', 'Tasks & Logs', 'Backup & Restore']],

@@ -13,6 +13,7 @@ import FolderPathInput from '../../../components/Admin/FolderBrowser/FolderPathI
 import MinimumCollectionSizeField from '../../../components/Admin/Libraries/MinimumCollectionSizeField';
 import DefaultAgeRatingField from '../../../components/Admin/Libraries/DefaultAgeRatingField';
 import LocalFilesFields from '../../../components/Admin/Libraries/LocalFilesFields';
+import ReadAlongFields from '../../../components/Admin/Libraries/ReadAlongFields';
 import SkipMarkerFields from '../../../components/Admin/Libraries/SkipMarkerFields';
 import { looksOnline } from '../../../components/Admin/Libraries/markerSources';
 import FieldLabel from '../../../components/Admin/Primitives/FieldLabel';
@@ -296,6 +297,16 @@ export default function CreateLibrary() {
                         )}
 
                         {isBooks && <DefaultAgeRatingField value={library.defaultAgeRating} onChange={rating => handleChange('defaultAgeRating', rating)} />}
+
+                        {isBooks && (
+                            <ReadAlongFields
+                                isEbookLibrary={library.type === 6}
+                                isOn={library.enableReadAlong ?? true}
+                                savesBesideBooks={library.saveReadAlongBesideBooks ?? false}
+                                onToggle={isOn => handleChange('enableReadAlong', isOn)}
+                                onToggleBesideBooks={saves => handleChange('saveReadAlongBesideBooks', saves)}
+                            />
+                        )}
 
                         {showVideoOptions && (
                             <LocalFilesFields

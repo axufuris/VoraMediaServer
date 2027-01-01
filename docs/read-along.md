@@ -1,8 +1,31 @@
 # Read-along
 
-Read-along plays an audiobook while the e-book lights up the sentence being read. `src/Vora.Application/Books/ReadAlong` works out when each sentence of an e-book is spoken in an audiobook. Like [`ebook-reading.md`](ebook-reading.md), it takes file paths and knows nothing about libraries or accounts.
+Read-along plays an audiobook while the e-book lights up the sentence being read. `src/Vora.Application/Books/ReadAlong` works out when each sentence of an e-book is spoken in an audiobook. The matching takes file paths, like [`ebook-reading.md`](ebook-reading.md), and knows nothing about libraries or accounts. `ReadAlongManager` ties it to both.
 
 A book with narration of its own (EPUB media overlays) needs none of this. Its times come from `Ebook.Narration`.
+
+## On the server
+
+**It is off until an admin turns it on** under Admin, Read-Along (`ServerSettings.EnableReadAlong`), because it keeps the processor busy. Each book library can also be left out (`MediaLibrary.EnableReadAlong`), and both the e-book's and the audiobook's have to allow it. Turning it off stops a book that is being made at the next part. What is ready stays ready.
+
+- **Which books:** an e-book and an audiobook of the same `BookWork`. The scan links them by title and author. An admin links or unlinks by hand from a book's menu (`EditionManager`), and a scan never changes that (`BookWorkLinkSource.Manual`). Protected e-books are left out, and abridged audiobooks are only made when an admin asks.
+- **When:** `QueueMissingAsync` runs after every scan of a book library and when a switch is turned on. It queues one *Read-Along Analysis* task for each pair without timings, one at a time (resource key `read-along`).
+- **Giving way:** before each ten-minute part it waits while a stream or Live TV is playing. It doesn't hold back an automatic update, because it goes on where it was after a restart.
+- **What is stored:** `ReadAlongAsset` keeps the outcome of a pair (`Ready`, `NoMatch`, `Failed`), the coverage and the fingerprints. Waiting and progress are read from the task queue. A pair is made again when the size of a file changes.
+- **Failures** are tried three times, then left until an admin presses Try again. A model that can't be downloaded doesn't count, and raises an admin notification.
+- **Low matches:** under 25 % it is a `NoMatch` and never offered. Under 80 % it is offered with a warning.
+
+| Address | |
+| --- | --- |
+| `GET /api/books/{id}` | `otherEditions[].readAlong` says how each pair stands. Viewers only see pairs that are ready or on their way. |
+| `GET /api/books/{id}/read-url?audiobookId=` | A `baseUrl` whose pages and `document/` carry the sentence ids, with `narration.json`. 409 until it is ready. |
+| `GET /api/books/{id}/place-from/{otherId}` | Where this edition goes on from the other one's place: `positionSeconds` or `locator`. `isExact` is false when it was carried over by percentage. Nothing is saved. |
+| `POST /api/books/{ebookId}/read-along/{audiobookId}` | Admin: make it now. |
+| `POST` and `DELETE /api/books/{id}/link` | Admin: link to `{otherBookId}`, or take it out of its group. |
+| `GET` and `PUT /api/read-along`, `POST /api/read-along/retry`, `DELETE /api/read-along/models/{id}` | Admin: the Read-Along page. |
+| `POST /api/libraries/{id}/read-along-files/remove` | Admin: delete the files saved beside the books. |
+
+**Folders:** `StoragePaths:ReadAlong` (`<data>/readalong`) holds the words and the maps, and `StoragePaths:Models` (`<data>/models`) the speech models. Both show on the Storage page. Remove Unused Files deletes timings no pair uses, never a model. A library with `SaveReadAlongBesideBooks` also gets the file described under *Beside the book*.
 
 ## What to call
 
@@ -16,6 +39,7 @@ A book with narration of its own (EPUB media overlays) needs none of this. Its t
 | `ReadAlongFolder` | Where the words and the maps are kept. |
 | `ModelsFolder` | Where the speech models are kept. |
 | `Model` | An id from `SpeechModels`. Empty means the default. |
+| `BeforeListening` | Awaited before each part, so the caller can pause or stop. |
 
 It is safe to call again at any time:
 
@@ -33,6 +57,8 @@ One book at a time is enough: whisper.cpp uses half the processor, eight threads
 - **The pages must come from `Ebook.ReadWithSentences`** instead of `Read` while read-along is on. It is the same cleaned page with every sentence in a `<span id="vora-s12">`, which is what the times point to. For the TVs, `Ebook.ReadDocumentWithSentences` gives the [reading document](reading-documents.md) whose `anchors` include the same ids. Serve it with a different address or cache tag from the plain page.
 - `TimeOf(href, fragment)` and `SentenceAt(seconds)` go between a place in the text and one in the audio, so someone can read on where they stopped listening.
 - `TextCovered` is the share of the book's words that were heard. Under 80 % (`MayBeAnotherEdition`) the audiobook is probably abridged or a different edition, and the person should be told.
+
+- **In the web reader**, *Read along* starts it. `useReadAlong` follows the audiobook in the player; `useOwnNarration` plays a book's [own recording](ebook-reading.md#a-books-own-narration). Turning a page yourself stops the page from following, until *Follow*.
 
 ## How the times are found
 

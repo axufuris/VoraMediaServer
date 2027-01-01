@@ -4,13 +4,16 @@ import { MemoryRouter } from 'react-router-dom';
 import { DialogProvider } from '../../dialogs';
 import CalendarPage from './CalendarPage';
 
-const mocks = vi.hoisted(() => ({ getEvents: vi.fn(), toggle: vi.fn() }));
+const mocks = vi.hoisted(() => ({ getEvents: vi.fn(), toggle: vi.fn(), getFavorites: vi.fn(), addFavorite: vi.fn(), removeFavorite: vi.fn() }));
 
 vi.mock('../../api/Discovery/calendarService', () => ({
     calendarService: { getEvents: mocks.getEvents },
 }));
 
 vi.mock('../../api/Watchlist/watchlistService', () => ({ watchlistService: { toggle: mocks.toggle } }));
+
+vi.mock('../../api/Favorites/favoriteService', () => ({ favoriteService: mocks }));
+vi.mock('../../hooks/useSignalREvent', () => ({ useSignalREvent: () => undefined }));
 
 const renderPage = () => render(<MemoryRouter><DialogProvider><CalendarPage /></DialogProvider></MemoryRouter>);
 
@@ -39,6 +42,8 @@ const longDay = (day: Date) => day.toLocaleDateString(undefined, { weekday: 'lon
 beforeEach(() => {
     localStorage.clear();
     mocks.getEvents.mockResolvedValue([]);
+    mocks.getFavorites.mockResolvedValue({ titles: [], series: [], people: [] });
+    mocks.addFavorite.mockReset().mockResolvedValue(undefined);
 });
 
 describe('books on the calendar', () => {
@@ -113,6 +118,34 @@ describe('the calendar filter', () => {
             { externalId: 'hc:77', providerId: 'chaptarr_requester' },
             expect.objectContaining({ type: 'EBook', title: 'The Paper Lighthouse', author: 'Ada Example' }), undefined));
         await waitFor(() => expect(mocks.getEvents.mock.calls.length).toBeGreaterThan(2));
+    });
+});
+
+describe('favorites on the calendar', () => {
+    const openMenu = async (ev: object) => {
+        mocks.getEvents.mockResolvedValue([{ ...episodeOn(middayToday()), externalId: 'x', externalProviderId: 'p', ...ev }]);
+        renderPage();
+        fireEvent.click(await screen.findByRole('button', { name: 'Day' }));
+        fireEvent.contextMenu(await screen.findByText('Harbour Tales'));
+    };
+
+    it.each([
+        [{ title: 'Harbour Tales', mediaType: 'EBook', bookSeriesId: 'series-1' }, 'series', 'series-1'],
+        [{ title: 'Harbour Tales', mediaType: 'Comic', libraryItemId: 'comic-1' }, 'titles', 'comic-1'],
+    ])('adds the series of %o', async (ev, kind, id) => {
+        await openMenu(ev);
+        const asked = mocks.getEvents.mock.calls.length;
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Add series to favorites' }));
+
+        await waitFor(() => expect(mocks.addFavorite).toHaveBeenCalledWith(kind, id, undefined));
+        await waitFor(() => expect(mocks.getEvents.mock.calls.length).toBeGreaterThan(asked));
+    });
+
+    it('offers nothing for a series the library does not have', async () => {
+        await openMenu({ title: 'Harbour Tales', mediaType: 'EBook' });
+
+        expect(await screen.findByRole('menuitem', { name: 'Add to Want to Read' })).toBeInTheDocument();
+        expect(screen.queryByRole('menuitem', { name: /favorites/ })).not.toBeInTheDocument();
     });
 });
 

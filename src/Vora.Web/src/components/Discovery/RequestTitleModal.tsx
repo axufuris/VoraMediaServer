@@ -42,7 +42,7 @@ export default function RequestTitleModal({ title, type, serverId, onClose, onRe
         <Button key="both" type="button" variant={type.startsOnBoth ? 'primary' : 'secondary'} disabled={isSending} onClick={() => send(true)}>Request both formats</Button>
     );
     const oneButton = (
-        <Button key="one" type="button" variant={offersBoth && type.startsOnBoth ? 'secondary' : 'primary'} disabled={isSending} onClick={() => send(false)}>{`Request ${name}`}</Button>
+        <Button key="one" type="button" variant={offersBoth && type.startsOnBoth ? 'secondary' : 'primary'} disabled={isSending} onClick={() => send(false)}>{title.issueNumber ? 'Request this issue' : `Request ${name}`}</Button>
     );
 
     return (

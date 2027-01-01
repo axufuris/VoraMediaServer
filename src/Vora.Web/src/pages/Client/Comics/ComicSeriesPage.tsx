@@ -14,9 +14,13 @@ import SectionHeader from '../../../components/Client/Primitives/SectionHeader';
 import ComicCreditRows from '../../../components/Comics/ComicCreditRows';
 import { ComicIssueGrid, ComicIssueRow } from '../../../components/Comics/ComicIssues';
 import ComicMatchModal from '../../../components/Comics/ComicMatchModal';
+import MissingIssues from '../../../components/Comics/MissingIssues';
 import { publisherPath } from '../../../components/Comics/comicPaths';
 import { useComicActions } from '../../../components/Comics/useComicActions';
 import { useComicChanges } from '../../../components/Comics/useComicChanges';
+import HeroFavorite from '../../../components/Favorites/HeroFavorite';
+import HeroRate from '../../../components/Media/HeroRate';
+import ViewerRatings from '../../../components/Media/ViewerRatings';
 import { useDialog } from '../../../dialogs';
 import { renderNavIcon } from '../../../layouts/parts/navIcons';
 import { errorDetail, isMissingOrForbidden } from '../../../utils/apiError';
@@ -103,6 +107,7 @@ function LoadedSeries({ series, collected, serverId, version, onChanged }: OpenS
                     </>
                 }
                 chips={series.ageRating && <HeroChip>{series.ageRating}</HeroChip>}
+                ratings={<ViewerRatings myRating={series.myRating} serverAdminRating={series.serverAdminRating} isAdmin={isAdmin} />}
                 actions={
                     <>
                         {upNext && (
@@ -114,6 +119,8 @@ function LoadedSeries({ series, collected, serverId, version, onChanged }: OpenS
                         <HeroIconButton label={wantedLabel('Comic', isWanted)} active={isWanted} onClick={() => { void toggleWanted(); }}>
                             <BookmarkIcon size={20} filled={isWanted} />
                         </HeroIconButton>
+                        <HeroRate id={series.id} title={series.title} myRating={series.myRating} serverId={serverId} onChanged={onChanged} />
+                        <HeroFavorite kind="titles" id={series.id} serverId={serverId} />
                         <HeroMoreButton title={series.title} entries={[...actions.seriesMarks(series), ...adminEntries]} />
                     </>
                 }
@@ -137,6 +144,7 @@ function LoadedSeries({ series, collected, serverId, version, onChanged }: OpenS
                         <RunIssues key={run.id} seriesId={series.id} runId={run.id} serverId={serverId} version={version} onChanged={onChanged} />
                     </section>
                 )}
+                {run && <MissingIssues key={run.id} runId={run.id} serverId={serverId} version={version} />}
                 {collected.length > 0 && <ComicIssueRow title="Collected editions" issues={collected} serverId={serverId} onChanged={onChanged} />}
                 <ComicCreditRows topics={series.topics} people={series.people} libraryId={series.libraryId} serverId={serverId} />
                 <CatalogCredits credits={series.credits} />

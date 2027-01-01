@@ -37,6 +37,10 @@ Apps that can open ebooks send `X-Vora-Capabilities: ebooks`. Without it the lib
 - `content/` holds the pages for a web view, `document/` and `picture/` the same book for the TVs ([`reading-documents.md`](reading-documents.md)).
 - Kindle files are turned into EPUB the first time and kept in `StoragePaths:ConvertedBooks`. The folder can be emptied at any time. **Remove Unused Files** deletes the copies of books that have left the library ([`unused-files.md`](unused-files.md)).
 
+## Read-along
+
+An e-book and an audiobook of the same book can be read together: [`read-along.md`](read-along.md).
+
 ## The place
 
 `POST /api/books/{id}/progress` takes `{locator, progress, secondsAgo}`. `EbookRules` holds the numbers.
@@ -45,6 +49,10 @@ Apps that can open ebooks send `X-Vora-Capabilities: ebooks`. Without it the lib
 - Opening a book and looking at its first page saves nothing (`PeekBefore`).
 - A book is finished at 97% (`FinishedFrom`), because few people turn the pages after the last chapter. Opening a finished book keeps it finished until the reader is past 2% (`ReadingAgainFrom`).
 - A locator is at most 8,000 characters and has to be a JSON object.
+
+`POST /api/books/series/{id}/finished` (`finished`, `format`, `throughBookId`) marks a whole series, or the books up to and including one, for ebooks and audiobooks alike. Books that already carry the mark are left as they were, and only one `ReadingStateChanged` is sent.
+
+Books, comic issues and comic series take star ratings through the same `PUT /api/media/{id}/rating` as films; their details carry `myRating` and `serverAdminRating`, and the web draws them with `HeroRate` and `ViewerRatings`.
 
 `ReadingStateChanged` tells the profile's other devices when a book is started, finished or started again, not at every page.
 

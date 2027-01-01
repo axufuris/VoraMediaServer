@@ -31,6 +31,8 @@ public sealed record AppStorageFolders
     public required string DataProtection { get; init; }
     public required string ConvertedBooks { get; init; }
     public required string ComicPages { get; init; }
+    public required string ReadAlong { get; init; }
+    public required string Models { get; init; }
     public string? Metadata { get; init; }
 
     public string ImageCache => Path.Combine(CustomArtwork, ImageCacheFolderName);
@@ -41,7 +43,7 @@ public sealed record AppStorageFolders
         new[]
         {
             CustomArtwork, UserImages, VideoThumbnails, Subtitles, OriginalArtworkCache, Plugins, Backups, Recordings,
-            Transcode, AudioFingerprints, Logs, DataProtection, EpgCache, Metadata, ConvertedBooks, ComicPages
+            Transcode, AudioFingerprints, Logs, DataProtection, EpgCache, Metadata, ConvertedBooks, ComicPages, ReadAlong, Models
         }
         .OfType<string>()
         .Where(folder => !string.IsNullOrWhiteSpace(folder))
@@ -102,6 +104,8 @@ public sealed class AppStorageFolderResolver : IAppStorageFolderResolver
             DataProtection = StorageRoots.DataProtection(_paths),
             ConvertedBooks = StorageRoots.ConvertedBooks(_paths),
             ComicPages = StorageRoots.ComicPages(_paths),
+            ReadAlong = StorageRoots.ReadAlong(_paths),
+            Models = StorageRoots.Models(_paths),
             Metadata = string.IsNullOrWhiteSpace(_paths.Metadata) ? null : _paths.Metadata
         };
     }
