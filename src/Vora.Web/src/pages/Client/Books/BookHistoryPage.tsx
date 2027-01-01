@@ -12,7 +12,20 @@ const HEADER = 'px-5 py-4';
 const CELL = 'px-5 py-3';
 const MESSAGE = 'px-5 py-12 text-center text-[var(--vora-text-disabled)]';
 
-export default function ListeningHistoryPage() {
+interface HistoryWords {
+    heading: string;
+    last: string;
+    none: string;
+    failed: string;
+}
+
+const WORDS: Record<'Audiobook' | 'EBook', HistoryWords> = {
+    Audiobook: { heading: 'Listening history', last: 'Last listened', none: 'Nothing listened to yet.', failed: "Couldn't load the listening history" },
+    EBook: { heading: 'Reading history', last: 'Last read', none: 'Nothing read yet.', failed: "Couldn't load the reading history" },
+};
+
+export default function BookHistoryPage({ format }: { format: 'Audiobook' | 'EBook' }) {
+    const words = WORDS[format];
     const { serverId } = useParams<{ serverId?: string }>();
     const navigate = useNavigate();
     const [page, setPage] = useState(1);
@@ -22,27 +35,27 @@ export default function ListeningHistoryPage() {
 
     useEffect(() => {
         let current = true;
-        bookService.getHistory((page - 1) * PAGE_SIZE, PAGE_SIZE, serverId)
+        bookService.getHistory(format, (page - 1) * PAGE_SIZE, PAGE_SIZE, serverId)
             .then(found => {
                 if (!current) return;
                 setFailure(null);
                 if (found.items.length === 0 && page > 1) setPage(page - 1);
                 else setHistory(found);
             })
-            .catch(error => { if (current) setFailure(errorDetail(error, "Couldn't load the listening history")); });
+            .catch(error => { if (current) setFailure(errorDetail(error, words.failed)); });
         return () => { current = false; };
-    }, [page, serverId, version]);
+    }, [format, words, page, serverId, version]);
 
     const removal = useHistoryRemoval('books', ids => bookService.removeHistory(ids, serverId), () => setVersion(count => count + 1));
     const canRemove = history?.canRemove === true;
     const total = history?.total ?? 0;
     const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-    const message = failure ?? (history === null ? 'Loading history...' : history.items.length === 0 ? 'Nothing listened to yet.' : null);
+    const message = failure ?? (history === null ? 'Loading history...' : history.items.length === 0 ? words.none : null);
 
     return (
         <div className="min-h-full p-8 pt-12 text-[var(--vora-text-secondary)] max-md:p-4 max-md:pt-6">
-            <h1 className="mb-8 border-b border-[var(--vora-border-subtle)] pb-4 text-3xl font-bold text-[var(--vora-text-primary)] max-md:mb-5 max-md:text-2xl">Listening history</h1>
+            <h1 className="mb-8 border-b border-[var(--vora-border-subtle)] pb-4 text-3xl font-bold text-[var(--vora-text-primary)] max-md:mb-5 max-md:text-2xl">{words.heading}</h1>
             <div className="overflow-hidden rounded-lg border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-canvas)] shadow-[var(--vora-shadow-overlay)]">
                 <div className="overflow-x-auto">
                     <table className="w-full whitespace-nowrap text-left text-sm">
@@ -50,7 +63,7 @@ export default function ListeningHistoryPage() {
                             <tr>
                                 <th className={HEADER}>Book</th>
                                 <th className={HEADER}>Started</th>
-                                <th className={HEADER}>Last listened</th>
+                                <th className={HEADER}>{words.last}</th>
                                 <th className={HEADER}>Progress</th>
                                 <th className={HEADER}>Device</th>
                                 {canRemove && <th className="px-3 py-4" aria-label="Remove" />}

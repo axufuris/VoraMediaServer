@@ -20,7 +20,7 @@ export default function BookGrid({ books, serverId, onChanged, showSeriesPositio
         <>
             <MediaGrid size="sm">
                 {books.slice(0, shown).map(book => (
-                    <BookCard key={book.id} book={book} fill showSeriesPosition={showSeriesPosition} onOpen={actions.open} onMenu={openMenu} onListen={actions.listen} />
+                    <BookCard key={book.id} book={book} fill showSeriesPosition={showSeriesPosition} onOpen={actions.open} onMenu={openMenu} onStart={actions.start} />
                 ))}
             </MediaGrid>
             {menu}

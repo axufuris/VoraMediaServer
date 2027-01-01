@@ -58,6 +58,26 @@ describe('BookPage', () => {
         expect(screen.getByRole('button', { name: 'Listen' })).toBeInTheDocument();
     });
 
+    const ebook = { id: 'b1', libraryId: 'lib', format: 'EBook', title: 'Paper Boats', lengthSeconds: 0, editions: 1, positionSeconds: 0, progress: 0.42, isFinished: false, addedAt: '2026-12-01T00:00:00Z', isAbridged: false, isProtected: false, fileFormats: ['epub', 'azw3'], people: [], otherEditions: [], chapters: [], state: { ...state, progress: 0.42 } };
+
+    it('offers an e-book to read, with how far it has been read and no length', async () => {
+        mocks.getBook.mockResolvedValue(ebook);
+        renderPage();
+
+        expect(await screen.findByRole('button', { name: 'Continue reading' })).toBeInTheDocument();
+        expect(screen.getByText('42% read')).toBeInTheDocument();
+        expect(screen.getByText('AZW3')).toBeInTheDocument();
+        expect(screen.queryByText(/min left/)).toBeNull();
+    });
+
+    it('says why a copy protected book has no Read button', async () => {
+        mocks.getBook.mockResolvedValue({ ...ebook, isProtected: true });
+        renderPage();
+
+        expect(await screen.findByText(/copy protected/)).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Continue reading' })).toBeNull();
+    });
+
     it('says so when the book cannot be found', async () => {
         mocks.getBook.mockRejectedValue({ isAxiosError: true, response: { status: 404 } });
         renderPage();
