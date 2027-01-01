@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.Books.Details;
 using Vora.Application.Comics.Details;
+using Vora.Application.Comics.Scanning;
 using Vora.Application.Metadata;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Media;
@@ -18,7 +19,7 @@ public class ComicDetailsRepository(VoraDbContext context, ReferenceWriteGate ga
     private readonly ComicReferences _references = new(context);
 
     private IQueryable<ComicIssue> Askable => context.ComicIssues.AsNoTracking()
-        .Where(i => i.MissingSince == null && !i.IsCollected && Numbered.Contains(i.Kind) && i.NumberEnd == null && i.VolumeNumberEnd == null && (i.Number != null || i.VolumeNumber != null));
+        .Where(i => i.MissingSince == null && !i.IsCollected && Numbered.Contains(i.Kind) && i.NumberEnd == null && i.VolumeNumberEnd == null && !i.IssueKey.Contains(ComicTwins.Mark) && (i.Number != null || i.VolumeNumber != null));
 
     public Task<List<Guid>> GetDueRunsAsync(Guid libraryId, IReadOnlyCollection<string> providerIds, DateTime askAgainBefore, DateTime refreshedBefore, CancellationToken cancellationToken = default)
     {

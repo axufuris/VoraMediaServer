@@ -7,7 +7,7 @@ namespace Vora.Application.Comics.Scanning;
 
 public interface IComicComparer
 {
-    Task<bool> AreTheSameAsync(string one, string other, CancellationToken cancellationToken = default);
+    Task<bool?> CompareAsync(string one, string other, CancellationToken cancellationToken = default);
 }
 
 public sealed class ComicComparer(IComicReader comics) : IComicComparer
@@ -18,23 +18,23 @@ public sealed class ComicComparer(IComicReader comics) : IComicComparer
     private const int PagesSearched = 5;
     private const int PagesAlike = 2;
 
-    public async Task<bool> AreTheSameAsync(string one, string other, CancellationToken cancellationToken = default)
+    public async Task<bool?> CompareAsync(string one, string other, CancellationToken cancellationToken = default)
     {
         try
         {
             var first = await comics.ReadAsync(one, cancellationToken);
             var second = await comics.ReadAsync(other, cancellationToken);
-            if (first.PageCount < FewestPagesOfAComic || second.PageCount < FewestPagesOfAComic) return true;
+            if (first.PageCount < FewestPagesOfAComic || second.PageCount < FewestPagesOfAComic) return null;
             if (first.PageCount == second.PageCount && new FileInfo(one).Length == new FileInfo(other).Length) return true;
             return await ShareAPageAsync(one, first.PageCount, other, second.PageCount, cancellationToken);
         }
         catch (Exception ex) when (ex is BookFileException or IOException or UnauthorizedAccessException)
         {
-            return true;
+            return null;
         }
     }
 
-    private async Task<bool> ShareAPageAsync(string one, int pages, string other, int otherPages, CancellationToken cancellationToken)
+    private async Task<bool?> ShareAPageAsync(string one, int pages, string other, int otherPages, CancellationToken cancellationToken)
     {
         var known = new Dictionary<int, ComicPagePrint?>();
         int alike = 0, compared = 0;
@@ -52,7 +52,7 @@ public sealed class ComicComparer(IComicReader comics) : IComicComparer
                 break;
             }
         }
-        return compared == 0;
+        return compared == 0 ? null : false;
     }
 
     private async Task<ComicPagePrint?> PrintAsync(string path, int index, CancellationToken cancellationToken)

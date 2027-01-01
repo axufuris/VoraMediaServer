@@ -23,7 +23,7 @@ public sealed class ComicReader(ComicPageCache cache, IPdfPages pdf, IAvifDecode
     public async Task<ComicBook> ReadAsync(string path, CancellationToken cancellationToken = default)
     {
         var layout = await LayoutOfAsync(path, cancellationToken);
-        return new ComicBook(layout.Format, layout.PageCount, layout.CoverIndex, layout.Info);
+        return new ComicBook(layout.Format, layout.PageCount, layout.CoverIndex, layout.Info) { PageNames = layout.PageNames };
     }
 
     public async Task<IReadOnlyList<ComicPage>> GetPagesAsync(string path, CancellationToken cancellationToken = default)

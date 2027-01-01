@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
 using Vora.Application.Books.Scanning;
+using Vora.Application.Comics.Names;
 using Vora.Application.Libraries;
 using Vora.Application.Media;
 using Vora.Application.Posters;
@@ -27,6 +28,7 @@ public sealed class ComicScanManager(
     IMediaRepository media,
     ISeriesMultiAudioCanvases canvases,
     IComicFileReader reader,
+    ComicTwins twins,
     ComicPageCache pages,
     IClientNotifier notifier,
     IBookArrivals arrivals,
@@ -34,6 +36,7 @@ public sealed class ComicScanManager(
     ILogger<ComicScanManager> logger) : IComicScanManager
 {
     private const int FilesReadAtOnce = 4;
+    private static readonly DateTime FilesAreReadThisWaySince = new(2027, 1, 1, 18, 0, 0, DateTimeKind.Utc);
     private static readonly TimeSpan SameMoment = TimeSpan.FromSeconds(1);
 
     private sealed record ScanTarget(string Name, List<string> Folders, List<string> Exclude);
@@ -88,8 +91,11 @@ public sealed class ComicScanManager(
         var refused = (await refusals.GetUnreadableFilesAsync(libraryId, cancellationToken)).ToDictionary(f => f.FilePath, StringComparer.Ordinal);
         var due = files
             .Where(file => force || IsDue(file.Path, known.GetValueOrDefault(file.Path), refused.GetValueOrDefault(file.Path)))
-            .OrderBy(file => file.Path, NaturalPathComparer.Instance)
+            .OrderBy(file => ComicFileNames.CopyNumberOf(file.Path))
+            .ThenBy(file => file.Path, NaturalPathComparer.Instance)
             .ToList();
+
+        var volumes = due.Count == 0 ? ComicVolumesOnDisk.None : VolumesOnDisk(target, files.Select(file => file.Path).Concat(known.Keys));
 
         int added = 0, updated = 0, failed = 0, done = 0;
         var changed = new ConcurrentBag<Guid>();
@@ -103,13 +109,13 @@ public sealed class ComicScanManager(
                 progress.Report($"Reading {Path.GetFileName(file.Path)}… ({Volatile.Read(ref done) + 1}/{due.Count})");
                 try
                 {
-                    var reading = await reader.ReadAsync(libraryId, file.Root, file.Path, ct);
+                    var reading = await reader.ReadAsync(libraryId, file.Root, file.Path, volumes, ct);
                     await saving.WaitAsync(ct);
                     try
                     {
                         if (reading.Record is { } record)
                         {
-                            var saved = await comics.SaveAsync(record, ct);
+                            var saved = await comics.SaveAsync(await twins.PlaceAsync(record, ct), ct);
                             changed.Add(saved.Id);
                             foreach (var id in saved.ChangedSeriesIds) series.TryAdd(id, true);
                             if (saved.IsNew) added++;
@@ -157,6 +163,11 @@ public sealed class ComicScanManager(
         return result;
     }
 
+    private static ComicVolumesOnDisk VolumesOnDisk(ScanTarget target, IEnumerable<string> paths) =>
+        new(paths.Distinct(StringComparer.Ordinal)
+            .Select(path => target.Folders.Where(folder => LibraryFolders.Contains(folder, path)).MaxBy(folder => folder.Length) is { } root ? Path.GetRelativePath(root, path) : null)
+            .OfType<string>());
+
     private async Task RefuseAsync(Guid libraryId, string path, string reason, CancellationToken cancellationToken)
     {
         logger.LogWarning("Left {FilePath} out of its comic library: {Reason}", path, reason);
@@ -168,7 +179,7 @@ public sealed class ComicScanManager(
         var size = LinkedFiles.SizeOnDisk(path);
         var written = File.GetLastWriteTimeUtc(path);
         if (refused != null) return refused.SizeBytes != (size ?? 0) || (refused.ModifiedAt - written).Duration() > SameMoment;
-        if (known is not { LastAnalyzedAt: { } analyzed }) return true;
+        if (known is not { LastAnalyzedAt: { } analyzed } || analyzed < FilesAreReadThisWaySince) return true;
         return (size != null && size != known.SizeBytes) || (written > analyzed && written <= DateTime.UtcNow);
     }
 

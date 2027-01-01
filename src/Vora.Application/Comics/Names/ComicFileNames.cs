@@ -56,6 +56,9 @@ public static partial class ComicFileNames
         };
     }
 
+    public static int CopyNumberOf(string path) =>
+        CopySuffix().Match(Path.GetFileNameWithoutExtension(path)) is { Success: true } match ? int.Parse(match.Value.Trim(' ', '(', ')'), CultureInfo.InvariantCulture) : 0;
+
     public static decimal? OrderOf(string? issue)
     {
         if (string.IsNullOrWhiteSpace(issue)) return null;

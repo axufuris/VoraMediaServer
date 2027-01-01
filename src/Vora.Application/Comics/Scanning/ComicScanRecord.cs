@@ -1,4 +1,5 @@
 using Vora.Application.Books.Scanning;
+using Vora.Application.Comics.Names;
 
 namespace Vora.Application.Comics.Scanning;
 
@@ -12,6 +13,7 @@ public sealed record ComicScanRecord
     public required int PageCount { get; init; }
     public string? CoverUrl { get; init; }
     public ComicInfo? Info { get; init; }
+    public ComicPageNames Inside { get; init; } = ComicPageNames.Silent;
 }
 
 public sealed record SavedComic(Guid Id, bool IsNew, IReadOnlyList<Guid> ChangedSeriesIds);
@@ -19,6 +21,7 @@ public sealed record SavedComic(Guid Id, bool IsNew, IReadOnlyList<Guid> Changed
 public interface IComicScanRepository
 {
     Task<List<KnownBookFile>> GetKnownFilesAsync(Guid libraryId);
+    Task<List<ComicTwin>> GetTwinsAsync(ComicScanRecord record, CancellationToken cancellationToken = default);
     Task<SavedComic> SaveAsync(ComicScanRecord record, CancellationToken cancellationToken = default);
     Task RefreshSeriesAsync(Guid seriesId, CancellationToken cancellationToken = default);
 }

@@ -73,7 +73,7 @@ internal static partial class ComicPageNamesReader
 
     private static string SharedStart(List<string> names)
     {
-        var start = names[names.Count / 2].Split('/')[^1];
+        var start = Path.GetFileNameWithoutExtension(names[names.Count / 2].Split('/')[^1]);
         foreach (var name in names.Select(name => name.Split('/')[^1]))
         {
             var length = 0;

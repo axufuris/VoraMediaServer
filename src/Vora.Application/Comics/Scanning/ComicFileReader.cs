@@ -1,5 +1,6 @@
 using Vora.Application.Books.Files;
 using Vora.Application.Books.Scanning;
+using Vora.Application.Comics.Names;
 using Vora.Application.Media;
 using Vora.Plugins;
 
@@ -9,7 +10,7 @@ public sealed record ComicReading(ComicScanRecord? Record, string? WhyNot);
 
 public interface IComicFileReader
 {
-    Task<ComicReading> ReadAsync(Guid libraryId, string root, string path, CancellationToken cancellationToken = default);
+    Task<ComicReading> ReadAsync(Guid libraryId, string root, string path, ComicVolumesOnDisk volumes, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<string>?> ReadGenresAsync(string path, CancellationToken cancellationToken = default);
 }
 
@@ -17,7 +18,7 @@ public sealed class ComicFileReader(IComicReader comics, IBookCoverStore covers)
 {
     private const int CoverWidth = 800;
 
-    public async Task<ComicReading> ReadAsync(Guid libraryId, string root, string path, CancellationToken cancellationToken = default)
+    public async Task<ComicReading> ReadAsync(Guid libraryId, string root, string path, ComicVolumesOnDisk volumes, CancellationToken cancellationToken = default)
     {
         ComicBook comic;
         try
@@ -29,16 +30,18 @@ public sealed class ComicFileReader(IComicReader comics, IBookCoverStore covers)
             return new ComicReading(null, ex.Message);
         }
 
+        var inside = ComicPageNames.Read(comic.PageNames);
         return new ComicReading(new ComicScanRecord
         {
             LibraryId = libraryId,
-            Identity = ComicIdentities.Resolve(Path.GetRelativePath(root, path), comic.Info),
+            Identity = ComicIdentities.Resolve(Path.GetRelativePath(root, path), comic.Info, inside, volumes),
             FilePath = path,
             SizeBytes = LinkedFiles.SizeOnDisk(path) ?? 0,
             Container = ContainerOf(comic.Format),
             PageCount = comic.PageCount,
             CoverUrl = await SaveCoverAsync(path, cancellationToken),
-            Info = comic.Info
+            Info = comic.Info,
+            Inside = inside
         }, null);
     }
 

@@ -113,9 +113,11 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         var gate = new ReferenceWriteGate();
         var cache = new ComicPageCache(Path.Combine(_root, "pages"), 100_000_000, NullLogger<ComicPageCache>.Instance);
         var covers = new BookCoverStore(Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "artwork") }), NullLogger<BookCoverStore>.Instance);
+        var reader = new ComicReader(cache, Substitute.For<IPdfPages>(), Substitute.For<IAvifDecoder>());
+        var comics = new ComicScanRepository(db, media, gate);
         var manager = new ComicScanManager(
-            new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), new SystemSettingsRepository(db), new ComicScanRepository(db, media, gate), new BookScanRepository(db, media, gate),
-            media, NoSeriesCanvases.Instance, new ComicFileReader(new ComicReader(cache, Substitute.For<IPdfPages>(), Substitute.For<IAvifDecoder>()), covers), cache, _notifier, _arrivals, new FileGenreFiller(new FileGenreRepository(db), NullLogger<FileGenreFiller>.Instance), NullLogger<ComicScanManager>.Instance);
+            new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), new SystemSettingsRepository(db), comics, new BookScanRepository(db, media, gate),
+            media, NoSeriesCanvases.Instance, new ComicFileReader(reader, covers), new ComicTwins(comics, new ComicComparer(reader)), cache, _notifier, _arrivals, new FileGenreFiller(new FileGenreRepository(db), NullLogger<FileGenreFiller>.Instance), NullLogger<ComicScanManager>.Instance);
         return only == null
             ? await manager.ScanLibraryAsync(_libraryId, false, Substitute.For<ITaskProgressReporter>(), Token)
             : await manager.ScanFolderOfAsync(_libraryId, only, Token);
@@ -164,6 +166,131 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
 
     private static WatchlistRequest Run(string title, int? year, string id = "1", string provider = "kapowarr_requester") =>
         new() { Type = "Comic", ExternalId = id, ProviderId = provider, Title = title, Year = year };
+
+    private static byte[] Drawn(int story, int page)
+    {
+        var random = new Random(story * 1000 + page);
+        using var image = new Image<Rgb24>(240, 360);
+        for (var row = 0; row < 6; row++)
+        {
+            for (var column = 0; column < 4; column++)
+            {
+                var shade = (byte)random.Next(256);
+                for (var y = 0; y < 60; y++)
+                {
+                    for (var x = 0; x < 60; x++) image[column * 60 + x, row * 60 + y] = new Rgb24(shade, shade, shade);
+                }
+            }
+        }
+        using var output = new MemoryStream();
+        image.SaveAsPng(output);
+        return output.ToArray();
+    }
+
+    private string Draw(string relative, int story, int pages = 8, int skipped = 0, string name = "{0}.png")
+    {
+        var path = Path.Combine(Shelf, relative.Replace('/', Path.DirectorySeparatorChar));
+        Directory.CreateDirectory(Path.GetDirectoryName(path) ?? Shelf);
+        using var output = File.Create(path);
+        using var zip = new ZipArchive(output, ZipArchiveMode.Create);
+        for (var i = skipped; i < pages; i++)
+        {
+            using var entry = zip.CreateEntry(string.Format(name, i.ToString("D3"))).Open();
+            entry.Write(Drawn(story, i));
+        }
+        return path;
+    }
+
+    private async Task ReadAgainAsync()
+    {
+        await using (var db = database.NewContext())
+        {
+            await db.MediaParts.Where(p => p.FilePath.StartsWith(Shelf)).ExecuteUpdateAsync(set => set.SetProperty(p => p.LastAnalyzedAt, (DateTime?)null), Token);
+        }
+        await ScanAsync();
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Different_comics_with_one_number_each_get_their_own_place_and_keep_it()
+    {
+        await SeedAsync();
+        const string folder = "Harbor Watch/Volume 1 (2016)/Harbor Watch (2016) Volume 1 Issue 001";
+        Draw($"{folder}.cbz", story: 1);
+        Draw($"{folder} (1).cbz", story: 1, skipped: 1);
+        Draw($"{folder} (2).cbz", story: 2, name: "Harbor Watch - The Short Winter 01/page {0}.png");
+        Draw($"{folder} (3).cbz", story: 3);
+        await ScanAsync();
+
+        var issues = await IssuesAsync();
+        issues.Select(i => (i.Title, i.MediaParts.Count)).Should().BeEquivalentTo([
+            ("Harbor Watch #1", 2), ("Harbor Watch #1: Harbor Watch - The Short Winter", 1), ("Harbor Watch #1", 1)]);
+        issues[0].MediaParts.Should().HaveCount(2);
+
+        await ReadAgainAsync();
+        (await IssuesAsync()).Select(i => (i.Id, i.IssueKey, i.MediaParts.Count)).Should().Equal(issues.Select(i => (i.Id, i.IssueKey, i.MediaParts.Count)));
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_file_with_only_a_cover_never_opens_before_the_comic()
+    {
+        await SeedAsync();
+        const string folder = "Harbor Watch/Volume 1 (2016)/Harbor Watch (2016) Volume 1 Issue 004";
+        Draw($"{folder}.cbz", story: 1, pages: 1);
+        var whole = Draw($"{folder} (1).cbz", story: 2);
+        Draw($"{folder} (2).cbz", story: 3, pages: 1);
+        await ScanAsync();
+
+        for (var round = 0; round < 2; round++)
+        {
+            var issue = (await IssuesAsync()).Should().ContainSingle().Which;
+            issue.PageCount.Should().Be(8);
+            issue.MediaParts.Should().HaveCount(3);
+            issue.MediaParts.MinBy(p => p.PartNumber)?.FilePath.Should().Be(whole);
+            await ReadAgainAsync();
+        }
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_series_starts_at_number_one_and_the_numbers_below_it_come_after_the_last()
+    {
+        await SeedAsync();
+        const string folder = "Harbor Watch/Volume 1 (2016)/Harbor Watch (2016) Volume 1 Issue";
+        foreach (var number in new[] { "-1", "000", "001", "002" }) Draw($"{folder} {number}.cbz", story: number.GetHashCode() % 1000);
+        Draw($"{folder} 001 - 700.5.cbz", story: 77, name: "Harbor Watch Annual 001/{0}.png");
+        await ScanAsync();
+
+        var issues = await IssuesAsync();
+        issues.Select(i => i.Title).Should().Equal("Harbor Watch #1", "Harbor Watch #2", "Harbor Watch #-1", "Harbor Watch #0", "Harbor Watch Annual #1");
+        issues[0].ComicSeries.PosterUrl.Should().Be(issues[0].PosterUrl).And.NotBeNull();
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_file_filed_in_the_wrong_volume_moves_with_its_place_favorite_and_edits()
+    {
+        await SeedAsync();
+        Draw("Harbor Watch/Volume 2 (1999)/Harbor Watch (1999) Volume 2 Issue 003.cbz", story: 5, name: "Harbor Watch v2 003/{0}.png");
+        var misfiled = Draw("Harbor Watch/Volume 1 (1963)/Harbor Watch (1963) Volume 1 Issue 003.cbz", story: 6);
+        await ScanAsync();
+        var before = (await IssuesAsync()).Single(i => i.ComicRun.VolumeNumber == 1);
+        await using (var db = database.NewContext())
+        {
+            db.Add(new UserReadingState { ProfileId = _profileId, MediaItemId = before.Id, PageIndex = 4, Progress = 0.5, LastReadAt = DateTime.UtcNow });
+            db.Add(new ProfileFavorite { ProfileId = _profileId, MediaItemId = before.Id });
+            var edited = await db.ComicIssues.SingleAsync(i => i.Id == before.Id, Token);
+            (edited.StoryTitle, edited.LockedFields) = ("The Long Night", [nameof(ComicIssue.StoryTitle)]);
+            await db.SaveChangesAsync(Token);
+        }
+
+        File.Delete(misfiled);
+        Draw("Harbor Watch/Volume 1 (1963)/Harbor Watch (1963) Volume 1 Issue 003.cbz", story: 5, name: "Harbor Watch v2 003/{0}.png");
+        await ReadAgainAsync();
+
+        var after = (await IssuesAsync()).Should().ContainSingle().Which;
+        (after.ComicRun.VolumeNumber, after.MediaParts.Count, after.StoryTitle).Should().Be((2, 2, "The Long Night"));
+        await using var check = database.NewContext();
+        (await check.UserReadingStates.SingleAsync(s => s.ProfileId == _profileId, Token)).MediaItemId.Should().Be(after.Id);
+        (await check.ProfileFavorites.SingleAsync(f => f.ProfileId == _profileId, Token)).MediaItemId.Should().Be(after.Id);
+    }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task Genres_in_ComicInfo_are_kept_and_a_normal_scan_fills_in_comics_scanned_before()
