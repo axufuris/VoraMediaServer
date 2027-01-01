@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import EmptyState from '../Client/Primitives/EmptyState';
 import Button from '../Client/Primitives/Button';
+import { PageFileError } from '../../utils/newBuild';
 
 interface PageErrorBoundaryProps {
     resetKey: string;
@@ -8,14 +9,19 @@ interface PageErrorBoundaryProps {
 }
 
 interface PageErrorBoundaryState {
-    failed: boolean;
+    failure: 'file' | 'crash' | null;
 }
 
-export default class PageErrorBoundary extends Component<PageErrorBoundaryProps, PageErrorBoundaryState> {
-    state: PageErrorBoundaryState = { failed: false };
+const DESCRIPTIONS = {
+    file: "One of this page's files didn't arrive. The server may be restarting, or a proxy in front of it may be holding on to an old error. Wait a minute, then reload.",
+    crash: "Something on this page went wrong. Reloading may help. If it keeps happening, the details are in the browser's console.",
+};
 
-    static getDerivedStateFromError(): PageErrorBoundaryState {
-        return { failed: true };
+export default class PageErrorBoundary extends Component<PageErrorBoundaryProps, PageErrorBoundaryState> {
+    state: PageErrorBoundaryState = { failure: null };
+
+    static getDerivedStateFromError(error: unknown): PageErrorBoundaryState {
+        return { failure: error instanceof PageFileError ? 'file' : 'crash' };
     }
 
     componentDidCatch(error: Error, info: ErrorInfo) {
@@ -23,18 +29,18 @@ export default class PageErrorBoundary extends Component<PageErrorBoundaryProps,
     }
 
     componentDidUpdate(previous: PageErrorBoundaryProps) {
-        if (this.state.failed && previous.resetKey !== this.props.resetKey) {
-            this.setState({ failed: false });
+        if (this.state.failure && previous.resetKey !== this.props.resetKey) {
+            this.setState({ failure: null });
         }
     }
 
     render() {
-        if (!this.state.failed) return this.props.children;
+        if (!this.state.failure) return this.props.children;
         return (
             <div data-vora-client="" className="fixed inset-0 z-[200] flex items-center justify-center">
                 <EmptyState
                     title="This page couldn't be shown"
-                    description="Vora may have been updated since this tab opened. Reloading picks up the new version."
+                    description={DESCRIPTIONS[this.state.failure]}
                     action={(
                         <div className="flex gap-3">
                             <Button variant="primary" type="button" onClick={() => window.location.reload()}>Reload</Button>

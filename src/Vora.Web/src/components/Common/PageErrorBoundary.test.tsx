@@ -15,6 +15,7 @@ describe('PageErrorBoundary', () => {
         render(<PageErrorBoundary resetKey="/library/1"><BrokenPage /></PageErrorBoundary>);
 
         expect(screen.getByText("This page couldn't be shown")).toBeInTheDocument();
+        expect(screen.getByText(/Something on this page went wrong/)).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Go to Home' })).toBeInTheDocument();
     });
