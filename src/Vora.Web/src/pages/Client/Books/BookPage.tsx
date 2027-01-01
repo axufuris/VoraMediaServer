@@ -90,11 +90,12 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
         <div className="min-h-full pb-20">
             <DetailHero
                 backdropSrc={book.coverUrl}
+                softBackdrop
                 transitionKey={book.id}
                 posterSrc={book.coverUrl}
                 posterShape="square"
                 eyebrow={book.seriesName && (
-                    <Button type="button" variant="link" size="sm" onClick={openSeries}>
+                    <Button type="button" variant="link" size="sm" className="-ml-1.5" onClick={openSeries}>
                         {book.seriesPosition != null ? `${book.seriesName}, book ${book.seriesPosition}` : book.seriesName}
                     </Button>
                 )}
@@ -135,7 +136,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                     </>
                 }
                 notice={started && (
-                    <div className="max-w-sm max-md:mx-auto">
+                    <div className="mt-4 max-w-sm max-md:mx-auto">
                         <div className="h-1 overflow-hidden rounded-full" style={{ background: 'var(--vora-border-strong)' }}>
                             <div className="h-full" style={{ width: `${Math.max(1, book.progress * 100)}%`, background: 'var(--vora-accent-500)' }} />
                         </div>
@@ -232,7 +233,7 @@ function MoreButton({ onOpen }: { onOpen: (at: MenuPoint) => void }) {
 
 function PeopleLinks({ people, onOpen }: { people: { id: string; name: string }[]; onOpen: (person: { id: string; name: string }) => void }) {
     return (
-        <span className="inline-flex flex-wrap gap-x-3">
+        <span className="-mx-1.5 -my-1 inline-flex flex-wrap">
             {people.map(person => (
                 <Button key={person.id} type="button" variant="link" size="sm" onClick={() => onOpen(person)}>{person.name}</Button>
             ))}

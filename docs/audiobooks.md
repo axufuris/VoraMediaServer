@@ -39,6 +39,15 @@ Books whose files vanish go to the Media Trash like videos. A purge keeps readin
 
 History can be removed by any profile without a rating limit, the same rule as viewing history. The server decides and says so in `canRemove`.
 
+## In the web app
+
+- `LibraryPage` opens `BookLibraryPage` for an Audiobook library (tabs Books, Series, Authors, Narrators). The tab, series and person are in the address, so Back works. `BookPage` is `/book/:id`, `ListeningHistoryPage` is `/listening-history`; both also live under `/server/:serverId`.
+- A book is played by `AudiobookPlayer` (`playbackContextType` `Audiobook`), not by the music player. `useAudiobookPlayback` opens the book, asks for a stream address, and saves the place every 15 seconds and on pause, seek, a new chapter, the end and leaving the page. When a stream breaks it asks once for a new address and goes on from the same place.
+- The seek bar is the current chapter. The time left in the whole book is under it.
+- **Going back a little after a pause** (`resumeAfterPause`): 3 to 30 seconds, more the longer the pause, never past the start of the chapter. It can be switched off in the player's Audio panel, beside quality, skip silence and boost voices. These are per device; speed is per book and follows the listener.
+- `useBookActions` holds what a book's menu, page and Home tile can do. Add an action there.
+- Smart lists and collections do not offer Audiobook libraries.
+
 ## Tests
 
 `PostgresAudiobookTests` runs the queries on a real database. `AudiobookSegmentFileTests` proves with real FFmpeg that segments made out of order join into the original length and that speed keeps the pitch; it is skipped where FFmpeg is missing.

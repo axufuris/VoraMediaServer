@@ -15,6 +15,7 @@ interface DetailHeroProps {
     // Controls for that video (its mute button), over the backdrop's top
     // right corner.
     backdropControls?: ReactNode;
+    softBackdrop?: boolean;
     transitionKey?: string | number;
     posterSrc?: string | null;
     posterShape?: DetailHeroPosterShape;
@@ -160,7 +161,7 @@ export function HeroCredits({ directors, genres, studios, others }: {
     if (rows.length === 0) return null;
 
     return (
-        <dl className="mt-5 grid max-w-3xl gap-x-4 gap-y-1.5" style={{ gridTemplateColumns: 'auto 1fr' }}>
+        <dl className={`mt-5 grid max-w-3xl gap-x-4 gap-y-1.5 ${others ? 'max-md:mx-auto max-md:w-fit max-md:text-left' : ''}`} style={{ gridTemplateColumns: 'auto 1fr' }}>
             {rows.map(row => (
                 <div key={row.label} className="contents">
                     <dt
@@ -186,7 +187,7 @@ export function HeroCredits({ directors, genres, studios, others }: {
 // CinematicBackdrop's 'edge' mask) so it melts into the page instead of ending
 // on a hard line.
 export default function DetailHero({
-    backdropSrc, backdropVideo, backdropControls, transitionKey, posterSrc, posterShape = 'poster',
+    backdropSrc, backdropVideo, backdropControls, softBackdrop, transitionKey, posterSrc, posterShape = 'poster',
     eyebrow, title, logoUrl, titleSuffix, subtitle,
     chips, ratings, credits, actions, notice, overview, overviewLines, topContent, steady, techChips,
 }: DetailHeroProps) {
@@ -207,6 +208,7 @@ export default function DetailHero({
                     mask="edge"
                     parallax
                     fill
+                    soft={softBackdrop}
                     transitionKey={transitionKey}
                 >
                     {backdropVideo}

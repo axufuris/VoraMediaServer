@@ -12,6 +12,7 @@ It lives in `PlayerProvider` (`useSleepTimerState` in `contexts/useSleepTimer.ts
   - Focus goes back to the control that opened it: the Audio pill or the header chip, or the pill when that control is gone.
   - With a dialog open over the screen, Escape belongs to that dialog, and neither the panel nor the screen moves.
 - **Choices.** *Stop playback after the picked duration.*, then 5, 15, 30, 45, 60 or 90 minutes (shown as *5m*, named "5m, 5 minutes" so the name starts with the words on the button, the last pick adding ", last used") and **End of current track**.
+  - An audiobook says *End of current chapter* (`unit="chapter"`), and `useAudiobookPlayback` pauses at the chapter's end, but not when the listener jumps to another chapter.
   - End of current track is left off live radio, and an End of track timer is dropped when a station starts. The natives offer it on a station, where it never fires on iOS and Apple TV.
 - **Remembered minutes.** The last minutes picked are kept per device (`sleepTimerStore`, `audio_last_sleep_minutes`, the natives' key; see `docs/auth-and-devices.md`), and that preset rests lit in the soft accent.
   - The default is 30, also when storage can't be read or written. Picks are kept within 1 to 240.

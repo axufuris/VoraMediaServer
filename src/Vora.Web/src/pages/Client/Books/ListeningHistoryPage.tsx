@@ -41,7 +41,7 @@ export default function ListeningHistoryPage() {
     const message = failure ?? (history === null ? 'Loading history...' : history.items.length === 0 ? 'Nothing listened to yet.' : null);
 
     return (
-        <div className="min-h-full p-8 pt-12 font-sans text-[var(--vora-text-secondary)] max-md:p-4 max-md:pt-6">
+        <div className="min-h-full p-8 pt-12 text-[var(--vora-text-secondary)] max-md:p-4 max-md:pt-6">
             <h1 className="mb-8 border-b border-[var(--vora-border-subtle)] pb-4 text-3xl font-bold text-[var(--vora-text-primary)] max-md:mb-5 max-md:text-2xl">Listening history</h1>
             <div className="overflow-hidden rounded-lg border border-[var(--vora-border-subtle)] bg-[var(--vora-bg-canvas)] shadow-[var(--vora-shadow-overlay)]">
                 <div className="overflow-x-auto">
@@ -64,7 +64,7 @@ export default function ListeningHistoryPage() {
                                     <>
                                         <td className={CELL}>
                                             <div className="flex flex-col items-start">
-                                                <Button type="button" variant="link" size="sm" onClick={() => navigate(serverId ? `/server/${serverId}/book/${entry.bookId}` : `/book/${entry.bookId}`)}>{entry.title}</Button>
+                                                <Button type="button" variant="link" size="sm" className="-ml-1.5" onClick={() => navigate(serverId ? `/server/${serverId}/book/${entry.bookId}` : `/book/${entry.bookId}`)}>{entry.title}</Button>
                                                 {entry.authors && <span className="text-xs text-[var(--vora-text-muted)]">{entry.authors}</span>}
                                             </div>
                                         </td>

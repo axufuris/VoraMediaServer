@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { bookService, type BookListItem, type BookPerson, type BookQuery, type BookSeries } from '../../../api/Books/bookService';
 import { libraryAdminService } from '../../../api/Media/libraryAdminService';
@@ -44,12 +44,13 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
     const seriesId = params.get('series') ?? undefined;
     const personId = params.get('person') ?? undefined;
     const narrowed = seriesId !== undefined || personId !== undefined;
-    const savedTab = TABS.find(tab => tab.key === (params.get('tab') ?? localStorage.getItem(tabKey)))?.key;
+    const [lastTab, setLastTab] = useState(() => localStorage.getItem(tabKey));
+    const savedTab = TABS.find(tab => tab.key === (params.get('tab') ?? lastTab))?.key;
     const tab: BookTab = narrowed ? 'books' : savedTab ?? 'books';
 
     const [view, setView] = useState<BookView>(() => readBookView(localStorage.getItem(viewKey)));
     const [search, setSearch] = useState('');
-    const wantedSearch = useDeferredValue(search.trim());
+    const wantedSearch = search.trim();
     const [picked, setPicked] = useState<Picked | null>(null);
     const [samples, setSamples] = useState<{ total: number; covers: string[] }>({ total: 0, covers: [] });
     const [series, setSeries] = useState<BookSeries[] | null>(null);
@@ -120,6 +121,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
 
     const chooseTab = (next: BookTab) => {
         localStorage.setItem(tabKey, next);
+        setLastTab(next);
         setSearch('');
         setParams(next === 'books' ? {} : { tab: next }, { replace: !narrowed });
     };
@@ -131,6 +133,8 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
         setSearch('');
         setParams({ [key]: id, name });
     };
+
+    const openHistory = () => navigate(serverId ? `/server/${serverId}/listening-history` : '/listening-history');
 
     const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const shownPeople = people?.tab === tab ? people.people : null;
@@ -144,6 +148,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
                 totalItems={samples.total}
                 totalCollections={0}
                 samplePosters={samples.covers}
+                itemName="book"
                 actions={isAdmin && <BookLibraryMenu library={library} serverId={serverId} />}
             />
 
@@ -153,9 +158,12 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
                     active={tab}
                     onChange={chooseTab}
                     actions={
-                        <Button type="button" size="sm" onClick={() => navigate(serverId ? `/server/${serverId}/listening-history` : '/listening-history')}>
-                            Listening history
-                        </Button>
+                        <>
+                            <Button type="button" size="sm" className="max-md:hidden" onClick={openHistory}>Listening history</Button>
+                            <IconButton type="button" shape="square" surface="raised" className="h-10 w-10 md:hidden" aria-label="Listening history" onClick={openHistory}>
+                                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3 2" /></svg>
+                            </IconButton>
+                        </>
                     }
                 />
             </div>
@@ -172,7 +180,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
                         {narrowed && (
                             <div className="mb-4 flex flex-wrap items-center gap-3">
                                 <h2 className="m-0 text-2xl font-semibold" style={{ color: 'var(--vora-text-primary)' }}>{params.get('name') ?? 'Books'}</h2>
-                                <Button type="button" size="xs" onClick={() => setParams({})}>Show all books</Button>
+                                <Button type="button" size="xs" onClick={() => chooseTab('books')}>Show all books</Button>
                             </div>
                         )}
                         {(picked.books.length > 0 || filtered) && (
