@@ -182,7 +182,8 @@ Key environment variables:
   admin settings (nightly scan, intro/credit detection, thumbnail
   generation, IPTV syncs, poster overlays) is read against UTC — so
   "02:00" runs at 02:00 UTC, which is the previous evening in the
-  Americas. Either set this, or pick a zone under **Settings →
+  Americas. A profile's allowed hours are read the same way.
+  Either set this, or pick a zone under **Settings →
   General → Time zone for schedules**, which overrides it.
 - `StoragePaths__*` — locations inside the container for
   user-uploaded artwork, the original-artwork download cache, the IPTV

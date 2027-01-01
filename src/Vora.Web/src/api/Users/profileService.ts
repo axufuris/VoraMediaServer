@@ -6,6 +6,15 @@ export interface ProfileScheduleVM {
     endTime: string;
 }
 
+export interface ProfileHoursVM {
+    isLimited: boolean;
+    isOpen: boolean;
+    opensAt?: string | null;
+    closesAt?: string | null;
+    message?: string | null;
+    timeZone: string;
+}
+
 export interface UserProfileVM {
     id: string;
     name: string;
@@ -181,6 +190,11 @@ export const profileService = {
 
     getMyShowtimesLocation: async (serverId?: string): Promise<ShowtimesLocationDto> => {
         const response = await apiClient.get<ShowtimesLocationDto>('/users/profiles/me/showtimes-location', { serverId });
+        return response.data;
+    },
+
+    getMyAccessHours: async (serverId?: string): Promise<ProfileHoursVM> => {
+        const response = await apiClient.get<ProfileHoursVM>('/users/profiles/me/access-hours', { serverId });
         return response.data;
     },
 

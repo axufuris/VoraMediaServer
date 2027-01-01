@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.StaticFiles;
 using Vora.Api.Extensions;
+using Vora.Api.Middleware;
 using Vora.Application.Templates;
 
 namespace Vora.Api.Endpoints;
@@ -16,6 +17,7 @@ public static class TemplateEndpoints
         profileGroup.MapGet("/active", GetActiveAsync)
             .RequireAuthorization()
             .WithName("GetActiveClientTemplate")
+            .OpenOutsideHours()
             .Produces<ActiveTemplateVM>();
 
         profileGroup.MapGet("/", GetAllAsync)
@@ -38,6 +40,7 @@ public static class TemplateEndpoints
         profileGroup.MapGet("/{templateId}/manifest", GetManifestAsync)
             .RequireAuthorization()
             .WithName("GetClientTemplateManifest")
+            .OpenOutsideHours()
             .Produces(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status404NotFound);
 

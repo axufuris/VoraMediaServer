@@ -65,13 +65,13 @@ export default function GeneralSettings({ settings, patch, serverId }: ServerSet
                 {windowsInstall ? (
                 <FieldHint>
                     The clock every scheduled job follows: the nightly scan, finding intros and credits, thumbnails,
-                    Live TV updates, poster overlays and backups. The server default is this PC's own time zone,
+                    Live TV updates, poster overlays and backups, and the allowed hours of profiles. The server default is this PC's own time zone,
                     from Windows' date and time settings.
                 </FieldHint>
                 ) : (
                 <FieldHint>
                     The clock every scheduled job follows: the nightly scan, finding intros and credits, thumbnails,
-                    Live TV updates, poster overlays and backups. Pick your own time zone here. A container runs on
+                    Live TV updates, poster overlays and backups, and the allowed hours of profiles. Pick your own time zone here. A container runs on
                     {' '}<strong>UTC</strong> unless it was given a time zone, so on the server default "02:00" may not mean
                     2am where you are. This setting wins over <code>TZ</code> on the container.
                 </FieldHint>

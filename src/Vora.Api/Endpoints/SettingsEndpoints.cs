@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
+using Vora.Api.Middleware;
 using Vora.Application.Discovery;
 using Vora.Application.Ai;
 using Vora.Application.Ai.ViewModels;
@@ -77,6 +78,7 @@ public static class SettingsEndpoints
 
         routes.MapGet("/api/server/features", GetFeatureFlagsAsync)
             .WithTags("Settings")
+            .OpenOutsideHours()
             .RequireAuthorization()
             .Produces<FeatureFlagsVM>(StatusCodes.Status200OK);
 

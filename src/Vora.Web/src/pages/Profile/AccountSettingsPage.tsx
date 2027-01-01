@@ -17,6 +17,7 @@ import Spinner from '../../components/Common/Spinner';
 import PlexImportPanel from '../../components/LibraryMigration/PlexImportPanel';
 import ReadingImportPanel from '../../components/LibraryMigration/ReadingImportPanel';
 import ReadingServerImportPanel from '../../components/LibraryMigration/ReadingServerImportPanel';
+import AllowedHoursHint from '../../components/Account/AllowedHoursHint';
 import LinkedSignIns from '../../components/Account/LinkedSignIns';
 import LinkDeviceCard from '../../components/Account/LinkDeviceCard';
 import ListenBrainzConnectionPanel from '../../components/Account/ListenBrainzConnectionPanel';
@@ -407,8 +408,8 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
             onClose();
             onRefresh();
             if (!isProfileAdmin) await dialog.alert("Profile saved successfully.");
-        } catch {
-            await dialog.alert("Failed to save profile.");
+        } catch (error) {
+            await dialog.alert(errorDetail(error, "Failed to save profile"));
         }
     };
 
@@ -678,6 +679,7 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
                                 <p className="text-xs text-[var(--vora-text-disabled)] mb-2">No restrictions. Profile has 24/7 access.</p>
                             )}
                             <Button variant="ghost" size="sm" type="button" onClick={() => setEditSchedules(prev => [...prev, { dayOfWeek: 0, startTime: "08:00", endTime: "20:00" }])} className="mt-2">+ Add Time Block</Button>
+                            <AllowedHoursHint serverId={serverId} />
                         </div>
                 </>
             )}

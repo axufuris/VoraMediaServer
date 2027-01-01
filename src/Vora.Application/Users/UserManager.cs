@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
 using Vora.Application.Requests.Approval;
 using Vora.Application.Settings;
+using Vora.Application.Users.AccessHours;
 using Vora.Application.Users.ViewModels;
 using Vora.Domain.Entities.Users;
 using Vora.Domain.Enums;
@@ -56,7 +57,8 @@ public class UserManager(
     IUserProfileImageService imageService,
     IClientNotifier notifier,
     IClientDefaultsManager clientDefaults,
-    ILogger<UserManager> logger) : IUserManager
+    ILogger<UserManager> logger,
+    IProfileHours? hours = null) : IUserManager
 {
     public Task<List<UserVM>> GetAllUsersAsync() =>
         repository.GetAllProjectedUsersAsync();
@@ -131,6 +133,7 @@ public class UserManager(
         try
         {
             await repository.AddProfileAsync(profile);
+            if (hours != null && profile.AccessSchedules.Count > 0) await hours.RefreshAsync(now: true);
         }
         catch (Exception ex)
         {
@@ -209,6 +212,7 @@ public class UserManager(
         {
             await repository.UpdateProfileAsync(profile);
             await repository.ReplaceProfileSchedulesAsync(profileId, BuildScheduleEntities(profileId, schedules));
+            if (hours != null) await hours.RefreshAsync(now: true);
             await notifier.NotifyProfileAccessUpdatedAsync(profileId);
         }
         catch (Exception ex)
@@ -492,7 +496,7 @@ public class UserManager(
     {
         foreach (var schedule in schedules)
         {
-            if (TimeSpan.TryParse(schedule.StartTime, out var start) && TimeSpan.TryParse(schedule.EndTime, out var end))
+            if (ScheduleTimes.TryRead(schedule.StartTime, out var start) && ScheduleTimes.TryRead(schedule.EndTime, out var end))
             {
                 yield return new ProfileAccessSchedule
                 {

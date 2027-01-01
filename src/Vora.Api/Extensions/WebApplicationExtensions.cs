@@ -57,6 +57,7 @@ public static class WebApplicationExtensions
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseMiddleware<DeviceTrackingMiddleware>();
+        app.UseMiddleware<AccessHoursMiddleware>();
 
         return app;
     }

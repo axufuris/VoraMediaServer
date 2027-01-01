@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.Users;
+using Vora.Application.Users.AccessHours;
 using Vora.Application.Users.ViewModels;
 using Vora.Domain.Entities.Users;
 
@@ -115,6 +116,13 @@ public class UserRepository(VoraDbContext context) : IUserRepository
         context.UserProfiles
             .AsNoTracking()
             .AnyAsync(p => p.Id == profileId && p.IsAdmin && p.User.IsAdmin && p.User.DisabledAt == null);
+
+    public Task<List<ProfileHoursWindow>> GetProfileHoursAsync() =>
+        context.ProfileAccessSchedules
+            .AsNoTracking()
+            .Where(s => !(s.UserProfile.IsAdmin && s.UserProfile.User.IsAdmin))
+            .Select(s => new ProfileHoursWindow(s.UserProfileId, s.UserProfile.Name, s.DayOfWeek, s.StartTime, s.EndTime))
+            .ToListAsync();
 
     public Task<string?> GetAnyListenBrainzTokenAsync(CancellationToken cancellationToken) =>
         context.UserProfiles
