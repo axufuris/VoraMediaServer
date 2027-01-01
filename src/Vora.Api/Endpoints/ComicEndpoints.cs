@@ -1,10 +1,10 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
-using Vora.Application.Books.Activity;
-using Vora.Application.Books.Stats;
 using Vora.Application.Books;
+using Vora.Application.Books.Activity;
 using Vora.Application.Books.Details;
+using Vora.Application.Books.Stats;
 using Vora.Application.Comics;
 using Vora.Application.Comics.Details;
 using Vora.Application.Comics.Panels;
@@ -250,9 +250,9 @@ public static class ComicEndpoints
         WithProfileAsync(user, async profileId =>
         {
             var device = request.ReadReadingDevice();
-            if (await manager.SavePlaceAsync(profileId, issueId, new ComicPlaceUpdate(body.PageIndex, device.DeviceName, body.SecondsAgo), user.GetMediaAccessFilter(), ct) is not { } read) return Results.NotFound();
-            activity.Note(new ReadingMoment { ProfileId = profileId, ItemId = issueId, Kind = ReadingKind.Comic, Device = device, Progress = read.Progress, PageIndex = Math.Max(0, body.PageIndex), Voice = body.Voice }, body.SecondsAgo);
-            return Results.Ok(read);
+            var read = await manager.SavePlaceAsync(profileId, issueId, new ComicPlaceUpdate(body.PageIndex, device.DeviceName, body.SecondsAgo), user.GetMediaAccessFilter(), ct);
+            if (read != null) activity.Note(new ReadingMoment { ProfileId = profileId, ItemId = issueId, Kind = ReadingKind.Comic, Device = device, Progress = read.Progress, PageIndex = Math.Max(0, body.PageIndex), Voice = body.Voice }, body.SecondsAgo);
+            return OrNotFound(read);
         });
 
     private static Task<IResult> SetFinishedAsync(Guid issueId, bool finished, ClaimsPrincipal user, IComicReadingManager manager, CancellationToken ct) =>

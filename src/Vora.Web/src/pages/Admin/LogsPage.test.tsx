@@ -40,7 +40,7 @@ describe('LogsPage', () => {
     it('opens on one book from a link, over all time, also for lines that come in later', async () => {
         open('/admin/tasks/logs?itemId=b1&item=Salt');
         await screen.findByText('Torn page');
-        expect(mocks.query).toHaveBeenLastCalledWith(expect.objectContaining({ itemId: 'b1', fromUtc: undefined }), undefined);
+        expect(mocks.query).toHaveBeenLastCalledWith(expect.objectContaining({ itemId: 'b1', sinceUtc: undefined }), undefined);
 
         act(() => {
             mocks.live.current?.([line(2, 'About another', { ...salt, itemId: 'b2' }), line(3, 'Also Salt', salt)]);
