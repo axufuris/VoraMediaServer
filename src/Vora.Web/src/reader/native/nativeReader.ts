@@ -111,6 +111,7 @@ async function open({ baseUrl, look: wanted, place }: NativeOpen): Promise<void>
             moved: position => tell({ type: 'moved', ...position }),
             savePlace: (saved, progress) => tell({ type: 'savePlace', place: saved, progress }),
             menuTapped: () => tell({ type: 'menuTapped' }),
+            bookEnd: side => tell({ type: 'bookEnd', side }),
             selected: selection => tell(selection ? { type: 'selected', ...selection } : { type: 'selectionCleared' }),
             spokenChosen: part => tell({ type: 'spokenChosen', ...part }),
             chapterFailed: failed => tell({ type: 'chapterFailed', place: failed }),
@@ -142,8 +143,8 @@ async function search(reader: ReaderCore, words: string): Promise<void> {
 
 window.VoraReader = {
     open: options => attempt(() => open(options)),
-    next: () => withCore(async reader => { if (!await reader.next()) tell({ type: 'bookEnd', side: 'end' }); }),
-    previous: () => withCore(async reader => { if (!await reader.previous()) tell({ type: 'bookEnd', side: 'start' }); }),
+    next: () => withCore(async reader => { await reader.next(); }),
+    previous: () => withCore(async reader => { await reader.previous(); }),
     turnTowards: side => withCore(async reader => { await reader.turnTowards(side); }),
     turnChapter: step => withCore(async reader => tell({ type: 'arrived', arrival: await reader.turnChapter(step) })),
     goTo: locator => withCore(async reader => tell({ type: 'arrived', arrival: await reader.goTo(locator) })),

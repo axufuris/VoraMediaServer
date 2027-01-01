@@ -127,7 +127,11 @@ export const createReadiumEngine: ReaderEngineFactory = (container, book, firstL
         const scroller = scrollerOf(view);
         const down = look.layout === 'scroll' && !verticalView();
         const length = down ? scroller.scrollHeight : scroller.scrollWidth;
-        const from = Math.abs(down ? scroller.scrollTop : scroller.scrollLeft);
+        const scrolled = Math.abs(down ? scroller.scrollTop : scroller.scrollLeft);
+        // A turn past the last page nudges the page and lets it spring back: measure the page it rests on.
+        const from = look.layout === 'pages' && !verticalView() && view.innerWidth
+            ? Math.round(scrolled / view.innerWidth) * view.innerWidth
+            : scrolled;
         return length ? { start: Math.min(1, from / length), end: (from + (down ? view.innerHeight : view.innerWidth) + 2) / length } : { start: 0, end: 1 };
     };
 
