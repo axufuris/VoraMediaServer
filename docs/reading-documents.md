@@ -4,7 +4,14 @@ Apple TV has no web view and Roku has no HTML engine, so they can't show an e-bo
 
 ## What to call
 
-`Ebook.ReadDocument(pathInBook, token)` takes the same decoded path as `Read`. It returns a `ReadingDocument`, or `null` when the path isn't a page (answer 404). Serve `ToJson()` as `ReadingDocument.MediaType`. No endpoint does this yet.
+`Ebook.ReadDocument(pathInBook, token)` takes the same decoded path as `Read`. It returns a `ReadingDocument`, or `null` when the path isn't a page (answered with 404).
+
+| Address, under a book's `baseUrl` ([`ebooks.md`](ebooks.md)) | Answer |
+| --- | --- |
+| `document/<path in the book>` | The page's document, as `ReadingDocument.MediaType`. |
+| `picture/<path in the book>?side=1080` | A picture of the book as JPEG, or PNG when it is see-through (`TvPicture`). Neither side is longer than `side`, which is 2048 when left out and at most. 404 for an SVG: show its `alt`. |
+
+`<path in the book>` is an `href` of the manifest or a document without its `content/`. The address carries the permission, so neither needs a header.
 
 - The manifest, contents, positions and narration stay as they are. A document's `href` is the page's `href` in the manifest.
 - A full-length chapter takes a few milliseconds and 10 to 25 KB, so it can be made on request.
@@ -68,4 +75,4 @@ Runs of spaces become one. Soft hyphens and zero-width spaces are dropped. Print
 
 **Sentence ids must stay the same for the same file**, because timings made by Vora will refer to them. Raise `CurrentVersion` when a change to `SentenceSplitter` or to the text moves them.
 
-Pictures keep the book's own format and size. Roku opens at most 2048 pixels a side and neither TV draws SVG, so the endpoint that serves them needs a smaller JPEG or PNG to offer.
+Pictures keep the book's own format and size. Roku opens at most 2048 pixels a side and neither TV draws SVG, so the TVs ask for `picture/` and not `content/`.

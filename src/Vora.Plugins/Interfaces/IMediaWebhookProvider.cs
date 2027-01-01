@@ -12,7 +12,12 @@ public interface IMediaWebhookProvider : IVoraPlugin
 
     IEnumerable<MediaWebhookSettingDefinition> GetConnectionSettingDefinitions() => Array.Empty<MediaWebhookSettingDefinition>();
 
+    string RootFolderApiPath => "api/v3/rootfolder";
+
     LibraryKind? ResolveLibraryKind(IReadOnlyDictionary<string, string> settings);
+
+    IReadOnlyList<LibraryKind> ResolveLibraryKinds(IReadOnlyDictionary<string, string> settings) =>
+        ResolveLibraryKind(settings) is { } kind ? [kind] : [];
 
     MediaWebhookParseResult Parse(string body, IReadOnlyDictionary<string, string> settings);
 }

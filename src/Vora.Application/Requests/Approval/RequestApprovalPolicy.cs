@@ -5,7 +5,11 @@ namespace Vora.Application.Requests.Approval;
 
 public sealed record RequestedTitle(bool IsShow, SeriesFactsDto? Facts, IReadOnlyList<SeasonHoldingDto> Holdings)
 {
+    public string Type { get; private init; } = "Movie";
+    public ReadingFacts? Reading { get; private init; }
+
     public static RequestedTitle Movie() => new(false, null, []);
+    public static RequestedTitle Of(string type, ReadingFacts? reading = null) => new(false, null, []) { Type = RequestTypes.Canonical(type), Reading = reading };
     public static RequestedTitle Show(SeriesFactsDto? facts, IReadOnlyList<SeasonHoldingDto>? holdings = null) => new(true, facts, holdings ?? []);
 }
 
@@ -73,6 +77,12 @@ public static class RequestApprovalPolicy
 
         decision.Pass(ApprovalModeRule, "Conditional", "Requests that pass every rule are sent");
 
+        if (RequestTypes.IsReading(title.Type))
+        {
+            CheckReading(decision, rules, title.Type, title.Reading);
+            return decision;
+        }
+
         if (!title.IsShow)
         {
             if (rules.AutoApproveMovies) decision.Pass("Movies", "A movie", "Sent automatically");
@@ -100,6 +110,24 @@ public static class RequestApprovalPolicy
         return decision;
     }
 
+    private static void CheckReading(RequestApprovalDecision decision, RequestApprovalRules rules, string type, ReadingFacts? facts)
+    {
+        var (rule, found, reason, message) = type switch
+        {
+            RequestTypes.EBook => ("E-books", "An e-book", RequestApprovalReasons.EBooksRequireApproval, "E-book requests wait for an administrator."),
+            RequestTypes.Audiobook => ("Audiobooks", "An audiobook", RequestApprovalReasons.AudiobooksRequireApproval, "Audiobook requests wait for an administrator."),
+            _ => ("Comics", "A comic", RequestApprovalReasons.ComicsRequireApproval, "Comic requests wait for an administrator.")
+        };
+        if (rules.SendsEvery(type)) decision.Pass(rule, found, "Sent automatically");
+        else if (facts?.SeriesBeingRead is { } series) decision.Pass("Series being read", series, "Its next book is sent automatically");
+        else if (facts?.AuthorOnShelf is { } author) decision.Pass("Author in the library", author, "Sent automatically");
+        else decision.Fail(rule, found, "Wait for approval", reason, message);
+
+        if (facts == null) return;
+        CheckLimit(decision, "Books and comics in a week", rules.MaxReadingRequestsPerWeek, facts.RequestsThisWeek,
+            facts.RequestsThisWeek.ToString(System.Globalization.CultureInfo.InvariantCulture), RequestApprovalReasons.WeeklyLimitReached,
+            $"This account has asked for more than {rules.MaxReadingRequestsPerWeek.Value} books and comics in 7 days.");
+    }
 
     private static void CheckMetadata(RequestApprovalDecision decision, RequestApprovalRules rules, SeriesFactsDto facts)
     {

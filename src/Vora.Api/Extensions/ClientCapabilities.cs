@@ -6,6 +6,8 @@ public static class ClientCapabilities
 {
     public const string Header = "X-Vora-Capabilities";
     public const string Audiobooks = "audiobooks";
+    public const string ReadingCalendar = "reading-calendar";
+    public const string ReadingWatchlist = "reading-watchlist";
     public const string Ebooks = "ebooks";
     public const string Comics = "comics";
 

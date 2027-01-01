@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -9,7 +10,6 @@ using Vora.Plugins.Providers.RequestServers;
 
 namespace Vora.Plugins.Providers.Chaptarr;
 
-[NotOffered]
 public sealed class ChaptarrRequestProvider(IHttpClientFactory clients, ILogger<ChaptarrRequestProvider> logger) : ReadingRequestProviderBase(logger)
 {
     public const string PluginId = "chaptarr_requester";
@@ -22,7 +22,7 @@ public sealed class ChaptarrRequestProvider(IHttpClientFactory clients, ILogger<
     public override string Description => "Sends e-book and audiobook requests to Chaptarr, follows them, and reads its upcoming books.";
     public override string DocumentationUrl => "https://github.com/Chaptarr/chaptarr";
     public override IEnumerable<LibraryKind> SupportedLibraryKinds => [LibraryKind.EBook, LibraryKind.Audiobook];
-    public override string[] SupportedMediaTypes => [MediaType];
+    public override string[] SupportedMediaTypes => [MediaType, nameof(BookFormat.EBook), nameof(BookFormat.Audiobook)];
     public override int DefaultPort => 8789;
 
     public override async Task<PluginConnectionTestResult> TestConnectionAsync(RequestServerConnection server, CancellationToken cancellationToken = default)
@@ -221,11 +221,20 @@ public sealed class ChaptarrRequestProvider(IHttpClientFactory clients, ILogger<
             Year = rows.Select(row => row.Book.Date("releaseDate")?.Year).FirstOrDefault(year => year > 1),
             Description = CatalogText.FromHtml(book.Text("overview")),
             CoverUrl = rows.Select(row => Cover(row.Book)).FirstOrDefault(cover => cover != null),
+            Series = rows.Select(row => SeriesOf(row.Book)).FirstOrDefault(series => series.Count > 0) ?? [],
             Formats = rows.Select(row => row.Format).Distinct().Order().ToList(),
             FormatsOnServer = local,
             IsOnServer = local.Count > 0,
         };
     }
+
+    private static List<SeriesPlace> SeriesOf(JsonElement book) => (book.Texts("seriesLabels") is var labels && labels.Any() ? labels : [book.Text("seriesTitle") ?? string.Empty])
+        .Select(label => label.Trim())
+        .Where(label => label.Length > 0)
+        .Select(series => series.LastIndexOf('#') is var mark and > 0
+            ? new SeriesPlace(series[..mark].Trim(' ', ','), decimal.TryParse(series[(mark + 1)..], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var position) ? position : null)
+            : new SeriesPlace(series, null))
+        .ToList();
 
     private static RequestPartState? Download(JsonElement item, BookFormat format)
     {

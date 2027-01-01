@@ -4,6 +4,7 @@ import { bookService, type BookFormat, type ReadingHistoryPage } from '../../../
 import { comicService } from '../../../api/Comics/comicService';
 import Button from '../../../components/Client/Primitives/Button';
 import HistoryRow from '../../../components/History/HistoryRow';
+import type { HistoryKind } from '../../../components/History/historyRemoval';
 import { useHistoryRemoval } from '../../../components/History/useHistoryRemoval';
 import { errorDetail } from '../../../utils/apiError';
 import { formatDate, formatTime } from '../../../utils/serverTime';
@@ -27,6 +28,8 @@ const WORDS: Record<BookFormat, HistoryWords> = {
     Comic: { heading: 'Reading history', item: 'Comic', path: 'comic', last: 'Last read', none: 'Nothing read yet.', failed: "Couldn't load the reading history" },
     EBook: { heading: 'Reading history', item: 'Book', path: 'book', last: 'Last read', none: 'Nothing read yet.', failed: "Couldn't load the reading history" },
 };
+
+const KIND = { Audiobook: 'audiobooks', EBook: 'ebooks', Comic: 'comics' } as const satisfies Record<BookFormat, HistoryKind>;
 
 async function loadHistory(format: BookFormat, skip: number, serverId?: string): Promise<ReadingHistoryPage> {
     if (format !== 'Comic') return bookService.getHistory(format, skip, PAGE_SIZE, serverId);
@@ -56,7 +59,7 @@ export default function BookHistoryPage({ format }: { format: BookFormat }) {
         return () => { current = false; };
     }, [format, words, page, serverId, version]);
 
-    const removal = useHistoryRemoval(format === 'Comic' ? 'comics' : 'books', ids => bookService.removeHistory(ids, serverId), () => setVersion(count => count + 1));
+    const removal = useHistoryRemoval(KIND[format], ids => bookService.removeHistory(ids, serverId), () => setVersion(count => count + 1));
     const canRemove = history?.canRemove === true;
     const total = history?.total ?? 0;
     const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));

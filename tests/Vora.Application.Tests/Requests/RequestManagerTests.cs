@@ -23,6 +23,7 @@ public class RequestManagerTests
     private readonly IRequestNotificationService _notifier;
     private readonly IClientNotifier _clients;
     private readonly IServiceProvider _services;
+    private readonly IRequestedBookRepository _books = Substitute.For<IRequestedBookRepository>();
     private readonly ServerSetting _serverSettings = new();
     private readonly RequestManager _manager;
 
@@ -37,9 +38,9 @@ public class RequestManagerTests
 
         var settings = Substitute.For<ISystemSettingsRepository>();
         settings.GetSettingsAsync().Returns(_ => _serverSettings);
-        var approval = new RequestApprovalManager(settings, _users, _requests, _services, NullLogger<RequestApprovalManager>.Instance);
+        var approval = new RequestApprovalManager(settings, _users, _requests, Substitute.For<IReadingApprovalFacts>(), _services, NullLogger<RequestApprovalManager>.Instance);
 
-        _manager = new RequestManager(_requests, _media, _users, _notifier, _clients, NullLogger<RequestManager>.Instance, _services, approval);
+        _manager = new RequestManager(_requests, _media, _users, _notifier, _clients, NullLogger<RequestManager>.Instance, _services, approval, _books);
     }
 
     private static UserProfile NewProfile(Guid userId) => new()

@@ -77,6 +77,7 @@ describe('saving the page', () => {
     it('saves the last page when the reader closes', async () => {
         const { unmount } = show();
         await screen.findByText(/from page 1/);
+        await later(0);
         act(() => mocks.reader.current.onProgress(1, 0.6));
         await later(10);
         act(() => mocks.reader.current.onProgress(2, 1));
@@ -89,6 +90,7 @@ describe('saving the page', () => {
     it('sends the page while the browser page is being left', async () => {
         show();
         await screen.findByText(/from page 1/);
+        await later(0);
         act(() => mocks.reader.current.onProgress(1, 0.6));
 
         act(() => setHidden(true));
@@ -101,6 +103,7 @@ describe('saving the page', () => {
         mocks.savePlace.mockRejectedValueOnce(new Error('offline'));
         show();
         await screen.findByText(/from page 1/);
+        await later(0);
         act(() => mocks.reader.current.onProgress(1, 0.6));
 
         await later(15_100);
@@ -114,6 +117,7 @@ describe('saving the page', () => {
         mocks.getState.mockResolvedValue(madeUpState({ pageIndex: 2, deviceName: 'Living room', lastReadAt: '2026-12-31T10:00:00Z' }));
         show();
         await screen.findByText(/from page 1/);
+        await later(0);
 
         act(() => setHidden(true));
         await act(async () => setHidden(false));
