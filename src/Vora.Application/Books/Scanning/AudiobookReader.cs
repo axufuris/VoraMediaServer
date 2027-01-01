@@ -1,7 +1,4 @@
-using System.Security.Cryptography;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using Vora.Application.Settings;
 using Vora.Plugins;
 
 namespace Vora.Application.Books.Scanning;
@@ -14,13 +11,10 @@ public interface IAudiobookReader
 public sealed class AudiobookReader(
     IAudiobookTagReader tagReader,
     IAudiobookProbe probe,
-    IOptions<StoragePathsOptions> storagePaths,
+    IBookCoverStore covers,
     ILogger<AudiobookReader> logger) : IAudiobookReader
 {
-    private const string CustomArtworkUrlPrefix = "/api/artwork/custom/";
     private const long LargestSidecarBytes = 1024 * 1024;
-
-    private readonly string _artworkFolder = StorageRoots.CustomArtwork(storagePaths.Value);
 
     public async Task<AudiobookScanRecord?> ReadAsync(Guid libraryId, AudiobookUnit unit, bool standsAlone, string? customPattern, CancellationToken cancellationToken = default)
     {
@@ -42,16 +36,18 @@ public sealed class AudiobookReader(
         var identity = AudiobookIdentities.Resolve(unit, AudiobookPathNames.Read(unit, standsAlone, customPattern), tags);
         var ownsFolder = !standsAlone && !string.Equals(unit.Folder, unit.Root, StringComparison.Ordinal);
 
-        return new AudiobookScanRecord(
-            libraryId,
-            unit.Folder,
-            identity,
-            ordered,
-            AudiobookTimeline.Chapters(ordered, identity.Title, await CueChaptersAsync(ordered, cancellationToken)),
-            tags.Description ?? (ownsFolder ? await SidecarAsync(Path.Combine(unit.Folder, "desc.txt"), cancellationToken) : null),
-            tags.Publisher,
-            tags.Language,
-            SaveCover(ordered));
+        return new AudiobookScanRecord
+        {
+            LibraryId = libraryId,
+            FolderPath = unit.Folder,
+            Identity = identity,
+            Files = ordered,
+            Chapters = AudiobookTimeline.Chapters(ordered, identity.Title, await CueChaptersAsync(ordered, cancellationToken)),
+            Overview = BookText.Plain(tags.Description) ?? (ownsFolder ? await SidecarAsync(Path.Combine(unit.Folder, "desc.txt"), cancellationToken) : null),
+            Publisher = tags.Publisher,
+            Language = tags.Language,
+            CoverUrl = SaveCover(ordered) ?? (ownsFolder ? covers.SaveFromFolder(unit.Folder) : null)
+        };
     }
 
     private static async Task<IReadOnlyList<AudioChapter>?> CueChaptersAsync(IReadOnlyList<AudiobookFile> files, CancellationToken cancellationToken)
@@ -79,26 +75,7 @@ public sealed class AudiobookReader(
     private string? SaveCover(IReadOnlyList<AudiobookFile> files)
     {
         var tags = files.Select(f => f.Tags).FirstOrDefault(t => t.Cover is { Length: > 0 });
-        if (tags?.Cover is not { } bytes) return null;
-
-        try
-        {
-            var name = $"book_cover_{Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant()[..24]}{ExtensionFor(tags.CoverMimeType)}";
-            var path = Path.Combine(_artworkFolder, name);
-            if (!File.Exists(path))
-            {
-                Directory.CreateDirectory(_artworkFolder);
-                var partial = $"{path}.{Guid.NewGuid():N}.tmp";
-                File.WriteAllBytes(partial, bytes);
-                File.Move(partial, path, overwrite: true);
-            }
-            return CustomArtworkUrlPrefix + name;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            logger.LogWarning(ex, "Could not save the cover inside {FilePath}.", files[0].Path);
-            return null;
-        }
+        return tags?.Cover is { } picture ? covers.Save(picture, ExtensionFor(tags.CoverMimeType), files[0].Path) : null;
     }
 
     private static string ExtensionFor(string? mimeType) => mimeType switch

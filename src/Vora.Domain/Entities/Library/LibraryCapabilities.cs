@@ -31,7 +31,7 @@ public static class LibraryCapabilities
         type is LibraryType.EBook or LibraryType.Audiobook or LibraryType.Comic;
 
     public static bool CanBeCreated(this LibraryType type) =>
-        type is LibraryType.Movie or LibraryType.TvShow or LibraryType.Music or LibraryType.HomeVideo or LibraryType.Audiobook;
+        type is LibraryType.Movie or LibraryType.TvShow or LibraryType.Music or LibraryType.HomeVideo or LibraryType.Audiobook or LibraryType.EBook;
 
     public static bool DetectsMarkers(this LibraryType type) =>
         type is LibraryType.Movie or LibraryType.TvShow;

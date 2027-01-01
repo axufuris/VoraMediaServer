@@ -29,6 +29,7 @@ public sealed record AppStorageFolders
     public required string EpgCache { get; init; }
     public required string AudioFingerprints { get; init; }
     public required string DataProtection { get; init; }
+    public required string ConvertedBooks { get; init; }
     public string? Metadata { get; init; }
 
     public string ImageCache => Path.Combine(CustomArtwork, ImageCacheFolderName);
@@ -39,7 +40,7 @@ public sealed record AppStorageFolders
         new[]
         {
             CustomArtwork, UserImages, VideoThumbnails, Subtitles, OriginalArtworkCache, Plugins, Backups, Recordings,
-            Transcode, AudioFingerprints, Logs, DataProtection, EpgCache, Metadata
+            Transcode, AudioFingerprints, Logs, DataProtection, EpgCache, Metadata, ConvertedBooks
         }
         .OfType<string>()
         .Where(folder => !string.IsNullOrWhiteSpace(folder))
@@ -98,6 +99,7 @@ public sealed class AppStorageFolderResolver : IAppStorageFolderResolver
             EpgCache = StorageRoots.EpgCache(_paths),
             AudioFingerprints = StorageRoots.AudioFingerprints(_paths),
             DataProtection = StorageRoots.DataProtection(_paths),
+            ConvertedBooks = StorageRoots.ConvertedBooks(_paths),
             Metadata = string.IsNullOrWhiteSpace(_paths.Metadata) ? null : _paths.Metadata
         };
     }

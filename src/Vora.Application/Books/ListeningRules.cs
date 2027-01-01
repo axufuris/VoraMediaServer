@@ -32,6 +32,8 @@ public static class ListeningRules
         : new ReadingStateVM
         {
             BookId = bookId,
+            Locator = state.Locator,
+            DeviceName = state.DeviceName,
             PositionSeconds = state.PositionSeconds ?? 0,
             Progress = state.Progress,
             IsFinished = state.IsFinished,

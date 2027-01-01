@@ -25,6 +25,7 @@ services:
       - StoragePaths__Backups=/app/data/backups
       - StoragePaths__Templates=/app/data/templates
       - StoragePaths__Themes=/app/data/themes
+      - StoragePaths__ConvertedBooks=/app/data/bookcache/converted
       - StoragePaths__DataProtection=/app/data/dp-keys
       - StoragePaths__VideoThumbnails=/app/data/video-thumbnails
     ports:

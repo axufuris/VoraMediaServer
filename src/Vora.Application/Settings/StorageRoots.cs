@@ -18,6 +18,8 @@ public static class StorageRoots
 
     public static string Themes(StoragePathsOptions paths) => Themes(paths, AppContext.BaseDirectory);
 
+    public static string ConvertedBooks(StoragePathsOptions paths) => ConvertedBooks(paths, AppContext.BaseDirectory);
+
     public static string EpgCache(StoragePathsOptions paths) => EpgCache(paths, AppContext.BaseDirectory);
 
     public static string IptvDvr(StoragePathsOptions paths, string? configuredInSettings) =>
@@ -57,6 +59,9 @@ public static class StorageRoots
     internal static string Themes(StoragePathsOptions paths, string appFolder) =>
         Configured(paths.Themes) ?? InDataFolder(paths, appFolder, "themes");
 
+    internal static string ConvertedBooks(StoragePathsOptions paths, string appFolder) =>
+        Configured(paths.ConvertedBooks) ?? InDataFolder(paths, appFolder, Path.Combine("bookcache", "converted"));
+
     internal static string EpgCache(StoragePathsOptions paths, string appFolder) =>
         Configured(paths.EpgCache) ?? InDataFolder(paths, appFolder, Path.Combine("iptv", "epg_cache"));
 
@@ -86,6 +91,7 @@ public static class StorageRoots
         (nameof(StoragePathsOptions.Plugins), Plugins(paths, appFolder)),
         (nameof(StoragePathsOptions.Templates), Templates(paths, appFolder)),
         (nameof(StoragePathsOptions.Themes), Themes(paths, appFolder)),
+        (nameof(StoragePathsOptions.ConvertedBooks), ConvertedBooks(paths, appFolder)),
         (nameof(StoragePathsOptions.EpgCache), EpgCache(paths, appFolder)),
         (nameof(StoragePathsOptions.IptvDvr), IptvDvr(paths, dvrFolderInSettings, appFolder)),
         (nameof(StoragePathsOptions.VideoThumbnails), VideoThumbnails(paths, appFolder)),

@@ -17,6 +17,10 @@ public static class MediaFileExtensions
 
     public static readonly IReadOnlyList<string> Audiobook = [.. Audio, ".m4b"];
 
+    public static readonly IReadOnlyList<string> Ebook = [".epub", ".mobi", ".azw3", ".azw", ".kf8", ".prc"];
+
+    public static bool IsEbook(string filePath) => Matches(Ebook, filePath);
+
     public static bool IsAudiobook(string filePath) => Matches(Audiobook, filePath);
 
     public static bool IsVideo(string filePath) => Matches(Video, filePath);
@@ -25,7 +29,7 @@ public static class MediaFileExtensions
 
     public static bool IsAudio(string filePath) => Matches(Audio, filePath);
 
-    public static bool IsMedia(string filePath) => IsHomeVideo(filePath) || IsAudiobook(filePath);
+    public static bool IsMedia(string filePath) => IsHomeVideo(filePath) || IsAudiobook(filePath) || IsEbook(filePath);
 
     private static bool Matches(IReadOnlyList<string> extensions, string filePath) =>
         extensions.Contains(Path.GetExtension(filePath).ToLowerInvariant());

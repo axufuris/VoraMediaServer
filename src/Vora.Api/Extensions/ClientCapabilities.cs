@@ -1,9 +1,19 @@
+using Vora.Domain.Enums;
+
 namespace Vora.Api.Extensions;
 
 public static class ClientCapabilities
 {
     public const string Header = "X-Vora-Capabilities";
     public const string Audiobooks = "audiobooks";
+    public const string Ebooks = "ebooks";
+
+    public static bool ClientShowsLibrary(this HttpRequest request, string libraryType) => libraryType switch
+    {
+        nameof(LibraryType.Audiobook) => request.ClientShows(Audiobooks),
+        nameof(LibraryType.EBook) => request.ClientShows(Ebooks),
+        _ => true
+    };
 
     public static bool ClientShows(this HttpRequest request, string capability) =>
         request.Headers[Header]

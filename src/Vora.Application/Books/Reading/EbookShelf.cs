@@ -1,6 +1,4 @@
 using System.Collections.Concurrent;
-using System.Security.Cryptography;
-using System.Text;
 using Vora.Application.Books.Files;
 using Vora.Application.Books.Files.Kindle;
 
@@ -67,8 +65,8 @@ public sealed class EbookShelf : IEbookShelf
     private string Convert(string path, string folder, CancellationToken cancellationToken)
     {
         var key = BookKey.Of(path);
-        var name = Hash(path);
-        var target = Path.Combine(folder, $"{name}-{Hash($"{key.Length}|{key.Changed}|{ConversionVersion}")}.epub");
+        var name = ConvertedBookFiles.NameFor(path);
+        var target = Path.Combine(folder, $"{name}-{ConvertedBookFiles.Hash($"{key.Length}|{key.Changed}|{ConversionVersion}")}.epub");
         if (File.Exists(target)) return target;
 
         var gate = _conversions.GetOrAdd(target, _ => new SemaphoreSlim(1, 1));
@@ -117,8 +115,6 @@ public sealed class EbookShelf : IEbookShelf
             }
         }
     }
-
-    private static string Hash(string text) => System.Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..32];
 
     private sealed record BookKey(string Path, long Length, long Changed)
     {

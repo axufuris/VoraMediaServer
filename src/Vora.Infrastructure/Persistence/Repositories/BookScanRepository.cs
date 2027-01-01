@@ -5,6 +5,7 @@ using Vora.Application.Media;
 using Vora.Application.Metadata;
 using Vora.Domain.Entities.Actors;
 using Vora.Domain.Entities.Books;
+using Vora.Domain.Entities.Library;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Enums;
 
@@ -23,7 +24,39 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
             .SelectMany(b => b.MediaParts.Select(p => new KnownBookFile(b.Id, p.FilePath, p.FileSizeBytes, p.LastAnalyzedAt)))
             .ToListAsync();
 
-    public async Task<SavedBook> SaveAsync(AudiobookScanRecord record, CancellationToken cancellationToken = default)
+    public Task<SavedBook> SaveAsync(AudiobookScanRecord record, CancellationToken cancellationToken = default) =>
+        SaveThroughGateAsync(() => SaveWithinGateAsync(record, cancellationToken), record.FolderPath);
+
+    public Task<SavedBook> SaveAsync(EbookScanRecord record, CancellationToken cancellationToken = default) =>
+        SaveThroughGateAsync(() => SaveWithinGateAsync(record, cancellationToken), record.FilePath);
+
+    public Task<List<UnreadableBookFile>> GetUnreadableFilesAsync(Guid libraryId, CancellationToken cancellationToken = default) =>
+        context.UnreadableLibraryFiles
+            .AsNoTracking()
+            .Where(f => f.LibraryId == libraryId)
+            .OrderBy(f => f.FilePath)
+            .Select(f => new UnreadableBookFile(f.FilePath, f.SizeBytes, f.ModifiedAt, f.Reason, f.FoundAt))
+            .ToListAsync(cancellationToken);
+
+    public async Task SaveUnreadableFileAsync(Guid libraryId, UnreadableBookFile file, CancellationToken cancellationToken = default)
+    {
+        var known = await context.UnreadableLibraryFiles.FirstOrDefaultAsync(f => f.LibraryId == libraryId && f.FilePath == file.FilePath, cancellationToken);
+        if (known == null)
+        {
+            known = new UnreadableLibraryFile { LibraryId = libraryId, FilePath = file.FilePath, Reason = file.Reason };
+            context.UnreadableLibraryFiles.Add(known);
+        }
+        known.SizeBytes = file.SizeBytes;
+        known.ModifiedAt = file.ModifiedAt;
+        known.Reason = Limit(file.Reason, LongestTitle);
+        known.FoundAt = file.FoundAt;
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    public Task ForgetUnreadableFilesAsync(Guid libraryId, IReadOnlyCollection<string> filePaths, CancellationToken cancellationToken = default) =>
+        context.UnreadableLibraryFiles.Where(f => f.LibraryId == libraryId && filePaths.Contains(f.FilePath)).ExecuteDeleteAsync(cancellationToken);
+
+    private async Task<SavedBook> SaveThroughGateAsync(Func<Task<SavedBook>> save, string path)
     {
         SavedBook? saved = null;
         await gate.RunAsync(async () =>
@@ -31,38 +64,95 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
             context.ChangeTracker.Clear();
             try
             {
-                saved = await SaveWithinGateAsync(record, cancellationToken);
+                saved = await save();
             }
             finally
             {
                 context.ChangeTracker.Clear();
             }
         });
-        return saved ?? throw new InvalidOperationException($"The audiobook in {record.FolderPath} was not saved.");
+        return saved ?? throw new InvalidOperationException($"The book in {path} was not saved.");
     }
 
     private async Task<SavedBook> SaveWithinGateAsync(AudiobookScanRecord record, CancellationToken cancellationToken)
     {
-        var identity = record.Identity;
-        var work = await EnsureWorkAsync(identity, cancellationToken);
+        var work = await EnsureWorkAsync(record.Identity, cancellationToken);
         var existing = await FindAsync(record, work, cancellationToken);
-        var book = existing ?? new Book { Title = identity.Title, LibraryId = record.LibraryId, Format = BookFormat.Audiobook };
+        var book = existing ?? new Book { Title = record.Identity.Title, LibraryId = record.LibraryId, Format = BookFormat.Audiobook };
 
         await ApplyAsync(book, record, work, cancellationToken);
-        await ApplyPeopleAsync(book, identity, cancellationToken);
+        book.IsAbridged = record.Identity.IsAbridged;
+        book.LengthSeconds = record.Files.Sum(f => f.Facts.DurationSeconds);
+        await ApplyPeopleAsync(book, record.Identity, cancellationToken);
         await ApplyFilesAsync(book, record, cancellationToken);
-
-        if (existing == null)
-        {
-            await media.AddMediaItemAsync(book);
-        }
-        else
-        {
-            await context.SaveChangesAsync(cancellationToken);
-        }
-
+        await StoreAsync(book, existing == null, cancellationToken);
         await ReplaceChaptersAsync(book.Id, record.Chapters, cancellationToken);
         return new SavedBook(book.Id, existing == null);
+    }
+
+    private async Task<SavedBook> SaveWithinGateAsync(EbookScanRecord record, CancellationToken cancellationToken)
+    {
+        var work = await EnsureWorkAsync(record.Identity, cancellationToken);
+        var existing = await FindAsync(record, work, cancellationToken);
+        var book = existing ?? new Book { Title = record.Identity.Title, LibraryId = record.LibraryId, Format = BookFormat.EBook };
+
+        var part = book.MediaParts.FirstOrDefault(p => p.FilePath == record.FilePath);
+        if (part == null)
+        {
+            part = new MediaPart { FilePath = record.FilePath, MediaItemId = book.Id };
+            if (existing != null) context.MediaParts.Add(part);
+            else book.MediaParts.Add(part);
+        }
+        part.Container = record.Container;
+        part.FileSizeBytes = record.SizeBytes;
+        part.LastAnalyzedAt = DateTime.UtcNow;
+        part.PartNumber = EbookFormats.Order(record.Container, record.IsProtected);
+
+        if (book.MediaParts.All(p => p == part || p.PartNumber >= part.PartNumber || !File.Exists(p.FilePath)))
+        {
+            await ApplyAsync(book, record, work, cancellationToken);
+            await ApplyPeopleAsync(book, record.Identity, cancellationToken);
+            book.IsProtected = record.IsProtected;
+        }
+        book.MissingSince = null;
+
+        await StoreAsync(book, existing == null, cancellationToken);
+        return new SavedBook(book.Id, existing == null);
+    }
+
+    private async Task StoreAsync(Book book, bool isNew, CancellationToken cancellationToken)
+    {
+        if (isNew) await media.AddMediaItemAsync(book);
+        else await context.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<Book?> FindAsync(EbookScanRecord record, BookWork work, CancellationToken cancellationToken)
+    {
+        var owner = await context.Books
+            .Where(b => b.LibraryId == record.LibraryId && b.MediaParts.Any(p => p.FilePath == record.FilePath))
+            .OrderBy(b => b.AddedAt)
+            .Select(b => (Guid?)b.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (owner is { } ownerId) return await LoadAsync(ownerId, cancellationToken);
+
+        var isbn = record.Identity.Isbn;
+        var candidates = await context.Books
+            .AsNoTracking()
+            .Where(b => b.LibraryId == record.LibraryId && b.Format == BookFormat.EBook && (b.WorkId == work.Id || (isbn != null && b.Isbn == isbn)))
+            .OrderBy(b => b.AddedAt)
+            .Select(b => new { b.Id, b.WorkId, b.Language, Files = b.MediaParts.Select(p => new { p.FilePath, p.Container }).ToList() })
+            .ToListAsync(cancellationToken);
+
+        var language = Limited(record.Language, 16);
+        foreach (var candidate in candidates.Where(c => language == null || c.Language == null || c.Language == language))
+        {
+            var present = candidate.Files.Where(f => File.Exists(f.FilePath)).ToList();
+            var moved = present.Count == 0;
+            var anotherFormat = present.All(f => f.Container != record.Container)
+                && present.Any(f => string.Equals(Path.GetDirectoryName(f.FilePath), record.FolderPath, StringComparison.Ordinal));
+            if (moved || anotherFormat) return await LoadAsync(candidate.Id, cancellationToken);
+        }
+        return null;
     }
 
     private async Task<Book?> FindAsync(AudiobookScanRecord record, BookWork work, CancellationToken cancellationToken)
@@ -98,7 +188,7 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
             .Include(b => b.Cast).ThenInclude(c => c.Actor)
             .FirstOrDefaultAsync(b => b.Id == id, cancellationToken);
 
-    private async Task ApplyAsync(Book book, AudiobookScanRecord record, BookWork work, CancellationToken cancellationToken)
+    private async Task ApplyAsync(Book book, BookScanRecord record, BookWork work, CancellationToken cancellationToken)
     {
         var identity = record.Identity;
         if (!book.IsLocked(nameof(Book.Title)))
@@ -124,9 +214,7 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
 
         book.Asin = identity.Asin ?? book.Asin;
         book.Isbn = identity.Isbn ?? book.Isbn;
-        book.IsAbridged = identity.IsAbridged;
         book.FolderPath = Limited(record.FolderPath, 1024);
-        book.LengthSeconds = record.Files.Sum(f => f.Facts.DurationSeconds);
         book.MissingSince = null;
         if (book.WorkId == null || book.WorkLinkSource is BookWorkLinkSource.None or BookWorkLinkSource.TitleAndAuthor)
         {
@@ -135,7 +223,7 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
         }
     }
 
-    private async Task ApplyPeopleAsync(Book book, AudiobookIdentity identity, CancellationToken cancellationToken)
+    private async Task ApplyPeopleAsync(Book book, BookIdentity identity, CancellationToken cancellationToken)
     {
         if (book.IsLocked(nameof(Book.Cast))) return;
 
@@ -230,7 +318,7 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
         await context.SaveChangesAsync(cancellationToken);
     }
 
-    private async Task<BookWork> EnsureWorkAsync(AudiobookIdentity identity, CancellationToken cancellationToken)
+    private async Task<BookWork> EnsureWorkAsync(BookIdentity identity, CancellationToken cancellationToken)
     {
         var key = BookNames.WorkKey(identity.Title, identity.Authors.FirstOrDefault());
         if (await context.BookWorks.FirstOrDefaultAsync(w => w.MatchKey == key, cancellationToken) is { } known) return known;
