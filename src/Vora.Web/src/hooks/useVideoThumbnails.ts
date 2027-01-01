@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useSignalREvent } from './useSignalREvent';
 import { serverVault } from '../utils/serverVault';
-import { StorageKeys } from '../utils/storageKeys';
+import { tokenForServer } from '../api/client';
 
 export interface ThumbnailCue {
     start: number;
@@ -79,8 +79,7 @@ const parseVtt = (vtt: string): { cues: ThumbnailCue[]; width: number; height: n
 const resolveApiBase = (serverId?: string): { baseUrl: string; token: string | null } => {
     const server = serverId ? serverVault.getServer(serverId) : serverVault.getActiveServer();
     const baseUrl = server ? `${server.url}/api` : (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api');
-    const token = server?.token || localStorage.getItem(StorageKeys.profileToken) || localStorage.getItem(StorageKeys.accountToken);
-    return { baseUrl, token: token && token !== 'undefined' && token !== 'null' ? token : null };
+    return { baseUrl, token: tokenForServer(serverId) };
 };
 
 const thumbnailRequest = (mediaItemId: string, partId: string | null | undefined, serverId: string | undefined) => {

@@ -1,6 +1,5 @@
-import { apiClient } from '../client';
+import { apiClient, tokenForServer } from '../client';
 import { serverVault } from '../../utils/serverVault';
-import { StorageKeys } from '../../utils/storageKeys';
 import type { LiveVideoLimits } from '../../utils/liveVideoLimits';
 
 export const timeshiftService = {
@@ -18,7 +17,7 @@ export const timeshiftService = {
         try {
             const server = serverId ? serverVault.getServer(serverId) : serverVault.getActiveServer();
             const base = server ? `${server.url}/api` : (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api');
-            const token = server?.token || localStorage.getItem(StorageKeys.profileToken) || localStorage.getItem(StorageKeys.accountToken);
+            const token = tokenForServer(serverId);
             fetch(`${base}/iptv/timeshift/stop`, {
                 method: 'POST',
                 keepalive: true,

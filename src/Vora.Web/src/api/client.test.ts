@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { createServerClient, clearApiClientCache, getResponseStatus, profileIdForServer, tokenClaimsForServer, userIdForServer } from './client';
+import { apiBaseUrlForServer, createServerClient, clearApiClientCache, getResponseStatus, profileIdForServer, tokenClaimsForServer, tokenForServer, userIdForServer } from './client';
 import { serverVault, type VoraServer } from '../utils/serverVault';
 import { getAccountIdFromToken, getProfileIdFromToken } from '../utils/storageKeys';
+
+afterEach(() => window.history.pushState({}, '', '/'));
 
 describe('getResponseStatus', () => {
     it('returns the response status for axios errors', () => {
@@ -292,6 +294,7 @@ describe('profileIdForServer', () => {
     });
 
     it('names the pending token profile while signing in to a new server', () => {
+        window.history.pushState({}, '', '/profiles');
         serverVault.addOrUpdateServer(vaultServer('home', tokenFor('primary-profile'), 'primary-profile'));
         serverVault.setActiveServerId('home');
         sessionStorage.setItem('pending_server_url', 'http://new');
@@ -302,6 +305,7 @@ describe('profileIdForServer', () => {
     });
 
     it('prefers the pending token to the stored profile token when no vault server matches', () => {
+        window.history.pushState({}, '', '/profiles');
         sessionStorage.setItem('pending_user_token', tokenFor('pending-profile'));
 
         expect(profileIdForServer()).toBe('pending-profile');
@@ -381,6 +385,7 @@ describe('userIdForServer and tokenClaimsForServer', () => {
     });
 
     it('takes the account from an account token, which names it in accountId and sub alike', () => {
+        window.history.pushState({}, '', '/profiles');
         localStorage.removeItem('profile_token');
         localStorage.removeItem('user_id');
         serverVault.clearVault();
@@ -405,5 +410,49 @@ describe('userIdForServer and tokenClaimsForServer', () => {
         serverVault.clearVault();
 
         expect(tokenClaimsForServer()).toBeNull();
+    });
+});
+
+describe("an account's own sign-in", () => {
+    const openPage = (path: string) => window.history.pushState({}, '', path);
+
+    beforeEach(() => {
+        localStorage.clear();
+        sessionStorage.clear();
+    });
+
+    const saveServer = (token: string) => {
+        serverVault.addOrUpdateServer({ id: 'home', name: 'Home', url: 'https://home.example.com', token, profileId: 'p', isAdmin: false });
+        serverVault.setActiveServerId('home');
+    };
+
+    it.each(['/', '/library/1', '/server/home', '/admin/users', '/account', '/profiles-of-others'])('is never sent from %s', page => {
+        localStorage.setItem('account_token', 'account');
+        sessionStorage.setItem('pending_user_token', 'account');
+        openPage(page);
+
+        expect(tokenForServer()).toBeNull();
+        expect(tokenForServer('removed-server')).toBeNull();
+    });
+
+    it.each(['/profiles', '/link', '/login/external'])('is sent from %s', page => {
+        localStorage.setItem('account_token', 'account');
+        openPage(page);
+
+        expect(tokenForServer()).toBe('account');
+    });
+
+    it('does not take the place of the chosen profile when another sign-in is waiting in the tab', () => {
+        saveServer('profile');
+        sessionStorage.setItem('pending_server_url', 'https://other.example.com');
+        sessionStorage.setItem('pending_user_token', 'account');
+
+        openPage('/library/1');
+        expect(tokenForServer()).toBe('profile');
+        expect(apiBaseUrlForServer()).toBe('https://home.example.com/api');
+
+        openPage('/profiles');
+        expect(tokenForServer()).toBe('account');
+        expect(apiBaseUrlForServer()).toBe('https://other.example.com/api');
     });
 });

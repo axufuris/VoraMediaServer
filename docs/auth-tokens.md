@@ -48,6 +48,8 @@ Clients treat only a 400, 401 or 403 from `/auth/refresh` as the end of the sess
 
 Android, Roku, iOS and tvOS refresh once on a 401, save the rotated refresh token durably before using it, retry the request, and only then treat the session as expired. The web client (and Vora Desktop, which loads it) never calls `/auth/refresh` or `/auth/logout`: it ignores `refreshToken`, so its session is the 7-day profile token, and any 401 clears the tokens and goes to `/login`.
 
+**An account token never stands in for a profile's.** When a refresh brings no profile token, a client asks for the profile or its PIN and does not repeat the request as the account. The web sends an account token only from the pages before a profile is chosen (`mayAskAsAccount` in `signInSession.ts`), and `RequireAuth` goes to `/profiles` while a new account sign-in is waiting in the tab.
+
 ## Passwords, lockout and rate limits
 
 - Passwords are BCrypt hashes. At least 8 characters on setup, registration, admin-created accounts and a reset. Changing the password in account settings is not length-checked by the server.
