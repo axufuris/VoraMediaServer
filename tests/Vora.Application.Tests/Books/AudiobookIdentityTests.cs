@@ -98,11 +98,50 @@ public class AudiobookIdentityTests
     [Theory]
     [InlineData("The Harbour: Coast Stories, Book 2", "The Harbour", "Coast Stories", 2)]
     [InlineData("The Harbour (Coast Stories #3)", "The Harbour", "Coast Stories", 3)]
+    [InlineData("The Harbour (Coast Stories 04)", "The Harbour", "Coast Stories", 4)]
+    [InlineData("Coast Stories #5: The Harbour", "The Harbour", "Coast Stories", 5)]
+    [InlineData("The Harbour - Coast Stories Series, Book 13", "The Harbour", "Coast Stories", 13)]
     public void Reads_the_series_out_of_a_title(string tag, string title, string series, int position)
     {
         var book = Resolve(new AudiobookTags { Title = tag }, "Ada Lane/x/book.m4b");
 
         Assert.Equal((title, series, (decimal?)position), (book.Title, book.Series, book.SeriesPosition));
+    }
+
+    [Theory]
+    [InlineData("The Harbour (Part 2)")]
+    [InlineData("The Harbour (Disc 1)")]
+    [InlineData("Room 12: The Harbour")]
+    public void A_number_that_is_not_a_place_in_a_series_stays_in_the_title(string tag)
+    {
+        var book = Resolve(new AudiobookTags { Title = tag }, "Ada Lane/x/book.m4b");
+
+        Assert.Equal((tag, null), (book.Title, book.Series));
+    }
+
+    [Fact]
+    public void A_novel_after_a_colon_is_the_subtitle()
+    {
+        var book = Resolve(new AudiobookTags { Title = "The Harbour: A Coast Stories Novel" }, "Ada Lane/The Harbour/book.m4b");
+
+        Assert.Equal(("The Harbour", "A Coast Stories Novel"), (book.Title, book.Subtitle));
+    }
+
+    [Theory]
+    [InlineData("Ada Lane/The Harbour - Tom Reed/Ada Lane - Coast Stories (Lane) 18 - The Harbour (2021).m4b", 18)]
+    [InlineData("Ada Lane/The Harbour, Book 1 - Tom Reed/A._B._Lane_-_Coast_Stories_01_-_The_Harbour_(2015)_{Tom_Reed}_[MP3_64k]-Group.m4b", 1)]
+    public void The_file_name_gives_the_series_when_nothing_else_does(string file, int position)
+    {
+        var book = Resolve(new AudiobookTags { Title = "The Harbour" }, file);
+
+        Assert.Equal(("The Harbour", "Coast Stories", (decimal?)position), (book.Title, book.Series, book.SeriesPosition));
+    }
+
+    [Fact]
+    public void An_author_written_in_lower_case_is_spelled_as_the_folder_does()
+    {
+        Assert.Equal(["A.B. Lane"], Resolve(new AudiobookTags { Title = "the harbour", Authors = ["a.b. lane"] }, "A.B. Lane/The Harbour/b.m4b").Authors);
+        Assert.Equal(["A. B. Lane"], Resolve(new AudiobookTags { Title = "The Harbour", Authors = ["A. B. Lane"] }, "A.B. Lane/The Harbour/b.m4b").Authors);
     }
 
     [Fact]

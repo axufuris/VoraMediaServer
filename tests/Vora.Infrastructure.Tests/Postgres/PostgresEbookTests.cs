@@ -162,6 +162,50 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         await list.ToggleAsync(_profileId, await list.GetTitleAsync(bookId, Token) ?? throw new InvalidOperationException("No such book."), Token));
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_person_split_by_an_older_scan_becomes_one_when_either_book_is_read_again()
+    {
+        await SeedAsync();
+        var family = "Example" + _tag;
+        var (one, two) = (Write("one/first.epub", Epub("The Harbour", "A.B. " + family, "", false)), Write("two/second.epub", Epub("The Pier", "C. D. " + family, "", false)));
+        await ScanAsync();
+        await using (var db = database.NewContext())
+        {
+            await db.Actors.Where(a => a.Name == "C.D. " + family).ExecuteUpdateAsync(set => set.SetProperty(a => a.Name, "A. B. " + family), Token);
+        }
+        File.WriteAllBytes(one, Epub("The Harbour", "A.B. " + family, "<dc:publisher>Lamp House</dc:publisher>", false));
+        File.WriteAllBytes(two, Epub("The Pier", "A. B. " + family, "<dc:publisher>Lamp House</dc:publisher>", false));
+
+        await ScanAsync();
+
+        await using var after = database.NewContext();
+        (await after.Actors.CountAsync(a => a.Name.EndsWith(family), Token)).Should().Be(1);
+        var books = await after.Books.AsNoTracking().Include(b => b.Cast).Where(b => b.LibraryId == _libraryId).ToListAsync(Token);
+        books.Should().HaveCount(2).And.OnlyContain(b => b.Publisher == "Lamp House" && b.Cast.Count == 1);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task One_author_spelled_several_ways_is_one_person_with_one_series_and_one_work()
+    {
+        await SeedAsync();
+        var family = "Example" + _tag;
+        Write("one/first.epub", Epub("The Harbour (Coast Stories 01)", "j.k. " + family.ToLowerInvariant(), "", false));
+        await ScanAsync();
+        Write("two/second.epub", Epub("The Pier (Coast Stories 02)", "J. K. " + family, "", false));
+        Write("three/third.epub", Epub("The Harbour (Illustrated Edition)", "Jane K. " + family, "", false));
+        await ScanAsync();
+
+        await using var db = database.NewContext();
+        var books = await db.Books.AsNoTracking().Include(b => b.Cast).ThenInclude(c => c.Actor).Where(b => b.LibraryId == _libraryId).OrderBy(b => b.AddedAt).ToListAsync(Token);
+        var (first, second, third) = (books.Single(b => b.SeriesPosition == 1 && b.Title == "The Harbour"), books.Single(b => b.Title == "The Pier"), books.Single(b => b.Title.EndsWith("Edition)", StringComparison.Ordinal)));
+        second.Cast.Single().ActorId.Should().Be(first.Cast.Single().ActorId);
+        first.Cast.Single().Actor?.Name.Should().Be("J.K. " + family);
+        second.SeriesId.Should().Be(first.SeriesId);
+        third.WorkId.Should().Be(first.WorkId);
+        third.SeriesId.Should().Be(first.SeriesId);
+        third.SeriesPosition.Should().Be(1m);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task A_book_a_scan_cannot_read_is_named_in_the_log()
     {
         await SeedAsync();

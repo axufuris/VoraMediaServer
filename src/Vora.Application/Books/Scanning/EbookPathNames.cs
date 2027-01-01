@@ -60,18 +60,19 @@ public static partial class EbookPathNames
     {
         if (series == null) return (null, null);
         if (SeveralNumbered().Match(series) is { Success: true } several) return (several.Groups["Series"].Value, Number(several.Groups["Position"].Value));
-        var named = series.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? series;
+        var named = series.Split([",", " - "], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? series;
         return Abbreviation().IsMatch(named) ? (null, null) : (named, position);
     }
 
-    private static string WithoutAuthor(string title, string? author)
+    internal static string WithoutAuthor(string title, string? author)
     {
         if (author == null) return title;
-        var key = BookNames.Key(author);
         var parts = title.Split(" - ", StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 2) return title;
-        if (BookNames.Key(parts[0]) == key) return string.Join(" - ", parts[1..]);
-        return BookNames.Key(parts[^1]) == key ? string.Join(" - ", parts[..^1]) : title;
+        if (IsAuthor(parts[0])) return string.Join(" - ", parts[1..]);
+        return IsAuthor(parts[^1]) ? string.Join(" - ", parts[..^1]) : title;
+
+        bool IsAuthor(string part) => BookNames.Key(part) == BookNames.Key(author) || BookNames.IsSamePerson(part, author);
     }
 
     [GeneratedRegex(@"\s+\(\d{1,6}\)$")]

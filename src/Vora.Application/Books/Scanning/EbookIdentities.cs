@@ -10,14 +10,14 @@ public static partial class EbookIdentities
     public static BookIdentity Resolve(BookPathDetails path, BookMetadata details, string fileStem)
     {
         var fromPath = AudiobookIdentities.SplitTitle(WithoutEdition(path.Title ?? fileStem));
-        var fromDetails = Usable(details.Title, fileStem, path.Title) is { } title ? AudiobookIdentities.SplitTitle(WithoutEdition(title)) : null;
+        var fromDetails = Usable(WithoutPathNames(details.Title, path), fileStem, path.Title) is { } title ? AudiobookIdentities.SplitTitle(WithoutEdition(title)) : null;
         var chosen = fromDetails ?? fromPath;
         var series = details.Series.FirstOrDefault(s => !string.IsNullOrWhiteSpace(s.Name));
         var named = series?.Name ?? path.Series ?? fromDetails?.Series ?? fromPath.Series;
 
         return new BookIdentity(
             chosen.Title,
-            string.IsNullOrWhiteSpace(details.Subtitle) ? null : details.Subtitle.Trim(),
+            string.IsNullOrWhiteSpace(details.Subtitle) ? chosen.Subtitle : details.Subtitle.Trim(),
             Authors(path, details),
             [],
             AudiobookIdentities.CleanSeries(named),
@@ -31,10 +31,25 @@ public static partial class EbookIdentities
     private static IReadOnlyList<string> Authors(BookPathDetails path, BookMetadata details)
     {
         var writing = details.Creators.Where(c => c.Roles.Count == 0 || c.Roles.Contains("aut", StringComparer.OrdinalIgnoreCase)).ToList();
-        var tagged = AudiobookIdentities.Known((writing.Count > 0 ? writing : details.Creators).Select(c => c.Name.Trim()).Where(name => name.Length > 0))
+        var tagged = AudiobookIdentities.Known((writing.Count > 0 ? writing : details.Creators).Select(c => c.Name.Trim()).Where(name => name.Length > 0 && !IsTheTitle(name, path)))
             .DistinctBy(BookNames.Key)
             .ToList();
         return tagged.Count > 0 ? tagged : AudiobookIdentities.Known(BookNames.SplitPeople(path.Author));
+    }
+
+    private static bool IsTheTitle(string name, BookPathDetails path) =>
+        path.Author != null && path.Title != null && BookNames.TitleKey(name) == BookNames.TitleKey(path.Title) && BookNames.Key(name) != BookNames.Key(path.Author);
+
+    private static string? WithoutPathNames(string? title, BookPathDetails path)
+    {
+        if (title == null || path.Title == null) return title;
+        var rest = EbookPathNames.WithoutAuthor(title.Trim(), path.Author);
+        if (Numbered().Match(rest) is not { Success: true } numbered) return rest;
+
+        var isOfThisSeries = path.Series != null && BookNames.TitleKey(numbered.Groups["Series"].Value) == BookNames.TitleKey(path.Series);
+        var name = numbered.Groups["Title"] is { Success: true } group ? group.Value : null;
+        if (name == null) return isOfThisSeries ? path.Title : rest;
+        return isOfThisSeries || BookNames.TitleKey(name) == BookNames.TitleKey(path.Title) ? name : rest;
     }
 
     private static string? Usable(string? title, string fileStem, string? pathTitle)
@@ -48,6 +63,9 @@ public static partial class EbookIdentities
 
     private static string WithoutEdition(string title) =>
         EditionSuffix().Replace(title, string.Empty).Trim() is { Length: > 0 } cleaned ? cleaned : title;
+
+    [GeneratedRegex(@"^(?<Series>\p{L}.*?)\s+\d{1,3}(?:\.\d+)?(?:\s*(?:-|\u2013|:)\s+(?<Title>\S.*))?$")]
+    private static partial Regex Numbered();
 
     [GeneratedRegex(@"^microsoft word\b|\.(?:docx?|rtf|html?|indd|qxd|pdf|txt)$", RegexOptions.IgnoreCase)]
     private static partial Regex MadeByAProgram();

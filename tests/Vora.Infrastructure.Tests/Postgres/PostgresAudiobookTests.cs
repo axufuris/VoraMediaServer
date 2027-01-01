@@ -101,6 +101,22 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_description_the_file_no_longer_gives_is_taken_away()
+    {
+        await SeedAsync();
+        var file = Add($"{Author}/The Long Road/book.m4b");
+        _files.Tags[file] = AudiobookTags.None with { Description = "Track 1" };
+        await ScanAsync();
+        (await BooksAsync()).Single().Overview.Should().Be("Track 1");
+
+        _files.Tags[file] = AudiobookTags.None;
+        Add($"{Author}/The Long Road/book.m4b", 3700);
+        await ScanAsync();
+
+        (await BooksAsync()).Single().Overview.Should().BeNull();
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task The_genre_tag_is_kept_and_a_normal_scan_fills_in_books_scanned_before_without_probing_them()
     {
         await SeedAsync();
