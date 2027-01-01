@@ -71,7 +71,14 @@ public sealed record EbookLink
     public IReadOnlyList<EbookLink>? Children { get; init; }
 }
 
-public sealed record EbookLinkProperties([property: JsonPropertyName("page")] string Page);
+public sealed record EbookLinkProperties
+{
+    [JsonPropertyName("page"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Page { get; init; }
+
+    [JsonPropertyName("progression"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? Progression { get; init; }
+}
 
 public sealed record EbookPositions(
     [property: JsonPropertyName("total")] int Total,

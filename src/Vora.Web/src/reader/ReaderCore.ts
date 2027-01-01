@@ -1,8 +1,8 @@
-import { findWords } from './chapterText';
+import { findQuote, findWords } from './chapterText';
 import { contentsOf, currentEntry, pagesLeftInChapter, placeAtProgress, spokenAt, type ContentsEntry } from './bookMap';
 import type { ReaderEngine, ReaderEngineFactory } from './ReaderEngine';
 import type { Arrival, NarratedChapter, ReaderLook, ReaderMark, ReaderSelection, ReaderTap, ReadingBook, ReadingLocator, SpokenPart } from './readingTypes';
-import { withoutFragment } from './readingTypes';
+import { fragmentOf, withoutFragment } from './readingTypes';
 import { TOO_LONG, within } from './within';
 
 export const READER_FORMAT = 1;
@@ -116,7 +116,7 @@ export class ReaderCore {
             moved: (locator, atEnd) => this.moved(locator, atEnd),
             tapped: tap => this.tapped(tap),
             dragged: () => this.leaveSpoken(),
-            selected: selection => events.selected?.(selection),
+            selected: selection => events.selected?.(selection && { ...selection, locator: this.named(selection.locator) }),
             linkOpened: address => events.linkOpened?.(address),
             chapterFailed: failed => { if (!this.opening) events.chapterFailed?.(failed); },
             keyPressed: event => events.keyPressed?.(event),
@@ -171,7 +171,14 @@ export class ReaderCore {
     }
 
     async turnChapter(step: 1 | -1): Promise<Arrival> {
+        const here = this.entryAt(this.engine.place());
+        const from = here ? this.contents.indexOf(here) : -1;
+        const inFile = (entry: ContentsEntry | undefined) => entry && entry.chapter === here?.chapter ? entry : undefined;
+        const neighbour = inFile(this.contents[from + step]);
+        if (here && neighbour) return this.goToEntry(neighbour);
         const chapter = this.chapterOf(this.engine.place()) + step;
+        const last = this.contents.filter(entry => entry.chapter === chapter);
+        if (step < 0 && last.length > 1) return this.goToEntry(last[last.length - 1]);
         const link = this.book.manifest.readingOrder[chapter];
         return link ? this.goTo({ href: link.href, type: link.type ?? '', locations: { progression: 0 } }) : 'missing';
     }
@@ -192,10 +199,16 @@ export class ReaderCore {
         for (const [chapter, link] of this.book.manifest.readingOrder.entries()) {
             if (this.closed) return;
             const document = await this.engine.chapter(link.href);
+            const manyHere = this.contents.filter(entry => entry.chapter === chapter).length > 1;
             for (const text of document ? findWords(document, words.trim()) : []) {
+                const found = document && manyHere ? findQuote(document, text) : undefined;
                 yield {
                     locator: { href: link.href, type: link.type ?? '', locations: {}, text },
-                    chapterTitle: currentEntry(this.contents, chapter)?.title,
+                    chapterTitle: currentEntry(this.contents, chapter, entry => {
+                        const fragment = fragmentOf(entry.href);
+                        const heading = fragment && found ? document?.getElementById(decodeURIComponent(fragment)) : undefined;
+                        return heading && found ? found.comparePoint(heading, 0) <= 0 : entry.at === 0;
+                    })?.title,
                 };
             }
         }
@@ -287,6 +300,18 @@ export class ReaderCore {
         if (this.speaking >= 0) void this.setFollowing(false);
     }
 
+    private entryAt(place: ReadingLocator | undefined): ContentsEntry | undefined {
+        const progression = place?.locations.progression ?? 0;
+        return currentEntry(this.contents, this.chapterOf(place), entry => {
+            const fragment = fragmentOf(entry.href);
+            return (fragment ? this.engine.hasReached(decodeURIComponent(fragment)) : true) ?? (entry.at !== undefined && entry.at <= progression);
+        });
+    }
+
+    private named(place: ReadingLocator): ReadingLocator {
+        return { ...place, title: this.entryAt(place)?.title ?? place.title };
+    }
+
     private chapterOf(place: ReadingLocator | undefined): number {
         return this.book.manifest.readingOrder.findIndex(link => link.href === withoutFragment(place?.href ?? ''));
     }
@@ -333,17 +358,16 @@ export class ReaderCore {
 
     private moved(place: ReadingLocator, atEnd: boolean): void {
         if (this.closed || this.opening) return;
-        const chapter = this.chapterOf(place);
         const progress = atEnd ? 1 : place.locations.totalProgression ?? 0;
-        const entry = currentEntry(this.contents, chapter);
+        const entry = this.entryAt(place);
         this.events.moved?.({
-            place,
+            place: this.named(place),
             contentsIndex: entry ? this.contents.indexOf(entry) : -1,
             chapterTitle: entry?.title,
             progress,
             page: place.locations.position,
             pages: this.book.positions.length,
-            pagesLeftInChapter: pagesLeftInChapter(this.book, this.contents, place, chapter),
+            pagesLeftInChapter: pagesLeftInChapter(this.book, this.contents, place, entry),
             atEnd,
         });
         this.moves++;

@@ -39,6 +39,7 @@ function setUp(events: ReaderCoreEvents = {}, changed: Partial<ReadingBook> = {}
         clearSelection: vi.fn(),
         place: vi.fn(() => at('one', 0, 0.1, 2)),
         chapter: vi.fn(async () => new DOMParser().parseFromString('<p>a whale, a Whale</p>', 'text/html')),
+        hasReached: vi.fn((): boolean | undefined => undefined),
         shows: vi.fn((_: string, fragment: string) => shown.has(fragment)),
         close: vi.fn(async () => undefined),
     } satisfies ReaderEngine;
@@ -163,6 +164,34 @@ describe('where the reader is', () => {
         expect(moved).toHaveBeenLastCalledWith(expect.objectContaining({ chapterTitle: 'One', contentsIndex: 0, page: 2, pages: 5, pagesLeftInChapter: 1 }));
         tell().moved(at('cover', 0, 0, 1), false);
         expect(moved).toHaveBeenLastCalledWith(expect.objectContaining({ chapterTitle: undefined, contentsIndex: -1, pagesLeftInChapter: 0 }));
+    });
+
+    it('tells apart the chapters that share one file, by what is on the page or else by where the server found them', async () => {
+        const moved = vi.fn();
+        const toc = [{ href: 'one#a', title: 'A', properties: { progression: 0 } }, { href: 'one#b', title: 'B', properties: { progression: 0.5 } }, { href: 'two', title: 'C' }];
+        const { core, engine, tell } = setUp({ moved }, { manifest: { ...book.manifest, toc } });
+        expect(core.contents.map(entry => entry.start)).toEqual([0.1, 0.3, 0.5].map(start => expect.closeTo(start, 5)));
+        tell().moved(at('one', 0.4, 0.26, 2), false);
+        expect(moved).toHaveBeenLastCalledWith(expect.objectContaining({ chapterTitle: 'A', contentsIndex: 0, pagesLeftInChapter: 0, place: expect.objectContaining({ title: 'A' }) }));
+        engine.hasReached.mockReturnValue(true);
+        tell().moved(at('one', 0.45, 0.28, 2), false);
+        expect(moved).toHaveBeenLastCalledWith(expect.objectContaining({ chapterTitle: 'B', contentsIndex: 1, pagesLeftInChapter: 1 }));
+
+        engine.hasReached.mockReturnValue(undefined);
+        await core.turnChapter(1);
+        expect(engine.goTo).toHaveBeenLastCalledWith(expect.objectContaining({ href: 'one#b' }));
+        engine.place.mockReturnValue(at('two', 0, 0.5, 4));
+        await core.turnChapter(-1);
+        expect(engine.goTo).toHaveBeenLastCalledWith(expect.objectContaining({ href: 'one#b' }));
+    });
+
+    it('names the right one of several chapters in a file for a search match', async () => {
+        const toc = [{ href: 'one#a', title: 'A' }, { href: 'one#b', title: 'B' }];
+        const { core, engine } = setUp({}, { manifest: { ...book.manifest, readingOrder: [{ href: 'one' }], toc } });
+        engine.chapter.mockResolvedValue(new DOMParser().parseFromString('<h2 id="a">A</h2><p>the first whale</p><h2 id="b">B</h2><p>the second whale</p>', 'text/html'));
+        const titles = [];
+        for await (const match of core.search('whale')) titles.push(match.chapterTitle);
+        expect(titles).toEqual(['A', 'B']);
     });
 
     it('turns towards the side that was asked in both reading directions', async () => {
