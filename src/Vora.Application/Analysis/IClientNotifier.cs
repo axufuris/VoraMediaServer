@@ -29,6 +29,7 @@ public interface IClientNotifier
     Task NotifyMusicHistoryUpdatedAsync(Guid profileId);
     Task NotifyMusicResumeUpdatedAsync(Guid profileId);
     Task NotifyReadingStateChangedAsync(Guid profileId, Guid bookId);
+    Task NotifyFavoritesChangedAsync(Guid profileId);
     Task NotifyRadioPrefsUpdatedAsync(Guid profileId);
     Task NotifyChannelFavoritesUpdatedAsync(Guid profileId);
     Task NotifyProgramRemindersUpdatedAsync(Guid profileId);

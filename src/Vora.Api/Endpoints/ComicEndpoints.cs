@@ -125,7 +125,7 @@ public static class ComicEndpoints
 
     private static async Task<IResult> ListSeriesAsync(
         [FromQuery] Guid? libraryId, [FromQuery] Guid? personId, [FromQuery] Guid? topicId, [FromQuery] string? publisher, [FromQuery] string? search,
-        [FromQuery] ReadingStatus? status, [FromQuery] ComicSeriesSort? sort, [FromQuery] bool? descending, [FromQuery] int? skip, [FromQuery] int? take,
+        [FromQuery] ReadingStatus? status, [FromQuery] bool? favorite, [FromQuery] ComicSeriesSort? sort, [FromQuery] bool? descending, [FromQuery] int? skip, [FromQuery] int? take,
         ClaimsPrincipal user, IComicRepository comics, CancellationToken ct) =>
         Results.Ok(await comics.ListSeriesAsync(new ComicSeriesQuery
         {
@@ -135,6 +135,7 @@ public static class ComicEndpoints
             Publisher = publisher,
             Search = search,
             Status = status,
+            FavoritesOnly = favorite ?? false,
             Sort = sort ?? ComicSeriesSort.Title,
             Descending = descending ?? false,
             Skip = skip ?? 0,
@@ -145,7 +146,7 @@ public static class ComicEndpoints
         OrNotFound(await comics.GetSeriesAsync(seriesId, user.GetProfileId(), user.GetMediaAccessFilter(), ct));
 
     private static async Task<IResult> ListIssuesAsync(
-        [FromQuery] Guid? seriesId, [FromQuery] Guid? runId, [FromQuery] Guid? personId, [FromQuery] Guid? topicId, [FromQuery] bool? collected,
+        [FromQuery] Guid? seriesId, [FromQuery] Guid? runId, [FromQuery] Guid? personId, [FromQuery] Guid? topicId, [FromQuery] bool? collected, [FromQuery] Guid? libraryId, [FromQuery] bool? favorite,
         [FromQuery] int? skip, [FromQuery] int? take, ClaimsPrincipal user, IComicRepository comics, CancellationToken ct) =>
         Results.Ok(await comics.ListIssuesAsync(new ComicIssueQuery
         {
@@ -154,6 +155,8 @@ public static class ComicEndpoints
             PersonId = personId,
             TopicId = topicId,
             Collected = collected,
+            LibraryId = libraryId,
+            FavoritesOnly = favorite ?? false,
             Skip = skip ?? 0,
             Take = take ?? 100
         }, user.GetProfileId(), user.GetMediaAccessFilter(), ct));
@@ -209,8 +212,8 @@ public static class ComicEndpoints
     private static async Task<IResult> ListTopicsAsync([FromQuery] ComicTopicKind? kind, [FromQuery] Guid? libraryId, ClaimsPrincipal user, IComicRepository comics, CancellationToken ct) =>
         Results.Ok(await comics.ListTopicsAsync(kind ?? ComicTopicKind.StoryArc, libraryId, user.GetMediaAccessFilter(), ct));
 
-    private static async Task<IResult> ListPeopleAsync([FromQuery] Guid? libraryId, ClaimsPrincipal user, IComicRepository comics, CancellationToken ct) =>
-        Results.Ok(await comics.ListPeopleAsync(libraryId, user.GetMediaAccessFilter(), ct));
+    private static async Task<IResult> ListPeopleAsync([FromQuery] Guid? libraryId, [FromQuery] bool? favorite, ClaimsPrincipal user, IComicRepository comics, CancellationToken ct) =>
+        Results.Ok(await comics.ListPeopleAsync(libraryId, user.GetMediaAccessFilter(), BookEndpoints.FavoritesOf(user, favorite), ct));
 
     private static async Task<IResult> ListPublishersAsync([FromQuery] Guid? libraryId, ClaimsPrincipal user, IComicRepository comics, CancellationToken ct) =>
         Results.Ok(await comics.ListPublishersAsync(libraryId, user.GetMediaAccessFilter(), ct));
