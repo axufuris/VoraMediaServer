@@ -1,0 +1,87 @@
+import { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { comicService, type ComicIssueItem, type ComicSeriesItem } from '../../api/Comics/comicService';
+import { useDialog } from '../../dialogs';
+import { issueStarted, readLabel } from '../../utils/comicLabels';
+import { menuAction, menuSeparator, type MenuEntry } from '../Client/Primitives/menuEntries';
+
+export interface ComicActions {
+    read: (issueId: string, versionId?: string) => void;
+    readSeries: (seriesId: string) => Promise<void>;
+    openIssue: (issueId: string) => void;
+    openSeries: (seriesId: string) => void;
+    markIssue: (issueId: string, finished: boolean) => Promise<boolean>;
+    markSeries: (seriesId: string, finished: boolean, throughIssueId?: string) => Promise<boolean>;
+    startOver: (issueId: string) => Promise<void>;
+    hide: (issueId: string) => Promise<boolean>;
+    seriesMarks: (series: ComicSeriesItem) => MenuEntry[];
+    seriesMenu: (series: ComicSeriesItem) => MenuEntry[];
+    issueMarks: (issue: ComicIssueItem) => MenuEntry[];
+    issueMenu: (issue: ComicIssueItem) => MenuEntry[];
+}
+
+export function useComicActions(serverId?: string, onChanged?: () => void): ComicActions {
+    const navigate = useNavigate();
+    const dialog = useDialog();
+
+    return useMemo<ComicActions>(() => {
+        const root = serverId ? `/server/${serverId}` : '';
+        const attempt = async (work: () => Promise<void>, title: string): Promise<boolean> => {
+            try {
+                await work();
+                return true;
+            } catch (error) {
+                console.error(title, error);
+                await dialog.alert({ title, message: 'Please try again.', tone: 'danger' });
+                return false;
+            }
+        };
+        const change = (request: () => Promise<object | void>) => attempt(async () => {
+            await request();
+            onChanged?.();
+        }, 'Could not save that');
+
+        const actions: ComicActions = {
+            read: (issueId, versionId) => { void navigate(`${root}/read-comic/${issueId}${versionId ? `?${new URLSearchParams({ version: versionId })}` : ''}`); },
+            readSeries: async seriesId => {
+                await attempt(async () => {
+                    const { upNext } = await comicService.getSeries(seriesId, serverId);
+                    if (upNext) actions.read(upNext.issue.id);
+                    else actions.openSeries(seriesId);
+                }, 'Could not open the series');
+            },
+            openIssue: issueId => { void navigate(`${root}/comic/${issueId}`); },
+            openSeries: seriesId => { void navigate(`${root}/comic-series/${seriesId}`); },
+            markIssue: (issueId, finished) => change(() => (finished ? comicService.markFinished : comicService.markUnfinished)(issueId, serverId)),
+            markSeries: (seriesId, finished, throughIssueId) => change(() => comicService.markSeries(seriesId, finished, throughIssueId, serverId)),
+            startOver: async issueId => {
+                if (await change(() => comicService.startOver(issueId, serverId))) actions.read(issueId);
+            },
+            hide: issueId => change(() => comicService.hideFromContinueReading(issueId, serverId)),
+            seriesMarks: series => [
+                ...(series.unread > 0 || series.issues === 0 ? [menuAction('read-all', 'Mark all as read', () => { void actions.markSeries(series.id, true); })] : []),
+                ...(series.unread < series.issues || series.issues === 0 ? [menuAction('unread-all', 'Mark all as unread', () => { void actions.markSeries(series.id, false); })] : []),
+            ],
+            seriesMenu: series => [
+                menuAction('read', 'Read', () => { void actions.readSeries(series.id); }),
+                menuAction('open', 'Go to series', () => actions.openSeries(series.id)),
+                menuSeparator('marks'),
+                ...actions.seriesMarks(series),
+            ],
+            issueMarks: issue => [
+                issue.isFinished
+                    ? menuAction('unread', 'Mark as unread', () => { void actions.markIssue(issue.id, false); })
+                    : menuAction('finished', 'Mark as read', () => { void actions.markIssue(issue.id, true); }),
+                ...(issue.readingOrder > 0 ? [menuAction('through', 'Mark this and earlier as read', () => { void actions.markSeries(issue.seriesId, true, issue.id); })] : []),
+                ...(issueStarted(issue) || issue.isFinished ? [menuAction('start-over', 'Start over', () => { void actions.startOver(issue.id); })] : []),
+            ],
+            issueMenu: issue => [
+                menuAction('read', readLabel(issue), () => actions.read(issue.id)),
+                menuAction('open', 'Go to issue', () => actions.openIssue(issue.id)),
+                menuSeparator('marks'),
+                ...actions.issueMarks(issue),
+            ],
+        };
+        return actions;
+    }, [dialog, navigate, onChanged, serverId]);
+}
