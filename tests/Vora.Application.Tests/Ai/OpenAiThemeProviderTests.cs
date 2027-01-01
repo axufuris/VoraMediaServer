@@ -46,7 +46,7 @@ public class OpenAiThemeProviderTests
     }
 
     private static ThemeCandidate Title(string title, int year, string overview) =>
-        new(Guid.NewGuid(), title, year, false, overview, new List<string> { "Horror" });
+        new(Guid.NewGuid(), title, year, "movie", overview, new List<string> { "Horror" });
 
     private OpenAiThemeProvider Provider() => new(_ai, _themes, NullLogger<OpenAiThemeProvider>.Instance);
 
@@ -183,6 +183,7 @@ public class OpenAiThemeProviderTests
         public readonly Dictionary<Guid, bool> Verdicts = new();
         public readonly List<Guid> KeywordMatches = new();
         public readonly List<Guid> Nearest = new();
+        public readonly List<Guid> NearestReading = new();
         public readonly Dictionary<Guid, ThemeCandidate> Titles = new();
         public int Forgotten;
         public List<string>? AskedKeywords;
@@ -214,6 +215,7 @@ public class OpenAiThemeProviderTests
             return Task.FromResult(KeywordMatches.ToList());
         }
 
+        public Task<List<Guid>> FindNearestReadingAsync(float[] vector, string embeddingModel, Guid? libraryId, int limit) => Task.FromResult(NearestReading.ToList());
         public Task<List<Guid>> FindNearestAsync(float[] vector, string embeddingModel, Guid? libraryId, int limit) =>
             Task.FromResult(Nearest.Take(limit).ToList());
 

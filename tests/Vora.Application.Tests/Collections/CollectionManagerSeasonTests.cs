@@ -1,3 +1,5 @@
+using Vora.Application.Books;
+using Vora.Application.Comics;
 using Vora.Application.Media;
 using System.Linq.Expressions;
 using Vora.Application.Analysis;
@@ -16,7 +18,7 @@ public class CollectionManagerSeasonTests
     private readonly Guid _library = Guid.NewGuid();
 
     private CollectionManager Manager() =>
-        new(_repo, Substitute.For<ITaskQueueManager>(), Substitute.For<IClientNotifier>(), _calendar);
+        new(_repo, Substitute.For<ITaskQueueManager>(), Substitute.For<IClientNotifier>(), _calendar, Substitute.For<IBookRepository>(), Substitute.For<IComicRepository>());
 
     private static CollectionSummaryVM Halloween() => new()
     {

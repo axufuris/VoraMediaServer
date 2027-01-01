@@ -1,3 +1,5 @@
+using Vora.Application.Books;
+using Vora.Application.Comics;
 using Vora.Application.Analysis;
 using Vora.Application.Collections;
 using Vora.Application.Collections.Requests;
@@ -14,7 +16,7 @@ public class CollectionManagerArtworkTests
     private readonly ITaskQueueManager _tasks = Substitute.For<ITaskQueueManager>();
     private readonly IClientNotifier _notifier = Substitute.For<IClientNotifier>();
 
-    private CollectionManager Manager() => new(_repo, _tasks, _notifier, Substitute.For<IServerCalendar>());
+    private CollectionManager Manager() => new(_repo, _tasks, _notifier, Substitute.For<IServerCalendar>(), Substitute.For<IBookRepository>(), Substitute.For<IComicRepository>());
 
     private Collection Existing()
     {

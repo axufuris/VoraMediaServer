@@ -22,12 +22,12 @@ public class OpenAiThemeProvider(IOpenAiClient openAi, ICollectionThemeRepositor
     public string Id => ProviderId;
     public string Name => "AI Theme";
     public string Version => "1.0.0";
-    public string Description => "Fills a collection with the movies and shows in your library that fit a theme or occasion, such as Halloween, Valentine's Day or Mother's Day. Titles TMDB tags with the theme go in directly; the titles closest to it by their descriptions are checked once by the AI, and the answers are kept, so later syncs only ask about new titles.";
+    public string Description => "Fills a collection with the movies, shows, books and comics in your library that fit a theme or occasion, such as Halloween, Valentine's Day or Mother's Day. Titles TMDB tags with the theme go in directly; the titles closest to it by their descriptions are checked once by the AI, and the answers are kept, so later syncs only ask about new titles.";
     public bool IsSystemPlugin => true;
     public bool IsAiPlugin => true;
     public string Type => "Collection_Sync";
     public string DeveloperName => "Andy Xufuris";
-    public IEnumerable<LibraryKind> SupportedLibraryKinds => new[] { LibraryKind.Movie, LibraryKind.TvShow };
+    public IEnumerable<LibraryKind> SupportedLibraryKinds => new[] { LibraryKind.Movie, LibraryKind.TvShow, LibraryKind.EBook, LibraryKind.Audiobook, LibraryKind.Comic };
 
     public string ExternalIdLabel => "Theme or occasion";
     public string ExternalIdPlaceholder => "e.g., Halloween, Valentine's Day, Mother's Day, Christmas";
@@ -61,7 +61,8 @@ public class OpenAiThemeProvider(IOpenAiClient openAi, ICollectionThemeRepositor
 
         if (profile.Embedding is { } vector && profile.EmbeddingModel is { } model)
         {
-            var nearest = await themes.FindNearestAsync(vector, model, request.LibraryId, CandidateCount);
+            var nearest = (await themes.FindNearestAsync(vector, model, request.LibraryId, CandidateCount))
+                .Concat(await themes.FindNearestReadingAsync(vector, model, request.LibraryId, CandidateCount));
             var unjudged = nearest.Where(id => !members.Contains(id) && !verdicts.ContainsKey(id)).ToList();
             if (unjudged.Count > 0)
             {
@@ -150,14 +151,14 @@ public class OpenAiThemeProvider(IOpenAiClient openAi, ICollectionThemeRepositor
             .ToList();
 
     private static string BuildDescriptionPrompt(string theme) =>
-        $"Write a concise, engaging 1-2 sentence description of a media library collection of movies and TV shows for: \"{theme}\". " +
+        $"Write a concise, engaging 1-2 sentence description of a media library collection for: \"{theme}\". " +
         "Say what the collection is for, not how to watch it. No preamble, no title prefix, just the description prose. " +
         "Return ONLY valid JSON of the form {\"description\": \"...\"}.";
 
     private static string BuildProfilePrompt(string theme) =>
-        $"A home media library is getting a themed collection of movies and TV shows for: \"{theme}\".\n" +
+        $"A home media library is getting a themed collection of movies, TV shows, books and comics for: \"{theme}\".\n" +
         "Return ONLY valid JSON of the form {\"profile\": \"...\", \"keywords\": [\"...\"]}.\n" +
-        "profile: 3-4 sentences describing the kind of movie or show that belongs in it, written the way a plot summary and its genres read: " +
+        "profile: 3-4 sentences describing the kind of story that belongs in it, written the way a plot summary and its genres read: " +
         "what such a title is about, when and where it is set, the events, traditions and imagery it features. Describe titles that are ABOUT " +
         "the theme or set during it, not ones that only share a genre or a mood with it.\n" +
         $"keywords: up to {MaxKeywords} keyword names as TMDB writes them (lowercase, e.g. \"halloween\", \"christmas\", \"valentine's day\") " +
@@ -172,7 +173,7 @@ public class OpenAiThemeProvider(IOpenAiClient openAi, ICollectionThemeRepositor
             var title = batch[i];
             lines.Append(i).Append(". ").Append(title.Title);
             if (title.Year.HasValue) lines.Append(" (").Append(title.Year.Value).Append(')');
-            lines.Append(" · ").Append(title.IsShow ? "show" : "movie");
+            lines.Append(" · ").Append(title.Kind);
             if (title.Genres.Count > 0) lines.Append(" · ").Append(string.Join(", ", title.Genres));
             if (!string.IsNullOrWhiteSpace(title.Overview)) lines.Append(" — ").Append(Shorten(title.Overview));
             lines.Append('\n');
