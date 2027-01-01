@@ -47,6 +47,8 @@ public class ServerConnectionJobTests
 
         public void Accept(StartJob job, IJobReports reports) => _calls.Enqueue("accept");
 
+        public void Listen(StartListening job, IJobReports reports) => _calls.Enqueue("listen");
+
         public Task<bool> SetPausedAsync(Guid jobId, bool paused) => Task.FromResult(true);
 
         public void Stop(Guid jobId) => _calls.Enqueue("stop");

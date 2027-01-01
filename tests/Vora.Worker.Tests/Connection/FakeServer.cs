@@ -73,6 +73,8 @@ internal sealed class FakeLink(FakeServer server, int index) : IServerLink
 
     public Task JobExitedAsync(JobExited exited, CancellationToken cancellationToken) => Report(exited);
 
+    public Task ListeningFailedAsync(ListeningFailed failed, CancellationToken cancellationToken) => Report(failed);
+
     private Task Report(object message)
     {
         Reports.Enqueue(message);

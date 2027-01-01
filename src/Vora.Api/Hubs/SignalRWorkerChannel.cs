@@ -9,6 +9,9 @@ public sealed class SignalRWorkerChannel(IHubContext<WorkerHub> hub) : IWorkerCh
     public Task StartJobAsync(string connectionId, StartJob job, CancellationToken cancellationToken) =>
         hub.Clients.Client(connectionId).SendAsync(WorkerProtocol.StartJobMethod, job, cancellationToken);
 
+    public Task StartListeningAsync(string connectionId, StartListening job, CancellationToken cancellationToken) =>
+        hub.Clients.Client(connectionId).SendAsync(WorkerProtocol.StartListeningMethod, job, cancellationToken);
+
     public Task StopJobAsync(string connectionId, Guid jobId, CancellationToken cancellationToken) =>
         hub.Clients.Client(connectionId).SendAsync(WorkerProtocol.StopJobMethod, new StopJob(jobId), cancellationToken);
 

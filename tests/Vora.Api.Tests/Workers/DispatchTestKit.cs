@@ -169,6 +169,8 @@ internal sealed class RecordingJobs(JobRunner runner) : IJobHost
         runner.Accept(job, reports);
     }
 
+    public void Listen(StartListening job, IJobReports reports) => runner.Listen(job, reports);
+
     public Task<bool> SetPausedAsync(Guid jobId, bool paused) => runner.SetPausedAsync(jobId, paused);
 
     public void Stop(Guid jobId) => runner.Stop(jobId);
@@ -208,6 +210,8 @@ internal sealed class DroppableLink(IServerLink inner) : IServerLink
 
     public Task JobExitedAsync(JobExited exited, CancellationToken cancellationToken) => inner.JobExitedAsync(exited, cancellationToken);
 
+    public Task ListeningFailedAsync(ListeningFailed failed, CancellationToken cancellationToken) => inner.ListeningFailedAsync(failed, cancellationToken);
+
     public ValueTask DisposeAsync() => inner.DisposeAsync();
 }
 
@@ -232,18 +236,20 @@ internal sealed class TestWorker : IAsyncDisposable
         string temp,
         IReadOnlyList<string> mappings,
         int maxGpu = 0,
-        IReadOnlyList<WorkerAccelerator>? accelerators = null)
+        IReadOnlyList<WorkerAccelerator>? accelerators = null,
+        ISpeechProcess? speech = null)
     {
         Name = name;
         Temp = temp;
         _loggers = LoggerFactory.Create(builder => builder.AddProvider(Logs).SetMinimumLevel(LogLevel.Debug));
-        var registration = new WorkerRegistration(name, WorkerTestKit.ServerVersionText, WorkerProtocol.Version, [], accelerators ?? [], maxGpu, maxCpu, mappings);
+        var registration = new WorkerRegistration(name, WorkerTestKit.ServerVersionText, WorkerProtocol.Version, [], accelerators ?? [], maxGpu, maxCpu, mappings, ListensToBooks: speech is not null);
         var runner = new JobRunner(
             new JobRunnerSettings(serverUrl, mappings, maxGpu, maxCpu, temp, registration.Accelerators.Select(accelerator => accelerator.ToHardware()).ToList()),
             new FfmpegJobProcesses(_loggers.CreateLogger<FfmpegJobProcesses>()),
             openHttp,
             JobTimings.Default,
-            _loggers.CreateLogger<JobRunner>());
+            _loggers.CreateLogger<JobRunner>(),
+            speech ?? new WhisperProcess(_loggers.CreateLogger<WhisperProcess>()));
         Jobs = new RecordingJobs(runner);
         var connection = new ServerConnection(serverUrl, openLink, Timings, _loggers.CreateLogger<ServerConnection>(), Jobs);
         Run = connection.RunAsync(registration, _stopping.Token);

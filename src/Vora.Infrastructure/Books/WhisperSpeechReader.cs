@@ -1,25 +1,17 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Globalization;
-using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using Vora.Application.Books;
 using Vora.Application.Books.ReadAlong;
+using Vora.Application.Workers;
 using Vora.Transcoding;
+using Vora.Transcoding.Speech;
+using Vora.Transcoding.Workers;
 
 namespace Vora.Infrastructure.Books;
 
-public sealed class WhisperSpeechReader(ILogger<WhisperSpeechReader> logger) : ISpeechReader
+public sealed class WhisperSpeechReader(ILogger<WhisperSpeechReader> logger, IWorkerListening? workers = null) : ISpeechReader
 {
-    private const int MostThreads = 8;
-    private const int ErrorLines = 8;
-
-    private static readonly TimeSpan LeastTime = TimeSpan.FromMinutes(10);
-
-    public bool IsAvailable => ToolPaths.Exists(ToolPaths.Whisper);
-
-    public static int Threads(int processors) => Math.Clamp(processors / 2, 1, MostThreads);
+    public bool IsAvailable => SpeechTool.IsInstalled || workers?.CanListen == true;
 
     public async Task<IReadOnlyList<SpokenWord>> ReadAsync(SpeechRequest request, CancellationToken cancellationToken = default)
     {
@@ -30,13 +22,19 @@ public sealed class WhisperSpeechReader(ILogger<WhisperSpeechReader> logger) : I
             var listPath = Path.Combine(folder, "files.txt");
             var soundPath = Path.Combine(folder, "sound.wav");
             await File.WriteAllTextAsync(listPath, list, cancellationToken);
+            await SpeechTool.RunAsync(ToolPaths.Ffmpeg, SoundArguments(listPath, skip, request.LengthSeconds, soundPath), SpeechTool.TimeLimit(request.LengthSeconds), logger, cancellationToken);
 
-            var limit = LeastTime + TimeSpan.FromSeconds(request.LengthSeconds * 20);
-            await RunAsync(ToolPaths.Ffmpeg, SoundArguments(listPath, skip, request.LengthSeconds, soundPath), limit, cancellationToken);
-            await RunAsync(ToolPaths.Whisper, SpeechArguments(request, soundPath, Path.Combine(folder, "words"), Threads(Environment.ProcessorCount)), limit, cancellationToken);
-            return WhisperOutput.Words(await File.ReadAllBytesAsync(Path.Combine(folder, "words.json"), cancellationToken), request.StartSeconds);
+            if (await AskWorkersAsync(request, soundPath, cancellationToken) is { } heard) return heard;
+            if (!SpeechTool.IsInstalled) throw new SpeechReaderException("No worker could listen to the audiobook, and this server has no whisper.cpp.");
+
+            var words = await SpeechTool.ListenAsync(request.ModelPath, soundPath, request.Language, request.Model.TimingPreset, request.LengthSeconds, folder, logger, cancellationToken);
+            return WhisperOutput.Words(await File.ReadAllBytesAsync(words, cancellationToken), request.StartSeconds);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        catch (SpeechToolException ex)
+        {
+            throw new SpeechReaderException(ex.Message, ex);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException || IsUnreadable(ex))
         {
             throw new SpeechReaderException("The audiobook couldn't be turned into words.", ex);
         }
@@ -53,87 +51,24 @@ public sealed class WhisperSpeechReader(ILogger<WhisperSpeechReader> logger) : I
         "-map", "0:a:0", "-vn", "-sn", "-dn", "-map_metadata", "-1", "-af", FFmpegAudiobookSegments.CutTo(skipSeconds), "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", soundPath
     ];
 
-    public static List<string> SpeechArguments(SpeechRequest request, string soundPath, string outputPath, int threads) =>
-    [
-        "--model", request.ModelPath, "--file", soundPath, "--language", request.Language ?? "auto",
-        "--threads", threads.ToString(CultureInfo.InvariantCulture), "--max-context", "0",
-        "--dtw", request.Model.TimingPreset, "--no-flash-attn",
-        "--output-json-full", "--output-file", outputPath, "--no-prints"
-    ];
-
-    private async Task RunAsync(string tool, List<string> arguments, TimeSpan limit, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<SpokenWord>?> AskWorkersAsync(SpeechRequest request, string soundPath, CancellationToken cancellationToken)
     {
-        var info = new ProcessStartInfo { FileName = tool, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
-        foreach (var argument in arguments) info.ArgumentList.Add(argument);
-        var name = Path.GetFileNameWithoutExtension(tool);
-
-        using var process = new Process { StartInfo = info };
-        var errors = new Queue<string>();
-        process.OutputDataReceived += (_, _) => { };
-        process.ErrorDataReceived += (_, line) =>
-        {
-            if (string.IsNullOrWhiteSpace(line.Data)) return;
-            lock (errors)
-            {
-                errors.Enqueue(line.Data.Trim());
-                if (errors.Count > ErrorLines) errors.Dequeue();
-            }
-        };
-
+        if (workers is null) return null;
+        var model = request.Model;
+        var work = new ListeningWork(soundPath, request.LengthSeconds, request.ModelPath, new SpeechModelFile(model.FileName, model.SizeBytes, model.Sha256, model.TimingPreset), request.Language);
+        if (await workers.ListenAsync(work, cancellationToken) is not { } json) return null;
         try
         {
-            process.Start();
+            return WhisperOutput.Words(json, request.StartSeconds);
         }
-        catch (Win32Exception ex)
+        catch (Exception ex) when (IsUnreadable(ex))
         {
-            throw new SpeechReaderException($"{name} couldn't be started.", ex);
-        }
-        LowerPriority(process);
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(limit);
-        try
-        {
-            await process.WaitForExitAsync(deadline.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            await StopAsync(process);
-            cancellationToken.ThrowIfCancellationRequested();
-            throw new SpeechReaderException($"{name} took too long and was stopped.");
-        }
-
-        if (process.ExitCode == 0) return;
-        string said;
-        lock (errors) said = string.Join(" | ", errors);
-        throw new SpeechReaderException($"{name} ended with code {process.ExitCode}: {said}");
-    }
-
-    private void LowerPriority(Process process)
-    {
-        try
-        {
-            process.PriorityClass = ProcessPriorityClass.BelowNormal;
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
-        {
-            logger.LogDebug(ex, "Could not lower the priority of {Tool}.", process.StartInfo.FileName);
+            logger.LogWarning(ex, "A worker sent words that can't be read, so this server listens itself.");
+            return null;
         }
     }
 
-    private static async Task StopAsync(Process process)
-    {
-        try
-        {
-            process.Kill(entireProcessTree: true);
-            await process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or TimeoutException)
-        {
-        }
-    }
+    private static bool IsUnreadable(Exception ex) => ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException;
 
     private void Remove(string folder)
     {

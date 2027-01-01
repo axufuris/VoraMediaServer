@@ -1,13 +1,11 @@
-using Vora.Application.Books;
 using Vora.Application.Books.ReadAlong;
 using Vora.Infrastructure.Books;
+using Vora.Transcoding.Speech;
 
 namespace Vora.Infrastructure.Tests.Books;
 
 public class WhisperSpeechReaderTests
 {
-    private static readonly SpeechRequest Request = new([new BookFile("a.mp3", 900, "mp3")], 600, 300, "/models/base.bin", SpeechModels.Large, null);
-
     [Fact]
     public void Turns_one_part_into_the_sound_whisper_takes()
     {
@@ -20,7 +18,7 @@ public class WhisperSpeechReaderTests
     [InlineData("de", "--language de")]
     public void Asks_for_word_times_with_the_models_own_preset(string? language, string expected)
     {
-        string.Join(' ', WhisperSpeechReader.SpeechArguments(Request with { Language = language }, "sound.wav", "words", 4)).Should()
+        string.Join(' ', SpeechTool.Arguments("/models/large.bin", "sound.wav", "words", language, SpeechModels.Large.TimingPreset, 4)).Should()
             .Contain(expected).And.Contain("--dtw large.v3.turbo --no-flash-attn").And.Contain("--threads 4");
     }
 
@@ -30,6 +28,6 @@ public class WhisperSpeechReaderTests
     [InlineData(64, 8)]
     public void Leaves_half_the_processor_free(int processors, int expected)
     {
-        WhisperSpeechReader.Threads(processors).Should().Be(expected);
+        SpeechTool.Threads(processors).Should().Be(expected);
     }
 }

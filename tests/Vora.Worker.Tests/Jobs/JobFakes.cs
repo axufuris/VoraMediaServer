@@ -130,6 +130,18 @@ internal sealed class RecordingReports(EventLog log) : IJobReports
         log.Add("exited");
         return Task.CompletedTask;
     }
+
+    public Task ListeningFailedAsync(ListeningFailed failed, CancellationToken cancellationToken)
+    {
+        _messages.Enqueue(failed);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class NoSpeech : ISpeechProcess
+{
+    public Task<string> ListenAsync(StartListening job, string modelPath, string soundPath, string folder, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
 }
 
 internal sealed record Upload(string Path, string? Token, byte[] Body);

@@ -13,7 +13,7 @@ internal static class SettingsWriter
     public const string PathMappingsKey = "PathMappings";
 
     private const string Section = "Vora";
-    private static readonly string[] Keys = ["ServerUrl", "WorkerName", "MaxGpuTranscodes", "MaxCpuTranscodes", PathMappingsKey, "TempDirectory", "FollowServerVersion"];
+    private static readonly string[] Keys = ["ServerUrl", "WorkerName", "MaxGpuTranscodes", "MaxCpuTranscodes", "ListenToBooks", PathMappingsKey, "TempDirectory", "FollowServerVersion"];
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 
     public static SettingsWrite Write(string settingsFile, IEnumerable<string> valueLines, string? joinToken, string hostName)
