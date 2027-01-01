@@ -117,7 +117,10 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         var comics = new ComicScanRepository(db, media, gate);
         var manager = new ComicScanManager(
             new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), new SystemSettingsRepository(db), comics, new BookScanRepository(db, media, gate),
-            media, NoSeriesCanvases.Instance, new ComicFileReader(reader, covers), new ComicTwins(comics, new ComicComparer(reader)), cache, _notifier, _arrivals, new FileGenreFiller(new FileGenreRepository(db), NullLogger<FileGenreFiller>.Instance), NullLogger<ComicScanManager>.Instance);
+            media, NoSeriesCanvases.Instance, new ComicFileReader(reader, covers), new ComicTwins(comics, new ComicComparer(reader)), cache, _notifier, _arrivals, new FileGenreFiller(new FileGenreRepository(db), NullLogger<FileGenreFiller>.Instance), NullLogger<ComicScanManager>.Instance)
+        {
+            ReadAgainBefore = new DateTime(2026, 6, 1, 0, 0, 0, DateTimeKind.Utc),
+        };
         return only == null
             ? await manager.ScanLibraryAsync(_libraryId, false, Substitute.For<ITaskProgressReporter>(), Token)
             : await manager.ScanFolderOfAsync(_libraryId, only, Token);
@@ -243,6 +246,7 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         await ScanAsync();
         await using var db = database.NewContext();
         await db.ComicIssues.Where(i => i.LibraryId == _libraryId).ExecuteUpdateAsync(set => set.SetProperty(i => i.PosterUrl, "/kept.jpg"), Token);
+        var readAgainAt = DateTime.UtcNow;
 
         await ReadAgainAsync();
 
@@ -250,7 +254,8 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         var comics = new ComicScanRepository(db, new MediaRepository(NullLogger<MediaRepository>.Instance, db), new ReferenceWriteGate());
         var listed = await new ComicMisnamedFiles(new LibraryRepository(db, Substitute.For<IOverlaySweepService>()), comics).ListAsync(_libraryId, Token);
         listed.Select(file => (file.FilePath, file.SharesItsNumber)).Should().BeEquivalentTo([(extra, true), (annual, false)]);
-        (await comics.GetLibrariesReadBeforeAsync(ComicScanManager.FilesAreReadThisWaySince, Token)).Should().NotContain(_libraryId);
+        (await comics.GetLibrariesReadBeforeAsync(readAgainAt, Token)).Should().NotContain(_libraryId);
+        (await comics.GetLibrariesReadBeforeAsync(DateTime.UtcNow.AddHours(1), Token)).Should().Contain(_libraryId);
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]

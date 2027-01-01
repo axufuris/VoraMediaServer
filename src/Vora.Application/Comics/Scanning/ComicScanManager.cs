@@ -38,8 +38,10 @@ public sealed class ComicScanManager(
 {
     private const int FilesReadAtOnce = 4;
     private const int FilesReadAgainAtOnce = 2;
-    public static readonly DateTime FilesAreReadThisWaySince = new(2027, 1, 1, 19, 35, 0, DateTimeKind.Utc);
+    public static readonly DateTime FilesAreReadThisWaySince = new(2027, 1, 1, 21, 30, 0, DateTimeKind.Utc);
     private static readonly TimeSpan SameMoment = TimeSpan.FromSeconds(1);
+
+    public DateTime ReadAgainBefore { get; init; } = FilesAreReadThisWaySince;
 
     private sealed record ScanTarget(string Name, List<string> Folders, List<string> Exclude);
 
@@ -203,13 +205,13 @@ public sealed class ComicScanManager(
         await refusals.SaveUnreadableFileAsync(libraryId, new UnreadableBookFile(path, LinkedFiles.SizeOnDisk(path) ?? 0, File.GetLastWriteTimeUtc(path), reason, DateTime.UtcNow), cancellationToken);
     }
 
-    private static bool IsDue(string path, KnownBookFile? known, UnreadableBookFile? refused)
+    private bool IsDue(string path, KnownBookFile? known, UnreadableBookFile? refused)
     {
         if (refused != null)
         {
             return refused.SizeBytes != (LinkedFiles.SizeOnDisk(path) ?? 0) || (refused.ModifiedAt - File.GetLastWriteTimeUtc(path)).Duration() > SameMoment;
         }
-        return known is not { LastAnalyzedAt: { } analyzed } || analyzed < FilesAreReadThisWaySince || HasChanged(path, known);
+        return known is not { LastAnalyzedAt: { } analyzed } || analyzed < ReadAgainBefore || HasChanged(path, known);
     }
 
     private static bool HasChanged(string path, KnownBookFile known)
