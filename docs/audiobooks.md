@@ -1,0 +1,44 @@
+# Audiobooks
+
+An Audiobook library (`LibraryType.Audiobook`) holds spoken books. It is the first of the book types: e-books and comics share the same tables and the `LibraryType.HoldsBooks()` rules, but `CanBeCreated()` leaves them out until their own part is built.
+
+## The data
+
+- `Book : MediaItem` is one edition of one title (an audiobook today). Files are ordinary `MediaPart` rows; one of a book's parts may be one of many MP3 files, and all of them together are one timeline.
+- `BookSeries` and `SeriesPosition` (a decimal, so 2.5 works). Authors and narrators are `Actor` rows with a book role, so a person who narrates a book and plays in a film is one person.
+- `UserReadingState` (place, finished, times finished, speed), `ReadingHistory` (one row per listening run) and `BookBookmark`, all per profile. `UserMediaState` is never used for books.
+- `BookNames.WorkKey` (title plus first author) ties the editions of one work together. Finishing one edition marks the others finished.
+
+## What a scan adds
+
+`AudiobookScanManager` lists the folders, groups files into books, and reads only the ones that changed.
+
+- **Grouping** (`AudiobookFolders`). A folder is a book, with `CD 1`, `Disc 2` and `Part 3` folders folded into it. A folder whose files carry different names, and every file at the top of the library, is split by name instead. An `.m4b` beside a folder of MP3s is a version of its own. Files sort the way people count (`NaturalNameComparer`).
+- **Names** (`AudiobookIdentities`). Tags win when they hold a real title; `Track 01`, `Chapter 3` and a title cut short do not. The folder layout fills the rest: `Author/Title`, `Author/Series/3 - Title`, `Author/2019 - Title {Narrator}`, `Author/Title - Narrator`, `Author/Title (2019)` and the like (`LocalAudiobookPatterns`). A library can have its own pattern, tried first, which needs a `Title` group.
+- **Chapters** (`AudiobookTimeline`) come from the file's own chapters, then a `.cue` file, then one per file.
+- **Cover** is the picture inside the file.
+- Nothing is looked up online yet (`LooksUpMetadataOnline`).
+
+Books whose files vanish go to the Media Trash like videos. A purge keeps reading places, history and bookmarks in `PreservedUserMediaData.ReadingJson`, and a book that returns gets them back.
+
+## Who sees what
+
+- `MediaAccessRules.Openable` decides whether a profile can open a title, books included. `MediaAccessRules.Visible` is `Openable` without books. Every generic list (Home rows, search, collections, recently added) uses `Visible`, because apps released before books cannot draw one. **A new list that should hold books must ask for `Openable` on purpose.**
+- Apps that know books send `X-Vora-Capabilities: audiobooks` (`ClientCapabilities`). Without it the library list leaves audiobook libraries out and Continue Listening leaves audiobooks out. A missing header and an empty one mean the same. SignalR requests may not carry it.
+- Age ratings use one scale, `BookAgeRatings.All`. A profile with any rating limit never sees an unrated book, unless the library has a `DefaultAgeRating`. A rating limit with no book ratings picked puts no limit on rated books.
+
+## Listening
+
+`GET /api/books/{id}/stream-url` answers a signed address that needs no sign-in, for 24 hours.
+
+- **File**: one AAC `.m4b` / `.m4a` / `.mp4`, served with ranges.
+- **Hls**: everything else, MP3 included, and any request with `quality` or `speed`. `AudiobookStreaming.Playlist` writes the complete playlist at once from the book's length, in segments of 10.24 seconds (480 AAC frames at 48 kHz, so segments meet without a gap). `FFmpegAudiobookSegments` starts FFmpeg at the segment asked for and lets it run on; a request far ahead starts a second run there. A run nobody asks for stops after two minutes, and folders are swept after six hours. They live in the audio cache of the transcode folder as `book_<fingerprint>`.
+- `speed` (0.5 to 3.5) is for players that cannot change speed themselves. The playlist is then `length / speed` long. **Places are always saved in book time.**
+
+`ListeningRules` holds the rules: a book never started is not saved before 30 seconds; it is finished in its last 30 seconds or once its closing credits chapter begins; starting again after that opens a new history row. `ReadingManager` sends `ReadingStateChanged` to the profile's other devices.
+
+History can be removed by any profile without a rating limit, the same rule as viewing history. The server decides and says so in `canRemove`.
+
+## Tests
+
+`PostgresAudiobookTests` runs the queries on a real database. `AudiobookSegmentFileTests` proves with real FFmpeg that segments made out of order join into the original length and that speed keeps the pitch; it is skipped where FFmpeg is missing.

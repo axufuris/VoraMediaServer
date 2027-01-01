@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Threading.Channels;
+using Vora.Application.Books.Scanning;
 using Vora.Application.Analysis;
 using Vora.Application.Analysis.OnlineMarkers;
 using Vora.Application.Artwork;
@@ -35,6 +36,7 @@ public interface ITaskQueueManager
     void QueueAnalyzeLibraryMediaContent(Guid libraryId, string? libraryName = null, bool forceOverride = false, bool isScheduleTrigger = false);
     void QueueScanMediaItem(Guid mediaItemId, string? mediaItemName = null, bool forceOverride = false, Guid? libraryId = null);
     void QueueScanNewFile(Guid libraryId, string filePath);
+    void QueueScanAudiobookFolder(Guid libraryId, string filePath);
     void QueueRereadChangedFiles(Guid libraryId, IReadOnlyList<string> filePaths);
     void QueueLibraryPostScan(Guid libraryId, string? libraryName = null, bool forceOverride = false, DateTime? since = null);
     void QueueLibraryAnalysis(Guid libraryId, string? libraryName, LibraryAnalysisReason reason, DateTime? since = null);
@@ -382,6 +384,18 @@ public class TaskQueueManager : ITaskQueueManager
         }, resourceKey: LibraryKey(libraryId), libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueScanNewFile), new { libraryId, filePath }));
     }
 
+    public void QueueScanAudiobookFolder(Guid libraryId, string filePath)
+    {
+        var folder = Path.GetDirectoryName(filePath) ?? filePath;
+        Enqueue($"Scan Audiobook: {Path.GetFileName(folder)}", async (ct, sp) =>
+        {
+            var logger = sp.GetService<ILogger<TaskQueueManager>>();
+            var announceSince = await StartAddedTitlesAsync(sp, libraryId, logger);
+            await sp.GetRequiredService<IAudiobookScanManager>().ScanFolderOfAsync(libraryId, filePath, ct);
+            await AnnounceAddedTitlesAsync(sp, libraryId, announceSince, null, logger);
+        }, resourceKey: LibraryKey(libraryId), dedupeKey: $"audiobook-folder:{libraryId}:{folder}", rerunIfRunning: true, libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueScanAudiobookFolder), new { libraryId, filePath }));
+    }
+
     public void QueueRereadChangedFiles(Guid libraryId, IReadOnlyList<string> filePaths)
     {
         var paths = filePaths.Distinct(StringComparer.Ordinal).ToList();
@@ -391,6 +405,12 @@ public class TaskQueueManager : ITaskQueueManager
         {
             var libraryType = await sp.GetRequiredService<ILibraryRepository>().GetProjectedByIdAsync(libraryId, l => (LibraryType?)l.Type);
             if (libraryType == null) return;
+            if (libraryType == LibraryType.Audiobook)
+            {
+                var scanner = sp.GetRequiredService<IAudiobookScanManager>();
+                foreach (var path in paths.DistinctBy(Path.GetDirectoryName)) await scanner.ScanFolderOfAsync(libraryId, path, ct);
+                return;
+            }
 
             var progress = sp.GetRequiredService<ITaskProgressReporter>();
             var libraryManager = sp.GetRequiredService<ILibraryManager>();
@@ -1531,6 +1551,16 @@ public class TaskQueueManager : ITaskQueueManager
         await sp.GetRequiredService<IMediaRepository>().RestoreTrashedTitlesWithFilesAsync(libraryId, sp.GetRequiredService<ISeriesMultiAudioCanvases>());
 
         var libraryVm = await libraryManager.GetLibraryByIdAsync(libraryId);
+        if (libraryVm?.Type == nameof(LibraryType.Audiobook))
+        {
+            var audiobookStopwatch = Stopwatch.StartNew();
+            await sp.GetRequiredService<IAudiobookScanManager>().ScanLibraryAsync(libraryId, forceOverride, progress, ct);
+            await AnnounceAddedTitlesAsync(sp, libraryId, announceSince, null, logger);
+            PublishScanFinished(sp, libraryId, libraryVm.Name, libraryVm.Type, audiobookStopwatch.Elapsed, forceOverride);
+            progress.Report(null);
+            return;
+        }
+
         var libraryType = libraryVm?.Type switch
         {
             "Movie" => (LibraryType?)LibraryType.Movie,

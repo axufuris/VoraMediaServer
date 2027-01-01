@@ -62,6 +62,15 @@ describe('removing a row from the history', () => {
         expect(onChanged).toHaveBeenCalled();
     });
 
+    it('says a refused profile needs an admin, and loads the page again', async () => {
+        send.mockRejectedValue(Object.assign(new Error('403'), { isAxiosError: true, response: { status: 403 } }));
+        render(<Table />);
+        fireEvent.click(screen.getByRole('button', { name: 'Remove Armageddon from history' }));
+
+        await waitFor(() => expect(dialog.alert).toHaveBeenCalledWith(expect.objectContaining({ message: "This profile can't remove plays from the history. Ask an admin to do it." })));
+        await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    });
+
     it('explains a server that does not know the option yet', async () => {
         send.mockRejectedValue(Object.assign(new Error('404'), { isAxiosError: true, response: { status: 404 } }));
         render(<Table />);

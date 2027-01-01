@@ -21,6 +21,8 @@ public class UserProfile
     public List<string> AllowedMovieRatings { get; set; } = new();
     public List<string> AllowedTvRatings { get; set; } = new();
     public List<string> AllowedMusicRatings { get; set; } = new();
+    public List<string> AllowedBookRatings { get; set; } = new();
+    public List<string> AllowedComicRatings { get; set; } = new();
 
     public bool AutoApproveRequests { get; set; }
     public bool CanRecordLiveTv { get; set; }

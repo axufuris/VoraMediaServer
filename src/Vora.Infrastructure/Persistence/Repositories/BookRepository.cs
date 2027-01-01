@@ -1,0 +1,323 @@
+using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore;
+using Vora.Application.Books;
+using Vora.Application.Books.ViewModels;
+using Vora.Application.Media;
+using Vora.Domain.Entities.Actors;
+using Vora.Domain.Entities.Books;
+using Vora.Domain.Entities.Media;
+using Vora.Domain.Enums;
+
+namespace Vora.Infrastructure.Persistence.Repositories;
+
+public class BookRepository(VoraDbContext context) : IBookRepository
+{
+    public async Task<BookPageVM> ListAsync(BookListQuery query, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var shelf = Openable(access);
+        if (query.LibraryId is { } libraryId) shelf = shelf.Where(b => b.LibraryId == libraryId);
+        if (query.Format is { } format) shelf = shelf.Where(b => b.Format == format);
+        if (query.PersonId is { } personId) shelf = shelf.Where(b => b.Cast.Any(c => c.ActorId == personId));
+        if (query.SeriesId is { } seriesId) shelf = shelf.Where(b => b.SeriesId == seriesId);
+
+        var books = OnePerWork(shelf);
+        foreach (var word in (query.Search ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pattern = $"%{word.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")}%";
+            books = books.Where(b => EF.Functions.ILike(b.Title, pattern)
+                || (b.Authors != null && EF.Functions.ILike(b.Authors, pattern))
+                || (b.Narrators != null && EF.Functions.ILike(b.Narrators, pattern))
+                || (b.Series != null && EF.Functions.ILike(b.Series.Name, pattern)));
+        }
+
+        var states = context.UserReadingStates.Where(s => s.ProfileId == profileId);
+        books = query.Status switch
+        {
+            ReadingStatus.Finished => books.Where(b => states.Any(s => s.MediaItemId == b.Id && s.IsFinished)),
+            ReadingStatus.InProgress => books.Where(b => states.Any(s => s.MediaItemId == b.Id && !s.IsFinished && s.PositionSeconds > 0)),
+            ReadingStatus.NotStarted => books.Where(b => !states.Any(s => s.MediaItemId == b.Id && (s.IsFinished || s.PositionSeconds > 0))),
+            _ => books
+        };
+
+        return new BookPageVM
+        {
+            Total = await books.CountAsync(cancellationToken),
+            Items = await Sorted(books, query, profileId)
+                .Skip(Math.Max(0, query.Skip))
+                .Take(Math.Clamp(query.Take, 1, BookListQuery.LargestPage))
+                .Select(ListItem(profileId))
+                .ToListAsync(cancellationToken)
+        };
+    }
+
+    public async Task<BookDetailsVM?> GetDetailsAsync(Guid bookId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var item = await Openable(access).Where(b => b.Id == bookId).Select(ListItem(profileId)).FirstOrDefaultAsync(cancellationToken);
+        if (item == null) return null;
+
+        var extra = await context.Books
+            .AsNoTracking()
+            .Where(b => b.Id == bookId)
+            .Select(b => new { b.Overview, b.Publisher, b.Language, b.Isbn, b.Asin, b.IsAbridged, b.WorkId, Rating = b.ContentRating ?? b.Library.DefaultAgeRating })
+            .FirstAsync(cancellationToken);
+        var state = profileId == null
+            ? null
+            : await context.UserReadingStates.AsNoTracking().FirstOrDefaultAsync(s => s.ProfileId == profileId && s.MediaItemId == bookId, cancellationToken);
+
+        return new BookDetailsVM
+        {
+            Id = item.Id,
+            LibraryId = item.LibraryId,
+            Format = item.Format,
+            Title = item.Title,
+            Subtitle = item.Subtitle,
+            CoverUrl = item.CoverUrl,
+            Authors = item.Authors,
+            Narrators = item.Narrators,
+            SeriesId = item.SeriesId,
+            SeriesName = item.SeriesName,
+            SeriesPosition = item.SeriesPosition,
+            Year = item.Year,
+            LengthSeconds = item.LengthSeconds,
+            Editions = item.Editions,
+            PositionSeconds = item.PositionSeconds,
+            Progress = item.Progress,
+            IsFinished = item.IsFinished,
+            AddedAt = item.AddedAt,
+            Overview = extra.Overview,
+            Publisher = extra.Publisher,
+            Language = extra.Language,
+            Isbn = extra.Isbn,
+            Asin = extra.Asin,
+            AgeRating = extra.Rating,
+            IsAbridged = extra.IsAbridged,
+            State = ListeningRules.Describe(bookId, state),
+            People = await context.MediaCastMembers
+                .AsNoTracking()
+                .Where(c => c.MediaItemId == bookId)
+                .OrderBy(c => c.Order)
+                .Select(c => new BookPersonVM
+                {
+                    Id = c.ActorId,
+                    Name = c.Actor.Name,
+                    ImageUrl = c.Actor.ProfileImageUrl,
+                    IsAuthor = (c.Roles & MediaCastRole.Author) != 0,
+                    IsNarrator = (c.Roles & MediaCastRole.Narrator) != 0
+                })
+                .ToListAsync(cancellationToken),
+            Chapters = await context.MediaChapters
+                .AsNoTracking()
+                .Where(c => c.MediaItemId == bookId)
+                .OrderBy(c => c.Position)
+                .Select(c => new BookChapterVM { Index = c.Position, Title = c.Title, StartSeconds = c.StartSeconds, EndSeconds = c.EndSeconds })
+                .ToListAsync(cancellationToken),
+            OtherEditions = extra.WorkId == null ? [] : await Openable(access)
+                .Where(b => b.WorkId == extra.WorkId && b.Id != bookId)
+                .OrderBy(b => b.AddedAt)
+                .Select(b => new BookEditionVM
+                {
+                    Id = b.Id,
+                    Format = b.Format,
+                    Title = b.Title,
+                    Narrators = b.Narrators,
+                    CoverUrl = b.PosterUrl,
+                    LengthSeconds = b.LengthSeconds ?? 0,
+                    IsAbridged = b.IsAbridged,
+                    Progress = context.UserReadingStates.Where(s => s.ProfileId == profileId && s.MediaItemId == b.Id).Select(s => s.Progress).FirstOrDefault(),
+                    LastListenedAt = context.UserReadingStates.Where(s => s.ProfileId == profileId && s.MediaItemId == b.Id).Select(s => s.LastReadAt).FirstOrDefault()
+                })
+                .ToListAsync(cancellationToken)
+        };
+    }
+
+    public async Task<List<BookSeriesVM>> ListSeriesAsync(Guid? libraryId, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var rows = await OnePerWork(InLibrary(Openable(access), libraryId))
+            .Where(b => b.SeriesId != null)
+            .Select(b => new { b.SeriesId, Name = b.Series == null ? string.Empty : b.Series.Name, b.SeriesPosition, b.Title, b.PosterUrl, b.Authors })
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .GroupBy(r => r.SeriesId)
+            .Select(g =>
+            {
+                var first = g.OrderBy(r => r.SeriesPosition == null).ThenBy(r => r.SeriesPosition).ThenBy(r => r.Title).ToList();
+                return new BookSeriesVM
+                {
+                    Id = g.Key ?? Guid.Empty,
+                    Name = first[0].Name,
+                    CoverUrl = first.Select(r => r.PosterUrl).FirstOrDefault(c => c != null),
+                    Authors = first[0].Authors,
+                    Books = first.Count
+                };
+            })
+            .OrderBy(s => BookNames.SortTitle(s.Name), StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+    }
+
+    public async Task<List<BookPersonVM>> ListPeopleAsync(Guid? libraryId, BookPersonRole role, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var wanted = role == BookPersonRole.Author ? MediaCastRole.Author : MediaCastRole.Narrator;
+        var books = OnePerWork(InLibrary(Openable(access), libraryId), everyNarration: role == BookPersonRole.Narrator).Select(b => b.Id);
+        var people = await context.MediaCastMembers
+            .AsNoTracking()
+            .Where(c => (c.Roles & wanted) != 0 && books.Contains(c.MediaItemId))
+            .GroupBy(c => new { c.ActorId, c.Actor.Name, c.Actor.ProfileImageUrl })
+            .Select(g => new BookPersonVM { Id = g.Key.ActorId, Name = g.Key.Name, ImageUrl = g.Key.ProfileImageUrl, Books = g.Count() })
+            .ToListAsync(cancellationToken);
+
+        foreach (var person in people)
+        {
+            person.IsAuthor = role == BookPersonRole.Author;
+            person.IsNarrator = role == BookPersonRole.Narrator;
+        }
+        return people.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    public async Task<List<ContinueListeningBookVM>> GetUnfinishedAsync(Guid profileId, MediaAccessFilter access, int limit, CancellationToken cancellationToken = default)
+    {
+        var books = Openable(access).Where(b => b.Format == BookFormat.Audiobook);
+        var rows = await context.UserReadingStates
+            .AsNoTracking()
+            .Where(s => s.ProfileId == profileId && !s.IsFinished && !s.IsHiddenFromContinue && s.PositionSeconds >= ListeningRules.MinimumSeconds && s.LastReadAt != null)
+            .Join(books, s => s.MediaItemId, b => b.Id, (s, b) => new { State = s, Book = b })
+            .OrderByDescending(r => r.State.LastReadAt)
+            .Take(limit)
+            .Select(r => new ContinueListeningBookVM
+            {
+                Id = r.Book.Id,
+                Title = r.Book.Title,
+                CoverUrl = r.Book.PosterUrl,
+                Authors = r.Book.Authors,
+                Narrators = r.Book.Narrators,
+                ChapterTitle = context.MediaChapters
+                    .Where(c => c.MediaItemId == r.Book.Id && c.StartSeconds <= r.State.PositionSeconds)
+                    .OrderByDescending(c => c.Position)
+                    .Select(c => c.Title)
+                    .FirstOrDefault(),
+                PositionSeconds = r.State.PositionSeconds ?? 0,
+                LengthSeconds = r.Book.LengthSeconds ?? 0,
+                Progress = r.State.Progress,
+                LastListenedAt = r.State.LastReadAt ?? DateTime.MinValue
+            })
+            .ToListAsync(cancellationToken);
+
+        foreach (var row in rows) row.SecondsLeft = Math.Max(0, row.LengthSeconds - row.PositionSeconds);
+        return rows;
+    }
+
+    public async Task<BookFacts?> GetFactsAsync(Guid bookId, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var book = await Openable(access)
+            .Where(b => b.Id == bookId)
+            .Select(b => new
+            {
+                b.WorkId,
+                b.LengthSeconds,
+                Last = context.MediaChapters.Where(c => c.MediaItemId == b.Id).OrderByDescending(c => c.Position).Select(c => new { c.Title, c.StartSeconds }).FirstOrDefault()
+            })
+            .FirstOrDefaultAsync(cancellationToken);
+        return book == null
+            ? null
+            : new BookFacts(bookId, book.WorkId, book.LengthSeconds ?? 0, book.Last != null && ListeningRules.IsCredits(book.Last.Title) ? book.Last.StartSeconds : null);
+    }
+
+    public async Task<List<BookFile>> GetFilesAsync(Guid bookId, CancellationToken cancellationToken = default)
+    {
+        var parts = await context.Books
+            .AsNoTracking()
+            .Where(b => b.Id == bookId)
+            .SelectMany(b => b.MediaParts)
+            .OrderBy(p => p.PartNumber)
+            .Select(p => new { p.FilePath, p.Duration, Codec = p.AudioTracks.OrderBy(t => t.Id).Select(t => t.Codec).FirstOrDefault() })
+            .ToListAsync(cancellationToken);
+        return parts.Select(p => new BookFile(p.FilePath, p.Duration?.TotalSeconds ?? 0, p.Codec)).ToList();
+    }
+
+    public async Task<ReadingHistoryPageVM> GetHistoryAsync(Guid profileId, MediaAccessFilter access, int skip, int take, CancellationToken cancellationToken = default)
+    {
+        var rows = context.ReadingHistory
+            .AsNoTracking()
+            .Where(h => h.ProfileId == profileId)
+            .Join(Openable(access), h => h.MediaItemId, b => b.Id, (h, b) => new { Entry = h, Book = b });
+
+        return new ReadingHistoryPageVM
+        {
+            Total = await rows.CountAsync(cancellationToken),
+            Items = await rows
+                .OrderByDescending(r => r.Entry.LastReadAt)
+                .ThenBy(r => r.Entry.Id)
+                .Skip(skip)
+                .Take(take)
+                .Select(r => new ReadingHistoryVM
+                {
+                    Id = r.Entry.Id,
+                    BookId = r.Book.Id,
+                    Title = r.Book.Title,
+                    Authors = r.Book.Authors,
+                    CoverUrl = r.Book.PosterUrl,
+                    StartedAt = r.Entry.StartedAt,
+                    LastListenedAt = r.Entry.LastReadAt,
+                    FinishedAt = r.Entry.FinishedAt,
+                    Progress = r.Entry.Progress,
+                    DeviceName = r.Entry.DeviceName
+                })
+                .ToListAsync(cancellationToken)
+        };
+    }
+
+    private IQueryable<Book> Openable(MediaAccessFilter access) =>
+        context.MediaItems.AsNoTracking().Where(MediaAccessRules.Openable(access)).OfType<Book>();
+
+    private static IQueryable<Book> InLibrary(IQueryable<Book> books, Guid? libraryId) =>
+        libraryId is { } id ? books.Where(b => b.LibraryId == id) : books;
+
+    private static IQueryable<Book> OnePerWork(IQueryable<Book> shelf, bool everyNarration = false) =>
+        everyNarration
+            ? shelf
+            : shelf.Where(b => b.WorkId == null || !shelf.Any(o => o.WorkId == b.WorkId && o.Format == b.Format && (o.AddedAt < b.AddedAt || (o.AddedAt == b.AddedAt && o.Id.CompareTo(b.Id) < 0))));
+
+    private IOrderedQueryable<Book> Sorted(IQueryable<Book> books, BookListQuery query, Guid? profileId)
+    {
+        var down = query.Descending;
+        var ordered = query.Sort switch
+        {
+            BookSort.Author => By(books, b => b.Authors ?? string.Empty, down),
+            BookSort.Series => By(books.OrderBy(b => b.SeriesId == null), b => b.Series == null ? string.Empty : b.Series.Name, down).ThenBy(b => b.SeriesPosition == null).ThenBy(b => b.SeriesPosition),
+            BookSort.Released => By(books.OrderBy(b => b.ReleaseDate == null), b => b.ReleaseDate, down),
+            BookSort.RecentlyAdded => By(books, b => b.AddedAt, !down),
+            BookSort.RecentlyListened => By(books, b => context.UserReadingStates.Where(s => s.ProfileId == profileId && s.MediaItemId == b.Id).Select(s => s.LastReadAt).FirstOrDefault() ?? DateTime.MinValue, !down),
+            BookSort.Length => By(books, b => b.LengthSeconds ?? 0, down),
+            _ => By(books, b => b.SortTitle ?? b.Title, down)
+        };
+        return ordered.ThenBy(b => b.SortTitle ?? b.Title).ThenBy(b => b.Id);
+    }
+
+    private static IOrderedQueryable<Book> By<TKey>(IQueryable<Book> books, Expression<Func<Book, TKey>> key, bool descending) =>
+        descending ? books.OrderByDescending(key) : books.OrderBy(key);
+
+    private static IOrderedQueryable<Book> By<TKey>(IOrderedQueryable<Book> books, Expression<Func<Book, TKey>> key, bool descending) =>
+        descending ? books.ThenByDescending(key) : books.ThenBy(key);
+
+    private Expression<Func<Book, BookListItemVM>> ListItem(Guid? profileId) => b => new BookListItemVM
+    {
+        Id = b.Id,
+        LibraryId = b.LibraryId,
+        Format = b.Format,
+        Title = b.Title,
+        Subtitle = b.Subtitle,
+        CoverUrl = b.PosterUrl,
+        Authors = b.Authors,
+        Narrators = b.Narrators,
+        SeriesId = b.SeriesId,
+        SeriesName = b.Series == null ? null : b.Series.Name,
+        SeriesPosition = b.SeriesPosition,
+        Year = b.ReleaseDate == null ? null : b.ReleaseDate.Value.Year,
+        LengthSeconds = b.LengthSeconds ?? 0,
+        Editions = b.WorkId == null ? 1 : context.Books.Count(o => o.WorkId == b.WorkId && o.Format == b.Format && o.MissingSince == null),
+        PositionSeconds = context.UserReadingStates.Where(s => s.ProfileId == profileId && s.MediaItemId == b.Id).Select(s => s.PositionSeconds).FirstOrDefault() ?? 0,
+        Progress = context.UserReadingStates.Where(s => s.ProfileId == profileId && s.MediaItemId == b.Id).Select(s => s.Progress).FirstOrDefault(),
+        IsFinished = context.UserReadingStates.Any(s => s.ProfileId == profileId && s.MediaItemId == b.Id && s.IsFinished),
+        AddedAt = b.AddedAt
+    };
+}

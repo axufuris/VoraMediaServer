@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Media;
 
 namespace Vora.Application.Media;
@@ -12,9 +13,23 @@ public static class MediaAccessRules
         || access.BlockUnratedContent;
 
     public static bool LimitsAnyTitle(this MediaAccessFilter access) =>
-        access.IsRestricted() || access.AllowedMusicRatings.Count > 0;
+        access.IsRestricted()
+        || access.AllowedMusicRatings.Count > 0
+        || access.AllowedBookRatings.Count > 0
+        || access.AllowedComicRatings.Count > 0;
 
-    public static Expression<Func<MediaItem, bool>> Visible(MediaAccessFilter access)
+    public static bool LimitsAnyRating(this MediaAccessFilter access) =>
+        access.AllowedMovieRatings.Count > 0
+        || access.AllowedTvRatings.Count > 0
+        || access.AllowedMusicRatings.Count > 0
+        || access.AllowedBookRatings.Count > 0
+        || access.AllowedComicRatings.Count > 0
+        || access.BlockUnratedContent;
+
+    public static Expression<Func<MediaItem, bool>> Visible(MediaAccessFilter access) =>
+        Openable(access).And(m => !(m is Book));
+
+    public static Expression<Func<MediaItem, bool>> Openable(MediaAccessFilter access)
     {
         Expression<Func<MediaItem, bool>> visible = m => m.MissingSince == null;
 
@@ -27,22 +42,25 @@ public static class MediaAccessRules
         var allowedMovieRatings = access.AllowedMovieRatings;
         var allowedTvRatings = access.AllowedTvRatings;
         var allowedMusicRatings = access.AllowedMusicRatings;
+        var allowedBookRatings = access.AllowedBookRatings;
         var blockUnrated = access.BlockUnratedContent;
         var restrictMovies = allowedMovieRatings.Count > 0;
         var restrictTv = allowedTvRatings.Count > 0;
         var restrictMusic = allowedMusicRatings.Count > 0;
-        if (!restrictMovies && !restrictTv && !restrictMusic && !blockUnrated) return visible;
+        if (!access.LimitsAnyRating()) return visible;
 
         var movieRule = Rating(allowedMovieRatings, restrictMovies, blockUnrated);
         var tvRule = Rating(allowedTvRatings, restrictTv, blockUnrated);
         var musicRule = Rating(allowedMusicRatings, restrictMusic, blockUnrated);
+        var bookRule = Rating(allowedBookRatings, allowedBookRatings.Count > 0, blockUnrated: true);
 
         return visible.And(Either(
             Of<Movie>(movieRule, m => m.ContentRating),
             Of<TvShow>(tvRule, m => m.ContentRating),
             Of<Season>(tvRule, m => ((Season)m).ContentRating ?? ((Season)m).TvShow.ContentRating),
             Of<Episode>(tvRule, m => ((Episode)m).ContentRating ?? ((Episode)m).Season.ContentRating ?? ((Episode)m).Season.TvShow.ContentRating),
-            Of<Track>(musicRule, m => m.ContentRating)));
+            Of<Track>(musicRule, m => m.ContentRating),
+            Of<Book>(bookRule, m => m.ContentRating ?? m.Library.DefaultAgeRating)));
     }
 
     private static Expression<Func<string?, bool>> Rating(List<string> allowed, bool restrict, bool blockUnrated)

@@ -12,6 +12,8 @@ public class LibraryKindExtensionsTests
     [InlineData("Photo", LibraryKind.Photo)]
     [InlineData("Podcast", LibraryKind.Podcast)]
     [InlineData("Audiobook", LibraryKind.Audiobook)]
+    [InlineData("EBook", LibraryKind.EBook)]
+    [InlineData("Comic", LibraryKind.Comic)]
     public void TryParseLibraryKind_recognises_each_enum_value(string input, LibraryKind expected)
     {
         var ok = LibraryKindExtensions.TryParseLibraryKind(input, out var kind);

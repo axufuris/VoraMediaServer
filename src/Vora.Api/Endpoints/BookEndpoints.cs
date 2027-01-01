@@ -1,0 +1,203 @@
+using System.Globalization;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Mvc;
+using Vora.Api.Extensions;
+using Vora.Application.Books;
+using Vora.Application.Books.ViewModels;
+using Vora.Application.Media;
+using Vora.Application.Settings;
+using Vora.Application.Streaming;
+using Vora.Application.Streaming.Requests;
+using Vora.Application.Streaming.ViewModels;
+using Vora.Domain.Enums;
+
+namespace Vora.Api.Endpoints;
+
+public class SaveListeningDto
+{
+    public double PositionSeconds { get; set; }
+    public double? PlaybackSpeed { get; set; }
+}
+
+public class SaveBookmarkDto
+{
+    public double PositionSeconds { get; set; }
+    public string? Note { get; set; }
+}
+
+public static class BookEndpoints
+{
+    private const string StreamScope = "book";
+    private static readonly TimeSpan StreamTtl = TimeSpan.FromHours(24);
+
+    public static IEndpointRouteBuilder MapBookEndpoints(this IEndpointRouteBuilder routes)
+    {
+        var group = routes.MapGroup("/api/books").WithTags("Books").RequireAuthorization();
+
+        group.MapGet("/", ListAsync).WithName("ListBooks").Produces<BookPageVM>(StatusCodes.Status200OK);
+        group.MapGet("/series", ListSeriesAsync).WithName("ListBookSeries").Produces<List<BookSeriesVM>>(StatusCodes.Status200OK);
+        group.MapGet("/people", ListPeopleAsync).WithName("ListBookPeople").Produces<List<BookPersonVM>>(StatusCodes.Status200OK);
+        group.MapGet("/{bookId:guid}", GetAsync).WithName("GetBook").Produces<BookDetailsVM>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
+        group.MapGet("/{bookId:guid}/stream-url", GetStreamUrlAsync).WithName("GetBookStreamUrl").Produces<BookStreamVM>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
+
+        MapState(group.MapPost("/{bookId:guid}/progress", SaveProgressAsync), "SaveBookProgress");
+        MapState(group.MapPost("/{bookId:guid}/finished", (Guid bookId, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) => SetFinishedAsync(bookId, true, user, manager, ct)), "MarkBookFinished");
+        MapState(group.MapPost("/{bookId:guid}/unfinished", (Guid bookId, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) => SetFinishedAsync(bookId, false, user, manager, ct)), "MarkBookUnfinished");
+        MapState(group.MapPost("/{bookId:guid}/start-over", StartOverAsync), "StartBookOver");
+        MapState(group.MapPost("/{bookId:guid}/hide-from-continue-listening", HideAsync), "HideBookFromContinueListening");
+
+        group.MapGet("/{bookId:guid}/bookmarks", GetBookmarksAsync).WithName("ListBookBookmarks").Produces<List<BookmarkVM>>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
+        group.MapPost("/{bookId:guid}/bookmarks", AddBookmarkAsync).WithName("AddBookBookmark").Produces<List<BookmarkVM>>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
+        group.MapPut("/{bookId:guid}/bookmarks/{bookmarkId:guid}", UpdateBookmarkAsync).WithName("UpdateBookBookmark").Produces(StatusCodes.Status204NoContent).Produces(StatusCodes.Status404NotFound);
+        group.MapDelete("/{bookId:guid}/bookmarks/{bookmarkId:guid}", RemoveBookmarkAsync).WithName("RemoveBookBookmark").Produces(StatusCodes.Status204NoContent).Produces(StatusCodes.Status404NotFound);
+
+        group.MapGet("/history", GetHistoryAsync).WithName("ListBookHistory").Produces<ReadingHistoryPageVM>(StatusCodes.Status200OK);
+        group.MapPost("/history/remove", RemoveHistoryAsync)
+            .WithName("RemoveBookHistory")
+            .Produces<RemovedHistoryVM>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .Produces(StatusCodes.Status403Forbidden);
+
+        routes.MapGet("/api/books/stream/{token}/{fileName}", StreamAsync)
+            .WithTags("Books")
+            .WithName("StreamBook")
+            .AllowAnonymous()
+            .Produces(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
+
+        return routes;
+    }
+
+    private static void MapState(RouteHandlerBuilder route, string name) =>
+        route.WithName(name).Produces<ReadingStateVM>(StatusCodes.Status200OK).Produces(StatusCodes.Status404NotFound);
+
+    private static async Task<IResult> ListAsync(
+        [FromQuery] Guid? libraryId, [FromQuery] BookFormat? format, [FromQuery] Guid? seriesId, [FromQuery] Guid? personId, [FromQuery] string? search,
+        [FromQuery] ReadingStatus? status, [FromQuery] BookSort? sort, [FromQuery] bool? descending, [FromQuery] int? skip, [FromQuery] int? take,
+        ClaimsPrincipal user, IBookRepository books, CancellationToken ct) =>
+        Results.Ok(await books.ListAsync(new BookListQuery
+        {
+            LibraryId = libraryId,
+            Format = format,
+            SeriesId = seriesId,
+            PersonId = personId,
+            Search = search,
+            Status = status,
+            Sort = sort ?? BookSort.Title,
+            Descending = descending ?? false,
+            Skip = skip ?? 0,
+            Take = take ?? 100
+        }, user.GetProfileId(), user.GetMediaAccessFilter(), ct));
+
+    private static async Task<IResult> ListSeriesAsync([FromQuery] Guid? libraryId, ClaimsPrincipal user, IBookRepository books, CancellationToken ct) =>
+        Results.Ok(await books.ListSeriesAsync(libraryId, user.GetMediaAccessFilter(), ct));
+
+    private static async Task<IResult> ListPeopleAsync([FromQuery] Guid? libraryId, [FromQuery] BookPersonRole? role, ClaimsPrincipal user, IBookRepository books, CancellationToken ct) =>
+        Results.Ok(await books.ListPeopleAsync(libraryId, role ?? BookPersonRole.Author, user.GetMediaAccessFilter(), ct));
+
+    private static async Task<IResult> GetAsync(Guid bookId, ClaimsPrincipal user, IBookRepository books, CancellationToken ct) =>
+        OrNotFound(await books.GetDetailsAsync(bookId, user.GetProfileId(), user.GetMediaAccessFilter(), ct));
+
+    private static async Task<IResult> GetStreamUrlAsync(Guid bookId, [FromQuery] string? quality, [FromQuery] double? speed, ClaimsPrincipal user, IBookRepository books, IStreamingTokenSigner signer, CancellationToken ct)
+    {
+        if (await books.GetFactsAsync(bookId, user.GetMediaAccessFilter(), ct) is not { } book) return Results.NotFound();
+        var files = await books.GetFilesAsync(bookId, ct);
+        if (files.Count == 0) return Results.NotFound();
+
+        var kbps = AudiobookStreaming.KbpsFor(quality);
+        var playedAt = AudiobookStreaming.SpeedFor(speed);
+        var direct = kbps == null && playedAt == 1 ? AudiobookStreaming.DirectContentType(files) : null;
+        var rate = direct == null ? kbps ?? AudiobookStreaming.OriginalKbps : 0;
+        var token = signer.Sign(StreamScope, string.Create(CultureInfo.InvariantCulture, $"{bookId:N}|{rate}|{playedAt}"), StreamTtl);
+        return Results.Ok(new BookStreamVM
+        {
+            Url = $"/api/books/stream/{token}/{(direct == null ? AudiobookStreaming.PlaylistName : AudiobookStreaming.FileName)}",
+            Kind = direct == null ? BookStreamKind.Hls : BookStreamKind.File,
+            ContentType = direct ?? AudiobookStreaming.PlaylistContentType,
+            LengthSeconds = book.LengthSeconds,
+            Speed = playedAt,
+            ExpiresAt = DateTime.UtcNow.Add(StreamTtl)
+        });
+    }
+
+    private static async Task<IResult> StreamAsync(
+        string token, string fileName, HttpContext http, IBookRepository books, IStreamingTokenSigner signer,
+        IAudiobookSegments segments, ISystemSettingsRepository settings, CancellationToken ct)
+    {
+        if (!signer.TryVerify(token, StreamScope, out var payload)
+            || payload.Split('|') is not [var id, var rate, var tempo]
+            || !Guid.TryParse(id, out var bookId)
+            || !int.TryParse(rate, CultureInfo.InvariantCulture, out var kbps)
+            || !double.TryParse(tempo, CultureInfo.InvariantCulture, out var speed))
+        {
+            return Results.NotFound();
+        }
+
+        var files = await books.GetFilesAsync(bookId, ct);
+        if (files.Count == 0) return Results.NotFound();
+
+        if (kbps == 0)
+        {
+            return fileName == AudiobookStreaming.FileName && AudiobookStreaming.DirectContentType(files) is { } contentType && File.Exists(files[0].Path)
+                ? LibraryFileResult.For(files[0].Path, contentType)
+                : Results.NotFound();
+        }
+
+        var length = files.Sum(f => f.DurationSeconds) / speed;
+        if (fileName == AudiobookStreaming.PlaylistName)
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Text(AudiobookStreaming.Playlist(length), AudiobookStreaming.PlaylistContentType);
+        }
+
+        if (AudiobookStreaming.SegmentIndex(fileName) is not { } index || index >= AudiobookStreaming.SegmentCount(length)) return Results.NotFound();
+        var folder = StreamManager.ResolveTempDirectory(await settings.GetSettingsAsync());
+        return await segments.GetAsync(bookId, files, new AudiobookOutput(kbps, speed), index, folder, ct) is { } path
+            ? Results.File(path, AudiobookStreaming.SegmentContentType, enableRangeProcessing: true)
+            : Results.NotFound();
+    }
+
+    private static Task<IResult> SaveProgressAsync(Guid bookId, [FromBody] SaveListeningDto body, ClaimsPrincipal user, HttpRequest request, IReadingManager manager, CancellationToken ct) =>
+        WithProfileAsync(user, async profileId => OrNotFound(await manager.SaveProgressAsync(
+            profileId, bookId, new ListeningUpdate(body.PositionSeconds, body.PlaybackSpeed, request.ReadDeviceIdentity().DeviceName), user.GetMediaAccessFilter(), ct)));
+
+    private static Task<IResult> SetFinishedAsync(Guid bookId, bool finished, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) =>
+        WithProfileAsync(user, async profileId => OrNotFound(await manager.SetFinishedAsync(profileId, bookId, finished, user.GetMediaAccessFilter(), ct)));
+
+    private static Task<IResult> StartOverAsync(Guid bookId, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) =>
+        WithProfileAsync(user, async profileId => OrNotFound(await manager.StartOverAsync(profileId, bookId, user.GetMediaAccessFilter(), ct)));
+
+    private static Task<IResult> HideAsync(Guid bookId, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) =>
+        WithProfileAsync(user, async profileId => OrNotFound(await manager.HideFromContinueListeningAsync(profileId, bookId, user.GetMediaAccessFilter(), ct)));
+
+    private static Task<IResult> GetBookmarksAsync(Guid bookId, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) =>
+        WithProfileAsync(user, async profileId => OrNotFound(await manager.GetBookmarksAsync(profileId, bookId, user.GetMediaAccessFilter(), ct)));
+
+    private static Task<IResult> AddBookmarkAsync(Guid bookId, [FromBody] SaveBookmarkDto body, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) =>
+        WithProfileAsync(user, async profileId => OrNotFound(await manager.AddBookmarkAsync(profileId, bookId, body.PositionSeconds, body.Note, user.GetMediaAccessFilter(), ct)));
+
+    private static Task<IResult> UpdateBookmarkAsync(Guid bookId, Guid bookmarkId, [FromBody] SaveBookmarkDto body, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) =>
+        WithProfileAsync(user, async profileId => await manager.UpdateBookmarkAsync(profileId, bookId, bookmarkId, body.Note, ct) ? Results.NoContent() : Results.NotFound());
+
+    private static Task<IResult> RemoveBookmarkAsync(Guid bookId, Guid bookmarkId, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) =>
+        WithProfileAsync(user, async profileId => await manager.RemoveBookmarkAsync(profileId, bookId, bookmarkId, ct) ? Results.NoContent() : Results.NotFound());
+
+    private static Task<IResult> GetHistoryAsync([FromQuery] int? skip, [FromQuery] int? take, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) =>
+        WithProfileAsync(user, async profileId => Results.Ok(await manager.GetHistoryAsync(profileId, user.GetMediaAccessFilter(), CanRemoveHistory(user), skip ?? 0, take ?? 50, ct)));
+
+    private static Task<IResult> RemoveHistoryAsync([FromBody] RemoveHistoryRequest body, ClaimsPrincipal user, IReadingManager manager, CancellationToken ct) =>
+        WithProfileAsync(user, async profileId =>
+        {
+            if (!CanRemoveHistory(user)) return Results.Forbid();
+            return body.IsValid
+                ? Results.Ok(await manager.RemoveHistoryAsync(profileId, body.Ids, ct))
+                : Results.Problem($"Pick between 1 and {RemoveHistoryRequest.MaxEntries} entries.", statusCode: StatusCodes.Status400BadRequest);
+        });
+
+    private static bool CanRemoveHistory(ClaimsPrincipal user) => !user.GetMediaAccessFilter().LimitsAnyRating();
+
+    private static async Task<IResult> WithProfileAsync(ClaimsPrincipal user, Func<Guid, Task<IResult>> act) =>
+        user.GetProfileId() is { } profileId ? await act(profileId) : Results.Forbid();
+
+    private static IResult OrNotFound<T>(T? value) where T : class => value == null ? Results.NotFound() : Results.Ok(value);
+}

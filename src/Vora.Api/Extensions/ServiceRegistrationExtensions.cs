@@ -372,6 +372,7 @@ public static class ServiceRegistrationExtensions
 
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.WatchHistoryBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.RatingsBackupSection>();
+        services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.ReadingBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.PlaylistsBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.WatchlistsBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.StationsBackupSection>();
@@ -535,6 +536,9 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IMediaArtworkRepository, MediaArtworkRepository>();
         services.AddScoped<IMediaDedupeRepository, MediaDedupeRepository>();
         services.AddScoped<IMediaRepository, MediaRepository>();
+        services.AddScoped<Vora.Application.Books.Scanning.IBookScanRepository, BookScanRepository>();
+        services.AddScoped<Vora.Application.Books.IBookRepository, BookRepository>();
+        services.AddScoped<Vora.Application.Books.IReadingStateRepository, ReadingStateRepository>();
         services.AddScoped<Vora.Application.Maintenance.IStorageReferenceRepository, StorageReferenceRepository>();
         services.AddScoped<Vora.Application.Maintenance.IDatabaseSizeReader, DatabaseSizeReader>();
         services.AddScoped<IMusicRepository, MusicRepository>();
@@ -628,6 +632,12 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IIptvManager, IptvManager>();
         services.AddScoped<Vora.Application.Iptv.IIptvHealthCheckService, Vora.Application.Iptv.IptvHealthCheckService>();
         services.AddScoped<ILibraryManager, LibraryManager>();
+        services.AddScoped<Vora.Application.Books.IReadingManager, Vora.Application.Books.ReadingManager>();
+        services.AddSingleton<Vora.Application.Books.IAudiobookSegments, Vora.Infrastructure.Books.FFmpegAudiobookSegments>();
+        services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookTagReader, Vora.Application.Books.Scanning.AudiobookTagReader>();
+        services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookProbe, Vora.Infrastructure.Books.FFprobeAudiobookProbe>();
+        services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookReader, Vora.Application.Books.Scanning.AudiobookReader>();
+        services.AddScoped<Vora.Application.Books.Scanning.IAudiobookScanManager, Vora.Application.Books.Scanning.AudiobookScanManager>();
         services.AddScoped<ILibraryMigrationManager, LibraryMigrationManager>();
         services.AddSingleton<ILibraryMigrationJobRunner, LibraryMigrationJobRunner>();
         services.AddScoped<IMediaAnalyzerManager, MediaAnalyzerManager>();
@@ -970,6 +980,21 @@ public static class ServiceRegistrationExtensions
             client.DefaultRequestHeaders.Add("User-Agent", "Vora/1.0 (Skip Markers)");
             client.DefaultRequestHeaders.Add("Accept", "application/json");
         }).AddResilienceHandler("theintrodb", pipeline => pipeline.AddTimeout(TimeSpan.FromSeconds(15)));
+        foreach (var catalogue in new[]
+        {
+            Vora.Plugins.Providers.OpenLibrary.OpenLibraryBookProvider.HttpClientName,
+            Vora.Plugins.Providers.Audnexus.AudnexusBookProvider.HttpClientName,
+            Vora.Plugins.Providers.Metron.MetronComicProvider.HttpClientName,
+            Vora.Plugins.Providers.ComicVine.ComicVineComicProvider.HttpClientName,
+        })
+        {
+            services.AddHttpClient(catalogue, client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+                client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", $"Vora/{ServerVersion.Read(typeof(WorkerHub).Assembly).Version}");
+                client.DefaultRequestHeaders.Add("Accept", "application/json");
+            });
+        }
         services.AddHttpClient(LrcLibLyricsProvider.HttpClientName, client =>
         {
             client.Timeout = Timeout.InfiniteTimeSpan;

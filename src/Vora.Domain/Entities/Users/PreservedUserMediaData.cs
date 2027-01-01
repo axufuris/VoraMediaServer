@@ -19,4 +19,6 @@ public class PreservedUserMediaData
     public bool IsHiddenFromContinueWatching { get; set; }
     public DateTime? LastPlayedAt { get; set; }
     public DateTime? StateChangedAt { get; set; }
+
+    public string? ReadingJson { get; set; }
 }

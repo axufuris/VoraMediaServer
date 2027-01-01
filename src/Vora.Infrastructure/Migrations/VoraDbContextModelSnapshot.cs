@@ -229,6 +229,57 @@ namespace Vora.Infrastructure.Migrations
                     b.ToTable("MediaItemEmbeddings");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Books.BookSeries", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("MatchKey")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Overview")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MatchKey")
+                        .IsUnique();
+
+                    b.ToTable("BookSeries");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Books.BookWork", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("MatchKey")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MatchKey")
+                        .IsUnique();
+
+                    b.ToTable("BookWorks");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Collections.CollectionArtwork", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1170,6 +1221,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<string>("ArtworkProviderId")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
+
+                    b.Property<string>("DefaultAgeRating")
+                        .HasColumnType("text");
 
                     b.Property<bool>("EnableCreditsDetection")
                         .HasColumnType("boolean");
@@ -2242,6 +2296,41 @@ namespace Vora.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("MediaItemAudioFingerprints");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Media.MediaItemChapter", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<double>("EndSeconds")
+                        .HasColumnType("double precision");
+
+                    b.Property<Guid>("MediaItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<double>("StartSeconds")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MediaItemId", "Position");
+
+                    b.ToTable("MediaChapters");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Media.MediaItemMarker", b =>
@@ -4754,6 +4843,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<decimal?>("Rating")
                         .HasColumnType("numeric");
 
+                    b.Property<string>("ReadingJson")
+                        .HasColumnType("text");
+
                     b.Property<double>("ResumePositionSeconds")
                         .HasColumnType("double precision");
 
@@ -4909,6 +5001,48 @@ namespace Vora.Infrastructure.Migrations
                     b.HasIndex("TitleId");
 
                     b.ToTable("ProfileTitlePlaybackChoices");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Users.ReadingHistoryEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DeviceName")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsClosed")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("LastReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("MediaItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double>("Progress")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MediaItemId");
+
+                    b.HasIndex("ProfileId", "LastReadAt");
+
+                    b.HasIndex("ProfileId", "MediaItemId");
+
+                    b.ToTable("ReadingHistory");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Users.RecommendationSnapshot", b =>
@@ -5096,6 +5230,57 @@ namespace Vora.Infrastructure.Migrations
                     b.ToTable("UserAlbumRatings");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Users.UserAnnotation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Color")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Locator")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("MediaItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("PageIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<double?>("PositionSeconds")
+                        .HasColumnType("double precision");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("QuotedText")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MediaItemId");
+
+                    b.HasIndex("ProfileId", "MediaItemId");
+
+                    b.ToTable("UserAnnotations");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Users.UserArtistRating", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5234,6 +5419,14 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<bool>("AiMusicPlaylistsEnabled")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("AllowedBookRatings")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("AllowedComicRatings")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<string>("AllowedIptvPlaylistIds")
                         .IsRequired()
@@ -5413,6 +5606,66 @@ namespace Vora.Infrastructure.Migrations
                     b.ToTable("UserProviderConnections");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Users.UserReadingState", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsFinished")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsHiddenFromContinue")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LastReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Locator")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("MediaItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("PageIndex")
+                        .HasColumnType("integer");
+
+                    b.Property<double?>("PlaybackSpeed")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("PositionSeconds")
+                        .HasColumnType("double precision");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<double>("Progress")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("TimesFinished")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MediaItemId");
+
+                    b.HasIndex("ProfileId", "LastReadAt");
+
+                    b.HasIndex("ProfileId", "MediaItemId")
+                        .IsUnique();
+
+                    b.ToTable("UserReadingStates");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Webhooks.WebhookConnection", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5460,6 +5713,86 @@ namespace Vora.Infrastructure.Migrations
                     b.HasIndex("ProviderId");
 
                     b.ToTable("WebhookConnections");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Books.Book", b =>
+                {
+                    b.HasBaseType("Vora.Domain.Entities.Media.MediaItem");
+
+                    b.Property<string>("Asin")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<string>("Authors")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("FolderPath")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
+                    b.Property<string>("Format")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<bool>("IsAbridged")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Isbn")
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)");
+
+                    b.Property<string>("Language")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<double?>("LengthSeconds")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("Narrators")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("OpenLibraryWorkId")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int?>("PageCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Publisher")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<Guid?>("SeriesId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("SeriesPosition")
+                        .HasPrecision(8, 2)
+                        .HasColumnType("numeric(8,2)");
+
+                    b.Property<string>("Subtitle")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid?>("WorkId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("WorkLinkSource")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasIndex("Asin");
+
+                    b.HasIndex("Isbn");
+
+                    b.HasIndex("SeriesId");
+
+                    b.HasIndex("WorkId");
+
+                    b.HasDiscriminator().HasValue("Book");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Media.Episode", b =>
@@ -6043,6 +6376,17 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("MediaItem");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Media.MediaItemChapter", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Media.MediaItem", "MediaItem")
+                        .WithMany()
+                        .HasForeignKey("MediaItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MediaItem");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Media.MediaItemMarker", b =>
                 {
                     b.HasOne("Vora.Domain.Entities.Media.MediaItem", "MediaItem")
@@ -6398,6 +6742,25 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Users.ReadingHistoryEntry", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Media.MediaItem", "MediaItem")
+                        .WithMany()
+                        .HasForeignKey("MediaItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Vora.Domain.Entities.Users.UserProfile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MediaItem");
+
+                    b.Navigation("Profile");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Users.RecommendationSnapshot", b =>
                 {
                     b.HasOne("Vora.Domain.Entities.Users.UserProfile", null)
@@ -6430,6 +6793,25 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Album");
+
+                    b.Navigation("Profile");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Users.UserAnnotation", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Media.MediaItem", "MediaItem")
+                        .WithMany()
+                        .HasForeignKey("MediaItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Vora.Domain.Entities.Users.UserProfile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MediaItem");
 
                     b.Navigation("Profile");
                 });
@@ -6532,6 +6914,42 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Users.UserReadingState", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Media.MediaItem", "MediaItem")
+                        .WithMany()
+                        .HasForeignKey("MediaItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Vora.Domain.Entities.Users.UserProfile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MediaItem");
+
+                    b.Navigation("Profile");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Books.Book", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Books.BookSeries", "Series")
+                        .WithMany("Books")
+                        .HasForeignKey("SeriesId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Vora.Domain.Entities.Books.BookWork", "Work")
+                        .WithMany("Editions")
+                        .HasForeignKey("WorkId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Series");
+
+                    b.Navigation("Work");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Media.Episode", b =>
                 {
                     b.HasOne("Vora.Domain.Entities.Media.Season", "Season")
@@ -6567,6 +6985,16 @@ namespace Vora.Infrastructure.Migrations
             modelBuilder.Entity("Vora.Domain.Entities.Actors.Actor", b =>
                 {
                     b.Navigation("Roles");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Books.BookSeries", b =>
+                {
+                    b.Navigation("Books");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Books.BookWork", b =>
+                {
+                    b.Navigation("Editions");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Iptv.IptvPlaylist", b =>

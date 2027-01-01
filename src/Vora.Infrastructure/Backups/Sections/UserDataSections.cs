@@ -403,6 +403,95 @@ public sealed class RatingsBackupSection : IBackupSection
             .AddRange(BackupItemKind.MediaItem, likes.Select(l => l.TrackId));
 }
 
+public sealed class ReadingBackupSection(VoraDbContext db, BackupReferenceMapper references) : IBackupSection
+{
+    private static readonly BackupRowNoun StateNoun = new("book place", "book places");
+    private static readonly BackupRowNoun HistoryNoun = new("book history entry", "book history entries");
+    private static readonly BackupRowNoun AnnotationNoun = new("bookmark", "bookmarks");
+
+    public string Key => "users.reading";
+    public string DisplayName => "Books: Progress, History & Bookmarks";
+    public BackupSectionGroup Group => BackupSectionGroup.UserData;
+    public bool RequiresExplicitConfirm => true;
+    public bool CanGrowLarge => false;
+    public string? DestructiveWarning => "Replaces every profile's place in its books, listening history and bookmarks.";
+
+    public async Task WriteAsync(IBackupWriter writer, CancellationToken ct)
+    {
+        var states = await db.UserReadingStates.AsNoTracking().ToListAsync(ct);
+        var history = await db.ReadingHistory.AsNoTracking().ToListAsync(ct);
+        var annotations = await db.UserAnnotations.AsNoTracking().ToListAsync(ct);
+
+        await writer.WriteJsonAsync($"{Key}/states.json", states, ct);
+        await writer.WriteJsonAsync($"{Key}/history.json", history, ct);
+        await writer.WriteJsonAsync($"{Key}/bookmarks.json", annotations, ct);
+        await references.WriteIdentitiesAsync(writer, Key, References(states, history, annotations), ct);
+    }
+
+    public async Task<BackupSectionImportResult> ReadAsync(IBackupReader reader, CancellationToken ct)
+    {
+        var states = await reader.ReadJsonAsync<List<UserReadingState>>($"{Key}/states.json", ct);
+        var history = await reader.ReadJsonAsync<List<ReadingHistoryEntry>>($"{Key}/history.json", ct);
+        var annotations = await reader.ReadJsonAsync<List<UserAnnotation>>($"{Key}/bookmarks.json", ct);
+
+        var tally = new BackupSkipTally();
+        var resolver = await references.ReadResolverAsync(reader, Key, References(states ?? [], history ?? [], annotations ?? []), ct);
+        var profileIds = await db.UserProfiles.Select(p => p.Id).ToHashSetAsync(ct);
+        var imported = 0;
+
+        if (states != null)
+        {
+            var restorable = Remap(states, s => s.ProfileId, s => s.MediaItemId, (s, id) => s.MediaItemId = id, profileIds, resolver, tally, StateNoun);
+            restorable = BackupTableSync.KeepOnePer(restorable, s => (s.ProfileId, s.MediaItemId), s => s.UpdatedAt, tally, StateNoun);
+            await BackupTableSync.ReplaceAsync(db, db.UserReadingStates, restorable, ct);
+            imported += restorable.Count;
+        }
+        if (history != null)
+        {
+            var restorable = Remap(history, h => h.ProfileId, h => h.MediaItemId, (h, id) => h.MediaItemId = id, profileIds, resolver, tally, HistoryNoun);
+            await BackupTableSync.ReplaceAsync(db, db.ReadingHistory, restorable, ct);
+            imported += restorable.Count;
+        }
+        if (annotations != null)
+        {
+            var restorable = Remap(annotations, a => a.ProfileId, a => a.MediaItemId, (a, id) => a.MediaItemId = id, profileIds, resolver, tally, AnnotationNoun);
+            await BackupTableSync.ReplaceAsync(db, db.UserAnnotations, restorable, ct);
+            imported += restorable.Count;
+        }
+        return tally.ToResult(imported);
+    }
+
+    private static List<T> Remap<T>(
+        List<T> rows, Func<T, Guid> profileId, Func<T, Guid> bookId, Action<T, Guid> setBookId,
+        HashSet<Guid> profileIds, BackupReferenceResolver resolver, BackupSkipTally tally, BackupRowNoun noun)
+    {
+        var restorable = new List<T>();
+        foreach (var row in rows)
+        {
+            if (!profileIds.Contains(profileId(row)))
+            {
+                tally.Skip(noun, BackupSkipReason.MissingProfile);
+            }
+            else if (resolver.Resolve(BackupItemKind.MediaItem, bookId(row)) is not { } found)
+            {
+                tally.Skip(noun, BackupSkipReason.MissingItem);
+            }
+            else
+            {
+                setBookId(row, found);
+                restorable.Add(row);
+            }
+        }
+        return restorable;
+    }
+
+    private static BackupItemReferences References(List<UserReadingState> states, List<ReadingHistoryEntry> history, List<UserAnnotation> annotations) =>
+        new BackupItemReferences()
+            .AddRange(BackupItemKind.MediaItem, states.Select(s => s.MediaItemId))
+            .AddRange(BackupItemKind.MediaItem, history.Select(h => h.MediaItemId))
+            .AddRange(BackupItemKind.MediaItem, annotations.Select(a => a.MediaItemId));
+}
+
 public sealed class ExternalConnectionsBackupSection : EntityTableBackupSection<UserProviderConnection>
 {
     private static readonly BackupRowNoun Noun = new("linked account", "linked accounts");

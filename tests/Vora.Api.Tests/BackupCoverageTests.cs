@@ -57,6 +57,9 @@ public class BackupCoverageTests : IClassFixture<VoraApiTestFactory>
         ["UserAlbumRatings"] = "users.ratings",
         ["UserArtistRatings"] = "users.ratings",
         ["TrackLikes"] = "users.ratings",
+        ["UserReadingStates"] = "users.reading",
+        ["ReadingHistory"] = "users.reading",
+        ["UserAnnotations"] = "users.reading",
         ["Playlists"] = "users.playlists",
         ["PlaylistItems"] = "users.playlists",
         ["SmartPlaylists"] = "users.playlists",
@@ -78,6 +81,9 @@ public class BackupCoverageTests : IClassFixture<VoraApiTestFactory>
     private static readonly Dictionary<string, string> LeftOut = new()
     {
         ["MediaParts"] = Scanned,
+        ["MediaChapters"] = Scanned,
+        ["BookSeries"] = Scanned,
+        ["BookWorks"] = Scanned,
         ["MediaAudioTracks"] = Scanned,
         ["MediaVideoTracks"] = Scanned,
         ["MediaCastMembers"] = Scanned,
