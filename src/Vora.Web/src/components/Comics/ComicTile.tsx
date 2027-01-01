@@ -2,6 +2,7 @@ import type { ComicIssueItem, ComicSeriesItem } from '../../api/Comics/comicServ
 import ComicIssueCard from './ComicIssueCard';
 import ComicSeriesCard from './ComicSeriesCard';
 import { useComicActions } from './useComicActions';
+import { useComicSeriesMenu } from './useComicSeriesMenu';
 import { useOpenedMenu } from './useOpenedMenu';
 
 interface ComicTileProps {
@@ -14,11 +15,13 @@ interface ComicTileProps {
 export default function ComicTile({ series, issue, serverId, onChanged }: ComicTileProps) {
     const actions = useComicActions(serverId, onChanged);
     const { openMenu, menu } = useOpenedMenu();
+    const { openMenu: openSeriesMenu, menu: seriesMenu } = useComicSeriesMenu(actions, serverId);
     return (
         <>
-            {series && <ComicSeriesCard series={series} actions={actions} size="md" onMenu={(shown, at) => openMenu(shown.title, actions.seriesMenu(shown), at)} />}
+            {series && <ComicSeriesCard series={series} actions={actions} size="md" onMenu={openSeriesMenu} />}
             {issue && <ComicIssueCard issue={issue} actions={actions} size="md" namesSeries onMenu={(shown, at) => openMenu(shown.title, actions.issueMenu(shown), at)} />}
             {menu}
+            {seriesMenu}
         </>
     );
 }
