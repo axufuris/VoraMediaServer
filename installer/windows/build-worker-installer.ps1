@@ -15,7 +15,7 @@ $ProgressPreference = 'SilentlyContinue'
 Import-Module (Join-Path $PSScriptRoot 'Bundle.psm1') -Force
 
 if ($Version -notmatch '^\d{1,9}\.\d{1,9}\.\d{1,9}$') { throw "Version must be X.Y.Z, not '$Version'." }
-foreach ($tool in @('ffmpeg.exe', 'ffprobe.exe')) {
+foreach ($tool in @('ffmpeg.exe', 'ffprobe.exe', 'whisper\whisper-cli.exe')) {
     if (-not (Test-Path -LiteralPath (Join-Path $Bundle "tools\$tool"))) { throw "$Bundle has no tools\$tool; run build-bundle.ps1 first." }
 }
 
@@ -45,12 +45,15 @@ if ($versionLine -notmatch [regex]::Escape($Version)) { throw "The published wor
 $licenses = Join-Path $stage 'licenses'
 New-Item -ItemType Directory -Path $licenses | Out-Null
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination (Join-Path $licenses 'Vora-LICENSE.txt')
+New-Item -ItemType Directory -Path (Join-Path $licenses 'whisper.cpp') | Out-Null
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'notices\whisper.cpp-LICENSE.txt') -Destination (Join-Path $licenses 'whisper.cpp\LICENSE.txt')
 @(
     "Vora Transcode Worker $Version is free software under the GNU Affero General Public License v3 (Vora-LICENSE.txt).",
     "Source: https://github.com/$Repository/tree/v$Version",
     '',
     'It includes:',
     "- jellyfin-ffmpeg $($deps.ffmpeg.version) (ffmpeg.exe, ffprobe.exe), $($deps.ffmpeg.license). Source: $($deps.ffmpeg.source)",
+    "- whisper.cpp $($deps.whisper.version), $($deps.whisper.license) (whisper.cpp\LICENSE.txt). Source: $($deps.whisper.source)",
     '- The .NET runtime, MIT. Source: https://github.com/dotnet/runtime'
 ) | Set-Content -LiteralPath (Join-Path $licenses 'THIRD-PARTY-NOTICES.txt') -Encoding utf8
 

@@ -54,7 +54,8 @@ public sealed class JobRunnerTests : IDisposable
             processes,
             () => new HttpClient(_server, disposeHandler: false),
             Fast,
-            NullLogger<JobRunner>.Instance);
+            NullLogger<JobRunner>.Instance,
+            new NoSpeech());
 
     private string SourceFile(string name = "movie.mkv", int size = 16)
     {

@@ -54,7 +54,8 @@ Source: "{#AppDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Source: "{#UpdaterDir}\*"; DestDir: "{app}\updater"; Flags: ignoreversion recursesubdirs
 Source: "{#ToolsDir}\ffmpeg.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "{#ToolsDir}\ffprobe.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
-Source: "{#LicensesDir}\*"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "{#ToolsDir}\whisper\*"; DestDir: "{app}\tools\whisper"; Flags: ignoreversion
+Source: "{#LicensesDir}\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{srcexe}"; DestDir: "{app}\setup"; DestName: "Vora-Worker-Setup.exe"; Flags: external ignoreversion
 
 [Icons]

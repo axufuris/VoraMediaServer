@@ -19,7 +19,7 @@ So the order of work builds the shared pieces with the worker as their first use
 
 | Where | What |
 |---|---|
-| `C:\Program Files\Vora Worker\` | single-file self-contained `win-x64` publishes of `Vora.Worker.exe` and `updater\Vora.Updater.exe`, `tools\` (`ffmpeg.exe`, `ffprobe.exe` from the same jellyfin-ffmpeg build the server bundles), `licenses\` (Vora's AGPL, third-party notices with the ffmpeg source), and `setup\Vora-Worker-Setup.exe`, a copy of the installer for the Start Menu's settings entry. Read-only to the service. |
+| `C:\Program Files\Vora Worker\` | single-file self-contained `win-x64` publishes of `Vora.Worker.exe` and `updater\Vora.Updater.exe`, `tools\` (`ffmpeg.exe`, `ffprobe.exe` from the same jellyfin-ffmpeg build the server bundles, and `whisper\` for read-along, which is only offered when it runs: it needs the Visual C++ runtime, which this installer doesn't add), `licenses\` (Vora's AGPL, third-party notices with the ffmpeg source), and `setup\Vora-Worker-Setup.exe`, a copy of the installer for the Start Menu's settings entry. Read-only to the service. |
 | `C:\ProgramData\Vora Worker\` | `worker.json` (settings, below), `logs\`, `temp\` (the worker's `Vora:TempDirectory`), `updates\`. Inheritance cut; SYSTEM and Administrators full, `NT SERVICE\VoraWorker` modify (and the named user, if one runs it); `logs\` also readable by Users. |
 
 - **`VoraWorkerUpdate`** service: manual start, Local System, its security descriptor adds start and query for the `VoraWorker` service SID only (`UpdateServiceSecurity`); runs only to install a verified update.
