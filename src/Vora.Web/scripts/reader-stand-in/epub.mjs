@@ -46,10 +46,13 @@ const address = name => `content/${encodeURI(name)}`
 
 const seconds = (clock = '0') => clock.replace(/s$/, '').split(':').reduce((total, part) => total * 60 + Number(part), 0)
 
-const words = text => text.replace(/<head[\s\S]*?<\/head>/i, '').replace(/<[^>]+>/g, '').length
+const afterFirst = (text, mark) => text.includes(mark) ? text.slice(text.indexOf(mark) + mark.length) : text
+const plain = markup => markup.split('<').map((piece, index) => index ? afterFirst(piece, '>') : piece).join('')
+const withoutComments = markup => markup.split('<!--').map((piece, index) => index ? afterFirst(piece, '-->') : piece).join('')
+const words = page => plain(afterFirst(page, '</head>')).length
 
 export function openEpub(entries) {
-    const text = name => entries.get(name)?.toString('utf8').replace(/<!--[\s\S]*?-->/g, '') ?? ''
+    const text = name => withoutComments(entries.get(name)?.toString('utf8') ?? '')
     const opfName = tags(text('META-INF/container.xml'), 'rootfile')[0]['full-path']
     const root = path.dirname(opfName)
     const opf = text(opfName)
@@ -75,7 +78,7 @@ export function openEpub(entries) {
     const navToc = nav ? text(nav.name).match(/<nav[^>]*epub:type="toc"[\s\S]*?<\/nav>/)?.[0] ?? '' : ''
     const toc = tags(navToc, 'a').map(a => ({
         href: `content/${path.join(path.dirname(nav.name), a.href)}`,
-        title: a.body.replace(/<[^>]+>/g, '').trim(),
+        title: plain(a.body).trim(),
     }))
 
     const manifest = {
