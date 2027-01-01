@@ -14,8 +14,8 @@ A profile marks books, audiobooks, comics, series and people. Live TV and radio 
 ## In the web app
 
 - `useFavorites(serverId)` holds the ids once per server and profile for every component that asks. A change shows at once and goes back if the server refuses it. On an older server `favorites` stays empty and nothing about favorites is drawn.
-- A heart sits on a book's page and beside the heading of a series or a person. Elsewhere it is an entry in the right-click menu (`menuFor`).
-- The library's **Favorites** tab is `FavoriteBooks`: books, series, then people.
+- A heart (`HeroFavorite`) sits on the page of a book, a comic series and an issue, and beside the heading of a book series or a person. Elsewhere it is an entry in the right-click menu (`menuFor`).
+- The library's **Favorites** tab is `FavoriteBooks`: books, series, then people. A comic library's is `FavoriteComics`: series, issues, then creators.
 
 ## Tests
 

@@ -202,6 +202,7 @@ export interface ComicSeriesQuery {
     publisher?: string;
     search?: string;
     status?: ComicStatus;
+    favorite?: boolean;
     sort?: ComicSeriesSort;
     descending?: boolean;
     skip?: number;
@@ -209,6 +210,8 @@ export interface ComicSeriesQuery {
 }
 
 export interface ComicIssueQuery {
+    libraryId?: string;
+    favorite?: boolean;
     seriesId?: string;
     runId?: string;
     personId?: string;
@@ -252,8 +255,8 @@ export const comicService = {
     getIssue: async (issueId: string, serverId?: string): Promise<ComicIssueDetails> =>
         (await apiClient.get<ComicIssueDetails>(`/comics/issues/${issueId}`, { serverId })).data,
 
-    getPeople: async (libraryId: string, serverId?: string): Promise<ComicPerson[]> =>
-        (await apiClient.get<ComicPerson[]>('/comics/people', { params: { libraryId }, serverId })).data,
+    getPeople: async (libraryId: string, serverId?: string, favorite?: boolean): Promise<ComicPerson[]> =>
+        (await apiClient.get<ComicPerson[]>('/comics/people', { params: { libraryId, favorite }, serverId })).data,
 
     getTopics: async (libraryId: string, kind: ComicTopicKind, serverId?: string): Promise<ComicTopic[]> =>
         (await apiClient.get<ComicTopic[]>('/comics/topics', { params: { libraryId, kind }, serverId })).data,

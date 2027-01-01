@@ -10,6 +10,9 @@ import ComicSeriesPage from './ComicSeriesPage';
 
 const mocks = vi.hoisted(() => ({ getSeries: vi.fn(), getIssue: vi.fn(), getAllIssues: vi.fn(), markFinished: vi.fn(), markSeries: vi.fn() }));
 
+const favorites = vi.hoisted(() => ({ getFavorites: vi.fn(), addFavorite: vi.fn(), removeFavorite: vi.fn() }));
+
+vi.mock('../../../api/Favorites/favoriteService', () => ({ favoriteService: favorites }));
 vi.mock('../../../api/Comics/comicService', () => ({ comicService: mocks }));
 vi.mock('../../../hooks/useSignalREvent', () => ({ useSignalREvent: () => undefined }));
 
@@ -34,6 +37,8 @@ const show = (path: string) => render(
 beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    favorites.getFavorites.mockResolvedValue({ titles: ['s2'], series: [], people: [] });
+    favorites.addFavorite.mockResolvedValue(undefined);
     mocks.getSeries.mockResolvedValue(madeUpSeriesDetails());
     mocks.getIssue.mockResolvedValue(madeUpIssueDetails(2));
     mocks.getAllIssues.mockResolvedValue([madeUpIssue(1), madeUpIssue(2)]);
@@ -94,6 +99,15 @@ describe('ComicIssuePage', () => {
 
         expect(await screen.findByText('Page 9 of 22')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Continue reading' })).toBeInTheDocument();
+    });
+
+    it('marks an issue as a favorite from its page', async () => {
+        show('/comic/i2');
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Add to favorites' }));
+
+        expect(favorites.addFavorite).toHaveBeenCalledWith('titles', 'i2', undefined);
+        expect(await screen.findByRole('button', { name: 'Remove from favorites' })).toBeInTheDocument();
     });
 
     it('reads the file that was picked', async () => {
