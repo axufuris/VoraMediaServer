@@ -64,7 +64,7 @@ public sealed class ComicDetailsManager(
     public async Task<bool> HasWorkAsync(Guid libraryId, CancellationToken cancellationToken = default) =>
         await GetProvidersAsync(libraryId, cancellationToken) is { Count: > 0 } asked
         && ((await comics.GetDueRunsAsync(libraryId, Ids(asked), DateTime.UtcNow - CatalogTimes.AskAgainAfter, Beginning, cancellationToken)).Count > 0
-            || await comics.HasPicturesToFindAsync(libraryId, Ids(asked), DateTime.UtcNow - CatalogTimes.AskAgainAfter, cancellationToken));
+            || await comics.HasPicturesToFindAsync(libraryId, Ids(asked.Where(p => p.PicturesPerRequest > 0)), DateTime.UtcNow - CatalogTimes.AskAgainAfter, cancellationToken));
 
     public async Task LookUpLibraryAsync(Guid libraryId, DateTime? refreshedBefore, ITaskProgressReporter progress, CancellationToken cancellationToken = default)
     {
@@ -99,11 +99,11 @@ public sealed class ComicDetailsManager(
     private async Task<int> LookUpPicturesAsync(Guid libraryId, Run run, DateTime askAgainBefore, ITaskProgressReporter progress, CancellationToken cancellationToken)
     {
         int found = 0, announced = 0;
-        foreach (var provider in run.Asked.ToList())
+        foreach (var provider in run.Asked.Where(p => p.PicturesPerRequest > 0).ToList())
         {
             var wanted = await comics.GetPicturesToFindAsync(libraryId, provider.Id, askAgainBefore, cancellationToken);
             var done = 0;
-            foreach (var batch in wanted.GroupBy(picture => picture.Kind).SelectMany(kind => kind.Chunk(Math.Max(1, provider.PicturesPerRequest))))
+            foreach (var batch in wanted.GroupBy(picture => picture.Kind).SelectMany(kind => kind.Chunk(provider.PicturesPerRequest)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 progress.Report($"Looking up pictures ({done += batch.Length}/{wanted.Count})");

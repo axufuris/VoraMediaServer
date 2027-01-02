@@ -961,10 +961,13 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         await db.Actors.ExecuteUpdateAsync(set => set.SetProperty(a => a.ProfileImageUrl, (string?)null), Token);
     }
 
-    private static void HasPictures(IComicMetadataProvider catalog) =>
+    private static void HasPictures(IComicMetadataProvider catalog)
+    {
+        catalog.PicturesPerRequest.Returns(1);
         catalog.GetPicturesAsync(Arg.Any<ComicPictureKind>(), Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>()).Returns(call =>
             CatalogAnswer<IReadOnlyList<ComicPicture>>.Found(call.Arg<IReadOnlyList<string>>()
                 .Select(id => new ComicPicture(id, id == "2" ? null : "https://example.org/" + id + ".png", "https://example.org/about/" + id)).ToList()));
+    }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task Characters_and_creators_get_the_sources_picture_once_and_its_credit()

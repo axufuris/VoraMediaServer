@@ -126,20 +126,6 @@ public sealed partial class MetronComicProvider : IComicMetadataProvider, IPlugi
         return CatalogAnswer<ComicIssueMetadata>.NotFound();
     }
 
-    public async Task<CatalogAnswer<IReadOnlyList<ComicPicture>>> GetPicturesAsync(ComicPictureKind kind, IReadOnlyList<string> providerIds, CancellationToken cancellationToken = default)
-    {
-        var resource = kind switch
-        {
-            ComicPictureKind.StoryArc => "arc",
-            ComicPictureKind.Character => "character",
-            ComicPictureKind.Team => "team",
-            _ => "creator",
-        };
-        if (providerIds.Select(ComicIds.Clean).OfType<string>().FirstOrDefault() is not { } id) return CatalogAnswer<IReadOnlyList<ComicPicture>>.NotFound();
-        var answer = await GetAsync($"{resource}/{id}/", cancellationToken);
-        return answer.Map(json => (IReadOnlyList<ComicPicture>)[new ComicPicture(id, json.Root.Text("image"), json.Root.Text("resource_url"))]);
-    }
-
     public Task<PluginConnectionTestResult> TestConnectionAsync(IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken = default)
     {
         var token = settings.GetValueOrDefault(ApiTokenSetting)?.Trim();
