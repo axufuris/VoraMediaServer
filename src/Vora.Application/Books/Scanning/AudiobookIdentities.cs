@@ -104,7 +104,7 @@ public static partial class AudiobookIdentities
             title = called.Groups["Title"].Value;
         }
 
-        var match = new[] { SeriesSuffix(), SeriesInBrackets(), SeriesPrefix() }.Select(pattern => pattern.Match(title)).FirstOrDefault(m => m.Success);
+        var match = new[] { SeriesSuffix(), SeriesInBrackets(), SeriesPrefix(), SeriesInBracketsFirst() }.Select(pattern => pattern.Match(title)).FirstOrDefault(m => m.Success);
         if (match == null) return new SplitName(title, null, null, year, subtitle);
 
         var series = match.Groups["Series"] is { Success: true } group ? group.Value.Trim() : null;
@@ -155,6 +155,9 @@ public static partial class AudiobookIdentities
 
     [GeneratedRegex(@"^(?<Series>\p{L}[^:#]*?),?\s+#(?<Position>\d{1,4}(?:\.\d+)?)\s*(?::|\s[-\u2013])\s*(?<Title>\S.*)$")]
     private static partial Regex SeriesPrefix();
+
+    [GeneratedRegex(@"^[\[(](?<Series>\p{L}[^()\[\]#]*?)\s*,?\s+(?:(?:Book|Bk|Volume|Vol)\b\.?\s*#?|#)\s*(?<Position>\d{1,4}(?:\.\d+)?)[\])]\s*(?:[:\u2013-]\s*)?(?<Title>\S.*)$", RegexOptions.IgnoreCase)]
+    private static partial Regex SeriesInBracketsFirst();
 
     [GeneratedRegex(@"^(?<Title>.+?)\s*:\s+(?<Subtitle>(?:an?|the)\s+(?:[^:]*\s)?(?:novel|novella|memoir))$", RegexOptions.IgnoreCase)]
     private static partial Regex NovelSubtitle();

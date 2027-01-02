@@ -26,6 +26,21 @@ internal sealed class BookReferences(VoraDbContext context)
         return series;
     }
 
+    public async Task<decimal?> NumberInAsync(BookSeries series, Book book, Guid? workId, string givenName, decimal number, CancellationToken cancellationToken)
+    {
+        if (BookNames.TitleKey(givenName) == BookNames.TitleKey(series.Name)) return number;
+
+        var others = await context.Books.AsNoTracking()
+            .Where(b => b.SeriesId == series.Id && b.Id != book.Id && b.SeriesPosition != null && (b.SeriesPosition == number || (b.WorkId != null && b.WorkId == workId)))
+            .OrderBy(b => b.AddedAt)
+            .ThenBy(b => b.Id)
+            .Select(b => new { b.WorkId, b.SeriesPosition })
+            .ToListAsync(cancellationToken);
+        if (others.FirstOrDefault(b => b.WorkId != null && b.WorkId == workId) is { } sameWork) return sameWork.SeriesPosition;
+        var lostItsNumber = book.SeriesId == series.Id && book.SeriesPosition == null;
+        return lostItsNumber && others.Count > 0 ? null : number;
+    }
+
     public async Task<BookWork> EnsureWorkAsync(string title, string? author, Guid? bookId, CancellationToken cancellationToken)
     {
         if (await WorkOfTheSameTitleAsync(title, author, bookId, cancellationToken) is { } shared) return shared;

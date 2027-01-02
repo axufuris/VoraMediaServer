@@ -198,8 +198,11 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
         if (match.Series.Count > 0 && Takes(BookDetail.Series, nameof(Book.Series), book.SeriesId == null, true))
         {
             var place = match.Series[0];
-            book.SeriesId = (await _references.EnsureSeriesAsync(place.Name, match.Authors.FirstOrDefault()?.Name ?? book.Authors, cancellationToken)).Id;
-            book.SeriesPosition = decimal.TryParse(place.Position, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var position) && position < 100_000 ? Math.Round(position, 2) : null;
+            var series = await _references.EnsureSeriesAsync(place.Name, match.Authors.FirstOrDefault()?.Name ?? book.Authors, cancellationToken);
+            book.SeriesPosition = decimal.TryParse(place.Position, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var position) && position < 100_000
+                ? await _references.NumberInAsync(series, book, book.WorkId, place.Name, Math.Round(position, 2), cancellationToken)
+                : null;
+            book.SeriesId = series.Id;
         }
 
         var people = MediaCastRole.None;

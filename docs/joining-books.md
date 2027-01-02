@@ -32,13 +32,16 @@ Two people become one when their names fit ("E. R. Burrows" and "Edgar Rice Burr
 
 ## Series (`SeriesJoins`)
 
-The first author must be the same, and no number may hold two different books. Then one of these:
+The first author must be the same. Then one of these, and except for the first, no number may hold two different books:
 
-- both names hold exactly the same three or more books at the same numbers, whatever the names are, as when a source calls the audiobooks' series by a longer name than the ebooks';
+- the names are the same apart from "The", "Chronicles of", and a last "Cycle", "Saga", "Chronicles", "Sequence" or "Series", and at least two books, and most of the shorter list, are in both. The numbers may differ: one source counts by publication, the other by story order;
+- the names have a word in common and hold exactly the same three or more books at the same numbers, as when a source calls the audiobooks' series by a longer name than the ebooks';
 - the names are equal apart from an article, a plural or a last word "series", "books" or "novels";
 - one name ends with the other ("Harbor: Long Nights" and "Long Nights") and they share a book at the same number or a series folder.
 
-A name that only **begins** with the other is a series inside a bigger one and stays its own, unless the first rule fits.
+A name that only **begins** with the other is a series inside a bigger one and stays its own, unless one of the first two rules fits. A word such as "Edition" or "Full-Cast" in only one of the names keeps them apart.
+
+**One numbering.** One an admin filled is kept first. Otherwise it is the series that numbers more of the books both hold, and on a tie one that already took in another, then the one with the most numbered books. `SeriesJoins.Renumber` gives the other's books the number of the same book there; a book that isn't there keeps its own number, or has none when that number is taken. A later scan or look-up that gives a number under the other name doesn't bring the other numbering back (`BookReferences.NumberInAsync`).
 
 ## What an admin did stays
 

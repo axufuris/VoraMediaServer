@@ -7,7 +7,7 @@ public sealed record ReadingRules(string Files, int Version)
 {
     public static readonly ReadingRules Comics = new("comics", 1);
     public static readonly ReadingRules Matches = new("matches", 1);
-    public static readonly ReadingRules Books = new("books", 2);
+    public static readonly ReadingRules Books = new("books", 3);
     public static readonly ReadingRules Pictures = new("pictures", 1);
 }
 
