@@ -108,6 +108,7 @@ public class CollectionThemeRepository(VoraDbContext context) : ICollectionTheme
             .Where(e => e.Embedding != null)
             .Where(e => e.Model == embeddingModel || (unstampedCounts && e.Model == null))
             .Where(kind.On((MediaItemEmbedding e) => e.MediaItem))
+            .Where(MediaCapabilities.MayBeSentToAi.On((MediaItemEmbedding e) => e.MediaItem))
             .Where(e => e.MediaItem.MissingSince == null);
 
         if (libraryId.HasValue) query = query.Where(e => e.MediaItem.LibraryId == libraryId.Value);
@@ -123,6 +124,7 @@ public class CollectionThemeRepository(VoraDbContext context) : ICollectionTheme
         var ids = mediaItemIds.ToList();
         return context.MediaItems.AsNoTracking()
             .Where(m => ids.Contains(m.Id))
+            .Where(MediaCapabilities.MayBeSentToAi)
             .Select(m => new ThemeCandidate(
                 m.Id,
                 m.Title,
