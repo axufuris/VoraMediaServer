@@ -3,6 +3,7 @@ using Vora.Application.Collections;
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.Search;
 using Vora.Application.Search.ViewModels;
+using Vora.Application.VideoPeople.ViewModels;
 using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Media;
@@ -68,6 +69,23 @@ public class SearchRepository(VoraDbContext context) : ISearchRepository
             .Take(limit)
             .Select(ActorSearchResultVM.Projection)
             .ToListAsync();
+    }
+
+    public async Task<List<VideoPersonVM>> SearchVideoPeopleAsync(string query, int limit, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var openable = context.MediaItems.AsNoTracking().Where(m => m.Library.Type == LibraryType.HomeVideo).Where(MediaAccessRules.Openable(access));
+        var people = context.VideoPeople.AsNoTracking();
+        foreach (var pattern in LikePattern.Words(query)) people = people.Where(p => EF.Functions.ILike(p.Name, pattern));
+
+        var start = LikePattern.StartingWith(query.Trim());
+        return await people
+            .Select(p => new { Person = p, Videos = p.Tags.Count(t => openable.Any(m => m.Id == t.MediaItemId)) })
+            .Where(p => p.Videos > 0)
+            .OrderBy(p => EF.Functions.ILike(p.Person.Name, start) ? 0 : 1)
+            .ThenBy(p => p.Person.Name)
+            .Take(limit)
+            .Select(p => new VideoPersonVM { Id = p.Person.Id, Name = p.Person.Name, PhotoUrl = p.Person.PhotoUrl, VideoCount = p.Videos })
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<List<BookPersonSearchResultVM>> SearchBookPeopleAsync(string query, int limit, ReadingSearchViewer viewer, CancellationToken cancellationToken = default)

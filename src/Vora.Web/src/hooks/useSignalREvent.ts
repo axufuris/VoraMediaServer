@@ -51,6 +51,7 @@ export const VORA_EVENTS = {
     DownloadReady: 'DownloadReady',
     ReadingStateChanged: 'ReadingStateChanged',
     FavoritesChanged: 'FavoritesChanged',
+    VideoPeopleChanged: 'VideoPeopleChanged',
     MusicHistoryUpdated: 'MusicHistoryUpdated',
     ServerPlaybackUpdated: 'ServerPlaybackUpdated',
     AdminAlert: 'AdminAlert',

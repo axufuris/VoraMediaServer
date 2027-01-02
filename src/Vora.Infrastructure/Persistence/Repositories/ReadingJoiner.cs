@@ -87,22 +87,23 @@ public sealed class ReadingJoiner(VoraDbContext context, ReferenceWriteGate gate
             .Where(b => b.WorkId != null && b.MissingSince == null)
             .OrderBy(b => b.AddedAt)
             .ThenBy(b => b.Id)
-            .Select(b => new { b.Id, b.WorkId, b.Format, b.Title, b.Authors, b.WorkIds, b.SeriesId, b.SeriesPosition, b.WorkLinkSource })
+            .Select(b => new { b.Id, b.WorkId, b.Format, b.Title, b.Authors, b.Narrators, b.WorkIds, b.SeriesId, b.SeriesPosition, b.WorkLinkSource })
             .ToListAsync(cancellationToken);
         if (books.Count < 2) return 0;
 
         var paths = files.ToDictionary(b => b.Id, b => b.Files);
         var firstAuthors = await FirstAuthorsAsync(cancellationToken);
-        var openLibrary = await context.CatalogLinks.AsNoTracking()
-            .Where(l => l.ProviderId == OpenLibraryPlugin && l.MediaItemId != null && l.ExternalId != null)
-            .Select(l => new { l.MediaItemId, l.ExternalId })
-            .ToDictionaryAsync(l => l.MediaItemId.GetValueOrDefault(), l => $"{WorkIdSources.OpenLibrary}:{l.ExternalId}", cancellationToken);
+        var matched = (await context.CatalogLinks.AsNoTracking()
+            .Where(l => (l.ProviderId == OpenLibraryPlugin || l.ProviderId == WorkIdSources.WikidataPlugin) && l.MediaItemId != null && l.ExternalId != null)
+            .Select(l => new { l.MediaItemId, l.ProviderId, l.ExternalId })
+            .ToListAsync(cancellationToken))
+            .ToLookup(l => l.MediaItemId.GetValueOrDefault(), l => $"{(l.ProviderId == OpenLibraryPlugin ? WorkIdSources.OpenLibrary : WorkIdSources.Wikidata)}:{l.ExternalId}");
 
         var joins = EditionJoins.Find(books.Select(b => new JoinableEdition(b.Id, b.WorkId.GetValueOrDefault(), b.Format)
         {
             AuthorId = firstAuthors.TryGetValue(b.Id, out var author) ? author : null,
-            Titles = BookFolders.TitlesOf(b.Title, BookNames.SplitPeople(b.Authors).FirstOrDefault(), paths.GetValueOrDefault(b.Id) ?? [], roots),
-            WorkIds = openLibrary.TryGetValue(b.Id, out var id) ? [.. (b.WorkIds ?? []).Where(known => !known.StartsWith(WorkIdSources.OpenLibrary + ":", StringComparison.OrdinalIgnoreCase)), id] : b.WorkIds ?? [],
+            Titles = BookFolders.TitlesOf(b.Title, BookNames.SplitPeople(b.Authors).FirstOrDefault(), BookNames.SplitPeople(b.Narrators), paths.GetValueOrDefault(b.Id) ?? [], roots),
+            WorkIds = WithMatches(b.WorkIds ?? [], matched[b.Id].ToList()),
             SeriesId = b.SeriesId,
             Position = b.SeriesPosition,
             IsSetByHand = b.WorkLinkSource == BookWorkLinkSource.Manual
@@ -115,6 +116,9 @@ public sealed class ReadingJoiner(VoraDbContext context, ReferenceWriteGate gate
         }
         return joins.Count;
     }
+
+    private static List<string> WithMatches(List<string> known, List<string> matched) =>
+        [.. WorkIdSources.From(WorkIdSources.OpenLibrary, matched).Any() ? known.Except(WorkIdSources.From(WorkIdSources.OpenLibrary, known)) : known, .. matched];
 
     private async Task<int> JoinSeriesAsync(Dictionary<Guid, IReadOnlyList<string>> folders, CancellationToken cancellationToken)
     {

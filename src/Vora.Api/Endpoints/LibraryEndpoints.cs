@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
 using Vora.Application.Books.Scanning;
+using Vora.Application.Comics.Text;
 using Vora.Application.Libraries;
 using Vora.Application.Libraries.Requests;
 using Vora.Application.Libraries.ViewModels;
@@ -58,6 +59,17 @@ public static class LibraryEndpoints
 
         group.MapGet("/{id:guid}/marker-coverage", GetMarkerCoverageAsync)
             .Produces<MarkerCoverageVM>(StatusCodes.Status200OK);
+
+        group.MapGet("/{id:guid}/comic-text", async (Guid id, IComicTextManager texts, CancellationToken ct) => await texts.GetCoverageAsync(id, ct) is { } coverage ? Results.Ok(coverage) : Results.NotFound())
+            .WithName("GetComicTextCoverage")
+            .Produces<ComicTextCoverageVM>(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status404NotFound);
+
+        group.MapPost("/{id:guid}/comic-text", QueueReadComicTextAsync)
+            .WithName("ReadComicText")
+            .Produces(StatusCodes.Status202Accepted)
+            .Produces(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         group.MapPost("/{id:guid}/ratings", QueueRefreshRatingsAsync)
             .Produces(StatusCodes.Status202Accepted);
@@ -155,6 +167,13 @@ public static class LibraryEndpoints
         var coverage = await manager.GetLibraryMarkerCoverageAsync(id);
         return Results.Ok(coverage);
     }
+
+    private static async Task<IResult> QueueReadComicTextAsync(Guid id, IComicTextManager texts, CancellationToken ct) => await texts.RequestAsync(id, ct) switch
+    {
+        ComicTextRequestOutcome.Queued => Results.Accepted(),
+        ComicTextRequestOutcome.FilesMissing => Results.Problem("Download the files for reading comics aloud on the Read-Along page first.", statusCode: StatusCodes.Status409Conflict),
+        _ => Results.NotFound()
+    };
 
     private static IResult QueueRefreshRatingsAsync(Guid id, [FromQuery] bool force, ITaskQueueManager taskQueue)
     {

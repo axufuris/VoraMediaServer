@@ -11,16 +11,18 @@ After every scan of a book library, after **Looking up details**, and once at st
 Two books become editions of one work by the first of these that fits:
 
 1. the same Goodreads work id,
-2. the same Hardcover work id, then the same Open Library work id,
-3. folder and title: one is an ebook and the other an audiobook, the first author is the same, and a title, file name or book folder of one is that of the other (`BookFolders.TitlesOf` leaves out numbers, notes in brackets and the author).
+2. the same Hardcover work id, then the same Wikidata item, then the same Open Library work id,
+3. folder and title: one is an ebook and the other an audiobook, the first author is the same, and a title, file name or book folder of one is that of the other (`BookFolders.TitlesOf` leaves out numbers, notes in brackets, the author, and the book's known narrators after a last ` - `, as in Chaptarr's "Title - Narrator").
 
-A Hardcover or Open Library id alone doesn't join two books of the same format with different titles, or with different numbers in one series, because a record can hold another book's edition by mistake.
+A Hardcover, Wikidata or Open Library id alone doesn't join two books of the same format with different titles, or with different numbers in one series, because a record can hold another book's edition by mistake.
 
 A better id has the last word: two books with different Goodreads ids are not joined by a later step, and folder and title never join books with different ids from one source. A title that several books of one format share is not used.
 
 **The same series and number is not enough**, because one series can be numbered in two ways (written order and story order).
 
 Goodreads has no public API any more. Its work ids come from Chaptarr (`IReadingRequestProvider.GetBookFilesAsync`), for an admin who has it under Request Servers. `WorkIdFinder` matches its files to Vora's by file name, folder name and size, so the two may see the disk under different paths. `Book.WorkIds` keeps the ids (`gr:`, `hc:`, `ol:`); `null` is not asked yet. Chaptarr is asked only when there are books it was never asked about. Everything works without it.
+
+**Two titles, without Chaptarr.** Wikidata has one item for a book with all its titles, also where Open Library has two works. After the first join, `WorkFinder` asks it (`IBookWorkProvider`, plugin `wikidata_series`) about books that still lack their other half: the author has an ebook and an audiobook left, each alone. An item counts only when one of its names is the title, its author fits, it has an Open Library id, and no second item fits too (a work goes before an item for one edition). Books are then joined once more. The answer is a `CatalogLink` of its own that gives no details, so the book still counts as unmatched; "not found" is asked again after 30 days. At most 200 books are asked about in one go. Title and author are sent, with the plugin's contact.
 
 Open Library files the UK and US edition of a book under one work. When a title finds nothing or only a record with fewer than 5 ratings, `OpenLibraryBookProvider` asks once more for a work with an **edition** of that title by that author.
 
@@ -30,7 +32,13 @@ Two people become one when their names fit ("E. R. Burrows" and "Edgar Rice Burr
 
 ## Series (`SeriesJoins`)
 
-The first author must be the same, and no number may hold two different books. Then either the names are equal apart from an article, a plural or a last word "series", "books" or "novels"; or one name ends with the other ("Harbor: Long Nights" and "Long Nights") and they share a book at the same number or a series folder. A name that only **begins** with the other is a series inside a bigger one and stays its own.
+The first author must be the same, and no number may hold two different books. Then one of these:
+
+- both names hold exactly the same three or more books at the same numbers, whatever the names are, as when a source calls the audiobooks' series by a longer name than the ebooks';
+- the names are equal apart from an article, a plural or a last word "series", "books" or "novels";
+- one name ends with the other ("Harbor: Long Nights" and "Long Nights") and they share a book at the same number or a series folder.
+
+A name that only **begins** with the other is a series inside a bigger one and stays its own, unless the first rule fits.
 
 ## What an admin did stays
 
@@ -44,4 +52,4 @@ The first author must be the same, and no number may hold two different books. T
 
 ## Tests
 
-`ReadingJoinTests`, `WorkIdFinderTests`, `OpenLibraryBookProviderTests`, `PostgresReadingEditTests`.
+`ReadingJoinTests`, `WorkIdFinderTests`, `WorkFinderTests`, `WikidataSeriesProviderTests`, `OpenLibraryBookProviderTests`, `PostgresReadingEditTests`.

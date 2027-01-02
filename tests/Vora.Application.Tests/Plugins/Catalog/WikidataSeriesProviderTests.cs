@@ -49,6 +49,46 @@ public sealed class WikidataSeriesProviderTests
         _host.Requests.Should().HaveCount(3);
     }
 
+    private const string Works = """
+        {"entities":{
+          "Q1":{"labels":{"en":{"value":"The Long Voyage"}},"aliases":{"en":[{"value":"Whale Hunt"}]},"claims":{"P50":[{"rank":"normal","mainsnak":{"datavalue":{"value":{"id":"Q20"}}}}],"P648":[{"rank":"normal","mainsnak":{"datavalue":{"value":"OL1M"}}}]}},
+          "Q2":{"labels":{"en":{"value":"Whale Hunt"}},"claims":{"P50":[{"rank":"normal","mainsnak":{"datavalue":{"value":{"id":"Q20"}}}}]}}}}
+        """;
+
+    [Theory]
+    [InlineData("Whale Hunt", "Ada Example", "Q1")]
+    [InlineData("Long Voyage", "A. Example", "Q1")]
+    [InlineData("Whale", "Ada Example", null)]
+    [InlineData("Whale Hunt", "Bo Other", null)]
+    public async Task A_book_is_found_under_each_of_its_titles_by_its_author(string title, string author, string? id)
+    {
+        _host.Answer("props=labels%7Caliases%7Cclaims", Works);
+
+        (await _provider.FindWorkAsync(title, author, Token)).Value?.Id.Should().Be(id);
+        (await _provider.FindWorkAsync(title, author, Token)).Status.Should().Be(id == null ? CatalogStatus.NotFound : CatalogStatus.Found);
+    }
+
+    [Fact]
+    public async Task An_author_named_once_for_all_languages_is_known()
+    {
+        _host.Answer("props=labels%7Caliases%7Cclaims", Works).Answer("props=labels%7Caliases&", Linked.Replace("\"en\":{\"value\":\"Ada Example\"}", "\"mul\":{\"value\":\"Ada Example\"}"));
+
+        (await _provider.FindWorkAsync("Whale Hunt", "Ada Example", Token)).Value!.Id.Should().Be("Q1");
+    }
+
+    [Theory]
+    [InlineData("OL1W", "OL2W", null)]
+    [InlineData("OL1M", "OL2W", "Q2")]
+    [InlineData("OL1W", "OL2M", "Q1")]
+    public async Task Of_two_fitting_records_a_work_goes_before_one_edition_and_two_works_are_not_guessed_between(string first, string second, string? id)
+    {
+        var records = Works.Replace("OL1M", first).Replace("{\"value\":{\"id\":\"Q20\"}}}}]}}}}", $"{{\"value\":{{\"id\":\"Q20\"}}}}}}}}],\"P648\":[{{\"rank\":\"normal\",\"mainsnak\":{{\"datavalue\":{{\"value\":\"{second}\"}}}}}}]}}}}}}}}");
+        _host.Answer("props=labels%7Caliases%7Cclaims", records);
+
+        (await _provider.FindWorkAsync("Whale Hunt", "Ada Example", Token)).Value?.Id.Should().Be(id);
+        (await _provider.FindWorkAsync("Whale Hunt", "Ada Example", Token)).Status.Should().Be(id == null ? CatalogStatus.NotFound : CatalogStatus.Found);
+    }
+
     [Theory]
     [InlineData(null, "https://github.com/axufuris/VoraMediaServer")]
     [InlineData("https://example.com/books", "https://example.com/books")]

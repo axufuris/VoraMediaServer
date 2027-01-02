@@ -11,6 +11,7 @@ import { onSavedComic } from '../../../components/Comics/savedPlace';
 import { isStripComic, rememberStripView, stripView } from '../../../components/Comics/stripViews';
 import { useComicPlace } from '../../../components/Comics/useComicPlace';
 import { usePageAddresses } from '../../../components/Comics/usePageAddresses';
+import { useAloudHint } from '../../../components/Voices/useAloudHint';
 import { useVoraVoices } from '../../../components/Voices/useVoraVoices';
 import { useDialog } from '../../../dialogs';
 import { PLAYLIST_PARAM, useNextInPlaylist, type NextInPlaylist } from '../../../hooks/useNextInPlaylist';
@@ -137,6 +138,7 @@ function OpenReader({ issue, pages: opened, serverId, next, onClose, onNext }: O
     const savePage = useComicPlace({ issueId: issue.id, serverId, voice, opened: issue.state, onMovedElsewhere: askToMove });
 
     const voraVoices = useVoraVoices(serverId);
+    const tellWhatIsMissing = useAloudHint(serverId);
     const findPanels = useCallback((address: string, rightToLeft: boolean) => comicService.getPanels(address, rightToLeft, serverId), [serverId]);
     const findText = useCallback((address: string, rightToLeft: boolean) => comicService.getText(address, rightToLeft, serverId), [serverId]);
 
@@ -150,6 +152,7 @@ function OpenReader({ issue, pages: opened, serverId, next, onClose, onNext }: O
             rightToLeft={opened.direction === 'RightToLeft'}
             onProgress={savePage}
             onAloudChange={name => { voice.current = name; }}
+            onAloudMissing={tellWhatIsMissing}
             onClose={onClose}
             onPageFailed={renewAddresses}
             findPanels={findPanels}

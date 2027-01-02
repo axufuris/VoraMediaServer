@@ -88,6 +88,7 @@ public class LibraryManager : ILibraryManager
             PreferLocalArtwork = LocalMetadataSettings.PreferArtwork(request.PreferLocalArtwork, request.Type),
             EnableReadAlong = request.EnableReadAlong,
             SaveReadAlongBesideBooks = request.SaveReadAlongBesideBooks && request.Type == LibraryType.EBook,
+            ReadComicTextAhead = request.ReadComicTextAhead && request.Type == LibraryType.Comic,
 
             FindExtras = request.FindExtras,
             OnlyShowTrailers = request.OnlyShowTrailers,
@@ -307,6 +308,9 @@ public class LibraryManager : ILibraryManager
         library.EnableReadAlong = request.EnableReadAlong ?? library.EnableReadAlong;
         library.SaveReadAlongBesideBooks = (request.SaveReadAlongBesideBooks ?? library.SaveReadAlongBesideBooks) && library.Type == LibraryType.EBook;
 
+        var readsComicTextNow = request.ReadComicTextAhead == true && !library.ReadComicTextAhead && library.Type == LibraryType.Comic;
+        library.ReadComicTextAhead = (request.ReadComicTextAhead ?? library.ReadComicTextAhead) && library.Type == LibraryType.Comic;
+
         library.EnableRealTimeWatching = request.EnableRealTimeWatching;
         library.ScannerRegex = ResolveScannerRegex(library.Type, request.ScannerRegex);
 
@@ -374,6 +378,7 @@ public class LibraryManager : ILibraryManager
         }
 
         if (readAlongWidened) _taskQueueManager.QueueFindReadAlong();
+        if (readsComicTextNow) _taskQueueManager.QueueReadComicText(library.Id, library.Name);
 
         if (thumbnailsTurnedOff)
         {

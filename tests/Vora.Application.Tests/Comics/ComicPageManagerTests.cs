@@ -27,6 +27,7 @@ public sealed class ComicPageManagerTests : IDisposable
     private readonly IComicPanelFinder _finder = Substitute.For<IComicPanelFinder>();
     private readonly List<ComicPageEdit> _edits = [];
     private readonly IComicTexts _texts = Substitute.For<IComicTexts>();
+    private readonly IComicTextRepository _textReads = Substitute.For<IComicTextRepository>();
     private readonly ComicPageManager _manager;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -39,7 +40,7 @@ public sealed class ComicPageManagerTests : IDisposable
         _comics.GetFactsAsync(_issue, Arg.Any<MediaAccessFilter>(), Arg.Any<CancellationToken>()).Returns(new ComicFacts(_issue, Guid.NewGuid(), 3, ComicDirection.LeftToRight));
         var edits = Substitute.For<IComicPageEditRepository>();
         edits.ListAsync(_issue, Arg.Any<CancellationToken>()).Returns(_edits);
-        _manager = new ComicPageManager(_comics, reader, new ComicPanels(reader, _finder, cache, NullLogger<ComicPanels>.Instance), _texts, edits, signer, _log.Factory.CreateLogger<ComicPageManager>());
+        _manager = new ComicPageManager(_comics, reader, new ComicPanels(reader, _finder, cache, NullLogger<ComicPanels>.Instance), _texts, _textReads, edits, signer, _log.Factory.CreateLogger<ComicPageManager>());
     }
 
     public void Dispose()
@@ -170,16 +171,21 @@ public sealed class ComicPageManagerTests : IDisposable
         Keep(("1.png", Png(600, 900)));
         _finder.Find(Arg.Any<Stream>()).Returns([new ComicPanel(0, 0, 0.5, 1), new ComicPanel(0.5, 0, 0.5, 1)]);
         _texts.AreOffered.Returns(true);
-        _texts.FindAsync(Arg.Any<string>(), 0, Arg.Any<CancellationToken>()).Returns([
-            new ComicTextRegion(ComicTextKind.Speech, new ComicPanel(0.6, 0.1, 0.2, 0.1), "second", null),
-            new ComicTextRegion(ComicTextKind.Speech, new ComicPanel(0.1, 0.5, 0.2, 0.1), "first", null)]);
+        ComicTextRegion[] regions = [
+            new(ComicTextKind.Speech, new ComicPanel(0.6, 0.1, 0.2, 0.1), "second", null),
+            new(ComicTextKind.Speech, new ComicPanel(0.1, 0.5, 0.2, 0.1), "first", null)];
+        _texts.FindAsync(Arg.Any<string>(), 0, Arg.Any<CancellationToken>()).Returns(new ComicPageText(regions, true), new ComicPageText(regions, false));
+        _texts.GetProgressAsync(Arg.Any<string>(), Arg.Any<IReadOnlyList<ComicPage>>(), Arg.Any<CancellationToken>()).Returns(new ComicTextProgress("print", 1, 1));
         var parts = ((await _manager.GetPagesAsync(_issue, null, null, 0, new MediaAccessFilter(), true, Token)).Pages?.Pages[0].TextUrl ?? "").Split('/');
 
         var found = (await _manager.GetTextAsync(parts[4], 0, false, Token))?.Regions;
 
         parts[^1].Should().Be("text?rightToLeft=false");
         found?.Select(region => (region.Text, region.Panel)).Should().Equal(("first", 0), ("second", 1));
+        await _textReads.Received(1).SaveAsync(Arg.Is<ComicTextRead>(read => read.MediaPartId == _file && read.Fingerprint == "print" && read.PagesRead == 1 && read.Pages == 1), null, Arg.Any<CancellationToken>());
+
         (await _manager.GetTextAsync(parts[4], 0, true, Token))?.Regions.Select(region => region.Text).Should().Equal("second", "first");
+        await _textReads.ReceivedWithAnyArgs(1).SaveAsync(new ComicTextRead(), null, Token);
     }
 
     [Fact]

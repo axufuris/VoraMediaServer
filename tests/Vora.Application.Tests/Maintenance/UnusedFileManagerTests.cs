@@ -76,6 +76,7 @@ public sealed class UnusedFileManagerTests : IDisposable
         _references.GetRecordingFilePathsAsync(Arg.Any<CancellationToken>()).Returns(_recordings);
         _references.GetEbookFilePathsAsync(Arg.Any<CancellationToken>()).Returns(_ebooks);
         _references.GetReadAlongFingerprintsAsync(Arg.Any<CancellationToken>()).Returns(_readAlong);
+        _references.GetComicTextFingerprintsAsync(Arg.Any<CancellationToken>()).Returns(new HashSet<string> { "comic1" });
 
         var folders = new AppStorageFolderResolver(settings, thumbnails, subtitleCache, backups, Options.Create(paths), NullLogger<AppStorageFolderResolver>.Instance);
         _manager = new UnusedFileManager(_references, folders, _artworkCache, NullLogger<UnusedFileManager>.Instance);
@@ -135,6 +136,17 @@ public sealed class UnusedFileManagerTests : IDisposable
         await _manager.RemoveAsync(TestContext.Current.CancellationToken);
 
         Directory.GetFiles(ReadAlong).Select(Path.GetFileName).Should().BeEquivalentTo(kept);
+    }
+
+    [Fact]
+    public async Task Text_of_comics_that_left_the_library_is_removed()
+    {
+        var folder = Path.Combine(ReadAlong, "comics");
+        foreach (var name in new[] { "comic1.json.gz", "comic2.json.gz", "comic1.json.gz.half.tmp" }) Old(Path.Combine(folder, name));
+
+        await _manager.RemoveAsync(TestContext.Current.CancellationToken);
+
+        Directory.GetFiles(folder).Select(Path.GetFileName).Should().Equal("comic1.json.gz");
     }
 
     [Fact]

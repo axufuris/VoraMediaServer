@@ -5,6 +5,7 @@ using System.Text.Json;
 using Vora.Application.Devices;
 using Vora.Application.Media;
 using Vora.Application.SmartLists;
+using Vora.Application.VideoPeople;
 using Vora.Domain.Entities.Actors;
 using Vora.Domain.Entities.Collections;
 using Vora.Domain.Entities.Discovery;
@@ -43,6 +44,8 @@ public class VoraDbContext : DbContext
 
     public DbSet<MediaItem> MediaItems { get; set; }
     public DbSet<Movie> Movies { get; set; }
+    public DbSet<VideoPerson> VideoPeople { get; set; }
+    public DbSet<VideoPersonTag> VideoPersonTags { get; set; }
     public DbSet<TvShow> TvShows { get; set; }
     public DbSet<Episode> Episodes { get; set; }
     public DbSet<Track> Tracks { get; set; }
@@ -60,6 +63,7 @@ public class VoraDbContext : DbContext
     public DbSet<ComicPageEdit> ComicPageEdits { get; set; }
     public DbSet<BookWork> BookWorks { get; set; }
     public DbSet<ReadAlongAsset> ReadAlongAssets { get; set; }
+    public DbSet<ComicTextRead> ComicTextReads { get; set; }
     public DbSet<CatalogLink> CatalogLinks { get; set; }
     public DbSet<UnreadableLibraryFile> UnreadableLibraryFiles { get; set; }
     public DbSet<MediaItemChapter> MediaChapters { get; set; }
@@ -226,6 +230,7 @@ public class VoraDbContext : DbContext
         ConfigureBooks(modelBuilder);
         ConfigureComics(modelBuilder);
         ConfigureReading(modelBuilder);
+        ConfigureVideoPeople(modelBuilder);
         ConfigureProfileSchedules(modelBuilder);
         ConfigureProfileDeviceSettings(modelBuilder);
         ConfigureProfileTitlePlaybackChoices(modelBuilder);
@@ -971,6 +976,7 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.Language).HasMaxLength(16);
             entity.Property(e => e.FolderPath).HasMaxLength(1024);
             entity.Property(e => e.SeriesPosition).HasPrecision(8, 2);
+            entity.Property(e => e.IsSeriesFromFile).HasDefaultValue(false);
             entity.Property(e => e.WorkLinkSource).HasConversion<string>().HasMaxLength(16);
 
             entity.HasIndex(e => e.Asin);
@@ -1082,6 +1088,18 @@ public class VoraDbContext : DbContext
             entity.HasOne(e => e.Audiobook)
                   .WithMany()
                   .HasForeignKey(e => e.AudiobookId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ComicTextRead>(entity =>
+        {
+            entity.HasKey(e => e.MediaPartId);
+            entity.Property(e => e.Fingerprint).HasMaxLength(64);
+            entity.Property(e => e.LastError).HasMaxLength(500);
+
+            entity.HasOne(e => e.MediaPart)
+                  .WithOne()
+                  .HasForeignKey<ComicTextRead>(e => e.MediaPartId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -1212,6 +1230,35 @@ public class VoraDbContext : DbContext
             entity.HasOne(e => e.ComicIssue)
                   .WithMany()
                   .HasForeignKey(e => e.ComicIssueId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
+    private static void ConfigureVideoPeople(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<VideoPerson>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).HasMaxLength(VideoPersonName.MaxLength);
+            entity.Property(e => e.NameKey).HasMaxLength(VideoPersonName.MaxLength * 2);
+            entity.Property(e => e.PhotoUrl).HasMaxLength(256);
+            entity.Property(e => e.Note).HasMaxLength(VideoPeopleManager.MaxNoteLength);
+            entity.HasIndex(e => e.NameKey).IsUnique();
+        });
+
+        modelBuilder.Entity<VideoPersonTag>(entity =>
+        {
+            entity.HasKey(e => new { e.PersonId, e.MediaItemId });
+            entity.HasIndex(e => e.MediaItemId);
+
+            entity.HasOne(e => e.Person)
+                  .WithMany(p => p.Tags)
+                  .HasForeignKey(e => e.PersonId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.MediaItem)
+                  .WithMany()
+                  .HasForeignKey(e => e.MediaItemId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
     }

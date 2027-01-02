@@ -174,10 +174,53 @@ public class ReadingJoinTests
     {
         string[] roots = ["/media/books", @"D:\Books"];
 
-        BookFolders.TitlesOf("The Whale: A Novel", "Ann Lee", ["/media/books/Ann Lee/Sea Tales/Book 2 - The Long Voyage (2011) [Unabridged]/Ann Lee - The Whale.m4b"], roots)
+        BookFolders.TitlesOf("The Whale: A Novel", "Ann Lee", [], ["/media/books/Ann Lee/Sea Tales/Book 2 - The Long Voyage (2011) [Unabridged]/Ann Lee - The Whale.m4b"], roots)
             .Should().Equal("whaleanovel", "whale", "longvoyage");
-        BookFolders.TitlesOf("Whale", "Ann Lee", [@"D:\Books\Ann Lee\01.m4b"], roots).Should().Equal("whale");
+        BookFolders.TitlesOf("Whale", "Ann Lee", [], [@"D:\Books\Ann Lee\01.m4b"], roots).Should().Equal("whale");
         BookFolders.Above("/elsewhere/a/b.epub", roots).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("The Long Voyage - Bo Ray", "longvoyage")]
+    [InlineData("Ann Lee - The Long Voyage - Bo Ray, Cy Fox", "longvoyage")]
+    [InlineData("The Long Voyage (Unabridged) - B. Ray (2011)", "longvoyage")]
+    [InlineData("The Long Voyage - Dee Oak", "longvoyagedeeoak")]
+    [InlineData("The Long Voyage - Bo Ray, Dee Oak", "longvoyageborayadeeoak")]
+    public void A_folder_named_after_the_narrators_too_gives_the_title_without_them(string folder, string title)
+    {
+        var titles = BookFolders.TitlesOf("01 whl", "Ann Lee", ["Bo Ray", "Cy Fox"], [$"/media/books/Ann Lee/{folder}/01.m4b"], ["/media/books"]);
+
+        titles.Should().Contain(title.Replace("boraya", "boray"));
+        titles.Contains("longvoyage").Should().Be(title == "longvoyage");
+    }
+
+    [Fact]
+    public void A_name_in_the_title_itself_is_not_taken_for_a_narrator() =>
+        BookFolders.TitlesOf("House Dune", "Ann Lee", ["House Dune"], ["/media/books/Ann Lee/The Sand - House Dune/01.m4b"], ["/media/books"]).Should().Equal("housedune", "sandhousedune");
+
+    [Fact]
+    public void Two_names_for_exactly_the_same_books_are_one_series()
+    {
+        var works = Enumerable.Range(1, 4).Select(_ => Guid.NewGuid()).ToList();
+        JoinableSeries Named(string name, params int[] numbers) => Series(name, numbers.Select(n => ((Guid?)works[n - 1], (decimal?)n)).ToArray());
+
+        Join(Named("Harbor", 1, 2, 3), Named("The Harbor Lights Chronicles", 1, 2, 3)).Should().HaveCount(1);
+        Join(Named("Harbor", 1, 2, 3), Named("Wanderers", 1, 2, 3)).Should().HaveCount(1);
+        Join(Named("Harbor", 1, 2), Named("Harbor Lights Chronicles", 1, 2)).Should().BeEmpty();
+        Join(Named("Harbor", 1, 2, 3, 4), Named("Harbor: Long Nights", 1, 2, 3)).Should().BeEmpty();
+        Join(Named("Harbor", 1, 2, 3), Series("Wanderers", (works[0], 1), (works[1], 2), (works[2], 4))).Should().BeEmpty();
+        Join(Named("Harbor", 1, 2, 3), Series("Wanderers", (works[0], 1), (works[1], 2), (works[2], 3), (Guid.NewGuid(), null))).Should().BeEmpty();
+        Join(Named("Harbor", 1, 2, 3), Named("Wanderers", 1, 2, 3) with { AuthorIds = new HashSet<Guid> { Guid.NewGuid() } }).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void One_work_under_two_titles_joins_although_another_source_lists_it_twice()
+    {
+        var (read, listened) = (Edition(BookFormat.EBook, "whalehunt", "wd:Q1", "ol:W1"), Edition(BookFormat.Audiobook, "longvoyage", "wd:Q1", "ol:W2"));
+
+        Joined(true, read, listened);
+        Joined(false, read with { WorkIds = ["gr:1", "wd:Q1"] }, listened with { WorkIds = ["gr:2", "wd:Q1"] });
+        Joined(false, read, listened with { Format = BookFormat.EBook });
     }
 
     [Fact]

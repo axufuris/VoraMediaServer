@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { useMenuTrigger } from '../../../hooks/useMenuTrigger';
 import MediaPlaceholder from './MediaPlaceholder';
+import type { MenuPoint } from './menuEntries';
 
 export interface PersonCardProps {
     name: string;
@@ -8,12 +10,17 @@ export interface PersonCardProps {
     imageUrl?: string | null;
     onClick?: () => void;
     size?: 'md' | 'sm';
+    fill?: boolean;
+    isAddTile?: boolean;
+    navId?: string;
+    onMenu?: (at: MenuPoint) => void;
 }
 
 // The single cast/crew tile — used by the media details page, the discovery
 // details page and anywhere else a person appears in a row. Portrait artwork,
 // name, credited role, then the character.
-export default function PersonCard({ name, role, characterName, imageUrl, onClick, size = 'md' }: PersonCardProps) {
+export default function PersonCard({ name, role, characterName, imageUrl, onClick, size = 'md', fill, isAddTile, navId, onMenu }: PersonCardProps) {
+    const menuTrigger = useMenuTrigger(onMenu);
     const [failedUrl, setFailedUrl] = useState<string | null>(null);
     const showImage = !!imageUrl && failedUrl !== imageUrl;
 
@@ -30,11 +37,12 @@ export default function PersonCard({ name, role, characterName, imageUrl, onClic
         <div
             role={onClick ? 'button' : undefined}
             tabIndex={onClick ? 0 : undefined}
-            data-nav-id={onClick ? `person|${name}|${characterName ?? role ?? ''}` : undefined}
+            data-nav-id={onClick ? navId ?? `person|${name}|${characterName ?? role ?? ''}` : undefined}
             onClick={onClick}
             onKeyDown={handleKeyDown}
+            {...menuTrigger}
             className={`group flex flex-col items-center text-center ${onClick ? 'cursor-pointer' : ''}`}
-            style={{ width: size === 'sm' ? 'calc(var(--vora-person-w-sm) * var(--vora-cast-scale))' : 'var(--vora-person-w)' }}
+            style={{ ...menuTrigger?.style, width: fill ? '100%' : size === 'sm' ? 'calc(var(--vora-person-w-sm) * var(--vora-cast-scale))' : 'var(--vora-person-w)' }}
         >
             <div
                 className="relative w-full overflow-hidden border border-[var(--vora-border-subtle)] transition-colors group-hover:border-[var(--vora-accent-500)]"
@@ -45,7 +53,11 @@ export default function PersonCard({ name, role, characterName, imageUrl, onClic
                     background: 'var(--vora-bg-surface)',
                 }}
             >
-                {showImage ? (
+                {isAddTile ? (
+                    <div className="flex h-full w-full items-center justify-center" style={{ color: 'var(--vora-accent-text)' }}>
+                        <svg aria-hidden="true" width="34%" height="34%" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                    </div>
+                ) : showImage ? (
                     <img
                         src={imageUrl!}
                         alt={name}

@@ -31,6 +31,7 @@ public class MediaLibraryVM
     public bool PreferLocalArtwork { get; set; }
     public bool EnableReadAlong { get; set; }
     public bool SaveReadAlongBesideBooks { get; set; }
+    public bool ReadComicTextAhead { get; set; }
 
     public int EpisodeSorting { get; set; }
     public int EpisodeOrder { get; set; }
@@ -80,6 +81,7 @@ public class MediaLibraryVM
             PreferLocalArtwork = l.PreferLocalArtwork,
             EnableReadAlong = l.EnableReadAlong,
             SaveReadAlongBesideBooks = l.SaveReadAlongBesideBooks,
+            ReadComicTextAhead = l.ReadComicTextAhead,
             EnableRealTimeWatching = l.EnableRealTimeWatching
         };
 }

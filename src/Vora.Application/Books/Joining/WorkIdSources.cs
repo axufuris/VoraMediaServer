@@ -4,9 +4,11 @@ public static class WorkIdSources
 {
     public const string Goodreads = "gr";
     public const string Hardcover = "hc";
+    public const string Wikidata = "wd";
     public const string OpenLibrary = "ol";
+    public const string WikidataPlugin = "wikidata_series";
 
-    public static IReadOnlyList<string> InOrder { get; } = [Goodreads, Hardcover, OpenLibrary];
+    public static IReadOnlyList<string> InOrder { get; } = [Goodreads, Hardcover, Wikidata, OpenLibrary];
 
     public static IEnumerable<string> From(string source, IEnumerable<string> ids) => ids.Where(id => id.StartsWith(source + ":", StringComparison.OrdinalIgnoreCase));
 

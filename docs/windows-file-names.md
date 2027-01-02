@@ -96,7 +96,7 @@ Not Windows-specific and not run: `SubtitleSearchManager.cs:93-106` deleted the 
 Each is Windows-only, so it lands with the installer's runtime step ([`windows-installer.md`](windows-installer.md), *Order of work* step 4), behind `OperatingSystem.IsWindows()`, and Docker does not change:
 - `SafePathResolver` refusing `:` and reserved names (recordings made on Linux have `:` in their names and are served through it).
 - Case-insensitive path comparisons, and `\` / `/` treated alike, in the places listed under *Case and separators* and in the restore's part matching.
-- Skipping `System Volume Information`, `$RECYCLE.BIN` and other hidden system folders in the folder walk (on Linux, skipping hidden or symlinked folders would break libraries).
+- Skipping `System Volume Information`, `$RECYCLE.BIN` and other system folders with the hidden attribute in the folder walk (folders whose name starts with a dot are skipped on both, `docs/scanning-and-tasks.md`; skipping symlinked folders would break libraries).
 - The webhook fallback's containment check.
 - `FileShare.ReadWrite | Delete` on the remaining readers and a short retry on deletes (*File locking*).
 - Duplicate ranking by the file's modified time rather than its creation time on Windows (`MediaDedupeManager.cs:502`), since Windows resets creation time on copy. Linux keeps creation time, so Docker's ranking does not move.
