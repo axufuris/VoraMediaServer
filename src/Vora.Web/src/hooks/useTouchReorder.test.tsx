@@ -90,6 +90,26 @@ describe('useTouchReorder', () => {
         expect(onMove).not.toHaveBeenCalled();
     });
 
+    it('scrolls a list that scrolls by itself while the finger is held past its edge', () => {
+        let nextFrame: FrameRequestCallback = () => undefined;
+        vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { nextFrame = callback; return 1; });
+        const onMove = vi.fn();
+        render(<List onMove={onMove} />);
+        const list = screen.getByRole('list');
+        list.style.overflowY = 'auto';
+        Object.defineProperties(list, { scrollHeight: { value: 160 }, clientHeight: { value: 80 } });
+        vi.spyOn(list, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({ x: 0, y: 0, width: 300, height: 80 }));
+        document.elementFromPoint = vi.fn((_x: number, y: number) => (y < 80 ? rowFor(y + list.scrollTop) : null));
+
+        fireEvent.pointerDown(screen.getByTestId('handle-music'), { pointerId: 1, pointerType: 'touch', clientX: 10, clientY: 20 });
+        pointer('pointermove', 95);
+        act(() => { for (let frame = 0; frame < 6; frame++) nextFrame(0); });
+        pointer('pointerup', 95);
+
+        expect(list.scrollTop).toBeGreaterThan(0);
+        expect(onMove).toHaveBeenCalledWith(0, 3);
+    });
+
     it('leaves mouse drags to the browser', () => {
         const onMove = vi.fn();
         render(<List onMove={onMove} />);
