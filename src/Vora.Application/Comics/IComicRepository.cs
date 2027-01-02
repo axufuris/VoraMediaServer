@@ -59,8 +59,8 @@ public interface IComicRepository
     Task<ComicIssuePageVM> ListIssuesAsync(ComicIssueQuery query, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<ComicIssueDetailsVM?> GetIssueAsync(Guid issueId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<ComicPictureCreditsVM> GetPictureCreditsAsync(Guid? libraryId, MediaAccessFilter access, CancellationToken cancellationToken = default);
-    Task<List<ComicTopicVM>> ListTopicsAsync(ComicTopicKind kind, Guid? libraryId, MediaAccessFilter access, CancellationToken cancellationToken = default);
-    Task<List<ComicPersonVM>> ListPeopleAsync(Guid? libraryId, MediaAccessFilter access, Guid? favoritesOf = null, CancellationToken cancellationToken = default);
+    Task<List<ComicTopicVM>> ListTopicsAsync(ComicTopicKind kind, Guid? libraryId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default);
+    Task<List<ComicPersonVM>> ListPeopleAsync(Guid? libraryId, Guid? profileId, MediaAccessFilter access, Guid? favoritesOf = null, CancellationToken cancellationToken = default);
     Task<List<ComicPublisherVM>> ListPublishersAsync(Guid? libraryId, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<List<ContinueReadingComicVM>> GetContinueReadingAsync(Guid profileId, MediaAccessFilter access, int limit, CancellationToken cancellationToken = default);
     Task<ComicHistoryPageVM> GetHistoryAsync(Guid profileId, MediaAccessFilter access, int skip, int take, CancellationToken cancellationToken = default);

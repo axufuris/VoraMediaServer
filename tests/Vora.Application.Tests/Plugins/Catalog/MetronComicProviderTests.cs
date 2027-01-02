@@ -1,5 +1,6 @@
 using System.Net;
 using Vora.Plugins.Dtos;
+using Vora.Plugins.Interfaces;
 using Vora.Plugins.Providers.Metron;
 
 namespace Vora.Application.Tests.Plugins.Catalog;

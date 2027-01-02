@@ -10,6 +10,7 @@ using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using Vora.Application.Artwork;
+using Vora.Application.Artwork.Collages;
 using Vora.Application.Artwork.Drawn;
 using Vora.Application.FileSystem;
 using Vora.Application.Maintenance;
@@ -24,6 +25,8 @@ public class ArtworkThumbnailService : IArtworkThumbnailService
     private const long MaxCacheBytes = 512L * 1024 * 1024;
     private const int PruneEveryWrites = 250;
     private const string DefaultKindFolder = "posters";
+    private const int CollageCoverWidth = 500;
+    private const string CollageCoverKind = "poster";
 
     private static readonly int[] WidthBuckets = { 200, 360, 500, 780, 1280, 1920 };
 
@@ -79,6 +82,7 @@ public class ArtworkThumbnailService : IArtworkThumbnailService
     private readonly ILocalArtworkLocator _localArtwork;
     private readonly IVoraPosterCatalog _posters;
     private readonly IDrawnCovers _drawnCovers;
+    private readonly ICoverCollages _collages;
     private readonly ILogger<ArtworkThumbnailService> _logger;
     private readonly string _customArtworkPath;
     private readonly string _cacheRoot;
@@ -91,6 +95,7 @@ public class ArtworkThumbnailService : IArtworkThumbnailService
         ILocalArtworkLocator localArtwork,
         IVoraPosterCatalog posters,
         IDrawnCovers drawnCovers,
+        ICoverCollages collages,
         TimeProvider? time = null)
     {
         _downloader = downloader;
@@ -98,6 +103,7 @@ public class ArtworkThumbnailService : IArtworkThumbnailService
         _localArtwork = localArtwork;
         _posters = posters;
         _drawnCovers = drawnCovers;
+        _collages = collages;
         _logger = logger;
         _time = time ?? TimeProvider.System;
 
@@ -118,8 +124,10 @@ public class ArtworkThumbnailService : IArtworkThumbnailService
         var keepAlpha = IsTransparentKind(kind);
         var drawnCover = DrawnCoverAddress.Is(src) ? await _drawnCovers.FindAsync(src, cancellationToken) : null;
         if (drawnCover == null && DrawnCoverAddress.Is(src)) return null;
+        var collage = CoverCollageAddress.Is(src) ? await FindCollageAsync(src, cancellationToken) : null;
+        if (collage == null && CoverCollageAddress.Is(src)) return null;
 
-        var cacheFile = Path.Combine(kindDir, CacheKey(drawnCover?.CacheKey ?? src, width) + CacheExtension(kind));
+        var cacheFile = Path.Combine(kindDir, CacheKey(drawnCover?.CacheKey ?? collage?.CacheKey ?? src, width) + CacheExtension(kind));
         if (File.Exists(cacheFile)) return cacheFile;
 
         var fromThirdPartyHost = _remoteImages.IsKnown(src);
@@ -129,6 +137,8 @@ public class ArtworkThumbnailService : IArtworkThumbnailService
         try
         {
             sourceBytes = drawnCover != null ? DrawnCoverArtist.Draw(drawnCover)
+                : collage != null
+                ? CoverCollageArtist.Draw(collage.IsSquare, await Task.WhenAll(collage.CoverFiles.Select(file => File.ReadAllBytesAsync(file, cancellationToken))))
                 : fromThirdPartyHost
                 ? await LoadThirdPartyImageAsync(src, cancellationToken)
                 : await LoadSourceAsync(ResolveDownloadSource(src, width), cancellationToken);
@@ -189,6 +199,25 @@ public class ArtworkThumbnailService : IArtworkThumbnailService
 
         return File.Exists(cacheFile) ? cacheFile : null;
     }
+
+    private async Task<ReadyCollage?> FindCollageAsync(string src, CancellationToken cancellationToken)
+    {
+        var collage = await _collages.FindAsync(src, cancellationToken);
+        if (collage == null) return null;
+
+        var covers = new List<string>();
+        var files = new List<string>();
+        foreach (var cover in collage.Covers)
+        {
+            var file = await GetOrCreateThumbnailAsync(cover, CollageCoverWidth, CollageCoverKind, cancellationToken);
+            if (file == null) continue;
+            covers.Add(cover);
+            files.Add(file);
+        }
+        return files.Count == 0 ? null : new ReadyCollage(collage.IsSquare, files, (collage with { Covers = covers }).CacheKey);
+    }
+
+    private sealed record ReadyCollage(bool IsSquare, IReadOnlyList<string> CoverFiles, string CacheKey);
 
     // A thumbnail is one still picture. A favicon (.ico) holds the same picture
     // at several sizes, usually smallest first; ImageSharp decodes each into a

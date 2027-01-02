@@ -233,10 +233,10 @@ public static class ComicEndpoints
         Results.Ok(await comics.GetPictureCreditsAsync(libraryId, user.GetMediaAccessFilter(), ct));
 
     private static async Task<IResult> ListTopicsAsync([FromQuery] ComicTopicKind? kind, [FromQuery] Guid? libraryId, ClaimsPrincipal user, IComicRepository comics, CancellationToken ct) =>
-        Results.Ok(await comics.ListTopicsAsync(kind ?? ComicTopicKind.StoryArc, libraryId, user.GetMediaAccessFilter(), ct));
+        Results.Ok(await comics.ListTopicsAsync(kind ?? ComicTopicKind.StoryArc, libraryId, user.GetProfileId(), user.GetMediaAccessFilter(), ct));
 
     private static async Task<IResult> ListPeopleAsync([FromQuery] Guid? libraryId, [FromQuery] bool? favorite, ClaimsPrincipal user, IComicRepository comics, CancellationToken ct) =>
-        Results.Ok(await comics.ListPeopleAsync(libraryId, user.GetMediaAccessFilter(), BookEndpoints.FavoritesOf(user, favorite), ct));
+        Results.Ok(await comics.ListPeopleAsync(libraryId, user.GetProfileId(), user.GetMediaAccessFilter(), BookEndpoints.FavoritesOf(user, favorite), ct));
 
     private static async Task<IResult> ListPublishersAsync([FromQuery] Guid? libraryId, ClaimsPrincipal user, IComicRepository comics, CancellationToken ct) =>
         Results.Ok(await comics.ListPublishersAsync(libraryId, user.GetMediaAccessFilter(), ct));
