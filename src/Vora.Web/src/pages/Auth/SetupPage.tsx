@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { isAxiosError } from 'axios';
 import { authService } from '../../api/Auth/authService';
+import { defaultApiBaseUrl } from '../../utils/apiBase';
 import { StorageKeys, SessionKeys } from '../../utils/storageKeys';
 import AuthLayout from '../../layouts/AuthLayout';
 import Button from '../../components/Client/Primitives/Button';
@@ -19,7 +20,7 @@ export default function SetupPage() {
     const getTargetUrl = () => {
         const pending = sessionStorage.getItem(SessionKeys.pendingServerUrl);
         if (pending) return pending;
-        const envUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+        const envUrl = defaultApiBaseUrl();
         return envUrl.endsWith('/api') ? envUrl.slice(0, -4) : envUrl;
     };
 

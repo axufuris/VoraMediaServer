@@ -12,6 +12,9 @@ import OfflineProfiles from '../../components/Profile/OfflineProfiles';
 import PinPrompt from '../../components/Profile/PinPrompt';
 import ProfileTile from '../../components/Profile/ProfileTile';
 import { isOffline, rememberEnteredPin } from '../../offline/offlineMode';
+import { getResponseStatus } from '../../api/client';
+import Button from '../../components/Client/Primitives/Button';
+
 const ADD_PROFILE_DESTINATION = '/account?newProfile=1';
 
 export default function ProfileSelectionPage() {
@@ -52,6 +55,8 @@ function OnlineProfiles() {
     const location = useLocation();
     const [user, setUser] = useState<UserVM | null>(null);
     const [loading, setLoading] = useState(true);
+    const [failed, setFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
 
     const [selectedProfile, setSelectedProfile] = useState<UserProfileVM | null>(null);
     const [pin, setPin] = useState('');
@@ -63,7 +68,7 @@ function OnlineProfiles() {
 
     const isManualSwitch = location.state?.manualSwitch === true;
 
-    const authenticateProfile = useCallback(async (profileId: string, enteredPin: string | null, isAutoLoginFlag = false, prefetchedUser: UserVM | null = null, destination = '/') => {
+    const authenticateProfile = useCallback(async (profileId: string, enteredPin: string | null, isAutoLoginFlag = false, prefetchedUser: UserVM | null = null, destination = '/'): Promise<boolean> => {
         try {
             const userId = sessionStorage.getItem('pending_user_id') || localStorage.getItem(StorageKeys.userId)!;
             const profileToken = await authService.exchangeProfileToken(userId, profileId, enteredPin);
@@ -157,14 +162,16 @@ function OnlineProfiles() {
                 sessionStorage.removeItem(SessionKeys.freshServerSetup);
                 if (serverAdmin) {
                     navigate('/admin/setup');
-                    return;
+                    return true;
                 }
             }
 
             navigate(destination);
+            return true;
         } catch {
             setPinError(true);
             setPin('');
+            return false;
         }
     }, [autoLogin, navigate]);
 
@@ -174,6 +181,8 @@ function OnlineProfiles() {
         const fetchData = async () => {
             const userId = sessionStorage.getItem('pending_user_id') || localStorage.getItem(StorageKeys.userId);
             if (!userId) {
+                // The sign-in page sends a signed-in account straight back here.
+                localStorage.removeItem(StorageKeys.accountToken);
                 navigate('/login');
                 return;
             }
@@ -192,25 +201,22 @@ function OnlineProfiles() {
                             setSelectedProfile(autoProfile);
                             return;
                         } else {
-                            await authenticateProfile(autoProfile.id, null, true, userData);
+                            if (!await authenticateProfile(autoProfile.id, null, true, userData) && isMounted) setFailed(true);
                             return;
                         }
                     } else {
                         localStorage.removeItem(StorageKeys.autoLoginProfileId);
                     }
                 } else if (!isManualSwitch && userData.profiles.length === 1 && !userData.profiles[0].hasPin) {
-                    await authenticateProfile(userData.profiles[0].id, null, true, userData);
+                    if (!await authenticateProfile(userData.profiles[0].id, null, true, userData) && isMounted) setFailed(true);
                     return;
                 }
 
                 setUser(userData);
                 setLoading(false);
-            } catch {
-                if (!isMounted) return;
-                sessionStorage.removeItem(SessionKeys.pendingServerUrl);
-                sessionStorage.removeItem(SessionKeys.pendingUserToken);
-                sessionStorage.removeItem('pending_user_id');
-                navigate('/login');
+            } catch (error) {
+                // A refused sign-in is already on its way to the sign-in page.
+                if (isMounted && getResponseStatus(error) !== 401) setFailed(true);
             }
         };
 
@@ -219,7 +225,14 @@ function OnlineProfiles() {
         return () => {
             isMounted = false;
         };
-    }, [isManualSwitch, navigate, authenticateProfile]);
+    }, [isManualSwitch, navigate, authenticateProfile, attempt]);
+
+    const tryAgain = () => {
+        setFailed(false);
+        setPinError(false);
+        setLoading(true);
+        setAttempt(count => count + 1);
+    };
 
     const handleProfileClick = async (profile: UserProfileVM) => {
         if (profile.hasPin) {
@@ -228,7 +241,7 @@ function OnlineProfiles() {
             setPinError(false);
             return;
         }
-        await authenticateProfile(profile.id, null);
+        if (!await authenticateProfile(profile.id, null)) setFailed(true);
     };
 
     const handlePinSubmit = async (e: React.SyntheticEvent) => {
@@ -261,6 +274,25 @@ function OnlineProfiles() {
         setSelectedProfile(null);
         setAddingProfile(false);
     };
+
+    if (failed) {
+        return (
+            <div
+                data-vora-client=""
+                data-vora-surface="login"
+                className="min-h-screen flex flex-col items-center justify-center gap-6 p-4 text-center"
+            >
+                <div role="alert">
+                    <h1 className="text-2xl font-bold" style={{ color: 'var(--vora-text-primary)' }}>Profiles couldn't be loaded</h1>
+                    <p className="mt-2" style={{ color: 'var(--vora-text-muted)' }}>Vora didn't get an answer from the server. It may be starting up.</p>
+                </div>
+                <div className="flex flex-wrap justify-center gap-3">
+                    <Button variant="primary" onClick={tryAgain}>Try again</Button>
+                    <Button variant="secondary" onClick={authService.logout}>Sign in again</Button>
+                </div>
+            </div>
+        );
+    }
 
     if (loading) {
         return (

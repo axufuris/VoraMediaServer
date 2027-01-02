@@ -20,7 +20,7 @@ The profile token carries the claims `Vora.Api/Extensions/AuthExtensions.cs` rea
 - `pages/Auth/ResetPasswordPage.tsx` — Reads `?token=<token>` from the URL, accepts new password + confirm, POSTs to `/auth/reset-password`.
 - `pages/Auth/ConfirmEmailPage.tsx` — Reads `?token=<token>` from the confirmation link and POSTs it to `/auth/confirm-email-change`.
 - `pages/Auth/SetupPage.tsx` — First-run server-claim flow.
-- `pages/Profile/ProfileSelectionPage.tsx` — Picks a profile after account-token login and exchanges for a `profile_token`, sending the PIN with the exchange (it does not call `validate-pin`; a 403 there just re-prompts).
+- `pages/Profile/ProfileSelectionPage.tsx` — Picks a profile after account-token login and exchanges for a `profile_token`, sending the PIN with the exchange (it does not call `validate-pin`; a 403 there just re-prompts). When the server doesn't answer it stays and offers **Try again** and **Sign in again**: the sign-in page sends a signed-in account straight back, so going there would never end.
 
 When the user adds **additional** servers, that flow lives in `components/Layout/ServerManagerModal.tsx` — which **does** show a server URL field (because the additional server is by definition not the current origin).
 
