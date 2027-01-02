@@ -29,6 +29,15 @@ describe('what was read offline', () => {
         ]);
     });
 
+    it('keeps a later place when an earlier one is noted after it', async () => {
+        const now = Date.now();
+        await noteProgress(PROFILE, { id: BOOK, action: 'Place', progress: 0.1 }, 'PC', now - 40_000);
+        await noteProgress(PROFILE, { id: BOOK, action: 'Place', progress: 0.3 }, 'PC', now);
+        await noteProgress(PROFILE, { id: BOOK, action: 'Place', progress: 0.2 }, 'PC', now - 30_000);
+
+        expect(list(fake).map(({ progress }) => progress)).toEqual([0.2, 0.3]);
+    });
+
     it('sends the oldest first with how long ago each was, and forgets what was answered', async () => {
         await noteProgress(PROFILE, { id: BOOK, action: 'Finished' }, 'PC', Date.now() - 60_000);
         await noteProgress(PROFILE, { id: OTHER, action: 'Finished' }, 'PC', Date.now() - 3_600_000);

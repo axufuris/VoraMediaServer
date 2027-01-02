@@ -183,9 +183,9 @@ async function load(profileId: string): Promise<void> {
                 void refreshSpace();
             }
         }),
-        onSavedPlace(saved => { void rememberState(saved.state.bookId, saved.state); }),
+        onSavedPlace(({ state: saved }) => { void rememberNewer(saved.bookId, saved); }),
         () => window.removeEventListener('podcast:episode-state-changed', onEpisodeChanged),
-        onSavedComic(saved => { void rememberState(saved.issueId, saved); }),
+        onSavedComic(saved => { void rememberNewer(saved.issueId, saved); }),
     ];
     const [downloads, queue, keptShows, settings, space, known] = await Promise.all([
         bridge.list(profileId),
@@ -223,6 +223,17 @@ export async function rememberState(id: string, next: TitleState): Promise<void>
     if (!title || !state.profileId) return;
     update({ titles: withTitle(state.titles, { ...title, state: next }) });
     await writeSaved(state.profileId, title.download.key, STATE_TEXT, next);
+}
+
+const lastUsed = (title: TitleState): number => serverTimeMs(isComicState(title) ? title.lastReadAt : title.lastListenedAt);
+
+export function isOlderThanKept(id: string, at: number): boolean {
+    const kept = findDownload(id)?.state;
+    return kept ? at < lastUsed(kept) : false;
+}
+
+async function rememberNewer(id: string, next: TitleState): Promise<void> {
+    if (!isOlderThanKept(id, lastUsed(next))) await rememberState(id, next);
 }
 
 async function serverState(info: Pick<DownloadInfo, 'id' | 'type'>): Promise<TitleState | null> {
@@ -320,8 +331,6 @@ export async function refreshState(id: string): Promise<void> {
     const next = await serverState(title.info);
     if (next) await rememberState(id, next);
 }
-
-const lastUsed = (title: TitleState): number => serverTimeMs(isComicState(title) ? title.lastReadAt : title.lastListenedAt);
 
 export async function removeFinished(): Promise<void> {
     if (!state.removesWhenFinished || state.isLocked) return;

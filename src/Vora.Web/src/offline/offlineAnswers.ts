@@ -5,7 +5,7 @@ import type { ComicIssueDetails, ComicIssueItem, ComicPages, ComicPanel, ComicRe
 import type { RecordPlayResponse } from '../api/Music/musicService';
 import { deviceName } from '../api/client';
 import { chapterAt } from '../utils/bookProgress';
-import { coverOf, fileOf, markFinished, markUnfinished, note, notHere, nowStamp, soundOf, type Answer, type AskedTitle, type OfflineRequest } from './answering';
+import { coverOf, fileOf, markFinished, markUnfinished, note, notHere, nowStamp, soundOf, stampOf, type Answer, type AskedTitle, type OfflineRequest } from './answering';
 import { ANNOTATIONS_TEXT, BOOKMARKS_TEXT, DETAILS_TEXT, isBookState, isComicState, isEpisodeState, type DownloadedTitle, type EpisodeState } from './downloadInfo';
 import { takeLeftPlaces } from './leftPlaces';
 import { findDownload, getDownloads, openDownloads } from './downloadManager';
@@ -41,9 +41,9 @@ async function savedBook(asked: AskedTitle): Promise<BookDetails> {
 async function saveBookPlace(asked: AskedTitle): Promise<Answer> {
     const state = bookState(asked);
     const body = asked.request.body as ReadingPlace | { positionSeconds: number; playbackSpeed: number };
-    if ('locator' in body) return note(asked, { action: 'Place', locator: body.locator, progress: body.progress }, afterEbookPlace(state, body, nowStamp()));
+    if ('locator' in body) return note(asked, { action: 'Place', locator: body.locator, progress: body.progress }, afterEbookPlace(state, body, stampOf(asked)));
     const { chapters } = await detailsOf<BookDetails>(asked.profileId, asked.title);
-    const place = afterAudiobookPlace(state, asked.title.info.lengthSeconds, chapters, body, nowStamp());
+    const place = afterAudiobookPlace(state, asked.title.info.lengthSeconds, chapters, body, stampOf(asked));
     return note(asked, { action: 'Place', positionSeconds: body.positionSeconds }, place);
 }
 
@@ -211,7 +211,7 @@ async function comicAnswer(asked: AskedTitle): Promise<Answer> {
         case 'POST progress': {
             const { pageIndex } = request.body as { pageIndex: number };
             const { pageCount } = await detailsOf<ComicIssueDetails>(asked.profileId, asked.title);
-            return note(asked, { action: 'Place', pageIndex }, afterComicPlace(comicState(asked), pageCount, pageIndex, nowStamp()));
+            return note(asked, { action: 'Place', pageIndex }, afterComicPlace(comicState(asked), pageCount, pageIndex, stampOf(asked)));
         }
         case 'POST finished': return markFinished(asked);
         case 'DELETE finished': return markUnfinished(asked);
@@ -239,8 +239,8 @@ async function episodeAnswer(asked: AskedTitle): Promise<Answer> {
         case 'GET audio': return { url: soundOf(asked) };
         case 'POST state': {
             const { positionSeconds, isPlayed } = request.body as { positionSeconds: number; isPlayed?: boolean };
-            if (isPlayed === undefined) return note(asked, { action: 'Place', positionSeconds }, afterEpisodePlace(state, title.info.lengthSeconds, positionSeconds, nowStamp()));
-            return note(asked, { action: isPlayed ? 'Finished' : 'Unfinished', positionSeconds }, isPlayed ? { ...afterFinished(state, nowStamp()), positionSeconds: 0 } : afterUnfinished(state));
+            if (isPlayed === undefined) return note(asked, { action: 'Place', positionSeconds }, afterEpisodePlace(state, title.info.lengthSeconds, positionSeconds, stampOf(asked)));
+            return note(asked, { action: isPlayed ? 'Finished' : 'Unfinished', positionSeconds }, isPlayed ? { ...afterFinished(state, stampOf(asked)), positionSeconds: 0 } : afterUnfinished(state));
         }
         default: return notHere();
     }
@@ -291,6 +291,8 @@ async function answerTitle(profileId: string, request: OfflineRequest): Promise<
     const asked: AskedTitle = { profileId, title, request, rest: found[3] ?? '' };
     return ANSWERS[found[1].toLowerCase()](asked);
 }
+
+export const keepPlace = (profileId: string, path: string, body: object): Promise<Answer> => answerTitle(profileId, { method: 'POST', path, body });
 
 export const offlineAdapter = (serverId?: string): AxiosAdapter => async config => {
     if (!isDownloadServer(serverId)) return notHere();
