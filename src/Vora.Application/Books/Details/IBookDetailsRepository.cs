@@ -36,6 +36,7 @@ public sealed record BookToLookUp
     public int? Year { get; init; }
     public double? LengthSeconds { get; init; }
     public bool HasCover { get; init; }
+    public bool IsTitleLocked { get; init; }
     public int Chapters { get; init; }
     public IReadOnlyList<KnownCatalogLink> Links { get; init; } = [];
     public IReadOnlyList<BookAuthorToLookUp> Authors { get; init; } = [];
@@ -52,6 +53,7 @@ public sealed record FoundAuthor(BookAuthorMetadata Author, string? PictureUrl);
 public interface IBookDetailsRepository
 {
     Task<List<Guid>> GetDueAsync(Guid libraryId, IReadOnlyCollection<string> providerIds, DateTime askAgainBefore, DateTime? refreshedBefore, CancellationToken cancellationToken = default);
+    Task<List<Guid>> GetToAskAgainAsync(Guid libraryId, IReadOnlyCollection<string> providerIds, DateTime matchedBefore, CancellationToken cancellationToken = default);
     Task<BookToLookUp?> GetAsync(Guid bookId, CancellationToken cancellationToken = default);
     Task SaveFoundAsync(Guid bookId, string providerId, FoundBook found, bool isChosen, CancellationToken cancellationToken = default);
     Task SaveNotFoundAsync(Guid bookId, string providerId, CancellationToken cancellationToken = default);

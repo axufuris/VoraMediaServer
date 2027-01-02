@@ -46,6 +46,7 @@ Every call answers a `CatalogAnswer<T>`:
 - **Books** take details from every source, the audiobook one first. Chapters are taken only when the lengths agree to 5 seconds.
 - **Comics** use one source per run: the second is asked only when the first has no match. Issues are matched by number in that run, and only issues that lack details are asked about, one request each. Annuals, specials, ranges and collected editions of a run of issues are left to their files.
 - **A wrong ISBN.** When the book an ISBN gives has another title, the title and author are searched first, and the ISBN's book is kept only when that finds nothing. A refresh does the same with a stored match that has another title.
+- **Joining** authors, editions and series by these ids is in `docs/joining-books.md`.
 - **One failed request** skips that title, and the library is asked about again after an hour. **An unavailable source** is left for the rest of the run. What was found stays, and nothing is stored as "no match".
 
 An admin can pick the match: `GET /api/books/{id}/matches` and `POST /api/books/{id}/match`, `GET /api/comics/runs/{id}/matches` and `POST /api/comics/runs/{id}/match`. It replaces everything supplied before. `POST .../refresh-details` asks again. In the web app these are **Fix match** and **Refresh details** in a book's menu (`BookMatchModal` on the shared `CatalogMatchModal`).

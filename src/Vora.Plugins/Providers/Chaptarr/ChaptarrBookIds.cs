@@ -28,6 +28,13 @@ internal static class ChaptarrBookIds
         return Fields.SelectMany(field => field.Value.Select(name => Prefixed(field.Key, book.Text(name)))).OfType<string>().FirstOrDefault();
     }
 
+    public static IReadOnlyList<string> OfWork(JsonElement book) =>
+        new[] { Prefixed("gr", book.Text("goodreadsWorkId")), Prefixed("hc", book.Text("hardcoverBookId")), Prefixed("ol", book.Text("openLibraryWorkId")), Clean(book.Text("foreignBookId")) }
+            .OfType<string>()
+            .Where(id => id[..3] is "gr:" or "hc:" or "ol:")
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
     public static bool Matches(JsonElement book, string id) =>
         Same(Clean(book.Text("foreignBookId")), id) || Fields[id[..2]].Any(name => Same(Prefixed(id[..2], book.Text(name)), id));
 

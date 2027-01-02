@@ -24,9 +24,14 @@ internal static partial class KnownPeople
         var wanted = names.DistinctBy(KeyOf).ToDictionary(KeyOf, BookNames.PersonName);
         if (wanted.Count == 0) return [];
 
-        var keys = wanted.Keys.ToList();
-        var people = (await context.PersonNames.Where(n => keys.Contains(n.MatchKey)).Select(n => new { n.MatchKey, n.Actor }).ToListAsync(cancellationToken))
+        var keys = wanted.SelectMany(name => Spellings(name.Key, name.Value)).Select(KeyOf).Distinct().ToList();
+        var otherNames = (await context.PersonNames.Where(n => keys.Contains(n.MatchKey)).Select(n => new { n.MatchKey, n.Actor }).ToListAsync(cancellationToken))
             .ToDictionary(n => n.MatchKey, n => n.Actor);
+        var people = new Dictionary<string, Actor>();
+        foreach (var (key, name) in wanted)
+        {
+            if (Spellings(key, name).Select(KeyOf).FirstOrDefault(otherNames.ContainsKey) is { } spelling) people[key] = otherNames[spelling];
+        }
 
         var patterns = wanted.Where(name => !people.ContainsKey(name.Key)).SelectMany(name => Spellings(name.Key, name.Value)).Select(LikePattern.Exactly).Distinct().ToList();
         var rows = await context.Actors
