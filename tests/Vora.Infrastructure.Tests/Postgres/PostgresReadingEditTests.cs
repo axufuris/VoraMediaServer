@@ -67,14 +67,14 @@ public sealed class PostgresReadingEditTests(PostgresDatabase database) : IClass
         return await act(new ReadingEditManager(new ReadingEditRepository(db, gate), new ReadingNameRepository(db, gate), comics, _thumbnails, _tasks, Substitute.For<IClientNotifier>()));
     }
 
-    private async Task<Guid> ScanBookAsync(string title, string author, string? series = null, decimal? position = null, string? publisher = null)
+    private async Task<Guid> ScanBookAsync(string title, string author, string? series = null, decimal? position = null, string? publisher = null, string folder = "read")
     {
         await using var db = database.NewContext();
         var saved = await new BookScanRepository(db, new MediaRepository(NullLogger<MediaRepository>.Instance, db), new ReferenceWriteGate()).SaveAsync(new EbookScanRecord
         {
             LibraryId = _bookLibraryId,
-            FolderPath = $"/books/{_tag}/{title}",
-            FilePath = $"/books/{_tag}/{title}/book.epub",
+            FolderPath = $"/books/{_tag}/{folder}/{title}",
+            FilePath = $"/books/{_tag}/{folder}/{title}/book.epub",
             SizeBytes = 10,
             Container = "epub",
             Publisher = publisher,
@@ -509,6 +509,39 @@ public sealed class PostgresReadingEditTests(PostgresDatabase database) : IClass
         await DatabaseAsync(db => Names(db).ReadAsync(archive, Token));
         Assert.Equal(0, await JoinAsync());
         Assert.Equal(kept, (await BookAsync(two)).SeriesId);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_series_numbered_in_two_ways_joins_and_keeps_one_numbering_after_later_scans()
+    {
+        await SeedAsync();
+        var (name, other) = ($"{_tag} Harbor", $"The Chronicles of {_tag} Harbor");
+        string[] titles = ["One", "Two", "Three"];
+        var (read, listened) = (new List<Guid>(), new List<Guid>());
+        for (var i = 0; i < titles.Length; i++) read.Add(await ScanBookAsync(titles[i], Author, name, i + 1));
+        foreach (var number in new[] { 4, 5 }) await ScanBookAsync($"Later {number}", Author, name, number);
+        await DatabaseAsync(db => db.Books.Where(b => read.Contains(b.Id)).ExecuteUpdateAsync(set => set.SetProperty(b => b.Format, BookFormat.Audiobook), Token));
+        for (var i = 0; i < titles.Length; i++) listened.Add(await ScanBookAsync(titles[i], Author, other, (i + 1) % 3 + 1, folder: "heard"));
+        var extra = await ScanBookAsync("Prequel", Author, other, 1, folder: "heard");
+
+        Assert.Equal(1, await JoinAsync());
+        async Task OneNumberingAsync()
+        {
+            var kept = (await BookAsync(read[0])).SeriesId;
+            Assert.NotNull(kept);
+            for (var i = 0; i < titles.Length; i++)
+            {
+                foreach (var book in new[] { await BookAsync(read[i]), await BookAsync(listened[i]) }) Assert.Equal((kept, (decimal?)(i + 1)), (book.SeriesId, book.SeriesPosition));
+            }
+            var unnumbered = await BookAsync(extra);
+            Assert.Equal((kept, null), (unnumbered.SeriesId, unnumbered.SeriesPosition));
+        }
+        await OneNumberingAsync();
+
+        for (var i = 0; i < titles.Length; i++) await ScanBookAsync(titles[i], Author, other, (i + 1) % 3 + 1, folder: "heard");
+        await ScanBookAsync("Prequel", Author, other, 1, folder: "heard");
+        await OneNumberingAsync();
+        Assert.Equal(0, await JoinAsync());
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]

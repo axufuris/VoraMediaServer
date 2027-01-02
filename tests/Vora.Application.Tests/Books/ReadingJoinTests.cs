@@ -205,12 +205,62 @@ public class ReadingJoinTests
         JoinableSeries Named(string name, params int[] numbers) => Series(name, numbers.Select(n => ((Guid?)works[n - 1], (decimal?)n)).ToArray());
 
         Join(Named("Harbor", 1, 2, 3), Named("The Harbor Lights Chronicles", 1, 2, 3)).Should().HaveCount(1);
-        Join(Named("Harbor", 1, 2, 3), Named("Wanderers", 1, 2, 3)).Should().HaveCount(1);
+        Join(Named("Harbor", 1, 2, 3), Named("Wanderers", 1, 2, 3)).Should().BeEmpty();
+        Join(Named("Harbor", 1, 2, 3), Named("Harbor (Full-Cast Editions)", 1, 2, 3)).Should().BeEmpty();
         Join(Named("Harbor", 1, 2), Named("Harbor Lights Chronicles", 1, 2)).Should().BeEmpty();
         Join(Named("Harbor", 1, 2, 3, 4), Named("Harbor: Long Nights", 1, 2, 3)).Should().BeEmpty();
-        Join(Named("Harbor", 1, 2, 3), Series("Wanderers", (works[0], 1), (works[1], 2), (works[2], 4))).Should().BeEmpty();
-        Join(Named("Harbor", 1, 2, 3), Series("Wanderers", (works[0], 1), (works[1], 2), (works[2], 3), (Guid.NewGuid(), null))).Should().BeEmpty();
-        Join(Named("Harbor", 1, 2, 3), Named("Wanderers", 1, 2, 3) with { AuthorIds = new HashSet<Guid> { Guid.NewGuid() } }).Should().BeEmpty();
+        Join(Named("Harbor", 1, 2, 3), Series("Harbor Lights", (works[0], 1), (works[1], 2), (works[2], 4))).Should().BeEmpty();
+        Join(Named("Harbor", 1, 2, 3), Series("Harbor Lights", (works[0], 1), (works[1], 2), (works[2], 3), (Guid.NewGuid(), null))).Should().BeEmpty();
+        Join(Named("Harbor", 1, 2, 3), Named("Harbor Lights", 1, 2, 3) with { AuthorIds = new HashSet<Guid> { Guid.NewGuid() } }).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Harbor", "The Chronicles of Harbor", true)]
+    [InlineData("Harbor", "Harbor Cycle", true)]
+    [InlineData("The Harbor Saga", "Harbor Series", true)]
+    [InlineData("Harbor", "Harborverse", false)]
+    [InlineData("Harbor", "Harbor Trilogy", false)]
+    [InlineData("Harbor", "Harbor: Full-Cast Editions", false)]
+    [InlineData("Harbor", "The Chronicles of Long Harbor", false)]
+    public void One_name_with_two_numberings_is_one_series_when_most_books_are_the_same(string name, string other, bool isOne)
+    {
+        var works = Enumerable.Range(1, 4).Select(_ => (Guid?)Guid.NewGuid()).ToList();
+        var published = Series(name, (works[0], 1), (works[1], 2), (works[2], 3), (works[3], 4));
+        var byStory = Series(other, (works[3], 1), (works[0], 2), (works[1], null));
+
+        Join(byStory, published).Should().HaveCount(isOne ? 1 : 0);
+        if (isOne) Join(byStory, published).Should().Equal(new Join(published.Id, byStory.Id));
+        Join(published, Series(other, (works[0], 2), (Guid.NewGuid(), 1))).Should().BeEmpty();
+        Join(published, Series(other, (works[3], 1), (works[0], 2), (Guid.NewGuid(), 3), (Guid.NewGuid(), 5))).Should().BeEmpty();
+        Join(published, byStory with { AuthorIds = new HashSet<Guid> { Guid.NewGuid() } }).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void The_numbering_that_covers_more_of_the_shared_books_wins_over_the_longer_list_but_not_over_an_admin()
+    {
+        var works = Enumerable.Range(1, 5).Select(_ => (Guid?)Guid.NewGuid()).ToList();
+        var shorter = Series("Harbor", (works[0], 1), (works[1], 2));
+        var longer = Series("Harbor Cycle", (works[0], null), (works[1], 1), (works[2], 3), (works[3], 4), (works[4], 5));
+
+        Join(longer, shorter).Should().Equal(new Join(shorter.Id, longer.Id));
+        Join(longer with { IsSetByHand = true }, shorter).Should().Equal(new Join(longer.Id, shorter.Id));
+        Join(longer with { Books = [new PlacedBook(works[0], 2), .. longer.Books.Skip(1)] }, shorter).Should().Equal(new Join(longer.Id, shorter.Id));
+
+        NumberedBook[] Numbered(JoinableSeries series) => series.Books.Select(b => new NumberedBook(Guid.NewGuid(), b.WorkId, b.Position)).ToArray();
+        var (kept, merged) = (Numbered(shorter), Numbered(longer));
+        var changed = SeriesJoins.Renumber(kept, merged);
+        merged.Select(b => changed.GetValueOrDefault(b.Id, b.Position)).Should().Equal(1, 2, 3, 4, 5);
+    }
+
+    [Fact]
+    public void A_joined_series_keeps_one_numbering_and_a_number_that_is_taken_is_left_out()
+    {
+        NumberedBook Book(Guid? work, decimal? number) => new(Guid.NewGuid(), work, number);
+        var (one, two) = (Guid.NewGuid(), Guid.NewGuid());
+        var (moved, filled, same, taken, free) = (Book(one, 2), Book(two, null), Book(one, 1), Book(Guid.NewGuid(), 2), Book(Guid.NewGuid(), 5));
+
+        SeriesJoins.Renumber([Book(one, 1), Book(two, 2)], [moved, filled, same, taken, free])
+            .Should().BeEquivalentTo(new Dictionary<Guid, decimal?> { [moved.Id] = 1, [filled.Id] = 2, [taken.Id] = null });
     }
 
     [Fact]

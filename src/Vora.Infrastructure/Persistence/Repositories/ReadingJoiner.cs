@@ -149,11 +149,26 @@ public sealed class ReadingJoiner(VoraDbContext context, ReferenceWriteGate gate
         foreach (var join in joins)
         {
             var pair = await context.BookSeries.Where(s => s.Id == join.KeptId || s.Id == join.MergedId).ToDictionaryAsync(s => s.Id, cancellationToken);
+            await RenumberAsync(join, cancellationToken);
             await ReadingNames.MergeAsync(context, pair[join.KeptId], pair[join.MergedId], cancellationToken);
             context.ChangeTracker.Clear();
             logger.LogInformation("Joined the book series {Merged} with {Kept}: the same author, and names and numbers that fit together.", pair[join.MergedId].Name, pair[join.KeptId].Name);
         }
         return joins.Count;
+    }
+
+    private async Task RenumberAsync(Join join, CancellationToken cancellationToken)
+    {
+        var books = (await context.Books.AsNoTracking()
+            .Where(b => b.SeriesId == join.KeptId || b.SeriesId == join.MergedId)
+            .OrderBy(b => b.AddedAt)
+            .ThenBy(b => b.Id)
+            .Select(b => new { b.Id, b.WorkId, b.SeriesPosition, b.SeriesId })
+            .ToListAsync(cancellationToken)).ToLookup(b => b.SeriesId, b => new NumberedBook(b.Id, b.WorkId, b.SeriesPosition));
+        foreach (var (id, number) in SeriesJoins.Renumber(books[join.KeptId].ToList(), books[join.MergedId].ToList()))
+        {
+            await context.Books.Where(b => b.Id == id).ExecuteUpdateAsync(set => set.SetProperty(b => b.SeriesPosition, number), cancellationToken);
+        }
     }
 
     private async Task<List<Shelved>> FilesAsync(CancellationToken cancellationToken) =>
