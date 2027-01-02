@@ -33,7 +33,7 @@ export default function RelatedRows({ titleId, serverId }: RelatedRowsProps) {
                     list={{ title: row.title, weight: 0, items: row.items }}
                     serverId={serverId}
                     variant="section"
-                    onMore={row.collectionId ? () => navigate(serverId ? `/server/${serverId}/collection/${row.collectionId}` : `/collection/${row.collectionId}`) : undefined}
+                    onMore={row.hasMore && row.collectionId ? () => navigate(serverId ? `/server/${serverId}/collection/${row.collectionId}` : `/collection/${row.collectionId}`) : undefined}
                 />
             ))}
         </>
