@@ -39,6 +39,28 @@ public class ConfigurationRestoreTests
         profile.AllowedLibraryIds.Should().Equal(target.MoviesLibrary, unknownLibrary);
     }
 
+    [Theory]
+    [InlineData(false, 1.5)]
+    [InlineData(true, null)]
+    public async Task The_reading_speed_comes_back_and_is_empty_from_a_backup_made_before_it(bool isOlder, double? expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var source = BackupTestWorld.Source();
+        using var target = BackupTestWorld.RebuiltTarget();
+        (await source.Db.UserProfiles.SingleAsync(ct)).ReadAloudSpeed = 1.5;
+        await source.Db.SaveChangesAsync(ct);
+
+        await BackupTestWorld.CopyAsync(
+            new UsersAndProfilesBackupSection(source.Db, source.References),
+            new UsersAndProfilesBackupSection(target.Db, target.References),
+            archive =>
+            {
+                if (isOlder) archive.Rewrite("users.profiles/profiles.json", rows => System.Text.RegularExpressions.Regex.Replace(rows, "\"ReadAloudSpeed\":\\s*1.5,?", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
+            });
+
+        (await target.Db.UserProfiles.AsNoTracking().SingleAsync(ct)).ReadAloudSpeed.Should().Be(expected);
+    }
+
     [Fact]
     public async Task Restoring_accounts_brings_back_their_access_templates_with_library_access_mapped_by_name()
     {

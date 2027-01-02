@@ -2,7 +2,8 @@ import Chip from '../Client/Primitives/Chip';
 import { useDeviceVoices } from '../Voices/deviceVoice';
 import type { VoraVoices } from '../Voices/useVoraVoices';
 import VoicePicker from '../Voices/VoicePicker';
-import { ALOUD_SPEEDS, type AloudSettings } from './aloudSettings';
+import { ALOUD_SPEEDS } from '../Voices/aloudSpeed';
+import type { AloudSettings } from './aloudSettings';
 
 interface AloudOptionsProps {
     settings: AloudSettings;

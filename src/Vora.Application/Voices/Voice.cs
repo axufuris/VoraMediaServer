@@ -11,8 +11,8 @@ public static class VoiceCatalog
 {
     public const string American = "en-US";
     public const string British = "en-GB";
-    public const string DefaultId = "heart";
-    public const string NarratorId = "george";
+    public const string DefaultId = "bella";
+    public const string NarratorId = "michael";
 
     private const string SpeakerRoot = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/";
     private const long VoiceBytes = 522_240;

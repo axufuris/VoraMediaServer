@@ -24,6 +24,7 @@ import { BookmarkIcon, ContentsIcon, NotesIcon } from '../Reader/ReaderIcons';
 import { hasDeviceVoice } from '../Voices/deviceVoice';
 import { useSpeaker, voiceNameFor } from '../Voices/useSpeaker';
 import type { AloudMissing } from '../Voices/useAloudHint';
+import { profileSpeed } from '../Voices/aloudSpeed';
 import type { VoraVoices } from '../Voices/useVoraVoices';
 import { languageOf, type ComicTextRegion } from './spokenText';
 import { usePageFinds, type FindOnPage } from './usePageFinds';
@@ -73,7 +74,7 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
     const rootRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<HTMLDivElement>(null);
     const view = useViewSize(viewRef);
-    const [settings, changeSettings] = useComicReaderSettings(ownView, onOwnView);
+    const [settings, changeSettings] = useComicReaderSettings(profileSpeed(voraVoices), ownView, onOwnView);
     const [rightToLeft, setRightToLeft] = useState(startsRightToLeft);
     const [page, setPage] = useState(() => Math.max(0, pages.findIndex(each => each.index === startPage)));
     const [jump, setJump] = useState<PageJump>(() => ({ page, id: 0 }));

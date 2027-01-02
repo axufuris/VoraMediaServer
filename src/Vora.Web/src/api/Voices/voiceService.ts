@@ -18,6 +18,8 @@ export interface VoiceChoices {
     ebook?: string | null;
     comic?: string | null;
     comicNarrator?: string | null;
+    /** A profile's only. Left out of a save, it stays as it is. */
+    speed?: number | null;
 }
 
 export interface VoiceChoicesView {

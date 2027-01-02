@@ -18,6 +18,7 @@ import { useReaderNotes } from '../../../components/Reader/useReaderNotes';
 import { useReadingPlace } from '../../../components/Reader/useReadingPlace';
 import { spokenLanguage, useVoiceNarration } from '../../../components/Reader/useVoiceNarration';
 import { useAloudHint } from '../../../components/Voices/useAloudHint';
+import { profileSpeed } from '../../../components/Voices/aloudSpeed';
 import { useVoraVoices } from '../../../components/Voices/useVoraVoices';
 import { usePlayer } from '../../../contexts/usePlayer';
 import { narrationOf, placeElsewhere, placeQuestion } from '../../../components/Books/placeElsewhere';
@@ -140,7 +141,7 @@ function OpenReader({ open, serverId, onClose, onFailed, next }: OpenReaderProps
     const recorded = useReadAlong(open.narration, serverId) ?? ownSound;
     const voraVoices = useVoraVoices(serverId);
     const tellWhatIsMissing = useAloudHint(serverId);
-    const [aloudSettings, changeAloudSettings] = useAloudSettings();
+    const [aloudSettings, changeAloudSettings] = useAloudSettings(profileSpeed(voraVoices));
     const language = spokenLanguage(book.language);
     const aloud = useVoiceNarration({
         address: open.narration || ownNarration ? null : baseUrl,

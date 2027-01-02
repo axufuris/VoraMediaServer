@@ -55,12 +55,12 @@ public sealed class LegacyDatabase : IAsyncDisposable
             .Options);
 
     private const string ReadingVoiceProfileColumns = """
-        ALTER TABLE "UserProfiles" ADD COLUMN "EbookVoice" character varying(64), ADD COLUMN "ComicVoice" character varying(64), ADD COLUMN "ComicNarratorVoice" character varying(64);
+        ALTER TABLE "UserProfiles" ADD COLUMN "EbookVoice" character varying(64), ADD COLUMN "ComicVoice" character varying(64), ADD COLUMN "ComicNarratorVoice" character varying(64), ADD COLUMN "ReadAloudSpeed" double precision;
 
         """;
 
     private const string ColumnsSinceReadingVoices = """
-        ALTER TABLE "UserProfiles" DROP COLUMN "EbookVoice", DROP COLUMN "ComicVoice", DROP COLUMN "ComicNarratorVoice";
+        ALTER TABLE "UserProfiles" DROP COLUMN "EbookVoice", DROP COLUMN "ComicVoice", DROP COLUMN "ComicNarratorVoice", DROP COLUMN "ReadAloudSpeed";
 
         """;
 
