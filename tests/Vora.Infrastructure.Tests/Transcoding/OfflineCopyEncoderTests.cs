@@ -107,6 +107,20 @@ public sealed class OfflineCopyEncoderTests : IDisposable
         _runs[1].Arguments.Should().Contain("libx264");
     }
 
+    [Theory]
+    [InlineData(OfflineQuality.P720, 90, "scale=720:1280")]
+    [InlineData(OfflineQuality.P1080, 90, "scale=1080:1920")]
+    [InlineData(OfflineQuality.P1080, 0, "scale=1920:1080")]
+    public async Task An_hdr_phone_video_keeps_its_full_size_either_way_up(OfflineQuality quality, int rotation, string scale)
+    {
+        var part = Part();
+        part.VideoTracks = [new MediaVideoTrack { StreamIndex = 0, Codec = "hevc", Width = 3840, Height = 2160, HdrType = "HLG", Rotation = rotation }];
+
+        await Encoder(true, run => Finish(run, 100)).EncodeAsync(Guid.NewGuid(), part, quality, Output, new ServerSetting(), Token);
+
+        string.Join(' ', _runs[0].Arguments).Should().Contain(scale);
+    }
+
     [Fact]
     public async Task A_server_that_stops_ends_ffmpeg()
     {

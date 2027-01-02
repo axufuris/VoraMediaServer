@@ -19,7 +19,7 @@ internal readonly record struct ScaleTarget(int Width, int Height)
         if (decision.OutputWidth > 0 && decision.OutputHeight > 0)
         {
             var size = new FrameSize(decision.OutputWidth, decision.OutputHeight);
-            if (downscaleForHdr) size = FrameFit.Fit(size, FrameFit.HdrDownscaleBox);
+            if (downscaleForHdr) size = FrameFit.FitForHdr(size);
             bool unchanged = size.Width == decision.SourceWidth && size.Height == decision.SourceHeight;
             return unchanged ? null : new ScaleTarget(size.Width, size.Height);
         }
