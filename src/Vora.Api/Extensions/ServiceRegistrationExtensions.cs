@@ -844,7 +844,8 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Webhooks.IMediaWebhookManager, Vora.Application.Webhooks.MediaWebhookManager>();
         services.AddScoped<Vora.Application.Webhooks.IWebhookConnectionRepository, Vora.Infrastructure.Persistence.Repositories.WebhookConnectionRepository>();
         services.AddSingleton<Vora.Application.Webhooks.IWebhookSecretProtector, Vora.Infrastructure.Webhooks.DataProtectionWebhookSecretProtector>();
-        services.AddHttpClient<Vora.Application.Webhooks.IArrRootFolderClient, Vora.Infrastructure.Webhooks.ArrRootFolderClient>();
+        services.AddHttpClient<Vora.Application.Webhooks.IArrRootFolderClient, Vora.Infrastructure.Webhooks.ArrRootFolderClient>()
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false }).AddHttpMessageHandler(provider => RequestServerRedirects(provider, followsItsOwnHost: true));
         services.AddSingleton<Vora.Application.Webhooks.IMediaWebhookLog, Vora.Application.Webhooks.MediaWebhookLog>();
         services.AddSingleton(Vora.Application.Webhooks.MediaWebhookTimings.Default);
         services.AddSingleton<Vora.Application.Webhooks.MediaWebhookProcessor>();
@@ -1164,7 +1165,9 @@ public static class ServiceRegistrationExtensions
         {
             client.Timeout = TimeSpan.FromMinutes(2);
             client.DefaultRequestHeaders.Add("Accept", "application/json");
-        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+        }).ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false }).AddHttpMessageHandler(provider => RequestServerRedirects(provider, followsItsOwnHost: false));
+        services.AddHttpClient(Vora.Plugins.Providers.RequestServers.RequestServerRedirectHandler.FollowingClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false }).AddHttpMessageHandler(provider => RequestServerRedirects(provider, followsItsOwnHost: true));
         services.AddHttpClient(LrcLibLyricsProvider.HttpClientName, client =>
         {
             client.Timeout = Timeout.InfiniteTimeSpan;
@@ -1487,4 +1490,7 @@ public static class ServiceRegistrationExtensions
     }
 
     public static string CorsPolicy => CorsPolicyName;
+
+    private static Vora.Plugins.Providers.RequestServers.RequestServerRedirectHandler RequestServerRedirects(IServiceProvider provider, bool followsItsOwnHost) =>
+        new(provider.GetRequiredService<ILogger<Vora.Plugins.Providers.RequestServers.RequestServerRedirectHandler>>(), followsItsOwnHost);
 }

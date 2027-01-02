@@ -50,6 +50,8 @@ A book is asked for by title. A comic is asked for by *run*: one Comic Vine volu
 
 `RequestServerHttp` sends every call. It follows no redirects, because a redirect would carry the key to another address, and never repeats a call, because a repeated add is a second request. An answer that fails is a `RequestProblem`, never an empty list, so a server that is off is not read as *doesn't have it*. Messages and logs never hold the address's query or the key.
 
+`RequestServerRedirect` turns a redirect into the sentence an admin reads: a sign-in page in front of the server (authentik by name), the URL base to set, or HTTPS to choose, always with both hosts and paths. `RequestServerRedirectHandler` logs it as a warning. Radarr, Sonarr, their calendars and the folder look-up for webhooks use the client named `RequestServerRedirectHandler.FollowingClientName`: it follows a redirect only on the same host, never to a sign-in page, never from HTTPS to HTTP, and never when that would turn an add into a read. A plain `HttpClient` would send the `X-Api-Key` header on to any host.
+
 The older `SubmitRequestAsync` and `HasTitleAsync` work through the same code. `SubmitRequestAsync` carries no format, so it asks for the e-book; call `RequestAsync` to choose.
 
 ## Settings
