@@ -4,6 +4,7 @@ using Vora.Application.Books.Details;
 using Vora.Application.Comics.Details;
 using Vora.Application.Comics.Scanning;
 using Vora.Application.Metadata;
+using Vora.Domain.Entities.Actors;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Enums;
@@ -21,6 +22,9 @@ public class ComicDetailsRepository(VoraDbContext context, ReferenceWriteGate ga
 
     private IQueryable<ComicIssue> Askable => context.ComicIssues.AsNoTracking()
         .Where(i => i.MissingSince == null && !i.IsCollected && Numbered.Contains(i.Kind) && i.NumberEnd == null && i.VolumeNumberEnd == null && !i.IssueKey.Contains(ComicTwins.Mark) && (i.Number != null || i.VolumeNumber != null));
+
+    public Task<List<Guid>> GetLibrariesAsync(CancellationToken cancellationToken = default) =>
+        context.MediaLibraries.Where(l => l.Type == LibraryType.Comic).Select(l => l.Id).ToListAsync(cancellationToken);
 
     public Task<List<Guid>> GetDueRunsAsync(Guid libraryId, IReadOnlyCollection<string> providerIds, DateTime askAgainBefore, DateTime refreshedBefore, CancellationToken cancellationToken = default)
     {
@@ -136,6 +140,61 @@ public class ComicDetailsRepository(VoraDbContext context, ReferenceWriteGate ga
         return libraryId;
     }
 
+    public Task<bool> HasIssuesToAskAsync(Guid libraryId, string providerId, DateTime askedBefore, CancellationToken cancellationToken = default) =>
+        IssuesToAsk(libraryId, providerId, askedBefore)
+            .AnyAsync(i => i.Topics.Any(t => UnnamedTopics(providerId).Any(n => n.Id == t.ComicTopicId)) || i.Cast.Any(c => UnnamedPeople(providerId).Any(n => n.Id == c.ActorId)), cancellationToken);
+
+    public async Task<List<ComicIssueToAsk>> GetIssuesToAskAsync(Guid libraryId, string providerId, DateTime askedBefore, int limit, CancellationToken cancellationToken = default)
+    {
+        var topics = UnnamedTopics(providerId);
+        var people = UnnamedPeople(providerId);
+        var issues = await IssuesToAsk(libraryId, providerId, askedBefore)
+            .Select(i => new
+            {
+                i.Id,
+                i.ComicVineId,
+                ExternalId = context.CatalogLinks.Where(l => l.MediaItemId == i.Id && l.ProviderId == providerId).Select(l => l.ExternalId).FirstOrDefault(),
+                Unnamed = i.Topics.Count(t => topics.Any(n => n.Id == t.ComicTopicId)) + i.Cast.Count(c => people.Any(n => n.Id == c.ActorId))
+            })
+            .Where(i => i.Unnamed > 0)
+            .OrderByDescending(i => i.Unnamed)
+            .ThenBy(i => i.Id)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+        var ids = issues.ConvertAll(i => i.Id);
+        var inTopics = await context.ComicIssueTopics.Where(t => ids.Contains(t.ComicIssueId) && topics.Any(n => n.Id == t.ComicTopicId)).Select(t => new { IssueId = t.ComicIssueId, Name = t.ComicTopicId }).ToListAsync(cancellationToken);
+        var inCredits = await context.MediaCastMembers.Where(c => ids.Contains(c.MediaItemId) && people.Any(n => n.Id == c.ActorId)).Select(c => new { IssueId = c.MediaItemId, Name = c.ActorId }).Distinct().ToListAsync(cancellationToken);
+        var unnamed = inTopics.Concat(inCredits).ToLookup(n => n.IssueId, n => n.Name);
+        return issues.ConvertAll(i => new ComicIssueToAsk(i.Id, i.ExternalId, i.ComicVineId, unnamed[i.Id].ToList()));
+    }
+
+    public Task SaveReferencesAsync(Guid issueId, string providerId, ComicIssueMetadata? found, CancellationToken cancellationToken = default) =>
+        WithinGateAsync(async () =>
+        {
+            if (!await context.ComicIssues.AnyAsync(i => i.Id == issueId, cancellationToken)) return;
+
+            var link = await context.CatalogLinks.FirstOrDefaultAsync(l => l.MediaItemId == issueId && l.ProviderId == providerId, cancellationToken)
+                ?? Add(new CatalogLink { MediaItemId = issueId, ProviderId = providerId });
+            link.CheckedAt = DateTime.UtcNow;
+            link.ExternalId ??= found?.ProviderId;
+            link.PageUrl ??= found?.PageUrl;
+            await context.SaveChangesAsync(cancellationToken);
+            if (found != null) await RememberReferencesAsync(issueId, providerId, found, cancellationToken, keepsUnknown: true);
+        });
+
+    private IQueryable<ComicIssue> IssuesToAsk(Guid libraryId, string providerId, DateTime askedBefore) =>
+        context.ComicIssues.AsNoTracking()
+            .Where(i => i.LibraryId == libraryId && i.MissingSince == null)
+            .Where(i => context.CatalogLinks.Any(l => l.MediaItemId == i.Id && l.ExternalId != null && l.CheckedAt > DateTime.UnixEpoch))
+            .Where(i => i.ComicVineId != null || context.CatalogLinks.Any(l => l.MediaItemId == i.Id && l.ProviderId == providerId && l.ExternalId != null))
+            .Where(i => !context.CatalogLinks.Any(l => l.MediaItemId == i.Id && l.ProviderId == providerId && l.CheckedAt >= askedBefore));
+
+    private IQueryable<ComicTopic> UnnamedTopics(string providerId) =>
+        context.ComicTopics.Where(t => t.ImageUrl == null && !context.CatalogLinks.Any(l => l.ComicTopicId == t.Id && l.ProviderId == providerId));
+
+    private IQueryable<Actor> UnnamedPeople(string providerId) =>
+        context.Actors.Where(a => a.ProfileImageUrl == null && !context.CatalogLinks.Any(l => l.ActorId == a.Id && l.ProviderId == providerId));
+
     public Task<bool> HasPicturesToFindAsync(Guid libraryId, IReadOnlyCollection<string> providerIds, DateTime askAgainBefore, CancellationToken cancellationToken = default) =>
         PicturesToFind(context.ComicIssues.Where(i => i.LibraryId == libraryId)).AnyAsync(l => providerIds.Contains(l.ProviderId) && l.CheckedAt < askAgainBefore, cancellationToken);
 
@@ -189,7 +248,7 @@ public class ComicDetailsRepository(VoraDbContext context, ReferenceWriteGate ga
             && (l.ComicTopicId != null && context.ComicTopics.Any(t => t.Id == l.ComicTopicId && t.ImageUrl == null && issues.Any(i => i.Topics.Any(used => used.ComicTopicId == t.Id)))
                 || l.ActorId != null && context.Actors.Any(a => a.Id == l.ActorId && a.ProfileImageUrl == null && issues.Any(i => i.Cast.Any(c => c.ActorId == a.Id)))));
 
-    private async Task RememberReferencesAsync(Guid issueId, string providerId, ComicIssueMetadata found, CancellationToken cancellationToken)
+    private async Task RememberReferencesAsync(Guid issueId, string providerId, ComicIssueMetadata found, CancellationToken cancellationToken, bool keepsUnknown = false)
     {
         var topics = await context.ComicIssueTopics.Where(t => t.ComicIssueId == issueId).Select(t => new { t.ComicTopicId, t.ComicTopic.Kind, t.ComicTopic.MatchKey }).ToListAsync(cancellationToken);
         var people = await context.MediaCastMembers.Where(c => c.MediaItemId == issueId).Select(c => new { c.ActorId, c.Actor.Name }).ToListAsync(cancellationToken);
@@ -209,9 +268,23 @@ public class ComicDetailsRepository(VoraDbContext context, ReferenceWriteGate ga
         var topicIds = topics.ConvertAll(t => t.ComicTopicId);
         var known = await context.CatalogLinks
             .Where(l => l.ProviderId == providerId && (l.ComicTopicId != null && topicIds.Contains(l.ComicTopicId.Value) || l.ActorId != null && actorIds.Contains(l.ActorId.Value)))
-            .Select(l => new { l.ComicTopicId, l.ActorId })
             .ToListAsync(cancellationToken);
-        context.CatalogLinks.AddRange(named.Concat(credited).Where(link => !known.Exists(k => k.ComicTopicId == link.ComicTopicId && k.ActorId == link.ActorId)));
+        var links = named.Concat(credited).ToList();
+        foreach (var link in links)
+        {
+            if (known.Find(k => k.ComicTopicId == link.ComicTopicId && k.ActorId == link.ActorId) is not { } kept) context.CatalogLinks.Add(link);
+            else if (kept.ExternalId == null) (kept.ExternalId, kept.CheckedAt) = (link.ExternalId, link.CheckedAt);
+        }
+        if (keepsUnknown)
+        {
+            var listed = new HashSet<ComicTopicKind>();
+            if (found.Characters.Count > 0) listed.Add(ComicTopicKind.Character);
+            if (found.Teams.Count > 0) listed.Add(ComicTopicKind.Team);
+            if (found.StoryArcs.Count > 0) listed.Add(ComicTopicKind.StoryArc);
+            var unknown = topics.Where(t => listed.Contains(t.Kind)).Select(t => new CatalogLink { ComicTopicId = t.ComicTopicId, ProviderId = providerId, CheckedAt = DateTime.UtcNow })
+                .Concat((found.Credits.Count > 0 ? actorIds.Distinct() : []).Select(id => new CatalogLink { ActorId = id, ProviderId = providerId, CheckedAt = DateTime.UtcNow }));
+            context.CatalogLinks.AddRange(unknown.Where(link => !known.Concat(links).Any(k => k.ComicTopicId == link.ComicTopicId && k.ActorId == link.ActorId)).ToList());
+        }
         await context.SaveChangesAsync(cancellationToken);
     }
 
