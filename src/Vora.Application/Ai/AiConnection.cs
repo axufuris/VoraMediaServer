@@ -17,8 +17,8 @@ public sealed class AiConnection
 
     public const string OpenAiBaseUrl = "https://api.openai.com/v1";
     public const string OpenAiHost = "api.openai.com";
-    public const string OpenAiChatModel = "gpt-4o-mini";
-    public const string OpenAiCollectionsModel = "gpt-5";
+    public const string OpenAiChatModel = OpenAiRetiredModels.Small;
+    public const string OpenAiCollectionsModel = OpenAiRetiredModels.Large;
     public const string OpenAiEmbeddingModel = "text-embedding-3-small";
 
     public const int StoredDimensions = 1536;
@@ -27,9 +27,11 @@ public sealed class AiConnection
     private static readonly string[] EndpointSuffixes = { "/chat/completions", "/embeddings", "/models" };
 
     private readonly IReadOnlyDictionary<string, string> _values;
+    private readonly DateOnly _today;
 
-    public AiConnection(IReadOnlyDictionary<string, string>? values)
+    public AiConnection(IReadOnlyDictionary<string, string>? values, DateOnly? today = null)
     {
+        _today = today ?? DateOnly.FromDateTime(DateTime.UtcNow);
         _values = values ?? new Dictionary<string, string>();
         BaseUri = ParseBaseUrl(Value(BaseUrlKey));
         ApiKey = Value(ApiKeyKey);
@@ -59,7 +61,11 @@ public sealed class AiConnection
     public string? ChatModel(string? featureKey = null)
     {
         var chosen = string.IsNullOrWhiteSpace(featureKey) ? null : Value(featureKey);
-        return chosen ?? FeatureDefault(featureKey) ?? Value(ChatModelKey) ?? (IsOpenAi ? OpenAiChatModel : null);
+        var model = chosen ?? FeatureDefault(featureKey) ?? Value(ChatModelKey) ?? (IsOpenAi ? OpenAiChatModel : null);
+
+        // Only OpenAI itself: another service may keep a model of the same
+        // name running after OpenAI has shut it down.
+        return IsOpenAi ? OpenAiRetiredModels.ReplacementFor(model, _today) ?? model : model;
     }
 
     private string? FeatureDefault(string? featureKey) =>

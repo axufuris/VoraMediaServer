@@ -192,8 +192,8 @@ public class OpenAiRecommendationProviderTests
 
         defaults[AiConnection.BaseUrlKey].Should().Be("https://api.openai.com/v1");
         defaults[AiConnection.ApiKeyKey].Should().BeEmpty();
-        defaults[AiConnection.ChatModelKey].Should().Be("gpt-4o-mini");
-        defaults[AiConnection.CollectionsModelKey].Should().Be("gpt-5");
+        defaults[AiConnection.ChatModelKey].Should().Be("gpt-6-luna");
+        defaults[AiConnection.CollectionsModelKey].Should().Be("gpt-6.2-sol");
         defaults[AiConnection.PlaylistsModelKey].Should().BeEmpty();
         defaults[AiConnection.EmbeddingModelKey].Should().Be("text-embedding-3-small");
         defaults["schedule_time"].Should().Be("02:00");

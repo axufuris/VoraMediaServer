@@ -1,12 +1,24 @@
 // OpenAI's standard list prices in US dollars per million tokens, as
 // [input, output], read from https://developers.openai.com/api/docs/pricing on
-// 12 October 2026. Batch, cached-input and long-context rates are not applied,
-// so this is an estimate that runs a little high.
+// 2 January 2027. Batch, cached-input and long-context rates are not applied,
+// so this is an estimate that runs a little high. Models OpenAI has shut down
+// keep the last price they had: past months still show their usage.
 //
 // Looked up by exact name, not by "contains": gpt-5 used to match nothing and
 // show as free, and a contains rule would price gpt-5.5 as gpt-5 and a local
 // "text-embedding-…" model as OpenAI's.
 const PRICES: Record<string, readonly [number, number]> = {
+    'gpt-6.3-astra': [8, 40],
+    'gpt-6.2-astra': [8, 40],
+    'gpt-6-astra': [10, 50],
+    'gpt-6.2-sol': [2, 10],
+    'gpt-6.1-sol': [2, 10],
+    'gpt-6-sol': [2, 10],
+    'gpt-6.1-terra': [1, 5],
+    'gpt-6-luna': [0.1, 0.5],
+    'gpt-5.6-sol': [5, 30],
+    'gpt-5.6-terra': [2, 12],
+    'gpt-5.6-luna': [0.2, 1.2],
     'gpt-5': [1.25, 10],
     'gpt-5-mini': [0.25, 2],
     'gpt-5-nano': [0.05, 0.4],

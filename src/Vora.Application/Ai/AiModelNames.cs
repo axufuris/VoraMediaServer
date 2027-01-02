@@ -11,7 +11,7 @@ public static class AiModelNames
         "whisper", "tts", "dall-e", "image", "moderation", "audio", "realtime", "transcribe", "davinci", "babbage", "sora"
     };
 
-    private static readonly string[] ReasoningPrefixes = { "gpt-5", "o1", "o3", "o4" };
+    private static readonly string[] ReasoningPrefixes = { "gpt-5", "gpt-6", "o1", "o3", "o4" };
 
     public static bool IsEmbedding(string model) =>
         EmbeddingMarkers.Any(marker => model.Contains(marker, StringComparison.OrdinalIgnoreCase));
