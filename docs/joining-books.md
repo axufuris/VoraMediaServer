@@ -41,7 +41,7 @@ The first author must be the same. Then one of these, and except for the first, 
 
 A name that only **begins** with the other is a series inside a bigger one and stays its own, unless one of the first two rules fits. A word such as "Edition" or "Full-Cast" in only one of the names keeps them apart.
 
-**One numbering.** The series with the most numbered books is kept, after one an admin filled or that already took in another. `SeriesJoins.Renumber` gives the other's books the number of the same book there; a book that isn't there keeps its own number, or has none when that number is taken. A later scan or look-up that gives a number under the other name doesn't bring the other numbering back (`BookReferences.NumberInAsync`).
+**One numbering.** One an admin filled is kept first. Otherwise it is the series that numbers more of the books both hold, and on a tie one that already took in another, then the one with the most numbered books. `SeriesJoins.Renumber` gives the other's books the number of the same book there; a book that isn't there keeps its own number, or has none when that number is taken. A later scan or look-up that gives a number under the other name doesn't bring the other numbering back (`BookReferences.NumberInAsync`).
 
 ## What an admin did stays
 

@@ -236,6 +236,23 @@ public class ReadingJoinTests
     }
 
     [Fact]
+    public void The_numbering_that_covers_more_of_the_shared_books_wins_over_the_longer_list_but_not_over_an_admin()
+    {
+        var works = Enumerable.Range(1, 5).Select(_ => (Guid?)Guid.NewGuid()).ToList();
+        var shorter = Series("Harbor", (works[0], 1), (works[1], 2));
+        var longer = Series("Harbor Cycle", (works[0], null), (works[1], 1), (works[2], 3), (works[3], 4), (works[4], 5));
+
+        Join(longer, shorter).Should().Equal(new Join(shorter.Id, longer.Id));
+        Join(longer with { IsSetByHand = true }, shorter).Should().Equal(new Join(longer.Id, shorter.Id));
+        Join(longer with { Books = [new PlacedBook(works[0], 2), .. longer.Books.Skip(1)] }, shorter).Should().Equal(new Join(longer.Id, shorter.Id));
+
+        NumberedBook[] Numbered(JoinableSeries series) => series.Books.Select(b => new NumberedBook(Guid.NewGuid(), b.WorkId, b.Position)).ToArray();
+        var (kept, merged) = (Numbered(shorter), Numbered(longer));
+        var changed = SeriesJoins.Renumber(kept, merged);
+        merged.Select(b => changed.GetValueOrDefault(b.Id, b.Position)).Should().Equal(1, 2, 3, 4, 5);
+    }
+
+    [Fact]
     public void A_joined_series_keeps_one_numbering_and_a_number_that_is_taken_is_left_out()
     {
         NumberedBook Book(Guid? work, decimal? number) => new(Guid.NewGuid(), work, number);

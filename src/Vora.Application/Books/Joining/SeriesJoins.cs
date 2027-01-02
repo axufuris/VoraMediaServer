@@ -37,8 +37,9 @@ public static class SeriesJoins
                     var (kept, merged) = (open[i], open[j]);
                     if (kept.IsSetByHand && merged.IsSetByHand || !AreOne(kept, merged) || members.Any(member => areKeptApart(member, merged))) continue;
 
-                    joins.Add(new Join(kept.Id, merged.Id));
                     members.Add(merged);
+                    if (!kept.IsSetByHand && NumbersMoreOfTheSharedBooks(merged, kept)) (kept, merged) = (merged, kept);
+                    joins.Add(new Join(kept.Id, merged.Id));
                     open[i] = kept with { Books = [.. kept.Books, .. merged.Books], AuthorIds = kept.AuthorIds.Union(merged.AuthorIds).ToHashSet(), Folders = kept.Folders.Union(merged.Folders).ToHashSet() };
                     open.RemoveAt(j);
                     j = i;
@@ -99,6 +100,14 @@ public static class SeriesJoins
         var (first, second) = (WorksOf(one), WorksOf(other));
         var shared = first.Intersect(second).Count();
         return shared >= BooksThatProveAName && shared * 2 > Math.Min(first.Count, second.Count);
+    }
+
+    private static bool NumbersMoreOfTheSharedBooks(JoinableSeries one, JoinableSeries other)
+    {
+        var shared = WorksOf(one.Books).Intersect(WorksOf(other.Books)).ToHashSet();
+        return Numbered(one) > Numbered(other);
+
+        int Numbered(JoinableSeries series) => WorksOf(series.Books.Where(b => b.Position != null)).Count(shared.Contains);
     }
 
     private static HashSet<Guid> WorksOf(IEnumerable<PlacedBook> books) => books.Select(b => b.WorkId).OfType<Guid>().ToHashSet();
