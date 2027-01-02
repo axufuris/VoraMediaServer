@@ -1,3 +1,4 @@
+import { personPath, videoCountLabel } from '../People/people';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { searchService, type AggregatedGlobalSearchResponse } from '../../api/Discovery/searchService';
@@ -122,7 +123,7 @@ export default function SearchBar({ libraryTypes = [] }: { libraryTypes?: string
     };
 
     const totalLocalResults = localResults ?
-        localResults.movies.length + localResults.tvShows.length + localResults.actors.length + localResults.collections.length + (localResults.music?.length ?? 0) + localResults.liveTv.length + localResults.books.length + localResults.audiobooks.length + localResults.comics.length + localResults.bookPeople.length
+        localResults.movies.length + localResults.tvShows.length + localResults.actors.length + localResults.collections.length + (localResults.music?.length ?? 0) + localResults.liveTv.length + localResults.books.length + localResults.audiobooks.length + localResults.comics.length + localResults.bookPeople.length + localResults.videoPeople.length
         : 0;
 
     const showServerLabels = (localResults?.serverCount ?? 0) > 1;
@@ -270,6 +271,9 @@ export default function SearchBar({ libraryTypes = [] }: { libraryTypes?: string
 
                                 {localResults?.actors.slice(0, 3).map(a => (
                                     <DropdownItem key={`a-${a.serverId}-${a.id}`} title={a.name} subtitle={appendServer('Actor', a.serverName)} imageUrl={a.profileImageUrl} isRound onClick={() => handleItemClick(`/server/${a.serverId}/actor/${a.id}`)} />
+                                ))}
+                                {localResults?.videoPeople.slice(0, 3).map(person => (
+                                    <DropdownItem key={`vp-${person.serverId}-${person.id}`} title={person.name} subtitle={appendServer(videoCountLabel(person.videoCount), person.serverName)} imageUrl={person.photoUrl ?? undefined} isRound onClick={() => handleItemClick(personPath(person.id, person.serverId))} />
                                 ))}
                                 {localResults?.bookPeople.slice(0, 3).map(person => (
                                     <DropdownItem key={`bp-${person.serverId}-${person.id}`} title={person.name} subtitle={appendServer(person.roles.join(', '), person.serverName)} imageUrl={person.imageUrl} isRound onClick={() => handleItemClick(bookPersonPath(person))} />

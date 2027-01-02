@@ -6,6 +6,7 @@ import { useFeatureFlags } from '../../hooks/useFeatureFlags';
 import { storeMusicNav } from './Audio/Music/storeMusicNav';
 import MediaCard from '../../components/Client/Primitives/MediaCard';
 import PersonCard from '../../components/Client/Primitives/PersonCard';
+import { personPath, videoCountLabel } from '../../components/People/people';
 import MediaGrid from '../../components/Client/Primitives/MediaGrid';
 import PageHeader from '../../components/Client/Primitives/PageHeader';
 import EmptyState from '../../components/Client/Primitives/EmptyState';
@@ -132,7 +133,7 @@ export default function SearchPage() {
         searchService.searchAllServers(query).then(setResults).catch(error => console.error('Could not search again', error));
     };
 
-    const hasResults = results.books.length > 0 || results.audiobooks.length > 0 || results.comics.length > 0 || results.bookPeople.length > 0 || results.movies.length > 0 || results.tvShows.length > 0 || results.actors.length > 0 || results.collections.length > 0 || (results.music?.length ?? 0) > 0 || results.liveTv.length > 0 || discoveryResults.length > 0 || foundReading;
+    const hasResults = results.books.length > 0 || results.audiobooks.length > 0 || results.comics.length > 0 || results.bookPeople.length > 0 || results.videoPeople.length > 0 || results.movies.length > 0 || results.tvShows.length > 0 || results.actors.length > 0 || results.collections.length > 0 || (results.music?.length ?? 0) > 0 || results.liveTv.length > 0 || discoveryResults.length > 0 || foundReading;
 
     return (
         <div className="min-h-full pb-16">
@@ -265,6 +266,22 @@ export default function SearchPage() {
                                     onClick={() => navigateToActor(a.serverId, a.id)}
                                 />
                             ))}
+                    </MediaGrid>
+                )}
+
+                {results.videoPeople.length > 0 && (
+                    <MediaGrid title="People in Your Videos">
+                        {results.videoPeople.map(person => (
+                            <PersonCard
+                                key={`${person.serverId}-${person.id}`}
+                                name={person.name}
+                                role={showServerLabels ? person.serverName : undefined}
+                                characterName={videoCountLabel(person.videoCount)}
+                                imageUrl={person.photoUrl}
+                                navId={`person|${person.id}`}
+                                onClick={() => navigate(personPath(person.id, person.serverId))}
+                            />
+                        ))}
                     </MediaGrid>
                 )}
 
