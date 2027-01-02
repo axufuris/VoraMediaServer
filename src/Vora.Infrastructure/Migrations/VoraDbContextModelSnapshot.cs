@@ -338,6 +338,33 @@ namespace Vora.Infrastructure.Migrations
                     b.ToTable("BookWorks");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Books.KeptApart", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("MatchKey")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("OtherKey")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Kind", "MatchKey", "OtherKey")
+                        .IsUnique();
+
+                    b.ToTable("KeptApart");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Books.ReadAlongAsset", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1874,6 +1901,12 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<Guid?>("ActorId")
                         .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<List<string>>("Authors")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("'{}'::text[]");
 
                     b.Property<DateTime>("CheckedAt")
                         .HasColumnType("timestamp with time zone");
@@ -6692,6 +6725,9 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<Guid?>("WorkId")
                         .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<List<string>>("WorkIds")
+                        .HasColumnType("text[]");
 
                     b.Property<string>("WorkLinkSource")
                         .IsRequired()
