@@ -218,3 +218,16 @@ describe("Vora's voices", () => {
         expect(audio.src).toBe('/heart/Hello.');
     });
 });
+
+it('tells an admin what is missing instead of hiding the button', async () => {
+    const onAloudMissing = vi.fn();
+    await open({ pages: madeUpPages(3), onAloudMissing });
+    fireEvent.click(screen.getByRole('button', { name: 'Read aloud' }));
+    expect(onAloudMissing).toHaveBeenCalledExactlyOnceWith({ text: true, voice: false });
+    expect(spoken).toEqual([]);
+});
+
+it('has no button for anybody else when there is no text', async () => {
+    await open({ pages: madeUpPages(3) });
+    expect(screen.queryByRole('button', { name: 'Read aloud' })).not.toBeInTheDocument();
+});

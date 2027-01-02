@@ -17,6 +17,7 @@ import { useBookTranslation } from '../../../components/Reader/useBookTranslatio
 import { useReaderNotes } from '../../../components/Reader/useReaderNotes';
 import { useReadingPlace } from '../../../components/Reader/useReadingPlace';
 import { spokenLanguage, useVoiceNarration } from '../../../components/Reader/useVoiceNarration';
+import { useAloudHint } from '../../../components/Voices/useAloudHint';
 import { useVoraVoices } from '../../../components/Voices/useVoraVoices';
 import { usePlayer } from '../../../contexts/usePlayer';
 import { narrationOf, placeElsewhere, placeQuestion } from '../../../components/Books/placeElsewhere';
@@ -138,6 +139,7 @@ function OpenReader({ open, serverId, onClose, onFailed, next }: OpenReaderProps
     });
     const recorded = useReadAlong(open.narration, serverId) ?? ownSound;
     const voraVoices = useVoraVoices(serverId);
+    const tellWhatIsMissing = useAloudHint(serverId);
     const [aloudSettings, changeAloudSettings] = useAloudSettings();
     const language = spokenLanguage(book.language);
     const aloud = useVoiceNarration({
@@ -199,6 +201,7 @@ function OpenReader({ open, serverId, onClose, onFailed, next }: OpenReaderProps
             recap={recap}
             readAlong={recorded ?? aloud}
             aloudOptions={!recorded && aloud ? <AloudOptions settings={aloudSettings} onChange={changeAloudSettings} voraVoices={voraVoices} language={language} /> : undefined}
+            onAloudMissing={!recorded && !aloud && !language && tellWhatIsMissing ? () => tellWhatIsMissing({ text: false, voice: true }) : undefined}
             onNarration={setOwnNarration}
             onProblem={(kind, message, position) => readingActivityService.report({ kind, message, itemId: book.id, position }, serverId)}
             startReadingAlong={open.startReadingAlong}
