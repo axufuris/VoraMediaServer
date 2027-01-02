@@ -18,8 +18,9 @@ export const reorderListProps = { [LIST_ATTRIBUTE]: '' };
 
 export const reorderRowProps = (index: number) => ({ [ROW_ATTRIBUTE]: index });
 
-const scrollParentOf = (element: Element): HTMLElement | null => {
-    for (let node = element.parentElement; node; node = node.parentElement) {
+/** What scrolls the list: the list itself in the sidebar editor and the dialogs, the page around it elsewhere. */
+const scrollerOf = (list: HTMLElement): HTMLElement | null => {
+    for (let node: HTMLElement | null = list; node; node = node.parentElement) {
         const { overflowY } = getComputedStyle(node);
         if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) return node;
     }
@@ -58,9 +59,9 @@ export function useTouchReorder(onMove: (from: number, to: number) => void) {
     const startDrag = useCallback((e: ReactPointerEvent<HTMLElement>, index: number) => {
         if (e.pointerType === 'mouse' || e.button !== 0) return;
         const handle = e.currentTarget;
-        const found = handle.closest(`[${LIST_ATTRIBUTE}]`);
+        const found = handle.closest<HTMLElement>(`[${LIST_ATTRIBUTE}]`);
         if (!found) return;
-        const list: Element = found;
+        const list: HTMLElement = found;
 
         e.preventDefault();
         e.stopPropagation();
@@ -68,7 +69,7 @@ export function useTouchReorder(onMove: (from: number, to: number) => void) {
 
         const pointerId = e.pointerId;
         const startY = e.clientY;
-        const scroller = scrollParentOf(list);
+        const scroller = scrollerOf(list);
         let current: TouchDrag = { from: index, over: index, after: false };
         let lastX = e.clientX;
         let lastY = e.clientY;
@@ -76,7 +77,9 @@ export function useTouchReorder(onMove: (from: number, to: number) => void) {
         let frame = 0;
 
         function update() {
-            const row = rowAt(list, lastX, lastY);
+            // A finger past the edge still points at the row that shows there.
+            const box = scroller?.getBoundingClientRect();
+            const row = rowAt(list, lastX, box ? Math.min(Math.max(lastY, box.top + 1), box.bottom - 1) : lastY);
             if (!row) return;
             if (row.index !== current.over || row.after !== current.after) {
                 current = { ...current, over: row.index, after: row.after };
