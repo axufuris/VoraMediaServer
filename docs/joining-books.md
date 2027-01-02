@@ -14,6 +14,8 @@ Two books become editions of one work by the first of these that fits:
 2. the same Hardcover work id, then the same Open Library work id,
 3. folder and title: one is an ebook and the other an audiobook, the first author is the same, and a title, file name or book folder of one is that of the other (`BookFolders.TitlesOf` leaves out numbers, notes in brackets and the author).
 
+A Hardcover or Open Library id alone doesn't join two books of the same format with different titles, or with different numbers in one series, because a record can hold another book's edition by mistake.
+
 A better id has the last word: two books with different Goodreads ids are not joined by a later step, and folder and title never join books with different ids from one source. A title that several books of one format share is not used.
 
 **The same series and number is not enough**, because one series can be numbered in two ways (written order and story order).

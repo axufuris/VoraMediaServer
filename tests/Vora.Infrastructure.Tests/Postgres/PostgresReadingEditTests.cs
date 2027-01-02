@@ -553,6 +553,7 @@ public sealed class PostgresReadingEditTests(PostgresDatabase database) : IClass
         await SeedAsync();
         var (older, newer) = (await ScanBookAsync("Whale Hunt", Author), await ScanBookAsync("Long Voyage", Author));
         var match = new BookMetadata { ProviderId = "W" + _tag, Title = "Found" };
+        await DatabaseAsync(db => db.Books.Where(b => b.Id == newer).ExecuteUpdateAsync(set => set.SetProperty(b => b.Format, BookFormat.Audiobook), Token));
         foreach (var id in new[] { newer, older }) await DatabaseAsync(async db => { await new BookDetailsRepository(db, new ReferenceWriteGate()).SaveFoundAsync(id, "openlibrary_books", new FoundBook(match, null, null, null, "Open Library"), false, Token); return true; });
         Assert.Equal((await BookAsync(older)).WorkId, (await BookAsync(newer)).WorkId);
 

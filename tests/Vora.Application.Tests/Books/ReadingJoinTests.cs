@@ -134,9 +134,21 @@ public class ReadingJoinTests
     }
 
     [Fact]
+    public void Two_books_of_one_format_or_with_other_numbers_need_more_than_a_shared_catalog_record()
+    {
+        var series = Guid.NewGuid();
+        var (one, other) = (Edition(BookFormat.EBook, "whalehunt", "ol:W1"), Edition(BookFormat.EBook, "longvoyage", "ol:W1"));
+
+        Joined(false, one, other);
+        Joined(true, one, other with { Titles = ["whalehunt"] });
+        Joined(true, one with { WorkIds = ["gr:1"] }, other with { WorkIds = ["gr:1"] });
+        Joined(false, one with { SeriesId = series, Position = 1 }, other with { Format = BookFormat.Audiobook, SeriesId = series, Position = 2 });
+    }
+
+    [Fact]
     public void Three_books_with_one_id_become_one()
     {
-        var books = new[] { Edition(BookFormat.EBook, "one", "gr:1"), Edition(BookFormat.Audiobook, "two", "gr:1", "ol:W"), Edition(BookFormat.Audiobook, "three", "ol:W") };
+        var books = new[] { Edition(BookFormat.EBook, "one", "gr:1"), Edition(BookFormat.Audiobook, "two", "gr:1", "ol:W"), Edition(BookFormat.Audiobook, "two", "ol:W") };
 
         EditionJoins.Find(books).Should().Equal(new Join(books[0].WorkId, books[1].WorkId), new Join(books[0].WorkId, books[2].WorkId));
     }

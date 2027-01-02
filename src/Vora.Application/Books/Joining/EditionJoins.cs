@@ -28,7 +28,7 @@ public static class EditionJoins
             var source = WorkIdSources.InOrder[i];
             var trusted = WorkIdSources.InOrder.Take(i).ToList();
             JoinEach(works, joins, work => WorkIdSources.From(source, work.WorkIds).Select(id => id.ToLowerInvariant()),
-                (one, other) => !trusted.Any(better => WorkIdSources.Differ(better, one.WorkIds, other.WorkIds)));
+                (one, other) => !trusted.Any(better => WorkIdSources.Differ(better, one.WorkIds, other.WorkIds)) && (source == WorkIdSources.Goodreads || !LookLikeTwoBooks(one, other)));
         }
 
         var usable = UsableTitles(works);
@@ -73,7 +73,14 @@ public static class EditionJoins
         return works.ToDictionary(work => work.Id, work => usable[work.Id].Distinct().ToList());
     }
 
+    private static bool LookLikeTwoBooks(Work one, Work other) =>
+        HaveOtherNumbers(one, other) || one.Editions.Any(e => other.Editions.Any(o => o.Format == e.Format && !o.Titles.Intersect(e.Titles).Any()));
+
+    private static bool HaveOtherNumbers(Work one, Work other) =>
+        one.Editions.Any(e => other.Editions.Any(o => o.SeriesId != null && o.SeriesId == e.SeriesId && o.Position != null && e.Position != null && o.Position != e.Position));
+
     private static bool AreTwoFormatsOfOneTitle(Work one, Work other) =>
-        !one.Editions.Any(e => other.Editions.Any(o => o.Format == e.Format || o.SeriesId != null && o.SeriesId == e.SeriesId && o.Position != null && e.Position != null && o.Position != e.Position))
+        !HaveOtherNumbers(one, other)
+        && !one.Editions.Any(e => other.Editions.Any(o => o.Format == e.Format))
         && !WorkIdSources.Differ(one.WorkIds, other.WorkIds);
 }

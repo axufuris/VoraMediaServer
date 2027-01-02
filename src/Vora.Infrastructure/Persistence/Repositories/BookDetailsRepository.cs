@@ -233,9 +233,9 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
                 .Join(context.Books.Where(b => b.WorkId != null && b.WorkLinkSource != BookWorkLinkSource.Manual), l => l.MediaItemId, b => b.Id, (_, b) => b)
                 .OrderBy(b => b.AddedAt)
                 .ThenBy(b => b.Id)
-                .Select(b => new { b.WorkId, b.WorkIds })
+                .Select(b => new { b.WorkId, b.WorkIds, b.Format, b.Title })
                 .ToListAsync(cancellationToken);
-            var same = others.Where(other => !WorkIdSources.Differ(WorkIdSources.Goodreads, book.WorkIds ?? [], other.WorkIds ?? [])).Select(other => other.WorkId).ToList();
+            var same = others.Where(other => (other.Format != book.Format || BookNames.TitleKey(other.Title) == BookNames.TitleKey(book.Title)) && !WorkIdSources.Differ(WorkIdSources.Goodreads, book.WorkIds ?? [], other.WorkIds ?? [])).Select(other => other.WorkId).ToList();
             if (same.Count > 0 && !same.Contains(book.WorkId) && same[0] is { } workId)
             {
                 book.WorkId = workId;
