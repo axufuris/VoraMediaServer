@@ -6,6 +6,7 @@ it.each([
     ['“STAY BACK.” “NO!”', '“Stay back.” “No!”'],
     ['Already written normally, NASA said.', 'Already written normally, NASA said.'],
     ['WELL...', 'Well…'],
+    ['<STAY BACK!> <I WILL.>', '<Stay back!> <I will.>'],
     ['*** !!', ''],
     ['こんにちは', 'こんにちは'],
 ])('reads %s as %s', (written, spoken) => expect(spokenText(written)).toBe(spoken));

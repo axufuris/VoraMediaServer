@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { forDeviceVoice } from './spokenMarks';
 
 export interface Utterance {
     text: string;
@@ -38,8 +39,10 @@ export function stopSpeaking() {
 }
 
 export function speak({ text, voice, language, speed, isNarrator }: Utterance): Promise<void> {
+    const words = forDeviceVoice(text);
+    if (!words) return Promise.resolve();
     return new Promise((resolve, reject) => {
-        const utterance = new SpeechSynthesisUtterance(text);
+        const utterance = new SpeechSynthesisUtterance(words);
         const picked = readVoices().find(each => each.voiceURI === voice && (!language || each.lang.toLowerCase().startsWith(language)));
         if (picked) utterance.voice = picked;
         const spoken = picked?.lang ?? language;

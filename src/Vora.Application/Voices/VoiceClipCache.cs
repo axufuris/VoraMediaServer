@@ -15,7 +15,7 @@ public sealed class VoiceClipCache(string folder, long maxBytes, ILogger<VoiceCl
     private long? _total;
 
     public static string NameOf(string text, string voice, double speed) =>
-        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"1|{voice}|{speed:0.00}|{text}")))[..32];
+        Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"2|{voice}|{speed:0.00}|{text}")))[..32];
 
     public SpokenClip? Find(string name)
     {

@@ -40,6 +40,35 @@ public class EnglishPronouncerTests
         sounds.Should().Be((await SoundsOf(meant + ".")).Replace(written.EndsWith('\'') ? "ɪŋ" : "¤", "ɪn"));
     }
 
+    [Theory]
+    [InlineData("<Run!> said the lamp.", "“Run!” said the lamp.")]
+    [InlineData("The lamp said, <I know. It is close.>", "The lamp said, “I know. It is close.”")]
+    [InlineData("<<Stay here,>> it said.", "“Stay here,” it said.")]
+    [InlineData("«Stay here,» it said.", "“Stay here,” it said.")]
+    [InlineData("‹Stay› ⟨here⟩ {now}.", "“Stay” “here” “now”.")]
+    [InlineData("<5 minutes left.>", "“5 minutes left.”")]
+    [InlineData("It said < 5 minutes left. >", "It said “ 5 minutes left. ”")]
+    [InlineData("I have 5 <7 is too many>", "I have 5 “7 is too many”")]
+    public async Task TreatsMarksAroundThoughtsAsQuotationMarks(string written, string meant) => (await SoundsOf(written)).Should().Be(await SoundsOf(meant));
+
+    [Theory]
+    [InlineData("5 < 7", "5 less than 7")]
+    [InlineData("So x>5.", "So x greater than 5.")]
+    [InlineData("a<b", "a less than b")]
+    [InlineData("Scores > 90 win.", "Scores greater than 90 win.")]
+    [InlineData("5 <= 7 ≤ 9", "5 less than or equal to 7 less than or equal to 9")]
+    public async Task SaysAComparisonOfNumbers(string written, string meant) => (await SoundsOf(written)).Should().Be(await SoundsOf(meant));
+
+    [Fact]
+    public async Task KeepsThePlacesOfWordsBetweenThoughtMarks()
+    {
+        const string Text = "<Run home,> it said.";
+
+        var said = await _pronouncer.PronounceAsync(Text, VoiceCatalog.American, TestContext.Current.CancellationToken);
+
+        said.Words.Select(word => Text.Substring(word.TextStart, word.TextLength)).Should().Equal("Run", "home", "it", "said");
+    }
+
     [Fact]
     public async Task SpellsInitialsOut()
     {
