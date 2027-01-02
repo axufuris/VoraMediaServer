@@ -35,6 +35,10 @@ Covers and backdrops are the title's artwork address, which can be on another si
 
 `GET /api/downloads/file/{token}` is anonymous, because a download can outlive the sign-in token it was asked with. The token is sealed for 24 hours in the `offline` scope and names one file of one title, never a path. It answers ranges and an `ETag`, so `Range` with `If-Range` continues a broken download, and a changed file starts over.
 
+## Only for a profile
+
+An account that has signed in but not chosen a profile gets a 403 with the code `profile_required` from the check, preparing and progress. Answered as usual, the check would say that nothing may be kept and progress that nothing was found, and an app would throw away its downloads and the places it still had to send.
+
 ## Allowed hours
 
 Outside a profile's allowed hours the check and the progress still answer (`OpenOutsideHours`), so an app never takes the hours for a lost permission and removes its downloads. `openTimes` in the check lists when the profile is open in the coming days, in UTC (as long as downloads open without the server, 90 days at most; `null` for a profile without hours), so an app can hold to the hours while it has no connection. Preparing is refused, and the file addresses stop a minute after the hours end like every signed address.
