@@ -41,7 +41,7 @@ Env seeding works for the new keys like any other plugin setting (`Vora__PluginS
 
 ## What is never sent
 
-**Nothing about a video in a Home Video library goes to the AI connection**, whether that is OpenAI or a server at home: these are a family's own recordings. `MediaCapabilities.MayBeSentToAi` is the one rule. Any query that picks titles for a request applies it:
+**Nothing about a video in an Other Videos library goes to the AI connection**, whether that is OpenAI or a server at home: these are often a family's own recordings. `MediaCapabilities.MayBeSentToAi` is the one rule. Any query that picks titles for a request applies it:
 
 - the nightly vectors (`GetMediaItemsMissingEmbeddingsAsync`);
 - the titles the For You prompt names (`GetTasteContextAsync`);
