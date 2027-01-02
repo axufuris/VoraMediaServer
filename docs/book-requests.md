@@ -86,6 +86,7 @@ Read from its source (`Chaptarr/chaptarr`, develop `72b7a4a`, release 0.9.1002),
 - Adding posts the looked-up book back with `monitored`, `addOptions.searchForNewBook` and the author's settings for that format. `author.addOptions.monitor: none` leaves the author's other books alone. An author already there keeps their settings.
 - `201` is added. `202` is accepted: the author is still being fetched, and `GET /pendingauthorimport` lists the wanted ids. `409` is several matches, `422` is refused for good, `503` is try later.
 - Progress: `GET /queue/details?bookIds=`. Upcoming books: `GET /calendar`.
+- Every local row carries the work's ids (`goodreadsWorkId`, `hardcoverBookId`, `openLibraryWorkId`), for ebooks and audiobooks alike. With `GET /bookfile?bookId=` they link the two formats (`docs/joining-books.md`).
 
 ## Kapowarr's API
 

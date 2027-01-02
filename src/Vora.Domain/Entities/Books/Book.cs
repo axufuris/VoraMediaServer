@@ -14,6 +14,7 @@ public class Book : MediaItem
     public string? Isbn { get; set; }
     public string? Asin { get; set; }
     public string? OpenLibraryWorkId { get; set; }
+    public List<string>? WorkIds { get; set; }
 
     public string? Publisher { get; set; }
     public List<string>? GenreNames { get; set; }

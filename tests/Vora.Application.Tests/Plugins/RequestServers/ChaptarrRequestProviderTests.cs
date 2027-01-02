@@ -68,6 +68,19 @@ public sealed class ChaptarrRequestProviderTests
     }
 
     [Fact]
+    public async Task Files_come_with_the_ids_of_their_work_and_books_without_a_file_are_left_out()
+    {
+        _host.Answer("GET /base/api/v1/book", $"[{Book("ebook", 4, hasFiles: true)},{Book("audiobook", 5, hasFiles: true, work: "gb:x")},{Book("ebook", 6)}]")
+            .Answer("bookfile?bookId=4&bookId=5", """[{"id":1,"bookId":4,"path":"/ebooks/Ada Example/Lamp/lamp.epub","size":5000000000},{"id":2,"bookId":5,"path":"/audio/Ada Example/Lamp/01.mp3"}]""");
+
+        (await _provider.GetBookFilesAsync(Server, Token)).Value.Should().BeEquivalentTo(new ServerBookFile[]
+        {
+            new("/ebooks/Ada Example/Lamp/lamp.epub", 5000000000, ["gr:900", "hc:77"]),
+            new("/audio/Ada Example/Lamp/01.mp3", null, ["gr:900"])
+        });
+    }
+
+    [Fact]
     public async Task Root_folders_and_quality_profiles_say_which_format_they_take()
     {
         _host.Answer("rootfolder", """[{"id":1,"path":"/audio","folderType":1},{"id":2,"path":"/ebooks","folderType":2},{"id":3,"path":"/all","folderType":0}]""")

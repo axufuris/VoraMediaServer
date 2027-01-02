@@ -11,4 +11,6 @@ public interface IReadingRequestProvider : IRequestProvider
     Task<IReadOnlyList<RequestPartResult>> RequestAsync(RequestServerConnection server, ReadingRequest request, string settingsJson, CancellationToken cancellationToken = default);
     Task<RequestAnswer<IReadOnlyList<RequestPartState>>> GetStateAsync(RequestServerConnection server, ReadingRequest request, CancellationToken cancellationToken = default);
     Task<RequestAnswer<IReadOnlyList<UpcomingRelease>>> GetUpcomingAsync(RequestServerConnection server, DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
+    Task<RequestAnswer<IReadOnlyList<ServerBookFile>>> GetBookFilesAsync(RequestServerConnection server, CancellationToken cancellationToken = default)
+        => Task.FromResult(RequestAnswer<IReadOnlyList<ServerBookFile>>.Of([]));
 }

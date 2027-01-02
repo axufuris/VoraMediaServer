@@ -50,6 +50,7 @@ public class VoraDbContext : DbContext
     public DbSet<BookSeries> BookSeries { get; set; }
     public DbSet<BookSeriesName> BookSeriesNames { get; set; }
     public DbSet<PersonName> PersonNames { get; set; }
+    public DbSet<KeptApart> KeptApart { get; set; }
     public DbSet<ComicSeries> ComicSeries { get; set; }
     public DbSet<ComicSeriesName> ComicSeriesNames { get; set; }
     public DbSet<ComicRun> ComicRuns { get; set; }
@@ -993,6 +994,8 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.Region).HasMaxLength(16);
             entity.Property(e => e.PageUrl).HasMaxLength(1024);
 
+            entity.Property(e => e.Authors).HasDefaultValueSql("'{}'::text[]");
+
             entity.HasIndex(e => new { e.MediaItemId, e.ProviderId }).IsUnique();
             entity.HasIndex(e => new { e.ComicRunId, e.ProviderId }).IsUnique();
             entity.HasIndex(e => new { e.ActorId, e.ProviderId }).IsUnique();
@@ -1031,6 +1034,13 @@ public class VoraDbContext : DbContext
                   .WithMany(s => s.OtherNames)
                   .HasForeignKey(e => e.BookSeriesId)
                   .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<KeptApart>(entity =>
+        {
+            entity.Property(e => e.MatchKey).HasMaxLength(500);
+            entity.Property(e => e.OtherKey).HasMaxLength(500);
+            entity.HasIndex(e => new { e.Kind, e.MatchKey, e.OtherKey }).IsUnique();
         });
 
         modelBuilder.Entity<PersonName>(entity =>

@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.Books;
 using Vora.Application.Books.Details;
+using Vora.Application.Books.Joining;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Metadata;
 using Vora.Domain.Entities.Books;
@@ -32,6 +33,25 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
             .Select(b => b.Id)
             .ToListAsync(cancellationToken);
 
+    public async Task<List<Guid>> GetToAskAgainAsync(Guid libraryId, IReadOnlyCollection<string> providerIds, DateTime matchedBefore, CancellationToken cancellationToken = default)
+    {
+        var outdated = await context.CatalogLinks
+            .Where(l => l.CheckedAt < matchedBefore && providerIds.Contains(l.ProviderId) && context.Books.Any(b => b.Id == l.MediaItemId && b.LibraryId == libraryId && b.MissingSince == null))
+            .Select(l => l.MediaItemId)
+            .ToListAsync(cancellationToken);
+        if (outdated.Count == 0) return [];
+
+        var books = await context.Books.AsNoTracking()
+            .Where(b => b.MissingSince == null && b.Authors != null)
+            .Select(b => new { b.Id, b.LibraryId, b.Authors, b.Format, b.WorkId })
+            .ToListAsync(cancellationToken);
+        var waiting = outdated.OfType<Guid>().ToHashSet();
+        return BooksToAskAgain.Find(books.Select(b => new KnownBook(b.Id, b.LibraryId, BookNames.SplitPeople(b.Authors).FirstOrDefault() ?? string.Empty, b.Format, b.WorkId)).ToList())
+            .Select(b => b.Id)
+            .Where(waiting.Contains)
+            .ToList();
+    }
+
     public async Task<BookToLookUp?> GetAsync(Guid bookId, CancellationToken cancellationToken = default)
     {
         var book = await context.Books
@@ -48,6 +68,7 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
                 b.Asin,
                 b.ReleaseDate,
                 b.LengthSeconds,
+                b.LockedFields,
                 HasCover = b.PosterUrl != null,
                 Chapters = context.MediaChapters.Count(c => c.MediaItemId == b.Id),
                 People = b.Cast.OrderBy(c => c.Order).Select(c => new { c.ActorId, c.Actor.Name, c.Roles, IsComplete = c.Actor.Biography != null && c.Actor.ProfileImageUrl != null }).ToList()
@@ -71,6 +92,7 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
             Year = book.ReleaseDate?.Year,
             LengthSeconds = book.LengthSeconds,
             HasCover = book.HasCover,
+            IsTitleLocked = book.LockedFields.Contains(nameof(Book.Title), StringComparer.OrdinalIgnoreCase),
             Chapters = book.Chapters,
             Links = await context.CatalogLinks
                 .AsNoTracking()
@@ -99,6 +121,7 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
             link.ExternalId = found.Book.ProviderId;
             link.Region = found.Book.Region;
             link.PageUrl = found.Book.PageUrl;
+            link.Authors = CatalogAuthors.Stored(found.Book.Authors);
             link.CheckedAt = DateTime.UtcNow;
 
             await ApplyAsync(book, link, found, isChosen, cancellationToken);
@@ -205,14 +228,15 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
     {
         if (book.WorkLinkSource is BookWorkLinkSource.None or BookWorkLinkSource.TitleAndAuthor or BookWorkLinkSource.Provider)
         {
-            var workId = await context.CatalogLinks
-                .Where(l => l.ProviderId == link.ProviderId && l.ExternalId == link.ExternalId && l.MediaItemId != null)
+            var others = await context.CatalogLinks
+                .Where(l => l.ProviderId == link.ProviderId && l.ExternalId == link.ExternalId && l.MediaItemId != null && l.MediaItemId != book.Id)
                 .Join(context.Books.Where(b => b.WorkId != null && b.WorkLinkSource != BookWorkLinkSource.Manual), l => l.MediaItemId, b => b.Id, (_, b) => b)
                 .OrderBy(b => b.AddedAt)
                 .ThenBy(b => b.Id)
-                .Select(b => b.WorkId)
-                .FirstOrDefaultAsync(cancellationToken);
-            if (workId != null && workId != book.WorkId)
+                .Select(b => new { b.WorkId, b.WorkIds, b.Format, b.Title })
+                .ToListAsync(cancellationToken);
+            var same = others.Where(other => (other.Format != book.Format || BookNames.TitleKey(other.Title) == BookNames.TitleKey(book.Title)) && !WorkIdSources.Differ(WorkIdSources.Goodreads, book.WorkIds ?? [], other.WorkIds ?? [])).Select(other => other.WorkId).ToList();
+            if (same.Count > 0 && !same.Contains(book.WorkId) && same[0] is { } workId)
             {
                 book.WorkId = workId;
                 book.WorkLinkSource = BookWorkLinkSource.Provider;
