@@ -100,6 +100,9 @@ public class AudiobookIdentityTests
     [InlineData("The Harbour (Coast Stories #3)", "The Harbour", "Coast Stories", 3)]
     [InlineData("The Harbour (Coast Stories 04)", "The Harbour", "Coast Stories", 4)]
     [InlineData("Coast Stories #5: The Harbour", "The Harbour", "Coast Stories", 5)]
+    [InlineData("[Coast Stories, Book 6] The Harbour", "The Harbour", "Coast Stories", 6)]
+    [InlineData("[The Coast Stories #7] - The Harbour", "The Harbour", "The Coast Stories", 7)]
+    [InlineData("(Coast Stories Vol. 2): The Harbour (Unabridged)", "The Harbour", "Coast Stories", 2)]
     [InlineData("The Harbour - Coast Stories Series, Book 13", "The Harbour", "Coast Stories", 13)]
     public void Reads_the_series_out_of_a_title(string tag, string title, string series, int position)
     {
@@ -111,6 +114,8 @@ public class AudiobookIdentityTests
     [Theory]
     [InlineData("The Harbour (Part 2)")]
     [InlineData("The Harbour (Disc 1)")]
+    [InlineData("[Coast Stories] The Harbour")]
+    [InlineData("(Part 2) The Harbour")]
     [InlineData("Room 12: The Harbour")]
     public void A_number_that_is_not_a_place_in_a_series_stays_in_the_title(string tag)
     {

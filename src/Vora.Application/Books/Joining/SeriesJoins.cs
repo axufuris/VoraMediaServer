@@ -4,6 +4,8 @@ namespace Vora.Application.Books.Joining;
 
 public sealed record PlacedBook(Guid? WorkId, decimal? Position);
 
+public sealed record NumberedBook(Guid Id, Guid? WorkId, decimal? Position);
+
 public sealed record JoinableSeries(Guid Id, string Name)
 {
     public IReadOnlySet<Guid> AuthorIds { get; init; } = new HashSet<Guid>();
@@ -16,14 +18,17 @@ public sealed record JoinableSeries(Guid Id, string Name)
 public static class SeriesJoins
 {
     private const int BooksThatProveASeries = 3;
+    private const int BooksThatProveAName = 2;
     private static readonly HashSet<string> SeriesWords = ["series", "books", "novels"];
+    private static readonly HashSet<string> SeriesKinds = ["cycle", "saga", "chronicle", "sequence"];
+    private static readonly HashSet<string> EditionWords = ["edition", "cast", "dramatized", "dramatised", "graphicaudio", "illustrated", "abridged"];
 
     public static IReadOnlyList<Join> Find(IReadOnlyCollection<JoinableSeries> series, Func<JoinableSeries, JoinableSeries, bool> areKeptApart)
     {
         var joins = new List<Join>();
         foreach (var family in ByAuthor(series.Where(s => s.AuthorIds.Count > 0)))
         {
-            var open = family.OrderByDescending(s => s.IsSetByHand).ThenByDescending(s => s.HasOtherNames).ThenByDescending(s => s.Books.Count).ThenBy(s => s.Name.Length).ThenBy(s => s.Id).ToList();
+            var open = family.OrderByDescending(s => s.IsSetByHand).ThenByDescending(s => s.HasOtherNames).ThenByDescending(s => s.Books.Where(b => b.Position != null).Select(b => b.WorkId).Distinct().Count()).ThenByDescending(s => s.Books.Count).ThenBy(s => s.Name.Length).ThenBy(s => s.Id).ToList();
             for (var i = 0; i < open.Count; i++)
             {
                 var members = new List<JoinableSeries> { open[i] };
@@ -45,14 +50,28 @@ public static class SeriesJoins
 
     public static bool AreOne(JoinableSeries one, JoinableSeries other)
     {
-        if (!one.AuthorIds.Overlaps(other.AuthorIds) || SharedBooks(one.Books, other.Books) is not { } shared) return false;
+        if (!one.AuthorIds.Overlaps(other.AuthorIds)) return false;
 
         var (first, second) = (Words(one.Name), Words(other.Name));
+        if (!EditionWords.Intersect(first).ToHashSet().SetEquals(EditionWords.Intersect(second))) return false;
+        if (WithoutKind(first).SequenceEqual(WithoutKind(second)) && HoldMostlyTheSame(one.Books, other.Books)) return true;
+        if (SharedBooks(one.Books, other.Books) is not { } shared) return false;
+
         var (shorter, longer) = first.Count <= second.Count ? (first, second) : (second, first);
         if (shorter.Count == 0) return false;
-        if (shared >= BooksThatProveASeries && HoldOnlyShared(one.Books, shared) && HoldOnlyShared(other.Books, shared)) return true;
+        if (shared >= BooksThatProveASeries && first.Intersect(second).Any() && HoldOnlyShared(one.Books, shared) && HoldOnlyShared(other.Books, shared)) return true;
         if (!EndsWith(longer, shorter)) return false;
         return shared > 0 || one.Folders.Overlaps(other.Folders) || longer.Count == shorter.Count && shorter.Count > 1 && one.Books.Concat(other.Books).All(b => b.Position != null);
+    }
+
+    public static IReadOnlyDictionary<Guid, decimal?> Renumber(IReadOnlyCollection<NumberedBook> kept, IReadOnlyCollection<NumberedBook> merged)
+    {
+        var numbers = kept.Where(b => b.WorkId != null && b.Position != null).GroupBy(b => b.WorkId.GetValueOrDefault()).ToDictionary(work => work.Key, work => work.First().Position);
+        var taken = kept.Where(b => b.Position != null).Select(b => b.Position).ToHashSet();
+        return merged
+            .Select(book => (Book: book, Number: book.WorkId is { } work && numbers.TryGetValue(work, out var known) ? known : taken.Contains(book.Position) ? null : book.Position))
+            .Where(book => book.Number != book.Book.Position)
+            .ToDictionary(book => book.Book.Id, book => book.Number);
     }
 
     public static string? FolderKey(string folder, string series)
@@ -73,6 +92,24 @@ public static class SeriesJoins
             groups.Add((near.SelectMany(group => group.Authors).Concat(one.AuthorIds).ToHashSet(), [.. near.SelectMany(group => group.Series), one]));
         }
         return groups.Select(group => group.Series);
+    }
+
+    private static bool HoldMostlyTheSame(IReadOnlyList<PlacedBook> one, IReadOnlyList<PlacedBook> other)
+    {
+        var (first, second) = (WorksOf(one), WorksOf(other));
+        var shared = first.Intersect(second).Count();
+        return shared >= BooksThatProveAName && shared * 2 > Math.Min(first.Count, second.Count);
+    }
+
+    private static HashSet<Guid> WorksOf(IEnumerable<PlacedBook> books) => books.Select(b => b.WorkId).OfType<Guid>().ToHashSet();
+
+    private static List<string> WithoutKind(List<string> words)
+    {
+        var name = words.ToList();
+        if (name.Count > 2 && name[0] == "chronicle" && name[1] == "of") name.RemoveRange(0, 2);
+        if (name.Count > 1 && name[0] == "the") name.RemoveAt(0);
+        if (name.Count > 1 && SeriesKinds.Contains(name[^1])) name.RemoveAt(name.Count - 1);
+        return name;
     }
 
     private static bool HoldOnlyShared(IReadOnlyList<PlacedBook> books, int shared) =>
