@@ -4,6 +4,7 @@ import { serverVault } from './utils/serverVault';
 import { isOffline, offlineProfileId } from './offline/offlineMode';
 import { lazyPage } from './utils/newBuild';
 import { peekPostSignIn } from './utils/postSignInRedirect';
+import { hasPendingAccountSession } from './utils/signInSession';
 import PageErrorBoundary from './components/Common/PageErrorBoundary';
 import { StorageKeys, getProfileIdFromToken } from './utils/storageKeys';
 import { getOrCreateDeviceId } from './utils/deviceId';
@@ -158,7 +159,7 @@ const RequireAuth = ({ children }: { children: ReactElement }) => {
     }
 
     const profileToken = localStorage.getItem(StorageKeys.profileToken);
-    if (!profileToken) {
+    if (!profileToken || hasPendingAccountSession()) {
         return <Navigate to="/profiles" replace />;
     }
 

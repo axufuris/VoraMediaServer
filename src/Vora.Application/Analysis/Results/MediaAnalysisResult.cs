@@ -54,11 +54,12 @@ public class VideoTrackInfo
     public long? Bitrate { get; set; }
     public int? Width { get; set; }
     public int? Height { get; set; }
+    public int? Rotation { get; set; }
     public double? FrameRate { get; set; }
     public bool IsDefault { get; set; }
 }
 
-public sealed record VideoStreamFacts(int StreamIndex, int? Width, int? Height, double? FrameRate, string? HdrType, int? DolbyVisionProfile = null, string? CodecTag = null);
+public sealed record VideoStreamFacts(int StreamIndex, int? Width, int? Height, double? FrameRate, string? HdrType, int? DolbyVisionProfile = null, string? CodecTag = null, int? Rotation = null);
 
 public sealed record MediaStreamFacts(int StreamIndex, string Kind, string? Codec, string? Profile, int? Level, int? SampleRate, string? ChannelLayout, long? BitRate);
 

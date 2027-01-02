@@ -3,6 +3,7 @@ import { serverVault, type VoraServer } from '../utils/serverVault';
 import { browserTimeZone } from '../utils/serverSettingOptions';
 import { StorageKeys, SessionKeys, decodeJwtPayload, getAccountIdFromToken, getProfileIdFromToken, type JwtPayload } from '../utils/storageKeys';
 import { defaultApiBaseUrl } from '../utils/apiBase';
+import { mayAskAsAccount } from '../utils/signInSession';
 import { getDesktopBridge } from '../desktop/desktopPlayback';
 import { forgetLeftPlace, writeLeftPlace, type LeftPlace } from '../offline/leftPlaces';
 import { downloadsBridge, isDownloadServer, isOffline, offlineProfileId } from '../offline/offlineMode';
@@ -122,7 +123,7 @@ interface ClientResolution {
 }
 
 function resolveClient(serverId?: string): ClientResolution {
-    const pendingUrl = sessionStorage.getItem(SessionKeys.pendingServerUrl);
+    const pendingUrl = mayAskAsAccount() ? sessionStorage.getItem(SessionKeys.pendingServerUrl) : null;
 
     let server: VoraServer | undefined;
     if (serverId) {
@@ -153,10 +154,15 @@ function resolveClient(serverId?: string): ClientResolution {
 function requestToken(server: VoraServer | undefined): string | null {
     const current = server ? serverVault.getServer(server.id) ?? server : undefined;
     const token = current?.token
-        || sessionStorage.getItem(SessionKeys.pendingUserToken)
+        || (mayAskAsAccount() && sessionStorage.getItem(SessionKeys.pendingUserToken))
         || localStorage.getItem(StorageKeys.profileToken)
-        || localStorage.getItem(StorageKeys.accountToken);
+        || (mayAskAsAccount() && localStorage.getItem(StorageKeys.accountToken))
+        || null;
     return token === 'undefined' || token === 'null' ? null : token;
+}
+
+export function tokenForServer(serverId?: string): string | null {
+    return requestToken(resolveClient(serverId).server);
 }
 
 export function apiBaseUrlForServer(serverId?: string): string {
@@ -182,7 +188,7 @@ export function tokenClaimsForServer(serverId?: string): JwtPayload | null {
 
 const clientCache = new Map<string, AxiosInstance>();
 
-const PLACE_PATH = /\/progress$/;
+const PLACE_PATH = /\/(?:progress|state)$/;
 
 const offlineOnly = (serverId?: string): { adapter?: AxiosAdapter } =>
     isOffline() ? { adapter: async config => (await import('../offline/offlineAnswers')).offlineAdapter(serverId)(config) } : {};

@@ -45,7 +45,7 @@ public class SampleEntryTagTests
             """;
 
         FFmpegAnalyzerService.ReadVideoStreams(json).Should().Equal(
-            new VideoStreamFacts(0, 1920, 1080, 23.976, null, CodecTag: "hev1"),
-            new VideoStreamFacts(2, 1280, 720, 25, null));
+            new VideoStreamFacts(0, 1920, 1080, 23.976, null, CodecTag: "hev1", Rotation: 0),
+            new VideoStreamFacts(2, 1280, 720, 25, null, Rotation: 0));
     }
 }

@@ -13,6 +13,7 @@ interface UnsentPlace {
     progress?: number;
     positionSeconds?: number;
     pageIndex?: number;
+    isPlayed?: boolean;
 }
 
 export async function keepUnsentPlace(path: string, body: object, serverId?: string): Promise<void> {
@@ -21,8 +22,9 @@ export async function keepUnsentPlace(path: string, body: object, serverId?: str
     if (!id || !profileId || !isDownloadServer(serverId) || getDownloads().profileId !== profileId) return;
     const title = findDownload(id);
     if (!title) return;
-    const { secondsAgo = 0, locator, progress, positionSeconds, pageIndex } = body as UnsentPlace;
-    await noteProgress(profileId, { id, kind: kindOf(title.info.type), action: 'Place', locator, progress, positionSeconds, pageIndex }, deviceName(), Date.now() - secondsAgo * 1000);
+    const { secondsAgo = 0, locator, progress, positionSeconds, pageIndex, isPlayed } = body as UnsentPlace;
+    const action = isPlayed === undefined ? 'Place' : isPlayed ? 'Finished' : 'Unfinished';
+    await noteProgress(profileId, { id, kind: kindOf(title.info.type), action, locator, progress, positionSeconds, pageIndex }, deviceName(), Date.now() - secondsAgo * 1000);
 }
 
 export async function keepLeftPlaces(profileId: string, serverId?: string): Promise<void> {

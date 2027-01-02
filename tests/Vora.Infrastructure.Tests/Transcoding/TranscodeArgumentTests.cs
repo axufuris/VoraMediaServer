@@ -242,4 +242,32 @@ public class TranscodeArgumentTests
         Build(Transcode(), DecodeOn(IntelVaapi), JellyfinHost)
             .Should().Be($"{Vaapi} -hwaccel vaapi {Input} -c:v libx264 -preset veryfast -pix_fmt yuv420p {Keyframes}" + HlsTail);
     }
+
+    [Fact]
+    public void Nvidia_hands_hlg_to_the_cpu_because_its_tone_map_turns_it_almost_black()
+    {
+        Build(Transcode(hdr: "HLG", outputHeight: 1080), EncodeOn(Nvidia), JellyfinHost)
+            .Should().Contain("-vf scale_cuda=-2:1080:format=p010le,hwdownload,format=p010le,zscale=").And.NotContain("tonemap_cuda");
+    }
+
+    [Fact]
+    public void A_video_stored_on_its_side_is_turned_on_the_cpu_at_its_upright_size()
+    {
+        var decision = Transcode(outputWidth: 404, outputHeight: 720, sourceWidth: 2160, sourceHeight: 3840);
+        decision.SourceIsTurned = true;
+
+        Build(decision, EncodeOn(Nvidia), JellyfinHost).Should().Contain("-vf scale=404:720").And.NotContain("-hwaccel_output_format").And.Contain("h264_nvenc");
+        Build(decision, EncodeOn(AmdVaapi), JellyfinHost).Should().Contain("-vf scale=404:720,format=nv12,hwupload");
+        Build(decision, EncodeOn(IntelQuickSync), JellyfinHost).Should().Contain("-vf scale=404:720,format=nv12");
+    }
+
+    [Fact]
+    public void A_turned_video_that_keeps_hdr_reaches_the_encoder_in_10_bit()
+    {
+        var decision = Transcode(VideoCodec.Hevc, hdr: "HLG", outputHeight: 1080);
+        decision.OutputHdrType = "HLG";
+        decision.SourceIsTurned = true;
+
+        Build(decision, EncodeOn(AmdVaapi with { EncodesHdr = true }), JellyfinHost).Should().Contain("format=p010le,hwupload").And.NotContain("zscale");
+    }
 }

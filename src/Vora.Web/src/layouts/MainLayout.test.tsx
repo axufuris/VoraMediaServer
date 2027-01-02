@@ -246,7 +246,7 @@ describe('MainLayout identity on a second server', () => {
         mocks.player.currentMedia = { serverId: 'second' };
         renderAt('/server/second');
         await screen.findByText('Outside allowed hours');
-        expect(mocks.player.closePlayer).toHaveBeenCalled();
+        await waitFor(() => expect(mocks.player.closePlayer).toHaveBeenCalled());
     });
 
     it('asks nothing for a profile without hours', async () => {
