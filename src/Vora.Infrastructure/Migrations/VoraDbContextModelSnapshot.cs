@@ -6565,6 +6565,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<string>("RadioPrefsJson")
                         .HasColumnType("text");
 
+                    b.Property<double?>("ReadAloudSpeed")
+                        .HasColumnType("double precision");
+
                     b.Property<Guid?>("ScheduleOverrideScheduleId")
                         .HasColumnType("uuid");
 

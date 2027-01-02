@@ -25,13 +25,25 @@ Speaking follows the account's read-along permission (`CanUseReadAlong`): withou
 
 ## Which voice is used
 
-A profile's own pick, then the server's default, then Vora's choice (`VoiceChoices.BuiltIn`), separately for e-books, speech in comics and captions in comics. Nothing is copied into a profile, so a changed default reaches everyone who hasn't picked. A stored voice that no longer exists is passed over.
+A profile's own pick, then the server's default, then Vora's choice (`VoiceChoices.BuiltIn`: Bella for e-books and for speech in comics, Michael for captions), separately for e-books, speech in comics and captions in comics. Nothing is copied into a profile, so a changed default reaches everyone who hasn't picked. A stored voice that no longer exists is passed over.
 
 | Endpoint | |
 |---|---|
-| `GET /api/voices` | `inUse` (`ebook`, `comic`, `comicNarrator`): what this profile hears. An app only needs this one. |
-| `GET` / `PUT /api/voices/mine` | `chosen` (null where the profile follows the default) and `otherwise` (what counts then). A PUT replaces all three; an unknown voice answers 400. |
+| `GET /api/voices` | `inUse` (`ebook`, `comic`, `comicNarrator`): what this profile hears. An app only needs this one. Also `speed`, how fast this profile is read to (see below). |
+| `GET` / `PUT /api/voices/mine` | `chosen` (null where the profile follows the default) and `otherwise` (what counts then). A PUT replaces all three voices; an unknown voice answers 400. `speed` changes only when it is sent. |
 | `GET` / `PUT /api/voices/defaults` (admin) | the same for the whole server |
 | `GET` / `PUT /api/voices/profiles/{id}` (admin) | the same for somebody else's profile |
 
-The web shows one card for all three, `VoiceChoicesCard`, once the voices are downloaded. A voice picked inside a reader is kept per device and wins there.
+The web shows one card for all three, `VoiceChoicesCard`, once the voices are downloaded. Every app has the same card in its settings. A voice picked inside a reader is kept per device and wins there.
+
+**Listening first.** A play button beside each voice speaks `Hello, I'm {name}. This is how I sound when I read to you.` in the voice that is picked, at the speed that is picked. Every app sends exactly this text, so that the server makes each sample only once.
+
+## Speed
+
+`UserProfiles.ReadAloudSpeed`, 0.75 to 2, null for normal. It counts for e-books and comics read aloud by a voice, on every device. It is a profile's only: the server has no default for it, and one sent to `/defaults` is not kept.
+
+- A `PUT` without `speed`, or with null, leaves it alone, because older apps don't send it. Normal speed is sent as 1. Anything outside the range answers 400. A server from before it answers no `otherwise.speed`, and the card then has no speed.
+- Every app offers 0.75, 1, 1.25, 1.5, 1.75 and 2, in the card and in both readers.
+- **A speed picked in a reader is kept on that device and wins there**, one for e-books and one for comics. Picking the profile's own speed there clears it, so that the device follows the profile again.
+- Audiobooks, and the recording a book brings along, have a speed for each book (`UserReadingState.PlaybackSpeed`) and don't use this one.
+

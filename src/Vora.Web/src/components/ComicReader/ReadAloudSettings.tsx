@@ -1,4 +1,5 @@
-import { SPEEDS, type ComicReaderSettings } from './comicReaderSettings';
+import type { ComicReaderSettings } from './comicReaderSettings';
+import { ALOUD_SPEEDS } from '../Voices/aloudSpeed';
 import { useDeviceVoices } from '../Voices/deviceVoice';
 import type { VoraVoices } from '../Voices/useVoraVoices';
 import VoicePicker from '../Voices/VoicePicker';
@@ -10,7 +11,7 @@ interface ReadAloudSettingsProps {
     onChange: (change: Partial<ComicReaderSettings>) => void;
 }
 
-const SPEED_CHOICES = SPEEDS.map(speed => ({ value: String(speed), label: `${speed}×` }));
+const SPEED_CHOICES = ALOUD_SPEEDS.map(speed => ({ value: String(speed), label: `${speed}×` }));
 
 export default function ReadAloudSettings({ settings, voraVoices, onChange }: ReadAloudSettingsProps) {
     const voices = useDeviceVoices();

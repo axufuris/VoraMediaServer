@@ -37,6 +37,7 @@ public class UserProfile
     public string? EbookVoice { get; set; }
     public string? ComicVoice { get; set; }
     public string? ComicNarratorVoice { get; set; }
+    public double? ReadAloudSpeed { get; set; }
     public string? EReaderAddress { get; set; }
 
     // A profile's own opt-out from AI playlists. When off, nothing about its

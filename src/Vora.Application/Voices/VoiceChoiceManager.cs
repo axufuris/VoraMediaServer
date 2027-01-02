@@ -27,10 +27,10 @@ public sealed class VoiceChoiceManager(IUserRepository users, ISystemSettingsRep
 
     public async Task<VoiceChoicesVM> SaveDefaultsAsync(VoiceChoices choices)
     {
-        var picked = choices.Checked();
-        picked.StoreIn(await settingsRepository.GetSettingsForUpdateAsync());
+        var settings = await settingsRepository.GetSettingsForUpdateAsync();
+        choices.Checked().StoreIn(settings);
         await settingsRepository.SaveChangesAsync();
-        return new VoiceChoicesVM(picked, VoiceChoices.BuiltIn);
+        return new VoiceChoicesVM(VoiceChoices.Of(settings), VoiceChoices.BuiltIn);
     }
 
     public async Task<VoiceChoicesVM> GetForProfileAsync(Guid profileId) =>
@@ -42,7 +42,7 @@ public sealed class VoiceChoiceManager(IUserRepository users, ISystemSettingsRep
         var profile = await ProfileAsync(profileId);
         picked.StoreIn(profile);
         await users.UpdateProfileAsync(profile);
-        return new VoiceChoicesVM(picked, await ServerAsync());
+        return new VoiceChoicesVM(VoiceChoices.Of(profile), await ServerAsync());
     }
 
     private async Task<VoiceChoices> ServerAsync() =>

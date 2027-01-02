@@ -23,17 +23,21 @@ public class VoiceChoiceManagerTests
     }
 
     [Fact]
+    public void WhatCountsWhereNobodyPickedAVoice() =>
+        VoiceChoices.BuiltIn.Should().Be(new VoiceChoices("bella", "bella", "michael", 1));
+
+    [Fact]
     public async Task AProfileFollowsTheServerUntilItPicksAVoice()
     {
         (await _choices.InUseAsync(_profile.Id)).Should().Be(VoiceChoices.BuiltIn);
 
-        await _choices.SaveDefaultsAsync(new VoiceChoices(null, "bella", "fable"));
-        (await _choices.InUseAsync(_profile.Id)).Should().Be(new VoiceChoices("heart", "bella", "fable"));
+        await _choices.SaveDefaultsAsync(new VoiceChoices(null, "emma", "fable"));
+        (await _choices.InUseAsync(_profile.Id)).Should().Be(new VoiceChoices("bella", "emma", "fable", 1));
 
         await _choices.SaveForProfileAsync(_profile.Id, new VoiceChoices(null, "puck", " "));
-        (await _choices.InUseAsync(_profile.Id)).Should().Be(new VoiceChoices("heart", "puck", "fable"));
-        (await _choices.InUseAsync(null)).Should().Be(new VoiceChoices("heart", "bella", "fable"));
-        (await _choices.GetForProfileAsync(_profile.Id)).Should().Be(new VoiceChoicesVM(new VoiceChoices(null, "puck", null), new VoiceChoices("heart", "bella", "fable")));
+        (await _choices.InUseAsync(_profile.Id)).Should().Be(new VoiceChoices("bella", "puck", "fable", 1));
+        (await _choices.InUseAsync(null)).Should().Be(new VoiceChoices("bella", "emma", "fable", 1));
+        (await _choices.GetForProfileAsync(_profile.Id)).Should().Be(new VoiceChoicesVM(new VoiceChoices(null, "puck", null), new VoiceChoices("bella", "emma", "fable", 1)));
     }
 
     [Fact]
@@ -53,4 +57,32 @@ public class VoiceChoiceManagerTests
         await save.Should().ThrowAsync<ArgumentException>();
         _profile.ComicVoice.Should().BeNull();
     }
+
+    [Fact]
+    public async Task ASpeedIsKeptUntilAnotherOneIsPicked()
+    {
+        await _choices.SaveForProfileAsync(_profile.Id, new VoiceChoices(null, null, null, 1.5));
+
+        var saved = await _choices.SaveForProfileAsync(_profile.Id, new VoiceChoices(null, "puck", null));
+
+        saved.Chosen.Should().Be(new VoiceChoices(null, "puck", null, 1.5));
+        (await _choices.InUseAsync(_profile.Id)).Speed.Should().Be(1.5);
+        (await _choices.SaveForProfileAsync(_profile.Id, new VoiceChoices(null, null, null, 1))).Chosen.Speed.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(0.5)]
+    [InlineData(2.5)]
+    [InlineData(double.NaN)]
+    public async Task RefusesASpeedTheAppsDoNotOffer(double speed)
+    {
+        var save = () => _choices.SaveForProfileAsync(_profile.Id, new VoiceChoices(null, "puck", null, speed));
+
+        await save.Should().ThrowAsync<ArgumentException>();
+        _profile.ComicVoice.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task TheServerKeepsNoSpeedOfItsOwn() =>
+        (await _choices.SaveDefaultsAsync(new VoiceChoices(null, "bella", null, 1.5))).Chosen.Should().Be(new VoiceChoices(null, "bella", null));
 }
