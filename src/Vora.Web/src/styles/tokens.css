@@ -1021,6 +1021,7 @@
     height: 24px;
     padding: 0;
     translate: 0 -50%;
+    touch-action: pan-y;
     border: 1px solid var(--vora-border-strong);
     color: var(--vora-text-primary);
 }
