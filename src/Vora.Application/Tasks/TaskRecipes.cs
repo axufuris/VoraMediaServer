@@ -97,6 +97,9 @@ public static class TaskRecipes
             case nameof(ITaskQueueManager.QueueFindReadAlong):
                 queue.QueueFindReadAlong();
                 return true;
+            case nameof(ITaskQueueManager.QueueJoinBooks):
+                queue.QueueJoinBooks();
+                return true;
             case nameof(ITaskQueueManager.QueueMakeReadAlong):
                 queue.QueueMakeReadAlong(r.Guid("ebookId"), r.Guid("audiobookId"), r.Text("title"));
                 return true;

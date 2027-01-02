@@ -21,6 +21,7 @@ public class CatalogLink
     public string? Region { get; set; }
     public string? PageUrl { get; set; }
     public List<string> TextSources { get; set; } = [];
+    public List<string> Authors { get; set; } = [];
     public List<string> Supplied { get; set; } = [];
     public DateTime CheckedAt { get; set; }
 }

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Threading.Channels;
+using Vora.Application.Books.Joining;
 using Vora.Application.Books.Details;
 using Vora.Application.Books.ReadAlong;
 using Vora.Application.Books.Scanning;
@@ -45,6 +46,7 @@ public interface ITaskQueueManager
     void QueueScanEbookFolder(Guid libraryId, string filePath);
     void QueueScanComicFolder(Guid libraryId, string filePath);
     void QueueFindReadAlong();
+    void QueueJoinBooks();
     void QueueMakeReadAlong(Guid ebookId, Guid audiobookId, string? title = null);
     bool? IsReadAlongRunning(Guid ebookId, Guid audiobookId);
     void QueueLookUpBookDetails(Guid libraryId, string? libraryName = null, bool forceOverride = false, DateTime? since = null);
@@ -447,6 +449,16 @@ public class TaskQueueManager : ITaskQueueManager
         }, resourceKey: LibraryKey(libraryId), dedupeKey: $"comic-folder:{libraryId}:{folder}", rerunIfRunning: true, libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueScanComicFolder), new { libraryId, filePath }));
     }
 
+    public void QueueJoinBooks() =>
+        Enqueue("Join Books and Authors", (ct, sp) => JoinBooksAsync(sp, null, ct),
+            resourceKey: "join-books", dedupeKey: "join-books", rerunIfRunning: true, recipe: TaskRecipe.Of(nameof(QueueJoinBooks)));
+
+    private static async Task JoinBooksAsync(IServiceProvider sp, Guid? libraryId, CancellationToken cancellationToken)
+    {
+        await sp.GetRequiredService<IWorkIdFinder>().FindAsync(cancellationToken);
+        if (await sp.GetRequiredService<IReadingJoiner>().JoinAsync(cancellationToken) > 0 && libraryId is { } changed) await sp.GetRequiredService<IClientNotifier>().NotifyLibraryUpdatedAsync(changed);
+    }
+
     public void QueueFindReadAlong() =>
         Enqueue("Look for Books to Read Along", (ct, sp) => sp.GetRequiredService<IReadAlongManager>().QueueMissingAsync(ct),
             resourceKey: ReadAlongKey, dedupeKey: "read-along-find", rerunIfRunning: true, recipe: TaskRecipe.Of(nameof(QueueFindReadAlong)));
@@ -491,10 +503,13 @@ public class TaskQueueManager : ITaskQueueManager
         var progress = sp.GetRequiredService<ITaskProgressReporter>();
         await sp.GetRequiredService<IBookDetailsManager>().LookUpLibraryAsync(libraryId, refreshedBefore, progress, cancellationToken);
         await sp.GetRequiredService<IComicDetailsManager>().LookUpLibraryAsync(libraryId, refreshedBefore, progress, cancellationToken);
+        await JoinBooksAsync(sp, libraryId, cancellationToken);
+        await sp.GetRequiredService<IReadAlongManager>().QueueMissingAsync(cancellationToken);
     }
 
     private static async Task QueueBookDetailsIfWantedAsync(IServiceProvider sp, Guid libraryId, string? libraryName, CancellationToken cancellationToken)
     {
+        await JoinBooksAsync(sp, libraryId, cancellationToken);
         if (await sp.GetRequiredService<IBookDetailsManager>().HasWorkAsync(libraryId, cancellationToken) || await sp.GetRequiredService<IComicDetailsManager>().HasWorkAsync(libraryId, cancellationToken)) sp.GetRequiredService<ITaskQueueManager>().QueueLookUpBookDetails(libraryId, libraryName);
     }
 

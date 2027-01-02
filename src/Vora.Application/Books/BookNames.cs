@@ -27,9 +27,11 @@ public static partial class BookNames
 
     public static string WorkKey(string title, string? author) => $"{Key(author)}|{TitleKey(WithoutEdition(title))}";
 
-    public static string WithoutEdition(string title) => EditionNote().Replace(title, string.Empty) is { Length: > 0 } work ? work : title;
+    public static string WithoutEdition(string title) => CatalogNames.WithoutEdition(title);
 
     public static bool IsSamePerson(string one, string other) => CatalogNames.SamePerson(one, other);
+
+    public static bool NamesFitTogether(string one, string other) => CatalogNames.FitTogether(one, other);
 
     public static string PersonName(string name) => SplitInitials().Replace(name.Trim(), string.Empty);
 
@@ -63,9 +65,6 @@ public static partial class BookNames
 
     [GeneratedRegex(@"^(?:jr|sr|ii|iii|iv|ph\.?d|m\.?d|esq)\.?$", RegexOptions.IgnoreCase)]
     private static partial Regex NameSuffix();
-
-    [GeneratedRegex(@"\s*[\[(][^()\[\]]*\bedition[\])]\s*$", RegexOptions.IgnoreCase)]
-    private static partial Regex EditionNote();
 
     [GeneratedRegex(@"(?<=(?:^|[\s.])\p{L}\.)\s+(?=\p{L}\.)")]
     private static partial Regex SplitInitials();

@@ -9,6 +9,9 @@ import { getDesktopBridge } from '../desktop/desktopPlayback';
 import { forgetLeftPlace, writeLeftPlace, type LeftPlace } from '../offline/leftPlaces';
 import { downloadsBridge, isDownloadServer, isOffline, offlineProfileId } from '../offline/offlineMode';
 
+// When each request went out: one that hangs fails long after the moment it is about.
+const sentAt = new WeakMap<InternalAxiosRequestConfig, number>();
+
 export interface VoraRequestConfig extends AxiosRequestConfig {
     serverId?: string;
 }
@@ -194,10 +197,10 @@ const PLACE_PATH = /\/(?:progress|state)$/;
 const offlineOnly = (serverId?: string): { adapter?: AxiosAdapter } =>
     isOffline() ? { adapter: async config => (await import('../offline/offlineAnswers')).offlineAdapter(serverId)(config) } : {};
 
-async function keepUnsent(path: string, body: object, serverId?: string): Promise<void> {
+async function keepUnsent(path: string, body: object, sentAt: number, serverId?: string): Promise<void> {
     if (!downloadsBridge() || isOffline() || !PLACE_PATH.test(path)) return;
     try {
-        await (await import('../offline/unsentPlaces')).keepUnsentPlace(path, body, serverId);
+        await (await import('../offline/unsentPlaces')).keepUnsentPlace(path, body, sentAt, serverId);
     } catch (error) {
         console.warn('Failed to keep a place for later', error);
     }
@@ -219,6 +222,7 @@ function buildAxiosInstance(baseUrl: string, server: VoraServer | undefined): Ax
     });
 
     instance.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+        sentAt.set(config, Date.now());
         const token = requestToken(server);
         if (config.headers) {
             if (token) {
@@ -244,7 +248,7 @@ function buildAxiosInstance(baseUrl: string, server: VoraServer | undefined): Ax
             }
             if (isAxiosError(error) && error.code === 'ERR_NETWORK' && !isOffline()) window.dispatchEvent(new Event(SERVER_SILENT));
             if (isAxiosError<object, string>(error) && !error.response && error.config?.url && typeof error.config.data === 'string') {
-                void keepUnsent(error.config.url, JSON.parse(error.config.data) as object, server?.id);
+                void keepUnsent(error.config.url, JSON.parse(error.config.data) as object, sentAt.get(error.config) ?? Date.now(), server?.id);
             }
             return Promise.reject(error);
         }
@@ -285,6 +289,7 @@ export const createDirectClient = (baseUrl: string, token?: string): AxiosInstan
 // page is reloaded or closed, a keepalive fetch is not. Same address, token
 // and device headers as the server's client; the answer is not read.
 export function sendWhileLeaving(method: 'PUT' | 'POST', url: string, body: object, serverId?: string): void {
+    const at = Date.now();
     const left = writeDownBeforeLeaving(url, body, serverId);
     const forget = () => { if (left) forgetLeftPlace(left); };
     if (isOffline()) {
@@ -306,7 +311,7 @@ export function sendWhileLeaving(method: 'PUT' | 'POST', url: string, body: obje
                 ...deviceHeaders(),
             },
             body: JSON.stringify(body),
-        }).catch(() => keepUnsent(url, body, serverId)).then(forget);
+        }).catch(() => keepUnsent(url, body, at, serverId)).then(forget);
     } catch {
         return;
     }

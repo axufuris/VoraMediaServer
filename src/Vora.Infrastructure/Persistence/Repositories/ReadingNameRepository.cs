@@ -4,6 +4,7 @@ using Vora.Application.Metadata;
 using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Media;
+using Vora.Domain.Enums;
 
 namespace Vora.Infrastructure.Persistence.Repositories;
 
@@ -63,11 +64,13 @@ public class ReadingNameRepository(VoraDbContext context, ReferenceWriteGate gat
                 case NamedKind.BookSeries:
                     var series = await context.BookSeries.Where(s => s.Id == keptId || s.Id == mergedId).ToDictionaryAsync(s => s.Id, cancellationToken);
                     if (series.Count != 2) return NamesMerged.NotFound;
+                    await ReadingNames.AllowTogetherAsync(context, series[keptId], series[mergedId], cancellationToken);
                     await ReadingNames.MergeAsync(context, series[keptId], series[mergedId], cancellationToken);
                     return new NamesMerged(NameChange.Done, []);
                 case NamedKind.Person:
                     var people = await context.Actors.Where(a => a.Id == keptId || a.Id == mergedId).ToDictionaryAsync(a => a.Id, cancellationToken);
                     if (people.Count != 2) return NamesMerged.NotFound;
+                    await ReadingNames.AllowTogetherAsync(context, people[keptId], people[mergedId], cancellationToken);
                     await ReadingNames.MergeAsync(context, people[keptId], people[mergedId], cancellationToken);
                     return new NamesMerged(NameChange.Done, []);
                 default:
@@ -82,6 +85,7 @@ public class ReadingNameRepository(VoraDbContext context, ReferenceWriteGate gat
     public Task<NameForgotten> ForgetAsync(NamedKind kind, Guid id, Guid nameId, CancellationToken cancellationToken = default) =>
         WithinGateAsync(async () =>
         {
+            await KeepApartAsync(kind, id, nameId, cancellationToken);
             var removed = await (kind switch
             {
                 NamedKind.BookSeries => context.BookSeriesNames.Where(n => n.Id == nameId && n.BookSeriesId == id).ExecuteDeleteAsync(cancellationToken),
@@ -100,6 +104,18 @@ public class ReadingNameRepository(VoraDbContext context, ReferenceWriteGate gat
             await context.MediaParts.Where(p => titles.Any(m => m.Id == p.MediaItemId)).ExecuteUpdateAsync(set => set.SetProperty(p => p.LastAnalyzedAt, (DateTime?)null), cancellationToken);
             return new NameForgotten(true, libraries);
         }, new NameForgotten(false, []), cancellationToken);
+
+    private async Task KeepApartAsync(NamedKind kind, Guid id, Guid nameId, CancellationToken cancellationToken)
+    {
+        if (kind == NamedKind.BookSeries && await context.BookSeriesNames.Where(n => n.Id == nameId && n.BookSeriesId == id).Select(n => new { n.MatchKey, Kept = n.BookSeries.MatchKey }).FirstOrDefaultAsync(cancellationToken) is { } series)
+        {
+            await ReadingNames.KeepApartAsync(context, KeptApartKind.BookSeries, series.MatchKey, series.Kept, cancellationToken);
+        }
+        if (kind == NamedKind.Person && await context.PersonNames.Where(n => n.Id == nameId && n.ActorId == id).Select(n => new { n.MatchKey, Kept = n.Actor.Name }).FirstOrDefaultAsync(cancellationToken) is { } person)
+        {
+            await ReadingNames.KeepApartAsync(context, KeptApartKind.Person, person.MatchKey, KnownPeople.KeyOf(person.Kept), cancellationToken);
+        }
+    }
 
     private async Task<bool> BelongsToAnotherAsync(Guid personId, string name, CancellationToken cancellationToken)
     {

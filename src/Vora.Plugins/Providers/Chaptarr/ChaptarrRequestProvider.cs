@@ -15,6 +15,7 @@ public sealed class ChaptarrRequestProvider(IHttpClientFactory clients, ILogger<
     public const string PluginId = "chaptarr_requester";
     public const string MediaType = "Book";
     private const string ServerName = "Chaptarr";
+    private const int BooksAtATime = 100;
     private static readonly IReadOnlyList<BookFormat> BothFormats = [BookFormat.EBook, BookFormat.Audiobook];
 
     public override string Id => PluginId;
@@ -105,6 +106,31 @@ public sealed class ChaptarrRequestProvider(IHttpClientFactory clients, ILogger<
             releases.Add(new UpcomingRelease { Id = $"{id}_{Scope(format)}", TitleId = id, Title = title, SubTitle = Author(book), Date = date, Format = format, CoverUrl = Cover(book), SeriesNames = SeriesOf(book).Select(series => series.Name).ToList(), IsOnServer = HasFiles(book) });
         }
         return RequestAnswer<IReadOnlyList<UpcomingRelease>>.Of(releases);
+    }
+
+    public override async Task<RequestAnswer<IReadOnlyList<ServerBookFile>>> GetBookFilesAsync(RequestServerConnection server, CancellationToken cancellationToken = default)
+    {
+        var books = await GetAsync(server, "book", cancellationToken);
+        if (books.Value == null) return books.Without<IReadOnlyList<ServerBookFile>>();
+        var workIds = books.Value.Body.List()
+            .Where(book => IsLocal(book) && HasFiles(book))
+            .Select(book => (Id: book.Whole("id"), WorkIds: ChaptarrBookIds.OfWork(book)))
+            .Where(book => book.WorkIds.Count > 0)
+            .DistinctBy(book => book.Id)
+            .ToDictionary(book => book.Id.GetValueOrDefault(), book => book.WorkIds);
+
+        var files = new List<ServerBookFile>();
+        foreach (var some in workIds.Keys.Chunk(BooksAtATime))
+        {
+            var answer = await GetAsync(server, $"bookfile?{string.Join('&', some.Select(id => $"bookId={id}"))}", cancellationToken);
+            if (answer.Problem == RequestProblem.NotFound) continue;
+            if (answer.Value == null) return answer.Without<IReadOnlyList<ServerBookFile>>();
+            foreach (var file in answer.Value.Body.List())
+            {
+                if (file.Text("path") is { } path && workIds.TryGetValue(file.Whole("bookId").GetValueOrDefault(), out var ids)) files.Add(new ServerBookFile(path, long.TryParse(file.Text("size"), out var size) ? size : null, ids));
+            }
+        }
+        return RequestAnswer<IReadOnlyList<ServerBookFile>>.Of(files);
     }
 
     private async Task<(RequestProblem Problem, string Message)?> RequestFormatAsync(RequestServerConnection server, string requestedId, BookFormat format, ChaptarrSettings settings, CancellationToken cancellationToken)

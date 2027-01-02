@@ -47,6 +47,7 @@ public static class StartupTaskExtensions
         await MergeEpisodeRangeTitlesAsync(services);
         await RefreshVoraPosterAddressesAsync(services);
         await UseReadableDeviceNamesAsync(services);
+        await RemoveEmbeddingsKeptFromAiAsync(services);
         await QueueScrubSheetSplitAsync(services);
         await QueueBooksToReadAgainAsync(services);
         await QueueComicsToReadAgainAsync(services);
@@ -107,6 +108,10 @@ public static class StartupTaskExtensions
             var rules = scope.ServiceProvider.GetRequiredService<Vora.Application.Books.Scanning.IReadingRulesHistory>();
             var readThisWaySince = await rules.InUseSinceAsync(Vora.Application.Books.Scanning.ReadingRules.Books);
             foreach (var libraryId in await books.GetLibrariesReadBeforeAsync(readThisWaySince)) tasks.QueueScanLibrary(libraryId);
+
+            var details = scope.ServiceProvider.GetRequiredService<Vora.Application.Books.Details.IBookDetailsManager>();
+            foreach (var libraryId in await books.GetLibrariesAsync()) if (await details.HasWorkAsync(libraryId)) tasks.QueueLookUpBookDetails(libraryId);
+            tasks.QueueJoinBooks();
         }
         catch (Exception ex)
         {
@@ -165,6 +170,24 @@ public static class StartupTaskExtensions
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Could not rename devices saved under their model code; each one is renamed the next time it connects.");
+        }
+    }
+
+    private static async Task RemoveEmbeddingsKeptFromAiAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        try
+        {
+            var removed = await scope.ServiceProvider.GetRequiredService<Vora.Application.Recommendations.IOpenAiRecommendationRepository>().RemoveEmbeddingsKeptFromAiAsync();
+            if (removed > 0)
+            {
+                logger.LogInformation("Removed what the AI connection had returned for {Count} personal videos; they are no longer sent to it.", removed);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not remove the stored AI data of personal videos; it is tried again at the next start.");
         }
     }
 

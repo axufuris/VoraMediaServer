@@ -99,6 +99,32 @@ public sealed class OpenLibraryBookProviderTests
     }
 
     [Fact]
+    public async Task A_book_known_by_another_title_is_found_through_its_editions()
+    {
+        _host.Answer("title=the%20whale&", """{"docs":[{"key":"/works/OL5W","title":"The Whale","author_name":["Herman Melville"],"ratings_count":1}]}""")
+            .Answer("title=whale&", """{"docs":[{"key":"/works/OL5W","title":"The Whale","author_name":["Herman Melville"],"ratings_count":1}]}""")
+            .Answer("edition.title", """
+                {"docs":[
+                  {"key":"/works/OL8W","title":"Collected Tales","author_name":["Herman Melville"],"ratings_count":30,"editions":{"docs":[{"key":"/books/OL1M","title":"The Whale and Others"}]}},
+                  {"key":"/works/OL9W","title":"Whales","author_name":["A. Critic"],"ratings_count":900,"editions":{"docs":[{"key":"/books/OL2M","title":"The Whale"}]}},
+                  {"key":"/works/OL102749W","title":"Moby Dick","author_name":["Herman Melville"],"author_key":["OL29497A"],"ratings_count":204,"editions":{"docs":[{"key":"/books/OL3M","title":"The Whale"}]}}]}
+                """);
+
+        var book = (await _provider.FindBookAsync(new BookQuery { Title = "The Whale (Full-Cast Edition)", Author = "H. Melville" }, Token)).Value;
+
+        book.Should().NotBeNull();
+        book?.ProviderId.Should().Be("OL102749W");
+    }
+
+    [Fact]
+    public async Task A_little_known_book_keeps_its_own_match_when_no_other_title_fits()
+    {
+        _host.Answer("title=quiet", """{"docs":[{"key":"/works/OL102749W","title":"Quiet Book","author_name":["Herman Melville"]}]}""").Answer("edition.title", """{"docs":[]}""");
+
+        (await _provider.FindBookAsync(new BookQuery { Title = "Quiet Book", Author = "Herman Melville" }, Token)).Value?.ProviderId.Should().Be("OL102749W");
+    }
+
+    [Fact]
     public async Task A_different_author_is_no_match()
     {
         (await _provider.FindBookAsync(new BookQuery { Title = "Moby Dick", Author = "Jane Austen" }, Token)).Status.Should().Be(CatalogStatus.NotFound);

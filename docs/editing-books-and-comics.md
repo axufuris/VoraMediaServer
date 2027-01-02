@@ -32,6 +32,7 @@ Each has `GET /names`, `POST /merge` (`mergedId`) and `DELETE /names/{nameId}`. 
 - **Old names are remembered** in `BookSeriesName`, `ComicSeriesName` and `PersonName`. Scans, online sources, requests, imports and the watchlist look there first, so a rescan doesn't split them again. The original `MatchKey` or `SeriesKey` never changes.
 - **Removing a name undoes a merge.** The titles' files are marked as not analyzed and their libraries are scanned, so what was filed under that name becomes separate again. Locked titles stay where they are.
 - **People:** only book and comic credits move. Someone who also acts keeps their film credits. Two authors who become one also get their series of the same name merged.
+- **Most merges happen by themselves**: see `docs/joining-books.md`. Removing a name also keeps the two apart from then on.
 - **Comic series** merge only inside one library. Runs with the same year or volume number become one. When both have the same issue, its files become versions of one issue and each profile keeps its latest place.
 
 `ReadingNames` holds the merging itself. It runs inside `ReferenceWriteGate`, like scans do.

@@ -24,9 +24,11 @@ public class BookDetailsManagerTests
     private readonly Guid _library = Guid.NewGuid();
     private readonly IBookDetailsRepository _books = Substitute.For<IBookDetailsRepository>();
     private readonly ICatalogRetries _retries = Substitute.For<ICatalogRetries>();
+    private readonly IReadingRulesHistory _rules = Substitute.For<IReadingRulesHistory>();
     private readonly ISafeImageDownloader _images = Substitute.For<ISafeImageDownloader>();
     private readonly IBookCoverStore _covers = Substitute.For<IBookCoverStore>();
     private readonly List<IBookMetadataProvider> _providers = [];
+    private readonly List<Guid> _again = [];
 
     private IBookMetadataProvider Provider(string id, params LibraryKind[] kinds)
     {
@@ -54,9 +56,10 @@ public class BookDetailsManagerTests
     {
         var libraries = Substitute.For<ILibraryRepository>();
         libraries.GetProjectedByIdAsync(_library, Arg.Any<Expression<Func<MediaLibrary, LibraryType?>>>()).Returns((LibraryType?)type);
+        _books.GetToAskAgainAsync(_library, Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>()).Returns(_again);
         _images.DownloadAsync(Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Png);
         _covers.Save(Arg.Any<byte[]>(), ".png", Arg.Any<string>()).Returns("/api/artwork/custom/book_cover_1.png");
-        return new BookDetailsManager(libraries, _books, _providers, _images, _covers, _retries, Substitute.For<IClientNotifier>(), NullLogger<BookDetailsManager>.Instance);
+        return new BookDetailsManager(libraries, _books, _providers, _images, _covers, _retries, _rules, Substitute.For<IClientNotifier>(), NullLogger<BookDetailsManager>.Instance);
     }
 
     private static CatalogAnswer<BookMetadata> Found(BookMetadata? like = null) => CatalogAnswer<BookMetadata>.Found(like ?? new BookMetadata { ProviderId = "X1", Title = "Example Book" });
@@ -124,6 +127,26 @@ public class BookDetailsManagerTests
 
         await _books.Received(1).SaveFoundAsync(Arg.Any<Guid>(), "general", Arg.Is<FoundBook>(f => f.Book.ProviderId == "W2"), false, Arg.Any<CancellationToken>());
         await _books.Received(1).SaveFoundAsync(Arg.Any<Guid>(), "general", Arg.Is<FoundBook>(f => f.Book.ProviderId == "W1"), false, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_match_from_before_the_rules_changed_is_searched_again_unless_an_admin_set_the_title()
+    {
+        var general = Provider("general", LibraryKind.Audiobook);
+        general.FindBookAsync(Arg.Is<BookQuery>(q => q.ProviderId == "OLD"), Arg.Any<CancellationToken>()).Returns(Found(new BookMetadata { ProviderId = "OLD", Title = "First Light" }));
+        general.FindBookAsync(Arg.Is<BookQuery>(q => q.ProviderId == null), Arg.Any<CancellationToken>()).Returns(Found(new BookMetadata { ProviderId = "NEW", Title = "Dawn" }));
+        _rules.InUseSinceAsync(ReadingRules.Matches).Returns(DateTime.UtcNow.AddHours(-1));
+        BookToLookUp Matched(DateTime at) => new() { Id = Guid.NewGuid(), LibraryId = _library, Format = BookFormat.Audiobook, Title = "First Light", Links = [new KnownCatalogLink("general", "OLD", null, [], at)] };
+        var (old, byHand, recent) = (Book(Matched(DateTime.UtcNow.AddDays(-1))), Book(Matched(DateTime.UtcNow.AddDays(-1)) with { IsTitleLocked = true }), Book(Matched(DateTime.UtcNow)));
+        _again.AddRange([old.Id, byHand.Id, recent.Id]);
+        Due();
+
+        (await Manager().HasWorkAsync(_library, Token)).Should().BeTrue();
+        await Manager().LookUpLibraryAsync(_library, null, new NullTaskProgressReporter(), Token);
+
+        await _books.Received(1).SaveFoundAsync(old.Id, "general", Arg.Is<FoundBook>(f => f.Book.ProviderId == "NEW"), false, Arg.Any<CancellationToken>());
+        await _books.Received(1).SaveFoundAsync(byHand.Id, "general", Arg.Is<FoundBook>(f => f.Book.ProviderId == "OLD"), false, Arg.Any<CancellationToken>());
+        await _books.DidNotReceive().SaveFoundAsync(recent.Id, Arg.Any<string>(), Arg.Any<FoundBook>(), Arg.Any<bool>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

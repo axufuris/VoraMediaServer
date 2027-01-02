@@ -1268,6 +1268,7 @@ Project documentation lives under [`docs/`](docs/). Highlights:
   reads, how files become titles, reading and listening
 - [`docs/book-and-comic-metadata.md`](docs/book-and-comic-metadata.md) —
   Open Library, Audnexus, Metron and Comic Vine
+- [`docs/joining-books.md`](docs/joining-books.md) — how Vora joins authors written in different ways, ebooks and audiobooks with different titles, and split series: work ids, then folder and title, and what stays as an admin left it.
 - [`docs/reading-collections.md`](docs/reading-collections.md) — books
   and comics in collections, beside films and shows
 - [`docs/book-requests.md`](docs/book-requests.md) — requests to

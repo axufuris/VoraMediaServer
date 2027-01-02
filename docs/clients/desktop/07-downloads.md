@@ -76,6 +76,7 @@ refuses the rest, so a page shows what it has and leaves out what needs the serv
   A place that finishes a title or starts a finished one again is always kept and sent, so a later place never hides the
   finish. Start over needs the server, so the menus leave it out offline.
 - **A page that closes** can't wait for the shell, so `sendWhileLeaving` first writes the place to `localStorage` (`offline/leftPlaces.ts`), online and offline. It is removed once the place is safe, else picked up at the next opening.
+- **A save that fails while online** is kept the same way (`unsentPlaces.ts`), with the time it was sent. One that hangs fails long afterwards, and must not count as newer than the places after it.
 - **Video** plays in mpv from the file on disk: the shell swaps its own `/vora-saved/…` address for the path, and refuses any other. `videoAnswers.ts` answers the player's calls with the saved tracks, markers and the choice of sound and subtitles made while online. The next episode starts by itself when it is saved too. Songs, podcasts and recordings have no page offline and play from the Downloads page.
 - **Allowed hours**: the check lists when the profile is open (`openTimes`, UTC), and `closedMessage` only looks the moment up in that list. Outside it, or once it has run out, the screen is the one shown online. A 403 with the code `outside_allowed_hours` (`isOutsideHours`) is neither a blocked device nor a lost permission.
 - **Bookmarks and notes** made offline have a `local-…` id, and only those can be changed or taken back before they are sent.

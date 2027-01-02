@@ -33,6 +33,9 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
             .Distinct()
             .ToListAsync(cancellationToken);
 
+    public Task<List<Guid>> GetLibrariesAsync(CancellationToken cancellationToken = default) =>
+        context.MediaLibraries.Where(l => l.Type == LibraryType.Audiobook || l.Type == LibraryType.EBook).Select(l => l.Id).ToListAsync(cancellationToken);
+
     public Task<SavedBook> SaveAsync(AudiobookScanRecord record, CancellationToken cancellationToken = default) =>
         SaveThroughGateAsync(() => SaveWithinGateAsync(record, cancellationToken), record.FolderPath, cancellationToken);
 
@@ -269,6 +272,7 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
             identity.Narrators.Count == 0 ? null : BookDetail.Narrators
         ];
         var links = await context.CatalogLinks.Where(l => l.MediaItemId == book.Id).ToListAsync(cancellationToken);
+        if (!book.IsLocked(nameof(Book.Title)) && BookNames.TitleKey(book.Title) != BookNames.TitleKey(identity.Title)) book.WorkIds = null;
         var isAnotherBook = links.Count > 0 && !book.IsLocked(nameof(Book.Title)) && BookNames.TitleKey(book.Title) != BookNames.TitleKey(identity.Title);
         if (isAnotherBook)
         {
