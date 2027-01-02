@@ -517,7 +517,7 @@ function RulesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: string }
 
             {showVideoSections && (
                 <>
-                    {isGlobalScope && <SectionHeader>Video rules — Movies, TV Shows, Home Video</SectionHeader>}
+                    {isGlobalScope && <SectionHeader>Video rules — Movies, TV Shows, Other Videos</SectionHeader>}
 
                     <CardColumns>
                         <SettingsSection title="Video matching criteria" description="Controls when video files are considered duplicates of each other.">

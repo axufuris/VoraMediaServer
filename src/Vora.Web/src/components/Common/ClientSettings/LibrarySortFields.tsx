@@ -20,7 +20,7 @@ export default function LibrarySortFields({ form, onChange }: LibrarySortFieldsP
             <div>
                 <label htmlFor="library-sort-by" className={labelClass} style={{ color: 'var(--vora-text-muted)' }}>Sort by</label>
                 <SelectField id="library-sort-by" value={form.sortBy} onChange={e => onChange({ sortBy: pickedSort(e.target.value) })} className="w-full">
-                    <option value={ServerDefault}>Server default (titles A to Z, home videos newest first)</option>
+                    <option value={ServerDefault}>Server default (titles A to Z, Other Videos newest first)</option>
                     {SORT_KEYS.map(key => <option key={key} value={key}>{SORT_LABELS[key]}</option>)}
                 </SelectField>
             </div>

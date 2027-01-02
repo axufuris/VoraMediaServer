@@ -51,7 +51,7 @@ export default function LibrarySortSection({ serverId }: { serverId?: string }) 
         <section className="vora-card p-6">
             <h2 className="m-0 mb-1 text-base font-semibold" style={{ color: 'var(--vora-text-primary)' }}>Library sort order</h2>
             <p className="m-0 mb-5 text-sm" style={{ color: 'var(--vora-text-muted)' }}>
-                How your movie, TV and home video libraries are sorted when you open them, on every device. Sorting a library from its own page changes just that library, until you change this again.
+                How your movie, TV and Other Videos libraries are sorted when you open them, on every device. Sorting a library from its own page changes just that library, until you change this again.
             </p>
             <LibrarySortFields form={form} onChange={update} />
             <div className="mt-5 flex justify-end">

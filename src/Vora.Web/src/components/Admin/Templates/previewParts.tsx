@@ -101,7 +101,7 @@ export function LibraryStrip({ className }: { className: string }) {
                 <LibraryActions className="h-9 w-9" />
                 <span className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px]" style={{ background: 'color-mix(in srgb, var(--vora-text-primary) 6%, transparent)', color: 'var(--vora-text-secondary)' }}>
                     <span className="h-1.5 w-1.5 rounded-full" style={{ background: 'var(--vora-accent-500)' }} />
-                    Library · Movie
+                    Library · Movies
                 </span>
                 <span className="text-xs" style={{ color: 'var(--vora-text-secondary)' }}>{LIBRARY_TITLES.length} items</span>
             </div>

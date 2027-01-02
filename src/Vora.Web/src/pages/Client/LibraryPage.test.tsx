@@ -85,7 +85,7 @@ beforeEach(() => {
 });
 
 describe('LibraryPage sort', () => {
-    it('opens a home video library on its dates, newest first', async () => {
+    it('opens an Other Videos library on its dates, newest first', async () => {
         mocks.getLibraryById.mockResolvedValue(library('HomeVideo'));
 
         renderPage();

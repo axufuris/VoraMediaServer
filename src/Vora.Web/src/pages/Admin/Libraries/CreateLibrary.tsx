@@ -35,7 +35,7 @@ const MEDIA_TYPE_OPTIONS: IconSelectOption<number>[] = [
     { value: 1, label: 'Movies', icon: renderNavIcon('Movie', 'w-5 h-5') },
     { value: 2, label: 'TV Shows', icon: renderNavIcon('TvShow', 'w-5 h-5') },
     { value: 3, label: 'Music', icon: renderNavIcon('Music', 'w-5 h-5') },
-    { value: 4, label: 'Home Video', icon: renderNavIcon('HomeVideo', 'w-5 h-5') },
+    { value: 4, label: 'Other Videos', icon: renderNavIcon('HomeVideo', 'w-5 h-5') },
     { value: 6, label: 'E-books', icon: renderNavIcon('EBook', 'w-5 h-5') },
     { value: 7, label: 'Audiobooks', icon: renderNavIcon('Audiobook', 'w-5 h-5') },
     { value: 8, label: 'Comics', icon: renderNavIcon('Comic', 'w-5 h-5') },

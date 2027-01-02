@@ -182,7 +182,7 @@ export interface MediaItem {
     resumePositionSeconds?: number;
     unplayedItemCount?: number;
     libraryId: string;
-    // In a Home Video library. Older servers don't say.
+    // In an Other Videos library. Older servers don't say.
     isHomeVideo?: boolean;
     people?: TaggedPerson[] | null;
     libraryArtworkProviderId?: string;

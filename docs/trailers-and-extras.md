@@ -36,7 +36,7 @@ Seasons in Media Trash (`MissingSince`) are skipped. The list is taken **before*
 
 Existing servers fill their seasons with **Refresh Metadata (replace all)** on a TV library, or **Refresh** from a show's title menu.
 
-`MetadataFetchService.GetSeasonVideosAsync` picks the library's metadata provider and gives it the show's TVDB id (TVDB libraries) or TMDb id. It returns null for a title kept local (`StaysLocal`: home video libraries, and titles with the `"Unmatched"` lock) and for a show without the id.
+`MetadataFetchService.GetSeasonVideosAsync` picks the library's metadata provider and gives it the show's TVDB id (TVDB libraries) or TMDb id. It returns null for a title kept local (`StaysLocal`: Other Videos libraries, and titles with the `"Unmatched"` lock) and for a show without the id.
 
 ### Applying them
 
