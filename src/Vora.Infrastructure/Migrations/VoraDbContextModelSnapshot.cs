@@ -6682,6 +6682,11 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("IsProtected")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsSeriesFromFile")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("Isbn")
                         .HasMaxLength(13)
                         .HasColumnType("character varying(13)");

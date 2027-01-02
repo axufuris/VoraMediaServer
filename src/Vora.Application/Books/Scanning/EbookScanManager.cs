@@ -97,6 +97,7 @@ public sealed class EbookScanManager(
         Guid libraryId, ScanTarget target, IReadOnlyList<EbookFile> files, Func<string, bool> covers, bool force, ITaskProgressReporter progress, CancellationToken cancellationToken)
     {
         using var inLibrary = logger.BeginScope(new LogSubject { Library = target.Name, LibraryId = libraryId, Job = ReadingJobs.Scan });
+        var hidden = await HiddenBookFiles.LeaveOutAsync(media, canvases, (await books.GetKnownFilesAsync(libraryId)).Select(file => file.FilePath), target.Folders, cancellationToken);
         var known = (await books.GetKnownFilesAsync(libraryId)).GroupBy(f => f.FilePath, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         var refused = (await books.GetUnreadableFilesAsync(libraryId, cancellationToken)).ToDictionary(f => f.FilePath, StringComparer.Ordinal);
         var readThisWaySince = await rules.InUseSinceAsync(ReadingRules.Books);
@@ -150,7 +151,7 @@ public sealed class EbookScanManager(
             });
         }
 
-        var missing = await RemoveMissingFilesAsync(libraryId, covers, cancellationToken);
+        var missing = hidden.Count + await RemoveMissingFilesAsync(libraryId, covers, cancellationToken);
         var noLongerThere = refused.Keys.Where(path => covers(path) && !File.Exists(path)).ToList();
         if (noLongerThere.Count > 0) await books.ForgetUnreadableFilesAsync(libraryId, noLongerThere, cancellationToken);
 
