@@ -101,8 +101,8 @@ function ThemeEditor({ manifest, revision, serverId, onBack }: {
             preview={(
                 <>
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                        <TabStrip size="sm" className="flex-wrap" active={screen} onChange={setScreen} tabs={SCREEN_TABS} />
-                        <TabStrip size="sm" className="flex-wrap" active={page} onChange={setPage} tabs={PAGE_TABS} />
+                        <TabStrip size="sm" wraps active={screen} onChange={setScreen} tabs={SCREEN_TABS} />
+                        <TabStrip size="sm" wraps active={page} onChange={setPage} tabs={PAGE_TABS} />
                     </div>
                     <TemplatePreviewFrame manifest={editor.complete} {...SCREENS[screen]} fills={screen === 'computer'}>
                         <ThemePreviewScreen page={page} />

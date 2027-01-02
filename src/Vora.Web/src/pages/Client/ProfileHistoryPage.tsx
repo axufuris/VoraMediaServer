@@ -8,6 +8,7 @@ import { seasonEpisodeLabel } from '../../utils/seasonLabel';
 import Chip from '../../components/Client/Primitives/Chip';
 import IconButton from '../../components/Client/Primitives/IconButton';
 import Button from '../../components/Client/Primitives/Button';
+import ScrollStrip from '../../components/Client/Primitives/ScrollStrip';
 import { TabStrip } from '../../components/Client/Primitives/Tabs';
 import { SelectField, TextField } from '../../components/Client/Primitives/Field';
 import HistoryRow from '../../components/History/HistoryRow';
@@ -115,7 +116,7 @@ export default function ProfileHistoryPage() {
             {isServerAdmin && userAccount?.profiles && (
                 <div className="mb-6">
                     <h3 className="text-xs font-bold text-[var(--vora-text-disabled)] uppercase tracking-widest mb-3">Viewing History For</h3>
-                    <div className="flex gap-3 overflow-x-auto custom-scrollbar pb-2">
+                    <ScrollStrip className="flex gap-3 pb-2">
                         {userAccount.profiles.map(p => (
                             <Chip size="lg" selected={selectedProfileId === p.id}
                                 key={p.id}
@@ -130,7 +131,7 @@ export default function ProfileHistoryPage() {
                         >
                             All Profiles
                         </Chip>
-                    </div>
+                    </ScrollStrip>
                 </div>
             )}
 

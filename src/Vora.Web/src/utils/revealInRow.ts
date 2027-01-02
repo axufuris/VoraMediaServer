@@ -8,9 +8,10 @@ export function rowView(scroller: HTMLElement): { left: number; right: number; w
 // Scrolls a horizontal row so `item` is in view, centring it when it starts
 // off-screen. Only the row moves: scrollIntoView would also scroll the page to
 // the row, which on a season page means jumping past the hero on arrival.
-export function revealInRow(scroller: HTMLElement, item: HTMLElement): void {
+/** `clear` is how far in from the ends counts as out of sight: the room a strip's arrows take. */
+export function revealInRow(scroller: HTMLElement, item: HTMLElement, clear = 0): void {
     const row = rowView(scroller);
     const box = item.getBoundingClientRect();
-    if (box.left >= row.left && box.right <= row.right) return;
+    if (box.left >= row.left + clear && box.right <= row.right - clear) return;
     scroller.scrollLeft += box.left - row.left - (row.width - box.width) / 2;
 }
