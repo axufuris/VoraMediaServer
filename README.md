@@ -1090,7 +1090,7 @@ provider keys:
       # AI features (opt-in). OpenAI needs only the key; the rest are its defaults.
       Vora__PluginSettings__openai_recommendations__is_enabled: "true"
       Vora__PluginSettings__openai_recommendations__api_key: "YOUR_OPENAI_KEY"
-      Vora__PluginSettings__openai_recommendations__chat_model: "gpt-4o-mini"
+      Vora__PluginSettings__openai_recommendations__chat_model: "gpt-6-luna"
       Vora__PluginSettings__openai_recommendations__schedule_time: "02:00"
       # A model you run yourself instead (Ollama shown): no key, and name the models.
       # Vora__PluginSettings__openai_recommendations__base_url: "http://host.docker.internal:11434/v1"

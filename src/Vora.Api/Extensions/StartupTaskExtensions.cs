@@ -36,6 +36,7 @@ public static class StartupTaskExtensions
         await EnsureServerSettingsAsync(services);
         await CheckStorageFoldersAsync(services);
         await SeedPluginSettingsFromEnvironmentAsync(services);
+        await MoveOffRetiredAiModelsAsync(services);
         await KeepRetiredTemplatesAsync(services);
         await DecideAllowedHoursNoticeAsync(services);
         await MoveLibrariesOffRetiredRatingsProvidersAsync(services);
@@ -216,6 +217,20 @@ public static class StartupTaskExtensions
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Could not move libraries off the retired OMDb Rotten Tomatoes ratings provider; pick a new Third Party Rating in each library's settings.");
+        }
+    }
+
+    private static async Task MoveOffRetiredAiModelsAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        try
+        {
+            await scope.ServiceProvider.GetRequiredService<Vora.Application.Ai.IRetiredAiModelMover>().MoveAsync();
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not replace a retired OpenAI model in the saved AI settings; requests use its replacement anyway.");
         }
     }
 

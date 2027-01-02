@@ -90,7 +90,7 @@ export default function AiConnectionFields({ form, idPrefix }: AiConnectionField
                         <Label htmlFor={id(AI_KEYS.collectionsModel)}>Collections and story order</Label>
                         <ModelPicker id={id(AI_KEYS.collectionsModel)} value={values[AI_KEYS.collectionsModel] ?? ''} onChange={v => set(AI_KEYS.collectionsModel, v)} options={chatOptions} emptyLabel="Same as recommendations" />
                         <Help>{isOpenAi
-                            ? 'Lists a franchise and puts it in story order. gpt-5 is the most accurate; gpt-5-mini costs less.'
+                            ? 'Lists a franchise and puts it in story order. gpt-6.2-sol is the most accurate; gpt-6.1-terra costs less.'
                             : 'Lists a franchise and puts it in story order. This leans on knowing films and shows: a small model invents titles and gets the order wrong.'}</Help>
                     </div>
                     <div className="min-w-0">

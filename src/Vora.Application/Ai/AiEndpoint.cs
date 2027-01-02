@@ -220,6 +220,10 @@ public class AiEndpoint(IHttpClientFactory httpClientFactory, IMemoryCache cache
         var code = (int)status;
         if (connection.IsOpenAi)
         {
+            if (status == HttpStatusCode.NotFound && model != null)
+            {
+                return $"OpenAI has no model named \"{model}\", or this account can't use it ({code}). Choose another model under Admin → AI.";
+            }
             return $"OpenAI request failed ({code}). Check the API key and account billing.";
         }
 

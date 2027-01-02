@@ -8,7 +8,7 @@ Playlists made from a profile's listening with OpenAI: a weekly **Made for you b
 
 | Step | Cost |
 | --- | --- |
-| Describe each song once (gpt-4o-mini, batches of 40) | ~$0.80 per 24,000 songs, once |
+| Describe each song once (`gpt-6-luna`, batches of 40) | was ~$0.80 per 24,000 songs, once, on `gpt-4o-mini`; not measured again on `gpt-6-luna`, which costs less per token but also bills its reasoning |
 | Embed each song (`text-embedding-3-small`, ~80 tokens) | ~$0.04 per 24,000 songs; again only when its description changes |
 | A profile's taste (mean of the vectors of what it plays) | database only |
 | Weekly themes and names | one small chat call per profile per week |

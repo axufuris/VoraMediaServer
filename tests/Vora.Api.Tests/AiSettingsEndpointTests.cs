@@ -45,8 +45,8 @@ public class AiSettingsEndpointTests : IClassFixture<VoraApiTestFactory>
 
         var values = (fields ?? new List<PluginSettingFieldVM>()).ToDictionary(f => f.Key, f => f.Value);
         values["base_url"].Should().Be("https://api.openai.com/v1");
-        values["chat_model"].Should().Be("gpt-4o-mini");
-        values["collections_model"].Should().Be("gpt-5");
+        values["chat_model"].Should().Be("gpt-6-luna");
+        values["collections_model"].Should().Be("gpt-6.2-sol");
         values["music_playlists_model"].Should().BeEmpty();
         values["embedding_model"].Should().Be("text-embedding-3-small");
 

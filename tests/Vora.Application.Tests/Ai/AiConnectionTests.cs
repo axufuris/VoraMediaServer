@@ -5,16 +5,16 @@ namespace Vora.Application.Tests.Ai;
 public class AiConnectionTests
 {
     [Fact]
-    public void A_server_that_never_saved_these_settings_talks_to_OpenAI_with_gpt_5_for_collections_and_the_models_it_always_used_elsewhere()
+    public void A_server_that_never_saved_these_settings_talks_to_OpenAI_with_a_stronger_model_for_collections()
     {
         var connection = StubAiServer.Connection((AiConnection.ApiKeyKey, " sk-example "));
 
         (connection.BaseUri?.ToString()).Should().Be("https://api.openai.com/v1");
         connection.IsOpenAi.Should().BeTrue();
         connection.ApiKey.Should().Be("sk-example");
-        connection.ChatModel().Should().Be("gpt-4o-mini");
-        connection.ChatModel(AiConnection.CollectionsModelKey).Should().Be("gpt-5");
-        connection.ChatModel(AiConnection.PlaylistsModelKey).Should().Be("gpt-4o-mini");
+        connection.ChatModel().Should().Be("gpt-6-luna");
+        connection.ChatModel(AiConnection.CollectionsModelKey).Should().Be("gpt-6.2-sol");
+        connection.ChatModel(AiConnection.PlaylistsModelKey).Should().Be("gpt-6-luna");
         connection.EmbeddingModel.Should().Be("text-embedding-3-small");
         connection.EmbeddingStamp.Should().Be("text-embedding-3-small");
         connection.CanChat.Should().BeTrue();
@@ -35,25 +35,50 @@ public class AiConnectionTests
     }
 
     [Fact]
-    public void An_unset_collections_model_is_gpt_5_on_OpenAI_whatever_the_chat_model_is()
+    public void An_unset_collections_model_is_the_strong_one_on_OpenAI_whatever_the_chat_model_is()
     {
-        var connection = StubAiServer.OpenAi((AiConnection.ChatModelKey, "gpt-4.1-mini"), (AiConnection.CollectionsModelKey, "  "));
+        var connection = StubAiServer.OpenAi((AiConnection.ChatModelKey, "gpt-6.1-terra"), (AiConnection.CollectionsModelKey, "  "));
 
-        connection.ChatModel(AiConnection.CollectionsModelKey).Should().Be("gpt-5");
-        connection.ChatModel().Should().Be("gpt-4.1-mini");
+        connection.ChatModel(AiConnection.CollectionsModelKey).Should().Be("gpt-6.2-sol");
+        connection.ChatModel().Should().Be("gpt-6.1-terra");
     }
 
     [Fact]
     public void Each_feature_uses_its_own_model_and_falls_back_to_the_recommendations_one()
     {
         var connection = StubAiServer.OpenAi(
-            (AiConnection.ChatModelKey, "gpt-4.1-mini"),
-            (AiConnection.CollectionsModelKey, "gpt-5"),
+            (AiConnection.ChatModelKey, "gpt-6.1-terra"),
+            (AiConnection.CollectionsModelKey, "gpt-6.2-sol"),
             (AiConnection.PlaylistsModelKey, "  "));
 
-        connection.ChatModel().Should().Be("gpt-4.1-mini");
-        connection.ChatModel(AiConnection.CollectionsModelKey).Should().Be("gpt-5");
-        connection.ChatModel(AiConnection.PlaylistsModelKey).Should().Be("gpt-4.1-mini");
+        connection.ChatModel().Should().Be("gpt-6.1-terra");
+        connection.ChatModel(AiConnection.CollectionsModelKey).Should().Be("gpt-6.2-sol");
+        connection.ChatModel(AiConnection.PlaylistsModelKey).Should().Be("gpt-6.1-terra");
+    }
+
+    [Fact]
+    public void A_model_OpenAI_has_shut_down_is_replaced_for_every_feature()
+    {
+        var connection = new AiConnection(
+            StubAiServer.Settings(
+                (AiConnection.ApiKeyKey, "sk-example"),
+                (AiConnection.ChatModelKey, "gpt-4o-mini"),
+                (AiConnection.CollectionsModelKey, "gpt-5")),
+            new DateOnly(2027, 1, 14));
+
+        connection.ChatModel().Should().Be("gpt-6-luna");
+        connection.ChatModel(AiConnection.CollectionsModelKey).Should().Be("gpt-6.2-sol");
+        connection.ChatModel(AiConnection.PlaylistsModelKey).Should().Be("gpt-6-luna");
+    }
+
+    [Fact]
+    public void Another_service_keeps_a_model_OpenAI_has_shut_down()
+    {
+        var connection = new AiConnection(
+            StubAiServer.Settings((AiConnection.BaseUrlKey, "https://openrouter.ai/api/v1"), (AiConnection.ChatModelKey, "gpt-5")),
+            new DateOnly(2027, 1, 14));
+
+        connection.ChatModel().Should().Be("gpt-5");
     }
 
     [Theory]
