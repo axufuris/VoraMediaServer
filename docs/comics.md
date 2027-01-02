@@ -7,7 +7,7 @@ A Comic library (`LibraryType.Comic`) holds comics and manga. It shares reading 
 - **`ComicSeries`** is what the library page shows. Its `SeriesKey` is the title without case and punctuation, unique in the library.
 - **`ComicRun`** is one numbering of a series: "Volume 2 (2020)". It isn't a `MediaItem`. Most series have one.
 - **`ComicIssue`** is one issue, chapter, manga volume or collected edition (`ComicIssueKind`). Its `IssueKey` is unique in its run, and its files are `MediaPart` rows. A second file of the same issue is another version of it.
-- **`ComicTopic`** is a character, team or story arc, linked to issues. An arc's link holds the issue's number in it.
+- **`ComicTopic`** is a character, team or story arc, linked to issues. An arc's link holds the issue's number in it. Without a picture of its own it shows its issues' covers, and so does a creator ([combined covers](drawn-covers.md#combined-covers)).
 - Writers and artists are `Actor`s with their own `MediaCastRole` flags.
 
 Series and issues are `MediaItem`s, so locks, artwork and the trash work as they do elsewhere.
