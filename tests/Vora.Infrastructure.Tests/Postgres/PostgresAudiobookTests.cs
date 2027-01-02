@@ -340,7 +340,7 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
             var page = await ReadAsync((books, _) => books.ListAsync(new BookListQuery { LibraryId = _libraryId, Sort = sort, Descending = descending, Status = status, Search = "a", Take = 1 }, _profileId, MediaAccessFilter.Everything));
             page.Total.Should().Be(status is null or ReadingStatus.NotStarted ? 2 : 0);
         }
-        var series = await ReadAsync((books, _) => books.ListSeriesAsync(_libraryId, null, MediaAccessFilter.Everything));
+        var series = await ReadAsync((books, _) => books.ListSeriesAsync(_libraryId, null, null, MediaAccessFilter.Everything));
         series.Should().ContainSingle().Which.Books.Should().Be(2);
     }
 

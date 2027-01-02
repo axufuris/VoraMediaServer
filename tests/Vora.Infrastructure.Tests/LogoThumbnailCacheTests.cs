@@ -31,7 +31,7 @@ public class LogoThumbnailCacheTests : IDisposable
             Options.Create(new StoragePathsOptions { CustomArtwork = _root }),
             NullLogger<ArtworkThumbnailService>.Instance,
             Substitute.For<Vora.Application.Artwork.ILocalArtworkLocator>(),
-            Substitute.For<Vora.Application.Artwork.IVoraPosterCatalog>(), Substitute.For<IDrawnCovers>());
+            Substitute.For<Vora.Application.Artwork.IVoraPosterCatalog>(), Substitute.For<IDrawnCovers>(), Substitute.For<Vora.Application.Artwork.Collages.ICoverCollages>());
     }
 
     public void Dispose()

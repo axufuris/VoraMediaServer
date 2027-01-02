@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Vora.Application.Artwork.Collages;
 using Vora.Application.Artwork.Drawn;
 using Vora.Application.Books;
 using Vora.Application.Books.Details;
@@ -19,6 +20,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
 {
     private const int RecentlyReadIssues = 500;
     private const int TopicsShown = 60;
+    private const int CoversToChooseFrom = 12;
 
     private static readonly (MediaCastRole Role, string Name)[] Crafts =
     [
@@ -192,6 +194,8 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             UpNext = await GetUpNextAsync(own, profileId, cancellationToken),
             Credits = await GetCreditsAsync(l => l.ExternalId != null && own.Any(i => i.ComicRunId == l.ComicRunId), cancellationToken)
         };
+        await AddCoversAsync(details.People, profileId, access, cancellationToken);
+        await AddCoversAsync(details.Topics, profileId, access, cancellationToken);
         if (details.UpNext is { } upNext) await spoilers.HideAsync(profileId, [upNext.Issue], cancellationToken);
         return details;
     }
@@ -291,6 +295,8 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             State = ComicReadingRules.Describe(issueId, state),
             Credits = await GetCreditsAsync(l => l.MediaItemId == issueId && l.Supplied.Count > 0, cancellationToken)
         };
+        await AddCoversAsync(details.People, profileId, access, cancellationToken);
+        await AddCoversAsync(details.Topics, profileId, access, cancellationToken);
         await spoilers.HideAsync(profileId, new[] { details, details.Previous, details.Next }.OfType<ComicIssueListItemVM>().ToList(), cancellationToken);
         return details;
     }
@@ -304,12 +310,14 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             .Select(l => new CreditedSource(l.ProviderId, l.PageUrl, l.TextSources))
             .ToListAsync(cancellationToken));
 
-    public async Task<List<ComicTopicVM>> ListTopicsAsync(ComicTopicKind kind, Guid? libraryId, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
-        (await TopicCounts(InLibrary(Issues(access), libraryId)).Where(t => t.Kind == kind).ToListAsync(cancellationToken))
-            .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
+    public async Task<List<ComicTopicVM>> ListTopicsAsync(ComicTopicKind kind, Guid? libraryId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var topics = await TopicCounts(InLibrary(Issues(access), libraryId)).Where(t => t.Kind == kind).ToListAsync(cancellationToken);
+        await AddCoversAsync(topics, profileId, access, cancellationToken);
+        return topics.OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
 
-    public async Task<List<ComicPersonVM>> ListPeopleAsync(Guid? libraryId, MediaAccessFilter access, Guid? favoritesOf = null, CancellationToken cancellationToken = default)
+    public async Task<List<ComicPersonVM>> ListPeopleAsync(Guid? libraryId, Guid? profileId, MediaAccessFilter access, Guid? favoritesOf = null, CancellationToken cancellationToken = default)
     {
         var people = await GetPeopleAsync(InLibrary(Issues(access), libraryId), cancellationToken);
         if (favoritesOf != null)
@@ -317,6 +325,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             var favorites = await context.ProfileFavorites.Where(f => f.ProfileId == favoritesOf && f.ActorId != null).Select(f => f.ActorId).ToHashSetAsync(cancellationToken);
             people = people.Where(p => favorites.Contains(p.Id)).ToList();
         }
+        await AddCoversAsync(people, profileId, access, cancellationToken);
         return people.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
@@ -536,6 +545,68 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
 
     private Task<List<ComicTopicVM>> GetTopicsAsync(IQueryable<ComicIssue> issues, int limit, CancellationToken cancellationToken) =>
         TopicCounts(issues).OrderByDescending(t => t.Issues).ThenBy(t => t.Name).Take(limit).ToListAsync(cancellationToken);
+
+    private async Task AddCoversAsync(List<ComicTopicVM> topics, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken)
+    {
+        var bare = topics.Where(t => t.ImageUrl == null).ToDictionary(t => t.Id);
+        if (bare.Count == 0) return;
+
+        var wanted = bare.Keys.ToList();
+        var links = await Issues(access)
+            .Where(i => i.PosterUrl != null)
+            .SelectMany(i => i.Topics, (i, l) => new { TopicId = l.ComicTopicId, l.Position, i.Id, Url = i.PosterUrl ?? string.Empty, i.ReleaseDate, i.ReadingOrder })
+            .Where(l => wanted.Contains(l.TopicId))
+            .ToListAsync(cancellationToken);
+        var choices = links
+            .GroupBy(l => l.TopicId)
+            .SelectMany(g => (bare[g.Key].Kind == ComicTopicKind.StoryArc
+                    ? g.OrderBy(l => l.Position == null).ThenBy(l => l.Position).ThenBy(l => l.ReleaseDate == null).ThenBy(l => l.ReleaseDate).ThenBy(l => l.ReadingOrder)
+                    : g.OrderBy(l => Shuffled(g.Key, l.Id)))
+                .Take(CoversToChooseFrom)
+                .Select(l => new CoverChoice(g.Key, l.Id, l.Url)));
+        var covers = await VisibleAsync(choices.ToList(), profileId, cancellationToken);
+        foreach (var topic in bare.Values) topic.ImageUrl = CoverCollageAddress.For(covers[topic.Id]);
+    }
+
+    private async Task AddCoversAsync(List<ComicPersonVM> people, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken)
+    {
+        var bare = people.Where(p => p.ImageUrl == null).ToDictionary(p => p.Id);
+        if (bare.Count == 0) return;
+
+        var wanted = bare.Keys.ToList();
+        var links = await Issues(access)
+            .Where(i => i.PosterUrl != null)
+            .SelectMany(i => i.Cast, (i, c) => new { c.ActorId, c.Roles, i.Id, Url = i.PosterUrl ?? string.Empty })
+            .Where(l => wanted.Contains(l.ActorId))
+            .ToListAsync(cancellationToken);
+        var choices = links
+            .GroupBy(l => l.ActorId)
+            .SelectMany(g => g
+                .OrderBy(l => (l.Roles & MediaCastRole.CoverArtist) == 0)
+                .ThenBy(l => Shuffled(g.Key, l.Id))
+                .Take(CoversToChooseFrom)
+                .Select(l => new CoverChoice(g.Key, l.Id, l.Url)));
+        var covers = await VisibleAsync(choices.ToList(), profileId, cancellationToken);
+        foreach (var person in bare.Values) person.ImageUrl = covers[person.Id].FirstOrDefault()?.Url;
+    }
+
+    private async Task<ILookup<Guid, CollageCover>> VisibleAsync(List<CoverChoice> choices, Guid? profileId, CancellationToken cancellationToken)
+    {
+        var hidden = await spoilers.FindHiddenAsync(profileId, choices.Select(c => c.IssueId).Distinct().ToList(), cancellationToken);
+        return choices.Where(c => !hidden.Contains(c.IssueId)).ToLookup(c => c.OwnerId, c => new CollageCover(c.IssueId, c.Url));
+    }
+
+    private static ulong Shuffled(Guid owner, Guid issue)
+    {
+        Span<byte> bytes = stackalloc byte[32];
+        issue.TryWriteBytes(bytes);
+        owner.TryWriteBytes(bytes[16..]);
+        var hash = 14695981039346656037UL;
+        foreach (var part in bytes) hash = unchecked((hash ^ part) * 1099511628211UL);
+        return hash;
+    }
+
+    private sealed record CoverChoice(Guid OwnerId, Guid IssueId, string Url);
 
     private IQueryable<ComicTopicVM> TopicCounts(IQueryable<ComicIssue> issues) =>
         issues

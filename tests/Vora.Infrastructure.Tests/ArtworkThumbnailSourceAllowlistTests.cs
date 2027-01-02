@@ -44,7 +44,7 @@ public class ArtworkThumbnailSourceAllowlistTests : IDisposable
             Options.Create(new StoragePathsOptions { CustomArtwork = _root }),
             NullLogger<ArtworkThumbnailService>.Instance,
             _localArtwork,
-            Substitute.For<IVoraPosterCatalog>(), Substitute.For<IDrawnCovers>(),
+            Substitute.For<IVoraPosterCatalog>(), Substitute.For<IDrawnCovers>(), Substitute.For<Vora.Application.Artwork.Collages.ICoverCollages>(),
             _clock);
     }
 
