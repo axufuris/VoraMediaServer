@@ -478,6 +478,42 @@ public class DvrManagerTests
         await _repo.DidNotReceive().DeleteSessionAsync(Arg.Any<Guid>());
     }
 
+    private static IptvRecordingSession Episode(int daysAgo, bool cutShort = false) => new()
+    {
+        Id = Guid.NewGuid(),
+        StartTime = DateTime.UtcNow.AddDays(-daysAgo),
+        Status = IptvRecordingSessionStatus.Completed,
+        OutputFilePath = $"/tmp/{daysAgo}.mp4",
+        ErrorMessage = cutShort ? DvrRecordingService.CutShortReason : null
+    };
+
+    [Fact]
+    public async Task EnforceRetentionPolicyAsync_never_trades_a_whole_episode_for_one_a_restart_cut_short()
+    {
+        var schedule = MakeSchedule("Doc", isSeries: true, externalChannelId: "ch1");
+        schedule.KeepMaxEpisodes = 2;
+        schedule.Sessions = [Episode(1, cutShort: true), Episode(2), Episode(3, cutShort: true), Episode(4)];
+        _repo.GetScheduleWithSessionsAsync(schedule.Id).Returns(schedule);
+
+        await _manager.EnforceRetentionPolicyAsync(schedule.Id);
+
+        await _repo.DidNotReceive().DeleteSessionAsync(Arg.Any<Guid>());
+    }
+
+    [Fact]
+    public async Task EnforceRetentionPolicyAsync_drops_a_cut_short_episode_once_enough_whole_ones_are_newer()
+    {
+        var schedule = MakeSchedule("Doc", isSeries: true, externalChannelId: "ch1");
+        schedule.KeepMaxEpisodes = 2;
+        var cutShort = Episode(3, cutShort: true);
+        schedule.Sessions = [Episode(1), Episode(2), cutShort];
+        _repo.GetScheduleWithSessionsAsync(schedule.Id).Returns(schedule);
+
+        await _manager.EnforceRetentionPolicyAsync(schedule.Id);
+
+        await _repo.Received(1).DeleteSessionAsync(cutShort.Id);
+    }
+
     [Fact]
     public async Task DeleteRecordingAsync_returns_silently_when_session_missing()
     {

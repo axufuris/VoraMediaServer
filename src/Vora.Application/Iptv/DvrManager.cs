@@ -165,9 +165,10 @@ public class DvrManager : IDvrManager
             .OrderByDescending(s => s.StartTime)
             .ToList();
 
-        if (completedSessions.Count <= schedule.KeepMaxEpisodes) return;
+        var oldestKept = completedSessions.Where(s => s.ErrorMessage != DvrRecordingService.CutShortReason).ElementAtOrDefault(schedule.KeepMaxEpisodes - 1);
+        if (oldestKept == null) return;
 
-        var toDelete = completedSessions.Skip(schedule.KeepMaxEpisodes);
+        var toDelete = completedSessions.Skip(completedSessions.IndexOf(oldestKept) + 1);
         foreach (var session in toDelete)
         {
             DeleteFileIfExists(session.OutputFilePath);

@@ -413,6 +413,14 @@ public class IptvRepository : IIptvRepository
             .ToListAsync();
     }
 
+    public async Task<List<Guid>> GetRecordingSessionIdsStillAiringAsync(DateTime checkTime)
+    {
+        return await _context.IptvRecordingSessions
+            .Where(s => s.Status == IptvRecordingSessionStatus.Recording && s.EndTime > checkTime)
+            .Select(s => s.Id)
+            .ToListAsync();
+    }
+
     public async Task<List<IptvRecordingSchedule>> GetAllActiveSchedulesAsync()
     {
         return await _context.IptvRecordingSchedules
