@@ -7,6 +7,7 @@ using Vora.Application.Artwork;
 using Vora.Application.Books;
 using Vora.Application.Books.Details;
 using Vora.Application.Books.Editing;
+using Vora.Application.Books.Joining;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Comics;
 using Vora.Application.Comics.Scanning;
@@ -562,6 +563,25 @@ public sealed class PostgresReadingEditTests(PostgresDatabase database) : IClass
         await DatabaseAsync(db => db.Books.Where(b => b.Id == newer).ExecuteUpdateAsync(set => set.SetProperty(b => b.WorkId, apart.Id), Token));
         Assert.Equal(1, await JoinAsync());
         Assert.Equal((await BookAsync(older)).WorkId, (await BookAsync(newer)).WorkId);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task One_book_under_two_titles_links_once_a_source_names_it()
+    {
+        await SeedAsync();
+        var (read, listened) = (await ScanBookAsync("Whale Hunt", Author), await ScanBookAsync("Long Voyage", Author));
+        await DatabaseAsync(db => db.Books.Where(b => b.Id == listened).ExecuteUpdateAsync(set => set.SetProperty(b => b.Format, BookFormat.Audiobook), Token));
+        Task<IReadOnlyList<BookToName>> AloneAsync() => DatabaseAsync(db => new WorkRepository(db).GetWithoutOtherHalfAsync(WorkIdSources.WikidataPlugin, DateTime.UtcNow.AddDays(-30), 1000, Token));
+        async Task SaveAsync(Guid id, string? work) => await DatabaseAsync(async db => { await new WorkRepository(db).SaveAsync(id, WorkIdSources.WikidataPlugin, work, Token); return true; });
+
+        (await AloneAsync()).Select(b => b.Id).Should().Contain([read, listened]);
+        await SaveAsync(read, null);
+        (await AloneAsync()).Select(b => b.Id).Should().Contain(listened).And.NotContain(read);
+        foreach (var id in new[] { read, listened }) await SaveAsync(id, "Q" + _tag);
+
+        Assert.Equal(1, await JoinAsync());
+        Assert.Equal((await BookAsync(read)).WorkId, (await BookAsync(listened)).WorkId);
+        (await AloneAsync()).Select(b => b.Id).Should().NotContain([read, listened]);
     }
 
     private static ReadingNamesBackupSection Names(VoraDbContext db)

@@ -577,6 +577,8 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Books.Joining.IReadingJoiner, ReadingJoiner>();
         services.AddScoped<Vora.Application.Books.Joining.IWorkIdRepository, WorkIdRepository>();
         services.AddScoped<Vora.Application.Books.Joining.IWorkIdFinder, Vora.Application.Books.Joining.WorkIdFinder>();
+        services.AddScoped<Vora.Application.Books.Joining.IWorkRepository, WorkRepository>();
+        services.AddScoped<Vora.Application.Books.Joining.IWorkFinder, Vora.Application.Books.Joining.WorkFinder>();
         services.AddScoped<Vora.Application.Books.Editing.IReadingEditRepository, ReadingEditRepository>();
         services.AddScoped<Vora.Application.Books.Editing.IReadingNameRepository, ReadingNameRepository>();
         services.AddScoped<Vora.Application.Books.ReadAlong.IReadAlongRepository, ReadAlongRepository>();
