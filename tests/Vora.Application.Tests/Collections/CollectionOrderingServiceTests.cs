@@ -208,6 +208,61 @@ public class CollectionOrderingServiceTests
         Assert.Equal(2012.0, item.InUniverseYear);
     }
 
+    [Fact]
+    public async Task Personal_videos_are_never_told_to_an_ai_timeline_and_follow_it_by_date()
+    {
+        var collectionId = Guid.NewGuid();
+        CollectionItem Item(string title, int year, double? lockedYear = null) => new()
+        {
+            MediaItemId = Guid.NewGuid(),
+            MediaItem = new Movie { Title = title, ReleaseDate = new DateOnly(year, 7, 4) },
+            InUniverseYear = lockedYear ?? 1,
+            InUniverseYearLocked = lockedYear != null,
+        };
+        var film = Item("Iron Man", 2008);
+        var sequel = Item("Iron Man 2", 2010);
+        var later = Item("Lake day", 2021);
+        var earlier = Item("Beach day", 2015);
+        var placed = Item("Costume party", 2022, lockedYear: 2009);
+        var provider = new CapturingChronologyProvider { IsAiPlugin = true };
+        provider.Result.Add(new ChronologyResult { LocalId = film.MediaItemId, SortOrder = 1, SetYear = 2008 });
+        provider.Result.Add(new ChronologyResult { LocalId = sequel.MediaItemId, SortOrder = 2, SetYear = 2010 });
+        _providers.Add(provider);
+        _repo.GetChronologyConfigAsync(collectionId)
+            .Returns(new CollectionChronologyConfigDto { SortProviderId = provider.Id, ChronologyItemsSignature = "stale" });
+        _repo.GetCollectionItemsWithMediaAsync(collectionId).Returns(new List<CollectionItem> { later, sequel, placed, film, earlier });
+        _mediaRepo.GetItemsKeptFromAiAsync(Arg.Any<IReadOnlyCollection<Guid>>())
+            .Returns(new HashSet<Guid> { later.MediaItemId, earlier.MediaItemId, placed.MediaItemId });
+
+        await _service.ApplyChronologicalOrderAsync(collectionId, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Iron Man 2", "Iron Man"], provider.LastItems!.Select(i => i.Title));
+        Assert.Equal(
+            ["Iron Man", "Costume party", "Iron Man 2", "Beach day", "Lake day"],
+            new[] { later, sequel, placed, film, earlier }.OrderBy(i => i.SortOrder).Select(i => i.MediaItem.Title));
+        Assert.Null(later.InUniverseYear);
+        Assert.Equal(2009.0, placed.InUniverseYear);
+    }
+
+    [Fact]
+    public async Task A_collection_of_personal_videos_only_never_asks_the_ai()
+    {
+        var collectionId = Guid.NewGuid();
+        var mediaId = Guid.NewGuid();
+        var provider = new CapturingChronologyProvider { IsAiPlugin = true };
+        _providers.Add(provider);
+        _repo.GetChronologyConfigAsync(collectionId)
+            .Returns(new CollectionChronologyConfigDto { SortProviderId = provider.Id, ChronologyItemsSignature = "stale" });
+        _repo.GetCollectionItemsWithMediaAsync(collectionId)
+            .Returns(new List<CollectionItem> { new() { MediaItemId = mediaId, MediaItem = new Movie { Id = mediaId, Title = "Beach day" } } });
+        _mediaRepo.GetItemsKeptFromAiAsync(Arg.Any<IReadOnlyCollection<Guid>>()).Returns(new HashSet<Guid> { mediaId });
+
+        await _service.ApplyChronologicalOrderAsync(collectionId, force: true, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Null(provider.LastItems);
+        await _repo.Received(1).UpdateCollectionItemsAsync(Arg.Any<IEnumerable<CollectionItem>>());
+    }
+
     private static string ComputeSignature(IEnumerable<Guid> mediaItemIds)
     {
         var joined = string.Join(",", mediaItemIds.OrderBy(x => x));
@@ -219,6 +274,7 @@ public class CollectionOrderingServiceTests
         public IReadOnlyList<CollectionOrderingItemDto>? LastItems { get; private set; }
         public List<ChronologyResult> Result { get; } = new();
 
+        public bool IsAiPlugin { get; init; }
         public string Id => "capturing_chrono";
         public string Name => "Capturing";
         public string Version => "1.0.0";

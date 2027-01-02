@@ -23,7 +23,7 @@ internal static class RecommendationQueries
 
     // The movies and shows the profile has watched or rated, in the library when
     // one is given. A show counts once, last watched when its latest episode was.
-    public static async Task<List<WatchedTitle>> WatchedTitlesAsync(VoraDbContext context, Guid profileId, Guid? libraryId)
+    public static async Task<List<WatchedTitle>> WatchedTitlesAsync(VoraDbContext context, Guid profileId, Guid? libraryId, Expression<Func<MediaItem, bool>>? only = null)
     {
         var played = await context.UserMediaStates
             .AsNoTracking()
@@ -62,6 +62,7 @@ internal static class RecommendationQueries
             .Where(MediaCapabilities.IsBrowsableTitle)
             .Where(m => ids.Contains(m.Id) && m.MissingSince == null);
         if (libraryId.HasValue) titles = titles.Where(m => m.LibraryId == libraryId.Value);
+        if (only != null) titles = titles.Where(only);
 
         var found = await titles
             .Select(m => new { m.Id, m.Title, Year = m.ReleaseDate.HasValue ? m.ReleaseDate.Value.Year : (int?)null })
