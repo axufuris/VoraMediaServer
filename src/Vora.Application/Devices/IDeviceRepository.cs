@@ -11,4 +11,5 @@ public interface IDeviceRepository
     Task UpdateDeviceAsync(ClientDevice device);
     Task UpsertDeviceCapabilitiesAsync(ClientDevice device);
     Task DeleteDeviceAsync(ClientDevice device);
+    Task<int> UseReadableNamesAsync();
 }
