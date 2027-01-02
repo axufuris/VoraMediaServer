@@ -23,7 +23,8 @@ public enum OfflineStatus
     Ready,
     Preparing,
     NotPossible,
-    NotFound
+    NotFound,
+    Choices
 }
 
 public enum OfflineFileRole
@@ -89,6 +90,7 @@ public class OfflinePrepareRequest
 {
     public List<OfflinePrepareItem> Items { get; set; } = [];
     public List<string>? AudioFormats { get; set; }
+    public bool OnlyChoices { get; set; }
 }
 
 public class OfflinePrepareItem

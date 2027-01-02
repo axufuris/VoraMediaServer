@@ -559,6 +559,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Comics.Details.IComicDetailsRepository, ComicDetailsRepository>();
         services.AddScoped<Vora.Application.Books.IBookRepository, BookRepository>();
         services.AddScoped<Vora.Application.Downloads.IOfflineRepository, OfflineRepository>();
+        services.AddScoped<Vora.Application.Downloads.Copies.IOfflineCopyRepository, OfflineCopyRepository>();
         services.AddScoped<Vora.Application.Books.ISpoilerGuard, SpoilerGuard>();
         services.AddScoped<Vora.Application.Books.UpNext.IBookUpNextRepository, BookUpNextRepository>();
         services.AddScoped<Vora.Application.Comics.Scanning.IComicScanRepository, ComicScanRepository>();
@@ -684,6 +685,10 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.ReaderApps.IKoreaderSyncManager, Vora.Application.ReaderApps.KoreaderSyncManager>();
         services.AddScoped<Vora.Application.ReaderApps.Opds.IOpdsCatalog, Vora.Application.ReaderApps.Opds.OpdsCatalog>();
         services.AddSingleton<Vora.Application.Downloads.IOfflinePackages, Vora.Application.Downloads.OfflinePackages>();
+        services.AddSingleton<Vora.Application.Downloads.Copies.OfflineCopyProgress>();
+        services.AddSingleton<Vora.Application.Downloads.Copies.OfflineCopyReaders>();
+        services.AddSingleton<Vora.Application.Downloads.Copies.IOfflineCopyFiles, Vora.Application.Downloads.Copies.OfflineCopyFiles>();
+        services.AddScoped<Vora.Application.Downloads.Copies.IOfflineCopyManager, Vora.Application.Downloads.Copies.OfflineCopyManager>();
         services.AddScoped<Vora.Application.Downloads.IOfflineManager, Vora.Application.Downloads.OfflineManager>();
         services.AddScoped<Vora.Application.Downloads.IOfflineProgressManager, Vora.Application.Downloads.OfflineProgressManager>();
         services.AddScoped<Vora.Application.Books.IAnnotationManager, Vora.Application.Books.AnnotationManager>();
@@ -988,6 +993,7 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<IDvrConversions>(sp => sp.GetRequiredService<DvrConversions>());
         services.AddSingleton<Vora.Application.Streaming.IEncodeSlots, EncodeSlots>();
         services.AddScoped<ITimeshiftVideo, TimeshiftVideo>();
+        services.AddSingleton<IOfflineCopyEncoder, OfflineCopyEncoder>();
         services.AddSingleton<ITunerRegistry, TunerRegistry>();
         services.AddSingleton<ITranscodeService, FFmpegTranscodeService>();
         services.AddSingleton<ISubtitleExtractionService, FFmpegSubtitleExtractionService>();
@@ -1006,6 +1012,7 @@ public static class ServiceRegistrationExtensions
         services.AddHostedService<DvrPostProcessingWorker>();
         services.AddHostedService<DvrStorageMonitorWorker>();
         services.AddHostedService<DvrWorker>();
+        services.AddHostedService<OfflineCopyWorker>();
         services.AddHostedService<EmailDispatchWorker>();
         services.AddHostedService<ForYouRebuildWorker>();
         services.AddHostedService<ClientTemplateScheduleWorker>();

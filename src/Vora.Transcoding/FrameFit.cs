@@ -7,6 +7,9 @@ internal static class FrameFit
     public const int MaxEncoderDimension = 4096;
     public static readonly FrameSize HdrDownscaleBox = new(1920, 1080);
 
+    public static FrameSize FitForHdr(FrameSize size) =>
+        Fit(size, size.Height > size.Width ? new FrameSize(HdrDownscaleBox.Height, HdrDownscaleBox.Width) : HdrDownscaleBox);
+
     public static FrameSize Fit(FrameSize source, FrameSize box)
     {
         var maxWidth = Math.Min(box.Width, MaxEncoderDimension);

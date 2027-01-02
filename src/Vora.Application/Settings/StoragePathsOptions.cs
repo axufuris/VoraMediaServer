@@ -26,4 +26,5 @@ public class StoragePathsOptions
     public string? ComicPages { get; set; }
     public string? ReadAlong { get; set; }
     public string? Models { get; set; }
+    public string? OfflineCopies { get; set; }
 }

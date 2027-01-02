@@ -56,7 +56,8 @@ public static class OfflineEndpoints
         var path = LinkedFiles.FinalPath(file.Path);
         var facts = new FileInfo(path);
         response.Headers.CacheControl = "private, no-store";
-        return Results.File(path, file.ContentType, entityTag: new EntityTagHeaderValue($"\"{OfflineVersions.Hash($"{file.Identity ?? facts.LastWriteTimeUtc.Ticks.ToString()}|{facts.Length}")}\""), enableRangeProcessing: true);
+        var sent = Results.File(path, file.ContentType, entityTag: new EntityTagHeaderValue($"\"{OfflineVersions.Hash($"{file.Identity ?? facts.LastWriteTimeUtc.Ticks.ToString()}|{facts.Length}")}\""), enableRangeProcessing: true);
+        return file.Copy is { } copy ? new CollectedFileResult(sent, copy) : sent;
     }
 
     private static OfflineViewer Viewer(ClaimsPrincipal user, Guid profileId, HttpRequest http) =>

@@ -23,6 +23,7 @@ public enum AppStorageKind
     ComicPages,
     ReadAlong,
     SpeechModels,
+    OfflineCopies,
     EncryptionKeys,
     Other
 }

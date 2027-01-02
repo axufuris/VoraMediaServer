@@ -67,7 +67,7 @@ internal sealed class LocalTranscodeRun : ITranscodeRun
         if (line == null) return;
         if (TranscodeProgress.TryRead(line, out var fps, out var speed))
         {
-            progress(new TranscodeProgressReading(fps, speed));
+            progress(new TranscodeProgressReading(fps, speed, TranscodeProgress.Position(line)));
             return;
         }
         lock (_stderr) _stderr.AppendLine(line);

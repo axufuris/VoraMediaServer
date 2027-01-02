@@ -4,6 +4,7 @@ using NSubstitute;
 using Vora.Application.Books.Reading;
 using Vora.Application.Comics;
 using Vora.Application.Downloads;
+using Vora.Application.Downloads.Copies;
 using Vora.Application.Media;
 using Vora.Application.Settings;
 using Vora.Application.Streaming;
@@ -12,6 +13,7 @@ using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Media;
 using Vora.Domain.Entities.Podcasts;
 using Vora.Domain.Entities.Settings;
+using Vora.Domain.Entities.Streaming;
 using Vora.Domain.Entities.Users;
 using Vora.Domain.Enums;
 
@@ -24,6 +26,7 @@ public sealed class OfflineManagerTests : IDisposable
     private readonly IEbookOpener _opener = Substitute.For<IEbookOpener>();
     private readonly IOfflinePackages _packages = Substitute.For<IOfflinePackages>();
     private readonly IAudioTranscodeService _audio = Substitute.For<IAudioTranscodeService>();
+    private readonly IOfflineCopyManager _copies = Substitute.For<IOfflineCopyManager>();
     private readonly IProfileHours _hours = Substitute.For<IProfileHours>();
     private readonly ServerSetting _settings = new();
     private readonly OfflineManager _manager;
@@ -41,8 +44,10 @@ public sealed class OfflineManagerTests : IDisposable
         _offline.GetEpisodesAsync([], Token).ReturnsForAnyArgs([]);
         _offline.GetRecordingsAsync([], Token).ReturnsForAnyArgs([]);
         _offline.GetDeviceAsync(default!, Token).ReturnsForAnyArgs((ClientDevice?)null);
+        _copies.GetAsync(default!, Token).ReturnsForAnyArgs(new OfflineCopyAnswer(null, Guid.Empty, null, OfflineCopyManager.SwitchedOff));
+        _copies.WhyNotAsync(default!, default).ReturnsForAnyArgs(OfflineCopyManager.SwitchedOff);
         var signer = new StreamingTokenSigner(Options.Create(new Application.Auth.JwtOptions { SecretKey = new string('k', 64) }), NullLogger<StreamingTokenSigner>.Instance);
-        _manager = new OfflineManager(_offline, Substitute.For<IComicRepository>(), _opener, _packages, _audio, Substitute.For<ISubtitleExtractionService>(), signer, settings, _hours);
+        _manager = new OfflineManager(_offline, Substitute.For<IComicRepository>(), _opener, _packages, _copies, _audio, Substitute.For<ISubtitleExtractionService>(), signer, settings, _hours);
     }
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
@@ -72,8 +77,8 @@ public sealed class OfflineManagerTests : IDisposable
         _offline.LoadAsync([], MediaAccessFilter.Everything, Token).ReturnsForAnyArgs([item]);
     }
 
-    private async Task<OfflineTitleVM> PrepareAsync(OfflineViewer? viewer = null, OfflineKind kind = OfflineKind.Media, List<string>? formats = null, OfflineQuality quality = OfflineQuality.Original) =>
-        (await _manager.PrepareAsync(viewer ?? Viewer(), new OfflinePrepareRequest { Items = [new OfflinePrepareItem { Id = _id, Kind = kind, Quality = quality }], AudioFormats = formats }, Token)).Items.Should().ContainSingle().Subject;
+    private async Task<OfflineTitleVM> PrepareAsync(OfflineViewer? viewer = null, OfflineKind kind = OfflineKind.Media, List<string>? formats = null, OfflineQuality quality = OfflineQuality.Original, bool onlyChoices = false) =>
+        (await _manager.PrepareAsync(viewer ?? Viewer(), new OfflinePrepareRequest { Items = [new OfflinePrepareItem { Id = _id, Kind = kind, Quality = quality }], AudioFormats = formats, OnlyChoices = onlyChoices }, Token)).Items.Should().ContainSingle().Subject;
 
     private async Task<OfflineCheckVM> CheckAsync(string? key, params OfflineCheckItem[] items) =>
         await _manager.CheckAsync(Viewer(), true, new OfflineCheckRequest { DeviceKey = key, Items = [.. items] }, Token);
@@ -175,6 +180,43 @@ public sealed class OfflineManagerTests : IDisposable
         title.Files[0].ContentType.Should().Be("audio/mpeg");
     }
 
+    [Fact]
+    public async Task Asking_only_for_the_choices_orders_no_copy()
+    {
+        Has(new Movie { Title = "M" }, Part("uhd.mkv", width: 3840));
+        _copies.WhyNotAsync(default!, default).ReturnsForAnyArgs((string?)null);
+
+        var title = await PrepareAsync(Viewer(OfflineQuality.P1080), onlyChoices: true);
+
+        title.Status.Should().Be(OfflineStatus.Choices);
+        title.Choices.Select(c => c.Quality).Should().Equal(OfflineQuality.P1080, OfflineQuality.P720);
+        title.Files.Should().BeEmpty();
+        await _copies.DidNotReceiveWithAnyArgs().GetAsync(default!, Token);
+    }
+
+    [Fact]
+    public async Task Asking_only_for_the_choices_says_when_there_are_none()
+    {
+        Has(new Movie { Title = "M" }, Part("uhd.mkv", width: 3840));
+
+        var title = await PrepareAsync(Viewer(OfflineQuality.P1080), onlyChoices: true);
+
+        title.Status.Should().Be(OfflineStatus.NotPossible);
+        title.Problem.Should().Be(OfflineCopyManager.SwitchedOff);
+    }
+
+    [Fact]
+    public async Task Asking_only_for_the_choices_converts_no_song()
+    {
+        Has(new Track { Title = "T" }, Part("song.flac"));
+
+        var title = await PrepareAsync(formats: ["mp3"], onlyChoices: true);
+
+        title.Status.Should().Be(OfflineStatus.Choices);
+        title.Choices.Should().BeEmpty();
+        await _audio.DidNotReceiveWithAnyArgs().GetTranscodedFileAsync(default, default!, default, default!, default!, Token);
+    }
+
     [Theory]
     [InlineData("alac", "mp3,m4a", "part-000.mp3")]
     [InlineData("alac", "mp3,m4a,alac", "part-000.m4a")]
@@ -225,8 +267,69 @@ public sealed class OfflineManagerTests : IDisposable
         var title = await PrepareAsync(Viewer(best), quality: asked);
 
         title.Status.Should().Be(file == null ? OfflineStatus.NotPossible : OfflineStatus.Ready);
-        title.Problem.Should().Be(file == null ? OfflineManager.SmallerCopyNeeded : null);
+        title.Problem.Should().Be(file == null ? OfflineCopyManager.SwitchedOff : null);
         title.Files.Where(f => f.Role == OfflineFileRole.Video).Select(f => Path.GetExtension(f.Name)).Should().Equal(file == null ? [] : [Path.GetExtension(file)]);
+    }
+
+    private MediaPart Big(int width = 3840)
+    {
+        var part = Part("big.mkv", seconds: 7200, width: width);
+        part.FileSizeBytes = 50_000_000_000;
+        return part;
+    }
+
+    [Fact]
+    public async Task A_film_too_large_for_the_account_is_made_smaller()
+    {
+        var part = Big();
+        Has(new Movie { Title = "M" }, part);
+        _copies.WhyNotAsync(default!, default).ReturnsForAnyArgs((string?)null);
+        _copies.GetAsync(default!, Token).ReturnsForAnyArgs(new OfflineCopyAnswer(new OfflineCopy { SourceVersion = "v", EstimatedBytes = 7_000 }, Guid.NewGuid(), 0.25, null));
+
+        var title = await PrepareAsync(Viewer(OfflineQuality.P1080));
+
+        title.Status.Should().Be(OfflineStatus.Preparing);
+        title.Progress.Should().Be(0.25);
+        title.TotalBytes.Should().Be(7_000);
+        title.IsEstimate.Should().BeTrue();
+        title.RetryAfterSeconds.Should().BePositive();
+        title.Choices.Select(c => c.Quality).Should().Equal(OfflineQuality.P1080, OfflineQuality.P720);
+        await _copies.Received(1).GetAsync(Arg.Is<OfflineCopyOrder>(o => o.Part == part && o.Quality == OfflineQuality.P1080 && o.ProfileId == _profile), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_finished_copy_opens_with_its_request_and_brings_the_subtitles_inside_the_file()
+    {
+        var part = Big();
+        part.SubtitleTracks.Add(new MediaSubtitleTrack { Id = Guid.NewGuid(), StreamIndex = 2, Codec = "subrip", Language = "eng" });
+        part.SubtitleTracks.Add(new MediaSubtitleTrack { Id = Guid.NewGuid(), StreamIndex = 3, Codec = "hdmv_pgs_subtitle", Language = "eng" });
+        Has(new Movie { Title = "M" }, part);
+        var copy = new OfflineCopy { SourceVersion = "v", Status = OfflineCopyStatus.Ready, SizeBytes = 42 };
+        var request = Guid.NewGuid();
+        _copies.GetAsync(default!, Token).ReturnsForAnyArgs(new OfflineCopyAnswer(copy, request, null, null));
+        _copies.FindAsync(default, default, default!, Token).ReturnsForAnyArgs(copy);
+        _copies.WhyNotAsync(default!, default).ReturnsForAnyArgs((string?)null);
+        _copies.OpenAsync(copy.Id, Arg.Any<CancellationToken>()).Returns(Save("made.mp4"));
+
+        var title = await PrepareAsync(quality: OfflineQuality.P720);
+
+        title.Status.Should().Be(OfflineStatus.Ready);
+        title.Version.Should().Be("v");
+        title.Choices.Should().Contain(c => c.Quality == OfflineQuality.P720 && c.SizeBytes == 42 && !c.IsEstimate);
+        title.Files.Where(f => f.Role == OfflineFileRole.Subtitle).Should().ContainSingle().Which.Name.Should().EndWith(".vtt");
+        var video = title.Files.Should().ContainSingle(f => f.Role == OfflineFileRole.Video).Subject;
+        video.Name.Should().Be("video.mp4");
+        video.SizeBytes.Should().Be(42);
+        var opened = await _manager.OpenFileAsync(video.Url.Split('/')[^1], Token);
+        opened?.Copy.Should().Be(new OfflineCopyPick(copy.Id, request));
+    }
+
+    [Fact]
+    public async Task The_largest_allowed_file_is_saved_when_no_smaller_copy_can_be_made()
+    {
+        Has(new Movie { Title = "M" }, Big(1920));
+
+        (await PrepareAsync(quality: OfflineQuality.P1080)).Status.Should().Be(OfflineStatus.Ready);
     }
 
     [Fact]

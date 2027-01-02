@@ -43,6 +43,7 @@ export type AppStorageKind =
     | 'ComicPages'
     | 'ReadAlong'
     | 'SpeechModels'
+    | 'OfflineCopies'
     | 'ActiveTranscodes'
     | 'LiveTvBuffer'
     | 'MusicAudioCache'

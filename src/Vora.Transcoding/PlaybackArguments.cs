@@ -21,6 +21,54 @@ internal static class PlaybackArguments
         SegmentLaunch launch,
         TranscodeHost host)
     {
+        var args = Video(sourceFile, decision, options, hardware, launch, host);
+        void Flag(string fragment) => args.AddRange(fragment.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
+        if (CopiesAudio(decision))
+        {
+            Flag("-c:a copy");
+        }
+        else
+        {
+            Flag(ConvertedAudioArguments(decision.TargetAudioCodec, decision.TargetAudioChannels));
+        }
+
+        if (launch.TimestampOffsetSeconds > 0.0)
+        {
+            Flag($"-output_ts_offset {Seconds(launch.TimestampOffsetSeconds)}");
+        }
+
+        if (launch.CutTimes is { } cutTimes)
+        {
+            Flag($"-f segment -segment_format {IntermediateFormat(decision)}");
+            if (cutTimes.Count > 0)
+            {
+                Flag("-segment_times"); args.Add(string.Join(",", cutTimes.Select(Seconds)));
+            }
+            Flag("-segment_list"); args.Add(internalPlaylistPath);
+            Flag("-segment_list_type flat");
+            Flag($"-segment_start_number {launch.StartSegment} -reset_timestamps 0");
+            args.Add(segmentPattern);
+            return args;
+        }
+
+        Flag($"-f hls -hls_time {SegmentSeconds} -hls_playlist_type vod -hls_list_size 0");
+        Flag("-hls_flags independent_segments+temp_file");
+        Flag("-hls_segment_filename"); args.Add(segmentPattern);
+        Flag($"-start_number {launch.StartSegment}");
+        args.Add(internalPlaylistPath);
+
+        return args;
+    }
+
+    public static List<string> Video(
+        string sourceFile,
+        PlaybackDecisionVM decision,
+        TranscodeOptions options,
+        TranscodeHardware? hardware,
+        SegmentLaunch launch,
+        TranscodeHost host)
+    {
         var args = new List<string>();
         void Flag(string fragment) => args.AddRange(fragment.Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
@@ -135,40 +183,6 @@ internal static class PlaybackArguments
                 args.AddRange(RateArguments(encoder, decision.BandwidthKbps, encodeHevc));
             }
         }
-
-        if (CopiesAudio(decision))
-        {
-            Flag("-c:a copy");
-        }
-        else
-        {
-            Flag(ConvertedAudioArguments(decision.TargetAudioCodec, decision.TargetAudioChannels));
-        }
-
-        if (launch.TimestampOffsetSeconds > 0.0)
-        {
-            Flag($"-output_ts_offset {Seconds(launch.TimestampOffsetSeconds)}");
-        }
-
-        if (launch.CutTimes is { } cutTimes)
-        {
-            Flag($"-f segment -segment_format {IntermediateFormat(decision)}");
-            if (cutTimes.Count > 0)
-            {
-                Flag("-segment_times"); args.Add(string.Join(",", cutTimes.Select(Seconds)));
-            }
-            Flag("-segment_list"); args.Add(internalPlaylistPath);
-            Flag("-segment_list_type flat");
-            Flag($"-segment_start_number {launch.StartSegment} -reset_timestamps 0");
-            args.Add(segmentPattern);
-            return args;
-        }
-
-        Flag($"-f hls -hls_time {SegmentSeconds} -hls_playlist_type vod -hls_list_size 0");
-        Flag("-hls_flags independent_segments+temp_file");
-        Flag("-hls_segment_filename"); args.Add(segmentPattern);
-        Flag($"-start_number {launch.StartSegment}");
-        args.Add(internalPlaylistPath);
 
         return args;
     }

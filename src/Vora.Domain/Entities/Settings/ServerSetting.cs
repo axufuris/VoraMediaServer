@@ -211,6 +211,9 @@ public class ServerSetting
     public const int DefaultOfflineDays = 30;
     public int OfflineDays { get; set; } = DefaultOfflineDays;
 
+    public const int DefaultOfflineCopyLimitGb = 50;
+    public int OfflineCopyLimitGb { get; set; } = DefaultOfflineCopyLimitGb;
+
     public bool EnableReadAlong { get; set; }
     public string? ReadAlongModel { get; set; }
 
