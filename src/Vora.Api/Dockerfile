@@ -65,10 +65,10 @@ RUN . /etc/os-release && \
 # profile 8.1 for players that show 8.1 but not 7. A static musl build,
 # pinned by version and SHA-256 for each architecture the image is built for.
 ARG TARGETARCH
-ARG DOVI_TOOL_VERSION=2.3.4
+ARG DOVI_TOOL_VERSION=2.3.5
 RUN case "$TARGETARCH" in \
-        amd64) arch=x86_64; sha=1844258e13c26607b32224bf1fa82b595d3b35949f5467405fda560daad32b3f ;; \
-        arm64) arch=aarch64; sha=b4f22a7db56954efe4ed8d02276d0f991799e84602f3584711be6c9df950cb15 ;; \
+        amd64) arch=x86_64; sha=4b4aec111b84c2784a39468d5c23261a54c3acd33dd6a46bcc1572bc46318f87 ;; \
+        arm64) arch=aarch64; sha=92fa633f804045d0eba29c0fa6353b034c6920c22a52a13bf836d3b73146ecfc ;; \
         *) echo "No dovi_tool build for $TARGETARCH" >&2; exit 1 ;; \
     esac && \
     curl -fsSL -o /tmp/dovi_tool.tar.gz "https://github.com/quietvoid/dovi_tool/releases/download/${DOVI_TOOL_VERSION}/dovi_tool-${DOVI_TOOL_VERSION}-${arch}-unknown-linux-musl.tar.gz" && \
