@@ -25,6 +25,8 @@ public static class StorageRoots
 
     public static string Models(StoragePathsOptions paths) => Models(paths, AppContext.BaseDirectory);
 
+    public static string OfflineCopies(StoragePathsOptions paths) => OfflineCopies(paths, AppContext.BaseDirectory);
+
     public static string EpgCache(StoragePathsOptions paths) => EpgCache(paths, AppContext.BaseDirectory);
 
     public static string IptvDvr(StoragePathsOptions paths, string? configuredInSettings) =>
@@ -75,6 +77,9 @@ public static class StorageRoots
     internal static string Models(StoragePathsOptions paths, string appFolder) =>
         Configured(paths.Models) ?? InDataFolder(paths, appFolder, "models");
 
+    internal static string OfflineCopies(StoragePathsOptions paths, string appFolder) =>
+        Configured(paths.OfflineCopies) ?? InDataFolder(paths, appFolder, "offlinecopies");
+
     internal static string EpgCache(StoragePathsOptions paths, string appFolder) =>
         Configured(paths.EpgCache) ?? InDataFolder(paths, appFolder, Path.Combine("iptv", "epg_cache"));
 
@@ -108,6 +113,7 @@ public static class StorageRoots
         (nameof(StoragePathsOptions.ComicPages), ComicPages(paths, appFolder)),
         (nameof(StoragePathsOptions.ReadAlong), ReadAlong(paths, appFolder)),
         (nameof(StoragePathsOptions.Models), Models(paths, appFolder)),
+        (nameof(StoragePathsOptions.OfflineCopies), OfflineCopies(paths, appFolder)),
         (nameof(StoragePathsOptions.EpgCache), EpgCache(paths, appFolder)),
         (nameof(StoragePathsOptions.IptvDvr), IptvDvr(paths, dvrFolderInSettings, appFolder)),
         (nameof(StoragePathsOptions.VideoThumbnails), VideoThumbnails(paths, appFolder)),

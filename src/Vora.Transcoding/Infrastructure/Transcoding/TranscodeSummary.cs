@@ -125,7 +125,7 @@ internal sealed partial record TranscodeSummary(
     private static partial Regex Cpu();
 }
 
-internal sealed record TranscodeProgressReading(double? Fps, double? Speed);
+internal sealed record TranscodeProgressReading(double? Fps, double? Speed, double? Seconds = null);
 
 internal static partial class TranscodeProgress
 {
@@ -143,8 +143,14 @@ internal static partial class TranscodeProgress
         return true;
     }
 
+    public static double? Position(string line) =>
+        Time().Match(line) is { Success: true } match && TimeSpan.TryParse(match.Groups["time"].Value, CultureInfo.InvariantCulture, out var time) ? time.TotalSeconds : null;
+
     private static double? Number(string text) =>
         double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) ? value : null;
+
+    [GeneratedRegex(@"\btime=(?<time>\d+:\d{2}:\d{2}(\.\d+)?)")]
+    private static partial Regex Time();
 
     [GeneratedRegex(@"fps=\s*(?<fps>[\d.]+).*?speed=\s*(?<speed>[\d.]+|N/A)x?")]
     private static partial Regex Progress();

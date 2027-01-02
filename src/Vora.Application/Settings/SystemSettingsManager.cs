@@ -167,6 +167,7 @@ public class SystemSettingsManager : ISystemSettingsManager
         settings.EnableTrashAutoPurge = request.EnableTrashAutoPurge;
         settings.MissingMediaRetentionDays = Math.Clamp(request.MissingMediaRetentionDays, 1, 3650);
         settings.OfflineDays = Math.Clamp(request.OfflineDays, 0, 365);
+        settings.OfflineCopyLimitGb = Math.Clamp(request.OfflineCopyLimitGb, 0, 10_000);
         settings.ResolveMovieTvdbIds = request.ResolveMovieTvdbIds;
         settings.MetadataLanguage = string.IsNullOrWhiteSpace(request.MetadataLanguage) ? "eng" : request.MetadataLanguage;
         settings.AutoEnableSubtitlesForForeignAudio = request.AutoEnableSubtitlesForForeignAudio;

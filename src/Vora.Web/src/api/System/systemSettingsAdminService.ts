@@ -64,6 +64,7 @@ export interface ServerSettings {
     enableTrashAutoPurge: boolean;
     missingMediaRetentionDays: number;
     offlineDays: number;
+    offlineCopyLimitGb: number;
     resolveMovieTvdbIds: boolean;
     metadataLanguage: string;
     autoEnableSubtitlesForForeignAudio: boolean;

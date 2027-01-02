@@ -4165,6 +4165,11 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<TimeSpan>("NightlyScanTime")
                         .HasColumnType("interval");
 
+                    b.Property<int>("OfflineCopyLimitGb")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(50);
+
                     b.Property<int>("OfflineDays")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -4745,6 +4750,88 @@ namespace Vora.Infrastructure.Migrations
                             Source = 12,
                             Title = "For You in Comics"
                         });
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Streaming.OfflineCopy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("EstimatedBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("MediaItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MediaPartId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Problem")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<int>("Quality")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("SourceVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MediaPartId", "Quality", "SourceVersion")
+                        .IsUnique();
+
+                    b.ToTable("OfflineCopies");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Streaming.OfflineCopyRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ClientDeviceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CollectedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OfflineCopyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientDeviceId");
+
+                    b.HasIndex("ProfileId");
+
+                    b.HasIndex("OfflineCopyId", "ProfileId", "ClientDeviceId")
+                        .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("OfflineCopyId", "ProfileId", "ClientDeviceId"), false);
+
+                    b.ToTable("OfflineCopyRequests");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Streaming.StreamSession", b =>
@@ -7736,6 +7823,28 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("Collection");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Streaming.OfflineCopyRequest", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Users.ClientDevice", null)
+                        .WithMany()
+                        .HasForeignKey("ClientDeviceId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Vora.Domain.Entities.Streaming.OfflineCopy", "OfflineCopy")
+                        .WithMany("Requests")
+                        .HasForeignKey("OfflineCopyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Vora.Domain.Entities.Users.UserProfile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("OfflineCopy");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Streaming.StreamSession", b =>
                 {
                     b.HasOne("Vora.Domain.Entities.Users.ClientDevice", "ClientDevice")
@@ -8261,6 +8370,11 @@ namespace Vora.Infrastructure.Migrations
             modelBuilder.Entity("Vora.Domain.Entities.Requests.MediaRequest", b =>
                 {
                     b.Navigation("Requesters");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Streaming.OfflineCopy", b =>
+                {
+                    b.Navigation("Requests");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Users.AuthProvider", b =>

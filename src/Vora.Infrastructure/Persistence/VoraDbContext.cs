@@ -175,6 +175,8 @@ public class VoraDbContext : DbContext
     public DbSet<ReaderAppPlace> ReaderAppPlaces { get; set; }
 
     public DbSet<OfflineEntry> OfflineEntries { get; set; }
+    public DbSet<OfflineCopy> OfflineCopies { get; set; }
+    public DbSet<OfflineCopyRequest> OfflineCopyRequests { get; set; }
 
     public DbSet<AiUsageLog> AiUsageLogs { get; set; }
     public DbSet<MediaItemEmbedding> MediaItemEmbeddings { get; set; }
@@ -1957,6 +1959,7 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.ServerId).HasDefaultValueSql("gen_random_uuid()");
             entity.Property(e => e.LanDiscoveryEnabled).HasDefaultValue(true);
             entity.Property(e => e.OfflineDays).HasDefaultValue(ServerSetting.DefaultOfflineDays).HasSentinel(ServerSetting.DefaultOfflineDays);
+            entity.Property(e => e.OfflineCopyLimitGb).HasDefaultValue(ServerSetting.DefaultOfflineCopyLimitGb).HasSentinel(ServerSetting.DefaultOfflineCopyLimitGb);
             entity.Property(e => e.PublicBaseUrl).HasMaxLength(256);
             entity.Property(e => e.FolderWatcherProviderId).HasMaxLength(64);
             entity.Property(e => e.LocalMediaScannerProviderId).HasMaxLength(64);
@@ -2126,6 +2129,21 @@ public class VoraDbContext : DbContext
                   .WithOne()
                   .HasForeignKey<ReaderAppFile>(e => e.MediaPartId)
                   .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<OfflineCopy>(entity =>
+        {
+            entity.Property(e => e.SourceVersion).HasMaxLength(32);
+            entity.Property(e => e.Problem).HasMaxLength(512);
+            entity.HasIndex(e => new { e.MediaPartId, e.Quality, e.SourceVersion }).IsUnique();
+        });
+
+        modelBuilder.Entity<OfflineCopyRequest>(entity =>
+        {
+            entity.HasIndex(e => new { e.OfflineCopyId, e.ProfileId, e.ClientDeviceId }).IsUnique().AreNullsDistinct(false);
+            entity.HasOne(e => e.OfflineCopy).WithMany(e => e.Requests).HasForeignKey(e => e.OfflineCopyId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<UserProfile>().WithMany().HasForeignKey(e => e.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ClientDevice>().WithMany().HasForeignKey(e => e.ClientDeviceId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<OfflineEntry>(entity =>

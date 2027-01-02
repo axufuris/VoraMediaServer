@@ -1,17 +1,7 @@
-// The default API base used when no server is resolved from the vault or the
-// pending-login URL. In production the SPA is served by the Vora API on the same
-// origin, so default to that origin — baking `localhost:5000` into a vault entry
-// (as the legacy-migration and auto-login-bypass paths used to) breaks the client
-// for anyone not browsing from localhost. `localhost:5000` stays the default only
-// for local dev, where Vite serves the SPA separately from the API.
+// The API base used when no server is resolved from the vault or the pending-login
+// URL. The server's own pages and the API share one address, also on localhost and
+// under another port, and the Vite dev server passes /api on, so it is the address
+// the page was opened at.
 export function defaultApiBaseUrl(): string {
-    const configured = import.meta.env.VITE_API_BASE_URL;
-    if (configured) return configured;
-
-    const host = typeof window !== 'undefined' ? window.location.hostname : '';
-    if (host && host !== 'localhost' && host !== '127.0.0.1') {
-        return `${window.location.origin}/api`;
-    }
-
-    return 'http://localhost:5000/api';
+    return import.meta.env.VITE_API_BASE_URL || `${window.location.origin}/api`;
 }

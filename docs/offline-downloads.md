@@ -22,7 +22,8 @@ The server keeps no list of what a device has saved. The app sends its list and 
 
 | Title | Files |
 | --- | --- |
-| Film, episode, home video, recording | The original file of one version, the best that is allowed, and each subtitle beside it. A version over the account's best quality is left out; when every version is, the answer is `NotPossible` |
+| Film, episode, home video | One file and each subtitle beside it: a version as it is, or a smaller copy (below) |
+| Recording | The recording as it is |
 | Audiobook, song | Each file as it is when the app named its ending in `audioFormats`, else an MP3 made by the server. Apple Lossless shares its endings with AAC, so it is only sent as it is when the app also names `alac` |
 | Podcast episode | The feed's own address; the server never fetches it |
 | E-book, comic | One ZIP made by the server |
@@ -30,6 +31,20 @@ The server keeps no list of what a device has saved. The app sends its list and 
 Covers and backdrops are the title's artwork address, which can be on another site. Their size isn't known.
 
 **Packages** (`OfflinePackages`, `OfflineBookPackages`) live in `offline/` under the transcode folder, named after the title and its version, made one at a time and removed after two days. A request waits up to eight seconds for one and then answers `Preparing`; the `DownloadReady` event tells the profile when it is done. An e-book's package is what `read-url` serves, cleaned the same way: `manifest.json` without the narration, `positions.json` and `content/…` under decoded names. A comic's is `pages.json` with package paths, `panels.json` and `pages/`. A book with no file to read but a PDF gets `pages.zip`: the answer of `/api/books/{id}/pages` as `pages.json`, and `pages/`.
+
+## Smaller copies
+
+`Downloads/Copies`: a 1080p (about 8 Mb/s) or 720p (about 4 Mb/s) copy of a film, episode or home video, made on this server.
+
+- **When one is made** (`OfflineManager.PrepareVideoAsync`): the quality asked for, never above the account's best. A version that fits that picture, is at most half again the target's bitrate and plays on the device is sent as it is. Otherwise a copy is ordered from the smallest version that is still large enough, one without HDR first (`OfflineCopyRules`). *Original* for an account whose versions are all too large gets a copy at its best quality. When no copy can be made, the largest allowed version is sent, and with none the answer is `NotPossible` with the reason.
+- **Looking without ordering:** `onlyChoices: true` on the request answers `Choices` with the sizes and starts nothing, for a screen that lets the person pick. Without it, `prepare` orders what it is asked for, at the account's best quality when *Original* is above it.
+- **`choices`** lists the original when it is allowed and every smaller quality the account may have, with the real size of a file or a finished copy and an estimate for one not made yet.
+- **What it is** (`CopyArguments`): MP4 with its index first, H.264 in 8 bits with HDR tone-mapped, a video stored on its side turned upright (its turn is read first when an older scan never did), stereo AAC with one track per language and no commentary. Text subtitles inside the file come as WebVTT files beside it, read while the copy is made; picture subtitles are left out.
+- **Streaming comes first** (`OfflineCopyEncoder`, `OfflineCopyWorker`): one copy at a time, oldest first, started only when nothing is being converted for a viewer. One that is running pauses while something is, or stops and starts over later where FFmpeg can't pause (only jellyfin-ffmpeg can). It is never an `IEncodeSource`, so it takes no viewer's slot. A graphics card that fails leaves the copy to the processor. Transcode workers are not used: they make HLS pieces only.
+- **Space**: `ServerSetting.OfflineCopyLimitGb` (Settings → Playback, 50, 0 turns copies off). A copy waits until it fits in the limit and leaves 2 GB free on the drive; collected copies are removed early to make room. They live in `StoragePaths:OfflineCopies` (`<data>/offlinecopies`), not the transcode folder, which can be in memory.
+- **Removal**: an hour after everybody who asked has collected it, or seven days after it was made. Collected means a response that included the file's last byte was sent in full (`CollectedFileResult`). A copy being read is never removed.
+- **`version`** is the source file's, so a copy is `Ok` in the check until that file changes, also after the server has removed it.
+- `OfflineCopies` holds one row per file, quality and source version, shared by everybody who asks; `OfflineCopyRequests` who asked, each told by `DownloadReady`, also when it failed. A failed copy is tried again on a request an hour later. A copy cut short by a restart starts over.
 
 ## The file address
 
@@ -41,7 +56,7 @@ An account that has signed in but not chosen a profile gets a 403 with the code 
 
 ## Allowed hours
 
-Outside a profile's allowed hours the check and the progress still answer (`OpenOutsideHours`), so an app never takes the hours for a lost permission and removes its downloads. `openTimes` in the check lists when the profile is open in the coming days, in UTC (as long as downloads open without the server, 90 days at most; `null` for a profile without hours), so an app can hold to the hours while it has no connection. Preparing is refused, and the file addresses stop a minute after the hours end like every signed address.
+Outside a profile's allowed hours the check and the progress still answer (`OpenOutsideHours`), so an app never takes the hours for a lost permission and removes its downloads. `openTimes` in the check lists when the profile is open in the coming days, in UTC (as long as downloads open without the server, 90 days at most; `null` for a profile without hours), so an app can hold to the hours while it has no connection. Preparing is refused, and the file addresses stop a minute after the hours end like every signed address. A smaller copy that was asked for in time is still made, and waits its seven days to be collected.
 
 ## Progress
 
@@ -54,8 +69,8 @@ Outside a profile's allowed hours the check and the progress still answer (`Open
 
 ## Not built
 
-Smaller copies of video, and the narration inside an e-book's package.
+Smaller copies of recordings, and the narration inside an e-book's package.
 
 ## Tests
 
-`Downloads/OfflineManagerTests`, `Downloads/OfflinePackagesTests`, `PostgresOfflineTests`, `OfflineEndpointTests`.
+`Downloads/OfflineManagerTests`, `Downloads/OfflineCopyTests`, `OfflineCopyEncoderTests` (two need FFmpeg), `PostgresOfflineCopyTests`, `Downloads/OfflinePackagesTests`, `PostgresOfflineTests`, `OfflineEndpointTests`.

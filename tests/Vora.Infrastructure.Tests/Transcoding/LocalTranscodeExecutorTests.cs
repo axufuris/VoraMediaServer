@@ -68,7 +68,7 @@ public sealed class LocalTranscodeExecutorTests : IDisposable
         run.ReadErrorLine("[libx264 @ 0x55] using cpu capabilities: none!", readings.Add);
         run.ReportExit(exits.Add);
 
-        readings.Should().Equal(new TranscodeProgressReading(48, 1.92));
+        readings.Should().Equal(new TranscodeProgressReading(48, 1.92, 5));
         exits.Should().ContainSingle().Which.Stderr.Should().Be(
             "Input #0, matroska,webm, from 'source.mkv':" + Environment.NewLine
             + "[libx264 @ 0x55] using cpu capabilities: none!" + Environment.NewLine);
