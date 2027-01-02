@@ -18,6 +18,7 @@ public class DvrWorkerTests
     public DvrWorkerTests()
     {
         _repo.GetActiveSessionsToStopAsync(Arg.Any<DateTime>()).Returns([]);
+        _repo.GetRecordingSessionIdsStillAiringAsync(Arg.Any<DateTime>()).Returns([]);
         var services = new ServiceCollection()
             .AddSingleton(_repo)
             .AddSingleton(_recordings)
@@ -85,5 +86,24 @@ public class DvrWorkerTests
 
         await _recordings.Received(1).StopRecordingAsync(finished.Id);
         await _recordings.Received(1).StartRecordingAsync(due.Id);
+    }
+
+    [Fact]
+    public async Task A_recording_still_on_goes_on_before_a_new_one_takes_its_tuner()
+    {
+        var failing = Guid.NewGuid();
+        var airing = Guid.NewGuid();
+        var due = Session(TimeSpan.Zero, TimeSpan.FromMinutes(30));
+        _repo.GetRecordingSessionIdsStillAiringAsync(Now).Returns([failing, airing]);
+        _recordings.ResumeRecordingAsync(failing).Returns(Task.FromException(new IOException("disk")));
+        Pending(due);
+
+        await _worker.ProcessRecordingsAsync(Now, CancellationToken.None);
+
+        Received.InOrder(() =>
+        {
+            _recordings.ResumeRecordingAsync(airing);
+            _recordings.StartRecordingAsync(due.Id);
+        });
     }
 }

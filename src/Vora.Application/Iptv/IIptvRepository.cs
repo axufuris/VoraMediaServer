@@ -41,6 +41,7 @@ public interface IIptvRepository
     Task<IptvRecordingSession?> GetSessionByIdAsync(Guid sessionId);
     Task<List<IptvRecordingSession>> GetPendingSessionsToStartAsync(DateTime checkTime);
     Task<List<IptvRecordingSession>> GetActiveSessionsToStopAsync(DateTime checkTime);
+    Task<List<Guid>> GetRecordingSessionIdsStillAiringAsync(DateTime checkTime);
     Task<List<IptvRecordingSchedule>> GetAllActiveSchedulesAsync();
     Task<bool> SessionExistsForProgramAsync(Guid scheduleId, string externalProgramId);
     Task CreateRecordingSessionAsync(IptvRecordingSession session);

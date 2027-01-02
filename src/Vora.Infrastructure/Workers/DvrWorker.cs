@@ -56,12 +56,26 @@ public class DvrWorker : BackgroundService
 
             try
             {
-                _logger.LogInformation($"[DVR Scheduler] Stopping finished recording: {session.Title}");
+                _logger.LogDebug("[DVR Scheduler] Stopping finished recording: {Title}", session.Title);
                 await recordingService.StopRecordingAsync(session.Id);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, $"[DVR Scheduler] Could not stop finished recording {session.Id}");
+            }
+        }
+
+        foreach (var sessionId in await repo.GetRecordingSessionIdsStillAiringAsync(now))
+        {
+            if (stoppingToken.IsCancellationRequested) return;
+
+            try
+            {
+                await recordingService.ResumeRecordingAsync(sessionId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "[DVR Scheduler] Could not go on with recording {SessionId} after a restart", sessionId);
             }
         }
 
