@@ -42,6 +42,8 @@ public class TaskRecipeRoundTripTests
         new(nameof(ITaskQueueManager.QueueScanEbookFolder), q => q.QueueScanEbookFolder(Library, "/media/books/Ada Example/Book.epub")),
         new(nameof(ITaskQueueManager.QueueScanComicFolder), q => q.QueueScanComicFolder(Library, "/media/comics/Example/Example 001.cbz")),
         new(nameof(ITaskQueueManager.QueueFindReadAlong), q => q.QueueFindReadAlong()),
+        new(nameof(ITaskQueueManager.QueueFindComicText), q => q.QueueFindComicText()),
+        new(nameof(ITaskQueueManager.QueueReadComicText), q => q.QueueReadComicText(Library, "Comics", true)),
         new(nameof(ITaskQueueManager.QueueJoinBooks), q => q.QueueJoinBooks()),
         new(nameof(ITaskQueueManager.QueueMakeReadAlong), q => q.QueueMakeReadAlong(Item, Other, "Heat")),
         new(nameof(ITaskQueueManager.QueueRereadChangedFiles), q => q.QueueRereadChangedFiles(Library, ["/media/movies/Heat (1995)/Heat.mkv", "/media/movies/Ronin (1998)/Ronin.mkv"])),

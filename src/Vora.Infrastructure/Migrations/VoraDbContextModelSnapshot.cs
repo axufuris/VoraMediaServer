@@ -677,6 +677,42 @@ namespace Vora.Infrastructure.Migrations
                     b.ToTable("ComicSeriesNames");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicTextRead", b =>
+                {
+                    b.Property<Guid>("MediaPartId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("FileBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Fingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("Pages")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PagesRead")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("MediaPartId");
+
+                    b.ToTable("ComicTextReads");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicTopic", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1597,6 +1633,9 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("PreferLocalArtwork")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ReadComicTextAhead")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("SaveReadAlongBesideBooks")
@@ -7308,6 +7347,17 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("ComicSeries");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicTextRead", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Media.MediaPart", "MediaPart")
+                        .WithOne()
+                        .HasForeignKey("Vora.Domain.Entities.Comics.ComicTextRead", "MediaPartId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MediaPart");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Integrations.ApiKey", b =>

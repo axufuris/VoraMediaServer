@@ -26,6 +26,7 @@ public class CreateLibraryRequest
     public bool PreferLocalArtwork { get; set; }
     public bool EnableReadAlong { get; set; } = true;
     public bool SaveReadAlongBesideBooks { get; set; }
+    public bool ReadComicTextAhead { get; set; }
 
     public int EpisodeSorting { get; set; }
     public int EpisodeOrder { get; set; }
