@@ -10,7 +10,7 @@ export interface ComicTextRegion extends ComicPanel {
 
 const CAPITALS = /\p{Lu}/u;
 const SMALL = /\p{Ll}/gu;
-const SENTENCE_START = /(^|[.!?…]["'”’)]*\s+)(["'“‘(¿¡]*)(\p{Ll})/gu;
+const SENTENCE_START = /(^|[.!?…]["'”’)>»]*\s+)(["'“‘(¿¡<«]*)(\p{Ll})/gu;
 const MOSTLY_CAPITALS = 0.3;
 
 export function languageOf(text: string): string | undefined {
@@ -20,7 +20,7 @@ export function languageOf(text: string): string | undefined {
 }
 
 export function spokenText(text: string): string {
-    const plain = text.replace(/\s*(?:--+|[—–])\s*/g, ', ').replace(/\.{2,}/g, '…').replace(/[*_~|<>\\]/g, '').replace(/\s+/g, ' ').trim().replace(/^,\s*|,$/g, '');
+    const plain = text.replace(/\s*(?:--+|[—–])\s*/g, ', ').replace(/\.{2,}/g, '…').replace(/[*_~|\\]/g, '').replace(/\s+/g, ' ').trim().replace(/^,\s*|,$/g, '');
     const letters = plain.match(/\p{L}/gu)?.length ?? 0;
     if (letters === 0) return '';
     if (!CAPITALS.test(plain) || (plain.match(SMALL)?.length ?? 0) > letters * MOSTLY_CAPITALS) return plain;

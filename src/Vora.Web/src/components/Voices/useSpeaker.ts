@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { hasDeviceVoice, speak as speakOnDevice, stopSpeaking, type Utterance } from './deviceVoice';
+import { forDeviceVoice } from './spokenMarks';
 import type { VoraVoices } from './useVoraVoices';
 
 export const VORA_VOICE = 'vora:';
@@ -47,6 +48,7 @@ export function useSpeaker(vora?: VoraVoices): Speaker {
         return {
             speak: async utterance => {
                 const mine = ++turn;
+                if (!forDeviceVoice(utterance.text)) return;
                 const voice = voraVoiceFor(utterance, vora);
                 if (!vora || !voice) return speakOnDevice(utterance);
                 try {
