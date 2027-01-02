@@ -79,6 +79,7 @@ export interface LibraryItem {
     myRating?: number;
     genres?: string[];
     networks?: string[] | null;
+    personIds?: string[] | null;
 }
 
 export const libraryService = {

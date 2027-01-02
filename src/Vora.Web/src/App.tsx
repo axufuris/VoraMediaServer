@@ -42,6 +42,7 @@ const ClientMediaDetailsPage = lazyPage(() => import('./pages/Client/Media/Media
 const SavedTitlePage = lazyPage(() => import('./pages/Client/Media/SavedTitlePage'));
 const ClientCollectionDetailsPage = lazyPage(() => import('./pages/Client/Collections/CollectionDetailsPage'));
 const TaskDashboard = lazyPage(() => import('./pages/Admin/Tasks/TaskDashboard'));
+const VideoPersonPage = lazyPage(() => import('./pages/Client/People/VideoPersonPage'));
 const ClientActorDetailsPage = lazyPage(() => import('./pages/Client/Media/ActorDetailsPage'));
 const ClientHomePage = lazyPage(() => import('./pages/Client/HomePage'));
 const AdminSmartListsPage = lazyPage(() => import('./pages/Admin/SmartLists/SmartListsPage'));
@@ -276,6 +277,7 @@ export default function App() {
                         <Route path="reading-stats" element={<ReadingStatsPage />} />
                         <Route path="collection/:id" element={<ClientCollectionDetailsPage />} />
                         <Route path="/actor/:id" element={<ClientActorDetailsPage />} />
+                        <Route path="people/:id" element={<VideoPersonPage />} />
                         <Route path="discovery" element={<ClientDiscoveryPage />} />
                         <Route path="discovery/books" element={<BookRequestsPage />} />
                         <Route path="calendar" element={<ClientCalendarPage />} />
@@ -308,6 +310,7 @@ export default function App() {
                             <Route path="reading-stats" element={<ReadingStatsPage />} />
                             <Route path="collection/:id" element={<ClientCollectionDetailsPage />} />
                             <Route path="actor/:id" element={<ClientActorDetailsPage />} />
+                            <Route path="people/:id" element={<VideoPersonPage />} />
                             <Route path="playlists" element={<ClientPlaylistsPage />} />
                             <Route path="playlist/:id" element={<ClientPlaylistDetailsPage />} />
                             <Route path="smart-playlist/:id" element={<SmartPlaylistDetailsPage />} />

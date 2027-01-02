@@ -40,14 +40,22 @@ import Chip from '../../components/Client/Primitives/Chip';
 import MenuItem from '../../components/Client/Primitives/MenuItem';
 import IconButton from '../../components/Client/Primitives/IconButton';
 import { libraryHoldsBooks } from '../../utils/libraryTypes';
+import { videoPeopleService, type VideoPerson } from '../../api/Media/videoPeopleService';
+import { useSelection, type Selection } from '../../components/Books/Selecting/useSelection';
+import PeopleGrid from '../../components/People/PeopleGrid';
+import VideoSelectionBar from '../../components/People/VideoSelectionBar';
+import { videoHasEveryone } from '../../components/People/people';
 
-type LibraryTabKey = 'library' | 'collections' | 'recommendations';
+type LibraryTabKey = 'library' | 'people' | 'collections' | 'recommendations';
 
 type FilterPreset = 'all' | 'unwatched' | 'inProgress' | 'watched';
 type FilterCategory = 'genre' | 'network' | 'year' | 'decade' | 'contentRating';
 type Filter =
     | { kind: 'preset'; preset: FilterPreset }
-    | { kind: 'category'; category: FilterCategory; value: string };
+    | { kind: 'category'; category: FilterCategory; value: string }
+    | { kind: 'people'; ids: string[] };
+type FilterSubmenu = FilterCategory | 'people';
+
 const FILTER_PRESET_LABELS: Record<FilterPreset, string> = {
     all: 'All',
     unwatched: 'Unwatched',
@@ -63,7 +71,8 @@ const FILTER_CATEGORY_LABELS: Record<FilterCategory, string> = {
     contentRating: 'Content Rating',
 };
 
-function filterLabel(f: Filter): string {
+function filterLabel(f: Filter, people: VideoPerson[]): string {
+    if (f.kind === 'people') return f.ids.map(id => people.find(person => person.id === id)?.name).filter(Boolean).join(' + ');
     if (f.kind === 'preset') return FILTER_PRESET_LABELS[f.preset];
     return `${FILTER_CATEGORY_LABELS[f.category]}: ${f.value}`;
 }
@@ -105,17 +114,19 @@ interface LibraryCardActions {
     serverId?: string;
     onOpen: (id: string) => void;
     onChanged: () => void;
+    onPick?: (id: string) => void;
 }
 
-const LibraryCard = memo(function LibraryCard({ item, serverId, onOpen, onChanged }: LibraryCardActions & { item: LibraryItem }) {
+const LibraryCard = memo(function LibraryCard({ item, picked, serverId, onOpen, onChanged, onPick }: LibraryCardActions & { item: LibraryItem; picked?: boolean }) {
     return (
         <MediaCard
             item={item}
             imageUrl={item.posterUrl}
             isPlayed={item.isPlayed}
             unplayedCount={item.unplayedItemCount}
-            onClick={() => onOpen(item.id)}
-            menu={mediaMenuTarget(item, serverId, { onChanged, onDeleted: onChanged })}
+            picked={onPick && picked}
+            onClick={() => (onPick ?? onOpen)(item.id)}
+            menu={onPick ? undefined : mediaMenuTarget(item, serverId, { onChanged, onDeleted: onChanged })}
             fill
         />
     );
@@ -124,14 +135,14 @@ const LibraryCard = memo(function LibraryCard({ item, serverId, onOpen, onChange
 // Every title in the library, which can be thousands of cards. Memoized so the
 // toolbar's menus never redraw them. The first screens are drawn at once, the
 // rest in steps behind them, and a new order in the background.
-const LibraryCards = memo(function LibraryCards({ sections, ...actions }: LibraryCardActions & { sections: LibrarySection[] }) {
+const LibraryCards = memo(function LibraryCards({ sections, pickedIds, ...actions }: LibraryCardActions & { sections: LibrarySection[]; pickedIds: Selection['ids'] }) {
     const latest = useDeferredValue(sections);
     const total = useMemo(() => latest.reduce((sum, section) => sum + section.items.length, 0), [latest]);
     const count = useCardsInSteps(total, FIRST_CARDS);
     return firstCards(latest, count).map(({ letter, items }) => {
         const grid = (
             <MediaGrid>
-                {items.map(item => <LibraryCard key={item.id} item={item} {...actions} />)}
+                {items.map(item => <LibraryCard key={item.id} item={item} picked={pickedIds.has(item.id)} {...actions} />)}
             </MediaGrid>
         );
         if (letter === null) return <div key="all">{grid}</div>;
@@ -155,6 +166,8 @@ function LibraryToolbar({
     filterValues,
     filterSubmenu, onFilterSubmenuChange,
     sortLabels,
+    people,
+    onSelect,
 }: {
     filter: Filter;
     onFilterChange: (f: Filter) => void;
@@ -169,9 +182,11 @@ function LibraryToolbar({
     onToggleSortMenu: () => void;
     onCloseMenus: () => void;
     filterValues: Record<FilterCategory, string[]>;
-    filterSubmenu: FilterCategory | null;
-    onFilterSubmenuChange: (c: FilterCategory | null) => void;
+    filterSubmenu: FilterSubmenu | null;
+    onFilterSubmenuChange: (c: FilterSubmenu | null) => void;
     sortLabels: Record<SortKey, string>;
+    people: VideoPerson[];
+    onSelect?: () => void;
 }) {
     const presetOptions: FilterPreset[] = ['all', 'unwatched', 'inProgress', 'watched'];
     const categoryOptions: FilterCategory[] = ['genre', 'network', 'year', 'decade', 'contentRating'];
@@ -181,13 +196,19 @@ function LibraryToolbar({
     const isCategoryValueActive = (cat: FilterCategory, value: string) =>
         filter.kind === 'category' && filter.category === cat && filter.value === value;
 
+    const filteredPeople = filter.kind === 'people' ? filter.ids : [];
+    const togglePerson = (id: string) => {
+        const ids = filteredPeople.includes(id) ? filteredPeople.filter(each => each !== id) : [...filteredPeople, id];
+        onFilterChange(ids.length > 0 ? { kind: 'people', ids } : { kind: 'preset', preset: 'all' });
+    };
+
     const closeAndReset = () => { onFilterSubmenuChange(null); onCloseMenus(); };
 
     return (
         <div className="mb-6 flex flex-wrap items-center gap-2">
             <div className="relative inline-block">
                 <Chip size="lg" type="button" onClick={() => { onFilterSubmenuChange(null); onToggleFilterMenu(); }}>
-                    {filterLabel(filter)}
+                    {filterLabel(filter, people)}
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z" /></svg>
                 </Chip>
                 {showFilterMenu && (
@@ -210,6 +231,12 @@ function LibraryToolbar({
                                         </MenuItem>
                                     ))}
                                     <div className="my-1 border-t" style={{ borderColor: 'var(--vora-border-subtle)' }} />
+                                    {people.length > 0 && (
+                                        <MenuItem type="button" tone={filteredPeople.length > 0 ? 'accent' : 'default'} onClick={() => onFilterSubmenuChange('people')} className="justify-between">
+                                            <span>People</span>
+                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6" /></svg>
+                                        </MenuItem>
+                                    )}
                                     {categoryOptions.map(cat => {
                                         const values = filterValues[cat];
                                         if (values.length === 0) return null;
@@ -234,10 +261,22 @@ function LibraryToolbar({
                                         className="gap-2 text-xs! font-semibold uppercase tracking-wider"
                                     >
                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15 18 9 12 15 6" /></svg>
-                                        {FILTER_CATEGORY_LABELS[filterSubmenu]}
+                                        {filterSubmenu === 'people' ? 'People' : FILTER_CATEGORY_LABELS[filterSubmenu]}
                                     </MenuItem>
                                     <div className="my-1 border-t" style={{ borderColor: 'var(--vora-border-subtle)' }} />
-                                    {filterValues[filterSubmenu].map(value => (
+                                    {filterSubmenu === 'people' ? (
+                                        <>
+                                            <p className="m-0 px-4 py-1 text-xs" style={{ color: 'var(--vora-text-muted)' }}>Pick several to find the videos they are in together.</p>
+                                            {people.map(person => (
+                                                <MenuItem key={person.id} type="button" role="checkbox" aria-checked={filteredPeople.includes(person.id)} tone={filteredPeople.includes(person.id) ? 'accent' : 'default'} onClick={() => togglePerson(person.id)} className="justify-between">
+                                                    <span className="truncate">{person.name}</span>
+                                                    {filteredPeople.includes(person.id) && (
+                                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12" /></svg>
+                                                    )}
+                                                </MenuItem>
+                                            ))}
+                                        </>
+                                    ) : filterValues[filterSubmenu].map(value => (
                                         <MenuItem tone={isCategoryValueActive(filterSubmenu, value) ? 'accent' : 'default'}
                                             key={value}
                                             type="button"
@@ -302,6 +341,7 @@ function LibraryToolbar({
             <span className="ml-1 text-sm" style={{ color: 'var(--vora-text-muted)' }}>
                 {count.toLocaleString()} {count === 1 ? 'item' : 'items'}
             </span>
+            {onSelect && <Chip size="lg" type="button" onClick={onSelect}>Select</Chip>}
         </div>
     );
 }
@@ -439,7 +479,7 @@ function TitleLibraryPage() {
     const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
 
     const filterKey = id ? `vora_library_filter_${id}` : '';
-    const [filter, setFilter] = useState<Filter>(() => {
+    const [savedFilter, setFilter] = useState<Filter>(() => {
         const saved = filterKey ? localStorage.getItem(filterKey) : null;
         if (saved) {
             try { return JSON.parse(saved) as Filter; } catch { /* fall through */ }
@@ -471,23 +511,33 @@ function TitleLibraryPage() {
         setChosenSort({ libraryId: id, sort: next });
         rememberLibrarySort(profileId, id, next, profileSort);
     };
-    useEffect(() => { if (filterKey) localStorage.setItem(filterKey, JSON.stringify(filter)); }, [filter, filterKey]);
+    useEffect(() => { if (filterKey) localStorage.setItem(filterKey, JSON.stringify(savedFilter)); }, [savedFilter, filterKey]);
     const [showFilterMenu, setShowFilterMenu] = useState(false);
     const [showSortMenu, setShowSortMenu] = useState(false);
-    const [filterSubmenu, setFilterSubmenu] = useState<FilterCategory | null>(null);
+    const [filterSubmenu, setFilterSubmenu] = useState<FilterSubmenu | null>(null);
+
+    const [people, setPeople] = useState<VideoPerson[]>([]);
+    const selection = useSelection();
+    const filter = useMemo<Filter>(() => {
+        if (savedFilter.kind !== 'people') return savedFilter;
+        const ids = savedFilter.ids.filter(each => people.some(person => person.id === each));
+        return ids.length > 0 ? { kind: 'people', ids } : { kind: 'preset', preset: 'all' };
+    }, [savedFilter, people]);
 
     const loadData = useCallback(async (silent = false) => {
         if (!id) return;
         if (!silent) setLoading(true);
 
         try {
-            const [libData, mediaData, collectionData] = await Promise.all([
-                libraryService.getLibraryById(id, serverId),
+            const libData = await libraryService.getLibraryById(id, serverId);
+            const [peopleData, mediaData, collectionData] = await Promise.all([
+                libData.type === 'HomeVideo' ? videoPeopleService.getPeople(id, serverId).catch(() => []) : [],
                 libraryService.getLibraryMedia(id, serverId),
                 collectionService.getLibraryCollections(id, serverId, isAdmin)
             ]);
 
             setLibrary(libData);
+            setPeople(peopleData);
             setLoadFailure(null);
             setCollections(collectionData);
 
@@ -523,6 +573,9 @@ function TitleLibraryPage() {
     useSignalREvent('LibraryUpdated', useCallback((updatedId: string) => {
         if (id && updatedId.toLowerCase() === id.toLowerCase()) loadData(true);
     }, [id, loadData]));
+
+    const holdsVideos = libraryType === 'HomeVideo';
+    useSignalREvent('VideoPeopleChanged', useCallback(() => { if (holdsVideos) void loadData(true); }, [holdsVideos, loadData]));
 
     // Unique values for category-based filters, derived from the loaded library.
     const filterValues = useMemo(() => {
@@ -566,6 +619,7 @@ function TitleLibraryPage() {
                     default: return true;
                 }
             }
+            if (filter.kind === 'people') return videoHasEveryone(i, filter.ids);
             // category filter
             switch (filter.category) {
                 case 'genre':
@@ -641,6 +695,8 @@ function TitleLibraryPage() {
         setShowMenu(false);
     };
 
+    const shownTab = activeTab === 'people' && !holdsVideos ? 'library' : activeTab;
+
     if (loading || !sortPreferenceLoaded) {
         return <LibrarySkeleton />;
     }
@@ -700,15 +756,18 @@ function TitleLibraryPage() {
                 <Tabs<LibraryTabKey>
                     tabs={[
                         { key: 'library', label: 'Library' },
+                        ...(holdsVideos ? [{ key: 'people' as const, label: 'People' }] : []),
                         { key: 'collections', label: 'Collections', badge: visibleCollections.length > 0 ? <span className="rounded-full px-1.5 py-0.5 text-[10px] font-semibold" style={{ background: 'var(--vora-accent-soft)', color: 'var(--vora-accent-text)' }}>{visibleCollections.length}</span> : undefined },
                         { key: 'recommendations', label: 'For You' },
                     ]}
-                    active={activeTab}
+                    active={shownTab}
                     onChange={setActiveTab}
                 />
             </div>
 
-            {activeTab === 'library' && (
+            {shownTab === 'people' && <div className="px-8 max-md:px-4 pt-6"><PeopleGrid people={people} serverId={serverId} onChanged={reloadQuietly} /></div>}
+
+            {shownTab === 'library' && (
                 <div className="relative pl-8 pr-14 pt-6 max-md:pl-4 max-md:pr-9" ref={gridRef}>
                     {items.length === 0 ? (
                         <EmptyState
@@ -717,7 +776,7 @@ function TitleLibraryPage() {
                         />
                     ) : (
                         <>
-                            <LibraryToolbar
+                            {selection.isOn ? <VideoSelectionBar videos={visibleItems} people={people} selection={selection} serverId={serverId} onChanged={reloadQuietly} /> : <LibraryToolbar
                                 filter={filter}
                                 onFilterChange={setFilter}
                                 sortBy={sortBy}
@@ -733,15 +792,17 @@ function TitleLibraryPage() {
                                 filterValues={filterValues}
                                 filterSubmenu={filterSubmenu}
                                 onFilterSubmenuChange={setFilterSubmenu}
-                                sortLabels={libraryType === 'HomeVideo' ? HOME_VIDEO_SORT_LABELS : SORT_LABELS}
-                            />
+                                sortLabels={holdsVideos ? HOME_VIDEO_SORT_LABELS : SORT_LABELS}
+                                people={people}
+                                onSelect={isAdmin && holdsVideos ? selection.start : undefined}
+                            />}
                             {visibleItems.length === 0 ? (
                                 <EmptyState
                                     title="No items match this filter"
                                     description="Try a different filter, or switch back to 'All'."
                                 />
                             ) : (
-                                <LibraryCards sections={sections} serverId={serverId} onOpen={openItem} onChanged={reloadQuietly} />
+                                <LibraryCards sections={sections} serverId={serverId} onOpen={openItem} onChanged={reloadQuietly} pickedIds={selection.ids} onPick={selection.isOn ? selection.toggle : undefined} />
                             )}
                         </>
                     )}

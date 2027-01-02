@@ -52,6 +52,8 @@ public class BackupCoverageTests : IClassFixture<VoraApiTestFactory>
         ["MediaItemMarkers"] = "library.media-edits",
         ["MediaArtwork"] = "library.media-edits",
         ["MediaSubtitleTracks"] = "library.media-edits",
+        ["VideoPeople"] = "library.video-people",
+        ["VideoPersonTags"] = "library.video-people",
         ["DiscoveryRowConfigs"] = "discovery.rows",
         ["RequestServers"] = "discovery.request-servers",
         ["UserMediaStates"] = "users.watch-history",

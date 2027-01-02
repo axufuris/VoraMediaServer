@@ -68,6 +68,14 @@ public class SearchManager(ISearchRepository repository, IMusicManager musicMana
             AllowedRatings = allowedMusicRatings,
             BlockUnratedContent = blockUnrated
         };
+        var people = await repository.SearchVideoPeopleAsync(query, limitPerCategory, new MediaAccessFilter
+        {
+            HasAllLibraryAccess = hasAllAccess,
+            AllowedLibraryIds = allowedLibs,
+            AllowedMovieRatings = allowedMovieRatings,
+            AllowedTvRatings = allowedTvRatings,
+            BlockUnratedContent = blockUnrated
+        }, cancellationToken);
         var music = await musicManager.SearchAsync(query, musicAccess, limitPerCategory);
         cancellationToken.ThrowIfCancellationRequested();
         var liveTv = liveTvViewer is null ? [] : await liveTvSearch.SearchAsync(query, liveTvViewer, cancellationToken: cancellationToken);
@@ -90,6 +98,7 @@ public class SearchManager(ISearchRepository repository, IMusicManager musicMana
             Audiobooks = audiobooks,
             Comics = comicResults,
             BookPeople = bookPeople,
+            People = people,
             LiveTv = liveTv
         };
     }

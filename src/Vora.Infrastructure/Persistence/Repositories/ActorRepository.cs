@@ -17,9 +17,6 @@ public class ActorRepository(VoraDbContext context) : IActorRepository
     public Task<Actor?> GetActorByIdAsync(Guid id) =>
         context.Actors.FindAsync(id).AsTask();
 
-    public Task<Actor?> GetActorByNameAsync(string name) =>
-        context.Actors.FirstOrDefaultAsync(a => a.Name == name);
-
     public async Task<List<Actor>> GetActorsByTmdbIdsOrNamesAsync(IEnumerable<int> tmdbIds, IEnumerable<string> names) =>
         await context.Actors
             .Where(a => tmdbIds.Contains(a.TmdbId) || names.Contains(a.Name))
@@ -49,10 +46,4 @@ public class ActorRepository(VoraDbContext context) : IActorRepository
 
     public Task AddActorsAsync(IEnumerable<Actor> actors) =>
         context.Actors.AddRangeAsync(actors);
-
-    public async Task AddActorAsync(Actor actor)
-    {
-        await context.Actors.AddAsync(actor);
-        await context.SaveChangesAsync();
-    }
 }

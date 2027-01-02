@@ -3225,6 +3225,59 @@ namespace Vora.Infrastructure.Migrations
                     b.ToTable("TrackPlayHistory");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Media.VideoPerson", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("Birthday")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("character varying(240)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("PhotoUrl")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NameKey")
+                        .IsUnique();
+
+                    b.ToTable("VideoPeople");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Media.VideoPersonTag", b =>
+                {
+                    b.Property<Guid>("PersonId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MediaItemId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("PersonId", "MediaItemId");
+
+                    b.HasIndex("MediaItemId");
+
+                    b.ToTable("VideoPersonTags");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Notifications.AdminNotification", b =>
                 {
                     b.Property<Guid>("Id")
@@ -7753,6 +7806,25 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("Track");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Media.VideoPersonTag", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Media.MediaItem", "MediaItem")
+                        .WithMany()
+                        .HasForeignKey("MediaItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Vora.Domain.Entities.Media.VideoPerson", "Person")
+                        .WithMany("Tags")
+                        .HasForeignKey("PersonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MediaItem");
+
+                    b.Navigation("Person");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Playlists.Playlist", b =>
                 {
                     b.HasOne("Vora.Domain.Entities.Users.UserProfile", "Profile")
@@ -8444,6 +8516,11 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("SubtitleTracks");
 
                     b.Navigation("VideoTracks");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Media.VideoPerson", b =>
+                {
+                    b.Navigation("Tags");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Playlists.Playlist", b =>

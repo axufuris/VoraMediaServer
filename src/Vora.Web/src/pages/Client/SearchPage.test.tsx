@@ -46,6 +46,7 @@ const local = (titles: string[]): AggregatedGlobalSearchResponse => ({
     audiobooks: [],
     comics: [],
     bookPeople: [],
+    videoPeople: [],
     failedServerIds: [],
     serverCount: 1,
 });

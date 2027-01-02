@@ -1,4 +1,5 @@
 ﻿using System.Linq.Expressions;
+using Vora.Application.VideoPeople.ViewModels;
 using System.Text.Json.Serialization;
 using Vora.Application.Actors.ViewModels;
 using Vora.Application.Media.ViewModels;
@@ -29,6 +30,7 @@ public class MediaDetailsVM
     public string? Resolution { get; set; }
     public Guid LibraryId { get; set; }
     public bool IsHomeVideo { get; set; }
+    public List<TaggedPersonVM>? People { get; set; }
     public string? LibraryArtworkProviderId { get; set; }
     public bool EnablePreviewDetection { get; set; }
     public List<Guid> CollectionIds { get; set; } = new();
