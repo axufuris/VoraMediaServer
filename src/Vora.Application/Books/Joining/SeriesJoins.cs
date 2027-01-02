@@ -15,12 +15,13 @@ public sealed record JoinableSeries(Guid Id, string Name)
 
 public static class SeriesJoins
 {
+    private const int BooksThatProveASeries = 3;
     private static readonly HashSet<string> SeriesWords = ["series", "books", "novels"];
 
     public static IReadOnlyList<Join> Find(IReadOnlyCollection<JoinableSeries> series, Func<JoinableSeries, JoinableSeries, bool> areKeptApart)
     {
         var joins = new List<Join>();
-        foreach (var family in series.Where(s => s.AuthorIds.Count > 0).GroupBy(s => Words(s.Name).LastOrDefault() ?? string.Empty).Where(f => f.Key.Length > 0))
+        foreach (var family in ByAuthor(series.Where(s => s.AuthorIds.Count > 0)))
         {
             var open = family.OrderByDescending(s => s.IsSetByHand).ThenByDescending(s => s.HasOtherNames).ThenByDescending(s => s.Books.Count).ThenBy(s => s.Name.Length).ThenBy(s => s.Id).ToList();
             for (var i = 0; i < open.Count; i++)
@@ -29,7 +30,7 @@ public static class SeriesJoins
                 for (var j = i + 1; j < open.Count; j++)
                 {
                     var (kept, merged) = (open[i], open[j]);
-                    if (kept.IsSetByHand && merged.IsSetByHand || members.Any(member => areKeptApart(member, merged)) || !AreOne(kept, merged)) continue;
+                    if (kept.IsSetByHand && merged.IsSetByHand || !AreOne(kept, merged) || members.Any(member => areKeptApart(member, merged))) continue;
 
                     joins.Add(new Join(kept.Id, merged.Id));
                     members.Add(merged);
@@ -48,6 +49,8 @@ public static class SeriesJoins
 
         var (first, second) = (Words(one.Name), Words(other.Name));
         var (shorter, longer) = first.Count <= second.Count ? (first, second) : (second, first);
+        if (shorter.Count == 0) return false;
+        if (shared >= BooksThatProveASeries && HoldOnlyShared(one.Books, shared) && HoldOnlyShared(other.Books, shared)) return true;
         if (!EndsWith(longer, shorter)) return false;
         return shared > 0 || one.Folders.Overlaps(other.Folders) || longer.Count == shorter.Count && shorter.Count > 1 && one.Books.Concat(other.Books).All(b => b.Position != null);
     }
@@ -59,6 +62,21 @@ public static class SeriesJoins
     }
 
     private static bool EndsWith(List<string> longer, List<string> shorter) => shorter.Count > 0 && longer.TakeLast(shorter.Count).SequenceEqual(shorter);
+
+    private static IEnumerable<List<JoinableSeries>> ByAuthor(IEnumerable<JoinableSeries> series)
+    {
+        var groups = new List<(HashSet<Guid> Authors, List<JoinableSeries> Series)>();
+        foreach (var one in series)
+        {
+            var near = groups.Where(group => group.Authors.Overlaps(one.AuthorIds)).ToList();
+            groups.RemoveAll(near.Contains);
+            groups.Add((near.SelectMany(group => group.Authors).Concat(one.AuthorIds).ToHashSet(), [.. near.SelectMany(group => group.Series), one]));
+        }
+        return groups.Select(group => group.Series);
+    }
+
+    private static bool HoldOnlyShared(IReadOnlyList<PlacedBook> books, int shared) =>
+        books.All(b => b.WorkId != null && b.Position != null) && books.Select(b => b.WorkId).Distinct().Count() == shared;
 
     private static int? SharedBooks(IReadOnlyList<PlacedBook> one, IReadOnlyList<PlacedBook> other)
     {

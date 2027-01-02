@@ -10,6 +10,7 @@ using NSubstitute;
 using Vora.Application.Analysis;
 using Vora.Application.Books;
 using Vora.Application.Books.Import;
+using Vora.Application.Books.Joining;
 using Vora.Application.Books.Reading;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Comics.Pdf;
@@ -768,7 +769,8 @@ public sealed class PostgresEbookTests(PostgresDatabase database) : IClassFixtur
         await using var db = database.NewContext();
         db.CatalogLinks.AddRange(
             new CatalogLink { MediaItemId = books.Single(b => b.Title == "Salt").Id, ProviderId = "one", ExternalId = "1" },
-            new CatalogLink { MediaItemId = books.Single(b => b.Title == "Tide").Id, ProviderId = "one" });
+            new CatalogLink { MediaItemId = books.Single(b => b.Title == "Tide").Id, ProviderId = "one" },
+            new CatalogLink { MediaItemId = books.Single(b => b.Title == "Ferry").Id, ProviderId = WorkIdSources.WikidataPlugin, ExternalId = "Q1" });
         await db.SaveChangesAsync(Token);
 
         var page = await UseAsync((repository, _) => repository.ListAsync(new BookListQuery { LibraryId = _libraryId, UnmatchedOnly = true }, _profileId, _everything, Token));

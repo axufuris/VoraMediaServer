@@ -456,7 +456,10 @@ public class TaskQueueManager : ITaskQueueManager
     private static async Task JoinBooksAsync(IServiceProvider sp, Guid? libraryId, CancellationToken cancellationToken)
     {
         await sp.GetRequiredService<IWorkIdFinder>().FindAsync(cancellationToken);
-        if (await sp.GetRequiredService<IReadingJoiner>().JoinAsync(cancellationToken) > 0 && libraryId is { } changed) await sp.GetRequiredService<IClientNotifier>().NotifyLibraryUpdatedAsync(changed);
+        var joiner = sp.GetRequiredService<IReadingJoiner>();
+        var joined = await joiner.JoinAsync(cancellationToken);
+        if (await sp.GetRequiredService<IWorkFinder>().FindAsync(cancellationToken) > 0) joined += await joiner.JoinAsync(cancellationToken);
+        if (joined > 0 && libraryId is { } changed) await sp.GetRequiredService<IClientNotifier>().NotifyLibraryUpdatedAsync(changed);
     }
 
     public void QueueFindReadAlong() =>

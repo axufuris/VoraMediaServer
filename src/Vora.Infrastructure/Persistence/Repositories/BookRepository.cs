@@ -4,6 +4,7 @@ using Vora.Application.Artwork.Collages;
 using Vora.Application.Artwork.Drawn;
 using Vora.Application.Books;
 using Vora.Application.Books.Details;
+using Vora.Application.Books.Joining;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Books.ViewModels;
 using Vora.Application.Media;
@@ -27,7 +28,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
         if (query.PersonId is { } personId) shelf = shelf.Where(b => b.Cast.Any(c => c.ActorId == personId));
         if (query.SeriesId is { } seriesId) shelf = shelf.Where(b => b.SeriesId == seriesId);
         if (query.FavoritesOnly) shelf = shelf.Where(b => context.ProfileFavorites.Any(f => f.ProfileId == profileId && f.MediaItemId == b.Id));
-        if (query.UnmatchedOnly) shelf = shelf.Where(b => !context.CatalogLinks.Any(l => l.MediaItemId == b.Id && l.ExternalId != null));
+        if (query.UnmatchedOnly) shelf = shelf.Where(b => !context.CatalogLinks.Any(l => l.MediaItemId == b.Id && l.ExternalId != null && l.ProviderId != WorkIdSources.WikidataPlugin));
 
         var books = OnePerWork(shelf);
         books = Matching(books, query.Search);
