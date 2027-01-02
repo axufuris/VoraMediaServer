@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Vora.Api.Extensions;
+using Vora.Api.Middleware;
 using Vora.Application.FileSystem;
 using Vora.Application.Settings;
 using Vora.Application.Streaming;
@@ -89,11 +90,13 @@ public static class StreamingEndpoints
             .RequireAuthorization();
         group.MapPut("/sessions/{sessionId:guid}/ping", PingSessionAsync)
             .WithName("PingStream")
+            .OpenOutsideHours()
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status404NotFound)
             .RequireAuthorization();
         group.MapDelete("/sessions/{sessionId:guid}", StopSessionAsync)
             .WithName("StopStream")
+            .OpenOutsideHours()
             .Produces(StatusCodes.Status204NoContent)
             .RequireAuthorization();
         group.MapGet("/bandwidth-sample", GetBandwidthSample)
@@ -552,8 +555,10 @@ public static class StreamingEndpoints
         decision.SelectedSubtitleStreamIndex = pickedSubtitleIdx;
         decision.SelectedSubtitleExternalPath = pickedSubtitle?.ExternalFilePath;
         decision.SourceVideoCodec = pickedVideo?.Codec;
-        decision.SourceWidth = pickedVideo?.Width ?? 0;
-        decision.SourceHeight = pickedVideo?.Height ?? 0;
+        var displayed = PictureTurn.Displayed(pickedVideo?.Width, pickedVideo?.Height, pickedVideo?.Rotation);
+        decision.SourceWidth = displayed?.Width ?? 0;
+        decision.SourceHeight = displayed?.Height ?? 0;
+        decision.SourceIsTurned = PictureTurn.IsTurned(pickedVideo?.Rotation);
         decision.SourceAudioCodec = pickedAudio?.Codec;
         decision.SourceDurationSeconds = part?.Duration?.TotalSeconds ?? 0.0;
         decision.StartPositionSeconds = session.StartPosition;

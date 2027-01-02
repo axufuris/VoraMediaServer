@@ -44,3 +44,29 @@ A cover the spoiler guard hides (`docs/reading-up-next.md`) stays empty: `HideAs
 Titles are set in Literata, the reader's own font (SIL OFL 1.1, its licence is beside the files in `Assets/Fonts`). ImageSharp can't read every letter of the variable font, so the files are one fixed weight cut from the reader's copies with `tools/build-cover-fonts.py` (Python with `fonttools` and `brotli`).
 
 Literata has Latin, Greek and Cyrillic letters. Other alphabets use a font of the machine: the Docker image has DejaVu, which adds Arabic and some others, and Windows has fonts for nearly all. **A title no font can write, such as a Japanese one in Docker, gets the picture without words**, never empty boxes.
+
+## Combined covers
+
+A series of books, a story arc and a character have no cover of their own, so the server combines the covers of their titles into one picture (`Vora.Application/Artwork/Collages`).
+
+`CoverCollageAddress.For(covers)` decides what is shown:
+
+| Covers | Result |
+|---|---|
+| 0 | null; the list falls back (a book series to a drawn cover, a comic topic to the app's own empty tile) |
+| 1 | that cover's own address |
+| 2 or 3 | covers lying over each other, the first on top, on a dark blurred copy of the first |
+| 4 or more | the first four as a grid |
+
+The address is `/api/artwork/vora/collage/{id}-{id}.jpg?v={version}`. It holds the ids of the titles shown, so **the list that makes it decides what a viewer sees**: give it only titles the viewer may open and that `SpoilerGuard.FindHiddenAsync` leaves visible. The released apps resize it like any Vora poster. The picture is square when every title is an audiobook, otherwise 2:3.
+
+`ArtworkThumbnailService` draws it from the covers' own cached thumbnails and keeps it under a key made of those covers, so a changed cover gives a new picture and a cover that can't be read is left out until it can. **Raise `CoverCollage.DesignVersion` when the design changes.**
+
+Which covers are used:
+
+- **Book series:** the first four in series order.
+- **Story arc:** the first four in the arc's reading order.
+- **Character or team:** four of its issues in an order mixed from both ids, so the characters of one series don't all look the same but each always looks the same.
+- **Comic creator** (a circle): one cover, from an issue they drew the cover of when there is one.
+
+A picture of the topic or person itself always wins. Combined covers use only covers from the viewer's own library, never a picture from an online source.

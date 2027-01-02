@@ -19,6 +19,7 @@ export const NAV_ICON_PATHS: Record<string, ReactNode> = {
     watchlist: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />,
     calendar: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />,
     livetv: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 21h6m-3-3v3M4 4h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V5a1 1 0 011-1z" />,
+    downloads: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v12m-5-5l5 5 5-5M4 20h16" />,
     dvr: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />,
     audio: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19V6l12-3v13M9 19c0 1.657-1.79 3-4 3s-4-1.343-4-3 1.79-3 4-3 4 1.343 4 3zm12-3c0 1.657-1.79 3-4 3s-4-1.343-4-3 1.79-3 4-3 4 1.343 4 3z" />,
     music: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19V6l12-3v13M9 19c0 1.657-1.79 3-4 3s-4-1.343-4-3 1.79-3 4-3 4 1.343 4 3z" />,
@@ -31,7 +32,7 @@ export const NAV_ICON_PATHS: Record<string, ReactNode> = {
     Audiobook: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 14v-2a8 8 0 0116 0v2 M4 14h3v6H6a2 2 0 01-2-2v-4z M20 14h-3v6h1a2 2 0 002-2v-4z" />,
     EBook: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2z M12 6.5v14" />,
     Comic: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 3h16v18H4z M4 11h16 M13 3v8 M9 11v10" />,
-    HomeVideo: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 6a2 2 0 012-2h10a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V6z M17 10l4-2v8l-4-2z M7 8h6 M7 12h4" />,
+    HomeVideo: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z M10 9l5 3-5 3z" />,
 };
 
 export const renderNavIcon = (key: string | undefined, sizeClass: string): ReactNode => {

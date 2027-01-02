@@ -7,6 +7,7 @@ using Vora.Application.Artwork;
 using Vora.Application.Books;
 using Vora.Application.Books.Details;
 using Vora.Application.Books.Editing;
+using Vora.Application.Books.Joining;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Comics;
 using Vora.Application.Comics.Scanning;
@@ -26,6 +27,7 @@ using Vora.Infrastructure.Backups.Sections;
 using Vora.Infrastructure.Persistence;
 using Vora.Infrastructure.Persistence.Repositories;
 using Vora.Infrastructure.Tests.Backups;
+using Vora.Plugins.Dtos;
 using BookFormat = Vora.Domain.Enums.BookFormat;
 
 namespace Vora.Infrastructure.Tests.Postgres;
@@ -65,14 +67,14 @@ public sealed class PostgresReadingEditTests(PostgresDatabase database) : IClass
         return await act(new ReadingEditManager(new ReadingEditRepository(db, gate), new ReadingNameRepository(db, gate), comics, _thumbnails, _tasks, Substitute.For<IClientNotifier>()));
     }
 
-    private async Task<Guid> ScanBookAsync(string title, string author, string? series = null, decimal? position = null, string? publisher = null)
+    private async Task<Guid> ScanBookAsync(string title, string author, string? series = null, decimal? position = null, string? publisher = null, string folder = "read")
     {
         await using var db = database.NewContext();
         var saved = await new BookScanRepository(db, new MediaRepository(NullLogger<MediaRepository>.Instance, db), new ReferenceWriteGate()).SaveAsync(new EbookScanRecord
         {
             LibraryId = _bookLibraryId,
-            FolderPath = $"/books/{_tag}/{title}",
-            FilePath = $"/books/{_tag}/{title}/book.epub",
+            FolderPath = $"/books/{_tag}/{folder}/{title}",
+            FilePath = $"/books/{_tag}/{folder}/{title}/book.epub",
             SizeBytes = 10,
             Container = "epub",
             Publisher = publisher,
@@ -254,7 +256,7 @@ public sealed class PostgresReadingEditTests(PostgresDatabase database) : IClass
     {
         await SeedAsync();
         var first = await ScanBookAsync("One", Author, "The Lights " + _tag, 1);
-        var second = await ScanBookAsync("Two", PenName, "The Lights " + _tag, 2);
+        var second = await ScanBookAsync("Two", PenName, "The Lamps " + _tag, 2);
         var (kept, merged) = (PersonId(await BookAsync(first)), PersonId(await BookAsync(second)));
         Assert.NotEqual((await BookAsync(first)).SeriesId, (await BookAsync(second)).SeriesId);
         await AddAsync(new ProfileFavorite { ProfileId = _profileId, ActorId = merged });
@@ -262,15 +264,15 @@ public sealed class PostgresReadingEditTests(PostgresDatabase database) : IClass
         Assert.Equal(NameChange.InUse, await ManageAsync(m => m.AddNameAsync(kept, PenName, Token)));
         Assert.Equal(NameChange.InUse, await ManageAsync(m => m.RenameAsync(NamedKind.Person, kept, PenName, Token)));
         Assert.Equal(NameChange.Done, await ManageAsync(m => m.MergeAsync(NamedKind.Person, kept, merged, Token)));
-        await ScanBookAsync("Two", PenName, "The Lights " + _tag, 2);
+        await ScanBookAsync("Two", PenName, "The Lamps " + _tag, 2);
         var third = await ScanBookAsync("Three", PenName, "The Lights " + _tag, 3);
 
         foreach (var id in new[] { second, third })
         {
             var book = await BookAsync(id);
             Assert.Equal((kept, Author), (PersonId(book), book.Authors));
-            Assert.Equal((await BookAsync(first)).SeriesId, book.SeriesId);
         }
+        Assert.Equal((await BookAsync(first)).SeriesId, (await BookAsync(third)).SeriesId);
         await using var db = database.NewContext();
         Assert.False(await db.Actors.AnyAsync(a => a.Id == merged, Token));
         Assert.Equal(1, await db.ProfileFavorites.CountAsync(f => f.ActorId == kept, Token));
@@ -413,6 +415,206 @@ public sealed class PostgresReadingEditTests(PostgresDatabase database) : IClass
     {
         await using var db = database.NewContext();
         return await act(db);
+    }
+
+    private async Task CreditAsync(Guid bookId, string provider, string authorId, string name)
+    {
+        await using var db = database.NewContext();
+        var match = new BookMetadata { ProviderId = bookId.ToString("N"), Title = "Found", Authors = [new BookPerson(name, authorId)] };
+        await new BookDetailsRepository(db, new ReferenceWriteGate()).SaveFoundAsync(bookId, provider, new FoundBook(match, null, null, null, provider), false, Token);
+    }
+
+    private Task<Guid> AuthorOfAsync(Guid bookId) => DatabaseAsync(db => db.MediaCastMembers.Where(c => c.MediaItemId == bookId).Select(c => c.ActorId).FirstAsync(Token));
+
+    private Task<int> JoinAsync() => DatabaseAsync(db => new ReadingJoiner(db, new ReferenceWriteGate(), NullLogger<ReadingJoiner>.Instance).JoinAsync(Token));
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Authors_a_catalog_lists_as_one_person_join_by_themselves_until_an_admin_splits_them()
+    {
+        await SeedAsync();
+        var (one, two, three) = (await ScanBookAsync("One", Author), await ScanBookAsync("Two", Author), await ScanBookAsync("Three", PenName));
+        await CreditAsync(one, "library", "P" + _tag, Author);
+        await CreditAsync(three, "library", "P" + _tag, Author);
+
+        Assert.Equal(1, await JoinAsync());
+        Assert.Equal(await AuthorOfAsync(one), await AuthorOfAsync(three));
+        Assert.Equal(0, await JoinAsync());
+
+        var names = await ManageAsync(async m => await m.GetNamesAsync(NamedKind.Person, await AuthorOfAsync(one), Token)) ?? throw new InvalidOperationException("No such person.");
+        await ManageAsync(async m => await m.ForgetNameAsync(NamedKind.Person, await AuthorOfAsync(one), names.OtherNames.Single().Id, Token));
+        await ScanBookAsync("Three", PenName);
+        await CreditAsync(three, "library", "P" + _tag, Author);
+        Assert.NotEqual(await AuthorOfAsync(one), await AuthorOfAsync(three));
+        Assert.Equal(0, await JoinAsync());
+
+        await ManageAsync(async m => await m.MergeAsync(NamedKind.Person, await AuthorOfAsync(one), await AuthorOfAsync(three), Token));
+        Assert.Equal(await AuthorOfAsync(one), await AuthorOfAsync(three));
+        Assert.False(await DatabaseAsync(db => db.KeptApart.AnyAsync(k => k.MatchKey.EndsWith(_tag) || k.OtherKey.EndsWith(_tag), Token)));
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_joined_name_with_initials_is_known_again_with_and_without_spaces()
+    {
+        await SeedAsync();
+        var (one, two) = (await ScanBookAsync("One", "Ada Bea Lamp" + _tag), await ScanBookAsync("Two", $"A. B. Lamp{_tag}"));
+        await CreditAsync(one, "library", "P" + _tag, "Ada Bea Lamp" + _tag);
+        await CreditAsync(two, "library", "P" + _tag, "Ada Bea Lamp" + _tag);
+
+        Assert.Equal(1, await JoinAsync());
+        await ScanBookAsync("Two", $"A. B. Lamp{_tag}");
+        var three = await ScanBookAsync("Three", $"A.B. Lamp{_tag}");
+
+        Assert.Equal(await AuthorOfAsync(one), await AuthorOfAsync(two));
+        Assert.Equal(await AuthorOfAsync(one), await AuthorOfAsync(three));
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Different_authors_stay_apart()
+    {
+        await SeedAsync();
+        var (one, other) = (await ScanBookAsync("One", Author), await ScanBookAsync("Two", "Bea Example " + _tag));
+        var sameInitial = await ScanBookAsync("Three", PenName);
+        await CreditAsync(one, "library", "P" + _tag, Author);
+        await CreditAsync(other, "library", "P" + _tag, "Bea Example " + _tag);
+        await CreditAsync(sameInitial, "library", "Q" + _tag, PenName);
+
+        Assert.Equal(0, await JoinAsync());
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_split_series_joins_by_itself_until_an_admin_takes_the_name_away()
+    {
+        await SeedAsync();
+        var (one, two) = (await ScanBookAsync("One", Author, $"{_tag} Moon Diary", 1), await ScanBookAsync("Two", Author, $"{_tag} Moon Diary", 2));
+        var three = await ScanBookAsync("Three", Author, $"{_tag} Moon Diarys", 3);
+        var clash = await ScanBookAsync("Four", Author, $"{_tag} Moons Diary", 2);
+        await ScanBookAsync("Five", Author, $"{_tag} Moons Diary", 3);
+
+        Assert.Equal(1, await JoinAsync());
+        var kept = (await BookAsync(one)).SeriesId ?? Guid.Empty;
+        Assert.Equal(kept, (await BookAsync(three)).SeriesId);
+        Assert.NotEqual(kept, (await BookAsync(clash)).SeriesId);
+        await ScanBookAsync("Three", Author, $"{_tag} Moon Diarys", 3);
+        Assert.Equal(kept, (await BookAsync(three)).SeriesId);
+
+        var names = await ManageAsync(m => m.GetNamesAsync(NamedKind.BookSeries, kept, Token)) ?? throw new InvalidOperationException("No such series.");
+        await ManageAsync(m => m.ForgetNameAsync(NamedKind.BookSeries, kept, names.OtherNames.Single().Id, Token));
+        await ScanBookAsync("Three", Author, $"{_tag} Moon Diarys", 3);
+        Assert.NotEqual(kept, (await BookAsync(three)).SeriesId);
+        Assert.Equal(0, await JoinAsync());
+
+        var archive = new MemoryBackupArchive();
+        await DatabaseAsync(async db => { await Names(db).WriteAsync(archive, Token); return true; });
+        await DatabaseAsync(db => db.KeptApart.ExecuteDeleteAsync(Token));
+        await DatabaseAsync(db => Names(db).ReadAsync(archive, Token));
+        Assert.Equal(0, await JoinAsync());
+        Assert.Equal(kept, (await BookAsync(two)).SeriesId);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_series_numbered_in_two_ways_joins_and_keeps_one_numbering_after_later_scans()
+    {
+        await SeedAsync();
+        var (name, other) = ($"{_tag} Harbor", $"The Chronicles of {_tag} Harbor");
+        string[] titles = ["One", "Two", "Three"];
+        var (read, listened) = (new List<Guid>(), new List<Guid>());
+        for (var i = 0; i < titles.Length; i++) read.Add(await ScanBookAsync(titles[i], Author, name, i + 1));
+        foreach (var number in new[] { 4, 5 }) await ScanBookAsync($"Later {number}", Author, name, number);
+        await DatabaseAsync(db => db.Books.Where(b => read.Contains(b.Id)).ExecuteUpdateAsync(set => set.SetProperty(b => b.Format, BookFormat.Audiobook), Token));
+        for (var i = 0; i < titles.Length; i++) listened.Add(await ScanBookAsync(titles[i], Author, other, (i + 1) % 3 + 1, folder: "heard"));
+        var extra = await ScanBookAsync("Prequel", Author, other, 1, folder: "heard");
+
+        Assert.Equal(1, await JoinAsync());
+        async Task OneNumberingAsync()
+        {
+            var kept = (await BookAsync(read[0])).SeriesId;
+            Assert.NotNull(kept);
+            for (var i = 0; i < titles.Length; i++)
+            {
+                foreach (var book in new[] { await BookAsync(read[i]), await BookAsync(listened[i]) }) Assert.Equal((kept, (decimal?)(i + 1)), (book.SeriesId, book.SeriesPosition));
+            }
+            var unnumbered = await BookAsync(extra);
+            Assert.Equal((kept, null), (unnumbered.SeriesId, unnumbered.SeriesPosition));
+        }
+        await OneNumberingAsync();
+
+        for (var i = 0; i < titles.Length; i++) await ScanBookAsync(titles[i], Author, other, (i + 1) % 3 + 1, folder: "heard");
+        await ScanBookAsync("Prequel", Author, other, 1, folder: "heard");
+        await OneNumberingAsync();
+        Assert.Equal(0, await JoinAsync());
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Only_matches_older_than_the_rules_are_asked_about_again()
+    {
+        await SeedAsync();
+        var (one, two, settled) = (await ScanBookAsync("One", Author), await ScanBookAsync("Two", PenName), await ScanBookAsync("Three", "Zed Other " + _tag));
+        foreach (var id in new[] { one, two, settled }) await CreditAsync(id, "library", "P" + id.ToString("N"), Author);
+        Task<List<Guid>> AskAsync(DateTime before) => DatabaseAsync(db => new BookDetailsRepository(db, new ReferenceWriteGate()).GetToAskAgainAsync(_bookLibraryId, ["library"], before, Token));
+
+        (await AskAsync(DateTime.UtcNow.AddHours(1))).Should().BeEquivalentTo([one, two]);
+        (await AskAsync(DateTime.UtcNow.AddHours(-1))).Should().BeEmpty();
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Two_formats_link_by_a_work_id_and_stay_apart_once_an_admin_unlinks_them()
+    {
+        await SeedAsync();
+        var (read, listened) = (await ScanBookAsync("Whale Hunt", Author), await ScanBookAsync("Long Voyage", Author));
+        await DatabaseAsync(db => db.Books.Where(b => b.Id == listened).ExecuteUpdateAsync(set => set.SetProperty(b => b.Format, BookFormat.Audiobook), Token));
+        await DatabaseAsync(async db =>
+        {
+            var ids = new WorkIdRepository(db);
+            var wanted = await ids.GetWithoutIdsAsync(Token);
+            wanted.Where(b => b.BookId == read || b.BookId == listened).Should().OnlyContain(b => !b.WasAsked && b.Files.Count == 1);
+            await ids.SaveAsync(new Dictionary<Guid, List<string>> { [read] = ["gr:" + _tag], [listened] = ["gr:" + _tag, "ol:W" + _tag] }, Token);
+            (await ids.GetWithoutIdsAsync(Token)).Should().NotContain(b => b.BookId == read);
+            return true;
+        });
+
+        Assert.Equal(1, await JoinAsync());
+        Assert.Equal((await BookAsync(read)).WorkId, (await BookAsync(listened)).WorkId);
+        Assert.Equal(0, await JoinAsync());
+
+        await DatabaseAsync(db => new EditionRepository(db).UnlinkAsync(listened, Token));
+        Assert.Equal(0, await JoinAsync());
+        Assert.NotEqual((await BookAsync(read)).WorkId, (await BookAsync(listened)).WorkId);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task Books_that_got_one_catalog_id_earlier_are_linked_later()
+    {
+        await SeedAsync();
+        var (older, newer) = (await ScanBookAsync("Whale Hunt", Author), await ScanBookAsync("Long Voyage", Author));
+        var match = new BookMetadata { ProviderId = "W" + _tag, Title = "Found" };
+        await DatabaseAsync(db => db.Books.Where(b => b.Id == newer).ExecuteUpdateAsync(set => set.SetProperty(b => b.Format, BookFormat.Audiobook), Token));
+        foreach (var id in new[] { newer, older }) await DatabaseAsync(async db => { await new BookDetailsRepository(db, new ReferenceWriteGate()).SaveFoundAsync(id, "openlibrary_books", new FoundBook(match, null, null, null, "Open Library"), false, Token); return true; });
+        Assert.Equal((await BookAsync(older)).WorkId, (await BookAsync(newer)).WorkId);
+
+        var apart = new BookWork { Title = "Apart", MatchKey = "apart|" + _tag };
+        await AddAsync(apart);
+        await DatabaseAsync(db => db.Books.Where(b => b.Id == newer).ExecuteUpdateAsync(set => set.SetProperty(b => b.WorkId, apart.Id), Token));
+        Assert.Equal(1, await JoinAsync());
+        Assert.Equal((await BookAsync(older)).WorkId, (await BookAsync(newer)).WorkId);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task One_book_under_two_titles_links_once_a_source_names_it()
+    {
+        await SeedAsync();
+        var (read, listened) = (await ScanBookAsync("Whale Hunt", Author), await ScanBookAsync("Long Voyage", Author));
+        await DatabaseAsync(db => db.Books.Where(b => b.Id == listened).ExecuteUpdateAsync(set => set.SetProperty(b => b.Format, BookFormat.Audiobook), Token));
+        Task<IReadOnlyList<BookToName>> AloneAsync() => DatabaseAsync(db => new WorkRepository(db).GetWithoutOtherHalfAsync(WorkIdSources.WikidataPlugin, DateTime.UtcNow.AddDays(-30), 1000, Token));
+        async Task SaveAsync(Guid id, string? work) => await DatabaseAsync(async db => { await new WorkRepository(db).SaveAsync(id, WorkIdSources.WikidataPlugin, work, Token); return true; });
+
+        (await AloneAsync()).Select(b => b.Id).Should().Contain([read, listened]);
+        await SaveAsync(read, null);
+        (await AloneAsync()).Select(b => b.Id).Should().Contain(listened).And.NotContain(read);
+        foreach (var id in new[] { read, listened }) await SaveAsync(id, "Q" + _tag);
+
+        Assert.Equal(1, await JoinAsync());
+        Assert.Equal((await BookAsync(read)).WorkId, (await BookAsync(listened)).WorkId);
+        (await AloneAsync()).Select(b => b.Id).Should().NotContain([read, listened]);
     }
 
     private static ReadingNamesBackupSection Names(VoraDbContext db)

@@ -5,6 +5,7 @@ using Vora.Application.Metadata;
 using Vora.Domain.Entities.Actors;
 using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Comics;
+using Vora.Domain.Enums;
 using Vora.Infrastructure.Persistence;
 using Vora.Infrastructure.Persistence.Repositories;
 
@@ -13,6 +14,8 @@ namespace Vora.Infrastructure.Backups.Sections;
 public sealed record SavedReadingName(string Name, string Key);
 
 public sealed record SavedReadingNames(string Name, string Key, string? Library, List<SavedReadingName> Others);
+
+public sealed record SavedKeptApart(KeptApartKind Kind, string Key, string Other);
 
 public sealed class ReadingNamesBackupSection(VoraDbContext db, ReferenceWriteGate gate, IComicScanRepository comics) : IBackupSection
 {
@@ -39,6 +42,9 @@ public sealed class ReadingNamesBackupSection(VoraDbContext db, ReferenceWriteGa
             .Select(s => new SavedReadingNames(s.Title, s.SeriesKey, s.Library.Name, s.OtherNames.OrderBy(n => n.SeriesKey).Select(n => new SavedReadingName(n.Name, n.SeriesKey)).ToList()))
             .ToListAsync(ct);
 
+        var keptApart = await db.KeptApart.AsNoTracking().OrderBy(k => k.Kind).ThenBy(k => k.MatchKey).ThenBy(k => k.OtherKey).Select(k => new SavedKeptApart(k.Kind, k.MatchKey, k.OtherKey)).ToListAsync(ct);
+
+        await writer.WriteJsonAsync($"{Key}/kept-apart.json", keptApart, ct);
         await writer.WriteJsonAsync($"{Key}/people.json", people, ct);
         await writer.WriteJsonAsync($"{Key}/book-series.json", books, ct);
         await writer.WriteJsonAsync($"{Key}/comic-series.json", comicSeries, ct);
@@ -50,12 +56,15 @@ public sealed class ReadingNamesBackupSection(VoraDbContext db, ReferenceWriteGa
         var books = await reader.ReadJsonAsync<List<SavedReadingNames>>($"{Key}/book-series.json", ct) ?? [];
         var comicSeries = await reader.ReadJsonAsync<List<SavedReadingNames>>($"{Key}/comic-series.json", ct) ?? [];
 
+        var keptApart = await reader.ReadJsonAsync<List<SavedKeptApart>>($"{Key}/kept-apart.json", ct) ?? [];
+
         var tally = new BackupSkipTally();
         var restored = 0;
         var changed = new List<Guid>();
         await gate.RunAsync(async () =>
         {
             db.ChangeTracker.Clear();
+            foreach (var saved in keptApart) await ReadingNames.KeepApartAsync(db, saved.Kind, saved.Key, saved.Other, ct);
             foreach (var saved in people)
             {
                 if (await RestorePersonAsync(saved, ct)) restored++;

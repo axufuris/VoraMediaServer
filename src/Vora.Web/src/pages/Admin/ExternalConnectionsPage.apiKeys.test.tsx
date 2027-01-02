@@ -56,7 +56,7 @@ const SECRET = 'vora_' + 'ab'.repeat(32);
 const grant: AccessGrant = {
     hasAllLibraryAccess: true, allowedLibraryIds: [], hasAllIptvAccess: true, allowedIptvPlaylistIds: [], canRequestMedia: true,
     requestApproval: 'ServerDefault', enableAiRecommendations: false, canRecordLiveTv: false, dvrStorageQuotaBytes: 0,
-    canTimeshiftIptv: false, canAddCustomPodcastFeeds: false, canUseDiscover: true, canUseReleaseCalendar: true, canSearchSubtitles: false, canUseReadAlong: false, canDownloadBookFiles: false
+    canTimeshiftIptv: false, canAddCustomPodcastFeeds: false, canUseDiscover: true, canUseReleaseCalendar: true, canSearchSubtitles: false, canUseReadAlong: false, canDownloadBookFiles: false, canSaveOffline: false, bestOfflineQuality: 'Original'
 };
 
 const profile = (id: string, name: string, isAdmin: boolean): UserProfileVM => ({
@@ -453,7 +453,7 @@ describe('ExternalConnectionsPage, API Keys tab', () => {
         renderTab();
 
         const modal = within(await openCreate());
-        const note = /This profile has access hours/;
+        const note = /This profile has allowed hours/;
         fireEvent.change(modal.getByLabelText(/^Acts as/), { target: { value: 'p-kids' } });
         expect(modal.getByText(note)).toBeInTheDocument();
 

@@ -23,6 +23,7 @@ public sealed class CatalogAnswer<T> where T : class
     public CatalogStatus Status { get; private init; }
     public CatalogProblem Problem { get; private init; }
     public DateTime? RetryAtUtc { get; private init; }
+    public bool IsOneFailure => Status == CatalogStatus.Unavailable && Problem == CatalogProblem.Unreachable && RetryAtUtc == null;
     public T? Value { get; private init; }
 
     public static CatalogAnswer<T> Found(T value) => new() { Status = CatalogStatus.Found, Value = value };

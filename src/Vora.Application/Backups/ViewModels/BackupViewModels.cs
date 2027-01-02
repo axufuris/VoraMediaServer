@@ -57,7 +57,9 @@ public sealed class BackupSettingsVM
     public string EffectiveDirectory { get; set; } = string.Empty;
     public DateTime? LastSuccessfulRunUtc { get; set; }
     public DateTime? NextScheduledRunUtc { get; set; }
+    // The zone the times above are in, which is the viewer's own when they can be told in it.
     public string ScheduleTimeZone { get; set; } = string.Empty;
+    public string SetInTimeZone { get; set; } = string.Empty;
     public List<string>? IncludedSectionKeys { get; set; }
     public List<AvailableSectionVM> AvailableSections { get; set; } = new();
 }

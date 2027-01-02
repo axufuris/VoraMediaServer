@@ -16,6 +16,7 @@ public sealed partial class OpenLibraryBookProvider : IBookMetadataProvider, IPl
     public const string BaseUrl = "https://openlibrary.org/";
     public const int MaxTags = 30;
     private const int SearchLimit = 20;
+    private const int FewRatings = 5;
     internal const string SearchFields = "key,title,subtitle,author_name,author_key,first_publish_year,cover_i,number_of_pages_median,ratings_average,ratings_count,series_key,series_name,series_position";
     private static readonly string[] DateFormats = ["yyyy-MM-dd", "MMMM d, yyyy", "MMM d, yyyy", "MMM dd, yyyy", "d MMMM yyyy", "d MMM yyyy", "yyyy/MM/dd"];
     internal static readonly CatalogGate SharedGate = new(new CatalogGateOptions(TimeSpan.FromMilliseconds(1100)));
@@ -55,18 +56,30 @@ public sealed partial class OpenLibraryBookProvider : IBookMetadataProvider, IPl
                 : CatalogAnswer<BookMetadata>.NotFound();
         }
 
+        if (query.Title != null) query = query with { Title = CatalogNames.WithoutEdition(query.Title) };
+        BookMetadata? titledOtherwise = null;
         if (Isbns.Clean(query.Isbn) is { } isbn)
         {
             var byIsbn = await FindByIsbnAsync(isbn, cancellationToken);
             if (byIsbn.Status == CatalogStatus.Unavailable) return byIsbn;
-            if (byIsbn.Value is { } book && BookMatcher.Agrees(query, book)) return byIsbn;
+            if (byIsbn.Value is { } book && BookMatcher.Agrees(query, book))
+            {
+                if (BookMatcher.TitlesAgree(query, book)) return byIsbn;
+                titledOtherwise = book;
+            }
         }
 
         var found = await SearchBooksAsync(query, cancellationToken);
-        if (found.Value == null) return found.Without<IReadOnlyList<BookMetadata>, BookMetadata>();
-        return BookMatcher.Pick(query, found.Value) is { } match
-            ? await LoadWorkAsync(match.ProviderId, null, match, cancellationToken)
-            : CatalogAnswer<BookMetadata>.NotFound();
+        if (found.Status == CatalogStatus.Unavailable) return found.Without<IReadOnlyList<BookMetadata>, BookMetadata>();
+        var match = found.Value == null ? null : BookMatcher.Pick(query, found.Value);
+        if ((match?.RatingCount ?? 0) < FewRatings)
+        {
+            var known = await FindByOtherTitleAsync(query, cancellationToken);
+            if (known.Status == CatalogStatus.Unavailable) return known;
+            match = known.Value ?? match;
+        }
+        if (match != null) return await LoadWorkAsync(match.ProviderId, null, match, cancellationToken);
+        return titledOtherwise != null ? CatalogAnswer<BookMetadata>.Found(titledOtherwise) : CatalogAnswer<BookMetadata>.NotFound();
     }
 
     public async Task<CatalogAnswer<IReadOnlyList<BookMetadata>>> SearchBooksAsync(BookQuery query, CancellationToken cancellationToken = default)
@@ -101,6 +114,22 @@ public sealed partial class OpenLibraryBookProvider : IBookMetadataProvider, IPl
         var edition = answer.Value.Root;
         var work = edition.Items("works").Select(item => LastPart(item.Text("key"))).FirstOrDefault(id => id != null && WorkId().IsMatch(id));
         return work == null ? CatalogAnswer<BookMetadata>.NotFound() : await LoadWorkAsync(work, edition, null, cancellationToken);
+    }
+
+    private async Task<CatalogAnswer<BookMetadata>> FindByOtherTitleAsync(BookQuery query, CancellationToken cancellationToken)
+    {
+        var title = CatalogNames.SearchWords(query.Title);
+        var author = CatalogNames.SearchWords(query.Author);
+        if (title.Length == 0 || author.Length == 0) return CatalogAnswer<BookMetadata>.NotFound();
+
+        var words = $"edition.title:\"{title}\" author:({author})";
+        var answer = await GetAsync($"{BaseUrl}search.json?q={Uri.EscapeDataString(words)}&limit={SearchLimit}&fields={SearchFields},editions,editions.key,editions.title", cancellationToken);
+        return answer.Map(json => json.Root.Items("docs")
+            .Where(doc => doc.Child("editions")?.Items("docs").Any(edition => CatalogNames.Match(query.Title, edition.Text("title")) == TitleMatch.Whole) ?? false)
+            .Select(ReadSearchResult)
+            .OfType<BookMetadata>()
+            .Where(book => book.RatingCount >= FewRatings && CatalogNames.AnyPersonMatches(query.Author ?? string.Empty, book.Authors.Select(a => a.Name)))
+            .MaxBy(book => book.RatingCount));
     }
 
     private async Task<CatalogAnswer<BookMetadata>> LoadWorkAsync(string workId, JsonElement? edition, BookMetadata? searched, CancellationToken cancellationToken)

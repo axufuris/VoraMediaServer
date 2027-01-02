@@ -21,6 +21,54 @@ internal static class PlaybackArguments
         SegmentLaunch launch,
         TranscodeHost host)
     {
+        var args = Video(sourceFile, decision, options, hardware, launch, host);
+        void Flag(string fragment) => args.AddRange(fragment.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
+        if (CopiesAudio(decision))
+        {
+            Flag("-c:a copy");
+        }
+        else
+        {
+            Flag(ConvertedAudioArguments(decision.TargetAudioCodec, decision.TargetAudioChannels));
+        }
+
+        if (launch.TimestampOffsetSeconds > 0.0)
+        {
+            Flag($"-output_ts_offset {Seconds(launch.TimestampOffsetSeconds)}");
+        }
+
+        if (launch.CutTimes is { } cutTimes)
+        {
+            Flag($"-f segment -segment_format {IntermediateFormat(decision)}");
+            if (cutTimes.Count > 0)
+            {
+                Flag("-segment_times"); args.Add(string.Join(",", cutTimes.Select(Seconds)));
+            }
+            Flag("-segment_list"); args.Add(internalPlaylistPath);
+            Flag("-segment_list_type flat");
+            Flag($"-segment_start_number {launch.StartSegment} -reset_timestamps 0");
+            args.Add(segmentPattern);
+            return args;
+        }
+
+        Flag($"-f hls -hls_time {SegmentSeconds} -hls_playlist_type vod -hls_list_size 0");
+        Flag("-hls_flags independent_segments+temp_file");
+        Flag("-hls_segment_filename"); args.Add(segmentPattern);
+        Flag($"-start_number {launch.StartSegment}");
+        args.Add(internalPlaylistPath);
+
+        return args;
+    }
+
+    public static List<string> Video(
+        string sourceFile,
+        PlaybackDecisionVM decision,
+        TranscodeOptions options,
+        TranscodeHardware? hardware,
+        SegmentLaunch launch,
+        TranscodeHost host)
+    {
         var args = new List<string>();
         void Flag(string fragment) => args.AddRange(fragment.Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
@@ -33,7 +81,7 @@ internal static class PlaybackArguments
         bool burnIn = encodingVideo && decision.RequiresSubtitleBurnIn;
         var decoder = encodingVideo ? hardware?.Accelerator : null;
         var encoder = encodingVideo && hardware is { Encode: true } ? hardware.Accelerator : null;
-        var gpuPipeline = burnIn || encoder is null || !HardwareArguments.KeepsFramesOnGpu(encoder) ? null : encoder;
+        var gpuPipeline = burnIn || decision.SourceIsTurned || encoder is null || !HardwareArguments.KeepsFramesOnGpu(encoder) ? null : encoder;
         if (decoder is { Type: HardwareAccelerationType.Rockchip } && gpuPipeline is null) decoder = null;
 
         bool wantsHdr = encodingVideo && isHdrSource && KeepsDynamicRange(decision.OutputHdrType);
@@ -41,8 +89,9 @@ internal static class PlaybackArguments
         bool needsTonemap = encodingVideo && options.EnableHdrToneMapping && isHdrSource && !keepsHdr;
         bool encodeHevc = decision.TargetVideoCodec == VideoCodec.Hevc && (!wantsHdr || keepsHdr);
 
+        bool gpuToneMapsSource = !decision.SourceIsTurned && !(gpuPipeline is { Type: HardwareAccelerationType.Nvidia } && IsHlg(hdrType));
         bool encoderTakesGpuFrames = encoder is null || HardwareArguments.KeepsFramesOnGpu(encoder);
-        bool canTonemapOnGpu = encoderTakesGpuFrames && (gpuPipeline is { Type: not HardwareAccelerationType.Nvidia }
+        bool canTonemapOnGpu = gpuToneMapsSource && encoderTakesGpuFrames && (gpuPipeline is { Type: not HardwareAccelerationType.Nvidia }
             ? gpuPipeline.TonemapsOnGpu
             : host.CanUseGpuHdrTonemap);
         var resolvedTonemapQuality = ResolveTonemapQuality(options.HdrTonemapQuality, canTonemapOnGpu);
@@ -121,7 +170,7 @@ internal static class PlaybackArguments
             if (!burnIn)
             {
                 var filters = gpuPipeline is not null
-                    ? GpuFilters(gpuPipeline, options, host, needsTonemap, isHdrSource, encodeHevc, scale, resolvedTonemapQuality)
+                    ? GpuFilters(gpuPipeline, options, host.HasJellyfinFfmpeg && gpuToneMapsSource, needsTonemap, isHdrSource, encodeHevc, scale, resolvedTonemapQuality)
                     : [.. CpuFilters(options, needsTonemap, scale), .. UploadFilters(encoder, keepsHdr)];
                 if (filters.Count > 0)
                 {
@@ -134,40 +183,6 @@ internal static class PlaybackArguments
                 args.AddRange(RateArguments(encoder, decision.BandwidthKbps, encodeHevc));
             }
         }
-
-        if (CopiesAudio(decision))
-        {
-            Flag("-c:a copy");
-        }
-        else
-        {
-            Flag(ConvertedAudioArguments(decision.TargetAudioCodec, decision.TargetAudioChannels));
-        }
-
-        if (launch.TimestampOffsetSeconds > 0.0)
-        {
-            Flag($"-output_ts_offset {Seconds(launch.TimestampOffsetSeconds)}");
-        }
-
-        if (launch.CutTimes is { } cutTimes)
-        {
-            Flag($"-f segment -segment_format {IntermediateFormat(decision)}");
-            if (cutTimes.Count > 0)
-            {
-                Flag("-segment_times"); args.Add(string.Join(",", cutTimes.Select(Seconds)));
-            }
-            Flag("-segment_list"); args.Add(internalPlaylistPath);
-            Flag("-segment_list_type flat");
-            Flag($"-segment_start_number {launch.StartSegment} -reset_timestamps 0");
-            args.Add(segmentPattern);
-            return args;
-        }
-
-        Flag($"-f hls -hls_time {SegmentSeconds} -hls_playlist_type vod -hls_list_size 0");
-        Flag("-hls_flags independent_segments+temp_file");
-        Flag("-hls_segment_filename"); args.Add(segmentPattern);
-        Flag($"-start_number {launch.StartSegment}");
-        args.Add(internalPlaylistPath);
 
         return args;
     }
@@ -209,11 +224,13 @@ internal static class PlaybackArguments
         && !string.Equals(hdrType, "SDR", StringComparison.OrdinalIgnoreCase)
         && !string.Equals(hdrType, "None", StringComparison.OrdinalIgnoreCase);
 
+    private static bool IsHlg(string? hdrType) => hdrType?.Contains("HLG", StringComparison.OrdinalIgnoreCase) == true;
+
     private static List<string> HdrOutputArguments(string? outputHdr) =>
     [
         "-profile:v", "main10",
         "-color_primaries", "bt2020",
-        "-color_trc", outputHdr?.Contains("HLG", StringComparison.OrdinalIgnoreCase) == true ? "arib-std-b67" : "smpte2084",
+        "-color_trc", IsHlg(outputHdr) ? "arib-std-b67" : "smpte2084",
         "-colorspace", "bt2020nc",
         "-color_range", "tv",
     ];
@@ -281,7 +298,7 @@ internal static class PlaybackArguments
     private static List<string> GpuFilters(
         HardwareAccelerator gpu,
         TranscodeOptions options,
-        TranscodeHost host,
+        bool hasCudaTonemap,
         bool needsTonemap,
         bool isHdrSource,
         bool encodeHevc,
@@ -314,7 +331,7 @@ internal static class PlaybackArguments
         if (gpu.Type == HardwareAccelerationType.Nvidia)
         {
             if (needsTonemap && scale is { } tonemapScale) chain.Add($"scale_cuda={tonemapScale.Cuda}:format=p010le");
-            if (needsTonemap && host.HasJellyfinFfmpeg)
+            if (needsTonemap && hasCudaTonemap)
             {
                 chain.Add($"tonemap_cuda=tonemap={options.TonemappingAlgorithm}:format=nv12:peak=1000");
             }
@@ -371,8 +388,8 @@ internal static class PlaybackArguments
 
     private static List<string> UploadFilters(HardwareAccelerator? encoder, bool keepsHdr) => encoder?.Type switch
     {
-        HardwareAccelerationType.Vaapi => ["format=nv12", "hwupload"],
-        HardwareAccelerationType.QuickSync or HardwareAccelerationType.Rockchip => ["format=nv12"],
+        HardwareAccelerationType.Vaapi => [keepsHdr ? "format=p010le" : "format=nv12", "hwupload"],
+        HardwareAccelerationType.QuickSync or HardwareAccelerationType.Rockchip => [keepsHdr ? "format=p010le" : "format=nv12"],
         HardwareAccelerationType.Amf => [keepsHdr ? "format=p010le" : "format=nv12"],
         _ => []
     };

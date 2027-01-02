@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useSignalREvent } from './useSignalREvent';
-import { serverVault } from '../utils/serverVault';
-import { StorageKeys } from '../utils/storageKeys';
+import { apiBaseUrlForServer, tokenForServer } from '../api/client';
 
 export interface ThumbnailCue {
     start: number;
@@ -76,15 +75,9 @@ const parseVtt = (vtt: string): { cues: ThumbnailCue[]; width: number; height: n
     return { cues, width, height };
 };
 
-const resolveApiBase = (serverId?: string): { baseUrl: string; token: string | null } => {
-    const server = serverId ? serverVault.getServer(serverId) : serverVault.getActiveServer();
-    const baseUrl = server ? `${server.url}/api` : (import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api');
-    const token = server?.token || localStorage.getItem(StorageKeys.profileToken) || localStorage.getItem(StorageKeys.accountToken);
-    return { baseUrl, token: token && token !== 'undefined' && token !== 'null' ? token : null };
-};
-
 const thumbnailRequest = (mediaItemId: string, partId: string | null | undefined, serverId: string | undefined) => {
-    const { baseUrl, token } = resolveApiBase(serverId);
+    const baseUrl = apiBaseUrlForServer(serverId);
+    const token = tokenForServer(serverId);
     const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
     const address = (file: string, query: Record<string, string>) => {
         const params = new URLSearchParams(partId ? { partId, ...query } : query).toString();

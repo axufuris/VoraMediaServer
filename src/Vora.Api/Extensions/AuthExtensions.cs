@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Vora.Application.Auth;
 using Vora.Application.Integrations;
 using Vora.Application.Media;
 using Vora.Application.Media.SmartPlaylists;
@@ -29,6 +30,8 @@ public static class AuthExtensions
 
         return null;
     }
+
+    public static bool IsAccountWithoutProfile(this ClaimsPrincipal user) => user.HasClaim(AccountSignIn.ClaimType, AccountSignIn.ClaimValue);
 
     public static Guid? GetAccountId(this ClaimsPrincipal user)
     {
@@ -166,8 +169,15 @@ public static class AuthExtensions
 
     public static bool CanUseReadAlong(this ClaimsPrincipal user) => !DeniedBy(user, "canUseReadAlong");
 
-    public static bool CanDownloadBookFiles(this ClaimsPrincipal user) =>
-        user.IsAdmin() || user.FindFirst("canDownloadBookFiles") is { } claim && bool.TryParse(claim.Value, out var value) && value;
+    public static bool CanDownloadBookFiles(this ClaimsPrincipal user) => user.IsAdmin() || GrantedBy(user, "canDownloadBookFiles");
+
+    public static OfflineQuality BestOfflineQuality(this ClaimsPrincipal user) =>
+        Enum.TryParse<OfflineQuality>(user.FindFirst("bestOfflineQuality")?.Value, out var quality) && Enum.IsDefined(quality) ? quality : OfflineQuality.Original;
+
+    public static bool CanSaveOffline(this ClaimsPrincipal user) => user.IsAdmin() || GrantedBy(user, "canSaveOffline");
+
+    private static bool GrantedBy(ClaimsPrincipal user, string claimType) =>
+        user.FindFirst(claimType) is { } claim && bool.TryParse(claim.Value, out var value) && value;
 
     private static bool DeniedBy(ClaimsPrincipal user, string claimType) =>
         user.FindFirst(claimType) is { } claim && bool.TryParse(claim.Value, out var value) && !value;

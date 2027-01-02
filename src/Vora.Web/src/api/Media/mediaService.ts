@@ -1,4 +1,5 @@
 import { apiClient } from '../client';
+import type { TaggedPerson } from './videoPeopleService';
 import type { LibraryItem } from './libraryService';
 
 export interface MediaVideo {
@@ -181,8 +182,9 @@ export interface MediaItem {
     resumePositionSeconds?: number;
     unplayedItemCount?: number;
     libraryId: string;
-    // In a Home Video library. Older servers don't say.
+    // In an Other Videos library. Older servers don't say.
     isHomeVideo?: boolean;
+    people?: TaggedPerson[] | null;
     libraryArtworkProviderId?: string;
     enablePreviewDetection?: boolean;
     upcomingEpisodesJson?: string;
@@ -234,6 +236,8 @@ export interface RelatedRow {
     kind: 'Collection' | 'Similar';
     title: string;
     collectionId?: string | null;
+    // The collection holds more than `items`, so there is a reason to open it.
+    hasMore?: boolean;
     items: LibraryItem[];
 }
 

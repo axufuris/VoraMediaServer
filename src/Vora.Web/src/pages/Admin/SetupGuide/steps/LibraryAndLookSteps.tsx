@@ -3,6 +3,7 @@ import { clientTemplateService, type AdminTemplateVM } from '../../../../api/Sys
 import { TemplatePreview } from '../../../../components/Admin/Templates/ManifestCard';
 import { completeCustomTemplate, findBuiltInTemplate } from '../../../../theme/builtInClientTemplates';
 import ChoiceCard from '../../../../components/Admin/Primitives/ChoiceCard';
+import ScheduleZoneNote from '../../../../components/Admin/Primitives/ScheduleZoneNote';
 import SwitchRow from '../../../../components/Admin/Primitives/SwitchRow';
 import { resolveAdminPath } from '../../../../components/Admin/Shell/adminNavData';
 import { TextField } from '../../../../components/Client/Primitives/Field';
@@ -34,7 +35,7 @@ export function NewFilesStep({ settings, onSettings, content, serverId }: SetupS
                             <FieldLabel htmlFor="setup-nightly-scan-time">Every night at</FieldLabel>
                             <TextField id="setup-nightly-scan-time" type="time" value={settings.nightlyScanTime} onChange={e => onSettings({ nightlyScanTime: e.target.value })} />
                         </div>
-                        <span className="pb-2 text-xs text-[var(--vora-text-muted)]">Time zone: <b className="text-[var(--vora-text-secondary)]">{settings.scheduleTimeZone || 'Server default'}</b></span>
+                        <ScheduleZoneNote setIn={settings.timeZonesBySchedule?.nightlyScan} />
                     </div>
                 )}
             </SetupCard>

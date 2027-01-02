@@ -11,7 +11,10 @@ const mocks = vi.hoisted(() => ({
     getLibraryMedia: vi.fn(),
     getLibraryCollections: vi.fn(),
     getMyLibrarySort: vi.fn(),
+    getPeople: vi.fn(),
 }));
+
+vi.mock('../../api/Media/videoPeopleService', () => ({ videoPeopleService: { getPeople: mocks.getPeople } }));
 
 vi.mock('../../api/Users/profileService', () => ({
     profileService: { getMyLibrarySort: mocks.getMyLibrarySort },
@@ -75,13 +78,14 @@ const videos = [
 
 beforeEach(() => {
     localStorage.clear();
+    mocks.getPeople.mockResolvedValue([]);
     mocks.getLibraryMedia.mockResolvedValue(videos);
     mocks.getLibraryCollections.mockResolvedValue([]);
     mocks.getMyLibrarySort.mockResolvedValue({ sort: null, descending: false });
 });
 
 describe('LibraryPage sort', () => {
-    it('opens a home video library on its dates, newest first', async () => {
+    it('opens an Other Videos library on its dates, newest first', async () => {
         mocks.getLibraryById.mockResolvedValue(library('HomeVideo'));
 
         renderPage();
@@ -190,5 +194,44 @@ describe('LibraryPage network filter', () => {
 
         fireEvent.click(screen.getByRole('button', { name: /^All/ }));
         expect(screen.queryByRole('button', { name: 'Network' })).toBeNull();
+    });
+});
+
+describe('people in an Other Videos library', () => {
+    beforeEach(() => {
+        mocks.getLibraryById.mockResolvedValue(library('HomeVideo'));
+        mocks.getLibraryMedia.mockResolvedValue([{ ...videos[0], personIds: ['a'] }, { ...videos[1], personIds: ['a', 'b'] }, videos[2]]);
+        mocks.getPeople.mockResolvedValue([{ id: 'a', name: 'Ada Salt', videoCount: 2 }, { id: 'b', name: 'Ben Reed', videoCount: 1 }]);
+    });
+
+    it('filters by people who are in a video together', async () => {
+        renderPage();
+        fireEvent.click(await screen.findByRole('button', { name: 'All' }));
+        fireEvent.click(screen.getByRole('button', { name: 'People' }));
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Ada Salt' }));
+        expect(screen.getByText('2 items')).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Ben Reed' }));
+
+        expect(screen.getByText('1 item')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Ada Salt + Ben Reed' })).toBeInTheDocument();
+    });
+
+    it('shows the people with how many videos they are in', async () => {
+        renderPage();
+        fireEvent.click(await screen.findByRole('tab', { name: 'People' }));
+
+        expect(screen.getByRole('button', { name: /Ada Salt/ })).toHaveTextContent('2 videos');
+    });
+
+    it('lets an admin pick many videos', async () => {
+        localStorage.setItem(StorageKeys.isServerAdmin, 'true');
+        renderPage();
+        fireEvent.click(await screen.findByRole('button', { name: 'Select' }));
+        fireEvent.click(screen.getByRole('button', { name: /Beach Day/ }));
+
+        expect(screen.getByText('1 selected')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Remove people…' })).toBeEnabled();
+        fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+        expect(screen.getByRole('button', { name: 'Select' })).toBeInTheDocument();
     });
 });

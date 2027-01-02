@@ -42,6 +42,7 @@ public class LibraryItemVM
     public Guid? TrailerId { get; set; }
     public List<string> Genres { get; set; } = new();
     public List<string>? Networks { get; set; }
+    public List<Guid>? PersonIds { get; set; }
 
     public static Expression<Func<MediaItem, LibraryItemVM>> ProjectionFor(Guid? profileId, IQueryable<UserMediaState> states, IQueryable<UserMediaRating> ratings) =>
         Projection

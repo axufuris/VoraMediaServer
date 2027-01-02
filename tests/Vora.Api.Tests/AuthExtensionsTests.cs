@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Vora.Api.Extensions;
+using Vora.Domain.Enums;
 
 namespace Vora.Api.Tests;
 
@@ -169,5 +170,30 @@ public class AuthExtensionsTests
             : Principal(("isAdmin", isAdmin.ToString()), ("canDownloadBookFiles", claim));
 
         user.CanDownloadBookFiles().Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData(true, null, true)]
+    [InlineData(false, null, false)]
+    [InlineData(false, "True", true)]
+    [InlineData(false, "False", false)]
+    public void CanSaveOffline_is_off_unless_given_and_always_on_for_an_admin(bool isAdmin, string? claim, bool expected)
+    {
+        var user = claim is null
+            ? Principal(("isAdmin", isAdmin.ToString()))
+            : Principal(("isAdmin", isAdmin.ToString()), ("canSaveOffline", claim));
+
+        user.CanSaveOffline().Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("P720", OfflineQuality.P720)]
+    [InlineData("Original", OfflineQuality.Original)]
+    [InlineData("99", OfflineQuality.Original)]
+    [InlineData("nonsense", OfflineQuality.Original)]
+    public void BestOfflineQuality_reads_the_claim(string claim, OfflineQuality expected)
+    {
+        Principal(("bestOfflineQuality", claim)).BestOfflineQuality().Should().Be(expected);
+        Principal().BestOfflineQuality().Should().Be(OfflineQuality.Original);
     }
 }

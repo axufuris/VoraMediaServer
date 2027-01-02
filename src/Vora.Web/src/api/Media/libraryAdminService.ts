@@ -73,6 +73,7 @@ export interface CreateLibraryRequest {
     preferLocalArtwork: boolean;
     enableReadAlong?: boolean;
     saveReadAlongBesideBooks?: boolean;
+    readComicTextAhead?: boolean;
     hideProtectedBooks?: boolean;
     defaultAgeRating?: string | null;
 }
@@ -86,6 +87,15 @@ export interface ThumbnailCoverageVM {
 
 export interface ThumbnailsLockVM {
     locked: boolean;
+}
+
+export interface ComicTextCoverageVM {
+    total: number;
+    ready: number;
+    couldNotBeRead: number;
+    isRunning: boolean;
+    isWaiting: boolean;
+    hasFiles: boolean;
 }
 
 export interface MarkerCoverageVM {
@@ -299,6 +309,15 @@ export const libraryAdminService = {
     getLibraryMarkerCoverage: async (libraryId: string, serverId?: string): Promise<MarkerCoverageVM> => {
         const response = await apiClient.get<MarkerCoverageVM>(`/libraries/${libraryId}/marker-coverage`, { serverId });
         return response.data;
+    },
+
+    getComicTextCoverage: async (libraryId: string, serverId?: string): Promise<ComicTextCoverageVM> => {
+        const response = await apiClient.get<ComicTextCoverageVM>(`/libraries/${libraryId}/comic-text`, { serverId });
+        return response.data;
+    },
+
+    readComicText: async (libraryId: string, serverId?: string): Promise<void> => {
+        await apiClient.post(`/libraries/${libraryId}/comic-text`, null, { serverId });
     },
 
     getLibraryThumbnailCoverage: async (libraryId: string, serverId?: string): Promise<ThumbnailCoverageVM> => {

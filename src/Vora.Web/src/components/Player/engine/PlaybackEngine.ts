@@ -87,6 +87,13 @@ export interface PlaybackEngine {
     on(handler: EngineEventHandler): () => void;
 }
 
+export interface ElementTimeline {
+    readonly position: number;
+    readonly duration: number;
+    readonly isBetweenParts: boolean;
+    seek(seconds: number): void;
+}
+
 export interface PlaybackTransport {
     play(): void;
     pause(): void;

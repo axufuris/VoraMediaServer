@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useFullscreen } from '../Player/Controls/useFullscreen';
 import type { Annotation } from '../../api/Books/annotationService';
 import { canLookUp, type DictionaryEntry } from '../../api/Books/dictionaryService';
+import { canTranslate } from '../../api/Books/translationService';
 import { useDialog } from '../../dialogs';
 import { copyText } from '../../utils/copyText';
 import { topModalCard } from '../../hooks/useModalEscape';
@@ -16,6 +17,8 @@ import IconButton from '../Client/Primitives/IconButton';
 import { BookmarkIcon, ContentsIcon, FullScreenIcon, HelpIcon, LeftIcon, LookIcon, NotesIcon, RecapIcon, RightIcon, SearchIcon } from './ReaderIcons';
 import ReaderContentsPanel from './ReaderContentsPanel';
 import ReaderDictionaryPanel from './ReaderDictionaryPanel';
+import ReaderTranslatePanel from './ReaderTranslatePanel';
+import type { TranslationControls } from './useBookTranslation';
 import ReaderEnding from './ReaderEnding';
 import ReaderLookPanel from './ReaderLookPanel';
 import ReaderNotesPanel from './ReaderNotesPanel';
@@ -55,6 +58,7 @@ interface BookReaderProps {
     canSearch?: boolean;
     readAlong?: ReadAlongPlayer;
     aloudOptions?: ReactNode;
+    onAloudMissing?: () => void;
     onNarration?: (audio: string) => void;
     onProblem?: (kind: 'chapter' | 'reader', message: string, place?: string) => void;
     notes?: ReaderNotes;
@@ -62,6 +66,7 @@ interface BookReaderProps {
     startReadingAlong?: boolean;
     abovePlayer?: boolean;
     onLookUp?: (word: string, language?: string) => Promise<DictionaryEntry>;
+    translation?: TranslationControls;
     ending?: ReactNode;
     next?: NextBook;
 }
@@ -73,7 +78,7 @@ const NOTICE_MS = 6000;
 const NOTE_PREVIEW = 200;
 const CHANGED_FILE = "This book's file has changed, so this is the closest place we could find.";
 
-export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, aloudOptions, onNarration, onProblem, notes, recap, onLookUp, startReadingAlong = false, abovePlayer = false, ending, next }: BookReaderProps) {
+export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, aloudOptions, onAloudMissing, onNarration, onProblem, notes, recap, onLookUp, translation, startReadingAlong = false, abovePlayer = false, ending, next }: BookReaderProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const pageRef = useRef<HTMLDivElement>(null);
     const coreRef = useRef<ReaderCore | null>(null);
@@ -94,13 +99,14 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
     const [notice, setNotice] = useState<string | null>(null);
     const [selection, setSelection] = useState<ReaderSelection | undefined>();
     const [lookedUp, setLookedUp] = useState<string | null>(null);
+    const [translated, setTranslated] = useState<string | null>(null);
     const [found, setFound] = useState<ReadingLocator | null>(null);
     const [unplaced, setUnplaced] = useState<string[]>([]);
     const dialog = useDialog();
     const [dragged, setDragged] = useState<number | null>(null);
     const toggleFullscreen = useFullscreen(rootRef);
 
-    const busy = panel !== null || lookedUp !== null || tips || webLink !== null || failure !== null || !opened;
+    const busy = panel !== null || lookedUp !== null || translated !== null || tips || webLink !== null || failure !== null || !opened;
     // Hiding a slider while it is dragged would leave it stuck where it was.
     const barsVisible = barsShown || busy || dragged !== null;
     const canReadAlong = opened?.canReadAlong || narrated;
@@ -398,6 +404,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                         {readAlong.playing ? <PauseIcon size={14} /> : <PlayIcon size={14} />}<span className="max-md:hidden">{readAlong.playing ? 'Pause' : 'Read along'}</span>
                     </Button>
                 )}
+                {!readAlong && onAloudMissing && <Button type="button" size="sm" aria-label="Read along" onClick={onAloudMissing}><PlayIcon size={14} /><span className="max-md:hidden">Read along</span></Button>}
                 <IconButton type="button" className="h-10 w-10" aria-label="Contents" title="Contents" disabled={!opened} onClick={() => setPanel('contents')}><ContentsIcon /></IconButton>
                 {notes && (
                     <IconButton type="button" className="h-10 w-10" aria-label={pageBookmark ? 'Remove the bookmark from this page' : 'Bookmark this page'} title={pageBookmark ? 'Remove the bookmark from this page' : 'Bookmark this page'} aria-pressed={pageBookmark !== undefined} disabled={!position} onClick={() => void toggleBookmark()}><BookmarkIcon filled={pageBookmark !== undefined} /></IconButton>
@@ -493,8 +500,9 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
             {panel === 'look' && opened && <ReaderLookPanel preferences={preferences} onChange={changePreferences} fixed={opened.fixed} onClose={closePanel}>{canReadAlong && aloudOptions}</ReaderLookPanel>}
             {panel === 'recap' && recap && <ReaderRecapPanel controls={recap} onClose={closePanel} />}
             {lookedUp && <ReaderDictionaryPanel word={lookedUp} lookUp={lookUp} onClose={() => setLookedUp(null)} />}
-            {selection && notes && !panel && !lookedUp && !tips && (
-                <ReaderSelectionBar selection={selection} background={background} onHighlight={color => void highlight(selection, color)} onLookUp={onLookUp && canLookUp(selection.text) ? () => setLookedUp(selection.text.trim()) : undefined} onNote={() => void addNote(selection)} onCopy={() => void copy(selection)} />
+            {translated && translation && <ReaderTranslatePanel text={translated} bookLanguage={language} controls={translation} onClose={() => setTranslated(null)} />}
+            {selection && notes && !panel && !lookedUp && !translated && !tips && (
+                <ReaderSelectionBar selection={selection} background={background} onHighlight={color => void highlight(selection, color)} onLookUp={onLookUp && canLookUp(selection.text) ? () => setLookedUp(selection.text.trim()) : undefined} onTranslate={translation && canTranslate(selection.text, translation.options.longestText) ? () => setTranslated(selection.text.trim()) : undefined} onNote={() => void addNote(selection)} onCopy={() => void copy(selection)} />
             )}
             {tips && <ReaderTips canReadAlong={opened?.canReadAlong === true && readAlong !== undefined} canSearch={canSearch} canMark={notes !== undefined} onClose={() => { changePreferences({ tipsSeen: true }); setTips(false); }} />}
             {webLink && <ReaderWebLink address={webLink} onClose={() => setWebLink(null)} />}

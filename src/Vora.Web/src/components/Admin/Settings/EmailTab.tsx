@@ -16,7 +16,7 @@ import { EMPTY_PASSWORD_DRAFT, tlsModeFromSettings, toEmailUpdate, type SmtpPass
 import Button from '../../Client/Primitives/Button';
 import { TextField } from '../../Client/Primitives/Field';
 import Checkbox from '../Primitives/Checkbox';
-import { CARD_COLUMNS } from '../Primitives/wideLayout';
+import CardColumns from '../Primitives/CardColumns';
 
 interface EmailTabProps {
     serverId?: string;
@@ -152,7 +152,7 @@ export default function EmailTab({ serverId }: EmailTabProps) {
     return (
         <div className="space-y-6 pt-2">
             <form onSubmit={handleSave} className="space-y-6">
-                <div className={CARD_COLUMNS}>
+                <div className="space-y-6">
                     <SettingsCard
                         title="Email"
                         description="For password resets, invitations and telling people a request has arrived."
@@ -199,7 +199,7 @@ export default function EmailTab({ serverId }: EmailTabProps) {
                 </Button>
             </form>
 
-            <div className={CARD_COLUMNS}>
+            <CardColumns>
                 <SettingsCard title="Send test email" description="Sends one message with the settings above, even while email is off.">
                     <div className="flex flex-col sm:flex-row gap-3">
                         <TextField
@@ -280,7 +280,7 @@ export default function EmailTab({ serverId }: EmailTabProps) {
                         </div>
                     )}
                 </SettingsCard>
-            </div>
+            </CardColumns>
 
             <EditEmailTemplateModal
                 isOpen={editingKey !== null}

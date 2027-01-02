@@ -7,7 +7,7 @@ import LibraryPage from '../LibraryPage';
 
 const mocks = vi.hoisted(() => ({
     getLibraryById: vi.fn(), getLibraryMedia: vi.fn(),
-    getSeriesList: vi.fn(), getAllSeries: vi.fn(), getSeries: vi.fn(), getAllIssues: vi.fn(), getTopics: vi.fn(), getPeople: vi.fn(), getPublishers: vi.fn(), markSeries: vi.fn(),
+    getSeriesList: vi.fn(), getAllSeries: vi.fn(), getSeries: vi.fn(), getAllIssues: vi.fn(), getTopics: vi.fn(), getPeople: vi.fn(), getPublishers: vi.fn(), getPictureCredits: vi.fn(), markSeries: vi.fn(),
 }));
 
 vi.mock('../../../api/Media/libraryService', () => ({ libraryService: { getLibraryById: mocks.getLibraryById, getLibraryMedia: mocks.getLibraryMedia } }));
@@ -49,6 +49,7 @@ beforeEach(() => {
     mocks.getSeries.mockResolvedValue(madeUpSeriesDetails({ upNext: { kind: 'Next', issue: madeUpIssue(8) } }));
     mocks.getTopics.mockResolvedValue([{ id: 't1', kind: 'StoryArc', name: 'The Long Fog', issues: 6, series: 2 }]);
     mocks.getPublishers.mockResolvedValue([{ name: 'Gull Press', series: 2 }]);
+    mocks.getPictureCredits.mockResolvedValue(null);
     mocks.markSeries.mockResolvedValue(undefined);
 });
 
@@ -61,6 +62,18 @@ describe('ComicLibraryPage', () => {
         expect(screen.getByText('7')).toBeInTheDocument();
         expect(mocks.getLibraryMedia).not.toHaveBeenCalled();
         expect(lastQuery()).toMatchObject({ libraryId: 'lib-1', sort: 'Title', descending: false });
+    });
+
+    it('names the source of the pictures only on the tab that shows them', async () => {
+        const source = { text: 'Pictures from Example', url: 'https://example.org/' };
+        mocks.getPictureCredits.mockResolvedValue({ storyArcs: [], characters: [source], teams: [], creators: [] });
+        show('?tab=arcs');
+        expect(await screen.findByText('The Long Fog')).toBeInTheDocument();
+        expect(screen.queryByText(source.text)).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('tab', { name: 'Characters' }));
+
+        expect(await screen.findByRole('link', { name: source.text })).toHaveAttribute('href', source.url);
     });
 
     it('lists the issues of a story arc under their series', async () => {

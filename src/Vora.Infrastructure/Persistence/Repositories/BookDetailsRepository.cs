@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Vora.Application.Books;
 using Vora.Application.Books.Details;
+using Vora.Application.Books.Joining;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Metadata;
 using Vora.Domain.Entities.Books;
@@ -25,12 +26,31 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
             .Where(b => b.LibraryId == libraryId && b.MissingSince == null)
             .Where(b => context.CatalogLinks.Count(l => l.MediaItemId == b.Id
                 && providerIds.Contains(l.ProviderId)
-                && (l.ExternalId != null || l.CheckedAt >= askAgainBefore)
+                && (l.ExternalId != null && l.CheckedAt > CatalogTimes.AskNow || l.CheckedAt >= askAgainBefore)
                 && (refreshedBefore == null || l.CheckedAt >= refreshedBefore)) < providerIds.Count)
             .OrderByDescending(b => b.AddedAt)
             .ThenBy(b => b.Id)
             .Select(b => b.Id)
             .ToListAsync(cancellationToken);
+
+    public async Task<List<Guid>> GetToAskAgainAsync(Guid libraryId, IReadOnlyCollection<string> providerIds, DateTime matchedBefore, CancellationToken cancellationToken = default)
+    {
+        var outdated = await context.CatalogLinks
+            .Where(l => l.CheckedAt < matchedBefore && providerIds.Contains(l.ProviderId) && context.Books.Any(b => b.Id == l.MediaItemId && b.LibraryId == libraryId && b.MissingSince == null))
+            .Select(l => l.MediaItemId)
+            .ToListAsync(cancellationToken);
+        if (outdated.Count == 0) return [];
+
+        var books = await context.Books.AsNoTracking()
+            .Where(b => b.MissingSince == null && b.Authors != null)
+            .Select(b => new { b.Id, b.LibraryId, b.Authors, b.Format, b.WorkId })
+            .ToListAsync(cancellationToken);
+        var waiting = outdated.OfType<Guid>().ToHashSet();
+        return BooksToAskAgain.Find(books.Select(b => new KnownBook(b.Id, b.LibraryId, BookNames.SplitPeople(b.Authors).FirstOrDefault() ?? string.Empty, b.Format, b.WorkId)).ToList())
+            .Select(b => b.Id)
+            .Where(waiting.Contains)
+            .ToList();
+    }
 
     public async Task<BookToLookUp?> GetAsync(Guid bookId, CancellationToken cancellationToken = default)
     {
@@ -48,6 +68,7 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
                 b.Asin,
                 b.ReleaseDate,
                 b.LengthSeconds,
+                b.LockedFields,
                 HasCover = b.PosterUrl != null,
                 Chapters = context.MediaChapters.Count(c => c.MediaItemId == b.Id),
                 People = b.Cast.OrderBy(c => c.Order).Select(c => new { c.ActorId, c.Actor.Name, c.Roles, IsComplete = c.Actor.Biography != null && c.Actor.ProfileImageUrl != null }).ToList()
@@ -71,6 +92,7 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
             Year = book.ReleaseDate?.Year,
             LengthSeconds = book.LengthSeconds,
             HasCover = book.HasCover,
+            IsTitleLocked = book.LockedFields.Contains(nameof(Book.Title), StringComparer.OrdinalIgnoreCase),
             Chapters = book.Chapters,
             Links = await context.CatalogLinks
                 .AsNoTracking()
@@ -95,14 +117,23 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
                 links = [];
             }
             var link = links.FirstOrDefault(l => l.ProviderId == providerId) ?? Add(new CatalogLink { MediaItemId = bookId, ProviderId = providerId });
+            var isAnotherMatch = link.ExternalId != null && link.ExternalId != found.Book.ProviderId;
             link.ExternalId = found.Book.ProviderId;
             link.Region = found.Book.Region;
             link.PageUrl = found.Book.PageUrl;
+            link.Authors = CatalogAuthors.Stored(found.Book.Authors);
             link.CheckedAt = DateTime.UtcNow;
 
             await ApplyAsync(book, link, found, isChosen, cancellationToken);
             book.LastMetadataRefresh = link.CheckedAt;
             await context.SaveChangesAsync(cancellationToken);
+            if (isAnotherMatch && book.WorkLinkSource == BookWorkLinkSource.Provider)
+            {
+                book.WorkId = (await _references.EnsureWorkAsync(book.Title, BookNames.SplitPeople(book.Authors).FirstOrDefault(), book.Id, cancellationToken)).Id;
+                book.WorkLinkSource = BookWorkLinkSource.TitleAndAuthor;
+                await context.SaveChangesAsync(cancellationToken);
+            }
+            await JoinOtherEditionsAsync(book, link, cancellationToken);
         });
 
     public Task SaveNotFoundAsync(Guid bookId, string providerId, CancellationToken cancellationToken = default) =>
@@ -167,8 +198,11 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
         if (match.Series.Count > 0 && Takes(BookDetail.Series, nameof(Book.Series), book.SeriesId == null, true))
         {
             var place = match.Series[0];
-            book.SeriesId = (await _references.EnsureSeriesAsync(place.Name, match.Authors.FirstOrDefault()?.Name ?? book.Authors, cancellationToken)).Id;
-            book.SeriesPosition = decimal.TryParse(place.Position, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var position) && position < 100_000 ? Math.Round(position, 2) : null;
+            var series = await _references.EnsureSeriesAsync(place.Name, match.Authors.FirstOrDefault()?.Name ?? book.Authors, cancellationToken);
+            book.SeriesPosition = decimal.TryParse(place.Position, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var position) && position < 100_000
+                ? await _references.NumberInAsync(series, book, book.WorkId, place.Name, Math.Round(position, 2), cancellationToken)
+                : null;
+            book.SeriesId = series.Id;
         }
 
         var people = MediaCastRole.None;
@@ -191,6 +225,28 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
         book.Isbn = isChosen ? Isbn(match) ?? book.Isbn : book.Isbn ?? Isbn(match);
 
         if (found.Chapters is { } chapters && Takes(BookDetail.Chapters, BookDetail.Chapters, true, true)) await ReplaceChaptersAsync(book, chapters, cancellationToken);
+    }
+
+    private async Task JoinOtherEditionsAsync(Book book, CatalogLink link, CancellationToken cancellationToken)
+    {
+        if (book.WorkLinkSource is BookWorkLinkSource.None or BookWorkLinkSource.TitleAndAuthor or BookWorkLinkSource.Provider)
+        {
+            var others = await context.CatalogLinks
+                .Where(l => l.ProviderId == link.ProviderId && l.ExternalId == link.ExternalId && l.MediaItemId != null && l.MediaItemId != book.Id)
+                .Join(context.Books.Where(b => b.WorkId != null && b.WorkLinkSource != BookWorkLinkSource.Manual), l => l.MediaItemId, b => b.Id, (_, b) => b)
+                .OrderBy(b => b.AddedAt)
+                .ThenBy(b => b.Id)
+                .Select(b => new { b.WorkId, b.WorkIds, b.Format, b.Title })
+                .ToListAsync(cancellationToken);
+            var same = others.Where(other => (other.Format != book.Format || BookNames.TitleKey(other.Title) == BookNames.TitleKey(book.Title)) && !WorkIdSources.Differ(WorkIdSources.Goodreads, book.WorkIds ?? [], other.WorkIds ?? [])).Select(other => other.WorkId).ToList();
+            if (same.Count > 0 && !same.Contains(book.WorkId) && same[0] is { } workId)
+            {
+                book.WorkId = workId;
+                book.WorkLinkSource = BookWorkLinkSource.Provider;
+                await context.SaveChangesAsync(cancellationToken);
+            }
+        }
+        if (book.WorkId is { } work) await _references.ShareSeriesAsync(work, cancellationToken);
     }
 
     private async Task<bool> AnotherCatalogHasGenresAsync(Book book, CatalogLink link, CancellationToken cancellationToken) =>

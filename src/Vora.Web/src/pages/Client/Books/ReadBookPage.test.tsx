@@ -11,11 +11,12 @@ interface ReaderProps {
     onRetry: () => void;
     readAlong?: object;
     aloudOptions?: object;
+    onAloudMissing?: () => void;
     next?: { title: string; onRead: () => void };
 }
 
 const mocks = vi.hoisted(() => ({
-    getBook: vi.fn(), getEbookAddress: vi.fn(), getPages: vi.fn(), savePlace: vi.fn(), savePlaceWhileLeaving: vi.fn(), getState: vi.fn(), getPlaylist: vi.fn(), confirm: vi.fn(), placeFrom: vi.fn(), listVoices: vi.fn(),
+    getBook: vi.fn(), getEbookAddress: vi.fn(), getPages: vi.fn(), savePlace: vi.fn(), savePlaceWhileLeaving: vi.fn(), getState: vi.fn(), getPlaylist: vi.fn(), confirm: vi.fn(), placeFrom: vi.fn(), listVoices: vi.fn(), tell: vi.fn(),
     reader: { current: null as unknown as ReaderProps },
 }));
 
@@ -23,12 +24,14 @@ vi.mock('../../../api/Books/bookService', () => ({
     bookService: { getBook: mocks.getBook, getEbookAddress: mocks.getEbookAddress, getPages: mocks.getPages, savePlace: mocks.savePlace, savePlaceWhileLeaving: mocks.savePlaceWhileLeaving, getState: mocks.getState },
 }));
 vi.mock('../../../api/Books/recapService', () => ({ recapService: { get: vi.fn(() => new Promise(() => undefined)) } }));
+vi.mock('../../../api/Books/translationService', () => ({ translationService: { getOptions: vi.fn(() => new Promise(() => undefined)) } }));
 vi.mock('../../../api/Books/annotationService', () => ({ annotationService: { list: vi.fn(async () => []) } }));
 const dialog = { confirm: mocks.confirm, alert: vi.fn() };
 vi.mock('../../../dialogs', () => ({ useDialog: () => dialog }));
 const player = { currentMedia: null, isPlaying: false, isMinimized: false };
 vi.mock('../../../contexts/usePlayer', () => ({ usePlayer: () => player, usePlayerTime: () => ({ currentTime: 0 }) }));
 vi.mock('../../../api/Books/readAlongService', () => ({ readAlongService: { placeFrom: mocks.placeFrom } }));
+vi.mock('../../../components/Voices/useAloudHint', () => ({ useAloudHint: () => mocks.tell }));
 vi.mock('../../../api/Voices/voiceService', () => ({ voiceService: { list: mocks.listVoices, speak: vi.fn() } }));
 vi.mock('../../../api/Collections/playlistService', () => ({ playlistService: { getPlaylist: mocks.getPlaylist } }));
 vi.mock('../../../components/Reader/PageBookReader', () => ({ default: ({ startPage }: { startPage: number }) => <p>Pages from {startPage}</p> }));
@@ -113,6 +116,13 @@ describe('ReadBookPage', () => {
         expect(mocks.getEbookAddress).toHaveBeenCalledWith('b1', undefined, undefined, true);
         await waitFor(() => expect(mocks.reader.current.readAlong).toBeDefined());
         expect(mocks.reader.current.aloudOptions).toBeDefined();
+    });
+
+    it('tells an admin what to download when nothing can read the book', async () => {
+        show();
+        await screen.findByText(/Reading from/);
+        act(() => mocks.reader.current.onAloudMissing?.());
+        expect(mocks.tell).toHaveBeenCalledExactlyOnceWith({ text: false, voice: true });
     });
 
     it('goes on to the next unfinished book of the playlist it was opened from', async () => {

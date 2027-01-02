@@ -3,10 +3,12 @@ using Vora.Application.Ai;
 using Vora.Application.Libraries;
 using Vora.Application.Media.Ai;
 using Vora.Application.Plugins.ViewModels;
+using Vora.Application.Settings.Schedules;
 using Vora.Application.Settings.ViewModels;
 using Vora.Application.Tasks;
 using Vora.Application.Watchers;
 using Vora.Domain.Enums;
+using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
 
 namespace Vora.Application.Settings;
@@ -31,17 +33,21 @@ public class SystemSettingsManager : ISystemSettingsManager
     private readonly ISystemSettingsRepository _settingsRepo;
     private readonly IEnumerable<IVoraPlugin> _plugins;
     private readonly IServiceProvider _serviceProvider;
+    private readonly IScheduleViewer? _schedules;
 
-    public SystemSettingsManager(ISystemSettingsRepository settingsRepo, IEnumerable<IVoraPlugin> plugins, IServiceProvider serviceProvider)
+    public SystemSettingsManager(ISystemSettingsRepository settingsRepo, IEnumerable<IVoraPlugin> plugins, IServiceProvider serviceProvider, IScheduleViewer? schedules = null)
     {
         _settingsRepo = settingsRepo;
         _plugins = plugins;
         _serviceProvider = serviceProvider;
+        _schedules = schedules;
     }
 
     public async Task<ServerSettingsVM> GetServerSettingsAsync()
     {
-        return await _settingsRepo.GetServerSettingsVMAsync();
+        var settings = await _settingsRepo.GetServerSettingsVMAsync();
+        if (_schedules != null) settings.ShowTo(await _schedules.GetAsync());
+        return settings;
     }
 
     public async Task<List<PluginSettingFieldVM>> GetPluginSettingsAsync(string pluginId)
@@ -53,6 +59,7 @@ public class SystemSettingsManager : ISystemSettingsManager
         var result = new List<PluginSettingFieldVM>();
 
         var savedSettings = await _settingsRepo.GetAllPluginSettingsAsync(pluginId);
+        var view = _schedules != null && definitions.Any(IsTime) ? await _schedules.GetAsync() : null;
 
         savedSettings.TryGetValue("is_enabled", out var isEnabledSavedValue);
         result.Add(new PluginSettingFieldVM
@@ -68,7 +75,7 @@ public class SystemSettingsManager : ISystemSettingsManager
         {
             savedSettings.TryGetValue(def.Key, out var savedValue);
 
-            result.Add(new PluginSettingFieldVM
+            var field = new PluginSettingFieldVM
             {
                 Key = def.Key,
                 Label = def.Label,
@@ -78,11 +85,20 @@ public class SystemSettingsManager : ISystemSettingsManager
                 Placeholder = def.Placeholder,
                 Required = def.Required,
                 Options = def.Options
-            });
+            };
+            if (view != null && IsTime(def) && TimeSpan.TryParse(field.Value, out var time))
+            {
+                savedSettings.TryGetValue(ServerSchedules.PluginZoneKey(def.Key), out var zone);
+                field.Value = ServerSchedules.Clock(view.Show(time, zone).Time);
+                field.TimeZone = view.ZoneOf(zone).Id;
+            }
+            result.Add(field);
         }
 
         return result;
     }
+
+    private static bool IsTime(PluginSettingDefinitionDto definition) => definition.Type == "time";
 
     public async Task UpdateRegistrationModeAsync(RegistrationMode mode)
     {
@@ -94,6 +110,9 @@ public class SystemSettingsManager : ISystemSettingsManager
     public async Task UpdateServerSettingsAsync(ServerSettingsVM request)
     {
         var settings = await _settingsRepo.GetSettingsForUpdateAsync();
+
+        // Before the server's zone changes: a time nobody touched was shown in the one that is saved now.
+        var view = _schedules == null ? ScheduleView.Of(settings.ScheduleTimeZone, null, DateTime.UtcNow) : await _schedules.GetAsync();
 
         bool watcherChanged = settings.FolderWatcherProviderId != request.FolderWatcherProviderId ||
                               settings.FolderWatcherPollingInterval != request.FolderWatcherPollingInterval;
@@ -109,7 +128,7 @@ public class SystemSettingsManager : ISystemSettingsManager
         }
 
         settings.EnableNightlyScan = request.EnableNightlyScan;
-        if (TimeSpan.TryParse(request.NightlyScanTime, out var nsTime)) settings.NightlyScanTime = nsTime;
+        settings.NightlyScanTime = settings.Edit(ServerSchedules.NightlyScan, settings.NightlyScanTime, request.NightlyScanTime, view);
         settings.ScanIgnoredFolders = (request.ScanIgnoredFolders ?? new List<string>())
             .Select(f => f.Trim())
             .Where(f => !string.IsNullOrWhiteSpace(f))
@@ -117,8 +136,8 @@ public class SystemSettingsManager : ISystemSettingsManager
             .ToList();
 
         settings.RunDetections = (DetectionTrigger)request.RunDetections;
-        if (TimeSpan.TryParse(request.DetectionScheduleTime, out var dsTime)) settings.DetectionScheduleTime = dsTime;
-        if (TimeSpan.TryParse(request.OnlineMarkersSyncTime, out var omTime)) settings.OnlineMarkersSyncTime = omTime;
+        settings.DetectionScheduleTime = settings.Edit(ServerSchedules.Detection, settings.DetectionScheduleTime, request.DetectionScheduleTime, view);
+        settings.OnlineMarkersSyncTime = settings.Edit(ServerSchedules.OnlineMarkers, settings.OnlineMarkersSyncTime, request.OnlineMarkersSyncTime, view);
         settings.OnlineMarkersRefreshDays = Math.Clamp(request.OnlineMarkersRefreshDays, 0, 365);
         settings.SilenceThresholdOffsetDb = Math.Clamp(request.SilenceThresholdOffsetDb, -40, 0);
         settings.SilenceMinDurationMovieSec = Math.Clamp(request.SilenceMinDurationMovieSec, 0.2, 10.0);
@@ -130,8 +149,8 @@ public class SystemSettingsManager : ISystemSettingsManager
         settings.AnalyzeUseHardwareDecode = request.AnalyzeUseHardwareDecode;
         settings.VideoThumbnailGeneration = (DetectionTrigger)request.VideoThumbnailGeneration;
 
-        if (TimeSpan.TryParse(request.VideoThumbnailScheduleTime, out var vtTime)) settings.VideoThumbnailScheduleTime = vtTime;
-        if (TimeSpan.TryParse(request.IptvHealthCheckTime, out var ihcTime)) settings.IptvHealthCheckTime = ihcTime;
+        settings.VideoThumbnailScheduleTime = settings.Edit(ServerSchedules.VideoThumbnails, settings.VideoThumbnailScheduleTime, request.VideoThumbnailScheduleTime, view);
+        settings.IptvHealthCheckTime = settings.Edit(ServerSchedules.IptvHealthCheck, settings.IptvHealthCheckTime, request.IptvHealthCheckTime, view);
         settings.VideoThumbnailIntervalSeconds = Math.Clamp(request.VideoThumbnailIntervalSeconds, 2, 300);
         settings.VideoThumbnailWidth = Math.Clamp(request.VideoThumbnailWidth, 80, 1280);
         settings.VideoThumbnailHeight = Math.Clamp(request.VideoThumbnailHeight, 45, 720);
@@ -147,6 +166,8 @@ public class SystemSettingsManager : ISystemSettingsManager
         settings.SubtitleSearchProviderId = request.SubtitleSearchProviderId ?? string.Empty;
         settings.EnableTrashAutoPurge = request.EnableTrashAutoPurge;
         settings.MissingMediaRetentionDays = Math.Clamp(request.MissingMediaRetentionDays, 1, 3650);
+        settings.OfflineDays = Math.Clamp(request.OfflineDays, 0, 365);
+        settings.OfflineCopyLimitGb = Math.Clamp(request.OfflineCopyLimitGb, 0, 10_000);
         settings.ResolveMovieTvdbIds = request.ResolveMovieTvdbIds;
         settings.MetadataLanguage = string.IsNullOrWhiteSpace(request.MetadataLanguage) ? "eng" : request.MetadataLanguage;
         settings.AutoEnableSubtitlesForForeignAudio = request.AutoEnableSubtitlesForForeignAudio;
@@ -173,7 +194,12 @@ public class SystemSettingsManager : ISystemSettingsManager
         settings.TonemappingAlgorithm = string.IsNullOrWhiteSpace(request.TonemappingAlgorithm) ? "hable" : request.TonemappingAlgorithm;
 
         settings.EnableDailyMixes = request.EnableDailyMixes;
-        settings.DailyMixSchedule = string.IsNullOrWhiteSpace(request.DailyMixSchedule) ? "Daily3am" : request.DailyMixSchedule;
+        var mixSchedule = string.IsNullOrWhiteSpace(request.DailyMixSchedule) ? "Daily3am" : request.DailyMixSchedule;
+        // Picked from a list, so its hour can't be shown in another zone. Naming the sender's own zone moves it there.
+        var mixZone = request.TimeZonesBySchedule?.GetValueOrDefault(ServerSchedules.MusicMixes);
+        var movesToSender = view.Viewer != null && mixZone == view.Viewer.Id && mixZone != settings.ZoneOf(ServerSchedules.MusicMixes).Id;
+        if (mixSchedule != settings.DailyMixSchedule || movesToSender) settings.SetZone(ServerSchedules.MusicMixes, view);
+        settings.DailyMixSchedule = mixSchedule;
         settings.DailyMixCount = Math.Clamp(request.DailyMixCount, 1, 12);
         settings.DailyMixSize = Math.Clamp(request.DailyMixSize, 10, 200);
         settings.DailyMixDriftPercent = Math.Clamp(request.DailyMixDriftPercent, 0, 100);
@@ -183,6 +209,7 @@ public class SystemSettingsManager : ISystemSettingsManager
         settings.EnableAiMusicPlaylists = request.EnableAiMusicPlaylists;
         settings.EnableAiPlaylistRequests = request.EnableAiPlaylistRequests;
         settings.EnableBookRecaps = request.EnableBookRecaps;
+        settings.EnableBookTranslation = request.EnableBookTranslation;
         settings.AiPlaylistRequestsPerDay = Math.Clamp(request.AiPlaylistRequestsPerDay, 1, 100);
         settings.AiPlaylistMatchWindow = Math.Round(Math.Clamp(request.AiPlaylistMatchWindow, AiPlaylistService.MinMatchWindow, AiPlaylistService.MaxMatchWindow), 2);
 
@@ -223,12 +250,35 @@ public class SystemSettingsManager : ISystemSettingsManager
         var newKey = settings.GetValueOrDefault(ApiKeySetting)?.Trim();
         var keyChanged = !string.IsNullOrEmpty(newKey) && newKey != (await _settingsRepo.GetPluginSettingAsync(pluginId, ApiKeySetting))?.Trim();
 
+        await KeepUnchangedTimesAsync(pluginId, settings);
         foreach (var kvp in settings)
         {
             await _settingsRepo.SetPluginSettingAsync(pluginId, kvp.Key, kvp.Value);
         }
 
         if (keyChanged) await AskRatingsProvidersAgainAsync(pluginId);
+    }
+
+    // A time sent back as it was shown is not saved again, so it keeps the zone it was set in.
+    private async Task KeepUnchangedTimesAsync(string pluginId, Dictionary<string, string> settings)
+    {
+        if (_schedules == null || _plugins.FirstOrDefault(p => p.Id == pluginId) is not { } plugin) return;
+        var times = plugin.GetSettingDefinitions().Where(definition => IsTime(definition) && settings.ContainsKey(definition.Key)).ToList();
+        if (times.Count == 0) return;
+
+        var view = await _schedules.GetAsync();
+        foreach (var definition in times)
+        {
+            if (!TimeSpan.TryParse(settings[definition.Key], out var sent)) continue;
+            var saved = await _settingsRepo.GetPluginSettingAsync(pluginId, definition.Key) ?? definition.DefaultValue;
+            var zone = await _settingsRepo.GetPluginSettingAsync(pluginId, ServerSchedules.PluginZoneKey(definition.Key));
+            if (TimeSpan.TryParse(saved, out var time) && ServerSchedules.Clock(view.Show(time, zone).Time) == ServerSchedules.Clock(sent))
+            {
+                settings.Remove(definition.Key);
+                continue;
+            }
+            settings[ServerSchedules.PluginZoneKey(definition.Key)] = view.SavedAs;
+        }
     }
 
     private async Task AskRatingsProvidersAgainAsync(string pluginId)

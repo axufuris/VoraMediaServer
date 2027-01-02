@@ -138,6 +138,7 @@ docker run -d \
   -e StoragePaths__ComicPages=/app/data/bookcache/pages \
   -e StoragePaths__ReadAlong=/app/data/readalong \
   -e StoragePaths__Models=/app/data/models \
+  -e StoragePaths__OfflineCopies=/app/data/offlinecopies \
   -e StoragePaths__DataProtection=/app/data/dp-keys \
   -v /srv/vora/data:/app/data \
   -v /mnt/media/movies:/media/movies:ro \
@@ -184,18 +185,19 @@ Key environment variables:
   with a shorter one or the placeholder). Generate once and keep it
   stable; rotating it invalidates every existing session.
 - `TZ` — the container's time zone, e.g. `America/Chicago`. Without
-  it a container runs on **UTC**, and every scheduled time in the
-  admin settings (nightly scan, intro/credit detection, thumbnail
-  generation, IPTV syncs, poster overlays) is read against UTC — so
-  "02:00" runs at 02:00 UTC, which is the previous evening in the
-  Americas. Either set this, or pick a zone under **Settings →
-  General → Time zone for schedules**, which overrides it.
+  it a container runs on **UTC**. Times you set in Vora (the nightly
+  scan, backups, a profile's allowed hours) are in your own time zone,
+  whatever the server's is. The server's decides when a day starts and
+  ends, and when the jobs run that nobody has set a time for. Either
+  set this, or pick a zone under **Settings → General → Server time
+  zone**, which overrides it.
 - `StoragePaths__*` — locations inside the container for
   user-uploaded artwork, the original-artwork download cache, the IPTV
   EPG cache, DVR recordings, user profile images, uploaded plugins,
   downloaded subtitles, scrub-bar thumbnails, custom client templates and
   admin themes, converted e-books, resized comic pages, read-along
   timings, speech models and voices,
+  smaller copies of films and episodes for saving offline,
   log files, backups and the keys that protect the saved SMTP password. Keep them all under
   one mounted volume so a single backup covers everything. The app's
   own folder (`/app`) is not writable, so a path must never point
@@ -275,6 +277,7 @@ services:
       StoragePaths__ComicPages: /app/data/bookcache/pages
       StoragePaths__ReadAlong: /app/data/readalong
       StoragePaths__Models: /app/data/models
+      StoragePaths__OfflineCopies: /app/data/offlinecopies
       StoragePaths__DataProtection: /app/data/dp-keys
     volumes:
       - /srv/vora/data:/app/data
@@ -780,6 +783,7 @@ Apply, then wait for the container to go green in the Docker tab.
 | Variable: `StoragePaths__ComicPages` | `/app/data/bookcache/pages` |
 | Variable: `StoragePaths__ReadAlong` | `/app/data/readalong` |
 | Variable: `StoragePaths__Models` | `/app/data/models` |
+| Variable: `StoragePaths__OfflineCopies` | `/app/data/offlinecopies` |
 | Variable: `StoragePaths__DataProtection` | `/app/data/dp-keys` |
 | Path: `/transcode` | `/mnt/user/appdata/vora-transcode` (or a fast scratch disk) |
 
@@ -1033,6 +1037,7 @@ provider keys:
       StoragePaths__ComicPages: /app/data/bookcache/pages
       StoragePaths__ReadAlong: /app/data/readalong
       StoragePaths__Models: /app/data/models
+      StoragePaths__OfflineCopies: /app/data/offlinecopies
       StoragePaths__DataProtection: /app/data/dp-keys
 
       # Metadata + artwork
@@ -1085,7 +1090,7 @@ provider keys:
       # AI features (opt-in). OpenAI needs only the key; the rest are its defaults.
       Vora__PluginSettings__openai_recommendations__is_enabled: "true"
       Vora__PluginSettings__openai_recommendations__api_key: "YOUR_OPENAI_KEY"
-      Vora__PluginSettings__openai_recommendations__chat_model: "gpt-4o-mini"
+      Vora__PluginSettings__openai_recommendations__chat_model: "gpt-6-luna"
       Vora__PluginSettings__openai_recommendations__schedule_time: "02:00"
       # A model you run yourself instead (Ollama shown): no key, and name the models.
       # Vora__PluginSettings__openai_recommendations__base_url: "http://host.docker.internal:11434/v1"
@@ -1263,6 +1268,7 @@ Project documentation lives under [`docs/`](docs/). Highlights:
   reads, how files become titles, reading and listening
 - [`docs/book-and-comic-metadata.md`](docs/book-and-comic-metadata.md) —
   Open Library, Audnexus, Metron and Comic Vine
+- [`docs/joining-books.md`](docs/joining-books.md) — how Vora joins authors written in different ways, ebooks and audiobooks with different titles, and split series: work ids, then folder and title, and what stays as an admin left it.
 - [`docs/reading-collections.md`](docs/reading-collections.md) — books
   and comics in collections, beside films and shows
 - [`docs/book-requests.md`](docs/book-requests.md) — requests to

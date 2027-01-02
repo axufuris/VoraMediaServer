@@ -9,6 +9,9 @@ public class ServerSettingsVM
     public string ServerName { get; set; } = "Vora Server";
     public bool LanDiscoveryEnabled { get; set; } = true;
     public string ScheduleTimeZone { get; set; } = string.Empty;
+
+    // The zone each time was set in. The times themselves are shown in the zone of whoever asks.
+    public Dictionary<string, string> TimeZonesBySchedule { get; set; } = new();
     public bool EnableNightlyScan { get; set; }
     public string NightlyScanTime { get; set; } = "02:00";
     public List<string> ScanIgnoredFolders { get; set; } = new() { ".recycle" };
@@ -42,6 +45,8 @@ public class ServerSettingsVM
     public string SubtitleSearchProviderId { get; set; } = string.Empty;
     public bool EnableTrashAutoPurge { get; set; } = true;
     public int MissingMediaRetentionDays { get; set; } = 30;
+    public int OfflineDays { get; set; } = ServerSetting.DefaultOfflineDays;
+    public int OfflineCopyLimitGb { get; set; } = ServerSetting.DefaultOfflineCopyLimitGb;
     public bool ResolveMovieTvdbIds { get; set; } = true;
     public string MetadataLanguage { get; set; } = "eng";
     public bool AutoEnableSubtitlesForForeignAudio { get; set; }
@@ -78,6 +83,7 @@ public class ServerSettingsVM
     public bool EnableAiMusicPlaylists { get; set; }
     public bool EnableAiPlaylistRequests { get; set; } = true;
     public bool EnableBookRecaps { get; set; }
+    public bool EnableBookTranslation { get; set; }
     public int AiPlaylistRequestsPerDay { get; set; } = 10;
     public double AiPlaylistMatchWindow { get; set; } = 0.04;
     public DateTime? WeeklyMixLastRefreshedAt { get; set; }
@@ -100,6 +106,7 @@ public class ServerSettingsVM
             ServerName = s.ServerName,
             LanDiscoveryEnabled = s.LanDiscoveryEnabled,
             ScheduleTimeZone = s.ScheduleTimeZone,
+            TimeZonesBySchedule = s.TimeZonesBySchedule,
             EnableNightlyScan = s.EnableNightlyScan,
             NightlyScanTime = s.NightlyScanTime.ToString(@"hh\:mm"),
             ScanIgnoredFolders = s.ScanIgnoredFolders,
@@ -133,6 +140,8 @@ public class ServerSettingsVM
             SubtitleSearchProviderId = s.SubtitleSearchProviderId,
             EnableTrashAutoPurge = s.EnableTrashAutoPurge,
             MissingMediaRetentionDays = s.MissingMediaRetentionDays,
+            OfflineDays = s.OfflineDays,
+            OfflineCopyLimitGb = s.OfflineCopyLimitGb,
             ResolveMovieTvdbIds = s.ResolveMovieTvdbIds,
             MetadataLanguage = s.MetadataLanguage,
             AutoEnableSubtitlesForForeignAudio = s.AutoEnableSubtitlesForForeignAudio,
@@ -168,6 +177,7 @@ public class ServerSettingsVM
             EnableAiMusicPlaylists = s.EnableAiMusicPlaylists,
             EnableAiPlaylistRequests = s.EnableAiPlaylistRequests,
             EnableBookRecaps = s.EnableBookRecaps,
+            EnableBookTranslation = s.EnableBookTranslation,
             AiPlaylistRequestsPerDay = s.AiPlaylistRequestsPerDay,
             AiPlaylistMatchWindow = s.AiPlaylistMatchWindow,
             WeeklyMixLastRefreshedAt = s.WeeklyMixLastRefreshedAt,

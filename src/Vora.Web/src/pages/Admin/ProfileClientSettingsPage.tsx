@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import CardColumns from '../../components/Admin/Primitives/CardColumns';
 import PageHeader from '../../components/Admin/Primitives/PageHeader';
 import FeatureTabs from '../../components/Admin/Features/FeatureTabs';
 import { useActionToast } from '../../components/Admin/Primitives/ActionToast';
@@ -76,7 +77,7 @@ export default function ProfileClientSettingsPage() {
                     <>
                         <FeatureTabs tabs={TABS} activeKey={tab} onChange={chooseTab} />
                         {tab === 'profile' ? (
-                            <div className="max-w-3xl space-y-6">
+                            <CardColumns>
                                 <section className="vora-card p-6">
                                     <p className="m-0 mb-6 text-sm text-[var(--vora-text-muted)]">Playback behaviour, audio and subtitles, and library sort. They apply on every device the profile uses.</p>
                                     <ClientSettingsEditor
@@ -86,7 +87,7 @@ export default function ProfileClientSettingsPage() {
                                     />
                                 </section>
                                 <VoiceChoicesCard owner={`profiles/${profileId}`} serverId={serverId} description="What this profile hears when a book or comic is read aloud, on every device it reads on." />
-                            </div>
+                            </CardColumns>
                         ) : (
                             <section className="flex flex-col gap-5">
                                 <p className="m-0 text-sm text-[var(--vora-text-muted)]">

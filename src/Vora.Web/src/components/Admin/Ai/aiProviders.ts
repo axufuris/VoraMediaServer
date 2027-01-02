@@ -17,8 +17,8 @@ export const MODEL_KEYS = [AI_KEYS.chatModel, AI_KEYS.collectionsModel, AI_KEYS.
 export const OPENAI_BASE_URL = 'https://api.openai.com/v1';
 
 export const OPENAI_MODELS: Record<(typeof MODEL_KEYS)[number], string> = {
-    [AI_KEYS.chatModel]: 'gpt-4o-mini',
-    [AI_KEYS.collectionsModel]: 'gpt-5',
+    [AI_KEYS.chatModel]: 'gpt-6-luna',
+    [AI_KEYS.collectionsModel]: 'gpt-6.2-sol',
     [AI_KEYS.playlistsModel]: '',
     [AI_KEYS.embeddingModel]: 'text-embedding-3-small',
 };
@@ -67,7 +67,7 @@ export const AI_PROVIDERS: AiProvider[] = [
         needsKey: true,
         key: 'An OpenRouter API key.',
         notes: [
-            'One key for models from many companies. Model names include the company, for example openai/gpt-4o-mini.',
+            'One key for models from many companies. Model names include the company, for example openai/gpt-6-luna.',
             'Recommendations and AI playlists also need an embedding model from its list.',
         ],
         links: [{ label: 'Create an API key', url: 'https://openrouter.ai/keys' }],

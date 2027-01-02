@@ -5,6 +5,7 @@ using System.Text.Json;
 using Vora.Application.Devices;
 using Vora.Application.Media;
 using Vora.Application.SmartLists;
+using Vora.Application.VideoPeople;
 using Vora.Domain.Entities.Actors;
 using Vora.Domain.Entities.Collections;
 using Vora.Domain.Entities.Discovery;
@@ -43,6 +44,8 @@ public class VoraDbContext : DbContext
 
     public DbSet<MediaItem> MediaItems { get; set; }
     public DbSet<Movie> Movies { get; set; }
+    public DbSet<VideoPerson> VideoPeople { get; set; }
+    public DbSet<VideoPersonTag> VideoPersonTags { get; set; }
     public DbSet<TvShow> TvShows { get; set; }
     public DbSet<Episode> Episodes { get; set; }
     public DbSet<Track> Tracks { get; set; }
@@ -50,6 +53,7 @@ public class VoraDbContext : DbContext
     public DbSet<BookSeries> BookSeries { get; set; }
     public DbSet<BookSeriesName> BookSeriesNames { get; set; }
     public DbSet<PersonName> PersonNames { get; set; }
+    public DbSet<KeptApart> KeptApart { get; set; }
     public DbSet<ComicSeries> ComicSeries { get; set; }
     public DbSet<ComicSeriesName> ComicSeriesNames { get; set; }
     public DbSet<ComicRun> ComicRuns { get; set; }
@@ -59,6 +63,7 @@ public class VoraDbContext : DbContext
     public DbSet<ComicPageEdit> ComicPageEdits { get; set; }
     public DbSet<BookWork> BookWorks { get; set; }
     public DbSet<ReadAlongAsset> ReadAlongAssets { get; set; }
+    public DbSet<ComicTextRead> ComicTextReads { get; set; }
     public DbSet<CatalogLink> CatalogLinks { get; set; }
     public DbSet<UnreadableLibraryFile> UnreadableLibraryFiles { get; set; }
     public DbSet<MediaItemChapter> MediaChapters { get; set; }
@@ -173,6 +178,10 @@ public class VoraDbContext : DbContext
     public DbSet<ReaderAppFile> ReaderAppFiles { get; set; }
     public DbSet<ReaderAppPlace> ReaderAppPlaces { get; set; }
 
+    public DbSet<OfflineEntry> OfflineEntries { get; set; }
+    public DbSet<OfflineCopy> OfflineCopies { get; set; }
+    public DbSet<OfflineCopyRequest> OfflineCopyRequests { get; set; }
+
     public DbSet<AiUsageLog> AiUsageLogs { get; set; }
     public DbSet<MediaItemEmbedding> MediaItemEmbeddings { get; set; }
 
@@ -221,6 +230,7 @@ public class VoraDbContext : DbContext
         ConfigureBooks(modelBuilder);
         ConfigureComics(modelBuilder);
         ConfigureReading(modelBuilder);
+        ConfigureVideoPeople(modelBuilder);
         ConfigureProfileSchedules(modelBuilder);
         ConfigureProfileDeviceSettings(modelBuilder);
         ConfigureProfileTitlePlaybackChoices(modelBuilder);
@@ -966,6 +976,7 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.Language).HasMaxLength(16);
             entity.Property(e => e.FolderPath).HasMaxLength(1024);
             entity.Property(e => e.SeriesPosition).HasPrecision(8, 2);
+            entity.Property(e => e.IsSeriesFromFile).HasDefaultValue(false);
             entity.Property(e => e.WorkLinkSource).HasConversion<string>().HasMaxLength(16);
 
             entity.HasIndex(e => e.Asin);
@@ -989,13 +1000,17 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.Region).HasMaxLength(16);
             entity.Property(e => e.PageUrl).HasMaxLength(1024);
 
+            entity.Property(e => e.Authors).HasDefaultValueSql("'{}'::text[]");
+
             entity.HasIndex(e => new { e.MediaItemId, e.ProviderId }).IsUnique();
             entity.HasIndex(e => new { e.ComicRunId, e.ProviderId }).IsUnique();
             entity.HasIndex(e => new { e.ActorId, e.ProviderId }).IsUnique();
+            entity.HasIndex(e => new { e.ComicTopicId, e.ProviderId }).IsUnique();
 
             entity.HasOne(e => e.MediaItem).WithMany().HasForeignKey(e => e.MediaItemId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(e => e.ComicRun).WithMany().HasForeignKey(e => e.ComicRunId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(e => e.Actor).WithMany().HasForeignKey(e => e.ActorId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.ComicTopic).WithMany().HasForeignKey(e => e.ComicTopicId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<UnreadableLibraryFile>(entity =>
@@ -1027,6 +1042,13 @@ public class VoraDbContext : DbContext
                   .WithMany(s => s.OtherNames)
                   .HasForeignKey(e => e.BookSeriesId)
                   .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<KeptApart>(entity =>
+        {
+            entity.Property(e => e.MatchKey).HasMaxLength(500);
+            entity.Property(e => e.OtherKey).HasMaxLength(500);
+            entity.HasIndex(e => new { e.Kind, e.MatchKey, e.OtherKey }).IsUnique();
         });
 
         modelBuilder.Entity<PersonName>(entity =>
@@ -1066,6 +1088,18 @@ public class VoraDbContext : DbContext
             entity.HasOne(e => e.Audiobook)
                   .WithMany()
                   .HasForeignKey(e => e.AudiobookId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ComicTextRead>(entity =>
+        {
+            entity.HasKey(e => e.MediaPartId);
+            entity.Property(e => e.Fingerprint).HasMaxLength(64);
+            entity.Property(e => e.LastError).HasMaxLength(500);
+
+            entity.HasOne(e => e.MediaPart)
+                  .WithOne()
+                  .HasForeignKey<ComicTextRead>(e => e.MediaPartId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -1200,6 +1234,35 @@ public class VoraDbContext : DbContext
         });
     }
 
+    private static void ConfigureVideoPeople(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<VideoPerson>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).HasMaxLength(VideoPersonName.MaxLength);
+            entity.Property(e => e.NameKey).HasMaxLength(VideoPersonName.MaxLength * 2);
+            entity.Property(e => e.PhotoUrl).HasMaxLength(256);
+            entity.Property(e => e.Note).HasMaxLength(VideoPeopleManager.MaxNoteLength);
+            entity.HasIndex(e => e.NameKey).IsUnique();
+        });
+
+        modelBuilder.Entity<VideoPersonTag>(entity =>
+        {
+            entity.HasKey(e => new { e.PersonId, e.MediaItemId });
+            entity.HasIndex(e => e.MediaItemId);
+
+            entity.HasOne(e => e.Person)
+                  .WithMany(p => p.Tags)
+                  .HasForeignKey(e => e.PersonId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.MediaItem)
+                  .WithMany()
+                  .HasForeignKey(e => e.MediaItemId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
     private static void ConfigureReading(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<UserReadingState>(entity =>
@@ -1327,6 +1390,7 @@ public class VoraDbContext : DbContext
         modelBuilder.Entity<ProfileAccessSchedule>(entity =>
         {
             entity.HasKey(e => e.Id);
+            entity.Property(e => e.TimeZone).HasMaxLength(64).HasDefaultValue("");
 
             entity.HasOne(e => e.UserProfile)
                   .WithMany(p => p.AccessSchedules)
@@ -1568,6 +1632,7 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.OperatingSystem).HasMaxLength(64);
             entity.Property(e => e.LastIpAddress).HasMaxLength(45);
             entity.Property(e => e.Location).HasMaxLength(128);
+            entity.Property(e => e.OfflineKey).HasMaxLength(32);
 
             entity.Property(e => e.SupportedVideoCodecs).HasConversion(converters.StringList).Metadata.SetValueComparer(converters.StringListComparer);
             entity.Property(e => e.SupportedAudioCodecs).HasConversion(converters.StringList).Metadata.SetValueComparer(converters.StringListComparer);
@@ -1933,11 +1998,17 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.ScanIgnoredFolders)
                   .HasConversion(converters.StringList)
                   .Metadata.SetValueComparer(converters.StringListComparer);
+            entity.Property(e => e.TimeZonesBySchedule)
+                  .HasConversion(converters.StringMap)
+                  .HasDefaultValueSql("'{}'")
+                  .Metadata.SetValueComparer(converters.StringMapComparer);
             entity.Property(e => e.Id).HasMaxLength(64);
             entity.Property(e => e.ServerName).HasMaxLength(128);
             entity.Property(e => e.PasswordSignInEnabled).HasDefaultValue(true);
             entity.Property(e => e.ServerId).HasDefaultValueSql("gen_random_uuid()");
             entity.Property(e => e.LanDiscoveryEnabled).HasDefaultValue(true);
+            entity.Property(e => e.OfflineDays).HasDefaultValue(ServerSetting.DefaultOfflineDays).HasSentinel(ServerSetting.DefaultOfflineDays);
+            entity.Property(e => e.OfflineCopyLimitGb).HasDefaultValue(ServerSetting.DefaultOfflineCopyLimitGb).HasSentinel(ServerSetting.DefaultOfflineCopyLimitGb);
             entity.Property(e => e.PublicBaseUrl).HasMaxLength(256);
             entity.Property(e => e.FolderWatcherProviderId).HasMaxLength(64);
             entity.Property(e => e.LocalMediaScannerProviderId).HasMaxLength(64);
@@ -2109,6 +2180,31 @@ public class VoraDbContext : DbContext
                   .OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<OfflineCopy>(entity =>
+        {
+            entity.Property(e => e.SourceVersion).HasMaxLength(32);
+            entity.Property(e => e.Problem).HasMaxLength(512);
+            entity.HasIndex(e => new { e.MediaPartId, e.Quality, e.SourceVersion }).IsUnique();
+        });
+
+        modelBuilder.Entity<OfflineCopyRequest>(entity =>
+        {
+            entity.HasIndex(e => new { e.OfflineCopyId, e.ProfileId, e.ClientDeviceId }).IsUnique().AreNullsDistinct(false);
+            entity.HasOne(e => e.OfflineCopy).WithMany(e => e.Requests).HasForeignKey(e => e.OfflineCopyId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<UserProfile>().WithMany().HasForeignKey(e => e.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<ClientDevice>().WithMany().HasForeignKey(e => e.ClientDeviceId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<OfflineEntry>(entity =>
+        {
+            entity.HasKey(e => new { e.ProfileId, e.Key });
+            entity.HasIndex(e => e.ReceivedAt);
+            entity.HasOne(e => e.Profile)
+                  .WithMany()
+                  .HasForeignKey(e => e.ProfileId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<ReaderAppPlace>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -2240,6 +2336,8 @@ public class VoraDbContext : DbContext
     {
         public ValueConverter<List<string>, string> StringList { get; }
         public ValueComparer<List<string>> StringListComparer { get; }
+        public ValueConverter<Dictionary<string, string>, string> StringMap { get; }
+        public ValueComparer<Dictionary<string, string>> StringMapComparer { get; }
         public ValueConverter<List<Guid>, string> GuidList { get; }
         public ValueComparer<List<Guid>> GuidListComparer { get; }
 
@@ -2256,6 +2354,19 @@ public class VoraDbContext : DbContext
                 (c1, c2) => c1 != null && c2 != null && c1.SequenceEqual(c2),
                 c => c.Aggregate(0, (a, v) => HashCode.Combine(a, v.GetHashCode())),
                 c => c.ToList()
+            );
+
+            StringMap = new ValueConverter<Dictionary<string, string>, string>(
+                v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                v => string.IsNullOrWhiteSpace(v)
+                    ? new Dictionary<string, string>()
+                    : JsonSerializer.Deserialize<Dictionary<string, string>>(v, (JsonSerializerOptions?)null) ?? new Dictionary<string, string>()
+            );
+
+            StringMapComparer = new ValueComparer<Dictionary<string, string>>(
+                (c1, c2) => c1 != null && c2 != null && c1.Count == c2.Count && !c1.Except(c2).Any(),
+                c => c.Aggregate(0, (a, v) => a ^ HashCode.Combine(v.Key, v.Value)),
+                c => new Dictionary<string, string>(c)
             );
 
             GuidList = new ValueConverter<List<Guid>, string>(

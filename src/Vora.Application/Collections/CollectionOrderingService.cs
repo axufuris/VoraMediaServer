@@ -5,6 +5,7 @@ using Vora.Application.Analysis;
 using Vora.Application.Plugins;
 using Vora.Application.Settings;
 using Vora.Domain.Entities.Books;
+using Vora.Domain.Entities.Collections;
 using Vora.Domain.Entities.Comics;
 using Vora.Domain.Entities.Media;
 using Vora.Plugins.Dtos;
@@ -56,10 +57,15 @@ public class CollectionOrderingService(
                 return;
             }
 
-            var seasonInfo = await mediaRepository.GetSeasonShowInfoAsync(
-                collectionItems.Where(i => i.MediaItem is Season).Select(i => i.MediaItemId).ToList());
+            IReadOnlySet<Guid> keptFromAi = provider.IsAiPlugin
+                ? await mediaRepository.GetItemsKeptFromAiAsync(collectionItems.Select(i => i.MediaItemId).ToList())
+                : new HashSet<Guid>();
+            var itemsToOrder = collectionItems.Where(i => !keptFromAi.Contains(i.MediaItemId)).ToList();
 
-            var orderingItems = collectionItems
+            var seasonInfo = await mediaRepository.GetSeasonShowInfoAsync(
+                itemsToOrder.Where(i => i.MediaItem is Season).Select(i => i.MediaItemId).ToList());
+
+            var orderingItems = itemsToOrder
                 .Select((i, idx) => new CollectionOrderingItemDto
                 {
                     Index = idx,
@@ -85,9 +91,11 @@ public class CollectionOrderingService(
                 })
                 .ToList();
 
-            var remoteOrder = await provider.GetChronologicalOrderAsync(config.Title, config.ExternalListId, orderingItems, cancellationToken);
+            var remoteOrder = orderingItems.Count == 0 && keptFromAi.Count > 0
+                ? []
+                : await provider.GetChronologicalOrderAsync(config.Title, config.ExternalListId, orderingItems, cancellationToken);
 
-            foreach (var item in collectionItems)
+            foreach (var item in itemsToOrder)
             {
                 var match = remoteOrder.FirstOrDefault(r =>
                     (r.LocalId != null && r.LocalId == item.MediaItemId)
@@ -102,6 +110,11 @@ public class CollectionOrderingService(
                         item.InUniverseYear = match.SetYear ?? item.InUniverseYear;
                     }
                 }
+            }
+
+            if (itemsToOrder.Count < collectionItems.Count)
+            {
+                PlaceItemsKeptFromAi(itemsToOrder, collectionItems.Where(i => keptFromAi.Contains(i.MediaItemId)));
             }
 
             await repository.UpdateCollectionItemsAsync(collectionItems);
@@ -137,6 +150,24 @@ public class CollectionOrderingService(
         }
 
         await ApplyChronologicalOrderAsync(collectionId, force: false, cancellationToken);
+    }
+
+    private static void PlaceItemsKeptFromAi(IEnumerable<CollectionItem> ordered, IEnumerable<CollectionItem> kept)
+    {
+        var timeline = ordered.OrderBy(i => i.SortOrder).ToList();
+
+        foreach (var item in kept.OrderBy(i => i.MediaItem.ReleaseDate ?? DateOnly.MaxValue).ThenBy(i => i.MediaItem.Title))
+        {
+            if (!item.InUniverseYearLocked) item.InUniverseYear = null;
+
+            var next = item.InUniverseYear is { } year ? timeline.FindIndex(i => i.InUniverseYear > year) : -1;
+            timeline.Insert(next < 0 ? timeline.Count : next, item);
+        }
+
+        for (var position = 0; position < timeline.Count; position++)
+        {
+            timeline[position].SortOrder = position + 1;
+        }
     }
 
     private static string ComputeSignature(IEnumerable<Guid> mediaItemIds)

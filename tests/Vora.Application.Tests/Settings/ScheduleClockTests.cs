@@ -53,6 +53,8 @@ public class ScheduleClockTests
     [Theory]
     [InlineData("Not/AZone")]
     [InlineData("America/Chicagoo")]
+    [InlineData("America")]
+    [InlineData("../../../etc/passwd")]
     public void An_unknown_zone_falls_back_rather_than_throwing(string bogus)
     {
         var act = () => ScheduleClock.Now(bogus, WinterUtc);

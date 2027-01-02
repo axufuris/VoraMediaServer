@@ -21,7 +21,7 @@ public class OpenAiRecommendationRepository(VoraDbContext context) : IOpenAiReco
     // told the model nothing, and most of a profile's plays are episodes.
     public async Task<TasteContext> GetTasteContextAsync(Guid profileId, Guid? libraryId, int recentCount, int lovedCount)
     {
-        var titles = await RecommendationQueries.WatchedTitlesAsync(context, profileId, libraryId);
+        var titles = await RecommendationQueries.WatchedTitlesAsync(context, profileId, libraryId, MediaCapabilities.MayBeSentToAi);
         static string Name(WatchedTitle t) => t.Year.HasValue ? $"{t.Title} ({t.Year})" : t.Title;
 
         var recent = titles
@@ -79,6 +79,7 @@ public class OpenAiRecommendationRepository(VoraDbContext context) : IOpenAiReco
         var items = await context.MediaItems
             .AsNoTracking()
             .Where(MediaCapabilities.IsRecommendedByMeaning)
+            .Where(MediaCapabilities.MayBeSentToAi)
             .Where(m => !(m is ComicSeries) || m.MissingSince == null)
             .Where(m => !context.MediaItemEmbeddings.Any(e =>
                 e.MediaItemId == m.Id && (e.Model == embeddingModel || (unstampedCounts && e.Model == null))))
@@ -135,6 +136,11 @@ public class OpenAiRecommendationRepository(VoraDbContext context) : IOpenAiReco
     {
         await EmbeddingWrites.UpsertAsync(context, embeddings);
     }
+
+    public Task<int> RemoveEmbeddingsKeptFromAiAsync() =>
+        context.MediaItemEmbeddings
+            .Where(MediaCapabilities.MayBeSentToAi.Not().On((MediaItemEmbedding e) => e.MediaItem))
+            .ExecuteDeleteAsync();
 
     public Task<bool> IsAiEnabledForProfileAsync(Guid profileId) =>
         context.UserProfiles

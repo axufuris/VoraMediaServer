@@ -154,7 +154,9 @@ public sealed class AccessTemplateManager(
         t.CanUseReleaseCalendar,
         t.CanSearchSubtitles,
         t.CanUseReadAlong,
-        t.CanDownloadBookFiles);
+        t.CanDownloadBookFiles,
+        t.CanSaveOffline,
+        t.BestOfflineQuality);
 
     private static void Grant(AccessTemplate template, User user)
     {
@@ -205,5 +207,7 @@ public sealed class AccessTemplateManager(
         template.CanSearchSubtitles = request.CanSearchSubtitles;
         template.CanUseReadAlong = request.CanUseReadAlong;
         template.CanDownloadBookFiles = request.CanDownloadBookFiles;
+        template.CanSaveOffline = request.CanSaveOffline;
+        template.BestOfflineQuality = request.BestOfflineQuality;
     }
 }

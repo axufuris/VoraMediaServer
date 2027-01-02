@@ -4,12 +4,13 @@ using System.Net.Http;
 using System.Text.Json;
 using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
+using Vora.Plugins.Providers.RequestServers;
 
 namespace Vora.Plugins.Providers.Sonarr;
 
 public class SonarrCalendarProvider : ICalendarProvider
 {
-    private readonly HttpClient _httpClient;
+    private readonly IHttpClientFactory _clients;
     private readonly IServiceScopeFactory _scopeFactory;
 
     public string Id => "sonarr_calendar";
@@ -21,9 +22,9 @@ public class SonarrCalendarProvider : ICalendarProvider
     public string DeveloperName => "System";
     public bool IsSystemPlugin => true;
 
-    public SonarrCalendarProvider(HttpClient httpClient, IServiceScopeFactory scopeFactory)
+    public SonarrCalendarProvider(IHttpClientFactory clients, IServiceScopeFactory scopeFactory)
     {
-        _httpClient = httpClient;
+        _clients = clients;
         _scopeFactory = scopeFactory;
     }
 
@@ -53,7 +54,8 @@ public class SonarrCalendarProvider : ICalendarProvider
 
             try
             {
-                var response = await _httpClient.SendAsync(request, cancellationToken);
+                using var client = _clients.CreateClient(RequestServerRedirectHandler.FollowingClientName);
+                using var response = await client.SendAsync(request, cancellationToken);
                 if (!response.IsSuccessStatusCode) continue;
 
                 using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);

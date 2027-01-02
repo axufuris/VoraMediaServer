@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Vora.Plugins.Providers.Catalog;
 
 namespace Vora.Application.Books;
 
@@ -24,7 +25,15 @@ public static partial class BookNames
 
     public static string TitleKey(string? title) => Key(LeadingArticle().Replace(title ?? string.Empty, string.Empty));
 
-    public static string WorkKey(string title, string? author) => $"{Key(author)}|{TitleKey(title)}";
+    public static string WorkKey(string title, string? author) => $"{Key(author)}|{TitleKey(WithoutEdition(title))}";
+
+    public static string WithoutEdition(string title) => CatalogNames.WithoutEdition(title);
+
+    public static bool IsSamePerson(string one, string other) => CatalogNames.SamePerson(one, other);
+
+    public static bool NamesFitTogether(string one, string other) => CatalogNames.FitTogether(one, other);
+
+    public static string PersonName(string name) => SplitInitials().Replace(name.Trim(), string.Empty);
 
     public static string SeriesKey(string name, string? author) => $"{Key(author)}|{TitleKey(name)}";
 
@@ -56,6 +65,9 @@ public static partial class BookNames
 
     [GeneratedRegex(@"^(?:jr|sr|ii|iii|iv|ph\.?d|m\.?d|esq)\.?$", RegexOptions.IgnoreCase)]
     private static partial Regex NameSuffix();
+
+    [GeneratedRegex(@"(?<=(?:^|[\s.])\p{L}\.)\s+(?=\p{L}\.)")]
+    private static partial Regex SplitInitials();
 
     [GeneratedRegex(@"\s{2,}")]
     private static partial Regex Spaces();

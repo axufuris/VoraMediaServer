@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
+using Vora.Api.Middleware;
 using Vora.Application.Books;
 using Vora.Application.Books.Activity;
 using Vora.Application.Books.Details;
@@ -8,6 +9,7 @@ using Vora.Application.Books.Stats;
 using Vora.Application.Comics;
 using Vora.Application.Comics.Details;
 using Vora.Application.Comics.Panels;
+using Vora.Application.Comics.Scanning;
 using Vora.Application.Comics.ViewModels;
 using Vora.Application.Media;
 using Vora.Application.Tasks;
@@ -68,14 +70,16 @@ public static class ComicEndpoints
         MapPageEdit(group.MapPut("/issues/{issueId:guid}/versions/{versionId:guid}/pages/{index:int}/panels", SavePanelsAsync), "SaveComicPagePanels");
         MapPageEdit(group.MapPut("/issues/{issueId:guid}/versions/{versionId:guid}/pages/{index:int}/credits", SaveCreditsAsync), "SaveComicCreditsPage");
 
+        group.MapGet("/misnamed-files", ListMisnamedFilesAsync).RequireAuthorization("AdminOnly").WithName("ListMisnamedComicFiles").Produces<List<MisnamedComicFileVM>>(StatusCodes.Status200OK);
         group.MapGet("/topics", ListTopicsAsync).WithName("ListComicTopics").Produces<List<ComicTopicVM>>(StatusCodes.Status200OK);
+        group.MapGet("/picture-credits", GetPictureCreditsAsync).WithName("GetComicPictureCredits").Produces<ComicPictureCreditsVM>(StatusCodes.Status200OK);
         group.MapGet("/people", ListPeopleAsync).WithName("ListComicPeople").Produces<List<ComicPersonVM>>(StatusCodes.Status200OK);
         group.MapGet("/publishers", ListPublishersAsync).WithName("ListComicPublishers").Produces<List<ComicPublisherVM>>(StatusCodes.Status200OK);
         group.MapGet("/continue-reading", ListContinueReadingAsync).WithName("ListContinueReadingComics").Produces<List<ContinueReadingComicVM>>(StatusCodes.Status200OK);
         group.MapGet("/history", GetHistoryAsync).WithName("ListComicHistory").Produces<ComicHistoryPageVM>(StatusCodes.Status200OK);
 
         MapState(group.MapGet("/issues/{issueId:guid}/state", GetStateAsync), "GetComicState");
-        MapState(group.MapPost("/issues/{issueId:guid}/progress", SavePlaceAsync), "SaveComicProgress");
+        MapState(group.MapPost("/issues/{issueId:guid}/progress", SavePlaceAsync).OpenOutsideHours(), "SaveComicProgress");
         MapState(group.MapPost("/issues/{issueId:guid}/finished", (Guid issueId, ClaimsPrincipal user, IComicReadingManager manager, CancellationToken ct) => SetFinishedAsync(issueId, true, user, manager, ct)), "MarkComicFinished");
         MapState(group.MapDelete("/issues/{issueId:guid}/finished", (Guid issueId, ClaimsPrincipal user, IComicReadingManager manager, CancellationToken ct) => SetFinishedAsync(issueId, false, user, manager, ct)), "MarkComicUnfinished");
         MapState(group.MapPost("/issues/{issueId:guid}/start-over", StartOverAsync), "StartComicOver");
@@ -223,11 +227,16 @@ public static class ComicEndpoints
             _ => Results.NotFound()
         };
 
+    private static async Task<IResult> ListMisnamedFilesAsync([FromQuery] Guid libraryId, ComicMisnamedFiles files, CancellationToken ct) => Results.Ok(await files.ListAsync(libraryId, ct));
+
+    private static async Task<IResult> GetPictureCreditsAsync([FromQuery] Guid? libraryId, ClaimsPrincipal user, IComicRepository comics, CancellationToken ct) =>
+        Results.Ok(await comics.GetPictureCreditsAsync(libraryId, user.GetMediaAccessFilter(), ct));
+
     private static async Task<IResult> ListTopicsAsync([FromQuery] ComicTopicKind? kind, [FromQuery] Guid? libraryId, ClaimsPrincipal user, IComicRepository comics, CancellationToken ct) =>
-        Results.Ok(await comics.ListTopicsAsync(kind ?? ComicTopicKind.StoryArc, libraryId, user.GetMediaAccessFilter(), ct));
+        Results.Ok(await comics.ListTopicsAsync(kind ?? ComicTopicKind.StoryArc, libraryId, user.GetProfileId(), user.GetMediaAccessFilter(), ct));
 
     private static async Task<IResult> ListPeopleAsync([FromQuery] Guid? libraryId, [FromQuery] bool? favorite, ClaimsPrincipal user, IComicRepository comics, CancellationToken ct) =>
-        Results.Ok(await comics.ListPeopleAsync(libraryId, user.GetMediaAccessFilter(), BookEndpoints.FavoritesOf(user, favorite), ct));
+        Results.Ok(await comics.ListPeopleAsync(libraryId, user.GetProfileId(), user.GetMediaAccessFilter(), BookEndpoints.FavoritesOf(user, favorite), ct));
 
     private static async Task<IResult> ListPublishersAsync([FromQuery] Guid? libraryId, ClaimsPrincipal user, IComicRepository comics, CancellationToken ct) =>
         Results.Ok(await comics.ListPublishersAsync(libraryId, user.GetMediaAccessFilter(), ct));

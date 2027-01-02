@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Vora.Application.VideoPeople.ViewModels;
 using Microsoft.Extensions.Logging;
 using System.Linq.Expressions;
 using Vora.Application.Books;
@@ -2189,14 +2190,17 @@ public partial class MediaRepository : IMediaRepository
     public Task<MissingFile> MarkMediaMissingByFilePathAsync(string filePath, ISeriesMultiAudioCanvases canvases) =>
         MarkFileMissingAsync(filePath, canvases);
 
-    private async Task<MissingFile> MarkFileMissingAsync(string filePath, ISeriesMultiAudioCanvases? seriesCanvases)
+    public Task<MissingFile> LeaveOutFileAsync(string filePath, ISeriesMultiAudioCanvases canvases) =>
+        MarkFileMissingAsync(filePath, canvases, evenIfThere: true);
+
+    private async Task<MissingFile> MarkFileMissingAsync(string filePath, ISeriesMultiAudioCanvases? seriesCanvases, bool evenIfThere = false)
     {
         // The folder watcher fires this from a "file deleted" event, but on a
         // network share a transient enumeration blip (or an atomic move/rename
         // during an import) can report a deletion for a file that is still there.
         // Re-verify the file is actually gone before dropping the part and
         // trashing the item, so a present file is never soft-deleted.
-        if (System.IO.File.Exists(filePath)) return MissingFile.None;
+        if (!evenIfThere && System.IO.File.Exists(filePath)) return MissingFile.None;
 
         var item = await _context.MediaItems
             .Include(m => m.MediaParts)
@@ -2807,6 +2811,31 @@ public partial class MediaRepository : IMediaRepository
         var libraries = await _context.MediaLibraries.AsNoTracking().OrderBy(l => l.Id).Select(l => new { l.Id, l.Type }).ToListAsync();
         return libraries.Where(l => l.Type.HasVideoContent()).Select(l => l.Id).ToList();
     }
+
+    public async Task<Dictionary<Guid, List<Guid>>> GetVideoPersonIdsAsync(Guid libraryId) =>
+        (await _context.VideoPersonTags
+            .AsNoTracking()
+            .Where(t => _context.MediaItems.Any(m => m.Id == t.MediaItemId && m.LibraryId == libraryId))
+            .Select(t => new { t.MediaItemId, t.PersonId })
+            .ToListAsync())
+        .GroupBy(t => t.MediaItemId)
+        .ToDictionary(g => g.Key, g => g.Select(t => t.PersonId).ToList());
+
+    public Task<List<TaggedPersonVM>> GetPeopleInVideoAsync(Guid mediaItemId) =>
+        _context.VideoPeople
+            .AsNoTracking()
+            .Where(p => p.Tags.Any(t => t.MediaItemId == mediaItemId))
+            .OrderBy(p => p.NameKey)
+            .Select(p => new TaggedPersonVM { Id = p.Id, Name = p.Name, PhotoUrl = p.PhotoUrl })
+            .ToListAsync();
+
+    public async Task<IReadOnlySet<Guid>> GetItemsKeptFromAiAsync(IReadOnlyCollection<Guid> mediaItemIds) =>
+        await _context.MediaItems
+            .AsNoTracking()
+            .Where(m => mediaItemIds.Contains(m.Id))
+            .Where(MediaCapabilities.MayBeSentToAi.Not())
+            .Select(m => m.Id)
+            .ToHashSetAsync();
 
     public Task<bool> IsHomeVideoLibraryAsync(Guid libraryId) =>
         _context.MediaLibraries.AnyAsync(l => l.Id == libraryId && l.Type == LibraryType.HomeVideo);

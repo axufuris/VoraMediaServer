@@ -338,6 +338,33 @@ namespace Vora.Infrastructure.Migrations
                     b.ToTable("BookWorks");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Books.KeptApart", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("MatchKey")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("OtherKey")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Kind", "MatchKey", "OtherKey")
+                        .IsUnique();
+
+                    b.ToTable("KeptApart");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Books.ReadAlongAsset", b =>
                 {
                     b.Property<Guid>("Id")
@@ -648,6 +675,42 @@ namespace Vora.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("ComicSeriesNames");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicTextRead", b =>
+                {
+                    b.Property<Guid>("MediaPartId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("FileBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Fingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("Pages")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PagesRead")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("MediaPartId");
+
+                    b.ToTable("ComicTextReads");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicTopic", b =>
@@ -1572,6 +1635,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("PreferLocalArtwork")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("ReadComicTextAhead")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("SaveReadAlongBesideBooks")
                         .HasColumnType("boolean");
 
@@ -1875,10 +1941,19 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<Guid?>("ActorId")
                         .HasColumnType("uuid");
 
+                    b.PrimitiveCollection<List<string>>("Authors")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("'{}'::text[]");
+
                     b.Property<DateTime>("CheckedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("ComicRunId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ComicTopicId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("ExternalId")
@@ -1915,6 +1990,9 @@ namespace Vora.Infrastructure.Migrations
                         .IsUnique();
 
                     b.HasIndex("ComicRunId", "ProviderId")
+                        .IsUnique();
+
+                    b.HasIndex("ComicTopicId", "ProviderId")
                         .IsUnique();
 
                     b.HasIndex("MediaItemId", "ProviderId")
@@ -2962,6 +3040,9 @@ namespace Vora.Infrastructure.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
+                    b.Property<int?>("Rotation")
+                        .HasColumnType("integer");
+
                     b.Property<int>("StreamIndex")
                         .HasColumnType("integer");
 
@@ -3148,6 +3229,59 @@ namespace Vora.Infrastructure.Migrations
                     b.HasIndex("ProfileId", "TrackId");
 
                     b.ToTable("TrackPlayHistory");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Media.VideoPerson", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("Birthday")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("character varying(240)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("PhotoUrl")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NameKey")
+                        .IsUnique();
+
+                    b.ToTable("VideoPeople");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Media.VideoPersonTag", b =>
+                {
+                    b.Property<Guid>("PersonId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MediaItemId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("PersonId", "MediaItemId");
+
+                    b.HasIndex("MediaItemId");
+
+                    b.ToTable("VideoPersonTags");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Notifications.AdminNotification", b =>
@@ -3986,6 +4120,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("EnableBookRecaps")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("EnableBookTranslation")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("EnableDailyMixes")
                         .HasColumnType("boolean");
 
@@ -4159,6 +4296,16 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<TimeSpan>("NightlyScanTime")
                         .HasColumnType("interval");
 
+                    b.Property<int>("OfflineCopyLimitGb")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(50);
+
+                    b.Property<int>("OfflineDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(30);
+
                     b.Property<int>("OnlineMarkersRefreshDays")
                         .HasColumnType("integer");
 
@@ -4275,6 +4422,12 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<string>("SubtitleSearchProviderId")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<string>("TimeZonesBySchedule")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValueSql("'{}'");
 
                     b.Property<int>("TimeshiftMaxSessionHours")
                         .HasColumnType("integer");
@@ -4730,6 +4883,88 @@ namespace Vora.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Streaming.OfflineCopy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("EstimatedBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("MediaItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MediaPartId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Problem")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<int>("Quality")
+                        .HasColumnType("integer");
+
+                    b.Property<long?>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("SourceVersion")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MediaPartId", "Quality", "SourceVersion")
+                        .IsUnique();
+
+                    b.ToTable("OfflineCopies");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Streaming.OfflineCopyRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ClientDeviceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CollectedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("OfflineCopyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientDeviceId");
+
+                    b.HasIndex("ProfileId");
+
+                    b.HasIndex("OfflineCopyId", "ProfileId", "ClientDeviceId")
+                        .IsUnique();
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("OfflineCopyId", "ProfileId", "ClientDeviceId"), false);
+
+                    b.ToTable("OfflineCopyRequests");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Streaming.StreamSession", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4997,6 +5232,9 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("BestOfflineQuality")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("CanAddCustomPodcastFeeds")
                         .HasColumnType("boolean");
 
@@ -5007,6 +5245,9 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanRequestMedia")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanSaveOffline")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanSearchSubtitles")
@@ -5349,6 +5590,10 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("character varying(64)")
                         .HasDefaultValue("");
 
+                    b.Property<string>("OfflineKey")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<string>("OperatingSystem")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -5455,6 +5700,24 @@ namespace Vora.Infrastructure.Migrations
                     b.ToTable("InvitationTickets");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Users.OfflineEntry", b =>
+                {
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Key")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("ProfileId", "Key");
+
+                    b.HasIndex("ReceivedAt");
+
+                    b.ToTable("OfflineEntries");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Users.PasswordResetTicket", b =>
                 {
                     b.Property<Guid>("Id")
@@ -5553,6 +5816,13 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<TimeSpan>("StartTime")
                         .HasColumnType("interval");
+
+                    b.Property<string>("TimeZone")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("");
 
                     b.Property<Guid>("UserProfileId")
                         .HasColumnType("uuid");
@@ -5832,6 +6102,9 @@ namespace Vora.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("BestOfflineQuality")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("CanAddCustomPodcastFeeds")
                         .HasColumnType("boolean");
 
@@ -5842,6 +6115,9 @@ namespace Vora.Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanRequestMedia")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("CanSaveOffline")
                         .HasColumnType("boolean");
 
                     b.Property<bool>("CanSearchSubtitles")
@@ -6504,6 +6780,11 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<bool>("IsProtected")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsSeriesFromFile")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("Isbn")
                         .HasMaxLength(13)
                         .HasColumnType("character varying(13)");
@@ -6547,6 +6828,9 @@ namespace Vora.Infrastructure.Migrations
 
                     b.Property<Guid?>("WorkId")
                         .HasColumnType("uuid");
+
+                    b.PrimitiveCollection<List<string>>("WorkIds")
+                        .HasColumnType("text[]");
 
                     b.Property<string>("WorkLinkSource")
                         .IsRequired()
@@ -7129,6 +7413,17 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("ComicSeries");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Comics.ComicTextRead", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Media.MediaPart", "MediaPart")
+                        .WithOne()
+                        .HasForeignKey("Vora.Domain.Entities.Comics.ComicTextRead", "MediaPartId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MediaPart");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Integrations.ApiKey", b =>
                 {
                     b.HasOne("Vora.Domain.Entities.Users.UserProfile", "Profile")
@@ -7291,6 +7586,11 @@ namespace Vora.Infrastructure.Migrations
                         .HasForeignKey("ComicRunId")
                         .OnDelete(DeleteBehavior.Cascade);
 
+                    b.HasOne("Vora.Domain.Entities.Comics.ComicTopic", "ComicTopic")
+                        .WithMany()
+                        .HasForeignKey("ComicTopicId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("Vora.Domain.Entities.Media.MediaItem", "MediaItem")
                         .WithMany()
                         .HasForeignKey("MediaItemId")
@@ -7299,6 +7599,8 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("Actor");
 
                     b.Navigation("ComicRun");
+
+                    b.Navigation("ComicTopic");
 
                     b.Navigation("MediaItem");
                 });
@@ -7517,6 +7819,25 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("Track");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Media.VideoPersonTag", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Media.MediaItem", "MediaItem")
+                        .WithMany()
+                        .HasForeignKey("MediaItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Vora.Domain.Entities.Media.VideoPerson", "Person")
+                        .WithMany("Tags")
+                        .HasForeignKey("PersonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MediaItem");
+
+                    b.Navigation("Person");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Playlists.Playlist", b =>
                 {
                     b.HasOne("Vora.Domain.Entities.Users.UserProfile", "Profile")
@@ -7678,6 +7999,28 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("Collection");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Streaming.OfflineCopyRequest", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Users.ClientDevice", null)
+                        .WithMany()
+                        .HasForeignKey("ClientDeviceId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Vora.Domain.Entities.Streaming.OfflineCopy", "OfflineCopy")
+                        .WithMany("Requests")
+                        .HasForeignKey("OfflineCopyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Vora.Domain.Entities.Users.UserProfile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("OfflineCopy");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Streaming.StreamSession", b =>
                 {
                     b.HasOne("Vora.Domain.Entities.Users.ClientDevice", "ClientDevice")
@@ -7739,6 +8082,17 @@ namespace Vora.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("AccessTemplateId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Users.OfflineEntry", b =>
+                {
+                    b.HasOne("Vora.Domain.Entities.Users.UserProfile", "Profile")
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Profile");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Users.PasswordResetTicket", b =>
@@ -8177,6 +8531,11 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("VideoTracks");
                 });
 
+            modelBuilder.Entity("Vora.Domain.Entities.Media.VideoPerson", b =>
+                {
+                    b.Navigation("Tags");
+                });
+
             modelBuilder.Entity("Vora.Domain.Entities.Playlists.Playlist", b =>
                 {
                     b.Navigation("Items");
@@ -8192,6 +8551,11 @@ namespace Vora.Infrastructure.Migrations
             modelBuilder.Entity("Vora.Domain.Entities.Requests.MediaRequest", b =>
                 {
                     b.Navigation("Requesters");
+                });
+
+            modelBuilder.Entity("Vora.Domain.Entities.Streaming.OfflineCopy", b =>
+                {
+                    b.Navigation("Requests");
                 });
 
             modelBuilder.Entity("Vora.Domain.Entities.Users.AuthProvider", b =>

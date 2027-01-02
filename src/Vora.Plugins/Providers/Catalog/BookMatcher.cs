@@ -33,6 +33,9 @@ internal static class BookMatcher
         return hasAuthor && CatalogNames.AnyPersonMatches(query.Author!, book.Authors.Select(a => a.Name));
     }
 
+    public static bool TitlesAgree(BookQuery query, BookMetadata book) =>
+        string.IsNullOrWhiteSpace(query.Title) || CatalogNames.Match(query.Title, book.Title, book.Subtitle) != TitleMatch.None;
+
     private static bool PeopleAgree(BookQuery query, BookMetadata book)
     {
         if (!string.IsNullOrWhiteSpace(query.Author) && !CatalogNames.AnyPersonMatches(query.Author, book.Authors.Select(a => a.Name))) return false;

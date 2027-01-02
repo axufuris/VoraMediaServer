@@ -32,6 +32,33 @@ public class DeviceRepository(VoraDbContext context) : IDeviceRepository
         await context.SaveChangesAsync();
     }
 
+    public async Task<int> UseReadableNamesAsync()
+    {
+        var renamed = new Dictionary<string, string>();
+        var changed = 0;
+        foreach (var device in await context.ClientDevices.ToListAsync())
+        {
+            if (DeviceDisplayName.For(device.DeviceName, device.DeviceType) is not { } readable || readable == device.DeviceName) continue;
+            renamed[device.DeviceName] = readable;
+            device.DeviceName = readable;
+            changed++;
+        }
+        if (changed > 0) await context.SaveChangesAsync();
+
+        var readingNames = await context.UserReadingStates.Select(s => s.DeviceName)
+            .Union(context.ReadingHistory.Select(h => h.DeviceName))
+            .Where(name => name != null)
+            .ToListAsync();
+        foreach (var old in readingNames.OfType<string>())
+        {
+            var readable = renamed.GetValueOrDefault(old) ?? DeviceDisplayName.For(old);
+            if (readable == null || readable == old) continue;
+            await context.UserReadingStates.Where(s => s.DeviceName == old).ExecuteUpdateAsync(s => s.SetProperty(x => x.DeviceName, readable));
+            await context.ReadingHistory.Where(h => h.DeviceName == old).ExecuteUpdateAsync(s => s.SetProperty(x => x.DeviceName, readable));
+        }
+        return changed;
+    }
+
     public async Task UpsertDeviceCapabilitiesAsync(ClientDevice device)
     {
         var existing = await context.ClientDevices.FirstOrDefaultAsync(d => d.DeviceId == device.DeviceId);

@@ -83,6 +83,7 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
                 .ExecuteUpdateAsync(set => set
                     .SetProperty(t => t.Width, track.Width)
                     .SetProperty(t => t.Height, track.Height)
+                    .SetProperty(t => t.Rotation, track.Rotation)
                     .SetProperty(t => t.FrameRate, track.FrameRate)
                     .SetProperty(t => t.HdrType, track.HdrType)
                     .SetProperty(t => t.DolbyVisionProfile, track.DolbyVisionProfile)
@@ -118,6 +119,7 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
                         Bitrate = vt.Bitrate,
                         Width = vt.Width,
                         Height = vt.Height,
+                        Rotation = vt.Rotation,
                         FrameRate = vt.FrameRate,
                         StreamIndex = vt.StreamIndex
                     }).ToList(),
@@ -158,6 +160,17 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
 ended AS (UPDATE ""StreamSessions"" AS s SET ""EndedAt"" = CASE WHEN s.""EndedAt"" IS NULL THEN GREATEST({now}, s.""LastPingAt"" + interval '1 microsecond') ELSE s.""LastPingAt"" + interval '1 microsecond' END FROM target WHERE s.""Id"" = target.""Id"" RETURNING s.""Id"", target.""WasPlaying"")
 SELECT ""Id"" AS ""Value"" FROM ended WHERE ""WasPlaying""")
             .ToListAsync();
+    }
+
+    public async Task<List<(Guid SessionId, Guid ProfileId)>> GetActiveSessionsOfProfilesAsync(IReadOnlyCollection<Guid> profileIds)
+    {
+        var profiles = profileIds.Select(id => (Guid?)id).ToList();
+        var sessions = await context.StreamSessions
+            .AsNoTracking()
+            .Where(s => s.EndedAt == null && profiles.Contains(s.UserProfileId))
+            .Select(s => new { s.Id, s.UserProfileId })
+            .ToListAsync();
+        return sessions.Select(s => (s.Id, s.UserProfileId.GetValueOrDefault())).ToList();
     }
 
     public async Task<bool> StopVideoSessionAsync(Guid sessionId)
@@ -274,7 +287,7 @@ SELECT CASE WHEN NOT quiet.""MayGoOn"" AND NOT quiet.""Open"" THEN 'Held' WHEN N
                     : 0,
 
                 ClientName = s.ClientDevice.ClientName,
-                DeviceName = s.ClientDevice.DeviceName,
+                DeviceName = s.ClientDevice.Nickname != "" ? s.ClientDevice.Nickname : s.ClientDevice.DeviceName,
                 DeviceType = s.ClientDevice.DeviceType,
                 IpAddress = s.IpAddress ?? s.ClientDevice.LastIpAddress,
                 DeviceId = s.ClientDevice.DeviceId,
@@ -429,6 +442,7 @@ SELECT CASE WHEN NOT quiet.""MayGoOn"" AND NOT quiet.""Open"" THEN 'Held' WHEN N
                         Bitrate = vt.Bitrate,
                         Width = vt.Width,
                         Height = vt.Height,
+                        Rotation = vt.Rotation,
                         FrameRate = vt.FrameRate,
                         StreamIndex = vt.StreamIndex
                     }).ToList(),

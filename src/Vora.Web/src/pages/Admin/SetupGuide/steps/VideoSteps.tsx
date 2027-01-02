@@ -3,12 +3,13 @@ import { requestAdminService, type RequestServerVM } from '../../../../api/Disco
 import { requestApprovalService, type RequestApprovalMode, type RequestApprovalSettings } from '../../../../api/Discovery/requestApprovalService';
 import ApprovalModePicker from '../../../../components/Admin/Requests/ApprovalModePicker';
 import HealthBadge from '../../../../components/Admin/Primitives/HealthBadge';
-import type { ServerSettings } from '../../../../api/System/systemSettingsAdminService';
+import type { ScheduleName, ServerSettings } from '../../../../api/System/systemSettingsAdminService';
 import { PLUGIN_FIELDS, findPlugin, hasKeySaved, type SetupStepProps } from '../setupContext';
 import { useStepSaver } from '../setupSaver';
 import SetupPluginCard from '../SetupPluginCard';
 import SetupRequestServerCard from '../SetupRequestServerCard';
 import { CardHeading, CheckRow, FieldLabel, Hint, SetupCard, StepHeading, WhyNote } from '../SetupParts';
+import ScheduleZoneNote from '../../../../components/Admin/Primitives/ScheduleZoneNote';
 import SwitchRow from '../../../../components/Admin/Primitives/SwitchRow';
 import Button from '../../../../components/Client/Primitives/Button';
 import IconButton from '../../../../components/Client/Primitives/IconButton';
@@ -89,9 +90,9 @@ export function RatingsStep({ plugins, onPluginsChanged, serverId, goTo }: Setup
 
 type ScheduleKind = 'detection' | 'thumbnails';
 
-const SCHEDULE_FIELDS: Record<ScheduleKind, { trigger: 'runDetections' | 'videoThumbnailGeneration'; time: 'detectionScheduleTime' | 'videoThumbnailScheduleTime'; gpu: 'analyzeUseHardwareDecode' | 'videoThumbnailUseHardwareDecode'; whenOn: number }> = {
-    detection: { trigger: 'runDetections', time: 'detectionScheduleTime', gpu: 'analyzeUseHardwareDecode', whenOn: 1 },
-    thumbnails: { trigger: 'videoThumbnailGeneration', time: 'videoThumbnailScheduleTime', gpu: 'videoThumbnailUseHardwareDecode', whenOn: 2 },
+const SCHEDULE_FIELDS: Record<ScheduleKind, { trigger: 'runDetections' | 'videoThumbnailGeneration'; time: 'detectionScheduleTime' | 'videoThumbnailScheduleTime'; gpu: 'analyzeUseHardwareDecode' | 'videoThumbnailUseHardwareDecode'; whenOn: number; zone: ScheduleName }> = {
+    detection: { trigger: 'runDetections', time: 'detectionScheduleTime', gpu: 'analyzeUseHardwareDecode', whenOn: 1, zone: 'detection' },
+    thumbnails: { trigger: 'videoThumbnailGeneration', time: 'videoThumbnailScheduleTime', gpu: 'videoThumbnailUseHardwareDecode', whenOn: 2, zone: 'videoThumbnails' },
 };
 
 const TRIGGERS: [number, string, string][] = [
@@ -126,7 +127,7 @@ function ScheduleCard({ kind, label, description, settings, onSettings }: { kind
                                 <FieldLabel htmlFor={`setup-${kind}-time`}>Daily at</FieldLabel>
                                 <TextField id={`setup-${kind}-time`} type="time" value={settings[f.time]} onChange={e => set({ [f.time]: e.target.value })} />
                             </div>
-                            <span className="pb-2 text-xs text-[var(--vora-text-muted)]">Time zone: <b className="text-[var(--vora-text-secondary)]">{settings.scheduleTimeZone || 'Server default'}</b></span>
+                            <ScheduleZoneNote setIn={settings.timeZonesBySchedule?.[f.zone]} />
                         </div>
                     )}
                     {settings.useHardwareAcceleration
@@ -154,7 +155,7 @@ export function DetectionStep({ settings, onSettings }: SetupStepProps) {
 export function ThumbnailsStep({ settings, onSettings, content }: SetupStepProps) {
     return (
         <>
-            <StepHeading eyebrow={content.moviesAndShows ? 'Movies & TV' : 'Home videos'} title="Preview thumbnails" lead="Small pictures that appear when someone drags the progress bar, so they can see where they're jumping to." />
+            <StepHeading eyebrow={content.moviesAndShows ? 'Movies & TV' : 'Other videos'} title="Preview thumbnails" lead="Small pictures that appear when someone drags the progress bar, so they can see where they're jumping to." />
             <ScheduleCard kind="thumbnails" label="Make preview thumbnails" description="Each video is read once to grab frames. They use some disk space." settings={settings} onSettings={onSettings} />
             <WhyNote>{FIRST_RUN_NOTE}</WhyNote>
             <Hint>Libraries choose whether to use them; with this on, new libraries have it ticked.</Hint>

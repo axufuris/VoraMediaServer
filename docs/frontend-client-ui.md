@@ -186,11 +186,11 @@ and falling the whole cast back would replace the guest actors with the show's.
 
 ## Library sort
 
-A movie, TV or home video library opens on, in order:
+A movie, TV or Other Videos library opens on, in order:
 
 1. **A sort picked on that library's page**, remembered on this device for this profile (`vora_library_sort_<profileId>_<libraryId>`), but only while the profile's default is the one it was picked under. Changing the default in Settings moves every library to it.
 2. **The profile's library sort**, from Settings → Account → Library sort order (`UserProfile.LibrarySort` / `LibrarySortDescending`, `GET`/`PUT /api/users/profiles/me/library-sort`). It follows the profile to every device.
-3. **The server default**: titles A to Z, home videos newest first (`serverDefaultSort`).
+3. **The server default**: titles A to Z, Other Videos newest first (`serverDefaultSort`).
 
 The keys, labels and these rules live in `utils/librarySort.ts`, shared by `LibraryPage` and `LibrarySortSection`. The page shows its skeleton until the profile's sort has loaded, so it never reorders after the posters appear; if the request fails it opens on the server default. The old per-device keys (`vora_library_sort_<libraryId>`, `vora_library_sortdir_<libraryId>`) are still read while the profile is on the server default, and are removed the next time a sort is picked.
 
@@ -205,6 +205,7 @@ Every control a client screen draws comes from `components/Client/Primitives/`, 
 | `ExpandableText` | Long text cut to `lines`, with Show more / Show less under it only while something is cut off (measured, and again when the width changes). `reserveSpace` holds the room for both on a page that swaps the text |
 | `IconButton` | `shape` round or square; `surface` plain, raised, glass (over artwork or video), accent or danger. Its size is a class (`h-9 w-9`, `p-2`) |
 | `TabStrip`, `Tabs` | Pill tabs with `role="tab"`. `Tabs` adds the line below and the `actions` slot |
+| `ScrollStrip` | A row of tabs or chips that scrolls sideways. Each end with more past it fades out under a small round arrow (`data-more`), which scrolls 70% of the row and picks nothing. Tab and screen readers skip the arrows. `TabStrip`, `PillNav` and the guide's filters are built on it; use it for any new chip row that scrolls |
 | `MenuItem` | A row of a dropdown or context menu, with `tone` |
 | `Switch`, `CloseButton` | An on/off switch; the cross at the top of a dialog |
 | `Common/Modal` | The dialog frame: overlay, Escape, focus trap, rounding. Give it `label` when it has no `ModalHeader` |
@@ -249,7 +250,7 @@ Right-clicking a movie, show, season or episode, or holding it on a touch screen
 `components/Player/Controls/PlayerButtons.tsx` exports `PlayPauseButton`, `SkipButton`, `SkipPromptButton` (Skip Intro / Credits / commercial, which takes focus when it appears: `docs/analysis-and-markers.md` → Player UX), `VolumeControl`, `FullscreenButton`, `MaximizeButton`, `CloseButton`, `SubtitlesButton`, `EpisodeNavButton`. `GlobalVideoPlayer`, `LiveTvPlayer`, `LiveRadioPlayer`'s mini bar and `DesktopPlaybackHost` use these. Their focus is a fill, never a ring:
 - **Each button** takes `vora-focus-fill` with its resting colour as a class (Close turns red on hover through `hover:text-[var(--vora-danger-text)]`), and `PlayPauseButton` is a `vora-play-button`. The mini bars' own Previous / Next station, track and channel buttons do the same.
 - **The chrome round the video and Live TV pictures** does too: the top Close / Back and Minimize, Media info, Quality and tracks, the full-screen Previous / Next channel, Favorite, Record, CC, Guide and Info, the Up next overlay's close and Cancel, and the guide overlay's Close.
-- **The guide** (`LiveTvGuide`, on the Live TV page and over the player): its filter and category pills, their scroll arrows, its channel menu's rows, the Regions and Resolutions rows (a `label.vora-row-interactive` fills while its checkbox has the keyboard, and the checkbox loses its ring: `tokens.css`), and the programme dialog it opens (`GuideProgramModal`; Record series stays an accent `vora-button-secondary` through `data-tone="accent"`, not an inline colour).
+- **The guide** (`LiveTvGuide`, on the Live TV page and over the player): its filter and category pills, its channel menu's rows, the Regions and Resolutions rows (a `label.vora-row-interactive` fills while its checkbox has the keyboard, and the checkbox loses its ring: `tokens.css`), and the programme dialog it opens (`GuideProgramModal`; Record series stays an accent `vora-button-secondary` through `data-tone="accent"`, not an inline colour).
 - **The Live TV search results'** Play, Remind me and Record (`LiveTvSearchList`), and the buttons of the player's panels (Playback settings, Subtitles and its rows, Find subtitles, the Record dialog, Playback info's close), each with its resting colour and border as classes.
 - **A state a fill would hide** shows in a way the fill keeps: Favorite fills its heart, CC is underlined, Subtitles shows a dot under its icon and a subtitle row its tick.
 - **A control that already rests as the accent fill** focuses as the play button's deeper fill: a `vora-button-primary` with `vora-focus-fill` (Apply, Record series, Search), and one that says so with `data-filled="true"` (the guide's selected category, the accent skip prompt).

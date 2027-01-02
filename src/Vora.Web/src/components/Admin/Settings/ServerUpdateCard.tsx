@@ -12,6 +12,7 @@ import { errorDetail } from '../../../utils/apiError';
 import Button from '../../Client/Primitives/Button';
 import { TextField } from '../../Client/Primitives/Field';
 import Checkbox from '../Primitives/Checkbox';
+import ScheduleZoneNote from '../Primitives/ScheduleZoneNote';
 
 function plural(count: number, one: string, many: string): string {
     return `${count} ${count === 1 ? one : many}`;
@@ -132,10 +133,11 @@ function AutomaticUpdates({ status, serverId, onSaved }: AutomaticUpdatesProps) 
                     </p>
                 ) : (
                     <p>
-                        Times are in the server's time zone. Vora waits while anything plays, records or runs, and saves the same copy of
+                        Times are in your time zone. Vora waits while anything plays, records or runs, and saves the same copy of
                         the database and backup as Update.
                     </p>
                 )}
+                <ScheduleZoneNote setIn={status.automatic.timeZone} />
                 <AutomaticAttempt automatic={status.automatic} />
             </div>
         </div>

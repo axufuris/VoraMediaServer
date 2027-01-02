@@ -1,4 +1,5 @@
 ﻿using System.Linq.Expressions;
+using Vora.Application.VideoPeople.ViewModels;
 using Vora.Application.Libraries.ViewModels;
 using Vora.Application.Media.Dtos;
 using Vora.Application.Media.ViewModels;
@@ -137,6 +138,7 @@ public interface IMediaRepository
     Task<int> MoveTvShowExtrasToSeasonsAsync(Guid libraryId, IReadOnlyDictionary<string, int> seasonByFile);
     Task<RemovedPart> DeleteMediaByFilePathAsync(string filePath, ISeriesMultiAudioCanvases canvases);
     Task<MissingFile> MarkMediaMissingByFilePathAsync(string filePath, ISeriesMultiAudioCanvases canvases);
+    Task<MissingFile> LeaveOutFileAsync(string filePath, ISeriesMultiAudioCanvases canvases);
     Task<int> RestoreTrashedTitlesWithFilesAsync(Guid libraryId, ISeriesMultiAudioCanvases canvases);
     Task<bool> AnyMediaUnderPathAsync(string folderPath);
     Task<MissingUnderPath> MarkMediaMissingUnderPathAsync(string folderPath, ISeriesMultiAudioCanvases canvases);
@@ -167,6 +169,9 @@ public interface IMediaRepository
     Task AdoptLayoutVersionAsync(Guid libraryId, int currentLayoutVersion, IReadOnlyCollection<string> mediaTypes);
     Task<List<Guid>> GetVideoLibraryIdsAsync();
     Task<bool> IsHomeVideoLibraryAsync(Guid libraryId);
+    Task<Dictionary<Guid, List<Guid>>> GetVideoPersonIdsAsync(Guid libraryId);
+    Task<List<TaggedPersonVM>> GetPeopleInVideoAsync(Guid mediaItemId);
+    Task<IReadOnlySet<Guid>> GetItemsKeptFromAiAsync(IReadOnlyCollection<Guid> mediaItemIds);
     Task<bool> AnyItemHasOverlayAppliedAsync(Guid libraryId);
     Task<bool> AnyOverlayFromAnotherLayoutAsync(int currentLayoutVersion);
     Task<HashSet<string>> GetReferencedOverlayFileNamesAsync();

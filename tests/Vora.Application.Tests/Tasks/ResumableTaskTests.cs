@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Microsoft.Extensions.DependencyInjection;
 using Vora.Application.Analysis;
 using Vora.Application.Books.Details;
+using Vora.Application.Books.Scanning;
 using Vora.Application.Comics.Details;
 using Vora.Application.Libraries;
 using Vora.Application.Media;
@@ -30,6 +31,7 @@ public class ResumableTaskTests
 
     private readonly ILibraryRepository _libraries = Substitute.For<ILibraryRepository>();
     private readonly IBookDetailsManager _books = Substitute.For<IBookDetailsManager>();
+    private readonly IEbookScanManager _ebookFiles = Substitute.For<IEbookScanManager>();
     private readonly IComicDetailsManager _comics = Substitute.For<IComicDetailsManager>();
     private readonly RecordingJournal _journal = new();
     private readonly TaskQueueManager _queue;
@@ -46,7 +48,11 @@ public class ResumableTaskTests
     {
         var sp = new ServiceCollection()
             .AddSingleton(_analyzer).AddSingleton(_thumbnails).AddSingleton(_metadata)
-            .AddSingleton(_libraries).AddSingleton(_books).AddSingleton(_comics)
+            .AddSingleton(_libraries).AddSingleton(_books).AddSingleton(_ebookFiles).AddSingleton(_comics)
+            .AddSingleton(Substitute.For<Vora.Application.Books.Joining.IWorkIdFinder>())
+            .AddSingleton(Substitute.For<Vora.Application.Books.Joining.IReadingJoiner>())
+            .AddSingleton(Substitute.For<Vora.Application.Books.Joining.IWorkFinder>())
+            .AddSingleton(Substitute.For<Vora.Application.Books.ReadAlong.IReadAlongManager>())
             .AddSingleton(Substitute.For<IPosterOverlayManager>())
             .AddSingleton(Substitute.For<IMusicManager>())
             .AddSingleton<ITaskProgressReporter>(new NullTaskProgressReporter())
@@ -143,6 +149,18 @@ public class ResumableTaskTests
         await _books.Received(1).LookUpLibraryAsync(Library, Clicked, Arg.Any<ITaskProgressReporter>(), Arg.Any<CancellationToken>());
         await _comics.Received(1).LookUpLibraryAsync(Library, Clicked, Arg.Any<ITaskProgressReporter>(), Arg.Any<CancellationToken>());
         await _metadata.DidNotReceiveWithAnyArgs().TriggerLibraryEnrichmentAsync(default, cancellationToken: TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_metadata_refresh_of_an_ebook_library_reads_every_file_again_first()
+    {
+        _libraries.GetProjectedByIdAsync(Library, Arg.Any<Expression<Func<MediaLibrary, LibraryType?>>>()).Returns(LibraryType.EBook);
+        _queue.QueueRefreshLibraryMetadata(Library, "Books");
+
+        await RunNextAsync();
+
+        await _ebookFiles.Received(1).ScanLibraryAsync(Library, true, Arg.Any<ITaskProgressReporter>(), Arg.Any<CancellationToken>());
+        await _books.Received(1).LookUpLibraryAsync(Library, Arg.Any<DateTime?>(), Arg.Any<ITaskProgressReporter>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

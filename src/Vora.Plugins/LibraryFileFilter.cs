@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Vora.Plugins;
 
 // The single rule for which files in a library folder are left alone. The
@@ -7,7 +9,7 @@ namespace Vora.Plugins;
 // .recycle bin, was skipped by the scan but looked new to the watcher's startup
 // check, and once there were more than a few dozen, every restart queued a full
 // library scan that skipped them again.
-public static class LibraryFileFilter
+public static partial class LibraryFileFilter
 {
     // A library's own filters plus the server-wide ignored folders.
     public static List<string> Combine(IEnumerable<string>? libraryFilters, IEnumerable<string>? ignoredFolders) =>
@@ -39,6 +41,24 @@ public static class LibraryFileFilter
         return false;
     }
 
+    public static bool IsHidden(string filePath, IEnumerable<string> libraryFolders)
+    {
+        var path = filePath.Replace('\\', '/');
+        var root = libraryFolders
+            .Select(folder => folder.Trim().Replace('\\', '/').TrimEnd('/') + "/")
+            .Where(folder => path.StartsWith(folder, StringComparison.OrdinalIgnoreCase))
+            .MaxBy(folder => folder.Length);
+        if (root == null) return false;
+
+        var names = path[root.Length..].Split('/');
+        return names.SkipLast(1).Any(IsHiddenFolder) || IsHiddenFile(names[^1]);
+    }
+
+    public static bool IsHiddenFolder(string name) =>
+        HiddenName().IsMatch(name) && !name.StartsWith(".hack", StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsHiddenFile(string name) => IsHiddenFolder(Path.GetFileNameWithoutExtension(name));
+
     public static bool IsInExcludedFolder(string filePath, IReadOnlyList<string>? excludeFilters)
     {
         var folders = (excludeFilters ?? []).Where(IsFolderPath).ToList();
@@ -60,4 +80,7 @@ public static class LibraryFileFilter
 
     public static bool IsMacResourceFork(string filePath) =>
         Path.GetFileName(filePath).StartsWith("._", StringComparison.Ordinal);
+
+    [GeneratedRegex(@"^\.[A-Za-z_@][\w@-]*$")]
+    private static partial Regex HiddenName();
 }

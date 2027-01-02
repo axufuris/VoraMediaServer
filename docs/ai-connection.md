@@ -12,21 +12,32 @@ All on plugin `openai_recommendations` (`AiConnection.PluginId`). The keys are c
 |---|---|---|
 | `base_url` | `https://api.openai.com/v1` | Where the API starts. |
 | `api_key` | empty | Required for OpenAI. Optional anywhere else. |
-| `chat_model` | `gpt-4o-mini` | Model for the "For You" rows, and the fallback for the playlists model (and for the collections model on a server other than OpenAI). |
-| `collections_model` | `gpt-5` on OpenAI | Model for AI lists, AI themes and story order. |
+| `chat_model` | `gpt-6-luna` | Model for the "For You" rows, and the fallback for the playlists model (and for the collections model on a server other than OpenAI). |
+| `collections_model` | `gpt-6.2-sol` on OpenAI | Model for AI lists, AI themes and story order. |
 | `music_playlists_model` | empty | Model for song profiles and playlist requests. |
 | `embedding_model` | `text-embedding-3-small` | Model that makes the vectors. |
 | `schedule_time`, `monthly_token_limit`, `guardrails` | `02:00`, `0`, empty | Nightly run, token ceiling, house rules. |
 
-**A server that never saved these behaves as the form shows.** `AiConnection` reads an unset `base_url` as OpenAI's, an unset `chat_model` as `gpt-4o-mini`, an unset `embedding_model` as `text-embedding-3-small`, and an unset `collections_model` as `gpt-5` when the server is OpenAI. The form shows those same values, so opening and saving it changes nothing.
+**A server that never saved these behaves as the form shows.** `AiConnection` reads an unset `base_url` as OpenAI's, an unset `chat_model` as `gpt-6-luna`, an unset `embedding_model` as `text-embedding-3-small`, and an unset `collections_model` as `gpt-6.2-sol` when the server is OpenAI. The form shows those same values, so opening and saving it changes nothing.
 
-**Model fallback.** A feature model that is empty uses `chat_model`, except `collections_model` on OpenAI, which uses `gpt-5` (`AiConnection.OpenAiCollectionsModel`) so the form and the server agree. Until this was changed a server that never saved the form ran its collections on `chat_model` (`gpt-4o-mini`) while the form showed `gpt-5`, and a story order came out wrong: `gpt-4o-mini` ignored the rule that years before an in-universe event are negative and misjudged some years outright. An account without access to `gpt-5` gets the provider's model-not-found error on the next AI list, theme or story-order run; pick another model on the AI page. On a server other than OpenAI nothing is assumed and an empty `collections_model` still uses `chat_model`.
+**Model fallback.** A feature model that is empty uses `chat_model`, except `collections_model` on OpenAI, which uses `gpt-6.2-sol` (`AiConnection.OpenAiCollectionsModel`) so the form and the server agree. Until this was changed a server that never saved the form ran its collections on `chat_model` (then `gpt-4o-mini`) while the form showed the stronger model, and a story order came out wrong: `gpt-4o-mini` ignored the rule that years before an in-universe event are negative and misjudged some years outright. An account without access to `gpt-6.2-sol` gets the provider's model-not-found error on the next AI list, theme or story-order run; pick another model on the AI page. On a server other than OpenAI nothing is assumed and an empty `collections_model` still uses `chat_model`.
 
 **On a server other than OpenAI nothing is assumed.** There is no default model: `chat_model` must be chosen before AI counts as set up (`AiConnection.CanChat`), and an empty `embedding_model` means no embeddings (`CanEmbed` false). Collections then still work; recommendations and AI playlists are off.
 
 `AiConnection.ParseBaseUrl` tidies what was typed: adds `http://` when there is no scheme, adds `/v1` when there is no path, and strips a pasted `/chat/completions`, `/embeddings` or `/models`. Anything that is not http or https is refused.
 
 Env seeding works for the new keys like any other plugin setting (`Vora__PluginSettings__openai_recommendations__base_url`, …).
+
+## Models OpenAI shuts down
+
+OpenAI turns models off on a published date ([deprecations](https://developers.openai.com/api/docs/deprecations)), and every request to one then fails. `OpenAiRetiredModels` holds those names, their dates and the model OpenAI names instead. A model is replaced from **14 days before** its date:
+
+- **In every request.** `AiConnection.ChatModel` returns the replacement, so a server that runs past the date without a restart keeps working.
+- **In the saved settings.** `RetiredAiModelMover` runs at startup, after the env seeding, rewrites `chat_model`, `collections_model` and `music_playlists_model`, and raises an admin notification, because the new model has its own price.
+
+Only for `api.openai.com`. Another service, such as OpenRouter, may keep a model of the same name running, so its names are never touched. A model with no date, or one Vora does not know, is always kept.
+
+When OpenAI announces new dates, add them to `OpenAiRetiredModels`. If one of the three models there (`Large`, `Medium`, `Small`) is retired, change the constant too, plus `OPENAI_MODELS` in `aiProviders.ts`, the help texts, `aiPricing.ts`, the README and `unraid/vora.xml`. A test fails if a replacement is itself on the list.
 
 ## The layers
 
@@ -39,11 +50,22 @@ Env seeding works for the new keys like any other plugin setting (`Vora__PluginS
 
 **Every AI call goes through `IOpenAiClient`.** The "For You" rows (`OpenAiRecommendationProvider`) and the nightly movie and show embeddings (`MediaEmbeddingService`) used to call OpenAI on their own, which skipped the monthly token limit and the guardrails. Do not add another direct call: a new feature takes `IOpenAiClient`.
 
+## What is never sent
+
+**Nothing about a video in an Other Videos library goes to the AI connection**, whether that is OpenAI or a server at home: these are often a family's own recordings. `MediaCapabilities.MayBeSentToAi` is the one rule. Any query that picks titles for a request applies it:
+
+- the nightly vectors (`GetMediaItemsMissingEmbeddingsAsync`);
+- the titles the For You prompt names (`GetTasteContextAsync`);
+- the titles an AI Theme collection asks about (`FindNearestAsync`, `GetCandidatesAsync`);
+- AI story order (`CollectionOrderingService` leaves them out through `GetItemsKeptFromAiAsync` for a provider with `IsAiPlugin`, then puts them after the ordered titles by date, or by a year an admin locked; a collection of only such videos makes no request).
+
+Vectors made before this rule are deleted at startup (`RemoveEmbeddingsKeptFromAiAsync`). A new AI feature that sends titles must apply the rule too.
+
 ## What `AiEndpoint` tolerates
 
 Local servers differ from OpenAI in small ways. Each is handled once, here.
 
-- **JSON mode refused.** A chat request is sent with `response_format: json_object`, plus `temperature` or, for reasoning models (`AiModelNames.IsReasoning`: `gpt-5*`, `o1*`, `o3*`, `o4*`, with or without a vendor prefix), `reasoning_effort: low`. A 400 or 422 is retried once with none of them. If that works, the server and model are remembered for 12 hours and sent plain requests from then on.
+- **JSON mode refused.** A chat request is sent with `response_format: json_object`, plus `temperature` or, for reasoning models (`AiModelNames.IsReasoning`: `gpt-5*`, `gpt-6*`, `o1*`, `o3*`, `o4*`, with or without a vendor prefix), `reasoning_effort: low`. OpenAI does not say that the GPT-6 models refuse a `temperature`, but OpenRouter's list of what they accept has `reasoning_effort` with `low` and no `temperature`. A 400 or 422 is retried once with none of them. If that works, the server and model are remembered for 12 hours and sent plain requests from then on.
 - **Chatty answers.** `AiJson.Extract` drops `<think>…</think>` blocks, code fences and any text around the outermost `{…}`. OpenAI's JSON-mode answers pass through unchanged.
 - **No key.** No `Authorization` header is sent when the key is empty.
 - **Embeddings without an index.** Vectors are paired to inputs by the `index` the server returns; when a server sends none, by position.
@@ -92,7 +114,7 @@ Failures are `AiEndpointException` (an `InvalidOperationException`, with the HTT
 
 ## Cost on the usage page
 
-AI → Usage estimates cost in `utils/aiPricing.ts`: OpenAI's standard list prices per million tokens, looked up by the exact model name (a dated snapshot and an `openai/` prefix resolve to their model). A model with no price there, such as one from another company or one on the admin's own computer, adds nothing and is named under the figure. Add a row when Vora starts offering a new OpenAI model; the old "name contains" rule left `gpt-5` at $0.
+AI → Usage estimates cost in `utils/aiPricing.ts`: OpenAI's standard list prices per million tokens, looked up by the exact model name (a dated snapshot and an `openai/` prefix resolve to their model). A model with no price there, such as one from another company or one on the admin's own computer, adds nothing and is named under the figure. Add a row when Vora starts offering a new OpenAI model; the old "name contains" rule left `gpt-5` at $0. Keep the rows of models OpenAI has shut down: past months still show their usage.
 
 ## Not done
 

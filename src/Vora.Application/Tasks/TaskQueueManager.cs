@@ -3,8 +3,10 @@ using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Threading.Channels;
+using Vora.Application.Books.Joining;
 using Vora.Application.Books.Details;
 using Vora.Application.Books.ReadAlong;
+using Vora.Application.Comics.Text;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Comics.Details;
 using Vora.Application.Comics.Scanning;
@@ -45,6 +47,11 @@ public interface ITaskQueueManager
     void QueueScanEbookFolder(Guid libraryId, string filePath);
     void QueueScanComicFolder(Guid libraryId, string filePath);
     void QueueFindReadAlong();
+    void QueueJoinBooks();
+    void QueueFindComicText();
+    void QueueReadComicText(Guid libraryId, string? libraryName = null, bool asked = false);
+    bool? IsComicTextRunning(Guid libraryId);
+    bool IsDoingOtherWork();
     void QueueMakeReadAlong(Guid ebookId, Guid audiobookId, string? title = null);
     bool? IsReadAlongRunning(Guid ebookId, Guid audiobookId);
     void QueueLookUpBookDetails(Guid libraryId, string? libraryName = null, bool forceOverride = false, DateTime? since = null);
@@ -117,6 +124,7 @@ public class TaskQueueManager : ITaskQueueManager
     private const int AiEmbeddingsBatchSize = 100;
     private const string PendingStatus = "Pending";
     private const string ReadAlongKey = "read-along";
+    private const string ComicTextKey = "comic-text";
     private const string RunningStatus = "Running";
     private const string CancellingStatus = "Cancelling";
     private const int MaxTaskPageSize = 200;
@@ -209,6 +217,7 @@ public class TaskQueueManager : ITaskQueueManager
         {
             if (await sp.GetRequiredService<ILibraryRepository>().GetProjectedByIdAsync(libraryId, l => (LibraryType?)l.Type) is { } type && type.HoldsBooks())
             {
+                await ReadBookFilesAgainAsync(sp, libraryId, type, ct);
                 await LookUpBookDetailsAsync(sp, libraryId, since ?? queuedAt, ct);
                 return;
             }
@@ -441,9 +450,23 @@ public class TaskQueueManager : ITaskQueueManager
             var logger = sp.GetService<ILogger<TaskQueueManager>>();
             var announceSince = await StartAddedTitlesAsync(sp, libraryId, logger);
             await sp.GetRequiredService<IComicScanManager>().ScanFolderOfAsync(libraryId, filePath, ct);
+            await sp.GetRequiredService<IComicTextManager>().QueueIfWantedAsync(libraryId, ct);
             await AnnounceAddedTitlesAsync(sp, libraryId, announceSince, null, logger);
             await QueueBookDetailsIfWantedAsync(sp, libraryId, null, ct);
         }, resourceKey: LibraryKey(libraryId), dedupeKey: $"comic-folder:{libraryId}:{folder}", rerunIfRunning: true, libraryId: libraryId, recipe: TaskRecipe.Of(nameof(QueueScanComicFolder), new { libraryId, filePath }));
+    }
+
+    public void QueueJoinBooks() =>
+        Enqueue("Join Books and Authors", (ct, sp) => JoinBooksAsync(sp, null, ct),
+            resourceKey: "join-books", dedupeKey: "join-books", rerunIfRunning: true, recipe: TaskRecipe.Of(nameof(QueueJoinBooks)));
+
+    private static async Task JoinBooksAsync(IServiceProvider sp, Guid? libraryId, CancellationToken cancellationToken)
+    {
+        await sp.GetRequiredService<IWorkIdFinder>().FindAsync(cancellationToken);
+        var joiner = sp.GetRequiredService<IReadingJoiner>();
+        var joined = await joiner.JoinAsync(cancellationToken);
+        if (await sp.GetRequiredService<IWorkFinder>().FindAsync(cancellationToken) > 0) joined += await joiner.JoinAsync(cancellationToken);
+        if (joined > 0 && libraryId is { } changed) await sp.GetRequiredService<IClientNotifier>().NotifyLibraryUpdatedAsync(changed);
     }
 
     public void QueueFindReadAlong() =>
@@ -456,6 +479,30 @@ public class TaskQueueManager : ITaskQueueManager
             resourceKey: ReadAlongKey, dedupeKey: ReadAlongTaskKey(ebookId, audiobookId), mediaItemId: ebookId,
             recipe: TaskRecipe.Of(nameof(QueueMakeReadAlong), new { ebookId, audiobookId, title }));
     }
+
+    public void QueueFindComicText() =>
+        Enqueue("Look for Comics to Read", (ct, sp) => sp.GetRequiredService<IComicTextManager>().QueueWantedAsync(ct),
+            dedupeKey: "comic-text-find", rerunIfRunning: true, recipe: TaskRecipe.Of(nameof(QueueFindComicText)));
+
+    public void QueueReadComicText(Guid libraryId, string? libraryName = null, bool asked = false) =>
+        Enqueue($"Read Comic Text: {libraryName ?? libraryId.ToString()}",
+            (ct, sp) => sp.GetRequiredService<IComicTextManager>().ReadLibraryAsync(libraryId, asked, sp.GetRequiredService<ITaskProgressReporter>(), ct),
+            libraryName == null ? LibraryLabel(libraryId, "Read Comic Text: {0}") : null,
+            resourceKey: ComicTextKey, dedupeKey: ComicTextTaskKey(libraryId, asked), rerunIfRunning: true, libraryId: libraryId,
+            recipe: TaskRecipe.Of(nameof(QueueReadComicText), new { libraryId, libraryName, asked }), runsBeside: true);
+
+    public bool? IsComicTextRunning(Guid libraryId)
+    {
+        string[] keys = [ComicTextTaskKey(libraryId, true), ComicTextTaskKey(libraryId, false)];
+        var tasks = _taskStates.Values.Where(t => keys.Contains(t.DedupeKey) && t.Status != CancellingStatus).ToList();
+        return tasks.Count == 0 ? null : tasks.Any(t => t.Status == RunningStatus);
+    }
+
+    public bool IsDoingOtherWork() => _taskStates.Values.Any(t => t.Status == RunningStatus && !GoesOnAfterRestart(t));
+
+    private static string ComicTextTaskKey(Guid libraryId, bool asked) => $"comic-text:{libraryId}:{(asked ? "asked" : "automatic")}";
+
+    private static bool GoesOnAfterRestart(QueuedTaskDto task) => task.Recipe?.Kind is nameof(QueueMakeReadAlong) or nameof(QueueReadComicText);
 
     public bool? IsReadAlongRunning(Guid ebookId, Guid audiobookId)
     {
@@ -478,15 +525,25 @@ public class TaskQueueManager : ITaskQueueManager
             recipe: TaskRecipe.Of(nameof(QueueLookUpBookDetails), new { libraryId, libraryName, forceOverride, since = forcedSince }));
     }
 
+    private static async Task ReadBookFilesAgainAsync(IServiceProvider sp, Guid libraryId, LibraryType type, CancellationToken cancellationToken)
+    {
+        var progress = sp.GetRequiredService<ITaskProgressReporter>();
+        if (type == LibraryType.EBook) await sp.GetRequiredService<IEbookScanManager>().ScanLibraryAsync(libraryId, force: true, progress, cancellationToken);
+        else if (type == LibraryType.Audiobook) await sp.GetRequiredService<IAudiobookScanManager>().ScanLibraryAsync(libraryId, force: true, progress, cancellationToken);
+    }
+
     private static async Task LookUpBookDetailsAsync(IServiceProvider sp, Guid libraryId, DateTime? refreshedBefore, CancellationToken cancellationToken)
     {
         var progress = sp.GetRequiredService<ITaskProgressReporter>();
         await sp.GetRequiredService<IBookDetailsManager>().LookUpLibraryAsync(libraryId, refreshedBefore, progress, cancellationToken);
         await sp.GetRequiredService<IComicDetailsManager>().LookUpLibraryAsync(libraryId, refreshedBefore, progress, cancellationToken);
+        await JoinBooksAsync(sp, libraryId, cancellationToken);
+        await sp.GetRequiredService<IReadAlongManager>().QueueMissingAsync(cancellationToken);
     }
 
     private static async Task QueueBookDetailsIfWantedAsync(IServiceProvider sp, Guid libraryId, string? libraryName, CancellationToken cancellationToken)
     {
+        await JoinBooksAsync(sp, libraryId, cancellationToken);
         if (await sp.GetRequiredService<IBookDetailsManager>().HasWorkAsync(libraryId, cancellationToken) || await sp.GetRequiredService<IComicDetailsManager>().HasWorkAsync(libraryId, cancellationToken)) sp.GetRequiredService<ITaskQueueManager>().QueueLookUpBookDetails(libraryId, libraryName);
     }
 
@@ -517,6 +574,7 @@ public class TaskQueueManager : ITaskQueueManager
             {
                 var scanner = sp.GetRequiredService<IComicScanManager>();
                 foreach (var path in paths.DistinctBy(Path.GetDirectoryName)) await scanner.ScanFolderOfAsync(libraryId, path, ct);
+                await sp.GetRequiredService<IComicTextManager>().QueueIfWantedAsync(libraryId, ct);
                 return;
             }
 
@@ -983,7 +1041,7 @@ public class TaskQueueManager : ITaskQueueManager
     public Guid EnqueueTask(string name, Func<CancellationToken, IServiceProvider, Task> workItem, Func<IServiceProvider, Task<string?>>? nameResolver = null, string? resourceKey = null, string? dedupeKey = null, bool rerunIfRunning = false) =>
         Enqueue(name, workItem, nameResolver, resourceKey, dedupeKey, rerunIfRunning);
 
-    private Guid Enqueue(string name, Func<CancellationToken, IServiceProvider, Task> workItem, Func<IServiceProvider, Task<string?>>? nameResolver = null, string? resourceKey = null, string? dedupeKey = null, bool rerunIfRunning = false, Guid? libraryId = null, Action? onCancelled = null, Guid? mediaItemId = null, TaskRecipe? recipe = null, Func<TaskRecipe, TaskRecipe>? mergeRecipe = null)
+    private Guid Enqueue(string name, Func<CancellationToken, IServiceProvider, Task> workItem, Func<IServiceProvider, Task<string?>>? nameResolver = null, string? resourceKey = null, string? dedupeKey = null, bool rerunIfRunning = false, Guid? libraryId = null, Action? onCancelled = null, Guid? mediaItemId = null, TaskRecipe? recipe = null, Func<TaskRecipe, TaskRecipe>? mergeRecipe = null, bool runsBeside = false)
     {
         // Don't enqueue a duplicate of an operation that's already queued or
         // running (e.g. the daily thumbnail schedule firing over a manual run).
@@ -999,7 +1057,8 @@ public class TaskQueueManager : ITaskQueueManager
             LibraryId = libraryId,
             MediaItemId = mediaItemId,
             OnCancelled = onCancelled,
-            Recipe = recipe
+            Recipe = recipe,
+            RunsBeside = runsBeside
         };
 
         if (dedupeKey != null)
@@ -1211,7 +1270,7 @@ public class TaskQueueManager : ITaskQueueManager
             if (removed.Recipe != null) _journal.Complete(taskId);
             if (removed.FollowUp is { } followUp && !cancelled && removed.Status != CancellingStatus)
             {
-                Enqueue(followUp.NameResolver == null ? followUp.Name : removed.Name, followUp.WorkItem, followUp.NameResolver, followUp.ResourceKey, followUp.DedupeKey, rerunIfRunning: true, followUp.LibraryId, followUp.OnCancelled, followUp.MediaItemId, followUp.Recipe);
+                Enqueue(followUp.NameResolver == null ? followUp.Name : removed.Name, followUp.WorkItem, followUp.NameResolver, followUp.ResourceKey, followUp.DedupeKey, rerunIfRunning: true, followUp.LibraryId, followUp.OnCancelled, followUp.MediaItemId, followUp.Recipe, runsBeside: followUp.RunsBeside);
             }
             if (notify) _ = Task.Run(() => _notifier.NotifyTasksUpdatedAsync());
         }
@@ -1250,7 +1309,7 @@ public class TaskQueueManager : ITaskQueueManager
                 Name = t.Name,
                 Status = t.Status,
                 Progress = t.Progress,
-                GoesOnAfterRestart = t.Recipe?.Kind == nameof(QueueMakeReadAlong)
+                GoesOnAfterRestart = GoesOnAfterRestart(t)
             });
 
     public void QueueGenerateAiEmbeddings()
@@ -1669,6 +1728,7 @@ public class TaskQueueManager : ITaskQueueManager
             await AnnounceAddedTitlesAsync(sp, libraryId, announceSince, null, logger);
             PublishScanFinished(sp, libraryId, libraryVm.Name, libraryVm.Type, bookStopwatch.Elapsed, forceOverride);
             await sp.GetRequiredService<IReadAlongManager>().QueueMissingAsync(ct);
+            if (libraryVm.Type == nameof(LibraryType.Comic)) await sp.GetRequiredService<IComicTextManager>().QueueIfWantedAsync(libraryId, ct);
             await QueueBookDetailsIfWantedAsync(sp, libraryId, libraryVm.Name, ct);
             progress.Report(null);
             return;

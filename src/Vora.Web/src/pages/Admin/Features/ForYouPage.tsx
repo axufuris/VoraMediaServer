@@ -7,14 +7,18 @@ import AiPlaylistsSettings from '../../../components/Admin/Features/AiPlaylistsS
 import PageHeader from '../../../components/Admin/Primitives/PageHeader';
 import { useDialog } from '../../../dialogs';
 import FieldLabel from '../../../components/Admin/Primitives/FieldLabel';
+import { browserTimeZone } from '../../../utils/serverSettingOptions';
+import { isOwnTimeZone, timeZoneLabel } from '../../../utils/scheduleTimeZones';
 import Button from '../../../components/Client/Primitives/Button';
 import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
 import Checkbox from '../../../components/Admin/Primitives/Checkbox';
-import { CARD_COLUMNS } from '../../../components/Admin/Primitives/wideLayout';
+import CardColumns from '../../../components/Admin/Primitives/CardColumns';
 
 function FieldHint({ children }: { children: React.ReactNode }) {
     return <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">{children}</p>;
 }
+
+const inMyTimeZone = (settings: ServerSettings) => ({ ...settings.timeZonesBySchedule, musicMixes: browserTimeZone() ?? undefined });
 
 export default function ForYouPage() {
     const { serverId } = useParams<{ serverId?: string }>();
@@ -24,6 +28,7 @@ export default function ForYouPage() {
     // card reports on this, and re-checks whenever a save changes it.
     const [savedSettings, setSavedSettings] = useState<ServerSettings | null>(null);
     const [isSaving, setIsSaving] = useState(false);
+    const mixZone = serverSettings?.timeZonesBySchedule?.musicMixes;
 
     const loadServerSettings = useCallback(async () => {
         try {
@@ -87,7 +92,7 @@ export default function ForYouPage() {
                             <div className="vora-skeleton h-48" />
                         ) : (
                             <form onSubmit={handleSave} className="space-y-6">
-                                <div className={CARD_COLUMNS}>
+                                <CardColumns>
                                     <section className="vora-card p-6">
                                         <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-4 flex items-center gap-2">
                                             <Checkbox
@@ -101,7 +106,7 @@ export default function ForYouPage() {
                                                 <FieldLabel>Make new mixes</FieldLabel>
                                                 <SelectField
                                                     value={serverSettings.dailyMixSchedule}
-                                                    onChange={e => setServerSettings({ ...serverSettings, dailyMixSchedule: e.target.value })}
+                                                    onChange={e => setServerSettings({ ...serverSettings, dailyMixSchedule: e.target.value, timeZonesBySchedule: inMyTimeZone(serverSettings) })}
                                                     disabled={!serverSettings.enableDailyMixes}
                                                     className="max-w-md"
                                                 >
@@ -113,6 +118,12 @@ export default function ForYouPage() {
                                                     <option value="WeeklySunday3am">Weekly (Sunday 3 AM)</option>
                                                     <option value="ManualOnly">Only when I press the button</option>
                                                 </SelectField>
+                                                {/\d+am|Midnight/.test(serverSettings.dailyMixSchedule) && mixZone && !isOwnTimeZone(mixZone) && (
+                                                    <p className="mt-1.5 text-xs text-[var(--vora-text-muted)]">
+                                                        That is the time in {timeZoneLabel(mixZone)}.{' '}
+                                                        <Button type="button" variant="link" onClick={() => setServerSettings({ ...serverSettings, timeZonesBySchedule: inMyTimeZone(serverSettings) })}>Use my time zone</Button>
+                                                    </p>
+                                                )}
                                                 <FieldHint>The button below makes them now.</FieldHint>
                                             </div>
                                             <div className="grid grid-cols-2 gap-4 max-w-md">
@@ -200,7 +211,7 @@ export default function ForYouPage() {
 
                                     <AiPlaylistsSettings serverSettings={serverSettings} savedSettings={savedSettings ?? serverSettings} onChange={setServerSettings} serverId={serverId} />
 
-                                </div>
+                                </CardColumns>
 
                                 <Button type="submit" disabled={isSaving} variant="primary">
                                     {isSaving ? 'Saving…' : 'Save changes'}

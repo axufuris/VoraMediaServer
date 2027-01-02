@@ -56,6 +56,28 @@ public sealed class LocalTranscodeExecutorTests : IDisposable
     }
 
     [Fact]
+    public async Task The_exit_comes_after_the_last_line_ffmpeg_wrote()
+    {
+        Assert.SkipUnless(FfmpegTool.IsAvailable(), FfmpegTool.SkipReason);
+        using var run = new LocalTranscodeRun(Guid.NewGuid(), ["-hide_banner", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=10:duration=6", "-f", "null", "-"], NullLogger.Instance);
+        var heard = new List<double?>();
+        var heardAtExit = new TaskCompletionSource<double?>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        run.Start(new TranscodeCallbacks(
+            reading =>
+            {
+                Thread.Sleep(300);
+                lock (heard) heard.Add(reading.Seconds);
+            },
+            _ =>
+            {
+                lock (heard) heardAtExit.TrySetResult(heard.LastOrDefault());
+            }));
+
+        (await heardAtExit.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).Should().BeApproximately(6, 0.2);
+    }
+
+    [Fact]
     public void Progress_lines_go_to_the_progress_callback_and_every_other_line_to_the_exit_report()
     {
         using var run = NotStarted();
@@ -68,7 +90,7 @@ public sealed class LocalTranscodeExecutorTests : IDisposable
         run.ReadErrorLine("[libx264 @ 0x55] using cpu capabilities: none!", readings.Add);
         run.ReportExit(exits.Add);
 
-        readings.Should().Equal(new TranscodeProgressReading(48, 1.92));
+        readings.Should().Equal(new TranscodeProgressReading(48, 1.92, 5));
         exits.Should().ContainSingle().Which.Stderr.Should().Be(
             "Input #0, matroska,webm, from 'source.mkv':" + Environment.NewLine
             + "[libx264 @ 0x55] using cpu capabilities: none!" + Environment.NewLine);

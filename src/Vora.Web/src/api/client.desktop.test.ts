@@ -25,7 +25,7 @@ describe('the device headers', () => {
         const headers = headersOfARequest();
 
         expect(headers['X-Vora-Client']).toBe('Vora Web');
-        expect(headers['X-Vora-Device']).toBe('Web Browser');
+        expect(headers['X-Vora-Device']).toMatch(/^(Web browser|Chrome|Safari|Firefox|Edge)( on .+)?$/);
         expect(headers['X-Vora-Device-Type']).toBe('Browser');
     });
 

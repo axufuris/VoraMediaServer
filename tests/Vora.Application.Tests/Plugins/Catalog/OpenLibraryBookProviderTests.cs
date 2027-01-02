@@ -67,6 +67,20 @@ public sealed class OpenLibraryBookProviderTests
     }
 
     [Fact]
+    public async Task An_isbn_of_another_book_by_the_same_author_gives_way_to_the_title_and_is_kept_when_the_title_finds_nothing()
+    {
+        _host.Answer("/isbn/", """{"key":"/books/OL9M","title":"Typee","works":[{"key":"/works/OL9W"}]}""")
+            .Answer("/works/OL9W.json", """{"key":"/works/OL9W","title":"Typee"}""")
+            .Answer("OL9W&limit", """{"docs":[{"key":"/works/OL9W","title":"Typee","author_name":["Herman Melville"]}]}""");
+        var query = new BookQuery { Isbn = "9780142437247", Title = "Moby Dick", Author = "Herman Melville" };
+
+        (await _provider.FindBookAsync(query, Token)).Value!.ProviderId.Should().Be("OL102749W");
+
+        _host.Answer("title=", """{"docs":[]}""");
+        (await _provider.FindBookAsync(query, Token)).Value!.ProviderId.Should().Be("OL9W");
+    }
+
+    [Fact]
     public async Task A_title_and_author_take_two_requests()
     {
         var answer = await _provider.FindBookAsync(new BookQuery { Title = "Moby Dick", Author = "Herman Melville" }, Token);
@@ -82,6 +96,32 @@ public sealed class OpenLibraryBookProviderTests
         _host.Answer("search.json", """{"docs":[]}""").Answer("title=moby%20dick&", Search);
 
         (await _provider.FindBookAsync(new BookQuery { Title = "Moby Dick: Or, the Whale", Author = "Herman Melville" }, Token)).Value!.ProviderId.Should().Be("OL102749W");
+    }
+
+    [Fact]
+    public async Task A_book_known_by_another_title_is_found_through_its_editions()
+    {
+        _host.Answer("title=the%20whale&", """{"docs":[{"key":"/works/OL5W","title":"The Whale","author_name":["Herman Melville"],"ratings_count":1}]}""")
+            .Answer("title=whale&", """{"docs":[{"key":"/works/OL5W","title":"The Whale","author_name":["Herman Melville"],"ratings_count":1}]}""")
+            .Answer("edition.title", """
+                {"docs":[
+                  {"key":"/works/OL8W","title":"Collected Tales","author_name":["Herman Melville"],"ratings_count":30,"editions":{"docs":[{"key":"/books/OL1M","title":"The Whale and Others"}]}},
+                  {"key":"/works/OL9W","title":"Whales","author_name":["A. Critic"],"ratings_count":900,"editions":{"docs":[{"key":"/books/OL2M","title":"The Whale"}]}},
+                  {"key":"/works/OL102749W","title":"Moby Dick","author_name":["Herman Melville"],"author_key":["OL29497A"],"ratings_count":204,"editions":{"docs":[{"key":"/books/OL3M","title":"The Whale"}]}}]}
+                """);
+
+        var book = (await _provider.FindBookAsync(new BookQuery { Title = "The Whale (Full-Cast Edition)", Author = "H. Melville" }, Token)).Value;
+
+        book.Should().NotBeNull();
+        book?.ProviderId.Should().Be("OL102749W");
+    }
+
+    [Fact]
+    public async Task A_little_known_book_keeps_its_own_match_when_no_other_title_fits()
+    {
+        _host.Answer("title=quiet", """{"docs":[{"key":"/works/OL102749W","title":"Quiet Book","author_name":["Herman Melville"]}]}""").Answer("edition.title", """{"docs":[]}""");
+
+        (await _provider.FindBookAsync(new BookQuery { Title = "Quiet Book", Author = "Herman Melville" }, Token)).Value?.ProviderId.Should().Be("OL102749W");
     }
 
     [Fact]

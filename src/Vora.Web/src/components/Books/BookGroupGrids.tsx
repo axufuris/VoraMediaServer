@@ -62,7 +62,7 @@ function GroupGrid({ groups, kind, shape, serverId, onOpen, marksFor, namesAs, o
 
 export function BookSeriesGrid({ series, format, ...rest }: { series: BookSeries[]; format: BookFormat } & Pick<GroupGridProps, 'serverId' | 'onOpen' | 'onChanged'>) {
     const { seriesMarks } = useBookActions(rest.serverId);
-    return <GroupGrid {...rest} marksFor={id => seriesMarks(id, format)} kind="series" namesAs="bookSeries" shape={coverShape(format)} groups={series.map(entry => ({ ...entry, imageUrl: entry.coverUrl }))} />;
+    return <GroupGrid {...rest} marksFor={id => seriesMarks(id, format, series.find(entry => entry.id === id)?.name ?? 'Series')} kind="series" namesAs="bookSeries" shape={coverShape(format)} groups={series.map(entry => ({ ...entry, imageUrl: entry.coverUrl }))} />;
 }
 
 export function BookPeopleGrid({ people, ...rest }: { people: BookPerson[] } & Pick<GroupGridProps, 'serverId' | 'onOpen' | 'onChanged'>) {

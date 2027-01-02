@@ -10,6 +10,11 @@ import { secureImageUrl } from '../../../utils/secureImageUrl';
 import { podcastPlayable } from '../../../utils/playables';
 import { tokenClaimsForServer } from '../../../api/client';
 import Button from '../../../components/Client/Primitives/Button';
+import ActionRows from '../../../components/Client/Primitives/ActionRows';
+import DownloadMark from '../../../components/Downloads/DownloadMark';
+import { episodeTarget } from '../../../components/Downloads/downloadTargets';
+import { useDownloadActions } from '../../../components/Downloads/useDownloadActions';
+import type { DownloadTarget } from '../../../offline/downloadManager';
 import ExpandableText from '../../../components/Client/Primitives/ExpandableText';
 import IconButton from '../../../components/Client/Primitives/IconButton';
 import MenuItem from '../../../components/Client/Primitives/MenuItem';
@@ -106,7 +111,8 @@ export default function PodcastsTab() {
         }
     }, [viewMode, loadCatalog]);
 
-    const [contextMenu, setContextMenu] = useState<{ x: number; y: number; episodeId: string; serverId: string; isPlayed: boolean; hasProgress: boolean } | null>(null);
+    const downloads = useDownloadActions(serverId);
+    const [contextMenu, setContextMenu] = useState<{ x: number; y: number; episodeId: string; serverId: string; isPlayed: boolean; hasProgress: boolean; download: DownloadTarget } | null>(null);
 
     useEffect(() => {
         const close = () => setContextMenu(null);
@@ -428,6 +434,7 @@ export default function PodcastsTab() {
                             {contextMenu.isPlayed ? 'Mark as unplayed' : 'Reset progress'}
                         </MenuItem>
                     )}
+                    <ActionRows entries={downloads.menuFor(contextMenu.download, contextMenu.serverId)} onDone={() => setContextMenu(null)} />
                 </div>
             )}
 
@@ -540,7 +547,7 @@ export default function PodcastsTab() {
                                         onClick={() => handlePlayRecent(ep)}
                                         onContextMenu={(e) => {
                                             e.preventDefault();
-                                            setContextMenu({ x: e.pageX, y: e.pageY, episodeId: ep.id, serverId: ep.serverId, isPlayed: ep.isPlayed, hasProgress: !ep.isPlayed && ep.positionSeconds > 5 });
+                                            setContextMenu({ x: e.pageX, y: e.pageY, episodeId: ep.id, serverId: ep.serverId, isPlayed: ep.isPlayed, hasProgress: !ep.isPlayed && ep.positionSeconds > 5, download: episodeTarget(ep, { title: ep.showTitle, artworkUrl: ep.showArtworkUrl, subscriptionId: ep.subscriptionId }) });
                                         }}
                                         className={`w-full text-left flex items-center gap-4 p-3 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-sunken)]/80 border rounded transition-all cursor-pointer group ${ep.isPlayed ? 'border-[var(--vora-border-subtle)]/50 opacity-60' : 'border-[var(--vora-border-subtle)] hover:border-[var(--vora-accent-500)]'}`}
                                     >
@@ -565,6 +572,7 @@ export default function PodcastsTab() {
                                                 </div>
                                             )}
                                         </div>
+                                        <DownloadMark id={ep.id} inRow />
                                     </button>
                                 );
                             })}
@@ -752,7 +760,7 @@ export default function PodcastsTab() {
                                                     onClick={() => handlePlay(ep)}
                                                     onContextMenu={(e) => {
                                                         e.preventDefault();
-                                                        setContextMenu({ x: e.pageX, y: e.pageY, episodeId: ep.id, serverId: selectedSub.serverId, isPlayed: ep.isPlayed, hasProgress: !ep.isPlayed && ep.positionSeconds > 5 });
+                                                        setContextMenu({ x: e.pageX, y: e.pageY, episodeId: ep.id, serverId: selectedSub.serverId, isPlayed: ep.isPlayed, hasProgress: !ep.isPlayed && ep.positionSeconds > 5, download: episodeTarget(ep, { title: selectedSub.title, artworkUrl: selectedSub.artworkUrl, subscriptionId: selectedSub.id }) });
                                                     }}
                                                     className={`w-full text-left flex items-center gap-4 p-3 bg-[var(--vora-bg-sunken)] hover:bg-[var(--vora-bg-sunken)]/80 border rounded transition-all cursor-pointer group ${ep.isPlayed ? 'border-[var(--vora-border-subtle)]/50 opacity-60' : 'border-[var(--vora-border-subtle)] hover:border-[var(--vora-accent-500)]'}`}
                                                 >
@@ -776,6 +784,7 @@ export default function PodcastsTab() {
                                                             </div>
                                                         )}
                                                     </div>
+                                                    <DownloadMark id={ep.id} inRow />
                                                 </button>
                                             );
                                         })}

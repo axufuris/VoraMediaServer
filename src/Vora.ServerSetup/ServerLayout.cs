@@ -24,7 +24,8 @@ internal sealed record ServerLayout(string AppFolder, string DataRoot)
         ("ConvertedBooks", @"bookcache\converted"),
         ("ComicPages", @"bookcache\pages"),
         ("ReadAlong", "readalong"),
-        ("Models", "models")
+        ("Models", "models"),
+        ("OfflineCopies", "offlinecopies")
     ];
 
     public static string DefaultDataRoot =>

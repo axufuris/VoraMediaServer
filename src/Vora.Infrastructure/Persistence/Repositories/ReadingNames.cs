@@ -87,6 +87,8 @@ internal static class ReadingNames
             else context.MediaCastMembers.Add(new MediaCastMember { ActorId = kept.Id, MediaItemId = credit.MediaItemId, Roles = credit.Roles, Order = credit.Order, CharacterName = credit.CharacterName });
         }
 
+        var sources = await context.CatalogLinks.Where(l => l.ActorId == kept.Id).Select(l => l.ProviderId).ToListAsync(cancellationToken);
+        foreach (var link in await context.CatalogLinks.Where(l => l.ActorId == merged.Id && !sources.Contains(l.ProviderId)).ToListAsync(cancellationToken)) link.ActorId = kept.Id;
         foreach (var name in await context.PersonNames.Where(n => n.ActorId == merged.Id).ToListAsync(cancellationToken)) name.ActorId = kept.Id;
         await MoveFavoritesAsync(context, context.ProfileFavorites.Where(f => f.ActorId == kept.Id), context.ProfileFavorites.Where(f => f.ActorId == merged.Id), favorite => favorite.ActorId = kept.Id, cancellationToken);
         await context.SaveChangesAsync(cancellationToken);
@@ -212,6 +214,32 @@ internal static class ReadingNames
         issue.Title = BookReferences.Limit(ComicTitles.Under(seriesTitle, formerSeriesTitle, issue.Title), BookReferences.LongestTitle);
         if (!issue.IsLocked(nameof(ComicIssue.SortTitle))) issue.SortTitle = BookNames.SortTitle(issue.Title);
     }
+
+    public static async Task KeepApartAsync(VoraDbContext context, KeptApartKind kind, string key, string other, CancellationToken cancellationToken)
+    {
+        if (key == other || await context.KeptApart.AnyAsync(k => k.Kind == kind && (k.MatchKey == key && k.OtherKey == other || k.MatchKey == other && k.OtherKey == key), cancellationToken)) return;
+        context.KeptApart.Add(new KeptApart { Kind = kind, MatchKey = key, OtherKey = other });
+        await context.SaveChangesAsync(cancellationToken);
+    }
+
+    public static async Task AllowTogetherAsync(VoraDbContext context, BookSeries one, BookSeries other, CancellationToken cancellationToken)
+    {
+        var first = await context.BookSeriesNames.Where(n => n.BookSeriesId == one.Id).Select(n => n.MatchKey).ToListAsync(cancellationToken);
+        var second = await context.BookSeriesNames.Where(n => n.BookSeriesId == other.Id).Select(n => n.MatchKey).ToListAsync(cancellationToken);
+        await AllowTogetherAsync(context, KeptApartKind.BookSeries, [one.MatchKey, .. first], [other.MatchKey, .. second], cancellationToken);
+    }
+
+    public static async Task AllowTogetherAsync(VoraDbContext context, Actor one, Actor other, CancellationToken cancellationToken)
+    {
+        var first = await context.PersonNames.Where(n => n.ActorId == one.Id).Select(n => n.MatchKey).ToListAsync(cancellationToken);
+        var second = await context.PersonNames.Where(n => n.ActorId == other.Id).Select(n => n.MatchKey).ToListAsync(cancellationToken);
+        await AllowTogetherAsync(context, KeptApartKind.Person, [KnownPeople.KeyOf(one.Name), .. first], [KnownPeople.KeyOf(other.Name), .. second], cancellationToken);
+    }
+
+    private static Task AllowTogetherAsync(VoraDbContext context, KeptApartKind kind, List<string> one, List<string> other, CancellationToken cancellationToken) =>
+        context.KeptApart
+            .Where(k => k.Kind == kind && (one.Contains(k.MatchKey) && other.Contains(k.OtherKey) || other.Contains(k.MatchKey) && one.Contains(k.OtherKey)))
+            .ExecuteDeleteAsync(cancellationToken);
 
     private static string AuthorOf(string seriesKey) => seriesKey[..Math.Max(0, seriesKey.IndexOf('|', StringComparison.Ordinal))];
 

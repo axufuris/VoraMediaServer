@@ -44,6 +44,7 @@ public interface IComicReadingManager
     Task<ComicReadingStateVM?> GetStateAsync(Guid profileId, Guid issueId, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<ComicReadingStateVM?> SavePlaceAsync(Guid profileId, Guid issueId, ComicPlaceUpdate update, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<ComicReadingStateVM?> SetFinishedAsync(Guid profileId, Guid issueId, bool finished, MediaAccessFilter access, CancellationToken cancellationToken = default);
+    Task<ComicReadingStateVM?> SetFinishedAgoAsync(Guid profileId, Guid issueId, bool finished, double secondsAgo, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<ComicReadingStateVM?> StartOverAsync(Guid profileId, Guid issueId, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<ComicReadingStateVM?> HideFromContinueReadingAsync(Guid profileId, Guid issueId, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<bool> SetSeriesFinishedAsync(Guid profileId, Guid seriesId, bool finished, Guid? throughIssueId, MediaAccessFilter access, CancellationToken cancellationToken = default);
@@ -92,14 +93,20 @@ public sealed class ComicReadingManager(IComicRepository comics, IReadingStateRe
         return saved;
     }
 
-    public async Task<ComicReadingStateVM?> SetFinishedAsync(Guid profileId, Guid issueId, bool finished, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    public Task<ComicReadingStateVM?> SetFinishedAsync(Guid profileId, Guid issueId, bool finished, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
+        MarkIssueAsync(profileId, issueId, finished, secondsAgo: null, access, cancellationToken);
+
+    public Task<ComicReadingStateVM?> SetFinishedAgoAsync(Guid profileId, Guid issueId, bool finished, double secondsAgo, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
+        MarkIssueAsync(profileId, issueId, finished, secondsAgo, access, cancellationToken);
+
+    private async Task<ComicReadingStateVM?> MarkIssueAsync(Guid profileId, Guid issueId, bool finished, double? secondsAgo, MediaAccessFilter access, CancellationToken cancellationToken)
     {
         var saved = await ChangeAsync(profileId, issueId, access, async _ =>
         {
             var state = await reading.GetStateAsync(profileId, issueId, cancellationToken);
-            if (state == null && !finished) return (null, false);
+            var now = EbookRules.ReadAt(secondsAgo, DateTime.UtcNow);
+            if (!finished && (state == null || ReadingLog.ChangedSince(state, secondsAgo, now))) return (state, false);
 
-            var now = DateTime.UtcNow;
             state ??= log.NewState(profileId, issueId);
             if (finished) await log.CloseHistoryAsync(profileId, issueId, now, cancellationToken);
             if (state.IsFinished != finished) Mark(state, finished, now);

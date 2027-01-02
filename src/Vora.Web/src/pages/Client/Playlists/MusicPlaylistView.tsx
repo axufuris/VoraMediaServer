@@ -3,6 +3,7 @@ import type { PlaylistDetailsVM } from '../../../api/Collections/playlistService
 import PlaylistCover from '../../../components/Collections/PlaylistCover';
 import AddToPlaylistButton from '../../../components/Collections/AddToPlaylistButton';
 import ContentRatingBadge from '../../../components/Media/ContentRatingBadge';
+import DownloadMark from '../../../components/Downloads/DownloadMark';
 import TrackListeners from '../../../components/Media/TrackListeners';
 import { useState } from 'react';
 import { reorderListProps, reorderRowProps, type TouchReorder } from '../../../hooks/useTouchReorder';
@@ -182,6 +183,7 @@ export default function MusicPlaylistView({
                                 </div>
                                 {index === resumeIndex && resume && <ResumeHereLabel positionSeconds={resume.positionSeconds} />}
                             </div>
+                            <DownloadMark id={track.mediaItemId} inRow />
                             <TrackListeners listeners={track.globalListeners} source={track.popularitySource} />
                             <AddToPlaylistButton mediaId={track.mediaItemId} title={track.title} />
                             <div className="relative shrink-0" onClick={e => e.stopPropagation()}>

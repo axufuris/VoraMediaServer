@@ -24,6 +24,10 @@ The reference implementation is in `Vora.Web` today. The full list (matched 1:1 
 
 The specs below cover the high-leverage primitives — the ones a client can't function without. The others (`Chip`, `Tabs`, `EmptyState`, `LetterRail`) are simpler and their specs follow the same pattern: prop names from the web component, behavior from `design-language.md`, focus rules from the "TV focus rules" section below.
 
+**A tab or chip row wider than the screen says so, on every client.** Each end with more past it fades out over 44 units under a round 24-unit arrow (`bgRaised` fill, `borderStrong` edge, `textPrimary` mark). A tap or click on the arrow scrolls about 70% of the row that way and picks no tab, and a drag that starts on the arrow moves the row like any other. A remote and the keyboard never stop on it: moving along the row already scrolls. The active or focused tab comes to rest clear of the arrows, and an end with nothing past it has none. Where the row runs on under the side menu, that end has the arrow without the fade. Poster rows don't have arrows: a cut-off poster already shows there is more.
+
+**A Back button on a phone or tablet page lies over the page, not above it.** The list carries the room for it as its own top padding, so the page scrolls up beneath the button and leaves no empty band at the top.
+
 ---
 
 The specs for the media primitives — `CinematicBackdrop`, `Hero`, `MediaCard`, `DetailHero`, `PersonCard`, `VideoCard`, `MediaRow` — are in [`docs/clients/media-primitive-specs.md`](media-primitive-specs.md).

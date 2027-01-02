@@ -131,6 +131,14 @@ public class ComicPersonVM
     public int Series { get; set; }
 }
 
+public class ComicPictureCreditsVM
+{
+    public List<CatalogCreditVM> StoryArcs { get; set; } = [];
+    public List<CatalogCreditVM> Characters { get; set; } = [];
+    public List<CatalogCreditVM> Teams { get; set; } = [];
+    public List<CatalogCreditVM> Creators { get; set; } = [];
+}
+
 public class ComicTopicVM
 {
     public Guid Id { get; set; }
@@ -263,4 +271,15 @@ public class ComicMatchVM
 
     [RemoteImage]
     public string? CoverUrl { get; set; }
+}
+
+public class MisnamedComicFileVM
+{
+    public Guid IssueId { get; set; }
+    public Guid SeriesId { get; set; }
+    public string FilePath { get; set; } = string.Empty;
+    public string FiledAs { get; set; } = string.Empty;
+    public int? VolumeNumber { get; set; }
+    public int? VolumeYear { get; set; }
+    public bool SharesItsNumber { get; set; }
 }

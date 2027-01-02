@@ -26,7 +26,7 @@ import Button from '../../../components/Client/Primitives/Button';
 import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
 import Checkbox from '../../../components/Admin/Primitives/Checkbox';
 import CheckboxRow from '../../../components/Admin/Primitives/CheckboxRow';
-import { CARD_COLUMNS } from '../../../components/Admin/Primitives/wideLayout';
+import CardColumns from '../../../components/Admin/Primitives/CardColumns';
 
 const BOOK_TYPES = [6, 7, 8];
 const BOOK_TYPE_NAMES: Record<number, BookLibraryType> = { 6: 'EBook', 7: 'Audiobook', 8: 'Comic' };
@@ -35,7 +35,7 @@ const MEDIA_TYPE_OPTIONS: IconSelectOption<number>[] = [
     { value: 1, label: 'Movies', icon: renderNavIcon('Movie', 'w-5 h-5') },
     { value: 2, label: 'TV Shows', icon: renderNavIcon('TvShow', 'w-5 h-5') },
     { value: 3, label: 'Music', icon: renderNavIcon('Music', 'w-5 h-5') },
-    { value: 4, label: 'Home Video', icon: renderNavIcon('HomeVideo', 'w-5 h-5') },
+    { value: 4, label: 'Other Videos', icon: renderNavIcon('HomeVideo', 'w-5 h-5') },
     { value: 6, label: 'E-books', icon: renderNavIcon('EBook', 'w-5 h-5') },
     { value: 7, label: 'Audiobooks', icon: renderNavIcon('Audiobook', 'w-5 h-5') },
     { value: 8, label: 'Comics', icon: renderNavIcon('Comic', 'w-5 h-5') },
@@ -237,7 +237,7 @@ export default function CreateLibrary() {
             />
 
             <div className="px-8 max-md:px-4 pb-10 pt-6">
-                <div className={CARD_COLUMNS}>
+                <CardColumns>
                     <div className="vora-card p-6 space-y-6">
                         <SectionHeading>General</SectionHeading>
 
@@ -319,6 +319,14 @@ export default function CreateLibrary() {
                                 savesBesideBooks={library.saveReadAlongBesideBooks ?? false}
                                 onToggle={isOn => handleChange('enableReadAlong', isOn)}
                                 onToggleBesideBooks={saves => handleChange('saveReadAlongBesideBooks', saves)}
+                            />
+                        )}
+                        {isComic && (
+                            <CheckboxRow
+                                checked={library.readComicTextAhead ?? false}
+                                onChange={isOn => handleChange('readComicTextAhead', isOn)}
+                                label="Read comics ahead for Read aloud"
+                                info={LIBRARY_INFO.comicTextAhead}
                             />
                         )}
 
@@ -481,7 +489,7 @@ export default function CreateLibrary() {
                             </div>
                         </div>
                     )}
-                </div>
+                </CardColumns>
             </div>
         </div>
     );

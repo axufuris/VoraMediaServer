@@ -20,7 +20,7 @@ The profile token carries the claims `Vora.Api/Extensions/AuthExtensions.cs` rea
 - `pages/Auth/ResetPasswordPage.tsx` — Reads `?token=<token>` from the URL, accepts new password + confirm, POSTs to `/auth/reset-password`.
 - `pages/Auth/ConfirmEmailPage.tsx` — Reads `?token=<token>` from the confirmation link and POSTs it to `/auth/confirm-email-change`.
 - `pages/Auth/SetupPage.tsx` — First-run server-claim flow.
-- `pages/Profile/ProfileSelectionPage.tsx` — Picks a profile after account-token login and exchanges for a `profile_token`, sending the PIN with the exchange (it does not call `validate-pin`; a 403 there just re-prompts).
+- `pages/Profile/ProfileSelectionPage.tsx` — Picks a profile after account-token login and exchanges for a `profile_token`, sending the PIN with the exchange (it does not call `validate-pin`; a 403 there just re-prompts). When the server doesn't answer it stays and offers **Try again** and **Sign in again**: the sign-in page sends a signed-in account straight back, so going there would never end.
 
 When the user adds **additional** servers, that flow lives in `components/Layout/ServerManagerModal.tsx` — which **does** show a server URL field (because the additional server is by definition not the current origin).
 
@@ -108,12 +108,13 @@ These are the canonical keys. Don't invent new ones in a vacuum.
 | `admin_devices_grouped` | `"true"` when the admin Devices page groups devices under the account that used each last, `"false"` for the flat list. Nothing saved is the flat list. Device-local. | `AuthorizedDevicesPage` |
 | `desktop_mpv_notice_dismissed` | `"true"` once a Vora Desktop user on Linux dismissed the notice that mpv is missing and videos play in the built-in player. Device-local. | `MainLayout` (`components/Desktop/MpvMissingBanner.tsx`) |
 | `reader_aloud_settings` | JSON `{ voice, speed }` for e-books read aloud: `voice` is empty for the profile's own voice, `vora:<id>` or a voice of the browser, and `speed` is 0.75 to 2. Device-local. | `useAloudSettings` (`components/Reader/aloudSettings.ts`) |
+| `left_places` | JSON list of the places in books, audiobooks and comics that were being saved as the desktop app's window closed. Picked up at the next opening, then removed. Only with downloads (`docs/clients/desktop/07-downloads.md`). | `offline/leftPlaces.ts` |
 | `reader_settings` | How books look on this browser: JSON of theme, font, text size, bold, line and word spacing, margins, alignment, hyphens, pages or scroll, two pages, and `tipsSeen` once the reading tips were closed. Unknown values fall back to the defaults. Device-local. | `useReaderPreferences` (`components/Reader/readerPreferences.ts`) |
 | `Vora_servers_vault`, `Vora_active_server_id` | The connected servers (a JSON array, see Multi-server clients) and the active one's id. | `serverVault` (`utils/serverVault.ts`) |
 
 **`is_admin` is dead.** It is never written by any current code. If you find code reading `is_admin`, replace it with `is_server_admin`.
 
-`sessionStorage` is used for **pending pre-vault** state during the login/setup flow (`pending_server_url`, `pending_user_token`, `pending_user_id`, `pending_server_name`), for `fresh_server_setup` (set by the first-run claim so the first admin lands on the Setup Guide), and for `setup_guide_prompted_<serverId|local>`, which stops the Setup Guide pop-up asking twice in one browser session (see `docs/setup-guide.md`), for `post_sign_in_redirect`, the page a signed-out visitor was sent away from (the `/link` code page; ten minutes, `docs/device-pairing.md`), for `discover_section`, the Discover tab last picked (`docs/book-discover.md`), and for `new_build_reload_at`, the time a tab last reloaded to pick up a new build, so a page that keeps failing to load reloads once rather than forever (see `docs/frontend-conventions.md`).
+`sessionStorage` is used for **pending pre-vault** state during the login/setup flow (`pending_server_url`, `pending_user_token`, `pending_user_id`, `pending_server_name`), for `fresh_server_setup` (set by the first-run claim so the first admin lands on the Setup Guide), and for `setup_guide_prompted_<serverId|local>`, which stops the Setup Guide pop-up asking twice in one browser session (see `docs/setup-guide.md`), for `post_sign_in_redirect`, the page a signed-out visitor was sent away from (the `/link` code page; ten minutes, `docs/device-pairing.md`), for `discover_section`, the Discover tab last picked (`docs/book-discover.md`), for `offline_profile`, the profile chosen in the desktop app without the server (`docs/clients/desktop/07-downloads.md`), and for `new_build_reload_at`, the time a tab last reloaded to pick up a new build, so a page that keeps failing to load reloads once rather than forever (see `docs/frontend-conventions.md`).
 
 ## Times on the wire
 
@@ -162,7 +163,7 @@ Players that gate UI on those permissions (e.g. `LiveTvPlayer`'s skip-back/forwa
 
 `authService.logout()` clears `account_token`, `profile_token`, `user_id`, `profile_name`, `is_server_admin`, `is_profile_admin` and the entire `sessionStorage`, drops the cached API clients and the SignalR connection, and goes to `/login`. It does **not** clear `device_id` — that key persists across logouts so the user's favorites/preferences stay attached to the same device record. It does not call `/auth/logout` either: the web client holds no refresh token.
 
-`MainLayout.handleSignOut` (and the admin shell's account menu) ask for confirmation, call `serverVault.clearVault()` to drop the multi-server vault, then run `logout()`.
+`MainLayout.handleSignOut` (and the admin shell's account menu) ask for confirmation, call `serverVault.clearVault()` to drop the multi-server vault, then run `logout()`. In the desktop app with downloads on this device, the question also says they will be removed, and the downloads of that account's profiles are removed first.
 
 A 401 on any request (`handleUnauthorized` in `api/client.ts`) clears `profile_token`, `account_token` and the two admin flags and goes to `/login`; it leaves the vault and `user_id` alone.
 
@@ -174,7 +175,7 @@ Every authenticated request goes through `Vora.Api/Middleware/DeviceTrackingMidd
 2. A device found blocked in the last 5 minutes gets 403 ("This device has been blocked by the server administrator.") on any request. An unauthenticated request, or one with no account id, otherwise continues untracked.
 3. Otherwise, at most once per 5 minutes per device, looks up the `ClientDevice` row by `DeviceId`. Blocked: 403. New: inserts a row from the companion headers (all sent by `api/client.ts`), each falling back to `Unknown Client` / `Unknown Device` / `Unknown Type` / `Unknown OS`:
    - `X-Vora-Client` → `ClientName` (≤64)
-   - `X-Vora-Device` → `DeviceName` (≤128)
+   - `X-Vora-Device` → `DeviceName` (≤128), after `DeviceDisplayName.For` has turned a model code into a name people know (`docs/device-names.md`)
    - `X-Vora-Device-Type` → `DeviceType` (≤32)
    - `X-Vora-OS` → `OperatingSystem` (≤64). The frontend sends a parsed short name (`Windows 10/11`, `macOS`, `iOS`, …) from `DETECTED_OS` in `client.ts` — **never** the raw `navigator.userAgent` (overflows the column).
    - Inside Vora Desktop (`window.voraDesktop`) the four are `Vora Desktop` (`Vora Desktop QA` on a QA build), that name with the platform (`Vora Desktop (Windows)`, `Vora Desktop QA (Linux)`, …), `Desktop`, and `Windows` or `Linux`. The type is free text; the admin Devices page prints it as sent.
@@ -183,11 +184,7 @@ Every authenticated request goes through `Vora.Api/Middleware/DeviceTrackingMidd
 
 `DeviceEndpoints.UpdateCapabilitiesAsync` (`PUT /api/devices/capabilities`) reads the same `X-Vora-Device-Id` header to attach codec/container/audio-channel capabilities to the device row, and names a row it has to create from the same companion headers (`ReadDeviceIdentity` in `Extensions/DeviceHeaderExtensions.cs`, which the middleware uses too; the `DeviceIdentity.Unknown…` names when one is missing). `StreamingEndpoints` start-session does the same. **Header naming is universal: `X-Vora-Device-Id`.** Older code may reference `X-Device-Id`; treat any sighting as a bug and fix it.
 
-### The Devices page and nicknames
-
-`GET /api/admin/devices` (admin only, `ClientDeviceVM`) lists every device; `PUT /api/admin/devices/{id}/block` and `/unblock`, and `DELETE`, act on one. `PUT /api/admin/devices/{id}/nickname` (`{ "nickname": "…" }`, 204, 404 for a device that is not there) gives an admin's own name for a device, the way a person names a speaker. `DeviceNickname.Normalize` trims it, turns runs of white space into one space, and refuses control characters and anything over 64 characters (400); an empty or missing nickname takes it off. It is stored in `ClientDevices.Nickname`. Neither device tracking nor a capability report writes it, so it stays when the client renames itself, and only the admin endpoints carry it: a device's own app never sees it. The Client settings Devices tab shows it too (`ProfileDeviceVM.nickname`, `docs/client-settings.md`).
-
-`AuthorizedDevicesPage` (with `components/Admin/Devices/`) shows the nickname first and the device's own name beneath it; the pencil beside it renames, Enter saves and Escape cancels. It filters in the browser, since the whole list is already loaded: a **Device** box (every word must match somewhere in the nickname, name, client, type, system, address, location, or the last user's account or profile name) and a **Last user** list with the number of devices beside each name (`deviceList.ts`). **By user** groups the devices under the account that used each one last, in name order with a deleted account ("Unknown user") and anonymous devices last, each group folding away on its own; the choice is kept in `localStorage` (`admin_devices_grouped`). **Settings** on a row opens the last profile's Client settings on its Devices tab with that device ready to edit.
+Readable names, the Devices page and nicknames: `docs/device-names.md`.
 
 ### Device identity durability & native clients
 

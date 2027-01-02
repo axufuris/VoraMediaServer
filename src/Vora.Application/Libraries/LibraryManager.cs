@@ -88,6 +88,7 @@ public class LibraryManager : ILibraryManager
             PreferLocalArtwork = LocalMetadataSettings.PreferArtwork(request.PreferLocalArtwork, request.Type),
             EnableReadAlong = request.EnableReadAlong,
             SaveReadAlongBesideBooks = request.SaveReadAlongBesideBooks && request.Type == LibraryType.EBook,
+            ReadComicTextAhead = request.ReadComicTextAhead && request.Type == LibraryType.Comic,
 
             FindExtras = request.FindExtras,
             OnlyShowTrailers = request.OnlyShowTrailers,
@@ -110,6 +111,7 @@ public class LibraryManager : ILibraryManager
 
         var id = await _repository.CreateLibraryAsync(library);
         _cache.Remove(OnlineMarkerManager.PlaybackLibrariesCacheKey);
+        await _notifier.NotifyLibrariesChangedAsync();
 
         if (request.EnableRealTimeWatching)
         {
@@ -267,6 +269,7 @@ public class LibraryManager : ILibraryManager
         bool introWasOn = library.EnableIntroDetection;
         bool creditsWereOn = library.EnableCreditsDetection;
 
+        bool renamed = library.Name != request.Name;
         library.Name = request.Name;
         library.FolderPaths = newPaths;
         var leftOutBefore = library.ExcludeFilters.Where(LibraryFileFilter.IsFolderPath).ToList();
@@ -305,11 +308,15 @@ public class LibraryManager : ILibraryManager
         library.EnableReadAlong = request.EnableReadAlong ?? library.EnableReadAlong;
         library.SaveReadAlongBesideBooks = (request.SaveReadAlongBesideBooks ?? library.SaveReadAlongBesideBooks) && library.Type == LibraryType.EBook;
 
+        var readsComicTextNow = request.ReadComicTextAhead == true && !library.ReadComicTextAhead && library.Type == LibraryType.Comic;
+        library.ReadComicTextAhead = (request.ReadComicTextAhead ?? library.ReadComicTextAhead) && library.Type == LibraryType.Comic;
+
         library.EnableRealTimeWatching = request.EnableRealTimeWatching;
         library.ScannerRegex = ResolveScannerRegex(library.Type, request.ScannerRegex);
 
         await _repository.UpdateLibraryAsync(library);
         _cache.Remove(OnlineMarkerManager.PlaybackLibrariesCacheKey);
+        if (renamed) await _notifier.NotifyLibrariesChangedAsync();
 
         if (LinkedVideoSettings.ExcludesAny(library.FindExtras, library.OnlyShowTrailers)
             && await _repository.RemoveUnwantedLinkedVideosAsync(library.Id) > 0)
@@ -371,6 +378,7 @@ public class LibraryManager : ILibraryManager
         }
 
         if (readAlongWidened) _taskQueueManager.QueueFindReadAlong();
+        if (readsComicTextNow) _taskQueueManager.QueueReadComicText(library.Id, library.Name);
 
         if (thumbnailsTurnedOff)
         {
@@ -395,6 +403,7 @@ public class LibraryManager : ILibraryManager
 
         cancellationToken.ThrowIfCancellationRequested();
         await _repository.DeleteLibraryAsync(id, cancellationToken);
+        await _notifier.NotifyLibrariesChangedAsync();
     }
 
     public async Task TriggerLibraryFolderAndFileScanAsync(Guid libraryId, CancellationToken cancellationToken = default)

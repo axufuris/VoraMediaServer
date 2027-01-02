@@ -53,7 +53,7 @@ describe('searching the admin', () => {
 
     it('puts the closest name first', () => {
         expect(searchAdmin('settings')[0].label).toBe('Settings');
-        expect(searchAdmin('time zone')[0].label).toBe('Time zone');
+        expect(searchAdmin('time zone')[0].label).toBe('Server time zone');
     });
 
     it('finds words typed in another order', () => {

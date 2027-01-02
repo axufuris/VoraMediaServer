@@ -34,6 +34,12 @@ interface ActorProfileProps {
     onServer: ActorCredit[];
     knownFor: ActorCredit[];
     notice?: ReactNode;
+    creditsTitle?: string;
+    creditsSubtitle?: string;
+    emptyTitle?: string;
+    emptyDescription?: string;
+    noBiography?: string | null;
+    isSquarePhoto?: boolean;
 }
 
 function ageFrom(birthday?: string | null, deathday?: string | null): number | null {
@@ -81,6 +87,9 @@ function CreditSection({ title, subtitle, credits }: { title: string; subtitle: 
 export default function ActorProfile({
     name, role, profileImageUrl, biography, birthday, deathday, placeOfBirth,
     onServer, knownFor, notice,
+    creditsTitle = 'On Server', creditsSubtitle, emptyTitle = 'No credits to show',
+    emptyDescription = 'Nothing by this person is in your library, and no wider credit list is available.',
+    noBiography = 'No biography available.', isSquarePhoto,
 }: ActorProfileProps) {
     const age = ageFrom(birthday, deathday);
     const birthYear = yearOf(birthday);
@@ -97,7 +106,7 @@ export default function ActorProfile({
                 <div className="grid gap-10 px-12 max-md:gap-5 max-md:px-4 md:grid-cols-[16.25rem_1fr]">
                     <div className="shrink-0 max-md:w-36">
                         <div
-                            className="relative aspect-[2/3] overflow-hidden"
+                            className={`relative overflow-hidden ${isSquarePhoto ? 'aspect-square' : 'aspect-[2/3]'}`}
                             style={{
                                 borderRadius: 'var(--vora-radius-lg)',
                                 boxShadow: 'var(--vora-shadow-lg)',
@@ -141,22 +150,22 @@ export default function ActorProfile({
                             </div>
                         )}
 
-                        <div className="mt-6 max-w-3xl">
+                        {(biography || noBiography) && <div className="mt-6 max-w-3xl">
                             <ExpandableText
-                                text={biography || 'No biography available.'}
+                                text={biography || noBiography || ''}
                                 lines={10}
                                 className="text-base leading-relaxed"
                                 style={{ color: 'var(--vora-text-secondary)' }}
                             />
-                        </div>
+                        </div>}
 
                         {notice}
                     </div>
                 </div>
 
                 <CreditSection
-                    title="On Server"
-                    subtitle={`${onServer.length} title${onServer.length === 1 ? '' : 's'} you can watch now`}
+                    title={creditsTitle}
+                    subtitle={creditsSubtitle ?? `${onServer.length} title${onServer.length === 1 ? '' : 's'} you can watch now`}
                     credits={newestFirst(onServer)}
                 />
                 <CreditSection
@@ -168,8 +177,8 @@ export default function ActorProfile({
                 {onServer.length === 0 && knownFor.length === 0 && (
                     <div className="mt-16">
                         <EmptyState
-                            title="No credits to show"
-                            description="Nothing by this person is in your library, and no wider credit list is available."
+                            title={emptyTitle}
+                            description={emptyDescription}
                         />
                     </div>
                 )}

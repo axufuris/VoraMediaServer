@@ -69,7 +69,7 @@ public sealed class PostgresDrawnCoverTests(PostgresDatabase database) : IClassF
 
         (await books.GetItemsAsync([ebook.Id, audiobook.Id], null, everything, Token)).Select(book => book.CoverUrl).Should().BeEquivalentTo([Drawn(ebook), Drawn(audiobook)]);
         (await books.GetDetailsAsync(ebook.Id, _reader, everything, Token))?.CoverUrl.Should().Be(Drawn(ebook));
-        (await books.ListSeriesAsync(ebook.LibraryId, null, everything, null, Token)).Single().CoverUrl.Should().Be(Drawn(ebook));
+        (await books.ListSeriesAsync(ebook.LibraryId, null, null, everything, null, Token)).Single().CoverUrl.Should().Be(Drawn(ebook));
         (await books.GetHistoryAsync(_reader, null, everything, 0, 10, Token)).Items.Select(entry => entry.CoverUrl).Should().BeEquivalentTo([Drawn(ebook), Drawn(audiobook)]);
         (await comics.GetSeriesItemsAsync([series.Id], null, everything, Token)).Single().CoverUrl.Should().Be(Drawn(series));
         (await comics.GetIssueItemsAsync([issue.Id], null, everything, Token)).Single().CoverUrl.Should().Be(Drawn(issue));

@@ -398,7 +398,7 @@ public class MusicRepository : IMusicRepository
         return await ordered.ToListAsync();
     }
 
-    public async Task RecordPlayAsync(Guid profileId, Guid trackId, int durationListenedSeconds, bool completed, MusicPlaySource source = MusicPlaySource.None, Guid? sourceId = null)
+    public async Task RecordPlayAsync(Guid profileId, Guid trackId, int durationListenedSeconds, bool completed, MusicPlaySource source = MusicPlaySource.None, Guid? sourceId = null, DateTime? playedAt = null)
     {
         // A source without its id says nothing, so it is stored as no source.
         var known = source != MusicPlaySource.None && sourceId is not null && sourceId != Guid.Empty;
@@ -406,7 +406,7 @@ public class MusicRepository : IMusicRepository
         {
             ProfileId = profileId,
             TrackId = trackId,
-            PlayedAt = DateTime.UtcNow,
+            PlayedAt = playedAt ?? DateTime.UtcNow,
             DurationListenedSeconds = Math.Max(0, durationListenedSeconds),
             Completed = completed,
             Source = known ? source : MusicPlaySource.None,

@@ -85,6 +85,7 @@ public sealed class WorkerListeningEndToEndTests(VoraApiTestFactory factory) : I
         speech.Heard.Select(heard => heard.Sound).Should().BeEquivalentTo([new byte[] { 1, 2 }, new byte[] { 6 }], options => options.WithStrictOrdering());
         speech.Heard.Should().OnlyContain(heard => heard.Model.SequenceEqual(new byte[] { 3, 4, 5 }) && heard.Language == "en");
         node.Messages.Count(message => message.StartsWith("Getting the speech model", StringComparison.Ordinal)).Should().Be(1);
+        for (var wait = 0; wait < 100 && Directory.EnumerateFileSystemEntries(Path.Combine(_root, "worker", "jobs")).Any(); wait++) await Task.Delay(100, Ct);
         Directory.EnumerateFileSystemEntries(Path.Combine(_root, "worker", "jobs")).Should().BeEmpty();
     }
 

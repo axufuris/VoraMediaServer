@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
+using Vora.Api.Middleware;
 using Vora.Application.Auth;
 using Vora.Application.Streaming;
 using Vora.Application.Streaming.Requests;
@@ -38,6 +39,8 @@ public class UpdateUserAccessDto
     public bool CanSearchSubtitles { get; set; } = true;
     public bool CanUseReadAlong { get; set; } = true;
     public bool CanDownloadBookFiles { get; set; }
+    public bool CanSaveOffline { get; set; }
+    public OfflineQuality BestOfflineQuality { get; set; }
 }
 
 public class SetAccountPasswordDto
@@ -61,6 +64,7 @@ public static class UserEndpoints
 
         group.MapGet("/{userId:guid}", GetUserAsync)
             .WithName("GetUserAccount")
+            .OpenOutsideHours()
             .Produces<UserVM>(StatusCodes.Status200OK);
 
         group.MapGet("/{userId:guid}/play-history", GetPlayHistoryAsync)
@@ -292,7 +296,9 @@ public static class UserEndpoints
             request.CanUseReleaseCalendar,
             request.CanSearchSubtitles,
             request.CanUseReadAlong,
-            request.CanDownloadBookFiles);
+            request.CanDownloadBookFiles,
+            request.CanSaveOffline,
+            request.BestOfflineQuality);
         return Results.NoContent();
     }
 }

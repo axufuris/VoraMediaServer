@@ -6,7 +6,8 @@ import { AI_KEYS } from './aiProviders';
 import { effectiveEmbeddingModel, useAiSettings } from './useAiSettings';
 import Button from '../../Client/Primitives/Button';
 import { TextArea, TextField } from '../../Client/Primitives/Field';
-import { CARD_COLUMNS } from '../Primitives/wideLayout';
+import ScheduleZoneNote from '../Primitives/ScheduleZoneNote';
+import CardColumns from '../Primitives/CardColumns';
 
 interface AiSettingsFormProps {
     serverId?: string;
@@ -61,7 +62,7 @@ export default function AiSettingsForm({ serverId, idPrefix, onSaved }: AiSettin
 
     return (
         <form onSubmit={handleSave} className="flex flex-col gap-5">
-            <div className={CARD_COLUMNS}>
+            <CardColumns>
                 <AiConnectionFields form={form} idPrefix={idPrefix} />
 
                 <div className="flex flex-col gap-4 border-t border-dashed border-[var(--vora-border-strong)] pt-4">
@@ -86,6 +87,7 @@ export default function AiSettingsForm({ serverId, idPrefix, onSaved }: AiSettin
                                 value={values[AI_KEYS.scheduleTime] ?? ''}
                                 onChange={e => set(AI_KEYS.scheduleTime, e.target.value)}
                             />
+                            <ScheduleZoneNote setIn={form.field(AI_KEYS.scheduleTime)?.timeZone} />
                             <p className="mt-1.5 text-xs text-[var(--vora-text-muted)]">When new titles and songs are read by the embedding model and the weekly AI playlists are made.</p>
                         </div>
                     </div>
@@ -102,7 +104,7 @@ export default function AiSettingsForm({ serverId, idPrefix, onSaved }: AiSettin
                         <p className="mt-1.5 text-xs text-[var(--vora-text-muted)]">House rules sent with every AI request, in every feature. Leave empty for none.</p>
                     </div>
                 </div>
-            </div>
+            </CardColumns>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">

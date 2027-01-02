@@ -108,6 +108,7 @@ public class HomeVideoVersionRepository(VoraDbContext context) : IHomeVideoVersi
         ForgetGeneratedFiles(kept);
         await MarkUnreadAsync(mediaItemId);
 
+        var people = await context.VideoPersonTags.Where(t => t.MediaItemId == mediaItemId).Select(t => t.PersonId).ToListAsync();
         var added = new List<Guid>();
         foreach (var video in videos)
         {
@@ -123,6 +124,7 @@ public class HomeVideoVersionRepository(VoraDbContext context) : IHomeVideoVersi
             };
             if (kept.IsLocked(nameof(kept.ContentRating))) movie.LockField(nameof(movie.ContentRating));
             context.Add(movie);
+            context.VideoPersonTags.AddRange(people.Select(personId => new VideoPersonTag { PersonId = personId, MediaItemId = movie.Id }));
             await context.SaveChangesAsync();
             await context.MediaParts.Where(p => p.Id == video.FileId).ExecuteUpdateAsync(s => s.SetProperty(p => p.MediaItemId, movie.Id));
             added.Add(movie.Id);
@@ -248,6 +250,11 @@ public class HomeVideoVersionRepository(VoraDbContext context) : IHomeVideoVersi
             .Where(w => w.MediaItemId == fromId && !onWatchlists.Any(k => k.ProfileId == w.ProfileId))
             .ExecuteUpdateAsync(s => s.SetProperty(w => w.MediaItemId, toId));
         await context.Set<UserWatchlistItem>().Where(w => w.MediaItemId == fromId).ExecuteDeleteAsync();
+
+        var tagged = context.VideoPersonTags.Where(t => t.MediaItemId == toId);
+        await context.VideoPersonTags
+            .Where(t => t.MediaItemId == fromId && !tagged.Any(k => k.PersonId == t.PersonId))
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.MediaItemId, toId));
 
         var choices = context.ProfileTitlePlaybackChoices.Where(c => c.TitleId == toId);
         await context.ProfileTitlePlaybackChoices

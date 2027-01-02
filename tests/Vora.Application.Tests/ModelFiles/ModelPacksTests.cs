@@ -15,9 +15,10 @@ public sealed class ModelPacksTests : IAsyncLifetime
 
     private readonly string _folder = Directory.CreateTempSubdirectory("vora-packs-").FullName;
     private readonly Store _store = new();
+    private readonly List<string> _ready = [];
     private readonly ModelPacks _packs;
 
-    public ModelPacksTests() => _packs = new ModelPacks([Pack], _folder, _store, NullLogger<ModelPacks>.Instance);
+    public ModelPacksTests() => _packs = new ModelPacks([Pack], _folder, _store, NullLogger<ModelPacks>.Instance, pack => _ready.Add(pack.Id));
 
     private ModelPackVM State => _packs.List().Single();
 
@@ -51,6 +52,7 @@ public sealed class ModelPacksTests : IAsyncLifetime
         await UntilAsync(() => State.Progress == null);
         State.Should().Match<ModelPackVM>(pack => pack.IsReady && pack.HasFiles && pack.Error == null);
         _store.Asked.Should().Equal("a.bin", "b.bin");
+        await UntilAsync(() => _ready.Count == 1);
         _packs.PathOf(Pack, Pack.Files[1]).Should().Be(Path.Combine(_folder, "test-files", "b.bin"));
 
         _packs.Remove("test").Should().Be(ModelPackRemoval.Removed);

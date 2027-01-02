@@ -19,7 +19,7 @@ export function WelcomeStep({ settings, serverId }: SetupStepProps) {
     const plan: [string, string][] = [
         ['Your server', 'Name, language and time zone'],
         ['Playback', 'How Vora converts video for each device'],
-        ["What you'll add", 'Movies, shows, music, books, comics, home videos, Live TV, radio and podcasts'],
+        ["What you'll add", 'Movies, shows, other videos, music, books, comics, Live TV, radio and podcasts'],
         ['New files and look', 'When Vora checks your folders, and how the apps look'],
         ['Access', 'Reaching Vora from outside, who can sign up, and email'],
         ['Plugins', 'The services that fetch posters, details and ratings'],
@@ -60,7 +60,7 @@ export function ServerStep({ serverId, settings, onSettings }: SetupStepProps) {
     const zones = suggestion && !SCHEDULE_TIME_ZONES.includes(suggestion) ? [suggestion, ...SCHEDULE_TIME_ZONES] : SCHEDULE_TIME_ZONES;
     return (
         <>
-            <StepHeading eyebrow="Basics" title="Your server" lead="These are shown in the apps and decide when scheduled jobs run." />
+            <StepHeading eyebrow="Basics" title="Your server" lead="These are shown in the apps and decide when a day starts on this server." />
             <SetupCard>
                 <div>
                     <FieldLabel htmlFor="setup-server-name">Server name</FieldLabel>
@@ -75,7 +75,7 @@ export function ServerStep({ serverId, settings, onSettings }: SetupStepProps) {
                     <Hint>Titles and descriptions are fetched in this language. Anything without a translation stays in its original language.</Hint>
                 </div>
                 <div>
-                    <FieldLabel htmlFor="setup-time-zone">Time zone</FieldLabel>
+                    <FieldLabel htmlFor="setup-time-zone">Server time zone</FieldLabel>
                     <SelectField id="setup-time-zone" className="max-w-md" value={settings.scheduleTimeZone || ''} onChange={e => onSettings({ scheduleTimeZone: e.target.value })}>
                         <option value="">{windowsInstall ? "Server default (this PC's time zone)" : 'Server default (container clock)'}</option>
                         {zones.map(tz => <option key={tz} value={tz}>{tz.replace(/_/g, ' ')}</option>)}
@@ -86,7 +86,7 @@ export function ServerStep({ serverId, settings, onSettings }: SetupStepProps) {
                             <Button type="button" onClick={() => onSettings({ scheduleTimeZone: suggestion })} variant="link">Use it</Button>
                         </p>
                     )}
-                    <Hint>Every scheduled time in Vora (nightly scan, intro detection, thumbnails, guide updates) follows this clock.{windowsInstall ? '' : ' The container clock is usually UTC.'}</Hint>
+                    <Hint>Decides when a day starts and ends, and when the jobs run that you don't set a time for yourself. Times you set are in your own time zone.{windowsInstall ? '' : ' The container clock is usually UTC.'}</Hint>
                 </div>
             </SetupCard>
         </>
@@ -159,7 +159,7 @@ export function PlaybackStep({ serverId, settings, onSettings, hardware }: Setup
 const CONTENT: { key: keyof SetupContent; title: string; description: string; icon: ReactNode }[] = [
     { key: 'moviesAndShows', title: 'Movies & TV shows', description: 'Posters, details, ratings, Skip Intro and requests.', icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4" /></svg> },
     { key: 'music', title: 'Music', description: 'Popularity, artist bios, lyrics and AI playlists.', icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></svg> },
-    { key: 'homeVideos', title: 'Home videos', description: 'Your own recordings, dated from their file names. Nothing is looked up online.', icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="2" y="6" width="13" height="12" rx="2" /><path d="M15 11l7-4v10l-7-4" /></svg> },
+    { key: 'homeVideos', title: 'Other videos', description: "Anything that isn't a movie or a show, like family videos, clips and lessons. Nothing is looked up online.", icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M10 9l5 3-5 3z" /></svg> },
     { key: 'ebooks', title: 'E-books', description: 'Read in the browser and the apps, and keep your place on every device.', icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3 4.5v14c4 0 7 .5 9 2 2-1.5 5-2 9-2v-14c-4 0-7 .5-9 2z M12 6.5v14" /></svg> },
     { key: 'audiobooks', title: 'Audiobooks', description: 'Narrators, chapters and your place. With the e-book too, follow the words as you listen.', icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 14v-2a8 8 0 0116 0v2 M4 14h3v6H6a2 2 0 01-2-2v-4z M20 14h-3v6h1a2 2 0 002-2v-4z" /></svg> },
     { key: 'comics', title: 'Comics', description: 'Issues, series and collected editions, read page by page or panel by panel.', icon: <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 3h16v18H4z M4 11h16 M13 3v8 M9 11v10" /></svg> },

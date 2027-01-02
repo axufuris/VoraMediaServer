@@ -175,7 +175,7 @@ The same PC, elevated, `Vora-Server-Setup-1.4.1.exe` built locally by `build-ser
 
 ## Run as a user, media on a share (2026-12-17)
 
-The same PC, elevated, locally built installers 1.4.7 to 1.4.9. A local user `voratest` (no groups), a share `\\localhost\VoraE2E` that only it may read, and a Home Video library on `\\localhost\VoraE2E\Home`.
+The same PC, elevated, locally built installers 1.4.7 to 1.4.9. A local user `voratest` (no groups), a share `\\localhost\VoraE2E` that only it may read, and an Other Videos library on `\\localhost\VoraE2E\Home`.
 
 - **Installed with `/ACCOUNT=.\voratest`** (password in `VORA_SETUP_SERVICE_PASSWORD`): `Vora.Api.exe` ran as `voratest`, which was given *Log on as a service* and Modify on `data` and `transcode` and Read on `config`; `VoraPostgres` stayed on its virtual account. The share's library scanned, and a transcode of its clip ran on Quick Sync with GPU tone mapping from session 0.
 - **The one-click update** 1.4.7 → 1.4.8 kept the account, and a silent upgrade to 1.4.9 with no `/ACCOUNT` did too.

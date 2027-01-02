@@ -9,13 +9,17 @@ import { isFullyWatched } from '../../../utils/watchState';
 import EditMetadataModal from '../EditMetadataModal';
 import FixMatchModal from '../FixMatchModal';
 import MediaInfoDialog from '../MediaInfoDialog';
+import PeoplePickerModal from '../../People/PeoplePickerModal';
 import MarkerEditorModal from '../../Admin/MarkerEditorModal';
 import AddToCollectionModal from '../../Collections/AddToCollectionModal';
 import AddToPlaylistModal from '../../Collections/AddToPlaylistModal';
 import { menuAction, menuSeparator, menuSubmenu, tidyMenu, type MenuEntry } from '../../Client/Primitives/menuEntries';
+import { showDownload, videoTarget } from '../../Downloads/downloadTargets';
+import { showOf } from '../../../offline/nextEpisodes';
+import { useDownloadActions } from '../../Downloads/useDownloadActions';
 import { toggleWatched, toggleWatchlist } from './watchActions';
 
-type OpenDialog = 'info' | 'edit' | 'playlist' | 'collection' | 'match' | 'markers';
+type OpenDialog = 'info' | 'edit' | 'playlist' | 'collection' | 'match' | 'markers' | 'people';
 
 // Fix match leaves this in a title's locked fields; while it is there, nothing
 // automatic (a scan, a refresh, an NFO file) changes which title this is.
@@ -23,7 +27,7 @@ const MATCH_LOCK = 'match';
 // Remove metadata leaves this one: the title stays as its files name it and is
 // never looked up until it is matched again.
 const UNMATCHED_LOCK = 'unmatched';
-// Splitting a home video's versions leaves this one: scans keep them apart.
+// Splitting an other video's versions leaves this one: scans keep them apart.
 const KEPT_APART_LOCK = 'versions';
 
 export interface MediaItemActionsOptions {
@@ -54,6 +58,7 @@ const MANAGED_NOUN: Partial<Record<string, string>> = { Movie: 'movie', TvShow: 
 export function useMediaItemActions(media: MediaItem | null, options: MediaItemActionsOptions): MediaItemActions {
     const { serverId, withWatchActions = false, onChanged, onDeleted, onMatched } = options;
     const dialog = useDialog();
+    const downloads = useDownloadActions(serverId);
     const [openDialog, setOpenDialog] = useState<OpenDialog | null>(null);
     const [thumbnailsLock, setThumbnailsLock] = useState<{ id: string; locked: boolean } | null>(null);
     const [watchlist, setWatchlist] = useState<{ id: string; saved: boolean } | null>(null);
@@ -274,10 +279,13 @@ export function useMediaItemActions(media: MediaItem | null, options: MediaItemA
         entries.push(menuAction('watchlist', inWatchlist ? 'Remove from watchlist' : 'Add to watchlist', saveToWatchlist));
         entries.push(menuSeparator('before-info'));
     }
+    const video = videoTarget(media);
+    entries.push(...(video ? downloads.menuFor(video) : [...downloads.groupMenuFor(showDownload(media, serverId)), ...downloads.keepMenuFor(showOf(media))]));
     if (hasFileInfo) entries.push(menuAction('info', 'Media info', () => setOpenDialog('info')));
 
     entries.push(menuSeparator('before-organise'));
     if (isAdmin) entries.push(menuAction('edit', 'Edit metadata', () => setOpenDialog('edit')));
+    if (isAdmin && media.isHomeVideo && media.people) entries.push(menuAction('people', 'People in this video…', () => setOpenDialog('people')));
     entries.push(menuAction('playlist', 'Add to playlist', () => setOpenDialog('playlist')));
     if (isAdmin) entries.push(menuAction('collection', 'Add to collection', () => setOpenDialog('collection')));
 
@@ -338,6 +346,7 @@ export function useMediaItemActions(media: MediaItem | null, options: MediaItemA
                 onSaved={onChanged}
                 serverId={serverId}
             />
+            {openDialog === 'people' && <PeoplePickerModal purpose="set" videoIds={[media.id]} inVideo={media.people ?? undefined} serverId={serverId} onClose={close} onSaved={onChanged} />}
             <AddToPlaylistModal isOpen={openDialog === 'playlist'} onClose={close} mediaId={media.id} kind="video" serverId={serverId} />
             <MarkerEditorModal
                 isOpen={openDialog === 'markers'}

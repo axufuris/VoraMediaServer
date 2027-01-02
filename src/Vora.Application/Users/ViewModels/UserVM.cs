@@ -32,6 +32,8 @@ public class UserVM
     public bool CanSearchSubtitles { get; set; } = true;
     public bool CanUseReadAlong { get; set; } = true;
     public bool CanDownloadBookFiles { get; set; }
+    public bool CanSaveOffline { get; set; }
+    public OfflineQuality BestOfflineQuality { get; set; }
     public bool HasPassword { get; set; } = true;
     public List<string> SignInProviders { get; set; } = new();
 
@@ -64,6 +66,8 @@ public class UserVM
             CanSearchSubtitles = u.CanSearchSubtitles,
             CanUseReadAlong = u.CanUseReadAlong,
             CanDownloadBookFiles = u.CanDownloadBookFiles,
+            CanSaveOffline = u.CanSaveOffline,
+            BestOfflineQuality = u.BestOfflineQuality,
             HasPassword = u.HasPassword,
             SignInProviders = u.ExternalIdentities
                 .Select(i => i.Provider == null ? string.Empty : i.Provider.DisplayName)

@@ -1,7 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { createServerClient, clearApiClientCache, getResponseStatus, profileIdForServer, tokenClaimsForServer, userIdForServer } from './client';
+import { apiBaseUrlForServer, createServerClient, clearApiClientCache, getResponseStatus, profileIdForServer, tokenClaimsForServer, tokenForServer, userIdForServer } from './client';
 import { serverVault, type VoraServer } from '../utils/serverVault';
 import { getAccountIdFromToken, getProfileIdFromToken } from '../utils/storageKeys';
+
+afterEach(() => window.history.pushState({}, '', '/'));
 
 describe('getResponseStatus', () => {
     it('returns the response status for axios errors', () => {
@@ -134,6 +136,18 @@ describe('createServerClient request interceptor', () => {
         expect(result.headers['Authorization']).toBe('Bearer vault-token');
         expect(result.headers['X-Vora-Device-Id']).toBe('dev-1');
         expect(result.headers['X-Vora-Client']).toBe('Vora Web');
+    });
+
+    it('names its time zone, also before it has a device id', () => {
+        const instance = createServerClient();
+        const config = { headers: {} as Record<string, string>, url: '/x', method: 'get' };
+        // @ts-expect-error - private structure used for whitebox test
+        const requestHandlers = instance.interceptors.request.handlers as { fulfilled: (c: typeof config) => typeof config }[];
+
+        const result = requestHandlers[0].fulfilled(config);
+
+        expect(result.headers['X-Vora-Time-Zone']).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+        expect(result.headers['X-Vora-Device-Id']).toBeUndefined();
     });
 
     it('falls back to localStorage profile token when no server vault entry', async () => {
@@ -280,6 +294,7 @@ describe('profileIdForServer', () => {
     });
 
     it('names the pending token profile while signing in to a new server', () => {
+        window.history.pushState({}, '', '/profiles');
         serverVault.addOrUpdateServer(vaultServer('home', tokenFor('primary-profile'), 'primary-profile'));
         serverVault.setActiveServerId('home');
         sessionStorage.setItem('pending_server_url', 'http://new');
@@ -290,6 +305,7 @@ describe('profileIdForServer', () => {
     });
 
     it('prefers the pending token to the stored profile token when no vault server matches', () => {
+        window.history.pushState({}, '', '/profiles');
         sessionStorage.setItem('pending_user_token', tokenFor('pending-profile'));
 
         expect(profileIdForServer()).toBe('pending-profile');
@@ -369,6 +385,7 @@ describe('userIdForServer and tokenClaimsForServer', () => {
     });
 
     it('takes the account from an account token, which names it in accountId and sub alike', () => {
+        window.history.pushState({}, '', '/profiles');
         localStorage.removeItem('profile_token');
         localStorage.removeItem('user_id');
         serverVault.clearVault();
@@ -393,5 +410,78 @@ describe('userIdForServer and tokenClaimsForServer', () => {
         serverVault.clearVault();
 
         expect(tokenClaimsForServer()).toBeNull();
+    });
+});
+
+describe("an account's own sign-in", () => {
+    const openPage = (path: string) => window.history.pushState({}, '', path);
+
+    beforeEach(() => {
+        localStorage.clear();
+        sessionStorage.clear();
+    });
+
+    const saveServer = (token: string) => {
+        serverVault.addOrUpdateServer({ id: 'home', name: 'Home', url: 'https://home.example.com', token, profileId: 'p', isAdmin: false });
+        serverVault.setActiveServerId('home');
+    };
+
+    it.each(['/', '/library/1', '/server/home', '/admin/users', '/account', '/profiles-of-others'])('is never sent from %s', page => {
+        localStorage.setItem('account_token', 'account');
+        sessionStorage.setItem('pending_user_token', 'account');
+        openPage(page);
+
+        expect(tokenForServer()).toBeNull();
+        expect(tokenForServer('removed-server')).toBeNull();
+    });
+
+    it.each(['/profiles', '/link', '/login/external'])('is sent from %s', page => {
+        localStorage.setItem('account_token', 'account');
+        openPage(page);
+
+        expect(tokenForServer()).toBe('account');
+    });
+
+    it('is not sent by what a page still asks for after its profile was signed out', () => {
+        localStorage.setItem('profile_token', 'profile');
+        localStorage.setItem('account_token', 'account');
+        sessionStorage.setItem('pending_user_token', 'account');
+        openPage('/');
+        const client = createServerClient();
+        const sent = () => {
+            const config = { headers: {} as Record<string, string>, url: '/home/rows', method: 'get' };
+            // @ts-expect-error - private structure used for whitebox test
+            const handlers = client.interceptors.request.handlers as { fulfilled: (c: typeof config) => typeof config }[];
+            return handlers[0].fulfilled(config).headers['Authorization'];
+        };
+        expect(sent()).toBe('Bearer profile');
+
+        localStorage.removeItem('profile_token');
+
+        expect(sent()).toBeUndefined();
+    });
+
+    it('keeps the chosen profile for what a page still asks for while the profiles open', () => {
+        saveServer('profile');
+        localStorage.setItem('profile_token', 'profile');
+        localStorage.setItem('account_token', 'account');
+        openPage('/profiles');
+
+        expect(tokenForServer()).toBe('profile');
+        expect(tokenForServer('home')).toBe('profile');
+    });
+
+    it('does not take the place of the chosen profile when another sign-in is waiting in the tab', () => {
+        saveServer('profile');
+        sessionStorage.setItem('pending_server_url', 'https://other.example.com');
+        sessionStorage.setItem('pending_user_token', 'account');
+
+        openPage('/library/1');
+        expect(tokenForServer()).toBe('profile');
+        expect(apiBaseUrlForServer()).toBe('https://home.example.com/api');
+
+        openPage('/profiles');
+        expect(tokenForServer()).toBe('account');
+        expect(apiBaseUrlForServer()).toBe('https://other.example.com/api');
     });
 });

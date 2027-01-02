@@ -17,7 +17,8 @@ import Button from '../../components/Client/Primitives/Button';
 import Chip from '../../components/Client/Primitives/Chip';
 import { SelectField, TextField } from '../../components/Client/Primitives/Field';
 import CheckboxRow from '../../components/Admin/Primitives/CheckboxRow';
-import { CARD_COLUMNS, ROW_COLUMNS } from '../../components/Admin/Primitives/wideLayout';
+import CardColumns from '../../components/Admin/Primitives/CardColumns';
+import { ROW_COLUMNS } from '../../components/Admin/Primitives/wideLayout';
 
 type TabId = 'duplicates' | 'rules' | 'ignored';
 
@@ -230,7 +231,7 @@ function DuplicatesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: str
                     />
                 </div>
             ) : (
-                <div className={CARD_COLUMNS}>
+                <CardColumns levelEnds={false}>
                     {filteredGroups.map(group => (
                         <section key={`${group.mediaItemId}|${group.resolution}`} className="vora-card overflow-hidden">
                             <div className="bg-[var(--vora-bg-sunken)] px-5 py-4 border-b border-[var(--vora-border-subtle)] flex justify-between items-center gap-3 flex-wrap">
@@ -337,7 +338,7 @@ function DuplicatesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: str
                             </div>
                         </section>
                     ))}
-                </div>
+                </CardColumns>
             )}
         </>
     );
@@ -447,8 +448,8 @@ function RulesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: string }
     const showAudioSections = isGlobalScope || isMusicScope;
 
     return (
-        <div className={CARD_COLUMNS}>
-            <div className="col-span-full vora-card p-5 flex flex-wrap gap-4 items-end">
+        <div className="space-y-6">
+            <div className="vora-card p-5 flex flex-wrap gap-4 items-end">
                 <div className="flex-1 min-w-[240px]">
                     <FieldLabel info="Global rules cover every library. Pick a library to give it rules of its own, which then replace the global ones there.">Apply to</FieldLabel>
                     <SelectField
@@ -479,12 +480,12 @@ function RulesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: string }
             </div>
 
             {selectedLibraryId !== 'global' && !isOverride && (
-                <div className="col-span-full text-xs text-[var(--vora-text-muted)] bg-[var(--vora-info-soft)] border border-[var(--vora-info-500)]/30 rounded-md px-3 py-2">
+                <div className="text-xs text-[var(--vora-text-muted)] bg-[var(--vora-info-soft)] border border-[var(--vora-info-500)]/30 rounded-md px-3 py-2">
                     This library is using the global rules. Edit and save to create an override.
                 </div>
             )}
 
-            <div className="col-span-full">
+            <CardColumns>
                 <SettingsSection title="Eligibility thresholds" description="Files that fall below these are never flagged.">
                     <NumberField
                         label="Minimum file size (MB)"
@@ -501,71 +502,84 @@ function RulesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: string }
                         />
                     )}
                 </SettingsSection>
-            </div>
+
+                {(showVideoSections || showAudioSections) && (
+                    <SettingsSection title="Bitrate divisor" description="Applies to both video and audio — the part's overall bitrate (bps) is divided by this number and added to its score.">
+                        <NumberField
+                            label="Bitrate divisor"
+                            value={editing.scoreBitrateDivisor}
+                            onChange={v => setEditing({ ...editing, scoreBitrateDivisor: Math.max(1, v) })}
+                            hint="Smaller divisor = bitrate matters more."
+                        />
+                    </SettingsSection>
+                )}
+            </CardColumns>
 
             {showVideoSections && (
                 <>
-                    {isGlobalScope && <SectionHeader>Video rules — Movies, TV Shows, Home Video</SectionHeader>}
+                    {isGlobalScope && <SectionHeader>Video rules — Movies, TV Shows, Other Videos</SectionHeader>}
 
-                    <SettingsSection title="Video matching criteria" description="Controls when video files are considered duplicates of each other.">
-                        <CheckboxRow
-                            checked={editing.groupAcrossResolutions}
-                            onChange={v => setEditing({ ...editing, groupAcrossResolutions: v })}
-                            label="Treat different resolutions as duplicates of the same title"
-                            hint="Off (default): only files with the same normalized resolution are grouped. On: every file for the same title becomes one group."
-                        />
-                        <NumberField
-                            label="Runtime tolerance (seconds)"
-                            value={editing.runtimeToleranceSeconds}
-                            onChange={v => setEditing({ ...editing, runtimeToleranceSeconds: v })}
-                            hint="0 disables runtime checking. Otherwise, files inside the same group must be within this many seconds of each other — useful for splitting trailers/extras from the main film."
-                        />
-                    </SettingsSection>
+                    <CardColumns>
+                        <SettingsSection title="Video matching criteria" description="Controls when video files are considered duplicates of each other.">
+                            <CheckboxRow
+                                checked={editing.groupAcrossResolutions}
+                                onChange={v => setEditing({ ...editing, groupAcrossResolutions: v })}
+                                label="Treat different resolutions as duplicates of the same title"
+                                hint="Off (default): only files with the same normalized resolution are grouped. On: every file for the same title becomes one group."
+                            />
+                            <NumberField
+                                label="Runtime tolerance (seconds)"
+                                value={editing.runtimeToleranceSeconds}
+                                onChange={v => setEditing({ ...editing, runtimeToleranceSeconds: v })}
+                                hint="0 disables runtime checking. Otherwise, files inside the same group must be within this many seconds of each other — useful for splitting trailers/extras from the main film."
+                            />
+                        </SettingsSection>
 
-                    <SettingsSection title="Video score — resolution" description="Higher points mean preferred. The top-scoring part is highlighted as 'Best'.">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <NumberField label="4K / 2160p" value={editing.scoreResolution4k} onChange={v => setEditing({ ...editing, scoreResolution4k: v })} />
-                            <NumberField label="1080p" value={editing.scoreResolution1080} onChange={v => setEditing({ ...editing, scoreResolution1080: v })} />
-                            <NumberField label="720p" value={editing.scoreResolution720} onChange={v => setEditing({ ...editing, scoreResolution720: v })} />
-                            <NumberField label="Other / SD" value={editing.scoreResolutionOther} onChange={v => setEditing({ ...editing, scoreResolutionOther: v })} />
-                        </div>
-                    </SettingsSection>
+                        <SettingsSection title="Video score — resolution" description="Higher points mean preferred. The top-scoring part is highlighted as 'Best'.">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <NumberField label="4K / 2160p" value={editing.scoreResolution4k} onChange={v => setEditing({ ...editing, scoreResolution4k: v })} />
+                                <NumberField label="1080p" value={editing.scoreResolution1080} onChange={v => setEditing({ ...editing, scoreResolution1080: v })} />
+                                <NumberField label="720p" value={editing.scoreResolution720} onChange={v => setEditing({ ...editing, scoreResolution720: v })} />
+                                <NumberField label="Other / SD" value={editing.scoreResolutionOther} onChange={v => setEditing({ ...editing, scoreResolutionOther: v })} />
+                            </div>
+                        </SettingsSection>
 
-                    <SettingsSection title="Video score — source" description="Detected from the release name in the file. Remux (untouched disc copy) ranks above BluRay encode, which ranks above WEB-DL, WEBRip, HDTV and DVD.">
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <NumberField label="Remux" info="An untouched copy of the video from the disc. The best quality and the largest files." value={editing.scoreSourceRemux} onChange={v => setEditing({ ...editing, scoreSourceRemux: v })} />
-                            <NumberField label="BluRay" info="Compressed from a Blu-ray disc. Smaller than a remux, with very good quality." value={editing.scoreSourceBluRay} onChange={v => setEditing({ ...editing, scoreSourceBluRay: v })} />
-                            <NumberField label="WEB-DL" info="Downloaded from a streaming service without compressing it again." value={editing.scoreSourceWebDl} onChange={v => setEditing({ ...editing, scoreSourceWebDl: v })} />
-                            <NumberField label="WEBRip" info="Captured from a streaming service and compressed again, so usually a step below WEB-DL." value={editing.scoreSourceWebRip} onChange={v => setEditing({ ...editing, scoreSourceWebRip: v })} />
-                            <NumberField label="HDTV" info="Recorded from a TV broadcast. It may have a channel logo." value={editing.scoreSourceHdtv} onChange={v => setEditing({ ...editing, scoreSourceHdtv: v })} />
-                            <NumberField label="DVD" value={editing.scoreSourceDvd} onChange={v => setEditing({ ...editing, scoreSourceDvd: v })} />
-                        </div>
-                    </SettingsSection>
+                        <SettingsSection title="Video score — source" description="Detected from the release name in the file. Remux (untouched disc copy) ranks above BluRay encode, which ranks above WEB-DL, WEBRip, HDTV and DVD.">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <NumberField label="Remux" info="An untouched copy of the video from the disc. The best quality and the largest files." value={editing.scoreSourceRemux} onChange={v => setEditing({ ...editing, scoreSourceRemux: v })} />
+                                <NumberField label="BluRay" info="Compressed from a Blu-ray disc. Smaller than a remux, with very good quality." value={editing.scoreSourceBluRay} onChange={v => setEditing({ ...editing, scoreSourceBluRay: v })} />
+                                <NumberField label="WEB-DL" info="Downloaded from a streaming service without compressing it again." value={editing.scoreSourceWebDl} onChange={v => setEditing({ ...editing, scoreSourceWebDl: v })} />
+                                <NumberField label="WEBRip" info="Captured from a streaming service and compressed again, so usually a step below WEB-DL." value={editing.scoreSourceWebRip} onChange={v => setEditing({ ...editing, scoreSourceWebRip: v })} />
+                                <NumberField label="HDTV" info="Recorded from a TV broadcast. It may have a channel logo." value={editing.scoreSourceHdtv} onChange={v => setEditing({ ...editing, scoreSourceHdtv: v })} />
+                                <NumberField label="DVD" value={editing.scoreSourceDvd} onChange={v => setEditing({ ...editing, scoreSourceDvd: v })} />
+                            </div>
+                        </SettingsSection>
 
-                    <SettingsSection title="Video score — codec" description="How the video is compressed. Newer codecs such as AV1 and HEVC keep the same quality in a smaller file, but older players may not support them.">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <NumberField label="AV1" value={editing.scoreCodecAv1} onChange={v => setEditing({ ...editing, scoreCodecAv1: v })} />
-                            <NumberField label="HEVC / H.265" value={editing.scoreCodecHevc} onChange={v => setEditing({ ...editing, scoreCodecHevc: v })} />
-                            <NumberField label="VP9" value={editing.scoreCodecVp9} onChange={v => setEditing({ ...editing, scoreCodecVp9: v })} />
-                            <NumberField label="H.264 / AVC" value={editing.scoreCodecH264} onChange={v => setEditing({ ...editing, scoreCodecH264: v })} />
-                        </div>
-                    </SettingsSection>
+                        <SettingsSection title="Video score — codec" description="How the video is compressed. Newer codecs such as AV1 and HEVC keep the same quality in a smaller file, but older players may not support them.">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <NumberField label="AV1" value={editing.scoreCodecAv1} onChange={v => setEditing({ ...editing, scoreCodecAv1: v })} />
+                                <NumberField label="HEVC / H.265" value={editing.scoreCodecHevc} onChange={v => setEditing({ ...editing, scoreCodecHevc: v })} />
+                                <NumberField label="VP9" value={editing.scoreCodecVp9} onChange={v => setEditing({ ...editing, scoreCodecVp9: v })} />
+                                <NumberField label="H.264 / AVC" value={editing.scoreCodecH264} onChange={v => setEditing({ ...editing, scoreCodecH264: v })} />
+                            </div>
+                        </SettingsSection>
 
-                    <SettingsSection title="Video score — HDR" description="HDR10+ adds its bonus on top of the Dolby Vision or HDR10 score, so a version carrying HDR10+ is preferred over an otherwise identical HDR10 one.">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <NumberField label="Dolby Vision" value={editing.scoreHdrDolbyVision} onChange={v => setEditing({ ...editing, scoreHdrDolbyVision: v })} />
-                            <NumberField label="HDR10 / HDR" value={editing.scoreHdr} onChange={v => setEditing({ ...editing, scoreHdr: v })} />
-                            <NumberField label="HDR10+ bonus" info="Extra points on top of the HDR score for files with HDR10+, which adjusts brightness scene by scene." value={editing.scoreHdr10PlusBonus} onChange={v => setEditing({ ...editing, scoreHdr10PlusBonus: v })} />
-                        </div>
-                    </SettingsSection>
+                        <SettingsSection title="Video score — HDR" description="HDR10+ adds its bonus on top of the Dolby Vision or HDR10 score, so a version carrying HDR10+ is preferred over an otherwise identical HDR10 one.">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <NumberField label="Dolby Vision" value={editing.scoreHdrDolbyVision} onChange={v => setEditing({ ...editing, scoreHdrDolbyVision: v })} />
+                                <NumberField label="HDR10 / HDR" value={editing.scoreHdr} onChange={v => setEditing({ ...editing, scoreHdr: v })} />
+                                <NumberField label="HDR10+ bonus" info="Extra points on top of the HDR score for files with HDR10+, which adjusts brightness scene by scene." value={editing.scoreHdr10PlusBonus} onChange={v => setEditing({ ...editing, scoreHdr10PlusBonus: v })} />
+                            </div>
+                        </SettingsSection>
 
-                    <SettingsSection title="Video score — audio track" description="Each video part takes the score of its highest-quality audio track.">
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <NumberField label="Lossless (TrueHD / DTS-HD / Atmos)" value={editing.scoreAudioLossless} onChange={v => setEditing({ ...editing, scoreAudioLossless: v })} />
-                            <NumberField label="Surround (EAC3 / AC3 / 6+ channels)" value={editing.scoreAudioSurround} onChange={v => setEditing({ ...editing, scoreAudioSurround: v })} />
-                            <NumberField label="Base (everything else)" value={editing.scoreAudioBase} onChange={v => setEditing({ ...editing, scoreAudioBase: v })} />
-                        </div>
-                    </SettingsSection>
+                        <SettingsSection title="Video score — audio track" description="Each video part takes the score of its highest-quality audio track.">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <NumberField label="Lossless (TrueHD / DTS-HD / Atmos)" value={editing.scoreAudioLossless} onChange={v => setEditing({ ...editing, scoreAudioLossless: v })} />
+                                <NumberField label="Surround (EAC3 / AC3 / 6+ channels)" value={editing.scoreAudioSurround} onChange={v => setEditing({ ...editing, scoreAudioSurround: v })} />
+                                <NumberField label="Base (everything else)" value={editing.scoreAudioBase} onChange={v => setEditing({ ...editing, scoreAudioBase: v })} />
+                            </div>
+                        </SettingsSection>
+                    </CardColumns>
                 </>
             )}
 
@@ -573,66 +587,57 @@ function RulesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: string }
                 <>
                     {isGlobalScope && <SectionHeader>Audio rules — Music</SectionHeader>}
 
-                    <SettingsSection title="Music score — codec tier" description="Higher points mean preferred. Lossless beats lossy; AAC/Opus rank above MP3/OGG.">
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <NumberField
-                                label="Lossless (FLAC, ALAC, WAV, APE, DSD)"
-                                value={editing.scoreCodecMusicLossless}
-                                onChange={v => setEditing({ ...editing, scoreCodecMusicLossless: v })}
-                            />
-                            <NumberField
-                                label="Lossy high (AAC, Opus, M4A)"
-                                value={editing.scoreCodecMusicLossyHigh}
-                                onChange={v => setEditing({ ...editing, scoreCodecMusicLossyHigh: v })}
-                            />
-                            <NumberField
-                                label="Lossy standard (MP3, OGG, WMA)"
-                                value={editing.scoreCodecMusicLossyStandard}
-                                onChange={v => setEditing({ ...editing, scoreCodecMusicLossyStandard: v })}
-                            />
-                        </div>
-                    </SettingsSection>
+                    <CardColumns>
+                        <SettingsSection title="Music score — codec tier" description="Higher points mean preferred. Lossless beats lossy; AAC/Opus rank above MP3/OGG.">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <NumberField
+                                    label="Lossless (FLAC, ALAC, WAV, APE, DSD)"
+                                    value={editing.scoreCodecMusicLossless}
+                                    onChange={v => setEditing({ ...editing, scoreCodecMusicLossless: v })}
+                                />
+                                <NumberField
+                                    label="Lossy high (AAC, Opus, M4A)"
+                                    value={editing.scoreCodecMusicLossyHigh}
+                                    onChange={v => setEditing({ ...editing, scoreCodecMusicLossyHigh: v })}
+                                />
+                                <NumberField
+                                    label="Lossy standard (MP3, OGG, WMA)"
+                                    value={editing.scoreCodecMusicLossyStandard}
+                                    onChange={v => setEditing({ ...editing, scoreCodecMusicLossyStandard: v })}
+                                />
+                            </div>
+                        </SettingsSection>
 
-                    <SettingsSection title="Music score — sample rate" description="How finely the sound was recorded. Above 48 kHz is high-resolution audio.">
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <NumberField
-                                label="High (≥ 88.2 kHz)"
-                                value={editing.scoreSampleRateHi}
-                                onChange={v => setEditing({ ...editing, scoreSampleRateHi: v })}
-                            />
-                            <NumberField
-                                label="Standard (44.1 / 48 kHz)"
-                                value={editing.scoreSampleRateStandard}
-                                onChange={v => setEditing({ ...editing, scoreSampleRateStandard: v })}
-                            />
-                            <NumberField
-                                label="Low (< 44.1 kHz)"
-                                value={editing.scoreSampleRateLow}
-                                onChange={v => setEditing({ ...editing, scoreSampleRateLow: v })}
-                            />
-                        </div>
-                    </SettingsSection>
+                        <SettingsSection title="Music score — sample rate" description="How finely the sound was recorded. Above 48 kHz is high-resolution audio.">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <NumberField
+                                    label="High (≥ 88.2 kHz)"
+                                    value={editing.scoreSampleRateHi}
+                                    onChange={v => setEditing({ ...editing, scoreSampleRateHi: v })}
+                                />
+                                <NumberField
+                                    label="Standard (44.1 / 48 kHz)"
+                                    value={editing.scoreSampleRateStandard}
+                                    onChange={v => setEditing({ ...editing, scoreSampleRateStandard: v })}
+                                />
+                                <NumberField
+                                    label="Low (< 44.1 kHz)"
+                                    value={editing.scoreSampleRateLow}
+                                    onChange={v => setEditing({ ...editing, scoreSampleRateLow: v })}
+                                />
+                            </div>
+                        </SettingsSection>
 
-                    <SettingsSection title="Music score — file size tiebreaker">
-                        <NumberField
-                            label="File size divisor (MB)"
-                            value={Math.round(editing.scoreFileSizeDivisor / (1024 * 1024))}
-                            onChange={v => setEditing({ ...editing, scoreFileSizeDivisor: Math.max(1, v) * 1024 * 1024 })}
-                            hint="File size (in bytes) is divided by this number and added to the score. Smaller divisor = file size matters more. Default 1 MB gives a ~500-point edge to a 500 MB FLAC over a 50 MB MP3."
-                        />
-                    </SettingsSection>
+                        <SettingsSection title="Music score — file size tiebreaker">
+                            <NumberField
+                                label="File size divisor (MB)"
+                                value={Math.round(editing.scoreFileSizeDivisor / (1024 * 1024))}
+                                onChange={v => setEditing({ ...editing, scoreFileSizeDivisor: Math.max(1, v) * 1024 * 1024 })}
+                                hint="File size (in bytes) is divided by this number and added to the score. Smaller divisor = file size matters more. Default 1 MB gives a ~500-point edge to a 500 MB FLAC over a 50 MB MP3."
+                            />
+                        </SettingsSection>
+                    </CardColumns>
                 </>
-            )}
-
-            {(showVideoSections || showAudioSections) && (
-                <SettingsSection title="Bitrate divisor" description="Applies to both video and audio — the part's overall bitrate (bps) is divided by this number and added to its score.">
-                    <NumberField
-                        label="Bitrate divisor"
-                        value={editing.scoreBitrateDivisor}
-                        onChange={v => setEditing({ ...editing, scoreBitrateDivisor: Math.max(1, v) })}
-                        hint="Smaller divisor = bitrate matters more."
-                    />
-                </SettingsSection>
             )}
         </div>
     );
@@ -640,7 +645,7 @@ function RulesTab({ dialog, serverId }: { dialog: DialogApi, serverId?: string }
 
 function SectionHeader({ children }: { children: React.ReactNode }) {
     return (
-        <div className="col-span-full pt-4 pb-1">
+        <div className="pt-4 pb-1">
             <h3 className="text-sm font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">{children}</h3>
         </div>
     );

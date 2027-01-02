@@ -82,7 +82,7 @@ public class VideoTrackGeometryFillTests
         Id = Guid.NewGuid(),
         FilePath = $"/movies/minions-trailer.{container}",
         Container = container,
-        VideoTracks = [new TrackStreamInfoDto { Id = Guid.NewGuid(), StreamIndex = 0, Codec = codec, CodecTag = codecTag, Width = 1920, Height = 1080 }],
+        VideoTracks = [new TrackStreamInfoDto { Id = Guid.NewGuid(), StreamIndex = 0, Codec = codec, CodecTag = codecTag, Width = 1920, Height = 1080, Rotation = 0 }],
     };
 
     [Fact]
@@ -105,7 +105,7 @@ public class VideoTrackGeometryFillTests
         var updates = VideoTrackGeometryFill.Apply(part, [new VideoStreamFacts(0, 1920, 1080, 23.976, null, CodecTag: "hev1")]);
 
         var track = part.VideoTracks[0];
-        updates.Should().Equal(new VideoTrackGeometry(track.Id, 1920, 1080, 23.976, null, null, "hev1"));
+        updates.Should().Equal(new VideoTrackGeometry(track.Id, 1920, 1080, 23.976, null, null, "hev1", 0));
         track.CodecTag.Should().Be("hev1");
         VideoTrackGeometryFill.IsMissing(part).Should().BeFalse();
     }
@@ -126,7 +126,7 @@ public class VideoTrackGeometryFillTests
 
         var updates = VideoTrackGeometryFill.Apply(part, [new VideoStreamFacts(0, null, null, null, null, CodecTag: "hev1")]);
 
-        updates.Single().Should().Be(new VideoTrackGeometry(part.VideoTracks[0].Id, 1920, 1080, null, null, null, "hev1"));
+        updates.Single().Should().Be(new VideoTrackGeometry(part.VideoTracks[0].Id, 1920, 1080, null, null, null, "hev1", 0));
     }
 
     [Fact]
@@ -136,5 +136,20 @@ public class VideoTrackGeometryFillTests
         part.VideoTracks[0].Width = null;
 
         VideoTrackGeometryFill.Apply(part, [new VideoStreamFacts(0, 1920, 1080, 24, null, CodecTag: "hev1")]).Single().CodecTag.Should().Be("hvc1");
+    }
+
+    [Fact]
+    public void A_phone_video_scanned_before_its_turn_was_stored_is_read_once()
+    {
+        var part = Part(null, width: 3840, filePath: "/family/IMG_0001.mov");
+        part.Container = "mov";
+        part.VideoTracks[0].Codec = "h264";
+
+        VideoTrackGeometryFill.IsMissing(part).Should().BeTrue();
+        var update = VideoTrackGeometryFill.Apply(part, [new VideoStreamFacts(0, 3840, 1540, 30, null, Rotation: 90)]).Should().ContainSingle().Subject;
+
+        update.Rotation.Should().Be(90);
+        part.VideoTracks[0].Rotation.Should().Be(90);
+        VideoTrackGeometryFill.IsMissing(part).Should().BeFalse();
     }
 }

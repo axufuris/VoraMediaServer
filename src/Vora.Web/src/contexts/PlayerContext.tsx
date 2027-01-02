@@ -25,7 +25,7 @@ import { PlaybackTransportContext, type PlaybackTransportHost } from './usePlayb
 import { useMusicResumeSaver } from './useMusicResumeSaver';
 import { useMediaSession } from './useMediaSession';
 import { SleepTimerContext, endsByItself, takesSleepTimer, useSleepTimerState } from './useSleepTimer';
-import { mediaElementSnapshot, pingsPaused, type EngineSnapshot, type PlaybackTransport } from '../components/Player/engine/PlaybackEngine';
+import { mediaElementSnapshot, pingsPaused, type ElementTimeline, type EngineSnapshot, type PlaybackTransport } from '../components/Player/engine/PlaybackEngine';
 import { watchWaiting } from '../components/Player/engine/mediaWaiting';
 import Button from '../components/Client/Primitives/Button';
 
@@ -61,11 +61,28 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const [adminMessage, setAdminMessage] = useState<string | null>(null);
     const videoRef = useRef<HTMLVideoElement>(null);
     const transportRef = useRef<PlaybackTransport | null>(null);
+    const timelineRef = useRef<ElementTimeline | null>(null);
 
     const readPlayback = useCallback((): EngineSnapshot => {
         const transport = transportRef.current;
         if (transport) return transport.snapshot();
-        return mediaElementSnapshot(videoRef.current);
+        const snapshot = mediaElementSnapshot(videoRef.current);
+        const timeline = timelineRef.current;
+        return timeline ? { ...snapshot, position: timeline.position, duration: timeline.duration } : snapshot;
+    }, []);
+
+    const attachTimeline = useCallback((timeline: ElementTimeline) => {
+        timelineRef.current = timeline;
+        setDuration(timeline.duration);
+        return () => {
+            if (timelineRef.current === timeline) timelineRef.current = null;
+        };
+    }, []);
+
+    const moveElement = useCallback((video: HTMLVideoElement, seconds: number) => {
+        if (timelineRef.current) timelineRef.current.seek(seconds);
+        else video.currentTime = seconds;
+        setCurrentTime(seconds);
     }, []);
 
     const attachTransport = useCallback((transport: PlaybackTransport) => {
@@ -561,7 +578,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         watchWaiting(video);
 
         const updateTime = () => {
-            setCurrentTime(video.currentTime);
+            setCurrentTime(timelineRef.current?.position ?? video.currentTime);
             const media = currentMediaRef.current;
             const pending = pendingPlayRef.current;
             if (media?.playbackContextType === 'Music' && media.id && pending?.trackId === media.id) {
@@ -573,14 +590,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         };
 
         const onLoadedMetadata = () => {
-            setDuration(video.duration);
+            setDuration(timelineRef.current?.duration ?? video.duration);
             const media = currentMediaRef.current;
             if (media?.playbackContextType !== 'Audiobook' && media?.startPosition && media.startPosition > 0) {
                 video.currentTime = media.startPosition;
             }
         };
 
-        const onDurationChange = () => setDuration(video.duration);
+        const onDurationChange = () => setDuration(timelineRef.current?.duration ?? video.duration);
         const onPlay = () => {
             if (video.paused) return;
             showPlaying(true);
@@ -588,7 +605,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             wakeAudioGraph(currentMediaRef.current?.playbackContextType);
         };
         const onPause = () => {
-            if (video.isConnected) showPlaying(false);
+            if (video.isConnected && !timelineRef.current?.isBetweenParts) showPlaying(false);
         };
         const playNextBook = (ended: PlayableMedia) => {
             const at = queueIndexRef.current;
@@ -601,6 +618,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             setIsMinimized(staysSmall);
         };
         const onEnded = () => {
+            if (timelineRef.current?.isBetweenParts) return;
             showPlaying(false);
             const media = currentMediaRef.current;
             if (media?.playbackContextType !== 'Music') {
@@ -964,9 +982,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         const idx = queueIndexRef.current;
         const video = videoRef.current;
         if (!video && idx <= 0) return;
-        if (video && video.currentTime > 3) {
-            video.currentTime = 0;
-            setCurrentTime(0);
+        if (video && (timelineRef.current?.position ?? video.currentTime) > 3) {
+            moveElement(video, 0);
             return;
         }
         if (idx > 0) {
@@ -976,10 +993,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             queueIndexRef.current = newIndex;
             playMediaRef.current(q[newIndex]);
         } else if (video) {
-            video.currentTime = 0;
-            setCurrentTime(0);
+            moveElement(video, 0);
         }
-    }, [takeBackPlayback]);
+    }, [takeBackPlayback, moveElement]);
 
     const hasNext = queue.length > 0 && queueIndex < queue.length - 1;
     const hasPrevious = queue.length > 0 && queueIndex > 0;
@@ -1068,10 +1084,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
             return;
         }
         if (videoRef.current) {
-            videoRef.current.currentTime = time;
-            setCurrentTime(time);
+            moveElement(videoRef.current, time);
         }
-    }, []);
+    }, [moveElement]);
 
     const skipForward = useCallback((seconds: number = 30) => {
         const transport = transportRef.current;
@@ -1083,10 +1098,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         }
         const video = videoRef.current;
         if (!video) return;
-        const target = video.currentTime + seconds;
-        video.currentTime = target;
-        setCurrentTime(target);
-    }, []);
+        moveElement(video, (timelineRef.current?.position ?? video.currentTime) + seconds);
+    }, [moveElement]);
 
     const skipBackward = useCallback((seconds: number = 10) => {
         const transport = transportRef.current;
@@ -1098,10 +1111,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         }
         const video = videoRef.current;
         if (!video) return;
-        const target = Math.max(0, video.currentTime - seconds);
-        video.currentTime = target;
-        setCurrentTime(target);
-    }, []);
+        moveElement(video, Math.max(0, (timelineRef.current?.position ?? video.currentTime) - seconds));
+    }, [moveElement]);
 
     const setVolume = useCallback((vol: number) => {
         volumeRef.current = vol;
@@ -1206,7 +1217,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         holdPlayWish,
     ]);
 
-    const transportHost = useMemo<PlaybackTransportHost>(() => ({ attachTransport }), [attachTransport]);
+    const transportHost = useMemo<PlaybackTransportHost>(() => ({ attachTransport, attachTimeline }), [attachTransport, attachTimeline]);
 
     const coversPage = playerCoversPage({ currentMedia, isMinimized, isFullscreen });
 

@@ -1,8 +1,16 @@
-import axios, { type AxiosInstance, type InternalAxiosRequestConfig, type AxiosRequestConfig, isAxiosError } from 'axios';
+import axios, { type AxiosAdapter, type AxiosInstance, type InternalAxiosRequestConfig, type AxiosRequestConfig, isAxiosError } from 'axios';
 import { serverVault, type VoraServer } from '../utils/serverVault';
+import { browserTimeZone } from '../utils/serverSettingOptions';
+import { browserName } from '../utils/browserName';
 import { StorageKeys, SessionKeys, decodeJwtPayload, getAccountIdFromToken, getProfileIdFromToken, type JwtPayload } from '../utils/storageKeys';
 import { defaultApiBaseUrl } from '../utils/apiBase';
+import { mayAskAsAccount } from '../utils/signInSession';
 import { getDesktopBridge } from '../desktop/desktopPlayback';
+import { forgetLeftPlace, writeLeftPlace, type LeftPlace } from '../offline/leftPlaces';
+import { downloadsBridge, isDownloadServer, isOffline, offlineProfileId } from '../offline/offlineMode';
+
+// When each request went out: one that hangs fails long after the moment it is about.
+const sentAt = new WeakMap<InternalAxiosRequestConfig, number>();
 
 export interface VoraRequestConfig extends AxiosRequestConfig {
     serverId?: string;
@@ -12,10 +20,21 @@ export function getResponseStatus(err: unknown): number | undefined {
     return isAxiosError(err) ? err.response?.status : undefined;
 }
 
+const isRefusedFor = (err: unknown, code: string): boolean =>
+    isAxiosError<{ code?: string } | null>(err) && err.response?.status === 403 && err.response.data?.code === code;
+
+export const isOutsideHours = (err: unknown): boolean => isRefusedFor(err, 'outside_allowed_hours');
+
+export const isMissingProfile = (err: unknown): boolean => isRefusedFor(err, 'profile_required');
+
+export const SIGN_IN_LOST = 'vora:sign-in-lost';
+export const SERVER_SILENT = 'vora:server-silent';
+
 let unauthorizedRedirectInFlight = false;
 function handleUnauthorized(): void {
     if (unauthorizedRedirectInFlight) return;
     unauthorizedRedirectInFlight = true;
+    window.dispatchEvent(new Event(SIGN_IN_LOST));
     try {
         localStorage.removeItem(StorageKeys.profileToken);
         localStorage.removeItem(StorageKeys.accountToken);
@@ -58,7 +77,7 @@ interface ClientIdentity {
 
 function clientIdentity(): ClientIdentity {
     const desktop = getDesktopBridge();
-    if (!desktop) return { client: 'Vora Web', device: 'Web Browser', deviceType: 'Browser', os: DETECTED_OS };
+    if (!desktop) return { client: 'Vora Web', device: browserName(navigator.userAgent, DETECTED_OS), deviceType: 'Browser', os: DETECTED_OS };
 
     const os = desktop.platform === 'windows' ? 'Windows' : 'Linux';
     const client = desktop.channel === 'qa' ? 'Vora Desktop QA' : 'Vora Desktop';
@@ -70,15 +89,24 @@ function clientIdentity(): ClientIdentity {
     };
 }
 
+export const deviceName = (): string => clientIdentity().device;
+
 // The kinds of library this build can open. The server leaves every kind a
 // client doesn't name out of its answers.
 const SUPPORTED_MEDIA = 'audiobooks,ebooks,comics,reading-calendar,reading-watchlist,reading-discovery,reading-playlists,reading-collections';
 
+// The server shows and saves every schedule in the time zone named here.
+function timeZoneHeader(): Record<string, string> {
+    const timeZone = browserTimeZone();
+    return timeZone ? { 'X-Vora-Time-Zone': timeZone } : {};
+}
+
 function deviceHeaders(): Record<string, string> {
     const deviceId = localStorage.getItem(StorageKeys.deviceId);
-    if (!deviceId) return {};
+    if (!deviceId) return timeZoneHeader();
     const identity = clientIdentity();
     return {
+        ...timeZoneHeader(),
         'X-Vora-Device-Id': deviceId,
         'X-Vora-Client': identity.client,
         'X-Vora-Device': identity.device,
@@ -99,7 +127,7 @@ interface ClientResolution {
 }
 
 function resolveClient(serverId?: string): ClientResolution {
-    const pendingUrl = sessionStorage.getItem(SessionKeys.pendingServerUrl);
+    const pendingUrl = mayAskAsAccount() ? sessionStorage.getItem(SessionKeys.pendingServerUrl) : null;
 
     let server: VoraServer | undefined;
     if (serverId) {
@@ -130,10 +158,15 @@ function resolveClient(serverId?: string): ClientResolution {
 function requestToken(server: VoraServer | undefined): string | null {
     const current = server ? serverVault.getServer(server.id) ?? server : undefined;
     const token = current?.token
-        || sessionStorage.getItem(SessionKeys.pendingUserToken)
+        || (mayAskAsAccount() && sessionStorage.getItem(SessionKeys.pendingUserToken))
         || localStorage.getItem(StorageKeys.profileToken)
-        || localStorage.getItem(StorageKeys.accountToken);
+        || (mayAskAsAccount() && localStorage.getItem(StorageKeys.accountToken))
+        || null;
     return token === 'undefined' || token === 'null' ? null : token;
+}
+
+export function tokenForServer(serverId?: string): string | null {
+    return requestToken(resolveClient(serverId).server);
 }
 
 export function apiBaseUrlForServer(serverId?: string): string {
@@ -141,6 +174,8 @@ export function apiBaseUrlForServer(serverId?: string): string {
 }
 
 export function profileIdForServer(serverId?: string): string | null {
+    const offlineProfile = offlineProfileId();
+    if (offlineProfile) return offlineProfile;
     const { server } = resolveClient(serverId);
     return getProfileIdFromToken(requestToken(server)) ?? (server?.profileId || null);
 }
@@ -157,15 +192,37 @@ export function tokenClaimsForServer(serverId?: string): JwtPayload | null {
 
 const clientCache = new Map<string, AxiosInstance>();
 
+const PLACE_PATH = /\/(?:progress|state)$/;
+
+const offlineOnly = (serverId?: string): { adapter?: AxiosAdapter } =>
+    isOffline() ? { adapter: async config => (await import('../offline/offlineAnswers')).offlineAdapter(serverId)(config) } : {};
+
+async function keepUnsent(path: string, body: object, sentAt: number, serverId?: string): Promise<void> {
+    if (!downloadsBridge() || isOffline() || !PLACE_PATH.test(path)) return;
+    try {
+        await (await import('../offline/unsentPlaces')).keepUnsentPlace(path, body, sentAt, serverId);
+    } catch (error) {
+        console.warn('Failed to keep a place for later', error);
+    }
+}
+
+function writeDownBeforeLeaving(path: string, body: object, serverId?: string): LeftPlace | null {
+    if (!downloadsBridge() || !PLACE_PATH.test(path) || !isDownloadServer(serverId)) return null;
+    const profileId = profileIdForServer(serverId);
+    return profileId ? writeLeftPlace(profileId, path, body) : null;
+}
+
 function buildAxiosInstance(baseUrl: string, server: VoraServer | undefined): AxiosInstance {
     const instance = axios.create({
         baseURL: baseUrl,
         headers: {
             'Content-Type': 'application/json',
         },
+        ...offlineOnly(server?.id),
     });
 
     instance.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+        sentAt.set(config, Date.now());
         const token = requestToken(server);
         if (config.headers) {
             if (token) {
@@ -188,6 +245,10 @@ function buildAxiosInstance(baseUrl: string, server: VoraServer | undefined): Ax
             if (status === 401) {
                 console.error(`Authentication failed for server: ${server?.name || 'Pending'}`);
                 handleUnauthorized();
+            }
+            if (isAxiosError(error) && error.code === 'ERR_NETWORK' && !isOffline()) window.dispatchEvent(new Event(SERVER_SILENT));
+            if (isAxiosError<object, string>(error) && !error.response && error.config?.url && typeof error.config.data === 'string') {
+                void keepUnsent(error.config.url, JSON.parse(error.config.data) as object, sentAt.get(error.config) ?? Date.now(), server?.id);
             }
             return Promise.reject(error);
         }
@@ -215,6 +276,7 @@ export const createDirectClient = (baseUrl: string, token?: string): AxiosInstan
 
     return axios.create({
         baseURL: apiBase,
+        ...offlineOnly('direct'),
         headers: {
             'Content-Type': 'application/json',
             ...deviceHeaders(),
@@ -227,6 +289,16 @@ export const createDirectClient = (baseUrl: string, token?: string): AxiosInstan
 // page is reloaded or closed, a keepalive fetch is not. Same address, token
 // and device headers as the server's client; the answer is not read.
 export function sendWhileLeaving(method: 'PUT' | 'POST', url: string, body: object, serverId?: string): void {
+    const at = Date.now();
+    const left = writeDownBeforeLeaving(url, body, serverId);
+    const forget = () => { if (left) forgetLeftPlace(left); };
+    if (isOffline()) {
+        void import('../offline/offlineAnswers')
+            .then(({ answerOffline }) => answerOffline({ method, path: url, body }))
+            .then(forget)
+            .catch(error => console.warn('Failed to keep a place', error));
+        return;
+    }
     try {
         const { baseUrl, server } = resolveClient(serverId);
         const token = requestToken(server);
@@ -239,7 +311,7 @@ export function sendWhileLeaving(method: 'PUT' | 'POST', url: string, body: obje
                 ...deviceHeaders(),
             },
             body: JSON.stringify(body),
-        }).catch(() => { });
+        }).catch(() => keepUnsent(url, body, at, serverId)).then(forget);
     } catch {
         return;
     }

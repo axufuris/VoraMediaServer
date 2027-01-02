@@ -186,6 +186,20 @@ describe('SetupGuidePage', () => {
         expect(await screen.findByRole('heading', { name: 'Playback' })).toBeInTheDocument();
     });
 
+    it('reads the times again after another server time zone is saved, so the old ones are not sent back as set', async () => {
+        mocks.getGuide.mockResolvedValue(guide({ step: 'server' }));
+        renderGuide();
+
+        fireEvent.change(await screen.findByLabelText('Server time zone'), { target: { value: 'Asia/Tokyo' } });
+        mocks.getServerSettings.mockResolvedValue({ ...settings, scheduleTimeZone: 'Asia/Tokyo', nightlyScanTime: '11:00' });
+        fireEvent.click(screen.getByRole('button', { name: 'Save and continue →' }));
+        await screen.findByRole('heading', { name: 'Playback' });
+        fireEvent.click(screen.getAllByRole('switch')[0]);
+        fireEvent.click(screen.getByRole('button', { name: 'Save and continue →' }));
+
+        await waitFor(() => expect(mocks.updateServerSettings).toHaveBeenLastCalledWith(expect.objectContaining({ nightlyScanTime: '11:00' }), undefined));
+    });
+
     it('opens where the admin left off', async () => {
         mocks.getGuide.mockResolvedValue(guide({ step: 'ratings' }));
         renderGuide();

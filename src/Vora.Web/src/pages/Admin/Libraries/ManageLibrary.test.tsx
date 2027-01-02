@@ -28,6 +28,7 @@ vi.mock('../../../api/Media/libraryAdminService', () => ({
         updateLibrary: mocks.updateLibrary,
         getLibraryMarkerCoverage: () => new Promise(() => {}),
         getLibraryThumbnailCoverage: () => new Promise(() => {}),
+        getComicTextCoverage: () => new Promise(() => {}),
     },
 }));
 vi.mock('../../../dialogs', () => ({ useDialog: () => ({ confirm: mocks.confirm, alert: mocks.alert }) }));

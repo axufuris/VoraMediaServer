@@ -22,7 +22,7 @@ public interface IPodcastRepository
     Task<PodcastEpisode?> GetEpisodeByIdAsync(Guid episodeId);
     Task<bool> ProfileSubscribesToShowAsync(Guid profileId, Guid showId);
     Task<PodcastEpisodeProfileState?> GetStateAsync(Guid profileId, Guid episodeId);
-    Task<PodcastPlaceSaved> UpsertStateAsync(Guid profileId, Guid episodeId, double positionSeconds, bool isPlayed);
+    Task<PodcastPlaceSaved> UpsertStateAsync(Guid profileId, Guid episodeId, double positionSeconds, bool isPlayed, DateTime? listenedAt = null);
     Task<Dictionary<Guid, PodcastEpisodeProfileState>> GetStatesForShowAsync(Guid profileId, Guid showId);
     Task<List<PodcastEpisode>> GetEpisodesAcrossShowsAsync(IEnumerable<Guid> showIds, DateTime? since, int limit);
     Task<Dictionary<Guid, PodcastEpisodeProfileState>> GetStatesForEpisodesAsync(Guid profileId, IEnumerable<Guid> episodeIds);

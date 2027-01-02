@@ -29,9 +29,12 @@ public sealed class AudiobookScanManager(
     IClientNotifier notifier,
     IBookArrivals arrivals,
     IFileGenreFiller genres,
+    IReadingRulesHistory rules,
     ILogger<AudiobookScanManager> logger) : IAudiobookScanManager
 {
     private const int FilesReadAtOnce = 4;
+    private const int FilesReadAgainAtOnce = 2;
+
 
     private sealed record ScanTarget(string Name, LibraryType Type, List<string> Folders, string? Pattern, List<string> Exclude);
 
@@ -77,16 +80,19 @@ public sealed class AudiobookScanManager(
         Guid libraryId, ScanTarget target, IReadOnlyList<string> reachable, List<AudiobookUnit> units, bool force, ITaskProgressReporter progress, CancellationToken cancellationToken)
     {
         using var inLibrary = logger.BeginScope(new LogSubject { Library = target.Name, LibraryId = libraryId, Job = ReadingJobs.Scan });
+        var hidden = await HiddenBookFiles.LeaveOutAsync(media, canvases, (await books.GetKnownFilesAsync(libraryId)).Select(file => file.FilePath), target.Folders, cancellationToken);
         var known = await books.GetKnownFilesAsync(libraryId);
         var bookOf = known.GroupBy(file => file.FilePath, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().BookId, StringComparer.Ordinal);
-        var due = force ? units : WithChanges(units, known);
+        var due = force ? units : WithChanges(units, known, await rules.InUseSinceAsync(ReadingRules.Books));
         var sharedFolders = units.GroupBy(unit => unit.Folder, StringComparer.Ordinal).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
 
+        var knownPaths = known.Select(file => file.FilePath).ToHashSet(StringComparer.Ordinal);
+        var atOnce = due.Exists(unit => !unit.Files.All(knownPaths.Contains)) ? FilesReadAtOnce : FilesReadAgainAtOnce;
         int added = 0, updated = 0, failed = 0, done = 0;
         var changed = new ConcurrentBag<Guid>();
         using var saving = new SemaphoreSlim(1, 1);
 
-        await Parallel.ForEachAsync(due, new ParallelOptions { MaxDegreeOfParallelism = FilesReadAtOnce, CancellationToken = cancellationToken }, async (unit, ct) =>
+        await Parallel.ForEachAsync(due, new ParallelOptions { MaxDegreeOfParallelism = atOnce, CancellationToken = cancellationToken }, async (unit, ct) =>
         {
             using var inBook = logger.BeginScope(new LogSubject { Item = unit.Label, ItemId = unit.Files.Select(file => bookOf.TryGetValue(file, out var id) ? id : (Guid?)null).FirstOrDefault(id => id != null) });
             progress.Report($"Reading {unit.Label}… ({Volatile.Read(ref done) + 1}/{due.Count})");
@@ -122,7 +128,7 @@ public sealed class AudiobookScanManager(
             }
         });
 
-        var missing = await RemoveMissingFilesAsync(libraryId, reachable, cancellationToken);
+        var missing = hidden.Count + await RemoveMissingFilesAsync(libraryId, reachable, cancellationToken);
         var result = new BookScanResult(added, updated, missing, failed, changed.ToList());
         if (result.ChangedAnything) await notifier.NotifyLibraryUpdatedAsync(libraryId);
         await arrivals.ArrivedAsync(libraryId, result.ChangedBookIds, cancellationToken);
@@ -133,7 +139,7 @@ public sealed class AudiobookScanManager(
         return result;
     }
 
-    internal static List<AudiobookUnit> WithChanges(List<AudiobookUnit> units, List<KnownBookFile> known)
+    internal static List<AudiobookUnit> WithChanges(List<AudiobookUnit> units, List<KnownBookFile> known, DateTime readThisWaySince)
     {
         var byPath = known.ToLookup(file => file.FilePath, StringComparer.Ordinal);
         var onDisk = units.SelectMany(unit => unit.Files).ToHashSet(StringComparer.Ordinal);
@@ -142,7 +148,7 @@ public sealed class AudiobookScanManager(
         return units.Where(unit =>
         {
             var owners = unit.Files.Select(file => byPath[file].FirstOrDefault()).ToList();
-            if (owners.Any(owner => owner is not { LastAnalyzedAt: not null })) return true;
+            if (owners.Any(owner => owner?.LastAnalyzedAt is not { } analyzed || analyzed < readThisWaySince)) return true;
             if (owners.Select(owner => owner?.BookId).Distinct().Count() != 1) return true;
             if (owners.Any(owner => owner != null && LinkedFiles.SizeOnDisk(owner.FilePath) is { } size && size != owner.SizeBytes)) return true;
 

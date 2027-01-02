@@ -84,7 +84,7 @@ NVENC used to get no `-b:v`, and FFmpeg's `h264_nvenc` then aims at its default 
 - **Intel**: `tonemap_vaapi` on the GPU.
 - **AMD**: `tonemap_vaapi` is an Intel driver feature. AMD maps the frame to Vulkan and tone-maps with `libplacebo`, then maps back to VAAPI. The startup probe checks that this works on the card (`HardwareAccelerator.HasVulkanInterop`); if not, the frame is downloaded, tone-mapped on the CPU and uploaded again, still decoding and encoding on the GPU.
 
-`HdrTonemapQuality` / `HdrTranscodeDownscale` on Auto follow where the tone map runs: on the GPU they mean Quality and no downscale; on the CPU, Fast and a 1080p downscale.
+`HdrTonemapQuality` / `HdrTranscodeDownscale` on Auto follow where the tone map runs: on the GPU they mean Quality and no downscale; on the CPU, Fast and a 1080p downscale (1080x1920 for a portrait picture).
 The CPU tone map has three qualities: **Quality** is the full `zscale` to linear, `tonemap`, then BT.709 chain, accurate but slow on 4K even multi-threaded; **Fast** is one `zscale` colour-space conversion, well under real time at 1080p but brighter, with blown highlights; **Off** only converts the pixel format, so the picture looks wrong but encodes fastest. On the CPU the 1080p downscale happens on the GPU **before** the tone map, so the CPU only tone-maps 1080p frames.
 
 **Keeping HDR instead** (when to is in `docs/streaming.md`) needs a GPU that encodes 10-bit HEVC.
@@ -104,6 +104,10 @@ The CPU tone map has three qualities: **Quality** is the full `zscale` to linear
 The profile number itself is stored apart from the label (`MediaVideoTracks.DolbyVisionProfile`), and decides which players are shown Dolby Vision (`docs/dolby-vision.md`).
 
 The SDR row is issue #145. A YTS re-encode kept the Dolby Vision record but not the Dolby Vision data, and its picture is tagged `bt709`. Labelled `DoVi`, it was sent to `tonemap_cuda`, which refused it ("No DOVI metadata and unsupported input transfer characteristic: bt709"), and no frame came out. Because a file is only re-read when it changes, a source still labelled plain `DoVi` is probed again (`HdrClassifier.ProbeAsync`) when a transcode starts, and that run uses what the probe finds. A `DoVi/HLG` file used to be labelled `DoVi`, so screens that show HLG but not Dolby Vision transcoded it for nothing.
+
+**HLG on NVIDIA** is scaled on the GPU and tone-mapped on the CPU: `tonemap_cuda` turns HLG almost black whatever its options (measured with jellyfin-ffmpeg 7.1.4). With the Auto settings that also means 1080p output and the Fast tone map.
+
+**A video stored on its side** (`SourceIsTurned`, `docs/streaming.md`) takes the CPU filter path, since FFmpeg turns only frames in system memory; the GPU still decodes and encodes, and a stream that keeps HDR is handed over as `p010le`.
 
 **Burned-in subtitles** keep decode and encode on the GPU but draw on the CPU: the decoder hands frames to system memory, a `-filter_complex` graph scales, tone-maps and overlays the subtitle (`docs/subtitles.md`), and VAAPI gets `format=nv12,hwupload` back while QSV takes the CPU frames directly.
 

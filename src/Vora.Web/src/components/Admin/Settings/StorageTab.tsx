@@ -6,7 +6,6 @@ import { formatBytes } from '../../../utils/formatBytes';
 import { resolveAdminPath } from '../Shell/adminNavData';
 import AppStorageBreakdown from '../Storage/AppStorageBreakdown';
 import Button from '../../Client/Primitives/Button';
-import { CARD_COLUMNS } from '../Primitives/wideLayout';
 
 interface StorageTabProps {
     serverId?: string;
@@ -21,7 +20,7 @@ const KIND_TEXT: Record<UnusedFileKind, { label: string; detail: string }> = {
     SubtitleCache: { label: 'Subtitle cache', detail: 'Subtitles extracted from video files for streaming.' },
     RemovedPlugins: { label: 'Uninstalled plugins', detail: 'Plugin files left after an uninstall.' },
     ConvertedBooks: { label: 'Converted e-books', detail: 'Kindle books turned into EPUB for reading. Made again when one is opened.' },
-    ReadAlong: { label: 'Read-along timings', detail: 'Timings of books that have left the library or whose files have changed.' },
+    ReadAlong: { label: 'Read-along timings and comic text', detail: 'Timings of books, and the text of comic pages, that have left the library or whose files have changed.' },
     UnfinishedFiles: { label: 'Unfinished files', detail: 'Temporary files over a day old, left by a restart or crash.' },
     Recordings: { label: 'Recordings Vora doesn’t know about', detail: 'Never removed here. Move or delete them yourself.' },
 };
@@ -73,7 +72,7 @@ export default function StorageTab({ serverId }: StorageTabProps) {
     const found = report?.groups.filter(g => g.files > 0) ?? [];
 
     return (
-        <div className={CARD_COLUMNS}>
+        <div className="space-y-6">
             <section aria-labelledby="storage-used-heading" className="vora-card p-6 max-md:p-4">
                 <h2 id="storage-used-heading" className="text-base font-semibold text-[var(--vora-text-primary)]">Storage used</h2>
                 <p className="mt-1 mb-5 max-w-2xl text-sm text-[var(--vora-text-muted)]">

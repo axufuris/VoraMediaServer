@@ -92,6 +92,16 @@ export interface ComicPublisher {
     series: number;
 }
 
+export interface MisnamedComicFile {
+    issueId: string;
+    seriesId: string;
+    filePath: string;
+    filedAs: string;
+    volumeNumber?: number | null;
+    volumeYear?: number | null;
+    sharesItsNumber: boolean;
+}
+
 export interface ComicUpNext {
     kind: ComicUpNextKind;
     issue: ComicIssueItem;
@@ -275,6 +285,13 @@ async function everyPage<T>(load: (skip: number) => Promise<Listing<T>>): Promis
 const mark = (action: string) => async (issueId: string, serverId?: string): Promise<ComicReadingState> =>
     (await apiClient.post<ComicReadingState>(`/comics/issues/${issueId}/${action}`, undefined, { serverId })).data;
 
+export interface ComicPictureCredits {
+    storyArcs: CatalogCredit[];
+    characters: CatalogCredit[];
+    teams: CatalogCredit[];
+    creators: CatalogCredit[];
+}
+
 export const comicService = {
     getSeriesList: async (query: ComicSeriesQuery, serverId?: string): Promise<Listing<ComicSeriesItem>> =>
         (await apiClient.get<Listing<ComicSeriesItem>>('/comics/series', { params: { ...query }, serverId })).data,
@@ -297,8 +314,19 @@ export const comicService = {
     getTopics: async (libraryId: string, kind: ComicTopicKind, serverId?: string): Promise<ComicTopic[]> =>
         (await apiClient.get<ComicTopic[]>('/comics/topics', { params: { libraryId, kind }, serverId })).data,
 
+    getPictureCredits: async (libraryId: string, serverId?: string): Promise<ComicPictureCredits | null> => {
+        try {
+            return (await apiClient.get<ComicPictureCredits>('/comics/picture-credits', { params: { libraryId }, serverId })).data;
+        } catch {
+            return null;
+        }
+    },
+
     getPublishers: async (libraryId: string, serverId?: string): Promise<ComicPublisher[]> =>
         (await apiClient.get<ComicPublisher[]>('/comics/publishers', { params: { libraryId }, serverId })).data,
+
+    getMisnamedFiles: async (libraryId: string, serverId?: string): Promise<MisnamedComicFile[]> =>
+        (await apiClient.get<MisnamedComicFile[]>('/comics/misnamed-files', { params: { libraryId }, serverId })).data,
 
     getPages: async (issueId: string, versionId?: string, serverId?: string): Promise<ComicPages> => {
         const { data } = await apiClient.get<ComicPages>(`/comics/issues/${issueId}/pages`, { params: versionId ? { versionId } : {}, serverId, timeout: FIRST_OPENING_MS });

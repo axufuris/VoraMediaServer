@@ -33,11 +33,22 @@ public class ComicEndpointTests(VoraApiTestFactory factory) : IClassFixture<Vora
     [InlineData("issues")]
     [InlineData("people")]
     [InlineData("continue-reading")]
+    [InlineData("picture-credits")]
     public async Task Lists_need_a_signed_in_profile(string route)
     {
         using var response = await CreateClient(signedIn: false).GetAsync("/api/comics/" + route, Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Only_an_admin_sees_the_misnamed_files()
+    {
+        using var viewer = await CreateClient().GetAsync($"/api/comics/misnamed-files?libraryId={Guid.NewGuid()}", Token);
+        using var admin = await CreateClient(isAdmin: true).GetAsync($"/api/comics/misnamed-files?libraryId={Guid.NewGuid()}", Token);
+
+        viewer.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        admin.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]

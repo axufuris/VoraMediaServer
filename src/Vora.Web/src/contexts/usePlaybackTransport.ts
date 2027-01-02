@@ -1,8 +1,9 @@
 import { createContext, useContext } from 'react';
-import type { PlaybackTransport } from '../components/Player/engine/PlaybackEngine';
+import type { ElementTimeline, PlaybackTransport } from '../components/Player/engine/PlaybackEngine';
 
 export interface PlaybackTransportHost {
     attachTransport: (transport: PlaybackTransport) => () => void;
+    attachTimeline: (timeline: ElementTimeline) => () => void;
 }
 
 export const PlaybackTransportContext = createContext<PlaybackTransportHost | undefined>(undefined);

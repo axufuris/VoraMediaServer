@@ -57,6 +57,17 @@ internal static partial class CatalogNames
 
     public static bool SamePerson(string one, string other) => SamePerson(PersonWords(one), PersonWords(other));
 
+    public static bool FitTogether(string one, string other)
+    {
+        var (first, second) = (PersonWords(one), PersonWords(other));
+        return SamePerson(first, second)
+            && first.Skip(1).SkipLast(1).Zip(second.Skip(1).SkipLast(1)).All(middle => middle.First.StartsWith(middle.Second, StringComparison.Ordinal) || middle.Second.StartsWith(middle.First, StringComparison.Ordinal));
+    }
+
+    public static string FamilyKey(string name) => PersonWords(name) is { Count: > 0 } words ? $"{words[0][0]}|{words[^1]}" : string.Empty;
+
+    public static string WithoutEdition(string title) => EditionNote().Replace(title, string.Empty) is { Length: > 0 } work ? work : title;
+
     private static bool SamePerson(List<string> one, List<string> other)
     {
         if (one.Count == 0 || other.Count == 0 || one[^1] != other[^1]) return false;
@@ -103,6 +114,9 @@ internal static partial class CatalogNames
         }
         return plain.ToString().Normalize(NormalizationForm.FormC).Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
     }
+
+    [GeneratedRegex(@"\s*[\[(][^()\[\]]*\bedition[\])]\s*$", RegexOptions.IgnoreCase)]
+    private static partial Regex EditionNote();
 
     [GeneratedRegex(@"[;,]?\s+or,\s+|;\s+or\s+", RegexOptions.IgnoreCase)]
     private static partial Regex SecondTitle();

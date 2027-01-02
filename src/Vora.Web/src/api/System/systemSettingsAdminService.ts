@@ -23,10 +23,14 @@ export interface HardwareTestResult {
     message: string;
 }
 
+export type ScheduleName = 'nightlyScan' | 'detection' | 'onlineMarkers' | 'videoThumbnails' | 'iptvHealthCheck' | 'musicMixes' | 'automaticUpdates';
+
 export interface ServerSettings {
     serverName: string;
     lanDiscoveryEnabled: boolean;
     scheduleTimeZone: string;
+    // Where each daily time was set. The times themselves are in the viewer's zone.
+    timeZonesBySchedule?: Partial<Record<ScheduleName, string>>;
     enableNightlyScan: boolean;
     nightlyScanTime: string;
     scanIgnoredFolders: string[];
@@ -59,6 +63,8 @@ export interface ServerSettings {
     subtitleSearchProviderId: string;
     enableTrashAutoPurge: boolean;
     missingMediaRetentionDays: number;
+    offlineDays: number;
+    offlineCopyLimitGb: number;
     resolveMovieTvdbIds: boolean;
     metadataLanguage: string;
     autoEnableSubtitlesForForeignAudio: boolean;
@@ -98,6 +104,7 @@ export interface ServerSettings {
     enableAiMusicPlaylists: boolean;
     enableAiPlaylistRequests: boolean;
     enableBookRecaps: boolean;
+    enableBookTranslation: boolean;
     aiPlaylistRequestsPerDay: number;
     // How much further than a request's close matches a song may be and still
     // count. Lower is stricter: shorter playlists that stay closer to what was asked.
@@ -125,6 +132,7 @@ export interface PluginSettingField {
     placeholder: string;
     required: boolean;
     options: string[];
+    timeZone?: string | null;
 }
 
 // The server's RegistrationMode names, by the number the settings page uses.

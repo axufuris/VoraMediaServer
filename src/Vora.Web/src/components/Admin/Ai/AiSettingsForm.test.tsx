@@ -50,8 +50,8 @@ describe('AiSettingsForm', () => {
 
         expect(screen.getByLabelText('Server address')).toHaveValue('https://api.openai.com/v1');
         expect(screen.getByRole('button', { name: 'OpenAI' })).toHaveAttribute('aria-pressed', 'true');
-        expect(screen.getByRole('combobox', { name: 'Recommendations' })).toHaveValue('gpt-4o-mini');
-        expect(screen.getByRole('combobox', { name: 'Collections and story order' })).toHaveValue('gpt-5');
+        expect(screen.getByRole('combobox', { name: 'Recommendations' })).toHaveValue('gpt-6-luna');
+        expect(screen.getByRole('combobox', { name: 'Collections and story order' })).toHaveValue('gpt-6.2-sol');
         expect(screen.getByRole('combobox', { name: 'AI playlists' })).toHaveValue('');
         expect(screen.getByRole('combobox', { name: 'Embeddings' })).toHaveValue('text-embedding-3-small');
         expect(mocks.getPluginSettings).toHaveBeenCalledWith('openai_recommendations', undefined);
@@ -70,7 +70,7 @@ describe('AiSettingsForm', () => {
     });
 
     it('asks a server that can answer for its models as soon as the form opens', async () => {
-        mocks.listModels.mockResolvedValue({ chatModels: ['gpt-4o-mini', 'gpt-5', 'gpt-6'], embeddingModels: ['text-embedding-3-small', 'text-embedding-3-large'], error: null });
+        mocks.listModels.mockResolvedValue({ chatModels: ['gpt-6-luna', 'gpt-6.2-sol', 'gpt-6.3-astra'], embeddingModels: ['text-embedding-3-small', 'text-embedding-3-large'], error: null });
 
         await renderForm({ api_key: 'sk-test' });
 
@@ -138,7 +138,7 @@ describe('AiSettingsForm', () => {
     });
 
     it('leaves the library for the nightly run when asked to wait', async () => {
-        mocks.listModels.mockResolvedValue({ chatModels: ['gpt-4o-mini', 'gpt-5'], embeddingModels: ['text-embedding-3-small', 'text-embedding-3-large'], error: null });
+        mocks.listModels.mockResolvedValue({ chatModels: ['gpt-6-luna', 'gpt-6.2-sol'], embeddingModels: ['text-embedding-3-small', 'text-embedding-3-large'], error: null });
         mocks.confirm.mockResolvedValue(false);
         await renderForm({ api_key: 'sk-test' });
         await screen.findByRole('option', { name: 'text-embedding-3-large' });
@@ -153,22 +153,22 @@ describe('AiSettingsForm', () => {
     });
 
     it('does not ask about the library when only a chat model changed', async () => {
-        await renderForm({ api_key: 'sk-test', chat_model: 'gpt-4.1-mini' });
+        await renderForm({ api_key: 'sk-test', chat_model: 'gpt-6.1-terra' });
 
         fireEvent.change(screen.getByLabelText('Monthly token limit'), { target: { value: '500000' } });
         save();
 
-        await waitFor(() => expect(mocks.updatePluginSettings).toHaveBeenCalledWith('openai_recommendations', expect.objectContaining({ chat_model: 'gpt-4.1-mini', monthly_token_limit: '500000' }), undefined));
+        await waitFor(() => expect(mocks.updatePluginSettings).toHaveBeenCalledWith('openai_recommendations', expect.objectContaining({ chat_model: 'gpt-6.1-terra', monthly_token_limit: '500000' }), undefined));
         expect(mocks.confirm).not.toHaveBeenCalled();
     });
 
     it('keeps the key and the chosen models when the choice already in use is picked again', async () => {
-        await renderForm({ api_key: 'sk-test', chat_model: 'gpt-4.1-mini' });
+        await renderForm({ api_key: 'sk-test', chat_model: 'gpt-6.1-terra' });
 
         fireEvent.click(screen.getByRole('button', { name: 'OpenAI' }));
 
         expect(screen.getByLabelText('API key')).toHaveValue('sk-test');
-        expect(screen.getByLabelText('Recommendations')).toHaveValue('gpt-4.1-mini');
+        expect(screen.getByLabelText('Recommendations')).toHaveValue('gpt-6.1-terra');
     });
 
     it('never carries one service\'s key over to another', async () => {
@@ -186,8 +186,8 @@ describe('AiSettingsForm', () => {
         fireEvent.click(screen.getByRole('button', { name: 'OpenAI' }));
 
         expect(screen.getByLabelText('Server address')).toHaveValue('https://api.openai.com/v1');
-        expect(screen.getByRole('combobox', { name: 'Recommendations' })).toHaveValue('gpt-4o-mini');
-        expect(screen.getByRole('combobox', { name: 'Collections and story order' })).toHaveValue('gpt-5');
+        expect(screen.getByRole('combobox', { name: 'Recommendations' })).toHaveValue('gpt-6-luna');
+        expect(screen.getByRole('combobox', { name: 'Collections and story order' })).toHaveValue('gpt-6.2-sol');
         expect(screen.getByRole('combobox', { name: 'Embeddings' })).toHaveValue('text-embedding-3-small');
     });
 

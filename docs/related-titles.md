@@ -17,7 +17,7 @@ Every row holds at most 20 titles (`MaxTitles`), only movies and shows, and only
 
 ## Where they show
 
-- **`GET /api/media/{id}/related`** gives the page's rows with watch state (`LibraryItemVM`), and `collectionId` so a client can open the whole collection. A season or episode answers with its show's. Titles are in the collection's own order; one with more than 21 starts after this title.
+- **`GET /api/media/{id}/related`** gives the page's rows with watch state (`LibraryItemVM`), and `collectionId` and `hasMore` on a collection's row. **See all (View all on the web) shows only when `hasMore` is true**: the collection holds more titles the viewer can open than the 20 in the row. A row that already shows everything has nothing to open. A season or episode answers with its show's. Titles are in the collection's own order; one with more than 21 starts after this title.
 - **`GET /api/media/{id}/up-next`** puts the collection rows first in `relatedLists`, then *More from this Director*, then the similar row. Here a collection starts with what follows the title, in story order when the collection has one, else by release. The next film is never `nextItem`, because every client counts down to that and plays it.
   - Picking a tile there plays it, and a show has no video. So a client that opens a show's page instead says so with `includeShows=true`; without it, no show is ever sent and an episode gets no rows.
   - In the Windows and Linux app the rows show in the app window once mpv has closed (`DesktopPlaybackHost`).

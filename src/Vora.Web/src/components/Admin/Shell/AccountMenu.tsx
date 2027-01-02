@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { serverVault } from '../../../utils/serverVault';
-import { StorageKeys } from '../../../utils/storageKeys';
-import { disconnectSignalR } from '../../../hooks/useSignalREvent';
+import { authService } from '../../../api/Auth/authService';
+import { useDialog } from '../../../dialogs';
+import { forgetDownloads, hasDownloadsHere, SIGN_OUT_REMOVES } from '../../../offline/signOut';
 import MenuItem from '../../Client/Primitives/MenuItem';
 
 export default function AccountMenu() {
     const navigate = useNavigate();
+    const dialog = useDialog();
     const [open, setOpen] = useState(false);
     const wrapperRef = useRef<HTMLDivElement>(null);
 
@@ -24,12 +26,13 @@ export default function AccountMenu() {
         return () => document.removeEventListener('mousedown', handler);
     }, [open]);
 
-    const signOut = () => {
+    const signOut = async () => {
+        if (await hasDownloadsHere()) {
+            if (!await dialog.confirm(`Are you sure you want to sign out? ${SIGN_OUT_REMOVES}`)) return;
+            await forgetDownloads();
+        }
         serverVault.clearVault();
-        localStorage.removeItem(StorageKeys.profileToken);
-        disconnectSignalR();
-        navigate('/');
-        window.location.reload();
+        authService.logout();
     };
 
     return (

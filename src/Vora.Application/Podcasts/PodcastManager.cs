@@ -16,7 +16,7 @@ public interface IPodcastManager
     Task RefreshSubscriptionAsync(Guid profileId, Guid subscriptionId);
     Task RefreshShowAsync(Guid showId);
     Task<List<PodcastEpisodeVM>> GetEpisodesAsync(Guid profileId, Guid subscriptionId, int limit);
-    Task SaveEpisodeStateAsync(Guid profileId, Guid episodeId, double positionSeconds, bool? explicitIsPlayed);
+    Task<bool> SaveEpisodeStateAsync(Guid profileId, Guid episodeId, double positionSeconds, bool? explicitIsPlayed, DateTime? listenedAt = null);
     Task<string?> ResolveEpisodeAudioAsync(Guid profileId, Guid episodeId, string? userAgent, CancellationToken cancellationToken);
     Task<List<DiscoveredPodcastVM>> SearchAsync(string query, int limit, CancellationToken cancellationToken);
     Task<List<PodcastFeedEpisodeVM>> GetRecentEpisodesAsync(Guid profileId, int limit, int? daysBack);
@@ -254,7 +254,7 @@ public class PodcastManager : IPodcastManager
         }).ToList();
     }
 
-    public async Task SaveEpisodeStateAsync(Guid profileId, Guid episodeId, double positionSeconds, bool? explicitIsPlayed)
+    public async Task<bool> SaveEpisodeStateAsync(Guid profileId, Guid episodeId, double positionSeconds, bool? explicitIsPlayed, DateTime? listenedAt = null)
     {
         var episode = await _repository.GetEpisodeByIdAsync(episodeId);
         if (episode == null)
@@ -267,6 +267,8 @@ public class PodcastManager : IPodcastManager
         {
             throw new UnauthorizedAccessException("Profile is not subscribed to this show.");
         }
+
+        if (listenedAt is { } at && explicitIsPlayed != true && (await _repository.GetStateAsync(profileId, episodeId))?.LastListenedAt > at) return false;
 
         var clampedPosition = positionSeconds < 0 ? 0 : positionSeconds;
         if (episode.DurationSeconds is { } duration && duration > 0)
@@ -289,8 +291,9 @@ public class PodcastManager : IPodcastManager
             isPlayed = existing?.IsPlayed ?? false;
         }
 
-        var saved = await _repository.UpsertStateAsync(profileId, episodeId, clampedPosition, isPlayed);
+        var saved = await _repository.UpsertStateAsync(profileId, episodeId, clampedPosition, isPlayed, listenedAt);
         if (await ChangesContinueListeningAsync(profileId, episodeId, saved)) await NotifyContinueListeningAsync(profileId);
+        return true;
     }
 
     private async Task<bool> ChangesContinueListeningAsync(Guid profileId, Guid episodeId, PodcastPlaceSaved saved)

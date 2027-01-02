@@ -20,6 +20,7 @@ export const StorageKeys = {
     nowPlayingSynth: 'now_playing_synth',
     nowPlayingSynthStyle: 'now_playing_synth_style',
     nowPlayingSynthColors: 'now_playing_synth_colors',
+    leftPlaces: 'left_places',
 } as const;
 
 export const SessionKeys = {
@@ -30,8 +31,10 @@ export const SessionKeys = {
     musicNavProfile: 'music_nav_profile',
     freshServerSetup: 'fresh_server_setup',
     setupGuidePrompted: (serverKey: string) => `setup_guide_prompted_${serverKey}`,
+    allowedHoursNoticeClosed: (serverKey: string) => `allowed_hours_notice_closed_${serverKey}`,
     newBuildReloadAt: 'new_build_reload_at',
     postSignInRedirect: 'post_sign_in_redirect',
+    offlineProfile: 'offline_profile',
 } as const;
 
 export interface JwtPayload {
@@ -57,9 +60,12 @@ export function getProfileIdFromToken(token: string | null | undefined): string 
     return typeof payload?.sub === 'string' ? payload.sub : null;
 }
 
-export function isServerAdminToken(token: string | null | undefined): boolean {
-    const claim = decodeJwtPayload(token)?.isAdmin;
+export function isTrueClaim(claim: unknown): boolean {
     return claim === true || (typeof claim === 'string' && claim.toLowerCase() === 'true');
+}
+
+export function isServerAdminToken(token: string | null | undefined): boolean {
+    return isTrueClaim(decodeJwtPayload(token)?.isAdmin);
 }
 
 export function getAccountIdFromToken(token: string | null | undefined): string | null {

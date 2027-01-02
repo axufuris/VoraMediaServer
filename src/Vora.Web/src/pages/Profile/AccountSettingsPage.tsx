@@ -17,6 +17,8 @@ import Spinner from '../../components/Common/Spinner';
 import PlexImportPanel from '../../components/LibraryMigration/PlexImportPanel';
 import ReadingImportPanel from '../../components/LibraryMigration/ReadingImportPanel';
 import ReadingServerImportPanel from '../../components/LibraryMigration/ReadingServerImportPanel';
+import AllowedHoursHint from '../../components/Account/AllowedHoursHint';
+import ScheduleZoneNote from '../../components/Admin/Primitives/ScheduleZoneNote';
 import LinkedSignIns from '../../components/Account/LinkedSignIns';
 import LinkDeviceCard from '../../components/Account/LinkDeviceCard';
 import ListenBrainzConnectionPanel from '../../components/Account/ListenBrainzConnectionPanel';
@@ -127,13 +129,15 @@ export default function AccountSettingsPage() {
     };
 
     const draftRequested = isProfileAdmin && searchParams.get('newProfile') === '1';
-    const shownProfile = editingProfile ?? (draftRequested && user ? requestedDraft : null);
+    const scheduleOf = isProfileAdmin ? user?.profiles.find(p => p.id === searchParams.get('schedule')) : undefined;
+    const shownProfile = editingProfile ?? (draftRequested && user ? requestedDraft : scheduleOf ?? null);
 
     const closeProfileEditor = () => {
         setEditingProfile(null);
-        if (!draftRequested) return;
+        if (!draftRequested && !scheduleOf) return;
         setSearchParams(params => {
             params.delete('newProfile');
+            params.delete('schedule');
             return params;
         }, { replace: true });
     };
@@ -292,6 +296,7 @@ export default function AccountSettingsPage() {
                             libraries={libraries}
                             iptvPlaylists={iptvPlaylists}
                             serverId={serverId}
+                            startOnSchedule={!editingProfile && !!scheduleOf}
                             onClose={closeProfileEditor}
                             onRefresh={() => setRefreshTrigger(prev => prev + 1)}
                             isProfileAdmin={isProfileAdmin}
@@ -311,6 +316,7 @@ interface ProfileEditorProps {
     onClose: () => void;
     onRefresh: () => void;
     isProfileAdmin: boolean;
+    startOnSchedule?: boolean;
 }
 
 type ProfileEditTab = 'basics' | 'parental' | 'access' | 'permissions' | 'schedule' | 'connections';
@@ -341,9 +347,9 @@ function RatingChoices({ title, columns, ratings, selected, onChange }: RatingCh
     );
 }
 
-function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onClose, onRefresh, isProfileAdmin }: ProfileEditorProps) {
+function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onClose, onRefresh, isProfileAdmin, startOnSchedule = false }: ProfileEditorProps) {
     const dialog = useDialog();
-    const [activeTab, setActiveTab] = useState<ProfileEditTab>('basics');
+    const [activeTab, setActiveTab] = useState<ProfileEditTab>(startOnSchedule ? 'schedule' : 'basics');
     const [editName, setEditName] = useState(profile.name);
     const [editImageUrl, setEditImageUrl] = useState(profile.profileImageUrl || '');
     const [editPin, setEditPin] = useState('');
@@ -407,8 +413,8 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
             onClose();
             onRefresh();
             if (!isProfileAdmin) await dialog.alert("Profile saved successfully.");
-        } catch {
-            await dialog.alert("Failed to save profile.");
+        } catch (error) {
+            await dialog.alert(errorDetail(error, "Failed to save profile"));
         }
     };
 
@@ -662,7 +668,8 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
                             {editSchedules.length > 0 ? (
                                 <div className="space-y-2 bg-[var(--vora-bg-canvas)] p-3 rounded-md border border-[var(--vora-border-subtle)]">
                                     {editSchedules.map((schedule, idx) => (
-                                        <div key={idx} className="flex gap-3 items-center">
+                                        <div key={idx}>
+                                        <div className="flex gap-3 items-center">
                                             <SelectField fieldSize="sm" value={schedule.dayOfWeek} onChange={e => updateSchedule(idx, 'dayOfWeek', parseInt(e.target.value))}>
                                                 <option value={0}>Sunday</option><option value={1}>Monday</option><option value={2}>Tuesday</option>
                                                 <option value={3}>Wednesday</option><option value={4}>Thursday</option><option value={5}>Friday</option><option value={6}>Saturday</option>
@@ -672,12 +679,15 @@ function ProfileEditor({ profile, user, libraries, iptvPlaylists, serverId, onCl
                                             <TextField fieldSize="sm" type="time" value={schedule.endTime} onChange={e => updateSchedule(idx, 'endTime', e.target.value)} />
                                             <IconButton shape="square" type="button" onClick={() => setEditSchedules(prev => prev.filter((_, i) => i !== idx))} className="ml-auto h-7 w-7 text-[var(--vora-danger-text)]">✕</IconButton>
                                         </div>
+                                        <ScheduleZoneNote setIn={schedule.timeZone} />
+                                        </div>
                                     ))}
                                 </div>
                             ) : (
                                 <p className="text-xs text-[var(--vora-text-disabled)] mb-2">No restrictions. Profile has 24/7 access.</p>
                             )}
                             <Button variant="ghost" size="sm" type="button" onClick={() => setEditSchedules(prev => [...prev, { dayOfWeek: 0, startTime: "08:00", endTime: "20:00" }])} className="mt-2">+ Add Time Block</Button>
+                            <AllowedHoursHint serverId={serverId} />
                         </div>
                 </>
             )}

@@ -34,7 +34,15 @@ describe('RelatedRows', () => {
         expect(screen.getByTestId('address')).toHaveTextContent('/server/srv/media/begins');
     });
 
-    it('opens the whole collection, and similar titles have nothing more to open', async () => {
+    it('has nothing to view all of when the row shows the whole collection', async () => {
+        render(page('dark-knight'));
+
+        expect(await screen.findByText('Batman Begins')).toBeInTheDocument();
+        expect(screen.queryByText(/View all/)).toBeNull();
+    });
+
+    it('opens a collection that holds more than its row, and similar titles have nothing more to open', async () => {
+        getRelated.mockResolvedValue([{ ...rows[0], hasMore: true }, rows[1]]);
         render(page('dark-knight'));
 
         fireEvent.click(await screen.findByText(/View all/));

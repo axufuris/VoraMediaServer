@@ -7,16 +7,18 @@ using Vora.Plugins.Providers.Catalog;
 
 namespace Vora.Plugins.Providers.Wikidata;
 
-public sealed class WikidataSeriesProvider : IBookSeriesProvider, IPluginConnectionTest
+public sealed class WikidataSeriesProvider : IBookSeriesProvider, IBookWorkProvider, IPluginConnectionTest
 {
     public const string PluginId = "wikidata_series";
     public const string HttpClientName = "Wikidata";
     public const string BaseUrl = "https://www.wikidata.org/";
     public static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(5);
     private const string Language = "en";
+    private const string AnyLanguage = "mul";
     private const int MostIds = 50;
     private const string InstanceOf = "P31";
     private const string Author = "P50";
+    private const string OpenLibraryId = "P648";
     private const string FollowedBy = "P156";
     private const string HasPart = "P527";
     private const string Ordinal = "P1545";
@@ -32,7 +34,7 @@ public sealed class WikidataSeriesProvider : IBookSeriesProvider, IPluginConnect
     public string Id => PluginId;
     public string Name => "Wikidata";
     public string Version => "1.0.0";
-    public string Description => "Knows which book series follows another, so Vora can offer the next series after the last book of one. Asks Wikidata by the series' name and its author, and sends the contact below. No account or key.";
+    public string Description => "Knows which book series follows another, so Vora can offer the next series after the last book of one, and which books were published under two titles, so an ebook and its audiobook find each other. Asks Wikidata by the title or the series' name and the author, and sends the contact below. No account or key.";
     public bool IsSystemPlugin => true;
     public string Type => "BookSeries";
     public string DeveloperName => "Andy Xufuris";
@@ -84,12 +86,38 @@ public sealed class WikidataSeriesProvider : IBookSeriesProvider, IPluginConnect
         string? NameOf(string id) => names.GetValueOrDefault(id)?.Names.FirstOrDefault();
     }
 
+    public async Task<CatalogAnswer<BookWorkFacts>> FindWorkAsync(string title, string author, CancellationToken cancellationToken = default)
+    {
+        var wanted = CatalogNames.Key(title);
+        if (wanted.Length == 0 || string.IsNullOrWhiteSpace(author)) return CatalogAnswer<BookWorkFacts>.NotFound();
+
+        var found = await AskAsync(SearchAddress(title), cancellationToken);
+        if (found.Value == null) return found.Without<CatalogJson, BookWorkFacts>();
+        var ids = found.Value.Root.Items("search").Select(hit => hit.Text("id")).OfType<string>().ToList();
+        if (ids.Count == 0) return CatalogAnswer<BookWorkFacts>.NotFound();
+
+        var (items, missed) = await GetItemsAsync(ids, "labels|aliases|claims", cancellationToken);
+        if (items == null) return missed.Without<BookSeriesFacts, BookWorkFacts>();
+        var works = items.Where(item => item.Names.Any(name => CatalogNames.Key(name) == wanted) && OpenLibraryIds(item).Any() && Linked(item, Author).Any()).ToList();
+        if (works.Count == 0) return CatalogAnswer<BookWorkFacts>.NotFound();
+
+        var (people, unanswered) = await GetItemsAsync(works.SelectMany(work => Linked(work, Author)).Distinct().Take(MostIds).ToList(), "labels|aliases", cancellationToken);
+        if (people == null) return unanswered.Without<BookSeriesFacts, BookWorkFacts>();
+        var names = people.ToDictionary(person => person.Id, person => person.Names);
+        var written = works.Where(work => CatalogNames.AnyPersonMatches(author, Linked(work, Author).SelectMany(id => names.GetValueOrDefault(id) ?? []))).ToList();
+        if (written.Count > 1) written = written.Where(work => OpenLibraryIds(work).Any(id => id.EndsWith('W'))).ToList();
+        return written.Count == 1 ? CatalogAnswer<BookWorkFacts>.Found(new BookWorkFacts(written[0].Id)) : CatalogAnswer<BookWorkFacts>.NotFound();
+    }
+
+    private static IEnumerable<string> OpenLibraryIds(Item item) =>
+        Statements(item, OpenLibraryId).Select(statement => statement.Child("mainsnak")?.Child("datavalue")?.Text("value")).OfType<string>();
+
     private async Task<CatalogAnswer<CatalogJson>> AskAsync(string address, CancellationToken cancellationToken) =>
         await _client.GetAsync(await _client.WithContactAsync(new CatalogRequest(address, HttpClientName)), cancellationToken);
 
     private async Task<(List<Item>? Items, CatalogAnswer<BookSeriesFacts> Missed)> GetItemsAsync(IReadOnlyCollection<string> ids, string props, CancellationToken cancellationToken)
     {
-        var address = $"{BaseUrl}w/api.php?action=wbgetentities&format=json&languages={Language}&props={Uri.EscapeDataString(props)}&ids={Uri.EscapeDataString(string.Join('|', ids))}";
+        var address = $"{BaseUrl}w/api.php?action=wbgetentities&format=json&languages={Language}%7C{AnyLanguage}&props={Uri.EscapeDataString(props)}&ids={Uri.EscapeDataString(string.Join('|', ids))}";
         var answer = await AskAsync(address, cancellationToken);
         if (answer.Value?.Root.Child("entities") is not { ValueKind: JsonValueKind.Object } entities) return (null, answer.Without<CatalogJson, BookSeriesFacts>());
 
@@ -99,9 +127,10 @@ public sealed class WikidataSeriesProvider : IBookSeriesProvider, IPluginConnect
 
     private static List<string> NamesOf(JsonElement entity)
     {
-        var label = entity.Child("labels")?.Child(Language)?.Text("value");
-        if (label == null) return [];
-        return [label, .. entity.Child("aliases")?.Items(Language).Select(alias => alias.Text("value")).OfType<string>() ?? []];
+        string[] languages = [Language, AnyLanguage];
+        var labels = languages.Select(language => entity.Child("labels")?.Child(language)?.Text("value")).OfType<string>().ToList();
+        if (labels.Count == 0) return [];
+        return labels.Concat(languages.SelectMany(language => entity.Child("aliases")?.Items(language).Select(alias => alias.Text("value")).OfType<string>() ?? [])).Distinct().ToList();
     }
 
     private static IEnumerable<string> Linked(Item item, string property) =>

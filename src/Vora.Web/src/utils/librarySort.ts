@@ -60,7 +60,7 @@ const isSortKey = (value: unknown): value is SortKey => typeof value === 'string
 const isSortDir = (value: unknown): value is SortDir => value === 'asc' || value === 'desc';
 
 // What a library opens on when neither the profile nor the viewer has chosen:
-// home videos by their dates, newest first; everything else by title.
+// Other Videos by their dates, newest first; everything else by title.
 export function serverDefaultSort(libraryType?: string): LibrarySort {
     return libraryType === 'HomeVideo' ? { sortBy: 'releaseDate', sortDir: 'desc' } : { sortBy: 'title', sortDir: 'asc' };
 }

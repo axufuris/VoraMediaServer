@@ -120,7 +120,7 @@ never episodes or tracks:
 
 A **global** collection picks one in the **Match** dropdown (new ones start on
 Movies & shows). A **library** collection gets no choice: it matches its
-library's kind (Movie and Home Video libraries → `Movies`, TV libraries →
+library's kind (Movie and Other Videos libraries → `Movies`, TV libraries →
 `Shows`). Shows offer every movie field except Duration, which a show doesn't
 have, and add **Network** (the show's networks by name, `SHOW_FIELDS` in
 `smartCollectionMedia.ts`), which a film doesn't have; switching a global
@@ -151,7 +151,7 @@ List for a **franchise** — the two are complementary.
 
 An admin clones a collection from its page: the **Clone Collection** button beside Edit. It is all in the web client, with no server endpoint of its own.
 
-1. **`CloneCollectionDialog`** asks what kind of collection the copy will be: **Movie**, **Show** or **Global**. It starts on the kind the original is. Movie and Show mean a library of that kind (`smartMediaForLibrary`: Movie and Home Video libraries are Movie, TV libraries are Show; music has no collections); a kind with no library is disabled and says so, and when there is more than one library of the kind a **Library** list appears.
+1. **`CloneCollectionDialog`** asks what kind of collection the copy will be: **Movie**, **Show** or **Global**. It starts on the kind the original is. Movie and Show mean a library of that kind (`smartMediaForLibrary`: Movie and Other Videos libraries are Movie, TV libraries are Show; music has no collections); a kind with no library is disabled and says so, and when there is more than one library of the kind a **Library** list appears.
 2. **`CreateCollectionModal`** then opens, headed **Clone Collection**, with `template` set to the original. It is the ordinary create dialog: the same fields, the same **Create Collection** button, and it creates through `POST /collections` and opens the new collection.
 
 `cloneSeed` (`components/Collections/collectionSeed.ts`) fills the create dialog's fields from the original: title, description, sort title, seasonal window, default sort, the chronology provider with its list and auto-sync, the Auto-Fill provider with its list id, mirror and recheck interval, a smart collection's rules (with their limit and sort), the poster and backdrop, and which fields are locked. The title is copied as it is; it is the admin's to change. The poster counts as chosen, so a title never swaps it for a suggested Vora poster, and a collection without one is cloned without one. A smart collection's rules lose the fields the new kind has no use for (Duration on a show library or a shows-only global one), as when the Match is switched by hand; a global copy keeps what the original matched, or Movies & shows when it never said.
@@ -229,16 +229,16 @@ changed by any pass.**
 
 The AI providers share one model setting — `collections_model` on the
 `openai_recommendations` plugin (`OpenAiRecommendationProvider`), set under
-**AI**. On OpenAI its form default is **`gpt-5`**, with
-`gpt-5-mini`/`gpt-5-nano` and the older `gpt-4o`/`gpt-4.1` families as
+**AI**. On OpenAI its form default is **`gpt-6.2-sol`**, with
+`gpt-6.1-terra` and `gpt-6-luna` as
 alternatives; any model the server lists can be chosen. An empty value is
-**`gpt-5` on OpenAI** (whether or not the form was ever saved) and the
+**`gpt-6.2-sol` on OpenAI** (whether or not the form was ever saved) and the
 recommendations model on any other server. The connection itself can be another server
 (`docs/ai-connection.md`), but this is the feature that suffers most on a small
 local model: it leans on knowing films and shows, so expect invented titles and
-wrong orders. The `gpt-5` and `o*` families are reasoning models
+wrong orders. The `gpt-5`, `gpt-6` and `o*` families are reasoning models
 that reject a custom sampling temperature, so `OpenAiClient` omits the
-`temperature` parameter for them and keeps sending it (`0.2`) for the `gpt-4.x`
+`temperature` parameter for them and keeps sending it (`0.2`) for other
 models. Cost is a few thousand tokens per sync — pennies on any of these.
 
 Accuracy measures already in place: the list prompt tells the model to **stay
@@ -259,7 +259,7 @@ current/accurate results:
   key). Prefer these when a good curated list exists.
 - **A web-search-grounded provider — not built yet, a future option for more
   accuracy.** A model that searches the web at query time stays current.
-  **Perplexity Sonar** is the cost-effective fit (per-token cheaper than gpt-5,
+  **Perplexity Sonar** is the cost-effective fit (per-token cheaper than gpt-5 was,
   plus a small ~\$0.005/request search fee → still pennies per sync); OpenAI's,
   Gemini's, or Claude's web-search tools would also work but add a larger
   per-search fee. Adding one means a new `ICollectionSyncProvider` /

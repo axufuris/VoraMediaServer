@@ -12,6 +12,8 @@ import DefaultAgeRatingField from '../../../components/Admin/Libraries/DefaultAg
 import LocalFilesFields from '../../../components/Admin/Libraries/LocalFilesFields';
 import ReadAlongFields from '../../../components/Admin/Libraries/ReadAlongFields';
 import RemoveReadAlongFiles from '../../../components/Admin/Libraries/RemoveReadAlongFiles';
+import ComicTextCard from '../../../components/Admin/Libraries/ComicTextCard';
+import CoverageStat from '../../../components/Admin/Libraries/CoverageStat';
 import SkipMarkerFields from '../../../components/Admin/Libraries/SkipMarkerFields';
 import EpisodeFileNamesFields from '../../../components/Admin/Libraries/EpisodeFileNamesFields';
 import { errorDetail } from '../../../utils/apiError';
@@ -26,7 +28,7 @@ import Button from '../../../components/Client/Primitives/Button';
 import { SelectField, TextArea, TextField } from '../../../components/Client/Primitives/Field';
 import Checkbox from '../../../components/Admin/Primitives/Checkbox';
 import CheckboxRow from '../../../components/Admin/Primitives/CheckboxRow';
-import { CARD_COLUMNS } from '../../../components/Admin/Primitives/wideLayout';
+import CardColumns from '../../../components/Admin/Primitives/CardColumns';
 
 const BOOK_TYPES: readonly BookLibraryType[] = ['EBook', 'Audiobook', 'Comic'];
 
@@ -279,15 +281,6 @@ function ThumbnailCoverageCard({ libraryId, libraryType, enabled, serverId }: { 
     );
 }
 
-function CoverageStat({ label, value, warn = false }: { label: string, value: string, warn?: boolean }) {
-    return (
-        <div className="rounded-md p-3" style={{ background: 'var(--vora-bg-sunken)', border: '1px solid var(--vora-border-subtle)' }}>
-            <div className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>{label}</div>
-            <div className="mt-1 text-sm font-semibold" style={{ color: warn ? 'var(--vora-danger-text)' : 'var(--vora-text-primary)' }}>{value}</div>
-        </div>
-    );
-}
-
 export default function ManageLibrary() {
     const { serverId, id } = useParams<{ serverId?: string, id: string }>();
     const navigate = useNavigate();
@@ -529,10 +522,12 @@ export default function ManageLibrary() {
                     </div>
                 </div>
 
-                <div className={CARD_COLUMNS}>
+                <CardColumns>
                     <MarkerCoverageCard libraryId={library.id} libraryType={library.type} serverId={serverId} />
 
                     <ThumbnailCoverageCard libraryId={library.id} libraryType={library.type} enabled={library.enableVideoPreviewThumbnails} serverId={serverId} />
+
+                    {isComic && <ComicTextCard libraryId={library.id} serverId={serverId} />}
 
                     <div className="vora-card p-6 space-y-6">
                         <SectionHeading>General</SectionHeading>
@@ -604,6 +599,14 @@ export default function ManageLibrary() {
                                 savesBesideBooks={library.saveReadAlongBesideBooks ?? false}
                                 onToggle={isOn => handleChange('enableReadAlong', isOn)}
                                 onToggleBesideBooks={saves => handleChange('saveReadAlongBesideBooks', saves)}
+                            />
+                        )}
+                        {isComic && (
+                            <CheckboxRow
+                                checked={library.readComicTextAhead ?? false}
+                                onChange={isOn => handleChange('readComicTextAhead', isOn)}
+                                label="Read comics ahead for Read aloud"
+                                info={LIBRARY_INFO.comicTextAhead}
                             />
                         )}
                         {isEbook && <RemoveReadAlongFiles libraryId={library.id} serverId={serverId} />}
@@ -785,20 +788,20 @@ export default function ManageLibrary() {
                             </div>
                         </div>
                     )}
+                </CardColumns>
 
-                    <div className="col-span-full vora-card p-5 flex justify-between items-center">
-                        <Button
-                            type="button"
-                            onClick={handleDelete}
-                            variant="danger-soft"
-                        >
-                            Delete library
-                        </Button>
+                <div className="vora-card p-5 flex justify-between items-center">
+                    <Button
+                        type="button"
+                        onClick={handleDelete}
+                        variant="danger-soft"
+                    >
+                        Delete library
+                    </Button>
 
-                        <Button type="button" onClick={handleSave} disabled={saving} variant="primary">
-                            {saving ? 'Saving…' : 'Save changes'}
-                        </Button>
-                    </div>
+                    <Button type="button" onClick={handleSave} disabled={saving} variant="primary">
+                        {saving ? 'Saving…' : 'Save changes'}
+                    </Button>
                 </div>
             </div>
 

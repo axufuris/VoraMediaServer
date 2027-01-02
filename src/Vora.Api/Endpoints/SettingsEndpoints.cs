@@ -1,16 +1,21 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Vora.Api.Extensions;
+using Vora.Api.Middleware;
 using Vora.Application.Discovery;
 using Vora.Application.Ai;
 using Vora.Application.Ai.ViewModels;
+using Vora.Application.Comics.Details;
 using Vora.Application.Iptv;
 using Vora.Application.Plugins;
 using Vora.Application.Plugins.ViewModels;
 using Vora.Application.Settings;
+using Vora.Application.Tasks;
+using Vora.Application.Users.AccessHours;
 using Vora.Application.Settings.ViewModels;
 using Vora.Application.Users.ViewModels;
 using Vora.Plugins.Dtos;
+using Vora.Plugins.Interfaces;
 
 namespace Vora.Api.Endpoints;
 
@@ -67,6 +72,17 @@ public static class SettingsEndpoints
             .Produces<SetupGuideVM>(StatusCodes.Status200OK)
             .Produces(StatusCodes.Status400BadRequest);
 
+        group.MapGet("/allowed-hours-notice", async (IAllowedHoursNotice notice) => Results.Ok(await notice.GetAsync()))
+            .WithName("GetAllowedHoursNotice")
+            .Produces<AllowedHoursNoticeVM>(StatusCodes.Status200OK);
+        group.MapDelete("/allowed-hours-notice", async (IAllowedHoursNotice notice) =>
+            {
+                await notice.DismissAsync();
+                return Results.NoContent();
+            })
+            .WithName("DismissAllowedHoursNotice")
+            .Produces(StatusCodes.Status204NoContent);
+
         group.MapGet("/client-defaults", GetClientDefaultsAsync)
             .WithName("GetClientDefaults")
             .Produces<ClientDefaultsVM>(StatusCodes.Status200OK);
@@ -77,6 +93,7 @@ public static class SettingsEndpoints
 
         routes.MapGet("/api/server/features", GetFeatureFlagsAsync)
             .WithTags("Settings")
+            .OpenOutsideHours()
             .RequireAuthorization()
             .Produces<FeatureFlagsVM>(StatusCodes.Status200OK);
 
@@ -117,9 +134,13 @@ public static class SettingsEndpoints
         return Results.Ok(settings);
     }
 
-    private static async Task<IResult> UpdatePluginSettingsAsync(string pluginId, [FromBody] Dictionary<string, string> settings, ISystemSettingsManager manager)
+    private static async Task<IResult> UpdatePluginSettingsAsync(string pluginId, [FromBody] Dictionary<string, string> settings, ISystemSettingsManager manager, IEnumerable<IComicMetadataProvider> comicSources, IComicDetailsManager comicDetails, ITaskQueueManager tasks)
     {
         await manager.UpdatePluginSettingsAsync(pluginId, settings);
+        if (comicSources.Any(source => source.Id == pluginId))
+        {
+            foreach (var libraryId in await comicDetails.GetLibrariesWithWorkAsync()) tasks.QueueLookUpBookDetails(libraryId);
+        }
         return Results.NoContent();
     }
 

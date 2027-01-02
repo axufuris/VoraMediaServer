@@ -261,6 +261,38 @@ export default function PlaybackSettings({ settings, patch, serverId, hardware }
                         </FieldHint>
                     </div>
             </SettingsCard>
+
+            <SettingsCard title="Offline downloads">
+                <FieldLabel htmlFor="offline-days">How long downloads work without the server (days)</FieldLabel>
+                <TextField
+                    id="offline-days"
+                    type="number"
+                    min={0}
+                    max={365}
+                    value={settings.offlineDays}
+                    onChange={e => patch({ offlineDays: parseInt(e.target.value) || 0 })}
+                    className="max-w-[8rem]"
+                />
+                <FieldHint>
+                    After this many days without reaching the server, an app locks what it has saved until it connects again. 0 means no limit. Who may save titles is set per account under Users & Access.
+                </FieldHint>
+
+                <div className="mt-5">
+                    <FieldLabel htmlFor="offline-copy-limit">Space for smaller copies (GB)</FieldLabel>
+                    <TextField
+                        id="offline-copy-limit"
+                        type="number"
+                        min={0}
+                        max={10000}
+                        value={settings.offlineCopyLimitGb}
+                        onChange={e => patch({ offlineCopyLimitGb: parseInt(e.target.value) || 0 })}
+                        className="max-w-[8rem]"
+                    />
+                    <FieldHint>
+                        The server makes a 1080p or 720p copy of a film or episode when somebody picks that size. One is made at a time, and it waits while anybody is watching something that has to be converted. A copy is removed once it has been collected, or after 7 days. 0 means no smaller copies.
+                    </FieldHint>
+                </div>
+            </SettingsCard>
         </>
     );
 }

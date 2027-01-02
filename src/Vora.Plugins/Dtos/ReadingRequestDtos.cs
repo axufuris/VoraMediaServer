@@ -46,6 +46,8 @@ public sealed record RequestServerChoice(string Id, string Name, IReadOnlyList<B
 
 public sealed record RequestServerChoices(IReadOnlyList<RequestServerChoice> RootFolders, IReadOnlyList<RequestServerChoice> QualityProfiles);
 
+public sealed record ServerBookFile(string Path, long? SizeBytes, IReadOnlyList<string> WorkIds);
+
 public sealed record SeriesPlace(string Name, decimal? Position);
 
 public sealed record RequestTitle

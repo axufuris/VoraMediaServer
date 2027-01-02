@@ -18,7 +18,7 @@ public static partial class BookText
         plain = plain.Replace("\r\n", "\n").Replace('\r', '\n').Replace('\u00A0', ' ');
         plain = SpacesInLine().Replace(plain, " ");
         plain = SpacesAroundBreak().Replace(plain, "\n");
-        plain = ManyBreaks().Replace(plain, "\n\n").Trim();
+        plain = Heading().Replace(ManyBreaks().Replace(plain, "\n\n").Trim(), string.Empty);
         return plain.Length == 0 ? null : plain;
     }
 
@@ -31,6 +31,9 @@ public static partial class BookText
         text = Block().Replace(text, "\n\n");
         return Tag().Replace(text, string.Empty);
     }
+
+    [GeneratedRegex(@"^(?:(?:editorial review|summary)\s*:|(?:product description|amazon\.com review)\s*(?::|\n))\s*(?=\S)", RegexOptions.IgnoreCase)]
+    private static partial Regex Heading();
 
     [GeneratedRegex(@"<(script|style)\b[^>]*>.*?</\1\s*>|<!--.*?-->", RegexOptions.IgnoreCase | RegexOptions.Singleline, matchTimeoutMilliseconds: 2000)]
     private static partial Regex Invisible();

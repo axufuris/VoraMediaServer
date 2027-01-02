@@ -20,7 +20,7 @@ public class AiConnectionTesterTests
     [Fact]
     public async Task A_key_openai_accepts_passes_and_is_sent_as_a_bearer_token()
     {
-        var server = new StubAiServer(_ => StubAiServer.Models("gpt-4o-mini", "gpt-5", "text-embedding-3-small"));
+        var server = new StubAiServer(_ => StubAiServer.Models("gpt-6-luna", "gpt-6.2-sol", "text-embedding-3-small"));
 
         var result = await Tester(server).TestAsync(StubAiServer.Settings((AiConnection.ApiKeyKey, " sk-test ")), TestContext.Current.CancellationToken);
 
@@ -60,13 +60,13 @@ public class AiConnectionTesterTests
     [Fact]
     public async Task A_model_OpenAI_does_not_list_is_named()
     {
-        var server = new StubAiServer(_ => StubAiServer.Models("gpt-4o-mini", "text-embedding-3-small"));
-        var settings = StubAiServer.Settings((AiConnection.ApiKeyKey, "sk-test"), (AiConnection.CollectionsModelKey, "gpt-5"));
+        var server = new StubAiServer(_ => StubAiServer.Models("gpt-6-luna", "text-embedding-3-small"));
+        var settings = StubAiServer.Settings((AiConnection.ApiKeyKey, "sk-test"), (AiConnection.CollectionsModelKey, "gpt-6.1-sol"));
 
         var result = await Tester(server).TestAsync(settings, TestContext.Current.CancellationToken);
 
         result.Success.Should().BeFalse();
-        result.Message.Should().Be("Connected, but OpenAI has no model named \"gpt-5\".");
+        result.Message.Should().Be("Connected, but OpenAI has no model named \"gpt-6.1-sol\".");
     }
 
     [Fact]
