@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Application.Media;
 using Vora.Application.Media.Ai;
 using Vora.Domain.Entities.Ai;
@@ -112,6 +113,35 @@ public class PostgresVectorTests(PostgresDatabase database) : IClassFixture<Post
 
         withOpenAi.Should().Equal(unstamped.Id);
         withOther.Should().Equal(byOtherModel.Id);
+    }
+
+    [Fact]
+    public async Task Personal_videos_are_never_read_by_the_model_and_what_it_returned_before_is_removed()
+    {
+        Assert.SkipUnless(PostgresDatabase.IsConfigured, PostgresDatabase.SkipReason);
+        await using var db = database.NewContext();
+        var vector = Vector(new Random(11));
+        var (_, unstamped, _, fresh) = await MoviesAsync(db, vector);
+        var family = new MediaLibrary { Id = Guid.NewGuid(), Name = "Family", Type = LibraryType.HomeVideo, FolderPaths = new List<string> { "/family" } };
+        var readBefore = new Movie { Id = Guid.NewGuid(), Title = "Beach day", LibraryId = family.Id };
+        var neverRead = new Movie { Id = Guid.NewGuid(), Title = "Lake day", LibraryId = family.Id };
+        db.AddRange(family, readBefore, neverRead);
+        db.MediaItemEmbeddings.Add(new MediaItemEmbedding { MediaItemId = readBefore.Id, Embedding = new Pgvector.Vector(vector), Model = OpenAiModel });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var repository = new OpenAiRecommendationRepository(db);
+        var themes = new CollectionThemeRepository(db);
+
+        var nearest = await themes.FindNearestAsync(vector, OpenAiModel, family.Id, 10);
+        var candidates = await themes.GetCandidatesAsync([readBefore.Id, unstamped.Id]);
+        var removed = await repository.RemoveEmbeddingsKeptFromAiAsync();
+        var waiting = (await repository.GetMediaItemsMissingEmbeddingsAsync(int.MaxValue, OpenAiModel)).Select(m => m.Id).ToList();
+
+        nearest.Should().BeEmpty();
+        candidates.Select(c => c.Id).Should().Equal(unstamped.Id);
+        removed.Should().Be(1);
+        waiting.Should().Contain(fresh.Id).And.NotContain([readBefore.Id, neverRead.Id]);
+        (await db.MediaItemEmbeddings.AsNoTracking().AnyAsync(e => e.MediaItemId == unstamped.Id, TestContext.Current.CancellationToken)).Should().BeTrue();
+        (await new MediaRepository(NullLogger<MediaRepository>.Instance, db).GetItemsKeptFromAiAsync([readBefore.Id, unstamped.Id])).Should().Equal(readBefore.Id);
     }
 
     // Because you watched: the titles nearest the one watched, by its own stored
