@@ -94,6 +94,6 @@ internal sealed class ComicReferences(VoraDbContext context)
         return found;
     }
 
-    private static string KeyOf(string name) =>
+    public static string KeyOf(string name) =>
         BookNames.Key(name) is { Length: > 0 } letters ? letters : BookReferences.Limit(name.ToLowerInvariant(), LongestKey);
 }

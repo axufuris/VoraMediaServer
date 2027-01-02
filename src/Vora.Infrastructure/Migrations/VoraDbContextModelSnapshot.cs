@@ -1953,6 +1953,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<Guid?>("ComicRunId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ComicTopicId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ExternalId")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
@@ -1987,6 +1990,9 @@ namespace Vora.Infrastructure.Migrations
                         .IsUnique();
 
                     b.HasIndex("ComicRunId", "ProviderId")
+                        .IsUnique();
+
+                    b.HasIndex("ComicTopicId", "ProviderId")
                         .IsUnique();
 
                     b.HasIndex("MediaItemId", "ProviderId")
@@ -7580,6 +7586,11 @@ namespace Vora.Infrastructure.Migrations
                         .HasForeignKey("ComicRunId")
                         .OnDelete(DeleteBehavior.Cascade);
 
+                    b.HasOne("Vora.Domain.Entities.Comics.ComicTopic", "ComicTopic")
+                        .WithMany()
+                        .HasForeignKey("ComicTopicId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("Vora.Domain.Entities.Media.MediaItem", "MediaItem")
                         .WithMany()
                         .HasForeignKey("MediaItemId")
@@ -7588,6 +7599,8 @@ namespace Vora.Infrastructure.Migrations
                     b.Navigation("Actor");
 
                     b.Navigation("ComicRun");
+
+                    b.Navigation("ComicTopic");
 
                     b.Navigation("MediaItem");
                 });

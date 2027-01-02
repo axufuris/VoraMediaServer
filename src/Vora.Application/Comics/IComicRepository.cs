@@ -58,6 +58,7 @@ public interface IComicRepository
     Task<ComicSeriesDetailsVM?> GetSeriesAsync(Guid seriesId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<ComicIssuePageVM> ListIssuesAsync(ComicIssueQuery query, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<ComicIssueDetailsVM?> GetIssueAsync(Guid issueId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default);
+    Task<ComicPictureCreditsVM> GetPictureCreditsAsync(Guid? libraryId, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<List<ComicTopicVM>> ListTopicsAsync(ComicTopicKind kind, Guid? libraryId, Guid? profileId, MediaAccessFilter access, CancellationToken cancellationToken = default);
     Task<List<ComicPersonVM>> ListPeopleAsync(Guid? libraryId, Guid? profileId, MediaAccessFilter access, Guid? favoritesOf = null, CancellationToken cancellationToken = default);
     Task<List<ComicPublisherVM>> ListPublishersAsync(Guid? libraryId, MediaAccessFilter access, CancellationToken cancellationToken = default);

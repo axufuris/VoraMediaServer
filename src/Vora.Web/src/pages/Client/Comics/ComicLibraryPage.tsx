@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { playlistService } from '../../../api/Collections/playlistService';
 import { comicService, type ComicIssueItem, type ComicPerson, type ComicSeriesItem, type ComicSeriesQuery, type ComicSeriesSort } from '../../../api/Comics/comicService';
+import type { CatalogCredit } from '../../../api/Books/bookService';
 import type { MediaLibrary } from '../../../api/Media/libraryService';
 import BookLibraryMenu from '../../../components/Books/BookLibraryMenu';
 import BookToolbar from '../../../components/Books/BookToolbar';
@@ -9,6 +10,7 @@ import SelectionBar from '../../../components/Books/Selecting/SelectionBar';
 import { useSelection } from '../../../components/Books/Selecting/useSelection';
 import { readLibraryView, statusQuery, type LibraryView } from '../../../components/Books/bookView';
 import { FavoriteButton } from '../../../components/Books/BookGroupGrids';
+import CatalogCredits from '../../../components/Books/CatalogCredits';
 import HistoryButton from '../../../components/Books/HistoryButton';
 import UnreadableFiles from '../../../components/Books/UnreadableFiles';
 import MisnamedFiles from '../../../components/Comics/MisnamedFiles';
@@ -76,10 +78,16 @@ interface Tile {
 type Shown =
     | { kind: 'series'; series: ComicSeriesItem[] }
     | { kind: 'issues'; issues: ComicIssueItem[] }
-    | { kind: 'tiles'; tiles: Tile[] };
+    | { kind: 'tiles'; tiles: Tile[]; credits: CatalogCredit[] };
 
 const creatorTile = ({ id, name, roles, imageUrl }: ComicPerson): Tile =>
     ({ id, title: name, line: roles.join(', '), imageUrl, narrowsTo: { person: id, name } });
+
+async function loadCredits(tab: TileTab, libraryId: string, serverId?: string): Promise<CatalogCredit[]> {
+    if (tab === 'publishers') return [];
+    const credits = await comicService.getPictureCredits(libraryId, serverId);
+    return credits?.[tab === 'arcs' ? 'storyArcs' : tab] ?? [];
+}
 
 async function loadTiles(tab: TileTab, libraryId: string, serverId?: string): Promise<Tile[]> {
     if (tab === 'publishers') {
@@ -159,7 +167,8 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
         const load = async (): Promise<Shown> => {
             if (arcId) return { kind: 'issues', issues: await comicService.getAllIssues({ topicId: arcId }, serverId) };
             if (tab === 'series') return { kind: 'series', series: await comicService.getAllSeries(JSON.parse(queryKey) as ComicSeriesQuery, serverId) };
-            return { kind: 'tiles', tiles: await loadTiles(tab, library.id, serverId) };
+            const [tiles, credits] = await Promise.all([loadTiles(tab, library.id, serverId), loadCredits(tab, library.id, serverId)]);
+            return { kind: 'tiles', tiles, credits };
         };
         const timer = window.setTimeout(() => {
             load()
@@ -266,7 +275,10 @@ export default function ComicLibraryPage({ library, serverId }: { library: Media
                         {Array.from({ length: 18 }, (_, index) => <div key={index} className="vora-skeleton aspect-[2/3]" aria-hidden="true" />)}
                     </MediaGrid>
                 ) : shown.kind === 'tiles' ? (
-                    <TileGrid key={tab} tab={tab} tiles={shown.tiles} serverId={serverId} onPick={narrowTo} onChanged={reload} />
+                    <>
+                        <TileGrid key={tab} tab={tab} tiles={shown.tiles} serverId={serverId} onPick={narrowTo} onChanged={reload} />
+                        <CatalogCredits credits={shown.credits} className="mt-6" />
+                    </>
                 ) : shown.kind === 'issues' ? (
                     shown.issues.length > 0
                         ? <ComicIssueGrid issues={shown.issues} serverId={serverId} onChanged={reload} namesSeries />

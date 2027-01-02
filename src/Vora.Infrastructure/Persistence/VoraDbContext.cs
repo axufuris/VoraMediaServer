@@ -1005,10 +1005,12 @@ public class VoraDbContext : DbContext
             entity.HasIndex(e => new { e.MediaItemId, e.ProviderId }).IsUnique();
             entity.HasIndex(e => new { e.ComicRunId, e.ProviderId }).IsUnique();
             entity.HasIndex(e => new { e.ActorId, e.ProviderId }).IsUnique();
+            entity.HasIndex(e => new { e.ComicTopicId, e.ProviderId }).IsUnique();
 
             entity.HasOne(e => e.MediaItem).WithMany().HasForeignKey(e => e.MediaItemId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(e => e.ComicRun).WithMany().HasForeignKey(e => e.ComicRunId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(e => e.Actor).WithMany().HasForeignKey(e => e.ActorId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(e => e.ComicTopic).WithMany().HasForeignKey(e => e.ComicTopicId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<UnreadableLibraryFile>(entity =>
