@@ -34,12 +34,18 @@ public sealed record ComicIssueToLookUp(Guid Id, string Number, string? ComicVin
 
 public sealed record ComicPictureToFind(Guid LinkId, ComicPictureKind Kind, string ExternalId, string Name);
 
+public sealed record ComicIssueToAsk(Guid Id, string? ExternalId, string? ComicVineId, IReadOnlyList<Guid> Unnamed);
+
 public interface IComicDetailsRepository
 {
+    Task<List<Guid>> GetLibrariesAsync(CancellationToken cancellationToken = default);
     Task<List<Guid>> GetDueRunsAsync(Guid libraryId, IReadOnlyCollection<string> providerIds, DateTime askAgainBefore, DateTime refreshedBefore, CancellationToken cancellationToken = default);
     Task<ComicRunToLookUp?> GetRunAsync(Guid runId, CancellationToken cancellationToken = default);
     Task SaveSeriesAsync(Guid runId, string providerId, ComicSeriesMetadata? found, bool isChosen, CancellationToken cancellationToken = default);
     Task SaveIssueAsync(Guid issueId, string providerId, ComicIssueMetadata? found, CancellationToken cancellationToken = default);
+    Task<bool> HasIssuesToAskAsync(Guid libraryId, string providerId, DateTime askedBefore, CancellationToken cancellationToken = default);
+    Task<List<ComicIssueToAsk>> GetIssuesToAskAsync(Guid libraryId, string providerId, DateTime askedBefore, int limit, CancellationToken cancellationToken = default);
+    Task SaveReferencesAsync(Guid issueId, string providerId, ComicIssueMetadata? found, CancellationToken cancellationToken = default);
     Task<bool> HasPicturesToFindAsync(Guid libraryId, IReadOnlyCollection<string> providerIds, DateTime askAgainBefore, CancellationToken cancellationToken = default);
     Task<List<ComicPictureToFind>> GetPicturesToFindAsync(Guid libraryId, string providerId, DateTime askAgainBefore, CancellationToken cancellationToken = default);
     Task SavePictureAsync(Guid linkId, string? pictureUrl, string? pageUrl, CancellationToken cancellationToken = default);

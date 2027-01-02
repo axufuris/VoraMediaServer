@@ -1,8 +1,12 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Vora.Api.Tests.Infra;
+using Vora.Application.Comics.Details;
 using Vora.Application.Plugins.ViewModels;
+using Vora.Application.Tasks;
 
 namespace Vora.Api.Tests;
 
@@ -45,6 +49,30 @@ public class PluginToggleFlowTests : IClassFixture<VoraApiTestFactory>
         yt.Should().NotBeNull($"{PluginId} is a built-in plugin and should always be present");
         yt!.Name.Should().Be(PluginName);
         yt.IsSystemPlugin.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("comicvine_comics", 1)]
+    [InlineData(PluginId, 0)]
+    public async Task Saving_a_comic_source_looks_up_what_is_still_missing(string pluginId, int lookups)
+    {
+        var library = Guid.NewGuid();
+        var details = Substitute.For<IComicDetailsManager>();
+        details.GetLibrariesWithWorkAsync(Arg.Any<CancellationToken>()).Returns([library]);
+        var tasks = Substitute.For<ITaskQueueManager>();
+        await using var factory = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.AddScoped(_ => details);
+            services.AddSingleton(tasks);
+        }));
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", JwtTestHelpers.IssueProfileToken(Guid.NewGuid(), Guid.NewGuid(), isAdmin: true));
+        tasks.ClearReceivedCalls();
+
+        var put = await client.PutAsJsonAsync($"/api/settings/plugins/{pluginId}", new Dictionary<string, string> { ["is_enabled"] = "true" }, TestContext.Current.CancellationToken);
+
+        put.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        tasks.Received(lookups).QueueLookUpBookDetails(library);
     }
 
     [Fact]
