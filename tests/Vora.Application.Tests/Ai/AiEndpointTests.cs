@@ -39,6 +39,9 @@ public class AiEndpointTests
 
     [Theory]
     [InlineData("gpt-5")]
+    [InlineData("gpt-6-luna")]
+    [InlineData("gpt-6.2-sol")]
+    [InlineData("openai/gpt-6.1-terra")]
     [InlineData("o3-mini")]
     [InlineData("openai/gpt-5-mini")]
     public async Task A_reasoning_model_gets_an_effort_and_no_temperature(string model)
@@ -133,6 +136,17 @@ public class AiEndpointTests
         thrown.Which.Message.Should().Be("OpenAI request failed (401). Check the API key and account billing.");
         thrown.Which.StatusCode.Should().Be(401);
         server.Calls.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task OpenAI_not_having_a_model_names_it_and_does_not_blame_the_key()
+    {
+        var server = new StubAiServer(_ => StubAiServer.Json("""{"error":{"code":"model_not_found"}}""", HttpStatusCode.NotFound));
+
+        var act = () => Endpoint(server).ChatAsync(StubAiServer.OpenAi(), "gpt-5", null, "Hello", null, TestContext.Current.CancellationToken);
+
+        var thrown = await act.Should().ThrowAsync<AiEndpointException>();
+        thrown.Which.Message.Should().Be("OpenAI has no model named \"gpt-5\", or this account can't use it (404). Choose another model under Admin → AI.");
     }
 
     [Fact]

@@ -109,7 +109,7 @@ export default function ModelPackCards({ serverId, onReady }: ModelPackCardsProp
                         {pack.error && percent == null && <p role="status" className="mt-3 break-words text-sm text-[var(--vora-danger-text)]">{pack.error}</p>}
                         {!pack.isReady && (
                             <details className="mt-4 text-sm text-[var(--vora-text-secondary)]">
-                                <summary className="cursor-pointer">The server can&apos;t reach the internet</summary>
+                                <summary className="cursor-pointer">Install by hand, for a server without internet</summary>
                                 <p className="mt-2">Download these files on another computer and put them in <code className="break-all">{pack.folder}</code> under the names shown here.</p>
                                 <ul className="m-0 mt-2 list-none space-y-2 p-0">
                                     {pack.files.map(file => (

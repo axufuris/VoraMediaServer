@@ -57,7 +57,16 @@ internal sealed partial class EnglishPronouncer(EnglishWords words, IWordSounder
         {
             var joins = match.Index == end || (match.Index == end + 1 && end > 0 && text[end] == '-');
             end = match.Index + match.Length;
-            if (match.Groups["mark"].Success)
+            if (match.Groups["thought"].Success)
+            {
+                if (ThoughtMarks.Compared(text, match.Index, match.Length) is { } compared)
+                {
+                    pieces.AddRange(compared.Select(word => new Piece(match.Index, match.Length, word)));
+                    end = 0;
+                }
+                else pieces.Add(new Piece(match.Index, match.Length, match.Value) { IsMark = true, Sounds = ThoughtMarks.AsQuote(match.Value) });
+            }
+            else if (match.Groups["mark"].Success)
             {
                 if (match.Value == "\"") quotes++;
                 var mark = match.Value switch { "\"" => quotes % 2 == 1 ? "“" : "”", "--" or "—" or "–" or "-" => "—", "..." or "…" => "…", ['!' or '?', ..] many => many.Contains('?') ? "?" : "!", ['.', ..] => ".", _ => match.Value };
@@ -157,7 +166,7 @@ internal sealed partial class EnglishPronouncer(EnglishWords words, IWordSounder
         return new PronouncedText(sounds.ToString(), spoken);
     }
 
-    [GeneratedRegex(@"(?<number>[$£€]?\d[\d,]*(?:\.\d+)?(?:%|(?:st|nd|rd|th|['’]?s)\b)?|[$£€]?\.\d+)|(?<word>(?:\p{L}\.){2,}|(?:St|Mr|Mrs|Ms|Dr|Prof|Jr|Sr|MR|MRS|MS|DR|PROF|JR|SR)\.|\p{L}[\p{L}\p{M}]*(?:['’‘]\p{L}[\p{L}\p{M}]*)*(?:(?<=[sS])['’](?=\s|$)|(?<=[iI][nN])['’])?|&)|(?<mark>\.{3,}|…|--+|[—–]|[!?]+|(?<=\s)-(?=\s)|[.,;:“”""()])")]
+    [GeneratedRegex(@"(?<number>[$£€]?\d[\d,]*(?:\.\d+)?(?:%|(?:st|nd|rd|th|['’]?s)\b)?|[$£€]?\.\d+)|(?<word>(?:\p{L}\.){2,}|(?:St|Mr|Mrs|Ms|Dr|Prof|Jr|Sr|MR|MRS|MS|DR|PROF|JR|SR)\.|\p{L}[\p{L}\p{M}]*(?:['’‘]\p{L}[\p{L}\p{M}]*)*(?:(?<=[sS])['’](?=\s|$)|(?<=[iI][nN])['’])?|&)|(?<thought>[<>]=|[<＜]+|[>＞]+|[≤≥«»‹›⟨⟩⟪⟫〈〉《》{}])|(?<mark>\.{3,}|…|--+|[—–]|[!?]+|(?<=\s)-(?=\s)|[.,;:“”""()])")]
     private static partial Regex Pieces();
 
     [GeneratedRegex(@"\G\s+\p{Lu}")]

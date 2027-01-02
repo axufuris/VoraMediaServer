@@ -44,7 +44,7 @@ describe('the AI presets', () => {
 
     it('keep OpenAI on the address and models a server has always used', () => {
         expect(findAiProvider('openai')?.baseUrl).toBe(OPENAI_BASE_URL);
-        expect(MODEL_KEYS.map(key => OPENAI_MODELS[key])).toEqual(['gpt-4o-mini', 'gpt-5', '', 'text-embedding-3-small']);
+        expect(MODEL_KEYS.map(key => OPENAI_MODELS[key])).toEqual(['gpt-6-luna', 'gpt-6.2-sol', '', 'text-embedding-3-small']);
         expect(OPENAI_MODELS[AI_KEYS.playlistsModel]).toBe('');
     });
 });

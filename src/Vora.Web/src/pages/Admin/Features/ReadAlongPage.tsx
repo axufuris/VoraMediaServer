@@ -121,7 +121,7 @@ export default function ReadAlongPage() {
                                 ))}
                             </ul>
                             <details className="mt-4 text-sm text-[var(--vora-text-secondary)]">
-                                <summary className="cursor-pointer">The server can&apos;t reach the internet</summary>
+                                <summary className="cursor-pointer">Install by hand, for a server without internet</summary>
                                 <p className="mt-2">Download the file on another computer and put it in <code className="break-all">{overview.modelsFolder}</code> under the same name.</p>
                                 <ul className="m-0 mt-2 list-none space-y-2 p-0">
                                     {overview.models.map(model => (

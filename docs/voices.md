@@ -8,6 +8,7 @@ The server can read any text aloud, so every client sounds the same and Roku, wh
 
 1. `SpokenParts` cuts long texts at the end of a sentence, because the model takes about 500 sounds at once.
 2. `Pronouncer` turns the text into the sounds the model was trained on. `EnglishPronouncer` splits the text into words and marks, says numbers, prices and years as words (`NumberWords`), and picks between two ways to say a word ("close", "read", "live") from its neighbours. `EnglishWords` holds the word lists of misaki (Apache-2.0, American and British, in `Voices/Words`) and knows the endings -s, -ed and -ing.
+   Marks around speech (`<Run!>`, `«»`, `‹›`, `⟨⟩`, `{}`) count as quotation marks, and `5 < 7` is "less than" (`ThoughtMarks`).
 3. A word outside the lists goes to espeak-ng (`EspeakWordSounder`). It is GPL-3, so Vora only ever runs it as a separate program. The Docker image installs it, and the Windows bundle carries its English part in `tools/espeak-ng`. That copy crashes without `--path`, so `EspeakWordSounder` always names the folder. Without it `LetterSounds` guesses from the spelling.
 4. `KokoroSpeechEngine` runs Kokoro-82M (Apache-2.0) on the processor, 2 to 5 times faster than real time on 4 threads. The model also answers how long every sound lasts, which gives the time of each word.
 5. `FFmpegVoiceEncoder` makes the MP3.
@@ -17,6 +18,16 @@ One text is spoken at a time. Up to 8 requests wait for their turn, more are ans
 The files named in `VoiceCatalog` (330 MB, addresses, sizes and SHA-256 pinned there) are one `ModelPack` in `<data>/models/voices`, and `areReady` is true once every one of them is there. An admin downloads them on the Read-Along page, see [read-along.md](read-along.md#files-an-admin-downloads).
 
 Speaking follows the account's read-along permission (`CanUseReadAlong`): without it `areReady` is false and `/speech` answers 403.
+
+## The device's own voice
+
+Many device voices say "less than" for a `<` and "asterisk" for a `*`. So each app cleans a text right before it hands it to the device, and only there: the text on the page and the text sent to the server stay as written, and the places of words still match. The rule is `forDeviceVoice` in `spokenMarks.ts`; Android (`SpokenMarks.kt`) and the Apple apps (`SpokenMarks.swift`) have the same one with the same test cases. Change one, change all, and `ThoughtMarks` on the server.
+
+- Marks around words become quotation marks. `<` and `>` stay when they stand between two numbers or single letters with the same spacing on both sides, or spaced between a word and a number as the only such mark.
+- Stars, bullets, lines and a lone `#` are left out. `5 * 3` and `#1` stay.
+- A text without a letter or number, such as `* * *` between scenes, isn't spoken.
+
+Roku has no voice of its own and sends the text as it is.
 
 ## Traps
 
