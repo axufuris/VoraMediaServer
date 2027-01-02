@@ -523,15 +523,16 @@ describe('MainLayoutSidebar with downloads', () => {
         </MemoryRouter>,
     );
 
-    it('lists Downloads after the libraries with how many are on their way', () => {
+    it('leaves Downloads to the profile menu', () => {
         show(false);
 
-        expect(screen.getAllByRole('link').at(-1)?.textContent).toContain('Downloads');
-        expect(screen.getByLabelText('2 downloading').textContent).toBe('2');
+        expect(screen.queryByText('Downloads')).toBeNull();
     });
 
     it('shows nothing else without the server', () => {
         show(true);
+
+        expect(screen.getByLabelText('2 downloading').textContent).toBe('2');
 
         expect(screen.getAllByRole('link').filter(link => link.hasAttribute('data-nav-name')).map(link => link.getAttribute('data-nav-name'))).toEqual(['Downloads']);
         expect(screen.queryByText('Home')).toBeNull();
