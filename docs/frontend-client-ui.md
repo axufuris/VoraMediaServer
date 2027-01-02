@@ -186,11 +186,11 @@ and falling the whole cast back would replace the guest actors with the show's.
 
 ## Library sort
 
-A movie, TV or home video library opens on, in order:
+A movie, TV or Other Videos library opens on, in order:
 
 1. **A sort picked on that library's page**, remembered on this device for this profile (`vora_library_sort_<profileId>_<libraryId>`), but only while the profile's default is the one it was picked under. Changing the default in Settings moves every library to it.
 2. **The profile's library sort**, from Settings → Account → Library sort order (`UserProfile.LibrarySort` / `LibrarySortDescending`, `GET`/`PUT /api/users/profiles/me/library-sort`). It follows the profile to every device.
-3. **The server default**: titles A to Z, home videos newest first (`serverDefaultSort`).
+3. **The server default**: titles A to Z, Other Videos newest first (`serverDefaultSort`).
 
 The keys, labels and these rules live in `utils/librarySort.ts`, shared by `LibraryPage` and `LibrarySortSection`. The page shows its skeleton until the profile's sort has loaded, so it never reorders after the posters appear; if the request fails it opens on the server default. The old per-device keys (`vora_library_sort_<libraryId>`, `vora_library_sortdir_<libraryId>`) are still read while the profile is on the server default, and are removed the next time a sort is picked.
 

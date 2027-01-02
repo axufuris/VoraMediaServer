@@ -17,7 +17,7 @@ import {
 import { useDialog } from '../../dialogs';
 import { resolveReason } from '../../utils/apiError';
 import Button from '../../components/Client/Primitives/Button';
-import { CARD_COLUMNS, MORE_CARDS } from '../../components/Admin/Primitives/wideLayout';
+import CardColumns from '../../components/Admin/Primitives/CardColumns';
 
 type Editing = { provider: AuthProviderAdmin | null; preset: ProviderPreset | null };
 
@@ -25,7 +25,7 @@ function PresetGrid({ heading, presets, onChoose }: { heading: string; presets: 
     return (
         <div className="space-y-2" role="group" aria-label={heading}>
             <h3 className="text-xs font-bold uppercase tracking-widest text-[var(--vora-text-muted)]">{heading}</h3>
-            <div className={`grid gap-3 md:grid-cols-3 ${MORE_CARDS}`}>
+            <div className="grid gap-3 md:grid-cols-3">
                 {presets.map(preset => (
                     <button
                         key={preset.id}
@@ -191,7 +191,7 @@ export default function SignInProvidersPage() {
                             <EmptyState title="No providers yet" description="Add one above. Until you do, everyone signs in with an email and password, exactly as before." />
                         </div>
                     ) : (
-                        <div className={CARD_COLUMNS}>
+                        <CardColumns levelEnds={false}>
                             {providers.map(provider => (
                                 <ProviderCard
                                     key={provider.id}
@@ -202,7 +202,7 @@ export default function SignInProvidersPage() {
                                     onDelete={() => void remove(provider)}
                                 />
                             ))}
-                        </div>
+                        </CardColumns>
                     )}
                 </section>
             </div>

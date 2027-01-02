@@ -23,7 +23,7 @@ export const LIBRARY_TYPE_LABELS: Record<string, string> = {
     Movie: 'Movies',
     TvShow: 'TV Shows',
     Music: 'Music',
-    HomeVideo: 'Home Videos',
+    HomeVideo: 'Other Videos',
     EBook: 'E-books',
     Audiobook: 'Audiobooks',
     Comic: 'Comics',

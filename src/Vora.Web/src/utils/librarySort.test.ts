@@ -8,7 +8,7 @@ const newestReleases: LibrarySortVM = { sort: 'ReleaseDate', descending: true };
 beforeEach(() => localStorage.clear());
 
 describe('profileDefaultSort', () => {
-    it('opens home videos newest first and everything else by title when the profile has no sort', () => {
+    it('opens Other Videos newest first and everything else by title when the profile has no sort', () => {
         expect(profileDefaultSort(serverDefault, 'HomeVideo')).toEqual({ sortBy: 'releaseDate', sortDir: 'desc' });
         expect(profileDefaultSort(serverDefault, 'Movie')).toEqual({ sortBy: 'title', sortDir: 'asc' });
         expect(profileDefaultSort(null, 'TvShow')).toEqual({ sortBy: 'title', sortDir: 'asc' });

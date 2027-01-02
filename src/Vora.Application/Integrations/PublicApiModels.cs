@@ -136,7 +136,7 @@ public class ApiLibraryVM
     public Guid Id { get; set; }
     [Description("The library's name.")]
     public string Name { get; set; } = string.Empty;
-    [Description("What the library holds: Movie, TvShow, Music, HomeVideo or LiveTv.")]
+    [Description("What the library holds: Movie, TvShow, Music, HomeVideo (shown as Other Videos) or LiveTv.")]
     public string Type { get; set; } = string.Empty;
     [Description("How many movies the key's profile can open in it.")]
     public int Movies { get; set; }

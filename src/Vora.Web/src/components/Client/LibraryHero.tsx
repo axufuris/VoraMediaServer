@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { MediaLibrary } from '../../api/Media/libraryService';
+import { LIBRARY_TYPE_LABELS } from '../../utils/libraryTypes';
 import { thumbUrl } from '../../utils/thumbnails';
 
 // The header hides a template's picture, and gives way to it at its bottom edge.
@@ -49,7 +50,7 @@ export default function LibraryHero({ library, totalItems, totalCollections, sam
             <div className="relative px-8 max-md:px-4 pt-16 pb-14">
                 <div className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium" style={{ background: 'color-mix(in srgb, var(--vora-text-primary) 6%, transparent)', border: '1px solid var(--vora-border-subtle)', color: 'var(--vora-text-secondary)' }}>
                     <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--vora-accent-500)' }} />
-                    Library · {library.type}
+                    Library · {LIBRARY_TYPE_LABELS[library.type] ?? library.type}
                 </div>
                 <div className="mt-3 flex items-center gap-4">
                     <h1 className="m-0 text-5xl font-semibold" style={{ color: 'var(--vora-text-primary)', letterSpacing: '-0.02em' }}>{library.name}</h1>

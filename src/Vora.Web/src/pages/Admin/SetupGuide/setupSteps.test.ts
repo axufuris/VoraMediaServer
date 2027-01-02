@@ -32,7 +32,7 @@ describe('setup guide steps', () => {
         ]);
     });
 
-    it('asks about new files only when files are added, and about thumbnails for home videos', () => {
+    it('asks about new files only when files are added, and about thumbnails for other videos', () => {
         expect(ids(content({ liveTv: true }))).not.toContain('scanning');
         expect(ids(content({ homeVideos: true }))).toEqual([
             'welcome', 'server', 'playback', 'content', 'scanning', 'look', 'remote', 'signup', 'signin', 'thumbnails', 'ai', 'backups', 'done',

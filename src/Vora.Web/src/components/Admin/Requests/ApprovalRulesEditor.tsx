@@ -4,7 +4,7 @@ import ConnectionSwitch from '../ExternalConnections/ConnectionSwitch';
 import HealthBadge from '../Primitives/HealthBadge';
 import { limitText, onOff, sameLimit } from './approvalText';
 import { TextField } from '../../Client/Primitives/Field';
-import { CARD_COLUMNS } from '../Primitives/wideLayout';
+import CardColumns from '../Primitives/CardColumns';
 
 interface ApprovalRulesEditorProps {
     idPrefix: string;
@@ -144,7 +144,7 @@ export default function ApprovalRulesEditor({ idPrefix, rules, settings, onChang
     const genreKeys = rules.manualGenreIds.map(String);
 
     return (
-        <div className={CARD_COLUMNS}>
+        <CardColumns>
             <Section title="What goes straight through" description="Switch a kind off to send every request for it to the queue.">
                 <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1">
                     {switchRow('autoApproveMovies', 'Approve movies automatically')}
@@ -236,6 +236,6 @@ export default function ApprovalRulesEditor({ idPrefix, rules, settings, onChang
                     </div>
                 </div>
             </details>
-        </div>
+        </CardColumns>
     );
 }

@@ -52,7 +52,7 @@ public class CustomWebhookProvider : IMediaWebhookProvider
             DefaultValue = "Movie",
             Required = true,
             ShowWhen = $"{MediaWebhookSettingKeys.Action}={MediaWebhookSettingKeys.IngestAction}",
-            Options = new List<string> { "Movie=Movies", "TvShow=TV shows", "Music=Music", "HomeVideo=Home videos", "EBook=E-books", "Audiobook=Audiobooks" }
+            Options = new List<string> { "Movie=Movies", "TvShow=TV shows", "Music=Music", "HomeVideo=Other videos", "EBook=E-books", "Audiobook=Audiobooks" }
         },
         new()
         {

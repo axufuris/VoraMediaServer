@@ -88,7 +88,7 @@ export default function AppStorageBreakdown({ serverId }: AppStorageBreakdownPro
                         ))}
                     </div>
 
-                    <ul className="mt-4 divide-y divide-[var(--vora-border-subtle)] rounded-md border border-[var(--vora-border-subtle)]">
+                    <ul className="mt-4 grid overflow-hidden rounded-md border border-b-0 border-[var(--vora-border-subtle)] min-[112.5rem]:grid-cols-2">
                         {used.map((category, index) => (
                             <CategoryRow key={category.kind} category={category} total={total} colour={segmentColour(index)} />
                         ))}
@@ -115,7 +115,7 @@ function StorageTotal({ label, detail, value }: { label: string; detail: string;
 function CategoryRow({ category, total, colour }: { category: AppStorageCategoryVM; total: number; colour: string }) {
     const text = STORAGE_KIND_TEXT[category.kind];
     return (
-        <li data-kind={category.kind} className="flex items-start gap-3 px-4 py-3 max-md:flex-wrap max-md:px-3">
+        <li data-kind={category.kind} className="flex items-start gap-3 border-b border-[var(--vora-border-subtle)] px-4 py-3 max-md:flex-wrap max-md:px-3 min-[112.5rem]:odd:border-r">
             <span aria-hidden="true" className="mt-1.5 h-3 w-3 shrink-0 rounded-sm" style={{ background: colour }} />
             <div className="min-w-0 flex-1">
                 <div className="text-sm font-medium text-[var(--vora-text-primary)]">{text.label}</div>

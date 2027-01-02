@@ -28,6 +28,7 @@ internal static class RequestServerHttp
             using var client = clients.CreateClient(ClientName);
             using var response = await client.SendAsync(message, cancellationToken);
             var json = Parse(await response.Content.ReadAsStringAsync(cancellationToken), readsText);
+            if (RequestServerRedirect.Of(response) is { } redirect) return Failed(RequestProblem.UnexpectedAnswer, redirect.Explain(serverName));
             if ((int)response.StatusCode is >= 300 and < 400)
                 return Failed(RequestProblem.UnexpectedAnswer, $"{serverName} sent Vora to another address. Check the port, SSL and URL base.");
             if (judge(response.StatusCode, json) is { } problem) return Failed(problem.Problem, problem.Message);

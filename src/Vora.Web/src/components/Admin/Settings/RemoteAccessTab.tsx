@@ -9,7 +9,7 @@ import Button from '../../Client/Primitives/Button';
 import { SelectField, TextField } from '../../Client/Primitives/Field';
 import Checkbox from '../Primitives/Checkbox';
 import { REMOTE_BITRATES } from '../../../utils/serverSettingOptions';
-import { CARD_COLUMNS } from '../Primitives/wideLayout';
+import CardColumns from '../Primitives/CardColumns';
 
 interface RemoteAccessTabProps {
     serverId?: string;
@@ -109,7 +109,7 @@ export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTab
 
     return (
         <form onSubmit={handleSaveRemote} className="space-y-6 pt-2">
-            <div className={CARD_COLUMNS}>
+            <CardColumns>
                 <section className="vora-card p-6 relative">
                     {isCheckingRemote && (
                         <div className="absolute inset-0 bg-[var(--vora-bg-surface)]/85 backdrop-blur-sm flex flex-col items-center justify-center z-10 rounded-[var(--vora-shape-panel)]">
@@ -235,7 +235,7 @@ export default function RemoteAccessTab({ serverId, showModal }: RemoteAccessTab
                         </div>
                     </div>
                 </section>
-            </div>
+            </CardColumns>
 
             <div className="flex items-center gap-3">
                 <Button type="submit" disabled={isSaving || isCheckingRemote} variant="primary">
