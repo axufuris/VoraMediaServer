@@ -25,7 +25,8 @@ public sealed class DrawnCoverThumbnailTests : IDisposable
         NullLogger<ArtworkThumbnailService>.Instance,
         Substitute.For<ILocalArtworkLocator>(),
         Substitute.For<IVoraPosterCatalog>(),
-        _covers);
+        _covers,
+        Substitute.For<Vora.Application.Artwork.Collages.ICoverCollages>());
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 

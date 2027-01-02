@@ -19,11 +19,13 @@ internal sealed class LocalTranscodeRun : ITranscodeRun
     private const string PauseKey = "p";
     private const string ResumeKey = "u";
     private static readonly TimeSpan KilledProcessExitWait = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan LastLinesWait = TimeSpan.FromSeconds(2);
 
     private readonly Guid _mediaItemId;
     private readonly ILogger _logger;
     private readonly Process _process;
     private readonly StringBuilder _stderr = new();
+    private readonly TaskCompletionSource _lastLineRead = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private volatile bool _stopping;
     private int _exitReported;
 
@@ -57,14 +59,22 @@ internal sealed class LocalTranscodeRun : ITranscodeRun
     public void Start(TranscodeCallbacks callbacks)
     {
         _process.ErrorDataReceived += (_, args) => ReadErrorLine(args.Data, callbacks.Progress);
-        _process.Exited += (_, _) => ReportExit(callbacks.Exited);
+        _process.Exited += (_, _) =>
+        {
+            _lastLineRead.Task.Wait(LastLinesWait);
+            ReportExit(callbacks.Exited);
+        };
         _process.Start();
         _process.BeginErrorReadLine();
     }
 
     public void ReadErrorLine(string? line, Action<TranscodeProgressReading> progress)
     {
-        if (line == null) return;
+        if (line == null)
+        {
+            _lastLineRead.TrySetResult();
+            return;
+        }
         if (TranscodeProgress.TryRead(line, out var fps, out var speed))
         {
             progress(new TranscodeProgressReading(fps, speed, TranscodeProgress.Position(line)));

@@ -26,7 +26,7 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
             .Where(b => b.LibraryId == libraryId && b.MissingSince == null)
             .Where(b => context.CatalogLinks.Count(l => l.MediaItemId == b.Id
                 && providerIds.Contains(l.ProviderId)
-                && (l.ExternalId != null || l.CheckedAt >= askAgainBefore)
+                && (l.ExternalId != null && l.CheckedAt > CatalogTimes.AskNow || l.CheckedAt >= askAgainBefore)
                 && (refreshedBefore == null || l.CheckedAt >= refreshedBefore)) < providerIds.Count)
             .OrderByDescending(b => b.AddedAt)
             .ThenBy(b => b.Id)

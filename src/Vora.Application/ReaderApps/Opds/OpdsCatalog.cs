@@ -97,7 +97,7 @@ public sealed class OpdsCatalog(IBookRepository books, IComicRepository comics, 
 
     public async Task<OpdsFeed> SeriesAsync(OpdsReader reader, int page, CancellationToken cancellationToken = default)
     {
-        var series = reader.CanDownload ? await books.ListSeriesAsync(null, BookFormat.EBook, reader.Access, cancellationToken: cancellationToken) : [];
+        var series = reader.CanDownload ? await books.ListSeriesAsync(null, BookFormat.EBook, reader.ProfileId, reader.Access, cancellationToken: cancellationToken) : [];
         return DoorPage("series", "E-books by series", "series", page, series, one => new OpdsDoor(one.Name, $"series/{one.Id}", one.Authors, one.Books, one.CoverUrl));
     }
 
