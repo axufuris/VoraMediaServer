@@ -30,12 +30,19 @@ public static class AuthorJoins
                 var inSameFolder = one.Folders.SelectMany(folder => sameFolder[folder]).Where(other => !HaveOtherIds(one, other));
                 group.AddRange(one.CatalogIds.SelectMany(id => sharing[id]).Concat(inSameFolder).Where(other => BookNames.NamesFitTogether(one.Name, other.Name) && settled.Add(other.Id)).ToList());
             }
-            if (group.Count == 1 || group.Count(a => a.IsSetByHand) > 1 || !EveryPair(group, (one, other) => BookNames.NamesFitTogether(one.Name, other.Name) && !areKeptApart(one, other))) continue;
+            if (group.Count == 1 || group.Count(a => a.IsSetByHand) > 1 || !EveryPair(group, (one, other) => BookNames.NamesFitTogether(one.Name, other.Name) && !areKeptApart(one, other) && (!HaveOtherIds(one, other) || SharingIds(group, one).Contains(other)))) continue;
 
             var kept = group.OrderByDescending(a => a.IsSetByHand).ThenByDescending(a => a.IsInFilms).ThenByDescending(a => a.Books).ThenByDescending(a => a.Name.Length).ThenBy(a => a.Id).First();
             joins.AddRange(group.Where(a => a != kept).Select(a => new Join(kept.Id, a.Id)));
         }
         return joins;
+    }
+
+    private static List<JoinableAuthor> SharingIds(List<JoinableAuthor> group, JoinableAuthor author)
+    {
+        var reached = new List<JoinableAuthor> { author };
+        for (var i = 0; i < reached.Count; i++) reached.AddRange(group.Where(other => !reached.Contains(other) && other.CatalogIds.Overlaps(reached[i].CatalogIds)).ToList());
+        return reached;
     }
 
     private static bool HaveOtherIds(JoinableAuthor one, JoinableAuthor other) =>

@@ -128,7 +128,7 @@ public sealed partial class OpenLibraryBookProvider : IBookMetadataProvider, IPl
             .Where(doc => doc.Child("editions")?.Items("docs").Any(edition => CatalogNames.Match(query.Title, edition.Text("title")) == TitleMatch.Whole) ?? false)
             .Select(ReadSearchResult)
             .OfType<BookMetadata>()
-            .Where(book => book.RatingCount >= FewRatings && CatalogNames.AnyPersonMatches(query.Author!, book.Authors.Select(a => a.Name)))
+            .Where(book => book.RatingCount >= FewRatings && CatalogNames.AnyPersonMatches(query.Author ?? string.Empty, book.Authors.Select(a => a.Name)))
             .MaxBy(book => book.RatingCount));
     }
 

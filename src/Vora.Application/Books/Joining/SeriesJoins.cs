@@ -25,12 +25,14 @@ public static class SeriesJoins
             var open = family.OrderByDescending(s => s.IsSetByHand).ThenByDescending(s => s.HasOtherNames).ThenByDescending(s => s.Books.Count).ThenBy(s => s.Name.Length).ThenBy(s => s.Id).ToList();
             for (var i = 0; i < open.Count; i++)
             {
+                var members = new List<JoinableSeries> { open[i] };
                 for (var j = i + 1; j < open.Count; j++)
                 {
                     var (kept, merged) = (open[i], open[j]);
-                    if (kept.IsSetByHand && merged.IsSetByHand || areKeptApart(kept, merged) || !AreOne(kept, merged)) continue;
+                    if (kept.IsSetByHand && merged.IsSetByHand || members.Any(member => areKeptApart(member, merged)) || !AreOne(kept, merged)) continue;
 
                     joins.Add(new Join(kept.Id, merged.Id));
+                    members.Add(merged);
                     open[i] = kept with { Books = [.. kept.Books, .. merged.Books], AuthorIds = kept.AuthorIds.Union(merged.AuthorIds).ToHashSet(), Folders = kept.Folders.Union(merged.Folders).ToHashSet() };
                     open.RemoveAt(j);
                     j = i;

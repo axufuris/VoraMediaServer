@@ -193,6 +193,25 @@ public class ReadingJoinTests
     }
 
     [Fact]
+    public void An_author_without_ids_never_bridges_two_whom_a_source_tells_apart()
+    {
+        var folder = new HashSet<string> { "annlee" };
+        JoinableAuthor Known(string name, params string[] ids) => Person(name) with { Folders = folder, CatalogIds = ids.ToHashSet() };
+
+        Join(Known("Ann Lee"), Known("A. Lee", "a|1"), Known("Ann M. Lee", "a|2")).Should().BeEmpty();
+        Join(Known("Ann Lee", "a|1", "a|2"), Known("A. Lee", "a|1"), Known("Ann M. Lee", "a|2")).Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void A_series_split_by_hand_does_not_come_back_through_a_third_name()
+    {
+        var (one, two, three) = (Series("Long Nights", (Guid.NewGuid(), 1), (Guid.NewGuid(), 2)), Series("Long Night", (Guid.NewGuid(), 3)), Series("Long Nights Series", (Guid.NewGuid(), 4)));
+
+        SeriesJoins.Find([one, two, three], (_, _) => false).Should().HaveCount(2);
+        SeriesJoins.Find([one, two, three], (a, b) => a.Id != one.Id && b.Id != one.Id).Should().HaveCount(1);
+    }
+
+    [Fact]
     public void Series_in_one_folder_join_when_one_name_ends_with_the_other()
     {
         IReadOnlySet<string> In(string folder, string series) => SeriesJoins.FolderKey(folder, series) is { } key ? new HashSet<string> { key } : new HashSet<string>();
