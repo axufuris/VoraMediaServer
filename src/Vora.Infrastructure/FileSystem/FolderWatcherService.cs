@@ -139,7 +139,7 @@ public class FolderWatcherService : IFolderWatcherService
             if (target == null) return;
 
             var found = await scope.ServiceProvider.GetRequiredService<IChangedFileCheck>().FindAsync(libraryId, target.Type, cancellationToken);
-            var toQueue = NotYetQueued(found.Where(f => !LibraryFileFilter.IsExcluded(f.FilePath, target.ExcludeFilters)), _queuedChanges);
+            var toQueue = NotYetQueued(found.Where(f => !LibraryFileFilter.IsHidden(f.FilePath, target.Folders) && !LibraryFileFilter.IsExcluded(f.FilePath, target.ExcludeFilters)), _queuedChanges);
             if (toQueue.Count == 0) return;
 
             _logger.LogInformation(
@@ -213,7 +213,7 @@ public class FolderWatcherService : IFolderWatcherService
         // Honor the library's exclude filters here so excluded files (e.g. a
         // *.TDARR copy still transcoding) don't even queue a scan task — the
         // scanner would reject them anyway, but this keeps them off the task list.
-        if (LibraryFileFilter.IsExcluded(filePath, library.ExcludeFilters))
+        if (LibraryFileFilter.IsHidden(filePath, library.Folders) || LibraryFileFilter.IsExcluded(filePath, library.ExcludeFilters))
         {
             _logger.LogDebug("Skipping excluded file {FilePath}.", filePath);
             return;
@@ -243,6 +243,7 @@ public class FolderWatcherService : IFolderWatcherService
         // Excluded files (e.g. *.TDARR temp copies) were never ingested, so a
         // deletion must not queue an orphan-cleanup task for them.
         if (LibraryFileFilter.IsExcluded(filePath, library.ExcludeFilters)) return;
+        if (LibraryFileFilter.IsHidden(filePath, library.Folders) && !await scope.ServiceProvider.GetRequiredService<IMediaRepository>().AnyMediaUnderPathAsync(Path.GetDirectoryName(filePath) ?? filePath)) return;
 
         var taskQueue = scope.ServiceProvider.GetRequiredService<ITaskQueueManager>();
         taskQueue.QueueRemoveOrphanedMedia(filePath, libraryId);
@@ -361,7 +362,7 @@ public class FolderWatcherService : IFolderWatcherService
 
     private static bool IsSupportedFor(string filePath, LibraryType libraryType) => LibraryMediaFiles.IsSupportedFor(filePath, libraryType);
 
-    private sealed record WatchTarget(string Name, LibraryType Type, List<string> ExcludeFilters);
+    private sealed record WatchTarget(string Name, LibraryType Type, List<string> Folders, List<string> ExcludeFilters);
 
     // The same filters the scanner applies, server-wide ignored folders
     // included. Leaving those out is what made files in .recycle look new here
@@ -369,10 +370,10 @@ public class FolderWatcherService : IFolderWatcherService
     private static async Task<WatchTarget?> GetWatchTargetAsync(IServiceScope scope, Guid libraryId)
     {
         var libraryRepo = scope.ServiceProvider.GetRequiredService<ILibraryRepository>();
-        var projected = await libraryRepo.GetProjectedByIdAsync(libraryId, l => new { l.Name, l.Type, l.ExcludeFilters });
+        var projected = await libraryRepo.GetProjectedByIdAsync(libraryId, l => new { l.Name, l.Type, l.FolderPaths, l.ExcludeFilters });
         if (projected == null) return null;
 
         var settings = await scope.ServiceProvider.GetRequiredService<ISystemSettingsRepository>().GetSettingsAsync();
-        return new WatchTarget(projected.Name, projected.Type, LibraryFileFilter.Combine(projected.ExcludeFilters, settings.ScanIgnoredFolders));
+        return new WatchTarget(projected.Name, projected.Type, projected.FolderPaths, LibraryFileFilter.Combine(projected.ExcludeFilters, settings.ScanIgnoredFolders));
     }
 }

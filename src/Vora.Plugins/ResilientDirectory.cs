@@ -20,7 +20,7 @@ public static class ResilientDirectory
         EnumerateFiles(root, Directory.GetDirectories, Directory.GetFiles, LinkTarget, onSkipped);
 
     public static IEnumerable<FileInfo> EnumerateFileInfos(string root, Action<string, Exception> onSkipped) =>
-        Walk(root, Directory.GetDirectories, folder => new DirectoryInfo(folder).GetFiles(), LinkTarget, onSkipped);
+        Walk(root, Directory.GetDirectories, folder => new DirectoryInfo(folder).GetFiles(), file => file.Name, LinkTarget, onSkipped);
 
     internal static IEnumerable<string> EnumerateFiles(
         string root,
@@ -35,12 +35,13 @@ public static class ResilientDirectory
         Func<string, string[]> getFiles,
         Func<string, string?> linkTarget,
         Action<string, Exception> onSkipped) =>
-        Walk(root, getDirectories, getFiles, linkTarget, onSkipped);
+        Walk(root, getDirectories, getFiles, file => Path.GetFileName(file), linkTarget, onSkipped);
 
     private static IEnumerable<T> Walk<T>(
         string root,
         Func<string, string[]> getDirectories,
         Func<string, T[]> getFiles,
+        Func<T, string> nameOf,
         Func<string, string?> linkTarget,
         Action<string, Exception> onSkipped)
     {
@@ -64,6 +65,8 @@ public static class ResilientDirectory
 
             foreach (var subdirectory in subdirectories)
             {
+                if (LibraryFileFilter.IsHiddenFolder(Path.GetFileName(subdirectory))) continue;
+
                 var realPath = ChildRealPath(subdirectory, current.RealPath, linkTarget);
                 if (current.PassesThrough(realPath)) continue;
 
@@ -83,6 +86,8 @@ public static class ResilientDirectory
 
             foreach (var file in files)
             {
+                if (LibraryFileFilter.IsHiddenFile(nameOf(file))) continue;
+
                 yield return file;
             }
         }

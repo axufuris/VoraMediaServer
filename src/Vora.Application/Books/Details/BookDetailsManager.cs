@@ -268,7 +268,7 @@ public sealed class BookDetailsManager(
     private static string? People(IReadOnlyList<BookPerson> people) => people.Count == 0 ? null : string.Join(", ", people.Select(p => p.Name));
 
     private static bool IsDue(KnownCatalogLink? link, DateTime askAgainBefore, DateTime? refreshedBefore) =>
-        link == null || link.ExternalId == null && link.CheckedAt < askAgainBefore || link.CheckedAt < refreshedBefore;
+        link == null || link.CheckedAt <= CatalogTimes.AskNow || link.ExternalId == null && link.CheckedAt < askAgainBefore || link.CheckedAt < refreshedBefore;
 
     private static List<string> Ids(IEnumerable<IBookMetadataProvider> asked) => asked.Select(p => p.Id).ToList();
 

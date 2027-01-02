@@ -212,7 +212,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         if (existing.Contains(filePath) || !File.Exists(filePath)) return null;
 
         var details = await _ingestionService.GetLibraryDetailsAsync(library);
-        if (IsExcluded(filePath, details.ExcludeFilters)) return null;
+        if (LibraryFileFilter.IsHidden(filePath, details.FolderPaths) || IsExcluded(filePath, details.ExcludeFilters)) return null;
 
         return await IngestHomeVideoFileAsync(library, filePath);
     }
@@ -825,7 +825,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         if (existing.Contains(filePath) || !File.Exists(filePath)) return null;
 
         var details = await _ingestionService.GetLibraryDetailsAsync(library);
-        if (IsExcluded(filePath, details.ExcludeFilters)) return null;
+        if (LibraryFileFilter.IsHidden(filePath, details.FolderPaths) || IsExcluded(filePath, details.ExcludeFilters)) return null;
 
         var (regex, editionRegex) = BuildMovieRegexes(details.ScannerRegex);
 
@@ -849,7 +849,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         if (existing.Contains(filePath) || !File.Exists(filePath)) return ScanFileResult.None;
 
         var details = await _ingestionService.GetLibraryDetailsAsync(library);
-        if (IsExcluded(filePath, details.ExcludeFilters)) return ScanFileResult.None;
+        if (LibraryFileFilter.IsHidden(filePath, details.FolderPaths) || IsExcluded(filePath, details.ExcludeFilters)) return ScanFileResult.None;
 
         var (episodeNames, editionRegex) = BuildTvRegexes(details.ScannerRegex);
 
@@ -927,7 +927,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         if (existing.Contains(filePath) || !File.Exists(filePath)) return null;
 
         var details = await _ingestionService.GetLibraryDetailsAsync(library);
-        if (IsExcluded(filePath, details.ExcludeFilters)) return null;
+        if (LibraryFileFilter.IsHidden(filePath, details.FolderPaths) || IsExcluded(filePath, details.ExcludeFilters)) return null;
 
         return await IngestMusicFilesAsync(library, new[] { filePath });
     }
@@ -941,7 +941,7 @@ public class VoraLocalMediaScannerProvider : ILocalMediaScannerProvider
         if (known == null) return null;
 
         var details = await _ingestionService.GetLibraryDetailsAsync(library);
-        if (IsExcluded(filePath, details.ExcludeFilters)) return null;
+        if (LibraryFileFilter.IsHidden(filePath, details.FolderPaths) || IsExcluded(filePath, details.ExcludeFilters)) return null;
 
         return await IngestMusicFilesAsync(library, new[] { filePath }, new Dictionary<string, KnownMusicFile>(StringComparer.Ordinal) { [filePath] = known });
     }
