@@ -79,7 +79,8 @@ public class BestPathDecisionManager : IBestPathDecisionManager
             bool appleRefusesSampleEntry = HevcSampleEntry.AppleRefuses(client.DeviceType, container, videoCodec, videoTrack.CodecTag);
             bool tracksOutOfPlayersReach = MatroskaTrackOrder.HiddenFrom(client.DeviceType, part);
 
-            var sourceSize = OutputSize.Source(videoTrack.Width, videoTrack.Height, part.Resolution);
+            var sourceSize = PictureTurn.Displayed(videoTrack.Width, videoTrack.Height, videoTrack.Rotation) ?? OutputSize.Source(null, null, part.Resolution);
+            bool isTurned = PictureTurn.IsTurned(videoTrack.Rotation);
             var clientBox = OutputSize.ClientBox(requestedMaxWidth, requestedMaxResolution);
             var screenBox = OutputSize.ScreenBox(clientBox, display);
             int trackHeight = sourceSize is { } knownSource ? OutputSize.HeightClass(knownSource) : 0;
@@ -199,7 +200,7 @@ public class BestPathDecisionManager : IBestPathDecisionManager
 
                 bool audioRidesInFragmentedMp4 = AudioPlayback.RidesInFragmentedMp4(audioCodec, hlsAudioCodecs);
                 bool remuxesForDolbyVision = showsDolbyVisionAsProfileEight && dolbyVisionInHls && settings.StreamingProfile != StreamingProfile.DirectStreamPreference
-                    && !needsVideoTranscode && !needsAudioTranscode && !needsRemux && !clientDrawsSubtitle
+                    && !needsVideoTranscode && !needsAudioTranscode && !needsRemux && !clientDrawsSubtitle && !isTurned
                     && !string.IsNullOrEmpty(videoCodec) && hlsVideo.Contains(videoCodec)
                     && (AudioPlayback.CanCopyToHls(audioCodec) || audioRidesInFragmentedMp4);
                 needsRemux |= remuxesForDolbyVision;
@@ -217,13 +218,16 @@ public class BestPathDecisionManager : IBestPathDecisionManager
                     && (needsAudioTranscode || needsRemux)
                     && onlyDolbyVisionRenders
                     && !dolbyVisionInHls;
-                needsVideoTranscode |= videoReencodedForHls || dolbyVisionLostInHls;
+                bool turnLostInHls = !needsVideoTranscode && !videoReencodedForHls && !dolbyVisionLostInHls
+                    && (needsAudioTranscode || needsRemux)
+                    && isTurned;
+                needsVideoTranscode |= videoReencodedForHls || dolbyVisionLostInHls || turnLostInHls;
                 if (needsVideoTranscode && audioRidesInFragmentedMp4 && !needsAudioTranscode)
                 {
                     audioUnsupportedInHls = true;
                     needsAudioTranscode = true;
                 }
-                bool videoConvertsForItself = codecUnsupported || exceedsBandwidth || hdrNotRenderable || bitDepthTooHigh || exceedsClientSize || videoReencodedForHls || dolbyVisionLostInHls;
+                bool videoConvertsForItself = codecUnsupported || exceedsBandwidth || hdrNotRenderable || bitDepthTooHigh || exceedsClientSize || videoReencodedForHls || dolbyVisionLostInHls || turnLostInHls;
 
                 var conversion = audioLimits.ConversionOf(trackChannels, clientPlaysDolbyDigital);
                 int heardChannels = needsAudioTranscode ? conversion.Channels : trackChannels;
@@ -234,7 +238,7 @@ public class BestPathDecisionManager : IBestPathDecisionManager
                     Exact = wish.VersionExact(part, videoTrack) && wish.AudioExact(audioTrack),
                     Family = wish.VersionFamily(part) && wish.AudioFamily(audioTrack),
                     VideoUntouched = !videoConvertsForItself,
-                    AudioUntouched = !needsAudioTranscode && !videoReencodedForHls && !dolbyVisionLostInHls,
+                    AudioUntouched = !needsAudioTranscode && !videoReencodedForHls && !dolbyVisionLostInHls && !turnLostInHls,
                     Decision = new StreamDecisionDto
                     {
                         SelectedMediaPartId = part.Id,
@@ -274,6 +278,7 @@ public class BestPathDecisionManager : IBestPathDecisionManager
                         else if (exceedsBandwidth) reasons.Add($"Video Transcode: Bitrate ({(bitrateKbps / 1000.0):F1} Mbps) exceeds {bandwidthLimitSource} ({(maxAllowedBandwidthKbps / 1000.0):F1} Mbps).");
                         else if (videoReencodedForHls) reasons.Add($"Video Transcode: This client's HLS player cannot take '{videoCodec}', and the stream has to be HLS.");
                         else if (dolbyVisionLostInHls) reasons.Add("Video Transcode: Dolby Vision with no HDR10 or HLG picture underneath only plays from the original file, and the stream has to be HLS.");
+                        else if (turnLostInHls) reasons.Add("Video Transcode: The video is stored on its side, and a copy in HLS would play that way.");
                         else if (exceedsClientSize) { }
                         else if (codecUnsupported) reasons.Add($"Video Transcode: '{videoCodec}' unsupported.");
 

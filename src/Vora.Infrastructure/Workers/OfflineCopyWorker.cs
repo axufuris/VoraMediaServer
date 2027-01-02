@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
 using Vora.Application.Downloads.Copies;
+using Vora.Application.Media;
 using Vora.Application.Settings;
 using Vora.Application.Streaming;
 using Vora.Domain.Entities.Media;
@@ -91,6 +92,7 @@ public sealed class OfflineCopyWorker(
             return;
         }
 
+        await ReadTurnAsync(services, part, cancellationToken);
         Directory.CreateDirectory(files.Folder);
         var partial = files.PartialPathOf(copy.Id);
         try
@@ -120,6 +122,13 @@ public sealed class OfflineCopyWorker(
         {
             Delete(partial);
         }
+    }
+
+    private static async Task ReadTurnAsync(IServiceProvider services, MediaPart part, CancellationToken cancellationToken)
+    {
+        if (CoverImageTracks.MainVideoTrack(part.VideoTracks) is not { Rotation: null } video) return;
+        var facts = await services.GetRequiredService<IMediaAnalyzerService>().ReadVideoStreamsAsync(part.FilePath, cancellationToken);
+        video.Rotation = facts.FirstOrDefault(fact => fact.StreamIndex == video.StreamIndex)?.Rotation;
     }
 
     private async Task PrepareSubtitlesAsync(IServiceProvider services, MediaPart part, ServerSetting settings, CancellationToken cancellationToken)

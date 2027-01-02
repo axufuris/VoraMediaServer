@@ -14,7 +14,7 @@ using Vora.Infrastructure.Persistence;
 namespace Vora.Infrastructure.Migrations
 {
     [DbContext(typeof(VoraDbContext))]
-    [Migration("20270101220720_AddOfflineCopies")]
+    [Migration("20270102023559_AddOfflineCopies")]
     partial class AddOfflineCopies
     {
         /// <inheritdoc />
@@ -2964,6 +2964,9 @@ namespace Vora.Infrastructure.Migrations
                     b.Property<string>("Profile")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
+
+                    b.Property<int?>("Rotation")
+                        .HasColumnType("integer");
 
                     b.Property<int>("StreamIndex")
                         .HasColumnType("integer");

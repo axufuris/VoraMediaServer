@@ -16,5 +16,6 @@ public class TrackStreamInfoDto
     public long? Bitrate { get; set; }
     public int? Width { get; set; }
     public int? Height { get; set; }
+    public int? Rotation { get; set; }
     public double? FrameRate { get; set; }
 }

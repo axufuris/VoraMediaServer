@@ -39,7 +39,7 @@ public partial class MediaRepository
             {
                 ex.Codec = inc.Codec; ex.Profile = inc.Profile; ex.HdrType = inc.HdrType; ex.DolbyVisionProfile = inc.DolbyVisionProfile; ex.CodecTag = inc.CodecTag;
                 ex.BitDepth = inc.BitDepth; ex.Bitrate = inc.Bitrate; ex.IsDefault = inc.IsDefault;
-                ex.Width = inc.Width; ex.Height = inc.Height; ex.FrameRate = inc.FrameRate;
+                ex.Width = inc.Width; ex.Height = inc.Height; ex.Rotation = inc.Rotation; ex.FrameRate = inc.FrameRate;
             }
             else
             {

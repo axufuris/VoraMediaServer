@@ -83,6 +83,7 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
                 .ExecuteUpdateAsync(set => set
                     .SetProperty(t => t.Width, track.Width)
                     .SetProperty(t => t.Height, track.Height)
+                    .SetProperty(t => t.Rotation, track.Rotation)
                     .SetProperty(t => t.FrameRate, track.FrameRate)
                     .SetProperty(t => t.HdrType, track.HdrType)
                     .SetProperty(t => t.DolbyVisionProfile, track.DolbyVisionProfile)
@@ -118,6 +119,7 @@ public class StreamRepository(VoraDbContext context) : IStreamRepository
                         Bitrate = vt.Bitrate,
                         Width = vt.Width,
                         Height = vt.Height,
+                        Rotation = vt.Rotation,
                         FrameRate = vt.FrameRate,
                         StreamIndex = vt.StreamIndex
                     }).ToList(),
@@ -440,6 +442,7 @@ SELECT CASE WHEN NOT quiet.""MayGoOn"" AND NOT quiet.""Open"" THEN 'Held' WHEN N
                         Bitrate = vt.Bitrate,
                         Width = vt.Width,
                         Height = vt.Height,
+                        Rotation = vt.Rotation,
                         FrameRate = vt.FrameRate,
                         StreamIndex = vt.StreamIndex
                     }).ToList(),

@@ -183,4 +183,19 @@ public sealed class OfflineCopyTests : IDisposable
         OfflineCopyUpkeep.Next([done, old, young], 100, 15, 5).Should().Be(young);
         OfflineCopyUpkeep.Next([done, old, young], 45, null, 0).Should().BeNull();
     }
+
+    [Theory]
+    [InlineData(0, 1280, 720, false)]
+    [InlineData(90, 720, 1280, true)]
+    [InlineData(180, 1280, 720, true)]
+    [InlineData(270, 720, 1280, true)]
+    public void A_phone_video_stored_on_its_side_gets_an_upright_copy(int rotation, int width, int height, bool turned)
+    {
+        var part = Part(3840, 2160, 40);
+        part.VideoTracks.Single().Rotation = rotation;
+
+        var decision = OfflineCopyRules.Decision(part, OfflineQuality.P720);
+
+        (decision.OutputWidth, decision.OutputHeight, decision.SourceIsTurned).Should().Be((width, height, turned));
+    }
 }

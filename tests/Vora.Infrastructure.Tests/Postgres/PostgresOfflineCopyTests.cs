@@ -1,3 +1,4 @@
+using Vora.Application.Analysis.Results;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Vora.Application.Analysis;
@@ -27,6 +28,7 @@ public sealed class PostgresOfflineCopyTests(PostgresDatabase database) : IClass
     private readonly IOfflineCopyEncoder _encoder = Substitute.For<IOfflineCopyEncoder>();
     private readonly IOfflineCopyFiles _files = Substitute.For<IOfflineCopyFiles>();
     private readonly ISubtitleExtractionService _subtitles = Substitute.For<ISubtitleExtractionService>();
+    private readonly IMediaAnalyzerService _analyzer = Substitute.For<IMediaAnalyzerService>();
     private readonly OfflineCopyReaders _readers = new();
     private readonly ServerSetting _settings = new();
     private Guid _movie, _part;
@@ -82,6 +84,7 @@ public sealed class PostgresOfflineCopyTests(PostgresDatabase database) : IClass
         services.AddScoped<IOfflineCopyRepository, OfflineCopyRepository>();
         services.AddSingleton(_notifier);
         services.AddSingleton(_subtitles);
+        services.AddSingleton(_analyzer);
         var settings = Substitute.For<ISystemSettingsRepository>();
         settings.GetSettingsAsync().Returns(_settings);
         services.AddSingleton(settings);
@@ -116,6 +119,19 @@ public sealed class PostgresOfflineCopyTests(PostgresDatabase database) : IClass
         var stored = (await WithAsync(r => r.GetAllAsync(Token))).Single();
         stored.Requests.Count(q => q.CollectedAt != null).Should().Be(1);
         OfflineCopyUpkeep.IsCollected(stored).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_video_scanned_before_its_turn_was_stored_is_read_before_its_copy_is_made()
+    {
+        await SeedAsync();
+        await OrderAsync();
+        Encodes(OfflineCopyOutcome.Made);
+        _analyzer.ReadVideoStreamsAsync(default!, Token).ReturnsForAnyArgs([new VideoStreamFacts(0, 3840, 2160, 30, null, Rotation: 90)]);
+
+        await LookAsync();
+
+        await _encoder.Received(1).EncodeAsync(Arg.Any<Guid>(), Arg.Is<MediaPart>(part => part.VideoTracks.Single().Rotation == 90), Arg.Any<OfflineQuality>(), Arg.Any<string>(), Arg.Any<ServerSetting>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

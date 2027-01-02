@@ -313,7 +313,7 @@ public class MediaAnalyzerManager : IMediaAnalyzerManager
             probed = true;
 
             var incomingVideo = analysis.VideoTracks.Select(v => new MediaVideoTrack
-            { StreamIndex = v.StreamIndex, Codec = v.Codec, CodecTag = v.CodecTag, Profile = v.Profile, HdrType = v.HdrType, DolbyVisionProfile = v.DolbyVisionProfile, BitDepth = v.BitDepth, Bitrate = v.Bitrate, Width = v.Width, Height = v.Height, FrameRate = v.FrameRate, IsDefault = v.IsDefault }).ToList();
+            { StreamIndex = v.StreamIndex, Codec = v.Codec, CodecTag = v.CodecTag, Profile = v.Profile, HdrType = v.HdrType, DolbyVisionProfile = v.DolbyVisionProfile, BitDepth = v.BitDepth, Bitrate = v.Bitrate, Width = v.Width, Height = v.Height, Rotation = v.Rotation, FrameRate = v.FrameRate, IsDefault = v.IsDefault }).ToList();
 
             var resolution = PartResolution.Of(part.FilePath, incomingVideo) ?? part.Resolution;
             if (resolution != part.Resolution)

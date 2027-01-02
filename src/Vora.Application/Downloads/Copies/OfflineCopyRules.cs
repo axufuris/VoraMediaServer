@@ -68,6 +68,7 @@ public static class OfflineCopyRules
             SourceVideoCodec = video?.Codec,
             SourceWidth = source?.Width ?? 0,
             SourceHeight = source?.Height ?? 0,
+            SourceIsTurned = PictureTurn.IsTurned(video?.Rotation),
             OutputWidth = output?.Width ?? 0,
             OutputHeight = output?.Height ?? Box(quality).Height,
             SelectedVideoStreamIndex = video?.StreamIndex,
@@ -144,5 +145,7 @@ public static class OfflineCopyRules
     private static long Pixels(MediaPart part) => SizeOf(part)?.Pixels ?? 0;
 
     private static FrameSize? SizeOf(MediaPart part) =>
-        CoverImageTracks.MainVideoTrack(part.VideoTracks) is { } video ? OutputSize.Source(video.Width, video.Height, part.Resolution) : null;
+        CoverImageTracks.MainVideoTrack(part.VideoTracks) is { } video
+            ? PictureTurn.Displayed(video.Width, video.Height, video.Rotation) ?? OutputSize.Source(null, null, part.Resolution)
+            : null;
 }
