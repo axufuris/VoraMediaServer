@@ -26,6 +26,21 @@ internal sealed class BookReferences(VoraDbContext context)
         return series;
     }
 
+    public async Task<decimal?> NumberInAsync(BookSeries series, Book book, Guid? workId, string givenName, decimal number, CancellationToken cancellationToken)
+    {
+        if (BookNames.TitleKey(givenName) == BookNames.TitleKey(series.Name)) return number;
+
+        var others = await context.Books.AsNoTracking()
+            .Where(b => b.SeriesId == series.Id && b.Id != book.Id && b.SeriesPosition != null && (b.SeriesPosition == number || (b.WorkId != null && b.WorkId == workId)))
+            .OrderBy(b => b.AddedAt)
+            .ThenBy(b => b.Id)
+            .Select(b => new { b.WorkId, b.SeriesPosition })
+            .ToListAsync(cancellationToken);
+        if (others.FirstOrDefault(b => b.WorkId != null && b.WorkId == workId) is { } sameWork) return sameWork.SeriesPosition;
+        var lostItsNumber = book.SeriesId == series.Id && book.SeriesPosition == null;
+        return lostItsNumber && others.Count > 0 ? null : number;
+    }
+
     public async Task<BookWork> EnsureWorkAsync(string title, string? author, Guid? bookId, CancellationToken cancellationToken)
     {
         if (await WorkOfTheSameTitleAsync(title, author, bookId, cancellationToken) is { } shared) return shared;
@@ -42,7 +57,9 @@ internal sealed class BookReferences(VoraDbContext context)
     public async Task ShareSeriesAsync(Guid workId, CancellationToken cancellationToken)
     {
         var editions = await context.Books.Where(b => b.WorkId == workId).OrderBy(b => b.AddedAt).ThenBy(b => b.Id).ToListAsync(cancellationToken);
-        if (editions.Where(b => b.SeriesId != null).MaxBy(b => b.SeriesPosition != null) is not { } known) return;
+        var ids = editions.Select(b => (Guid?)b.Id).ToList();
+        var supplied = await context.CatalogLinks.Where(l => ids.Contains(l.MediaItemId) && l.Supplied.Contains(BookDetail.Series)).Select(l => l.MediaItemId).ToListAsync(cancellationToken);
+        if (editions.Where(b => b.SeriesId != null && (b.IsSeriesFromFile || b.IsLocked(nameof(Book.Series)) || supplied.Contains(b.Id))).MaxBy(b => b.SeriesPosition != null) is not { } known) return;
 
         foreach (var book in editions.Where(b => b.SeriesPosition == null && (b.SeriesId == null || b.SeriesId == known.SeriesId) && !b.IsLocked(nameof(Book.Series))))
         {
@@ -127,7 +144,7 @@ internal sealed class BookReferences(VoraDbContext context)
             case BookDetail.Cover: book.PosterUrl = book.OriginalPosterUrl = null; break;
             case BookDetail.Genres: book.GenreNames = null; break;
             case BookDetail.Rating: (book.ThirdPartyRating1, book.ThirdPartyRating1Name) = (null, null); break;
-            case BookDetail.Series: (book.SeriesId, book.SeriesPosition) = (null, null); break;
+            case BookDetail.Series: (book.SeriesId, book.SeriesPosition, book.IsSeriesFromFile) = (null, null, false); break;
             case BookDetail.Authors: await SetPeopleAsync(book, [], [], MediaCastRole.Author, cancellationToken); break;
             case BookDetail.Narrators: await SetPeopleAsync(book, [], [], MediaCastRole.Narrator, cancellationToken); break;
         }

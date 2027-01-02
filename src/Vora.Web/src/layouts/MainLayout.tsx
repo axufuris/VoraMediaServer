@@ -420,11 +420,13 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
                     isProfileMenuOpen={isProfileMenuOpen}
                     isServerAdmin={isServerAdmin}
                     offline={offline}
+                    downloadCount={downloadsEntry?.count}
                     libraryTypes={sidebarItems.items.flatMap(item => item.mediaType ?? [])}
                     isPhoneNavOpen={isPhoneNavOpen}
                     onOpenPhoneNav={() => setIsPhoneNavOpen(true)}
                     onToggleMenu={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
                     onCloseMenu={() => setIsProfileMenuOpen(false)}
+                    onDownloads={() => { setIsProfileMenuOpen(false); navigate(downloadsPath(serverId)); }}
                     onManageServers={() => { setIsProfileMenuOpen(false); setIsServerManagerOpen(true); }}
                     onServerSettings={() => { setIsProfileMenuOpen(false); navigate(serverId ? `/admin/server/${serverId}` : '/admin'); }}
                     onClientSettings={() => { setIsProfileMenuOpen(false); navigate(serverId ? `/server/${serverId}/settings` : '/settings'); }}

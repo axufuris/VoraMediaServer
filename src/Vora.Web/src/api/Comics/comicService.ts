@@ -285,6 +285,13 @@ async function everyPage<T>(load: (skip: number) => Promise<Listing<T>>): Promis
 const mark = (action: string) => async (issueId: string, serverId?: string): Promise<ComicReadingState> =>
     (await apiClient.post<ComicReadingState>(`/comics/issues/${issueId}/${action}`, undefined, { serverId })).data;
 
+export interface ComicPictureCredits {
+    storyArcs: CatalogCredit[];
+    characters: CatalogCredit[];
+    teams: CatalogCredit[];
+    creators: CatalogCredit[];
+}
+
 export const comicService = {
     getSeriesList: async (query: ComicSeriesQuery, serverId?: string): Promise<Listing<ComicSeriesItem>> =>
         (await apiClient.get<Listing<ComicSeriesItem>>('/comics/series', { params: { ...query }, serverId })).data,
@@ -306,6 +313,14 @@ export const comicService = {
 
     getTopics: async (libraryId: string, kind: ComicTopicKind, serverId?: string): Promise<ComicTopic[]> =>
         (await apiClient.get<ComicTopic[]>('/comics/topics', { params: { libraryId, kind }, serverId })).data,
+
+    getPictureCredits: async (libraryId: string, serverId?: string): Promise<ComicPictureCredits | null> => {
+        try {
+            return (await apiClient.get<ComicPictureCredits>('/comics/picture-credits', { params: { libraryId }, serverId })).data;
+        } catch {
+            return null;
+        }
+    },
 
     getPublishers: async (libraryId: string, serverId?: string): Promise<ComicPublisher[]> =>
         (await apiClient.get<ComicPublisher[]>('/comics/publishers', { params: { libraryId }, serverId })).data,

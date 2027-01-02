@@ -21,6 +21,16 @@ public sealed record ComicIssueQuery
 
 public sealed record ComicReference(string Id, string Name);
 
+public enum ComicPictureKind
+{
+    StoryArc,
+    Character,
+    Team,
+    Creator
+}
+
+public sealed record ComicPicture(string ProviderId, string? ImageUrl, string? PageUrl);
+
 public sealed record ComicCredit(string Name, string? Id, IReadOnlyList<string> Roles);
 
 public sealed record ComicSeriesMetadata

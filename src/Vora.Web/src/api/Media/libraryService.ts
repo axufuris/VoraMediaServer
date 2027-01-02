@@ -33,6 +33,7 @@ export interface MediaLibrary {
     preferLocalArtwork: boolean;
     enableReadAlong?: boolean;
     saveReadAlongBesideBooks?: boolean;
+    readComicTextAhead?: boolean;
     hideProtectedBooks?: boolean;
     defaultAgeRating?: string | null;
 }
@@ -78,6 +79,7 @@ export interface LibraryItem {
     myRating?: number;
     genres?: string[];
     networks?: string[] | null;
+    personIds?: string[] | null;
 }
 
 export const libraryService = {

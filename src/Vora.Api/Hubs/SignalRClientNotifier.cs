@@ -22,6 +22,9 @@ public class SignalRClientNotifier(IHubContext<VoraHub> hubContext) : IClientNot
     public Task NotifyLibrariesChangedAsync() =>
         hubContext.Clients.All.SendAsync("LibrariesChanged");
 
+    public Task NotifyVideoPeopleChangedAsync() =>
+        hubContext.Clients.All.SendAsync("VideoPeopleChanged");
+
     public Task NotifyMediaItemUpdatedAsync(Guid mediaItemId) =>
         hubContext.Clients.All.SendAsync("MediaItemUpdated", mediaItemId);
 

@@ -29,7 +29,7 @@ public sealed class VoraPosterThumbnailTests : IDisposable
             Options.Create(new StoragePathsOptions { CustomArtwork = Path.Combine(_root, "server") }),
             NullLogger<ArtworkThumbnailService>.Instance,
             Substitute.For<ILocalArtworkLocator>(),
-            _posters, Substitute.For<IDrawnCovers>());
+            _posters, Substitute.For<IDrawnCovers>(), Substitute.For<Vora.Application.Artwork.Collages.ICoverCollages>());
     }
 
     public void Dispose() => Directory.Delete(_root, recursive: true);

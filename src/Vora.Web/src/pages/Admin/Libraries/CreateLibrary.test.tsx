@@ -89,3 +89,28 @@ describe('CreateLibrary intro detection', () => {
         ));
     });
 });
+
+describe('CreateLibrary comics', () => {
+    beforeEach(() => {
+        Object.values(mocks).forEach(m => m.mockReset());
+        mocks.getServerSettings.mockResolvedValue({ runDetections: 1, videoThumbnailGeneration: 0 });
+        mocks.createLibrary.mockResolvedValue(undefined);
+    });
+
+    it('offers to read comics ahead, off until the admin turns it on', async () => {
+        await renderCreate();
+        fireEvent.click(await screen.findByRole('button', { name: /Movies/ }));
+        fireEvent.click(await screen.findByText('Comics'));
+
+        const ahead = await screen.findByLabelText('Read comics ahead for Read aloud');
+        expect(ahead).not.toBeChecked();
+        fireEvent.click(ahead);
+        fireEvent.change(screen.getAllByPlaceholderText(/^e\.g\./)[0], { target: { value: 'Comics' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Create library' }));
+
+        await waitFor(() => expect(mocks.createLibrary).toHaveBeenCalledWith(
+            expect.objectContaining({ type: 8, readComicTextAhead: true }),
+            undefined,
+        ));
+    });
+});

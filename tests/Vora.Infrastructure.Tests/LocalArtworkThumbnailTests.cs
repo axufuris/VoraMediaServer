@@ -35,7 +35,7 @@ public class LocalArtworkThumbnailTests : IDisposable
             Options.Create(new StoragePathsOptions { CustomArtwork = _serverFolder }),
             NullLogger<ArtworkThumbnailService>.Instance,
             _localArtwork,
-            Substitute.For<IVoraPosterCatalog>(), Substitute.For<IDrawnCovers>());
+            Substitute.For<IVoraPosterCatalog>(), Substitute.For<IDrawnCovers>(), Substitute.For<Vora.Application.Artwork.Collages.ICoverCollages>());
     }
 
     public void Dispose() => Directory.Delete(_root, recursive: true);

@@ -9,6 +9,7 @@ import { isFullyWatched } from '../../../utils/watchState';
 import EditMetadataModal from '../EditMetadataModal';
 import FixMatchModal from '../FixMatchModal';
 import MediaInfoDialog from '../MediaInfoDialog';
+import PeoplePickerModal from '../../People/PeoplePickerModal';
 import MarkerEditorModal from '../../Admin/MarkerEditorModal';
 import AddToCollectionModal from '../../Collections/AddToCollectionModal';
 import AddToPlaylistModal from '../../Collections/AddToPlaylistModal';
@@ -18,7 +19,7 @@ import { showOf } from '../../../offline/nextEpisodes';
 import { useDownloadActions } from '../../Downloads/useDownloadActions';
 import { toggleWatched, toggleWatchlist } from './watchActions';
 
-type OpenDialog = 'info' | 'edit' | 'playlist' | 'collection' | 'match' | 'markers';
+type OpenDialog = 'info' | 'edit' | 'playlist' | 'collection' | 'match' | 'markers' | 'people';
 
 // Fix match leaves this in a title's locked fields; while it is there, nothing
 // automatic (a scan, a refresh, an NFO file) changes which title this is.
@@ -284,6 +285,7 @@ export function useMediaItemActions(media: MediaItem | null, options: MediaItemA
 
     entries.push(menuSeparator('before-organise'));
     if (isAdmin) entries.push(menuAction('edit', 'Edit metadata', () => setOpenDialog('edit')));
+    if (isAdmin && media.isHomeVideo && media.people) entries.push(menuAction('people', 'People in this video…', () => setOpenDialog('people')));
     entries.push(menuAction('playlist', 'Add to playlist', () => setOpenDialog('playlist')));
     if (isAdmin) entries.push(menuAction('collection', 'Add to collection', () => setOpenDialog('collection')));
 
@@ -344,6 +346,7 @@ export function useMediaItemActions(media: MediaItem | null, options: MediaItemA
                 onSaved={onChanged}
                 serverId={serverId}
             />
+            {openDialog === 'people' && <PeoplePickerModal purpose="set" videoIds={[media.id]} inVideo={media.people ?? undefined} serverId={serverId} onClose={close} onSaved={onChanged} />}
             <AddToPlaylistModal isOpen={openDialog === 'playlist'} onClose={close} mediaId={media.id} kind="video" serverId={serverId} />
             <MarkerEditorModal
                 isOpen={openDialog === 'markers'}

@@ -7,6 +7,7 @@ using Vora.Application.Artwork;
 using Vora.Application.Books;
 using Vora.Application.Books.Details;
 using Vora.Application.Books.Editing;
+using Vora.Application.Books.Joining;
 using Vora.Application.Books.Scanning;
 using Vora.Application.Comics;
 using Vora.Application.Comics.Scanning;
@@ -66,14 +67,14 @@ public sealed class PostgresReadingEditTests(PostgresDatabase database) : IClass
         return await act(new ReadingEditManager(new ReadingEditRepository(db, gate), new ReadingNameRepository(db, gate), comics, _thumbnails, _tasks, Substitute.For<IClientNotifier>()));
     }
 
-    private async Task<Guid> ScanBookAsync(string title, string author, string? series = null, decimal? position = null, string? publisher = null)
+    private async Task<Guid> ScanBookAsync(string title, string author, string? series = null, decimal? position = null, string? publisher = null, string folder = "read")
     {
         await using var db = database.NewContext();
         var saved = await new BookScanRepository(db, new MediaRepository(NullLogger<MediaRepository>.Instance, db), new ReferenceWriteGate()).SaveAsync(new EbookScanRecord
         {
             LibraryId = _bookLibraryId,
-            FolderPath = $"/books/{_tag}/{title}",
-            FilePath = $"/books/{_tag}/{title}/book.epub",
+            FolderPath = $"/books/{_tag}/{folder}/{title}",
+            FilePath = $"/books/{_tag}/{folder}/{title}/book.epub",
             SizeBytes = 10,
             Container = "epub",
             Publisher = publisher,
@@ -511,6 +512,39 @@ public sealed class PostgresReadingEditTests(PostgresDatabase database) : IClass
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_series_numbered_in_two_ways_joins_and_keeps_one_numbering_after_later_scans()
+    {
+        await SeedAsync();
+        var (name, other) = ($"{_tag} Harbor", $"The Chronicles of {_tag} Harbor");
+        string[] titles = ["One", "Two", "Three"];
+        var (read, listened) = (new List<Guid>(), new List<Guid>());
+        for (var i = 0; i < titles.Length; i++) read.Add(await ScanBookAsync(titles[i], Author, name, i + 1));
+        foreach (var number in new[] { 4, 5 }) await ScanBookAsync($"Later {number}", Author, name, number);
+        await DatabaseAsync(db => db.Books.Where(b => read.Contains(b.Id)).ExecuteUpdateAsync(set => set.SetProperty(b => b.Format, BookFormat.Audiobook), Token));
+        for (var i = 0; i < titles.Length; i++) listened.Add(await ScanBookAsync(titles[i], Author, other, (i + 1) % 3 + 1, folder: "heard"));
+        var extra = await ScanBookAsync("Prequel", Author, other, 1, folder: "heard");
+
+        Assert.Equal(1, await JoinAsync());
+        async Task OneNumberingAsync()
+        {
+            var kept = (await BookAsync(read[0])).SeriesId;
+            Assert.NotNull(kept);
+            for (var i = 0; i < titles.Length; i++)
+            {
+                foreach (var book in new[] { await BookAsync(read[i]), await BookAsync(listened[i]) }) Assert.Equal((kept, (decimal?)(i + 1)), (book.SeriesId, book.SeriesPosition));
+            }
+            var unnumbered = await BookAsync(extra);
+            Assert.Equal((kept, null), (unnumbered.SeriesId, unnumbered.SeriesPosition));
+        }
+        await OneNumberingAsync();
+
+        for (var i = 0; i < titles.Length; i++) await ScanBookAsync(titles[i], Author, other, (i + 1) % 3 + 1, folder: "heard");
+        await ScanBookAsync("Prequel", Author, other, 1, folder: "heard");
+        await OneNumberingAsync();
+        Assert.Equal(0, await JoinAsync());
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task Only_matches_older_than_the_rules_are_asked_about_again()
     {
         await SeedAsync();
@@ -562,6 +596,25 @@ public sealed class PostgresReadingEditTests(PostgresDatabase database) : IClass
         await DatabaseAsync(db => db.Books.Where(b => b.Id == newer).ExecuteUpdateAsync(set => set.SetProperty(b => b.WorkId, apart.Id), Token));
         Assert.Equal(1, await JoinAsync());
         Assert.Equal((await BookAsync(older)).WorkId, (await BookAsync(newer)).WorkId);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task One_book_under_two_titles_links_once_a_source_names_it()
+    {
+        await SeedAsync();
+        var (read, listened) = (await ScanBookAsync("Whale Hunt", Author), await ScanBookAsync("Long Voyage", Author));
+        await DatabaseAsync(db => db.Books.Where(b => b.Id == listened).ExecuteUpdateAsync(set => set.SetProperty(b => b.Format, BookFormat.Audiobook), Token));
+        Task<IReadOnlyList<BookToName>> AloneAsync() => DatabaseAsync(db => new WorkRepository(db).GetWithoutOtherHalfAsync(WorkIdSources.WikidataPlugin, DateTime.UtcNow.AddDays(-30), 1000, Token));
+        async Task SaveAsync(Guid id, string? work) => await DatabaseAsync(async db => { await new WorkRepository(db).SaveAsync(id, WorkIdSources.WikidataPlugin, work, Token); return true; });
+
+        (await AloneAsync()).Select(b => b.Id).Should().Contain([read, listened]);
+        await SaveAsync(read, null);
+        (await AloneAsync()).Select(b => b.Id).Should().Contain(listened).And.NotContain(read);
+        foreach (var id in new[] { read, listened }) await SaveAsync(id, "Q" + _tag);
+
+        Assert.Equal(1, await JoinAsync());
+        Assert.Equal((await BookAsync(read)).WorkId, (await BookAsync(listened)).WorkId);
+        (await AloneAsync()).Select(b => b.Id).Should().NotContain([read, listened]);
     }
 
     private static ReadingNamesBackupSection Names(VoraDbContext db)

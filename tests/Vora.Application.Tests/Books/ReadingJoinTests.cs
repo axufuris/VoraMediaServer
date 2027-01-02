@@ -174,10 +174,103 @@ public class ReadingJoinTests
     {
         string[] roots = ["/media/books", @"D:\Books"];
 
-        BookFolders.TitlesOf("The Whale: A Novel", "Ann Lee", ["/media/books/Ann Lee/Sea Tales/Book 2 - The Long Voyage (2011) [Unabridged]/Ann Lee - The Whale.m4b"], roots)
+        BookFolders.TitlesOf("The Whale: A Novel", "Ann Lee", [], ["/media/books/Ann Lee/Sea Tales/Book 2 - The Long Voyage (2011) [Unabridged]/Ann Lee - The Whale.m4b"], roots)
             .Should().Equal("whaleanovel", "whale", "longvoyage");
-        BookFolders.TitlesOf("Whale", "Ann Lee", [@"D:\Books\Ann Lee\01.m4b"], roots).Should().Equal("whale");
+        BookFolders.TitlesOf("Whale", "Ann Lee", [], [@"D:\Books\Ann Lee\01.m4b"], roots).Should().Equal("whale");
         BookFolders.Above("/elsewhere/a/b.epub", roots).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("The Long Voyage - Bo Ray", "longvoyage")]
+    [InlineData("Ann Lee - The Long Voyage - Bo Ray, Cy Fox", "longvoyage")]
+    [InlineData("The Long Voyage (Unabridged) - B. Ray (2011)", "longvoyage")]
+    [InlineData("The Long Voyage - Dee Oak", "longvoyagedeeoak")]
+    [InlineData("The Long Voyage - Bo Ray, Dee Oak", "longvoyageborayadeeoak")]
+    public void A_folder_named_after_the_narrators_too_gives_the_title_without_them(string folder, string title)
+    {
+        var titles = BookFolders.TitlesOf("01 whl", "Ann Lee", ["Bo Ray", "Cy Fox"], [$"/media/books/Ann Lee/{folder}/01.m4b"], ["/media/books"]);
+
+        titles.Should().Contain(title.Replace("boraya", "boray"));
+        titles.Contains("longvoyage").Should().Be(title == "longvoyage");
+    }
+
+    [Fact]
+    public void A_name_in_the_title_itself_is_not_taken_for_a_narrator() =>
+        BookFolders.TitlesOf("House Dune", "Ann Lee", ["House Dune"], ["/media/books/Ann Lee/The Sand - House Dune/01.m4b"], ["/media/books"]).Should().Equal("housedune", "sandhousedune");
+
+    [Fact]
+    public void Two_names_for_exactly_the_same_books_are_one_series()
+    {
+        var works = Enumerable.Range(1, 4).Select(_ => Guid.NewGuid()).ToList();
+        JoinableSeries Named(string name, params int[] numbers) => Series(name, numbers.Select(n => ((Guid?)works[n - 1], (decimal?)n)).ToArray());
+
+        Join(Named("Harbor", 1, 2, 3), Named("The Harbor Lights Chronicles", 1, 2, 3)).Should().HaveCount(1);
+        Join(Named("Harbor", 1, 2, 3), Named("Wanderers", 1, 2, 3)).Should().BeEmpty();
+        Join(Named("Harbor", 1, 2, 3), Named("Harbor (Full-Cast Editions)", 1, 2, 3)).Should().BeEmpty();
+        Join(Named("Harbor", 1, 2), Named("Harbor Lights Chronicles", 1, 2)).Should().BeEmpty();
+        Join(Named("Harbor", 1, 2, 3, 4), Named("Harbor: Long Nights", 1, 2, 3)).Should().BeEmpty();
+        Join(Named("Harbor", 1, 2, 3), Series("Harbor Lights", (works[0], 1), (works[1], 2), (works[2], 4))).Should().BeEmpty();
+        Join(Named("Harbor", 1, 2, 3), Series("Harbor Lights", (works[0], 1), (works[1], 2), (works[2], 3), (Guid.NewGuid(), null))).Should().BeEmpty();
+        Join(Named("Harbor", 1, 2, 3), Named("Harbor Lights", 1, 2, 3) with { AuthorIds = new HashSet<Guid> { Guid.NewGuid() } }).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("Harbor", "The Chronicles of Harbor", true)]
+    [InlineData("Harbor", "Harbor Cycle", true)]
+    [InlineData("The Harbor Saga", "Harbor Series", true)]
+    [InlineData("Harbor", "Harborverse", false)]
+    [InlineData("Harbor", "Harbor Trilogy", false)]
+    [InlineData("Harbor", "Harbor: Full-Cast Editions", false)]
+    [InlineData("Harbor", "The Chronicles of Long Harbor", false)]
+    public void One_name_with_two_numberings_is_one_series_when_most_books_are_the_same(string name, string other, bool isOne)
+    {
+        var works = Enumerable.Range(1, 4).Select(_ => (Guid?)Guid.NewGuid()).ToList();
+        var published = Series(name, (works[0], 1), (works[1], 2), (works[2], 3), (works[3], 4));
+        var byStory = Series(other, (works[3], 1), (works[0], 2), (works[1], null));
+
+        Join(byStory, published).Should().HaveCount(isOne ? 1 : 0);
+        if (isOne) Join(byStory, published).Should().Equal(new Join(published.Id, byStory.Id));
+        Join(published, Series(other, (works[0], 2), (Guid.NewGuid(), 1))).Should().BeEmpty();
+        Join(published, Series(other, (works[3], 1), (works[0], 2), (Guid.NewGuid(), 3), (Guid.NewGuid(), 5))).Should().BeEmpty();
+        Join(published, byStory with { AuthorIds = new HashSet<Guid> { Guid.NewGuid() } }).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void The_numbering_that_covers_more_of_the_shared_books_wins_over_the_longer_list_but_not_over_an_admin()
+    {
+        var works = Enumerable.Range(1, 5).Select(_ => (Guid?)Guid.NewGuid()).ToList();
+        var shorter = Series("Harbor", (works[0], 1), (works[1], 2));
+        var longer = Series("Harbor Cycle", (works[0], null), (works[1], 1), (works[2], 3), (works[3], 4), (works[4], 5));
+
+        Join(longer, shorter).Should().Equal(new Join(shorter.Id, longer.Id));
+        Join(longer with { IsSetByHand = true }, shorter).Should().Equal(new Join(longer.Id, shorter.Id));
+        Join(longer with { Books = [new PlacedBook(works[0], 2), .. longer.Books.Skip(1)] }, shorter).Should().Equal(new Join(longer.Id, shorter.Id));
+
+        NumberedBook[] Numbered(JoinableSeries series) => series.Books.Select(b => new NumberedBook(Guid.NewGuid(), b.WorkId, b.Position)).ToArray();
+        var (kept, merged) = (Numbered(shorter), Numbered(longer));
+        var changed = SeriesJoins.Renumber(kept, merged);
+        merged.Select(b => changed.GetValueOrDefault(b.Id, b.Position)).Should().Equal(1, 2, 3, 4, 5);
+    }
+
+    [Fact]
+    public void A_joined_series_keeps_one_numbering_and_a_number_that_is_taken_is_left_out()
+    {
+        NumberedBook Book(Guid? work, decimal? number) => new(Guid.NewGuid(), work, number);
+        var (one, two) = (Guid.NewGuid(), Guid.NewGuid());
+        var (moved, filled, same, taken, free) = (Book(one, 2), Book(two, null), Book(one, 1), Book(Guid.NewGuid(), 2), Book(Guid.NewGuid(), 5));
+
+        SeriesJoins.Renumber([Book(one, 1), Book(two, 2)], [moved, filled, same, taken, free])
+            .Should().BeEquivalentTo(new Dictionary<Guid, decimal?> { [moved.Id] = 1, [filled.Id] = 2, [taken.Id] = null });
+    }
+
+    [Fact]
+    public void One_work_under_two_titles_joins_although_another_source_lists_it_twice()
+    {
+        var (read, listened) = (Edition(BookFormat.EBook, "whalehunt", "wd:Q1", "ol:W1"), Edition(BookFormat.Audiobook, "longvoyage", "wd:Q1", "ol:W2"));
+
+        Joined(true, read, listened);
+        Joined(false, read with { WorkIds = ["gr:1", "wd:Q1"] }, listened with { WorkIds = ["gr:2", "wd:Q1"] });
+        Joined(false, read, listened with { Format = BookFormat.EBook });
     }
 
     [Fact]

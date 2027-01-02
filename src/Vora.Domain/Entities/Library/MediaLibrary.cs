@@ -25,6 +25,7 @@ public class MediaLibrary
     public bool PreferLocalArtwork { get; set; }
 
     public bool EnableReadAlong { get; set; } = true;
+    public bool ReadComicTextAhead { get; set; }
     public bool SaveReadAlongBesideBooks { get; set; }
 
     public string? DefaultAgeRating { get; set; }

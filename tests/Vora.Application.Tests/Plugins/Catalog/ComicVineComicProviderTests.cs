@@ -44,6 +44,31 @@ public sealed class ComicVineComicProviderTests
     }
 
     [Fact]
+    public async Task Pictures_of_many_characters_come_in_one_request()
+    {
+        _host.Answer("/characters/", Ok("""[{"id":6,"image":{"super_url":"https://comicvine.gamespot.com/a/torch.jpg"},"site_detail_url":"https://comicvine.gamespot.com/torch/4005-6/"},{"id":7,"image":{"super_url":"https://comicvine.gamespot.com/a/img_broken.png"}}]""", 2));
+
+        var pictures = (await _provider.GetPicturesAsync(ComicPictureKind.Character, ["6", "7", "8"], Token)).Value!;
+
+        pictures.Should().Equal(
+            new ComicPicture("6", "https://comicvine.gamespot.com/a/torch.jpg", "https://comicvine.gamespot.com/torch/4005-6/"),
+            new ComicPicture("7", null, null),
+            new ComicPicture("8", null, null));
+        _host.Requests.Should().ContainSingle().Which.Query.Should().Contain("filter=id:6%7C7%7C8");
+    }
+
+    [Fact]
+    public async Task Pictures_are_asked_for_one_by_one_when_the_list_answers_something_else()
+    {
+        _host.Answer("/story_arcs/", Ok("""[{"id":900,"image":{"super_url":"https://comicvine.gamespot.com/a/other.jpg"}}]"""))
+            .Answer("/story_arc/4045-8/", Ok("""{"id":8,"image":{"super_url":"https://comicvine.gamespot.com/a/origins.jpg"}}"""));
+
+        var pictures = (await _provider.GetPicturesAsync(ComicPictureKind.StoryArc, ["8"], Token)).Value!;
+
+        pictures.Should().Equal(new ComicPicture("8", "https://comicvine.gamespot.com/a/origins.jpg", null));
+    }
+
+    [Fact]
     public async Task A_name_and_year_choose_the_right_volume()
     {
         _host.Answer("/search/", Ok($$"""[{"id":1,"name":"Fantastic Four","start_year":"2018"},{{Volume}},{"id":3,"name":"Fantastic Four Annual","start_year":"1961"}]""", 3));

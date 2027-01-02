@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { mediaService, type Episode, type MediaItem, type Season } from '../../../api/Media/mediaService';
+import PeopleRow from '../../../components/People/PeopleRow';
 import CastRow from '../../../components/Client/Primitives/CastRow';
 import MediaExtrasRow from '../../../components/Media/MediaExtrasRow';
 import RelatedRows from '../../../components/Media/RelatedRows';
@@ -290,6 +291,8 @@ export default function MediaDetailsPage() {
         fixMatchesWatched.current = fixMatchesWatched.current.filter(watched => watched !== failedId);
         void dialog.alert({ title: alert.title, message: alert.message });
     }, [dialog]));
+
+    useSignalREvent('VideoPeopleChanged', useCallback(() => { if (media?.isHomeVideo) void reloadMedia(); }, [media?.isHomeVideo, reloadMedia]));
 
     useSignalREvent('MediaAnalysisUpdated', useCallback((updatedId: string) => {
         if (id && updatedId.toLowerCase() === id.toLowerCase()) reloadMedia();
@@ -757,6 +760,7 @@ export default function MediaDetailsPage() {
                     }))}
                     onSelect={member => navigate(serverId ? `/server/${serverId}/actor/${member.id}` : `/actor/${member.id}`)}
                 />
+                {media.isHomeVideo && media.people && <PeopleRow videoId={media.id} people={media.people} serverId={serverId} onChanged={reloadMedia} />}
                 <MediaExtrasRow videos={media.videos || []} extras={media.extras || []} serverId={serverId} />
                 <RelatedRows titleId={(media.type === 'Season' && media.tvShowId) || media.id} serverId={serverId} />
             </div>

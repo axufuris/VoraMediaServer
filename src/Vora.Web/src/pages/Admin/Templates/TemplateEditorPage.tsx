@@ -127,14 +127,14 @@ function TemplateEditor({ manifest, revision, serverId, onBack }: {
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                         <TabStrip
                             size="sm"
-                            className="flex-wrap"
+                            wraps
                             active={device}
                             onChange={setDevice}
                             tabs={(Object.keys(DEVICES) as TemplateDevice[]).map(key => ({ key, label: DEVICES[key].label }))}
                         />
                         <TabStrip
                             size="sm"
-                            className="flex-wrap"
+                            wraps
                             active={previewPage}
                             onChange={setPreviewPage}
                             tabs={(Object.keys(PREVIEW_PAGES) as PreviewPage[]).map(key => ({ key, label: PREVIEW_PAGES[key] }))}
@@ -143,7 +143,7 @@ function TemplateEditor({ manifest, revision, serverId, onBack }: {
                         <div className={!canOpenMenu ? 'invisible' : undefined}>
                             <TabStrip
                                 size="sm"
-                                className="flex-wrap"
+                                wraps
                                 active={isMenuOpen ? 'open' : 'folded'}
                                 onChange={key => setMenuOpen(key === 'open')}
                                 tabs={[{ key: 'folded', label: isHandheld(device) || menuHides(shown) ? 'Menu hidden' : 'Menu folded' }, { key: 'open', label: 'Menu open' }]}

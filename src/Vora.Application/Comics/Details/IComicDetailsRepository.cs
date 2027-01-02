@@ -12,6 +12,7 @@ public static class ComicDetail
     public const string AgeRating = "AgeRating";
     public const string People = "People";
     public const string Topics = "Topics";
+    public const string Picture = "Picture";
 }
 
 public sealed record ComicRunToLookUp
@@ -31,11 +32,16 @@ public sealed record ComicRunToLookUp
 
 public sealed record ComicIssueToLookUp(Guid Id, string Number, string? ComicVineId, IReadOnlyList<KnownCatalogLink> Links);
 
+public sealed record ComicPictureToFind(Guid LinkId, ComicPictureKind Kind, string ExternalId, string Name);
+
 public interface IComicDetailsRepository
 {
     Task<List<Guid>> GetDueRunsAsync(Guid libraryId, IReadOnlyCollection<string> providerIds, DateTime askAgainBefore, DateTime refreshedBefore, CancellationToken cancellationToken = default);
     Task<ComicRunToLookUp?> GetRunAsync(Guid runId, CancellationToken cancellationToken = default);
     Task SaveSeriesAsync(Guid runId, string providerId, ComicSeriesMetadata? found, bool isChosen, CancellationToken cancellationToken = default);
     Task SaveIssueAsync(Guid issueId, string providerId, ComicIssueMetadata? found, CancellationToken cancellationToken = default);
+    Task<bool> HasPicturesToFindAsync(Guid libraryId, IReadOnlyCollection<string> providerIds, DateTime askAgainBefore, CancellationToken cancellationToken = default);
+    Task<List<ComicPictureToFind>> GetPicturesToFindAsync(Guid libraryId, string providerId, DateTime askAgainBefore, CancellationToken cancellationToken = default);
+    Task SavePictureAsync(Guid linkId, string? pictureUrl, string? pageUrl, CancellationToken cancellationToken = default);
     Task<Guid?> AskAgainAsync(Guid seriesId, CancellationToken cancellationToken = default);
 }

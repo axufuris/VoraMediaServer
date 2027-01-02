@@ -47,7 +47,7 @@ export default function ManifestEditor({ editor, title, description, sections, p
 
             <div className="grid grid-cols-1 gap-6 px-8 pt-6 max-md:px-4 xl:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]">
                 <div className="min-w-0">
-                    <TabStrip tabs={tabs} active={section} onChange={setSection} size="sm" className="flex-wrap" />
+                    <TabStrip tabs={tabs} active={section} onChange={setSection} size="sm" wraps />
 
                     {check && (check.problem || check.warnings.length > 0) && (
                         <ul

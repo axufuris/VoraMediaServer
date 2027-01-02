@@ -38,6 +38,7 @@ Implementations live in `Vora.Infrastructure/Backups/Sections/`. `EntityTableBac
 | `users.playback-choices` | `ProfileTitlePlaybackChoices`: the version, audio and subtitle each profile picked for a title on each device, matched to the title by identity |
 | `library.media-edits` | hand-made changes on rows a scan rebuilds — see **Metadata edits** below |
 | `library.reading-names` | `BookSeriesNames`, `ComicSeriesNames`, `PersonNames`: series and people renamed or merged by hand, matched by name. Restoring merges them again (`docs/editing-books-and-comics.md`) |
+| `library.video-people` | `VideoPeople`, `VideoPersonTags`: the people of Other Videos and who is in which video, matched by file path ([`video-people.md`](video-people.md); the photo files are not in the zip) |
 | `library.collections` | admin-made `Collections` (`SystemGenerated = false`), their `CollectionItems` and the images uploaded for them (`CollectionArtwork` with `IsUserUploaded`; the image files are not in the zip) |
 | `library.smart-lists` | `SmartLists` (home rows) |
 | `library.comic-pages` | `ComicPageEdits`: the panels an admin set by hand, matched to their issue by identity |

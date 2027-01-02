@@ -87,22 +87,23 @@ public sealed class ReadingJoiner(VoraDbContext context, ReferenceWriteGate gate
             .Where(b => b.WorkId != null && b.MissingSince == null)
             .OrderBy(b => b.AddedAt)
             .ThenBy(b => b.Id)
-            .Select(b => new { b.Id, b.WorkId, b.Format, b.Title, b.Authors, b.WorkIds, b.SeriesId, b.SeriesPosition, b.WorkLinkSource })
+            .Select(b => new { b.Id, b.WorkId, b.Format, b.Title, b.Authors, b.Narrators, b.WorkIds, b.SeriesId, b.SeriesPosition, b.WorkLinkSource })
             .ToListAsync(cancellationToken);
         if (books.Count < 2) return 0;
 
         var paths = files.ToDictionary(b => b.Id, b => b.Files);
         var firstAuthors = await FirstAuthorsAsync(cancellationToken);
-        var openLibrary = await context.CatalogLinks.AsNoTracking()
-            .Where(l => l.ProviderId == OpenLibraryPlugin && l.MediaItemId != null && l.ExternalId != null)
-            .Select(l => new { l.MediaItemId, l.ExternalId })
-            .ToDictionaryAsync(l => l.MediaItemId.GetValueOrDefault(), l => $"{WorkIdSources.OpenLibrary}:{l.ExternalId}", cancellationToken);
+        var matched = (await context.CatalogLinks.AsNoTracking()
+            .Where(l => (l.ProviderId == OpenLibraryPlugin || l.ProviderId == WorkIdSources.WikidataPlugin) && l.MediaItemId != null && l.ExternalId != null)
+            .Select(l => new { l.MediaItemId, l.ProviderId, l.ExternalId })
+            .ToListAsync(cancellationToken))
+            .ToLookup(l => l.MediaItemId.GetValueOrDefault(), l => $"{(l.ProviderId == OpenLibraryPlugin ? WorkIdSources.OpenLibrary : WorkIdSources.Wikidata)}:{l.ExternalId}");
 
         var joins = EditionJoins.Find(books.Select(b => new JoinableEdition(b.Id, b.WorkId.GetValueOrDefault(), b.Format)
         {
             AuthorId = firstAuthors.TryGetValue(b.Id, out var author) ? author : null,
-            Titles = BookFolders.TitlesOf(b.Title, BookNames.SplitPeople(b.Authors).FirstOrDefault(), paths.GetValueOrDefault(b.Id) ?? [], roots),
-            WorkIds = openLibrary.TryGetValue(b.Id, out var id) ? [.. (b.WorkIds ?? []).Where(known => !known.StartsWith(WorkIdSources.OpenLibrary + ":", StringComparison.OrdinalIgnoreCase)), id] : b.WorkIds ?? [],
+            Titles = BookFolders.TitlesOf(b.Title, BookNames.SplitPeople(b.Authors).FirstOrDefault(), BookNames.SplitPeople(b.Narrators), paths.GetValueOrDefault(b.Id) ?? [], roots),
+            WorkIds = WithMatches(b.WorkIds ?? [], matched[b.Id].ToList()),
             SeriesId = b.SeriesId,
             Position = b.SeriesPosition,
             IsSetByHand = b.WorkLinkSource == BookWorkLinkSource.Manual
@@ -115,6 +116,9 @@ public sealed class ReadingJoiner(VoraDbContext context, ReferenceWriteGate gate
         }
         return joins.Count;
     }
+
+    private static List<string> WithMatches(List<string> known, List<string> matched) =>
+        [.. WorkIdSources.From(WorkIdSources.OpenLibrary, matched).Any() ? known.Except(WorkIdSources.From(WorkIdSources.OpenLibrary, known)) : known, .. matched];
 
     private async Task<int> JoinSeriesAsync(Dictionary<Guid, IReadOnlyList<string>> folders, CancellationToken cancellationToken)
     {
@@ -145,11 +149,26 @@ public sealed class ReadingJoiner(VoraDbContext context, ReferenceWriteGate gate
         foreach (var join in joins)
         {
             var pair = await context.BookSeries.Where(s => s.Id == join.KeptId || s.Id == join.MergedId).ToDictionaryAsync(s => s.Id, cancellationToken);
+            await RenumberAsync(join, cancellationToken);
             await ReadingNames.MergeAsync(context, pair[join.KeptId], pair[join.MergedId], cancellationToken);
             context.ChangeTracker.Clear();
             logger.LogInformation("Joined the book series {Merged} with {Kept}: the same author, and names and numbers that fit together.", pair[join.MergedId].Name, pair[join.KeptId].Name);
         }
         return joins.Count;
+    }
+
+    private async Task RenumberAsync(Join join, CancellationToken cancellationToken)
+    {
+        var books = (await context.Books.AsNoTracking()
+            .Where(b => b.SeriesId == join.KeptId || b.SeriesId == join.MergedId)
+            .OrderBy(b => b.AddedAt)
+            .ThenBy(b => b.Id)
+            .Select(b => new { b.Id, b.WorkId, b.SeriesPosition, b.SeriesId })
+            .ToListAsync(cancellationToken)).ToLookup(b => b.SeriesId, b => new NumberedBook(b.Id, b.WorkId, b.SeriesPosition));
+        foreach (var (id, number) in SeriesJoins.Renumber(books[join.KeptId].ToList(), books[join.MergedId].ToList()))
+        {
+            await context.Books.Where(b => b.Id == id).ExecuteUpdateAsync(set => set.SetProperty(b => b.SeriesPosition, number), cancellationToken);
+        }
     }
 
     private async Task<List<Shelved>> FilesAsync(CancellationToken cancellationToken) =>

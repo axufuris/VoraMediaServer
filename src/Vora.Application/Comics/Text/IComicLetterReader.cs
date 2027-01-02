@@ -8,5 +8,5 @@ public sealed record ComicTextModelFiles(string Finder, string Reader, string Le
 
 public interface IComicLetterReader
 {
-    Task<IReadOnlyList<ComicTextLine>> ReadAsync(byte[] picture, ComicTextModelFiles models, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ComicTextLine>> ReadAsync(byte[] picture, ComicTextModelFiles models, bool gently = false, CancellationToken cancellationToken = default);
 }

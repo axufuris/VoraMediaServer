@@ -123,6 +123,7 @@ public static class WebApplicationExtensions
     public static WebApplication MapVoraEndpoints(this WebApplication app)
     {
         app.MapActorEndpoints();
+        app.MapVideoPeopleEndpoints();
         app.MapAdminEndpoints();
         app.MapBackupEndpoints();
         app.MapMaintenanceEndpoints();

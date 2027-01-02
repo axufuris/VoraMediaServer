@@ -22,6 +22,7 @@ public class LibraryContentTests
             Title("IMG_0001", 2026),
             Title("IMG_0001", 2024)
         ]);
+        _media.GetVideoPersonIdsAsync(_library).Returns([]);
     }
 
     private static LibraryItemVM Title(string title, int year) => new()

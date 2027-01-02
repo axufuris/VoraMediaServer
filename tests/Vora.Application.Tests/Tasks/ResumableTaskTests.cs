@@ -51,6 +51,7 @@ public class ResumableTaskTests
             .AddSingleton(_libraries).AddSingleton(_books).AddSingleton(_ebookFiles).AddSingleton(_comics)
             .AddSingleton(Substitute.For<Vora.Application.Books.Joining.IWorkIdFinder>())
             .AddSingleton(Substitute.For<Vora.Application.Books.Joining.IReadingJoiner>())
+            .AddSingleton(Substitute.For<Vora.Application.Books.Joining.IWorkFinder>())
             .AddSingleton(Substitute.For<Vora.Application.Books.ReadAlong.IReadAlongManager>())
             .AddSingleton(Substitute.For<IPosterOverlayManager>())
             .AddSingleton(Substitute.For<IMusicManager>())

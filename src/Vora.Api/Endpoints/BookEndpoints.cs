@@ -151,7 +151,7 @@ public static class BookEndpoints
         }, user.GetProfileId(), user.GetMediaAccessFilter(), ct));
 
     private static async Task<IResult> ListSeriesAsync([FromQuery] Guid? libraryId, [FromQuery] BookFormat? format, [FromQuery] bool? favorite, ClaimsPrincipal user, IBookRepository books, CancellationToken ct) =>
-        Results.Ok(await books.ListSeriesAsync(libraryId, format, user.GetMediaAccessFilter(), FavoritesOf(user, favorite), ct));
+        Results.Ok(await books.ListSeriesAsync(libraryId, format, user.GetProfileId(), user.GetMediaAccessFilter(), FavoritesOf(user, favorite), ct));
 
     private static async Task<IResult> ListPeopleAsync([FromQuery] Guid? libraryId, [FromQuery] BookPersonRole? role, [FromQuery] BookFormat? format, [FromQuery] bool? favorite, ClaimsPrincipal user, IBookRepository books, CancellationToken ct) =>
         Results.Ok(await books.ListPeopleAsync(libraryId, role ?? BookPersonRole.Author, format, user.GetMediaAccessFilter(), FavoritesOf(user, favorite), ct));

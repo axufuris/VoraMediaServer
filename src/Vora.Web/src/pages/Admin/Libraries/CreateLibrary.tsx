@@ -321,6 +321,14 @@ export default function CreateLibrary() {
                                 onToggleBesideBooks={saves => handleChange('saveReadAlongBesideBooks', saves)}
                             />
                         )}
+                        {isComic && (
+                            <CheckboxRow
+                                checked={library.readComicTextAhead ?? false}
+                                onChange={isOn => handleChange('readComicTextAhead', isOn)}
+                                label="Read comics ahead for Read aloud"
+                                info={LIBRARY_INFO.comicTextAhead}
+                            />
+                        )}
 
                         {showVideoOptions && (
                             <LocalFilesFields

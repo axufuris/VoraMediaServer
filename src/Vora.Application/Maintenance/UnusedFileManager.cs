@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Vora.Application.Artwork;
 using Vora.Application.Books.ReadAlong;
 using Vora.Application.Books.Reading;
+using Vora.Application.Comics.Text;
 using Vora.Application.Posters;
 
 namespace Vora.Application.Maintenance;
@@ -129,8 +130,11 @@ public sealed partial class UnusedFileManager : IUnusedFileManager
             UnusedConvertedBooks(folders.ConvertedBooks, ebookPaths, recentCutoff));
 
         var readAlongFingerprints = await _references.GetReadAlongFingerprintsAsync(cancellationToken);
+        var comicFingerprints = await _references.GetComicTextFingerprintsAsync(cancellationToken);
+        var comicTextFolder = Path.Combine(folders.ReadAlong, ComicTextStore.FolderName);
         Add(groups, UnusedFileKind.ReadAlong, folders.ReadAlong, () =>
-            UnusedReadAlong(folders.ReadAlong, readAlongFingerprints, recentCutoff));
+            UnusedReadAlong(folders.ReadAlong, readAlongFingerprints, recentCutoff)
+                .Concat(UnusedComicText(comicTextFolder, comicFingerprints, recentCutoff)));
 
         Add(groups, UnusedFileKind.UnfinishedFiles, string.Empty, () =>
             Files(folders.ImageCache, "*.tmp", SearchOption.AllDirectories, unfinishedCutoff)
@@ -138,6 +142,7 @@ public sealed partial class UnusedFileManager : IUnusedFileManager
                 .Concat(Files(folders.AudioFingerprints, "fp_*.wav", SearchOption.TopDirectoryOnly, unfinishedCutoff))
                 .Concat(Files(folders.ConvertedBooks, "*.tmp", SearchOption.TopDirectoryOnly, unfinishedCutoff))
                 .Concat(Files(folders.ReadAlong, "*.tmp", SearchOption.TopDirectoryOnly, unfinishedCutoff))
+                .Concat(Files(comicTextFolder, "*.tmp", SearchOption.TopDirectoryOnly, unfinishedCutoff))
                 .Concat(Files(subtitleCacheRoot, "*.tmp", SearchOption.TopDirectoryOnly, unfinishedCutoff)));
 
         var recordingPaths = await _references.GetRecordingFilePathsAsync(cancellationToken);
@@ -310,6 +315,20 @@ public sealed partial class UnusedFileManager : IUnusedFileManager
         }
     }
 
+    private static IEnumerable<UnusedEntry> UnusedComicText(string root, HashSet<string> fingerprints, DateTime recentCutoff)
+    {
+        if (!Directory.Exists(root)) yield break;
+
+        foreach (var path in Directory.EnumerateFiles(root, "*" + ComicTextStore.Extension, SearchOption.TopDirectoryOnly))
+        {
+            if (fingerprints.Contains(Path.GetFileName(path)[..^ComicTextStore.Extension.Length])) continue;
+
+            var info = new FileInfo(path);
+            if (info.LastWriteTimeUtc > recentCutoff) continue;
+            yield return new UnusedEntry(path, IsFolder: false, 1, info.Length);
+        }
+    }
+
     private static IEnumerable<UnusedEntry> UnknownRecordings(string root, IEnumerable<string> recordingPaths, DateTime recentCutoff)
     {
         if (!Directory.Exists(root)) yield break;
@@ -405,7 +424,7 @@ public sealed partial class UnusedFileManager : IUnusedFileManager
     [GeneratedRegex(@"_\d{8}_\d{6}( \(\d+\))?\.(ts|mp4)$", RegexOptions.IgnoreCase)]
     private static partial Regex RecordingName();
 
-    [GeneratedRegex(@"^(media_|book_cover_|coll_|playlist_|music_|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_overlay_)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(media_|person_|book_cover_|coll_|playlist_|music_|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_overlay_)", RegexOptions.IgnoreCase)]
     private static partial Regex ArtworkFileName();
 
     [GeneratedRegex(@"^profile_", RegexOptions.IgnoreCase)]

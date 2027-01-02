@@ -1,5 +1,6 @@
 using System.Net;
 using Vora.Plugins.Dtos;
+using Vora.Plugins.Interfaces;
 using Vora.Plugins.Providers.Metron;
 
 namespace Vora.Application.Tests.Plugins.Catalog;
@@ -39,6 +40,9 @@ public sealed class MetronComicProviderTests
         (await _provider.FindSeriesAsync(new ComicSeriesQuery { Name = "Asgardians" }, Token)).Problem.Should().Be(CatalogProblem.NotConfigured);
         _host.Requests.Should().BeEmpty();
     }
+
+    [Fact]
+    public void Its_pictures_are_left_alone() => ((IComicMetadataProvider)_provider).PicturesPerRequest.Should().Be(0);
 
     [Fact]
     public async Task A_comic_vine_id_finds_the_series_exactly_with_the_token_in_the_header_only()

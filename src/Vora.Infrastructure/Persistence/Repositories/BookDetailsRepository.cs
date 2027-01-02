@@ -26,7 +26,7 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
             .Where(b => b.LibraryId == libraryId && b.MissingSince == null)
             .Where(b => context.CatalogLinks.Count(l => l.MediaItemId == b.Id
                 && providerIds.Contains(l.ProviderId)
-                && (l.ExternalId != null || l.CheckedAt >= askAgainBefore)
+                && (l.ExternalId != null && l.CheckedAt > CatalogTimes.AskNow || l.CheckedAt >= askAgainBefore)
                 && (refreshedBefore == null || l.CheckedAt >= refreshedBefore)) < providerIds.Count)
             .OrderByDescending(b => b.AddedAt)
             .ThenBy(b => b.Id)
@@ -198,8 +198,11 @@ public class BookDetailsRepository(VoraDbContext context, ReferenceWriteGate gat
         if (match.Series.Count > 0 && Takes(BookDetail.Series, nameof(Book.Series), book.SeriesId == null, true))
         {
             var place = match.Series[0];
-            book.SeriesId = (await _references.EnsureSeriesAsync(place.Name, match.Authors.FirstOrDefault()?.Name ?? book.Authors, cancellationToken)).Id;
-            book.SeriesPosition = decimal.TryParse(place.Position, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var position) && position < 100_000 ? Math.Round(position, 2) : null;
+            var series = await _references.EnsureSeriesAsync(place.Name, match.Authors.FirstOrDefault()?.Name ?? book.Authors, cancellationToken);
+            book.SeriesPosition = decimal.TryParse(place.Position, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var position) && position < 100_000
+                ? await _references.NumberInAsync(series, book, book.WorkId, place.Name, Math.Round(position, 2), cancellationToken)
+                : null;
+            book.SeriesId = series.Id;
         }
 
         var people = MediaCastRole.None;

@@ -24,7 +24,7 @@ public interface IModelPacks
     ModelPackRemoval Remove(string id);
 }
 
-public sealed class ModelPacks(IReadOnlyList<ModelPack> packs, string folder, IModelFileStore store, ILogger<ModelPacks> logger) : BackgroundService, IModelPacks
+public sealed class ModelPacks(IReadOnlyList<ModelPack> packs, string folder, IModelFileStore store, ILogger<ModelPacks> logger, Action<ModelPack>? onReady = null) : BackgroundService, IModelPacks
 {
     private readonly Lock _gate = new();
     private readonly Channel<ModelPack> _wanted = Channel.CreateUnbounded<ModelPack>();
@@ -98,6 +98,7 @@ public sealed class ModelPacks(IReadOnlyList<ModelPack> packs, string folder, IM
                 _progress.Remove(pack.Id);
                 if (error != null) _errors[pack.Id] = error;
             }
+            if (error == null) onReady?.Invoke(pack);
         }
     }
 

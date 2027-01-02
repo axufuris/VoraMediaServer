@@ -1,4 +1,5 @@
 import { apiClient } from '../client';
+import type { TaggedPerson } from './videoPeopleService';
 import type { LibraryItem } from './libraryService';
 
 export interface MediaVideo {
@@ -183,6 +184,7 @@ export interface MediaItem {
     libraryId: string;
     // In an Other Videos library. Older servers don't say.
     isHomeVideo?: boolean;
+    people?: TaggedPerson[] | null;
     libraryArtworkProviderId?: string;
     enablePreviewDetection?: boolean;
     upcomingEpisodesJson?: string;
