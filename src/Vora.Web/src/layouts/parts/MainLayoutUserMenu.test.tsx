@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { TemplateStyleContext } from '../../theme/templateStyleContext';
 import MainLayoutUserMenu from './MainLayoutUserMenu';
@@ -19,6 +19,7 @@ const bar = (path: string, homePath: string) => (
             onOpenPhoneNav={noop}
             onToggleMenu={noop}
             onCloseMenu={noop}
+            onDownloads={noop}
             onManageServers={noop}
             onServerSettings={noop}
             onClientSettings={noop}
@@ -62,6 +63,60 @@ describe('MainLayoutUserMenu Back button', () => {
         renderBar('/');
 
         expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    });
+});
+
+describe('MainLayoutUserMenu downloads', () => {
+    afterEach(cleanup);
+
+    const open = (downloadCount: number | undefined, offline = false) => {
+        const onDownloads = vi.fn();
+        render(
+            <MemoryRouter>
+                <MainLayoutUserMenu
+                    profileName="Andy"
+                    homePath="/"
+                    isProfileMenuOpen
+                    isServerAdmin
+                    offline={offline}
+                    downloadCount={downloadCount}
+                    isPhoneNavOpen={false}
+                    onOpenPhoneNav={noop}
+                    onToggleMenu={noop}
+                    onCloseMenu={noop}
+                    onDownloads={onDownloads}
+                    onManageServers={noop}
+                    onServerSettings={noop}
+                    onClientSettings={noop}
+                    onAccountSettings={noop}
+                    onPlayHistory={noop}
+                    onSwitchProfile={noop}
+                    onSignOut={noop}
+                />
+            </MemoryRouter>,
+        );
+        return onDownloads;
+    };
+
+    it('opens Downloads and says how many are on their way', () => {
+        const onDownloads = open(2);
+
+        expect(screen.getByLabelText('2 downloading').textContent).toBe('2');
+        fireEvent.click(screen.getByText('Downloads'));
+        expect(onDownloads).toHaveBeenCalledOnce();
+    });
+
+    it('has Downloads without the server too', () => {
+        open(0, true);
+
+        expect(screen.getByRole('button', { name: 'Downloads' })).toBeInTheDocument();
+        expect(screen.queryByText('Client settings')).toBeNull();
+    });
+
+    it('leaves Downloads out where nothing can be downloaded', () => {
+        open(undefined);
+
+        expect(screen.queryByText('Downloads')).toBeNull();
     });
 });
 

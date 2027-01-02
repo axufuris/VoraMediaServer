@@ -39,6 +39,17 @@ Env seeding works for the new keys like any other plugin setting (`Vora__PluginS
 
 **Every AI call goes through `IOpenAiClient`.** The "For You" rows (`OpenAiRecommendationProvider`) and the nightly movie and show embeddings (`MediaEmbeddingService`) used to call OpenAI on their own, which skipped the monthly token limit and the guardrails. Do not add another direct call: a new feature takes `IOpenAiClient`.
 
+## What is never sent
+
+**Nothing about a video in a Home Video library goes to the AI connection**, whether that is OpenAI or a server at home: these are a family's own recordings. `MediaCapabilities.MayBeSentToAi` is the one rule. Any query that picks titles for a request applies it:
+
+- the nightly vectors (`GetMediaItemsMissingEmbeddingsAsync`);
+- the titles the For You prompt names (`GetTasteContextAsync`);
+- the titles an AI Theme collection asks about (`FindNearestAsync`, `GetCandidatesAsync`);
+- AI story order (`CollectionOrderingService` leaves them out through `GetItemsKeptFromAiAsync` for a provider with `IsAiPlugin`, then puts them after the ordered titles by date, or by a year an admin locked; a collection of only such videos makes no request).
+
+Vectors made before this rule are deleted at startup (`RemoveEmbeddingsKeptFromAiAsync`). A new AI feature that sends titles must apply the rule too.
+
 ## What `AiEndpoint` tolerates
 
 Local servers differ from OpenAI in small ways. Each is handled once, here.

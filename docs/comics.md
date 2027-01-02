@@ -7,7 +7,7 @@ A Comic library (`LibraryType.Comic`) holds comics and manga. It shares reading 
 - **`ComicSeries`** is what the library page shows. Its `SeriesKey` is the title without case and punctuation, unique in the library.
 - **`ComicRun`** is one numbering of a series: "Volume 2 (2020)". It isn't a `MediaItem`. Most series have one.
 - **`ComicIssue`** is one issue, chapter, manga volume or collected edition (`ComicIssueKind`). Its `IssueKey` is unique in its run, and its files are `MediaPart` rows. A second file of the same issue is another version of it.
-- **`ComicTopic`** is a character, team or story arc, linked to issues. An arc's link holds the issue's number in it.
+- **`ComicTopic`** is a character, team or story arc, linked to issues. An arc's link holds the issue's number in it. Without a picture of its own it shows its issues' covers, and so does a creator ([combined covers](drawn-covers.md#combined-covers)).
 - Writers and artists are `Actor`s with their own `MediaCastRole` flags.
 
 Series and issues are `MediaItem`s, so locks, artwork and the trash work as they do elsewhere.
@@ -72,9 +72,20 @@ Comic read-along speaks the lettering. A page carries a `textUrl`, signed like `
 - No `textUrl` means: nothing to read aloud (no models, a credits page, or a picture that can't be read). No regions means: a page without words.
 - `OnnxComicLetterReader` finds the lines of lettering and reads them with two PaddleOCR models (PP-OCRv6 small, Apache-2.0, about 50 languages) on the processor, 1 to 3 seconds a page.
 - `ComicTextLayout.Group` joins lines into balloons: lines of about the same size, next to each other, with no outline between them (`BalloonShape`). A coloured or squared box is a caption, and large letters outside a balloon are a sound. `InOrder` sorts them panel by panel.
-- `ComicTexts` reads a page when it is first asked for and keeps the result in `ComicPageCache`. **Change its `Note` when the reading or the grouping changes.** A long strip is read in overlapping parts.
+- `ComicTexts` reads a page when it is first asked for and keeps the result in `ComicTextStore`, one file per comic (`<readalong>/comics/{fingerprint}.json.gz`). The name comes from the file's contents, so a renamed or moved comic keeps its text and a changed one is read again. Nothing ever makes room there; **Remove unused files** deletes the text of comics that have left. **Raise `ComicTextStore.Version` when the reading or the grouping changes.** A long strip is read in overlapping parts.
 - `ComicTextModelFolder` names the three files (31 MB) in `<data>/models/comic-text`. An admin downloads them on the Read-Along page, see [read-along.md](read-along.md#files-an-admin-downloads).
 - Reading aloud follows the account's read-along permission: without it there is no `textUrl`, and a page address made without it doesn't open the text.
+
+### Reading a library ahead
+
+`ComicTextManager` reads every page of a comic library in the background, so Read aloud starts at once. It takes one to three seconds a page, days for a big library, so `MediaLibrary.ReadComicTextAhead` is **off** until an admin turns it on (*Read comics ahead for Read aloud*). **Read now** on the library's Manage page reads it all once, whatever the switch says.
+
+- **When it runs by itself:** the switch is turned on, a scan of the library ends, or the text models finish downloading.
+- **It gives way.** Before each page it waits while anyone is playing something (`IServerActivity`) or another task runs (`ITaskQueueManager.IsDoingOtherWork`). Its task has `RunsBeside`, so it never takes one of the worker's three places, and it uses at most half the processor cores (`gently`). Somebody reading a page waits for one picture part at most.
+- **It goes on after a restart** or a stop: each page is stored when it is read, and a run skips what is there. Newest comics come first.
+- **`ComicTextReads`** holds one row per file: pages read of how many, and up to three failed attempts. Read now forgets the attempts. A file that isn't there at the moment is left for later. A single page that can't be drawn doesn't hold back its comic.
+- **The count:** `GET /api/libraries/{id}/comic-text` (admin) answers `total`, `ready`, `couldNotBeRead`, `isRunning`, `isWaiting` and `hasFiles`; `POST` is Read now (409 without the models). `ComicTextCard` shows it where a film library shows Marker coverage.
+- Its page pictures go in a cache of its own, emptied after each comic, so the pages people are reading stay in `ComicPageCache`.
 - Known limits: tight hand lettering can run two words together, and two balloons that touch can become one.
 
 ## The place

@@ -18,6 +18,7 @@ public static class LibraryMediaFiles
     public static bool IsBookFile(string root, string filePath, LibraryType libraryType, IReadOnlyList<string> exclude) =>
         IsSupportedFor(filePath, libraryType)
         && (libraryType == LibraryType.Audiobook || !Path.GetFileName(filePath).StartsWith('.'))
+        && !LibraryFileFilter.IsHidden(filePath, [root])
         && !LibraryFileFilter.IsExcluded(Path.GetRelativePath(root, filePath), exclude)
         && !LibraryFileFilter.IsInExcludedFolder(filePath, exclude);
 

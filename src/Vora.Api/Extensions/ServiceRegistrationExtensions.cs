@@ -579,9 +579,12 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Books.Joining.IReadingJoiner, ReadingJoiner>();
         services.AddScoped<Vora.Application.Books.Joining.IWorkIdRepository, WorkIdRepository>();
         services.AddScoped<Vora.Application.Books.Joining.IWorkIdFinder, Vora.Application.Books.Joining.WorkIdFinder>();
+        services.AddScoped<Vora.Application.Books.Joining.IWorkRepository, WorkRepository>();
+        services.AddScoped<Vora.Application.Books.Joining.IWorkFinder, Vora.Application.Books.Joining.WorkFinder>();
         services.AddScoped<Vora.Application.Books.Editing.IReadingEditRepository, ReadingEditRepository>();
         services.AddScoped<Vora.Application.Books.Editing.IReadingNameRepository, ReadingNameRepository>();
         services.AddScoped<Vora.Application.Books.ReadAlong.IReadAlongRepository, ReadAlongRepository>();
+        services.AddScoped<Vora.Application.Comics.Text.IComicTextRepository, ComicTextRepository>();
         services.AddScoped<Vora.Application.Books.Import.IReadingImportRepository, ReadingImportRepository>();
         services.AddScoped<Vora.Application.Maintenance.IStorageReferenceRepository, StorageReferenceRepository>();
         services.AddScoped<Vora.Application.Maintenance.IDatabaseSizeReader, DatabaseSizeReader>();
@@ -731,7 +734,11 @@ public static class ServiceRegistrationExtensions
             [Vora.Application.Comics.Text.ComicTextModelFolder.Pack, Vora.Application.Voices.VoiceCatalog.Pack],
             StorageRoots.Models(provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<StoragePathsOptions>>().Value),
             provider.GetRequiredService<Vora.Application.ModelFiles.IModelFileStore>(),
-            provider.GetRequiredService<ILogger<Vora.Application.ModelFiles.ModelPacks>>()));
+            provider.GetRequiredService<ILogger<Vora.Application.ModelFiles.ModelPacks>>(),
+            pack =>
+            {
+                if (pack == Vora.Application.Comics.Text.ComicTextModelFolder.Pack) provider.GetRequiredService<Vora.Application.Tasks.ITaskQueueManager>().QueueFindComicText();
+            }));
         services.AddSingleton<Vora.Application.ModelFiles.IModelPacks>(provider => provider.GetRequiredService<Vora.Application.ModelFiles.ModelPacks>());
         services.AddHostedService(provider => provider.GetRequiredService<Vora.Application.ModelFiles.ModelPacks>());
         services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookTagReader, Vora.Application.Books.Scanning.AudiobookTagReader>();
@@ -749,6 +756,8 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Comics.Panels.IComicPanels, Vora.Application.Comics.Panels.ComicPanels>();
         services.AddSingleton<Vora.Application.Comics.Text.IComicLetterReader, Vora.Infrastructure.Comics.OnnxComicLetterReader>();
         services.AddSingleton<Vora.Application.Comics.Text.IComicTextModels, Vora.Application.Comics.Text.ComicTextModelFolder>();
+        services.AddSingleton<Vora.Application.Comics.Text.IComicTextStore, Vora.Application.Comics.Text.ComicTextStore>();
+        services.AddScoped<Vora.Application.Comics.Text.IComicTextManager, Vora.Application.Comics.Text.ComicTextManager>();
         services.AddSingleton<Vora.Application.Comics.Text.IComicTexts, Vora.Application.Comics.Text.ComicTexts>();
         services.AddSingleton<Vora.Application.Voices.IVoiceFiles, Vora.Application.Voices.VoiceFolder>();
         services.AddSingleton(provider => new Vora.Application.Voices.VoiceClipCache(
@@ -972,6 +981,8 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Artwork.IVoraPosterCatalog, Vora.Application.Artwork.VoraPosterCatalog>();
         services.AddSingleton<Vora.Application.Artwork.Drawn.IDrawnCovers, Vora.Application.Artwork.Drawn.DrawnCovers>();
         services.AddScoped<Vora.Application.Artwork.Drawn.IDrawnCoverRepository, Vora.Infrastructure.Persistence.Repositories.DrawnCoverRepository>();
+        services.AddSingleton<Vora.Application.Artwork.Collages.ICoverCollages, Vora.Application.Artwork.Collages.CoverCollages>();
+        services.AddScoped<Vora.Application.Artwork.Collages.ICoverCollageRepository, Vora.Infrastructure.Persistence.Repositories.CoverCollageRepository>();
         services.AddScoped<Vora.Application.Artwork.IVoraPosterAddressRefresher, Vora.Application.Artwork.VoraPosterAddressRefresher>();
         services.AddScoped<IMetadataMappingService, MetadataMappingService>();
         services.AddScoped<Vora.Application.Metadata.IRetiredRatingsProviders, Vora.Application.Metadata.RetiredRatingsProviders>();

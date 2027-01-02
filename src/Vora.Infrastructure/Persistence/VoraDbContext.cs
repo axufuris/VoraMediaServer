@@ -63,6 +63,7 @@ public class VoraDbContext : DbContext
     public DbSet<ComicPageEdit> ComicPageEdits { get; set; }
     public DbSet<BookWork> BookWorks { get; set; }
     public DbSet<ReadAlongAsset> ReadAlongAssets { get; set; }
+    public DbSet<ComicTextRead> ComicTextReads { get; set; }
     public DbSet<CatalogLink> CatalogLinks { get; set; }
     public DbSet<UnreadableLibraryFile> UnreadableLibraryFiles { get; set; }
     public DbSet<MediaItemChapter> MediaChapters { get; set; }
@@ -975,6 +976,7 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.Language).HasMaxLength(16);
             entity.Property(e => e.FolderPath).HasMaxLength(1024);
             entity.Property(e => e.SeriesPosition).HasPrecision(8, 2);
+            entity.Property(e => e.IsSeriesFromFile).HasDefaultValue(false);
             entity.Property(e => e.WorkLinkSource).HasConversion<string>().HasMaxLength(16);
 
             entity.HasIndex(e => e.Asin);
@@ -1084,6 +1086,18 @@ public class VoraDbContext : DbContext
             entity.HasOne(e => e.Audiobook)
                   .WithMany()
                   .HasForeignKey(e => e.AudiobookId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ComicTextRead>(entity =>
+        {
+            entity.HasKey(e => e.MediaPartId);
+            entity.Property(e => e.Fingerprint).HasMaxLength(64);
+            entity.Property(e => e.LastError).HasMaxLength(500);
+
+            entity.HasOne(e => e.MediaPart)
+                  .WithOne()
+                  .HasForeignKey<ComicTextRead>(e => e.MediaPartId)
                   .OnDelete(DeleteBehavior.Cascade);
         });
 

@@ -990,14 +990,46 @@
     color: var(--vora-accent-contrast);
 }
 
+/* A row of tabs or chips. An end with more of it past the edge fades out under
+   an arrow, and a tab reached with the keys stops short of both. */
+.vora-scroll-strip {
+    --more-room: 44px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-padding-inline: var(--more-room);
+}
+
+.vora-scroll-strip.vora-row-under-nav {
+    scroll-padding-left: calc(var(--row-lead, 0px) + var(--vora-row-reach, 0px) + var(--more-room));
+}
+
+.vora-scroll-strip::-webkit-scrollbar { display: none; }
+
+.vora-scroll-strip:is([data-more-before], [data-more-after]) {
+    mask-image: linear-gradient(to right, transparent var(--before-from, -1px), #000 var(--before-to, 0px), #000 calc(100% - var(--after-to, 0px)), transparent calc(100% - var(--after-from, -1px)));
+}
+
+.vora-scroll-strip[data-more-before] { --before-from: 24px; --before-to: var(--more-room); }
+.vora-scroll-strip[data-more-after] { --after-from: 24px; --after-to: var(--more-room); }
+
+.vora-icon-button.vora-more-arrow {
+    position: absolute;
+    top: 50%;
+    z-index: 10;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    translate: 0 -50%;
+    border: 1px solid var(--vora-border-strong);
+    color: var(--vora-text-primary);
+}
+
 .vora-tab-list {
     display: flex;
     align-items: center;
     gap: 6px;
-    scrollbar-width: none;
 }
-
-.vora-tab-list::-webkit-scrollbar { display: none; }
 
 .vora-tab-list .vora-tab {
     display: inline-flex;

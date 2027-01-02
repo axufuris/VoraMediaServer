@@ -12,7 +12,7 @@ const OTHERWISE_MS = 15_000;
 const PACK_TEXT: Record<string, { title: string; detail: string }> = {
     'comic-text': {
         title: 'Comics read aloud',
-        detail: 'Lets the server read the words in speech balloons, so comics can be read aloud. Each page takes a few seconds the first time.',
+        detail: 'Lets the server read the words in speech balloons, so comics can be read aloud. Each page takes a few seconds the first time. A comic library can also have its comics read ahead: see Text for Read aloud on the library’s Manage page.',
     },
     voices: {
         title: "Vora's voices",

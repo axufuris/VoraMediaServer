@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import ScrollStrip from './ScrollStrip';
 
 export interface TabDefinition<TKey extends string> {
     key: TKey;
@@ -12,6 +13,8 @@ interface TabStripProps<TKey extends string> {
     active: TKey;
     onChange: (key: TKey) => void;
     size?: 'sm' | 'md';
+    /** A strip wraps where the screen is wide and scrolls on a phone, unless this says which. */
+    wraps?: boolean;
     className?: string;
 }
 
@@ -21,7 +24,7 @@ interface TabsProps<TKey extends string> extends TabStripProps<TKey> {
     actions?: ReactNode;
 }
 
-export function TabStrip<TKey extends string>({ tabs, active, onChange, size = 'md', className }: TabStripProps<TKey>) {
+export function TabStrip<TKey extends string>({ tabs, active, onChange, size = 'md', wraps, className }: TabStripProps<TKey>) {
     const listRef = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
         const list = listRef.current;
@@ -34,7 +37,7 @@ export function TabStrip<TKey extends string>({ tabs, active, onChange, size = '
 
     // A mouse can't swipe to the tabs past the edge, so they go on a second line. A phone swipes.
     return (
-        <div ref={listRef} role="tablist" data-size={size} className={`vora-tab-list min-w-0 overflow-x-auto md:flex-wrap ${className ?? ''}`}>
+        <ScrollStrip ref={listRef} role="tablist" data-size={size} boxClassName={className} className={`vora-tab-list ${wraps === undefined ? 'md:flex-wrap' : wraps ? 'flex-wrap' : ''}`}>
             {tabs.map(tab => (
                 <button
                     key={tab.key}
@@ -49,7 +52,7 @@ export function TabStrip<TKey extends string>({ tabs, active, onChange, size = '
                     {tab.badge}
                 </button>
             ))}
-        </div>
+        </ScrollStrip>
     );
 }
 

@@ -47,6 +47,8 @@ Two files of the same resolution (`Beach Day.mov` and `Beach Day.mp4`) stay two 
 
 Without this, enrichment would search TMDB for a film called "Beach Day".
 
+**Nothing is sent to the AI connection** either: no vectors, no For You prompt, no theme or story-order request (`docs/ai-connection.md`, What is never sent). For You's AI rows and "Because you watched" therefore never suggest these videos; the rows that only read the library still can.
+
 ## Posters from the video itself
 
 When nothing sits beside a home video, `MetadataFetchService.FindLocalArtworkAsync` asks `VideoFrameArtworkService` for a poster and a backdrop, whichever is missing. The result goes into the artwork list like any other source (`ProviderId` `video_frame`), so `ApplyArtworkAsync` sets it, the artwork picker lists it, and a locked or uploaded poster still wins. Every path that refreshes artwork reaches it: library enrichment, the folder watcher's new file, and a manual refresh.

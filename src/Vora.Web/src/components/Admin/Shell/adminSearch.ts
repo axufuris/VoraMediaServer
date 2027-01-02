@@ -85,6 +85,7 @@ const SETTINGS: AdminSearchEntry[] = [
     { label: 'Delete titles that stay missing', path: '/admin/media-trash', icon: 'trash', place: 'Media Trash', keywords: ['retention', 'auto delete', 'purge', 'keep missing media'] },
     { label: 'Speech model', path: '/admin/read-along', icon: 'mic', place: 'Read-Along', keywords: ['whisper', 'download', 'audiobook'] },
     { label: 'Comics read aloud', path: '/admin/read-along', icon: 'mic', place: 'Read-Along', keywords: ['speech balloons', 'ocr', 'download'] },
+    { label: 'Read comics ahead for Read aloud', path: '/admin/libraries', icon: 'folder', place: 'Libraries · Manage a comic library', keywords: ['ocr', 'comic text', 'speech balloons', 'text read'] },
     { label: 'Default voices for reading aloud', path: '/admin/read-along', icon: 'mic', place: 'Read-Along', keywords: ['narrator', 'speech', 'comics', 'e-books', 'tts'] },
     { label: "Vora's voices", path: '/admin/read-along', icon: 'mic', place: 'Read-Along', keywords: ['text to speech', 'tts', 'kokoro', 'download'] },
     { label: 'Merge duplicate TV shows', path: '/admin/dedupe', icon: 'copy', place: 'Duplicates', keywords: ['two entries'] },

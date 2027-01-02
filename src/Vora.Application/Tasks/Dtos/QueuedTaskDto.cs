@@ -36,4 +36,6 @@ public class QueuedTaskDto
     public Action? OnCancelled { get; set; }
 
     public TaskRecipe? Recipe { get; set; }
+
+    public bool RunsBeside { get; set; }
 }

@@ -42,7 +42,7 @@ export function TvHomePage() {
         <div className="relative pb-6">
             <TvBackdrop url={title.backdropUrl} />
             <div className="relative flex items-center gap-3 pl-10 pr-5 pt-2 [zoom:0.9]">
-                <TabStrip className="flex-1 flex-nowrap!" active={tab} onChange={setTab} tabs={HOME_TABS} />
+                <TabStrip className="flex-1" wraps={false} active={tab} onChange={setTab} tabs={HOME_TABS} />
                 <HolidayBanner className="max-w-[280px]" />
                 <Button size="sm">Customize</Button>
                 <Clock />

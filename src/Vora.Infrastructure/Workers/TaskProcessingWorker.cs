@@ -38,6 +38,7 @@ public class TaskProcessingWorker : BackgroundService
         var runningKeys = new HashSet<string>(StringComparer.Ordinal);
         var inFlight = new List<Task>();
         var runningCount = 0;
+        var besideCount = 0;
         var producerDone = false;
         // Not disposed: this outlives some running-task continuations that signal
         // it in their finally block; a `using` would risk an ObjectDisposedException.
@@ -85,16 +86,20 @@ public class TaskProcessingWorker : BackgroundService
                     // already in flight, up to the concurrency cap. A task whose
                     // key is busy stays pending (preserving FIFO within a key)
                     // and is retried when that key frees.
-                    for (int i = 0; i < pending.Count && runningCount + toStart.Count < MaxConcurrency; i++)
+                    var taken = runningCount;
+                    for (int i = 0; i < pending.Count; i++)
                     {
                         var task = pending[i];
+                        if (!task.RunsBeside && taken >= MaxConcurrency) continue;
                         if (runningKeys.Contains(task.ResourceKey)) continue;
+                        if (task.RunsBeside) besideCount++;
+                        else taken++;
                         runningKeys.Add(task.ResourceKey);
                         toStart.Add(task);
                     }
                     foreach (var t in toStart) pending.Remove(t);
-                    runningCount += toStart.Count;
-                    drained = producerDone && pending.Count == 0 && runningCount == 0;
+                    runningCount = taken;
+                    drained = producerDone && pending.Count == 0 && runningCount == 0 && besideCount == 0;
                 }
 
                 foreach (var task in toStart)
@@ -110,7 +115,8 @@ public class TaskProcessingWorker : BackgroundService
                             lock (gate)
                             {
                                 runningKeys.Remove(task.ResourceKey);
-                                runningCount--;
+                                if (task.RunsBeside) besideCount--;
+                                else runningCount--;
                             }
                             Signal();
                         }

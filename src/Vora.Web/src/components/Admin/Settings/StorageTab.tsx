@@ -21,7 +21,7 @@ const KIND_TEXT: Record<UnusedFileKind, { label: string; detail: string }> = {
     SubtitleCache: { label: 'Subtitle cache', detail: 'Subtitles extracted from video files for streaming.' },
     RemovedPlugins: { label: 'Uninstalled plugins', detail: 'Plugin files left after an uninstall.' },
     ConvertedBooks: { label: 'Converted e-books', detail: 'Kindle books turned into EPUB for reading. Made again when one is opened.' },
-    ReadAlong: { label: 'Read-along timings', detail: 'Timings of books that have left the library or whose files have changed.' },
+    ReadAlong: { label: 'Read-along timings and comic text', detail: 'Timings of books, and the text of comic pages, that have left the library or whose files have changed.' },
     UnfinishedFiles: { label: 'Unfinished files', detail: 'Temporary files over a day old, left by a restart or crash.' },
     Recordings: { label: 'Recordings Vora doesn’t know about', detail: 'Never removed here. Move or delete them yourself.' },
 };

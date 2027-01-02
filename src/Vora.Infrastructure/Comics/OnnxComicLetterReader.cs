@@ -24,25 +24,26 @@ public sealed class OnnxComicLetterReader : IComicLetterReader, IDisposable
     private static readonly DecoderOptions FirstFrame = new() { MaxFrames = 1 };
 
     private readonly Lock _gate = new();
-    private Models? _models;
+    private readonly Dictionary<int, Models> _models = [];
 
-    public Task<IReadOnlyList<ComicTextLine>> ReadAsync(byte[] picture, ComicTextModelFiles models, CancellationToken cancellationToken = default) =>
-        Task.Run<IReadOnlyList<ComicTextLine>>(() => Read(picture, Opened(models), cancellationToken), cancellationToken);
+    public Task<IReadOnlyList<ComicTextLine>> ReadAsync(byte[] picture, ComicTextModelFiles models, bool gently = false, CancellationToken cancellationToken = default) =>
+        Task.Run<IReadOnlyList<ComicTextLine>>(() => Read(picture, Opened(models, gently), cancellationToken), cancellationToken);
 
     public void Dispose()
     {
-        _models?.Dispose();
-        _models = null;
+        foreach (var models in _models.Values) models.Dispose();
+        _models.Clear();
     }
 
-    private Models Opened(ComicTextModelFiles files)
+    private Models Opened(ComicTextModelFiles files, bool gently)
     {
+        var cores = gently ? Math.Clamp(Environment.ProcessorCount / 2, 1, Cores) : Math.Min(Cores, Environment.ProcessorCount);
         lock (_gate)
         {
-            if (_models?.Files == files) return _models;
-            _models?.Dispose();
-            _models = null;
-            return _models = new Models(files);
+            if (_models.TryGetValue(cores, out var known) && known.Files == files) return known;
+            _models.Remove(cores);
+            known?.Dispose();
+            return _models[cores] = new Models(files, cores);
         }
     }
 
@@ -134,11 +135,11 @@ public sealed class OnnxComicLetterReader : IComicLetterReader, IDisposable
 
     private sealed class Models : IDisposable
     {
-        public Models(ComicTextModelFiles files)
+        public Models(ComicTextModelFiles files, int cores)
         {
             Files = files;
             Letters = LetterList.Read(File.ReadLines(files.Letters));
-            using var options = new SessionOptions { IntraOpNumThreads = Math.Min(Cores, Environment.ProcessorCount), LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR };
+            using var options = new SessionOptions { IntraOpNumThreads = cores, LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR };
             Finder = new InferenceSession(files.Finder, options);
             Reader = new InferenceSession(files.Reader, options);
         }

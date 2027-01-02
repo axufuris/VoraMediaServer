@@ -24,7 +24,7 @@ public interface IComicPageManager
     Task<ComicPageImage?> OpenPageAsync(string token, int index, int? width, ComicPiece? piece, CancellationToken cancellationToken = default);
 }
 
-public sealed class ComicPageManager(IComicRepository comics, IComicReader reader, IComicPanels panels, IComicTexts texts, IComicPageEditRepository edits, IStreamingTokenSigner signer, ILogger<ComicPageManager> logger) : IComicPageManager
+public sealed class ComicPageManager(IComicRepository comics, IComicReader reader, IComicPanels panels, IComicTexts texts, IComicTextRepository textReads, IComicPageEditRepository edits, IStreamingTokenSigner signer, ILogger<ComicPageManager> logger) : IComicPageManager
 {
     public const string FileIsGone = "The comic's file can't be found. It may have been moved or its drive may be offline.";
     public const string CouldNotBeRead = "The comic's file could not be read.";
@@ -125,9 +125,12 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
         using var inComic = logger.BeginScope(About(part.IssueId, part.Path, ReadingJobs.Text));
         try
         {
-            if ((await reader.GetPagesAsync(part.Path, cancellationToken)).ElementAtOrDefault(index) is not { } page) return null;
+            var pages = await reader.GetPagesAsync(part.Path, cancellationToken);
+            if (pages.ElementAtOrDefault(index) is not { } page) return null;
+            var found = await texts.FindAsync(part.Path, index, cancellationToken);
+            if (found.IsNew) await CountAsync(part.FileId, part.Path, pages, cancellationToken);
             var (shown, _) = await PanelsOnAsync(part.IssueId, part.Path, page, rightToLeft, cancellationToken);
-            var regions = ComicTextLayout.InOrder(await texts.FindAsync(part.Path, index, cancellationToken), shown, rightToLeft, page.IsDoublePage);
+            var regions = ComicTextLayout.InOrder(found.Regions, shown, rightToLeft, page.IsDoublePage);
             return new ComicTextsVM
             {
                 Regions = regions.Select(region => new ComicTextRegionVM
@@ -149,6 +152,19 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
         }
     }
 
+    private async Task CountAsync(Guid fileId, string path, IReadOnlyList<ComicPage> pages, CancellationToken cancellationToken)
+    {
+        var progress = await texts.GetProgressAsync(path, pages, cancellationToken);
+        await textReads.SaveAsync(new ComicTextRead
+        {
+            MediaPartId = fileId,
+            Fingerprint = progress.Fingerprint,
+            Version = ComicTextStore.Version,
+            PagesRead = progress.PagesRead,
+            Pages = progress.Pages
+        }, cancellationToken: cancellationToken);
+    }
+
     private static LogSubject About(Guid issueId, string path, string job) => new() { Item = Path.GetFileName(path), ItemId = issueId, Job = job };
 
     private async Task<(IReadOnlyList<ComicPanel> Panels, bool IsEdited)> PanelsOnAsync(Guid issueId, string path, ComicPage page, bool rightToLeft, CancellationToken cancellationToken)
@@ -158,7 +174,7 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
         return (ComicPanelOrder.Sort(found, rightToLeft, page.IsDoublePage), false);
     }
 
-    private async Task<(Guid IssueId, string Path, bool HasText)?> FileForAsync(string token, int index, CancellationToken cancellationToken)
+    private async Task<(Guid IssueId, Guid FileId, string Path, bool HasText)?> FileForAsync(string token, int index, CancellationToken cancellationToken)
     {
         if (index < 0
             || !signer.TryVerify(token, Scope, out var payload)
@@ -168,7 +184,7 @@ public sealed class ComicPageManager(IComicRepository comics, IComicReader reade
         {
             return null;
         }
-        return (await comics.GetFilesAsync(issueId, cancellationToken)).FirstOrDefault(f => f.Id == fileId) is { } part ? (issueId, part.Path, rest is [WithText]) : null;
+        return (await comics.GetFilesAsync(issueId, cancellationToken)).FirstOrDefault(f => f.Id == fileId) is { } part ? (issueId, fileId, part.Path, rest is [WithText]) : null;
     }
 
     private static async Task<ComicPageImage> CutAsync(ComicPageImage page, ComicPiece piece, CancellationToken cancellationToken)

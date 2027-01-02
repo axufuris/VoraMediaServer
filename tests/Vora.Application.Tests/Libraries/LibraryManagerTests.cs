@@ -754,6 +754,22 @@ public class LibraryManagerTests
         _queue.Received(1).QueueLocalMetadataSync(library.Id, "Library");
     }
 
+    [Theory]
+    [InlineData(LibraryType.Comic, true)]
+    [InlineData(LibraryType.EBook, false)]
+    public async Task Turning_on_reading_comics_ahead_starts_it_once_and_only_for_comics(LibraryType type, bool kept)
+    {
+        var library = Held(type);
+        Task SaveAhead(bool? ahead) => _manager.UpdateLibraryAsync(library.Id, new UpdateLibraryRequest { Name = library.Name, FolderPaths = library.FolderPaths.ToList(), ReadComicTextAhead = ahead });
+
+        await SaveAhead(true);
+        await SaveAhead(true);
+        await SaveAhead(null);
+
+        library.ReadComicTextAhead.Should().Be(kept);
+        _queue.Received(kept ? 1 : 0).QueueReadComicText(library.Id, "Library");
+    }
+
     [Fact]
     public async Task A_client_that_does_not_know_these_settings_leaves_them_as_they_are()
     {

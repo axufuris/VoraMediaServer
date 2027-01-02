@@ -2190,14 +2190,17 @@ public partial class MediaRepository : IMediaRepository
     public Task<MissingFile> MarkMediaMissingByFilePathAsync(string filePath, ISeriesMultiAudioCanvases canvases) =>
         MarkFileMissingAsync(filePath, canvases);
 
-    private async Task<MissingFile> MarkFileMissingAsync(string filePath, ISeriesMultiAudioCanvases? seriesCanvases)
+    public Task<MissingFile> LeaveOutFileAsync(string filePath, ISeriesMultiAudioCanvases canvases) =>
+        MarkFileMissingAsync(filePath, canvases, evenIfThere: true);
+
+    private async Task<MissingFile> MarkFileMissingAsync(string filePath, ISeriesMultiAudioCanvases? seriesCanvases, bool evenIfThere = false)
     {
         // The folder watcher fires this from a "file deleted" event, but on a
         // network share a transient enumeration blip (or an atomic move/rename
         // during an import) can report a deletion for a file that is still there.
         // Re-verify the file is actually gone before dropping the part and
         // trashing the item, so a present file is never soft-deleted.
-        if (System.IO.File.Exists(filePath)) return MissingFile.None;
+        if (!evenIfThere && System.IO.File.Exists(filePath)) return MissingFile.None;
 
         var item = await _context.MediaItems
             .Include(m => m.MediaParts)
@@ -2825,6 +2828,14 @@ public partial class MediaRepository : IMediaRepository
             .OrderBy(p => p.NameKey)
             .Select(p => new TaggedPersonVM { Id = p.Id, Name = p.Name, PhotoUrl = p.PhotoUrl })
             .ToListAsync();
+
+    public async Task<IReadOnlySet<Guid>> GetItemsKeptFromAiAsync(IReadOnlyCollection<Guid> mediaItemIds) =>
+        await _context.MediaItems
+            .AsNoTracking()
+            .Where(m => mediaItemIds.Contains(m.Id))
+            .Where(MediaCapabilities.MayBeSentToAi.Not())
+            .Select(m => m.Id)
+            .ToHashSetAsync();
 
     public Task<bool> IsHomeVideoLibraryAsync(Guid libraryId) =>
         _context.MediaLibraries.AnyAsync(l => l.Id == libraryId && l.Type == LibraryType.HomeVideo);

@@ -13,7 +13,7 @@ export const STORAGE_KIND_TEXT: Record<AppStorageKind, { label: string; detail: 
     SubtitleCache: { label: 'Subtitle cache', detail: 'Subtitles taken out of video files for streaming. Made again when needed.' },
     ConvertedBooks: { label: 'Converted e-books', detail: 'Kindle books (MOBI, AZW3) turned into EPUB for the reader. Made again when needed.' },
     ComicPages: { label: 'Comic pages', detail: 'Comic pages resized for the screen they are read on. Keeps itself under 4 GB and is made again as needed.' },
-    ReadAlong: { label: 'Read-along timings', detail: 'When each sentence of a book is spoken in its audiobook. Making them again means listening to the audiobook again. Files saved beside your books aren’t counted here.' },
+    ReadAlong: { label: 'Read-along timings and comic text', detail: 'When each sentence of a book is spoken in its audiobook, and the words read from comic pages. Making them again means going through the audiobooks and comics again. Files saved beside your books aren’t counted here.' },
     OfflineCopies: { label: 'Smaller copies for saving offline', detail: 'Films and episodes made smaller for a phone or tablet. Each is removed once it has been collected, or after 7 days. The limit is under Playback.' },
     SpeechModels: { label: 'Speech models', detail: 'What the server listens to audiobooks with, and reads comics and speaks with. Remove them under Read-Along.' },
     ActiveTranscodes: { label: 'Active transcodes', detail: 'Video of the streams being converted right now. Cleared when they stop.' },

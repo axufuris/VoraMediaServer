@@ -9,6 +9,7 @@ public interface IStorageReferenceRepository
     Task<SubtitleFileReferences> GetSubtitleFileReferencesAsync(CancellationToken cancellationToken = default);
     Task<List<string>> GetOriginalPosterUrlsAsync(CancellationToken cancellationToken = default);
     Task<HashSet<string>> GetReadAlongFingerprintsAsync(CancellationToken cancellationToken = default);
+    Task<HashSet<string>> GetComicTextFingerprintsAsync(CancellationToken cancellationToken = default);
     Task<List<string>> GetEbookFilePathsAsync(CancellationToken cancellationToken = default);
     Task<List<string>> GetRecordingFilePathsAsync(CancellationToken cancellationToken = default);
 }

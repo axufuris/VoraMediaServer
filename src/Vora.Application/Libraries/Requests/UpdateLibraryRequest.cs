@@ -33,4 +33,5 @@ public class UpdateLibraryRequest
     public bool? PreferLocalArtwork { get; set; }
     public bool? EnableReadAlong { get; set; }
     public bool? SaveReadAlongBesideBooks { get; set; }
+    public bool? ReadComicTextAhead { get; set; }
 }

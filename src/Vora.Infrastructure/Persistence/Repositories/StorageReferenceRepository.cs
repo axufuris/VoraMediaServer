@@ -112,6 +112,13 @@ public sealed class StorageReferenceRepository : IStorageReferenceRepository
         .OfType<string>()
         .ToHashSet(StringComparer.Ordinal);
 
+    public Task<HashSet<string>> GetComicTextFingerprintsAsync(CancellationToken cancellationToken = default) =>
+        _context.ComicTextReads
+            .AsNoTracking()
+            .Where(r => r.Fingerprint != null)
+            .Select(r => r.Fingerprint ?? string.Empty)
+            .ToHashSetAsync(StringComparer.Ordinal, cancellationToken);
+
     public Task<List<string>> GetRecordingFilePathsAsync(CancellationToken cancellationToken = default) =>
         _context.IptvRecordingSessions
             .AsNoTracking()
