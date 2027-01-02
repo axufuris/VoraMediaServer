@@ -119,6 +119,7 @@ public class DvrRecordingService : IDvrRecordingService
     private static readonly TimeSpan StopWait = TimeSpan.FromSeconds(30);
     private const int LoggedErrorLength = 1500;
     private const long SmallestKeptRecordingBytes = 5 * 1024 * 1024;
+    private static readonly TimeSpan UnreachableAfterRestartDelay = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan MissingFileWait = TimeSpan.FromHours(1);
     private const string EndedEarlyReason = "Stream exited prematurely or generated empty file.";
     public const string KeptEndingReason = "The channel's stream kept ending after a few seconds, so the recording stopped.";
@@ -362,6 +363,7 @@ public class DvrRecordingService : IDvrRecordingService
         {
             var input = await _liveInputs.ResolveAsync(upstream, token);
             var started = DateTime.UtcNow;
+            var lengthBefore = fs.Length;
             var process = new Process { StartInfo = BuildRecordingProcessInfo(input, upstream.Policy) };
             activeRec.AttachProcess(process);
             process.Start();
@@ -377,13 +379,21 @@ public class DvrRecordingService : IDvrRecordingService
 
             activeRec.EndCurrentProcess();
             var stderr = await stderrTask;
-            activeRec.Runs.Ended(DateTime.UtcNow - started);
+            var nothingSinceRestart = activeRec.CutShortByRestart && !activeRec.Runs.EverRanLong && fs.Length == lengthBefore;
+            if (!nothingSinceRestart) activeRec.Runs.Ended(DateTime.UtcNow - started);
 
             if (token.IsCancellationRequested || DateTime.UtcNow >= endTime) break;
 
             if (!string.IsNullOrWhiteSpace(stderr))
             {
                 _logger.LogWarning("[DVR] FFmpeg stopped reading the stream for session {SessionId}: {Output}", sessionId, LastPart(IptvUrlRedactor.Redact(stderr, secret)));
+            }
+
+            if (nothingSinceRestart)
+            {
+                _logger.LogWarning("[DVR] The channel of session {SessionId} sends nothing yet after the restart. Trying again in {Seconds} seconds.", sessionId, (int)UnreachableAfterRestartDelay.TotalSeconds);
+                await Task.Delay(UnreachableAfterRestartDelay, token);
+                continue;
             }
 
             if (activeRec.Runs.KeepsEnding)

@@ -70,14 +70,31 @@ public sealed class DvrResumeRecordingTests : IDisposable
     {
         Assert.SkipUnless(FfmpegTool.IsAvailable(), FfmpegTool.SkipReason);
         var cancellationToken = TestContext.Current.CancellationToken;
-        var session = Interrupted(await SampleAsync(cancellationToken));
-        var service = Service($"http://127.0.0.1:{UnusedPort()}/live.ts");
+        var sample = await SampleAsync(cancellationToken);
+        var session = Interrupted(sample);
+        var service = Service(Serve(sample, chunkDelay: TimeSpan.Zero, sentBytes: 1_000_000));
 
         await service.ResumeRecordingAsync(session.Id);
         await WaitUntilAsync(() => session.Status != IptvRecordingSessionStatus.Recording, cancellationToken);
 
         session.Status.Should().Be(IptvRecordingSessionStatus.Completed);
         Length(session).Should().BeGreaterThanOrEqualTo(FirstPartBytes);
+    }
+
+    [Fact]
+    public async Task A_channel_that_comes_back_later_than_the_server_is_waited_for()
+    {
+        Assert.SkipUnless(FfmpegTool.IsAvailable(), FfmpegTool.SkipReason);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var sample = await SampleAsync(cancellationToken);
+        var session = Interrupted(sample);
+        var service = Service(Serve(sample, chunkDelay: TimeSpan.FromMilliseconds(60), refusedFor: TimeSpan.FromSeconds(15)));
+
+        await service.ResumeRecordingAsync(session.Id);
+        await WaitUntilAsync(() => Length(session) > FirstPartBytes + 1_000_000, cancellationToken);
+        await service.StopRecordingAsync(session.Id);
+
+        session.Status.Should().Be(IptvRecordingSessionStatus.Completed);
     }
 
     private const int SampleSeconds = 30;
@@ -152,29 +169,22 @@ public sealed class DvrResumeRecordingTests : IDisposable
         return (times[^1] - times[0]) * double.Parse(timeBase[0], CultureInfo.InvariantCulture) / double.Parse(timeBase[1], CultureInfo.InvariantCulture);
     }
 
-    private static int UnusedPort()
-    {
-        var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        var port = ((IPEndPoint)probe.LocalEndpoint).Port;
-        probe.Stop();
-        return port;
-    }
-
-    private string Serve(string sample, TimeSpan chunkDelay)
+    private string Serve(string sample, TimeSpan chunkDelay, int? sentBytes = null, TimeSpan refusedFor = default)
     {
         _listener.Start();
-        _ = AcceptAsync(File.ReadAllBytes(sample), chunkDelay, _serving.Token);
+        var stream = File.ReadAllBytes(sample);
+        _ = AcceptAsync(stream[..(sentBytes ?? stream.Length)], chunkDelay, DateTime.UtcNow + refusedFor, _serving.Token);
         return $"http://127.0.0.1:{((IPEndPoint)_listener.LocalEndpoint).Port}/live.ts";
     }
 
-    private async Task AcceptAsync(byte[] stream, TimeSpan chunkDelay, CancellationToken cancellationToken)
+    private async Task AcceptAsync(byte[] stream, TimeSpan chunkDelay, DateTime opensAt, CancellationToken cancellationToken)
     {
         try
         {
             while (true)
             {
                 using var client = await _listener.AcceptTcpClientAsync(cancellationToken);
+                if (DateTime.UtcNow < opensAt) continue;
                 try
                 {
                     await SendAsync(client.GetStream(), stream, chunkDelay, cancellationToken);
@@ -192,7 +202,7 @@ public sealed class DvrResumeRecordingTests : IDisposable
     private static async Task SendAsync(NetworkStream network, byte[] stream, TimeSpan chunkDelay, CancellationToken cancellationToken)
     {
         await network.ReadAsync(new byte[8192], cancellationToken);
-        await network.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: video/mp2t\r\nConnection: close\r\n\r\n"), cancellationToken);
+        await network.WriteAsync(Encoding.ASCII.GetBytes($"HTTP/1.1 200 OK\r\nContent-Type: video/mp2t\r\nContent-Length: {stream.Length}\r\nConnection: close\r\n\r\n"), cancellationToken);
         for (var offset = 0; offset < stream.Length; offset += 65536)
         {
             await network.WriteAsync(stream.AsMemory(offset, Math.Min(65536, stream.Length - offset)), cancellationToken);
