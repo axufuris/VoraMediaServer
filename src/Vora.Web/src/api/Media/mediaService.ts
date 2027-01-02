@@ -234,6 +234,8 @@ export interface RelatedRow {
     kind: 'Collection' | 'Similar';
     title: string;
     collectionId?: string | null;
+    // The collection holds more than `items`, so there is a reason to open it.
+    hasMore?: boolean;
     items: LibraryItem[];
 }
 

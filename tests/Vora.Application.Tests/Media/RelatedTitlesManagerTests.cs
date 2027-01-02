@@ -63,6 +63,29 @@ public class RelatedTitlesManagerTests
         row.Items.Select(i => i.Id).Should().Equal(first.Id, third.Id);
     }
 
+    [Theory]
+    [InlineData(2, 2, false)]
+    [InlineData(20, 20, false)]
+    [InlineData(21, 20, true)]
+    public async Task A_collection_has_more_only_when_its_row_leaves_titles_out(int others, int listed, bool hasMore)
+    {
+        Collection("Saga", CollectionSortOrder.ReleaseDateAsc, Enumerable.Range(1980, others).Select(year => Member(Guid.Empty, year)).ToArray());
+
+        var row = (await RowsAsync()).Should().ContainSingle().Subject;
+
+        row.Items.Should().HaveCount(listed);
+        row.HasMore.Should().Be(hasMore);
+    }
+
+    [Fact]
+    public async Task A_second_copy_left_out_of_a_full_row_is_not_more()
+    {
+        var films = Enumerable.Range(1980, 20).Select(year => Member(Guid.Empty, year)).ToList();
+        Collection("Saga", CollectionSortOrder.ReleaseDateAsc, [.. films, films[3] with { Id = Guid.NewGuid() }]);
+
+        (await RowsAsync()).Should().ContainSingle().Which.HasMore.Should().BeFalse();
+    }
+
     [Fact]
     public async Task Up_next_starts_with_the_film_that_follows()
     {
