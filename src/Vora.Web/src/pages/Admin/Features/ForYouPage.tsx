@@ -12,7 +12,7 @@ import { isOwnTimeZone, timeZoneLabel } from '../../../utils/scheduleTimeZones';
 import Button from '../../../components/Client/Primitives/Button';
 import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
 import Checkbox from '../../../components/Admin/Primitives/Checkbox';
-import { CARD_COLUMNS } from '../../../components/Admin/Primitives/wideLayout';
+import CardColumns from '../../../components/Admin/Primitives/CardColumns';
 
 function FieldHint({ children }: { children: React.ReactNode }) {
     return <p className="text-xs text-[var(--vora-text-muted)] mt-1.5">{children}</p>;
@@ -92,7 +92,7 @@ export default function ForYouPage() {
                             <div className="vora-skeleton h-48" />
                         ) : (
                             <form onSubmit={handleSave} className="space-y-6">
-                                <div className={CARD_COLUMNS}>
+                                <CardColumns>
                                     <section className="vora-card p-6">
                                         <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-4 flex items-center gap-2">
                                             <Checkbox
@@ -211,7 +211,7 @@ export default function ForYouPage() {
 
                                     <AiPlaylistsSettings serverSettings={serverSettings} savedSettings={savedSettings ?? serverSettings} onChange={setServerSettings} serverId={serverId} />
 
-                                </div>
+                                </CardColumns>
 
                                 <Button type="submit" disabled={isSaving} variant="primary">
                                     {isSaving ? 'Saving…' : 'Save changes'}

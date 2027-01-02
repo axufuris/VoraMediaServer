@@ -26,7 +26,7 @@ import Button from '../../../components/Client/Primitives/Button';
 import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
 import Checkbox from '../../../components/Admin/Primitives/Checkbox';
 import CheckboxRow from '../../../components/Admin/Primitives/CheckboxRow';
-import { CARD_COLUMNS } from '../../../components/Admin/Primitives/wideLayout';
+import CardColumns from '../../../components/Admin/Primitives/CardColumns';
 
 const BOOK_TYPES = [6, 7, 8];
 const BOOK_TYPE_NAMES: Record<number, BookLibraryType> = { 6: 'EBook', 7: 'Audiobook', 8: 'Comic' };
@@ -237,7 +237,7 @@ export default function CreateLibrary() {
             />
 
             <div className="px-8 max-md:px-4 pb-10 pt-6">
-                <div className={CARD_COLUMNS}>
+                <CardColumns>
                     <div className="vora-card p-6 space-y-6">
                         <SectionHeading>General</SectionHeading>
 
@@ -489,7 +489,7 @@ export default function CreateLibrary() {
                             </div>
                         </div>
                     )}
-                </div>
+                </CardColumns>
             </div>
         </div>
     );

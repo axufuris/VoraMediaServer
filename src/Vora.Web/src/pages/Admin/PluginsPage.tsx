@@ -14,7 +14,7 @@ import Chip from '../../components/Client/Primitives/Chip';
 import { TextField } from '../../components/Client/Primitives/Field';
 import Switch from '../../components/Client/Primitives/Switch';
 import Segmented from '../../components/Admin/Primitives/Segmented';
-import { CARD_COLUMNS } from '../../components/Admin/Primitives/wideLayout';
+import CardColumns from '../../components/Admin/Primitives/CardColumns';
 
 interface PluginReleaseData {
     tag_name?: string;
@@ -398,7 +398,7 @@ export default function PluginsPage() {
                                     </h2>
                                 </button>
                                 {isGroupOpen && (
-                                    <div className={CARD_COLUMNS}>
+                                    <CardColumns levelEnds={false}>
                                         {groupedPlugins[type].map(plugin => (
                                             <PluginCard
                                                 key={plugin.id}
@@ -409,7 +409,7 @@ export default function PluginsPage() {
                                                 onToggled={handlePluginToggled}
                                             />
                                         ))}
-                                    </div>
+                                    </CardColumns>
                                 )}
                             </section>
                         );

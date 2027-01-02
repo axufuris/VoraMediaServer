@@ -7,7 +7,7 @@ import DeviceSettingsEditor from '../../components/Common/ClientSettings/DeviceS
 import { clientDefaultsService, type ClientDefaultsVM } from '../../api/System/clientDefaultsService';
 import type { ClientSettingsVM, DeviceSettingsVM, SaveClientSettingsRequest } from '../../api/Users/profileService';
 import { resolveReason } from '../../utils/apiError';
-import { CARD_COLUMNS } from '../../components/Admin/Primitives/wideLayout';
+import CardColumns from '../../components/Admin/Primitives/CardColumns';
 
 export default function ClientDefaultsPage() {
     const { serverId } = useParams<{ serverId?: string }>();
@@ -45,7 +45,7 @@ export default function ClientDefaultsPage() {
                 {error && <p role="alert" className="m-0 text-sm text-[var(--vora-danger-text)]">{error}</p>}
                 {!error && !settings && <div className="vora-skeleton h-64" />}
                 {settings && (
-                    <div className={CARD_COLUMNS}>
+                    <CardColumns>
                         <section className="vora-card p-6">
                             <h2 className="m-0 mb-1 text-base font-semibold text-[var(--vora-text-primary)]">New profiles start with</h2>
                             <p className="m-0 mb-6 text-sm text-[var(--vora-text-muted)]">Copied into a profile when it is created. A profile that already exists keeps what it has: change it with Client settings on its tile in Users &amp; Access.</p>
@@ -63,7 +63,7 @@ export default function ClientDefaultsPage() {
                             </p>
                             <DeviceSettingsEditor settings={settings.device} saveLabel="Save device defaults" onSave={saveDevice} />
                         </section>
-                    </div>
+                    </CardColumns>
                 )}
             </div>
             {toast}
