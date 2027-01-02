@@ -228,8 +228,7 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
         }
         if (!book.IsLocked(nameof(Book.Series)))
         {
-            if (identity.Series != null) book.SeriesId = (await _references.EnsureSeriesAsync(identity.Series, identity.Authors.FirstOrDefault(), cancellationToken)).Id;
-            book.SeriesPosition = identity.SeriesPosition is { } position ? Math.Round(position, 2) : book.SeriesPosition;
+            await ApplySeriesAsync(book, identity, cancellationToken);
         }
 
         book.Asin = identity.Asin ?? book.Asin;
@@ -241,6 +240,23 @@ public class BookScanRepository(VoraDbContext context, IMediaRepository media, R
             book.WorkId = work.Id;
             book.WorkLinkSource = BookWorkLinkSource.TitleAndAuthor;
         }
+    }
+
+    private async Task ApplySeriesAsync(Book book, BookIdentity identity, CancellationToken cancellationToken)
+    {
+        if (identity.Series != null)
+        {
+            var seriesId = (await _references.EnsureSeriesAsync(identity.Series, identity.Authors.FirstOrDefault(), cancellationToken)).Id;
+            var position = identity.SeriesPosition is { } read ? Math.Round(read, 2) : book.SeriesId == seriesId ? book.SeriesPosition : null;
+            (book.SeriesId, book.SeriesPosition, book.IsSeriesFromFile) = (seriesId, position, true);
+            return;
+        }
+
+        book.IsSeriesFromFile = false;
+        if (book.SeriesId == null || await IsSuppliedAsync(book, BookDetail.Series, cancellationToken)) return;
+
+        (book.SeriesId, book.SeriesPosition) = (null, null);
+        foreach (var link in await context.CatalogLinks.Where(l => l.MediaItemId == book.Id && l.ExternalId != null).ToListAsync(cancellationToken)) link.CheckedAt = CatalogTimes.AskNow;
     }
 
     private async Task ApplyPeopleAsync(Book book, BookIdentity identity, CancellationToken cancellationToken)

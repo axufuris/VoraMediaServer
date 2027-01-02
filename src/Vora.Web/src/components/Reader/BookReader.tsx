@@ -58,6 +58,7 @@ interface BookReaderProps {
     canSearch?: boolean;
     readAlong?: ReadAlongPlayer;
     aloudOptions?: ReactNode;
+    onAloudMissing?: () => void;
     onNarration?: (audio: string) => void;
     onProblem?: (kind: 'chapter' | 'reader', message: string, place?: string) => void;
     notes?: ReaderNotes;
@@ -77,7 +78,7 @@ const NOTICE_MS = 6000;
 const NOTE_PREVIEW = 200;
 const CHANGED_FILE = "This book's file has changed, so this is the closest place we could find.";
 
-export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, aloudOptions, onNarration, onProblem, notes, recap, onLookUp, translation, startReadingAlong = false, abovePlayer = false, ending, next }: BookReaderProps) {
+export default function BookReader({ title, baseUrl, startLocator, onProgress, onClose, onRetry, chapter, canSearch = false, readAlong, aloudOptions, onAloudMissing, onNarration, onProblem, notes, recap, onLookUp, translation, startReadingAlong = false, abovePlayer = false, ending, next }: BookReaderProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const pageRef = useRef<HTMLDivElement>(null);
     const coreRef = useRef<ReaderCore | null>(null);
@@ -403,6 +404,7 @@ export default function BookReader({ title, baseUrl, startLocator, onProgress, o
                         {readAlong.playing ? <PauseIcon size={14} /> : <PlayIcon size={14} />}<span className="max-md:hidden">{readAlong.playing ? 'Pause' : 'Read along'}</span>
                     </Button>
                 )}
+                {!readAlong && onAloudMissing && <Button type="button" size="sm" aria-label="Read along" onClick={onAloudMissing}><PlayIcon size={14} /><span className="max-md:hidden">Read along</span></Button>}
                 <IconButton type="button" className="h-10 w-10" aria-label="Contents" title="Contents" disabled={!opened} onClick={() => setPanel('contents')}><ContentsIcon /></IconButton>
                 {notes && (
                     <IconButton type="button" className="h-10 w-10" aria-label={pageBookmark ? 'Remove the bookmark from this page' : 'Bookmark this page'} title={pageBookmark ? 'Remove the bookmark from this page' : 'Bookmark this page'} aria-pressed={pageBookmark !== undefined} disabled={!position} onClick={() => void toggleBookmark()}><BookmarkIcon filled={pageBookmark !== undefined} /></IconButton>

@@ -49,7 +49,7 @@ The button in the reader's bar or **R** reads the page with one of [Vora's voice
 - `components/Voices` is shared with other readers: `useVoraVoices` asks the server, `useSpeaker` picks between Vora's voice and the device's (`deviceVoice.ts`) and asks for the next text early, so there is no gap. Texts in Japanese, Chinese or Korean go to the device, and so does any text the server fails to speak.
 - Captions have their own voice. Sound effects are left out unless View options says otherwise. These choices are kept on the device.
 - In webtoon view the text being read is scrolled to the reading line, so the page it is on stays the current one.
-- The button is missing when no page has a `textUrl` or neither the server nor the browser can speak.
+- The button is missing when no page has a `textUrl` or neither the server nor the browser can speak. An admin sees it anyway, and pressing it says what to download (`useAloudHint`, which the ebook reader uses too).
 
 ## The panel editor
 

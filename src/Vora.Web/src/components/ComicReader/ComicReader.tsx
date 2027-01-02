@@ -23,6 +23,7 @@ import ReaderContentsPanel from '../Reader/ReaderContentsPanel';
 import { BookmarkIcon, ContentsIcon, NotesIcon } from '../Reader/ReaderIcons';
 import { hasDeviceVoice } from '../Voices/deviceVoice';
 import { useSpeaker, voiceNameFor } from '../Voices/useSpeaker';
+import type { AloudMissing } from '../Voices/useAloudHint';
 import type { VoraVoices } from '../Voices/useVoraVoices';
 import { languageOf, type ComicTextRegion } from './spokenText';
 import { usePageFinds, type FindOnPage } from './usePageFinds';
@@ -41,6 +42,7 @@ interface ComicReaderProps {
     onClose: () => void;
     onPageFailed?: (page: number) => void;
     onAloudChange?: (voice: string | null) => void;
+    onAloudMissing?: (missing: AloudMissing) => void;
     next?: NextComic;
     findPanels?: FindOnPage<ComicPanel>;
     findText?: FindOnPage<ComicTextRegion>;
@@ -67,7 +69,7 @@ const QUIET_PAGE_MS = 2500;
 const QUIET_PANEL_MS = 1200;
 const NO_PAGES: string[] = [];
 
-export default function ComicReader({ title, pages, startPage = 0, rightToLeft: startsRightToLeft = false, onProgress, onClose, onPageFailed, onAloudChange, next, findPanels, findText, voraVoices, startsGuided = false, onGuidedChange, ownView, onOwnView, kind = 'comic', bookTools, endingContent }: ComicReaderProps) {
+export default function ComicReader({ title, pages, startPage = 0, rightToLeft: startsRightToLeft = false, onProgress, onClose, onPageFailed, onAloudChange, onAloudMissing, next, findPanels, findText, voraVoices, startsGuided = false, onGuidedChange, ownView, onOwnView, kind = 'comic', bookTools, endingContent }: ComicReaderProps) {
     const rootRef = useRef<HTMLDivElement>(null);
     const viewRef = useRef<HTMLDivElement>(null);
     const view = useViewSize(viewRef);
@@ -111,7 +113,9 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
     const stepNow = stepAt(step, steps.length);
     const panel = steps[stepNow] ?? null;
 
-    const canReadAloud = findText !== undefined && (hasDeviceVoice() || voraVoices !== undefined) && pages.some(each => each.textAddress);
+    const canSpeak = hasDeviceVoice() || voraVoices !== undefined;
+    const hasText = pages.some(each => each.textAddress);
+    const canReadAloud = findText !== undefined && canSpeak && hasText;
     const aloud = aloudOn && canReadAloud && !ended && !panelOpen && !tipsOpen;
     const textOn = usePageFinds({
         what: 'text', pages, addressOf: textOf, rightToLeft, find: aloud ? findText : undefined, isEmptyWhenFailed: false, onFailed: onPageFailed,
@@ -331,6 +335,7 @@ export default function ComicReader({ title, pages, startPage = 0, rightToLeft: 
                 </div>
                 {findPanels && !scrolls && <IconButton type="button" className="h-10 w-10" surface={guided ? 'accent' : 'plain'} aria-pressed={guided} aria-label="Guided View" title="Guided View" onClick={() => changeGuided(!guided)}><GuidedIcon /></IconButton>}
                 {canReadAloud && <IconButton type="button" className="h-10 w-10" surface={aloudOn ? 'accent' : 'plain'} aria-pressed={aloudOn} disabled={ended} aria-label="Read aloud" title="Read aloud" onClick={() => changeAloud(!aloudOn)}><ReadAloudIcon /></IconButton>}
+                {!canReadAloud && onAloudMissing && <IconButton type="button" className="h-10 w-10" aria-label="Read aloud" title="Read aloud" onClick={() => onAloudMissing({ text: !hasText, voice: !canSpeak })}><ReadAloudIcon /></IconButton>}
                 {bookTools && bookTools.contents.length > 0 && <IconButton type="button" className="h-10 w-10" aria-label="Contents" title="Contents" onClick={() => setBookPanel('contents')}><ContentsIcon /></IconButton>}
                 {bookTools && <IconButton type="button" className="h-10 w-10" aria-pressed={isBookmarked} disabled={ended} aria-label={isBookmarked ? 'Remove the bookmark from this page' : 'Bookmark this page'} title={isBookmarked ? 'Remove the bookmark from this page' : 'Bookmark this page'} onClick={() => bookTools.onBookmark(pageIndex)}><BookmarkIcon filled={isBookmarked} /></IconButton>}
                 {bookTools && <IconButton type="button" className="h-10 w-10" aria-label="Notes and bookmarks" title="Notes and bookmarks" onClick={() => setBookPanel('notes')}><NotesIcon /></IconButton>}

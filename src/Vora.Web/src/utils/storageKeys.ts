@@ -60,9 +60,12 @@ export function getProfileIdFromToken(token: string | null | undefined): string 
     return typeof payload?.sub === 'string' ? payload.sub : null;
 }
 
-export function isServerAdminToken(token: string | null | undefined): boolean {
-    const claim = decodeJwtPayload(token)?.isAdmin;
+export function isTrueClaim(claim: unknown): boolean {
     return claim === true || (typeof claim === 'string' && claim.toLowerCase() === 'true');
+}
+
+export function isServerAdminToken(token: string | null | undefined): boolean {
+    return isTrueClaim(decodeJwtPayload(token)?.isAdmin);
 }
 
 export function getAccountIdFromToken(token: string | null | undefined): string | null {
