@@ -45,6 +45,7 @@ public class BackupCoverageTests : IClassFixture<VoraApiTestFactory>
         ["BookSeriesNames"] = "library.reading-names",
         ["ComicSeriesNames"] = "library.reading-names",
         ["PersonNames"] = "library.reading-names",
+        ["KeptApart"] = "library.reading-names",
         ["MediaItems"] = "library.media-edits",
         ["Albums"] = "library.media-edits",
         ["Artists"] = "library.media-edits",
