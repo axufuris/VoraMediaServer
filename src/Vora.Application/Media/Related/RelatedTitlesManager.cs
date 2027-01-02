@@ -15,7 +15,7 @@ public class RelatedTitlesManager(IRelatedTitlesRepository repository, IServerCa
     public const int MaxTitles = 20;
     private const int CollectionsConsidered = 12;
 
-    private sealed record Row(RelatedRowKind Kind, string Title, Guid? CollectionId, List<RelatedTitle> Titles)
+    private sealed record Row(RelatedRowKind Kind, string Title, Guid? CollectionId, List<RelatedTitle> Titles, bool HasMore = false)
     {
         public List<Guid> Ids => Titles.Select(t => t.Id).ToList();
     }
@@ -35,6 +35,7 @@ public class RelatedTitlesManager(IRelatedTitlesRepository repository, IServerCa
                 Kind = row.Kind,
                 Title = row.Title,
                 CollectionId = row.CollectionId,
+                HasMore = row.HasMore,
                 Items = Picked(row.Ids, titles)
             })
             .Where(row => row.Items.Count > 0)
@@ -72,21 +73,22 @@ public class RelatedTitlesManager(IRelatedTitlesRepository repository, IServerCa
         var shown = new List<RelatedTitle>();
         foreach (var collection in collections)
         {
-            var titles = Members(subject, collection, members[collection.Id].ToList(), forWatching);
+            var (titles, hasMore) = Members(subject, collection, members[collection.Id].ToList(), forWatching);
             if (titles.All(t => shown.Any(t.IsAnotherCopyOf))) continue;
 
             shown.AddRange(titles);
-            rows.Add(new Row(RelatedRowKind.Collection, $"More in {collection.Title}", collection.Id, titles));
+            rows.Add(new Row(RelatedRowKind.Collection, $"More in {collection.Title}", collection.Id, titles, hasMore));
             if (rows.Count == MaxCollections) break;
         }
         return rows;
     }
 
-    private static List<RelatedTitle> Members(RelatedSubject subject, RelatedCollection collection, List<RelatedMember> members, bool forWatching)
+    private static (List<RelatedTitle> Titles, bool HasMore) Members(RelatedSubject subject, RelatedCollection collection, List<RelatedMember> members, bool forWatching)
     {
         var ordered = forWatching ? RelatedOrder.AsWatched(members, collection.Sort) : RelatedOrder.AsListed(members, collection.Sort);
         var arranged = forWatching || ordered.Count > MaxTitles + 1 ? RelatedOrder.StartingAfter(ordered, subject) : ordered;
-        return Distinct(subject, arranged.Select(m => new RelatedTitle(m.Id, m.TmdbId, m.Title, m.ReleaseDate)), []);
+        var others = Distinct(subject, arranged.Select(m => new RelatedTitle(m.Id, m.TmdbId, m.Title, m.ReleaseDate)), [], MaxTitles + 1);
+        return (others.Take(MaxTitles).ToList(), others.Count > MaxTitles);
     }
 
     private async Task<List<Row>> SimilarRowAsync(RelatedSubject subject, IEnumerable<Row> above, HashSet<Guid> shown, MediaAccessFilter access)
@@ -95,7 +97,7 @@ public class RelatedTitlesManager(IRelatedTitlesRepository repository, IServerCa
         return similar.Count == 0 ? [] : [new Row(RelatedRowKind.Similar, subject.IsMovie ? "Similar Movies" : "Similar Shows", null, similar)];
     }
 
-    private static List<RelatedTitle> Distinct(RelatedSubject subject, IEnumerable<RelatedTitle> titles, IEnumerable<RelatedTitle> above)
+    private static List<RelatedTitle> Distinct(RelatedSubject subject, IEnumerable<RelatedTitle> titles, IEnumerable<RelatedTitle> above, int limit = MaxTitles)
     {
         var seen = above.Append(new RelatedTitle(subject.TitleId, subject.TmdbId, subject.Title, subject.ReleaseDate)).ToList();
         var distinct = new List<RelatedTitle>();
@@ -104,7 +106,7 @@ public class RelatedTitlesManager(IRelatedTitlesRepository repository, IServerCa
             if (seen.Any(title.IsAnotherCopyOf)) continue;
             seen.Add(title);
             distinct.Add(title);
-            if (distinct.Count == MaxTitles) break;
+            if (distinct.Count == limit) break;
         }
         return distinct;
     }

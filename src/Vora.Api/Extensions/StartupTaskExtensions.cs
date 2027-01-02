@@ -46,6 +46,7 @@ public static class StartupTaskExtensions
         await FillInMissingResolutionsAsync(services);
         await MergeEpisodeRangeTitlesAsync(services);
         await RefreshVoraPosterAddressesAsync(services);
+        await UseReadableDeviceNamesAsync(services);
         await QueueScrubSheetSplitAsync(services);
         await QueueBooksToReadAgainAsync(services);
         await QueueComicsToReadAgainAsync(services);
@@ -150,6 +151,24 @@ public static class StartupTaskExtensions
         if (!ChildProcessJob.Enter())
         {
             logger.LogWarning("Could not put Vora in a Windows job object, so a transcode may keep running if Vora stops unexpectedly.");
+        }
+    }
+
+    private static async Task UseReadableDeviceNamesAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        try
+        {
+            var renamed = await scope.ServiceProvider.GetRequiredService<Vora.Application.Devices.IDeviceRepository>().UseReadableNamesAsync();
+            if (renamed > 0)
+            {
+                logger.LogInformation("Gave {Count} devices a name that says what they are instead of their model code.", renamed);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not rename devices saved under their model code; each one is renamed the next time it connects.");
         }
     }
 

@@ -1,4 +1,5 @@
 using Vora.Application.Analysis;
+using Vora.Application.Devices;
 using Vora.Domain.Entities.Users;
 
 namespace Vora.Application.Books;
@@ -64,5 +65,9 @@ internal sealed class ReadingLog(IReadingStateRepository reading, IClientNotifie
     public static bool ChangedSince(UserReadingState state, double? secondsAgo, DateTime at) =>
         secondsAgo > 0 && (state.LastReadAt > at || state.FinishedAt > at);
 
-    public static string? DeviceName(string? name) => name is { Length: > LongestDeviceName } ? name[..LongestDeviceName] : name;
+    public static string? DeviceName(string? name)
+    {
+        var readable = DeviceDisplayName.For(name);
+        return readable is { Length: > LongestDeviceName } ? readable[..LongestDeviceName] : readable;
+    }
 }
