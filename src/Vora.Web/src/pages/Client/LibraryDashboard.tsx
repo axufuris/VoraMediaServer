@@ -30,7 +30,7 @@ export default function LibraryDashboard() {
         <div data-vora-page="">
             <PageHeader
                 title="Libraries"
-                description="Your movies, shows, music, books and home videos, and the folders they come from."
+                description="Your movies, shows, other videos, music and books, and the folders they come from."
                 actions={
                     <Button variant="primary"
                         type="button"

@@ -26,7 +26,7 @@ const MATCH_LOCK = 'match';
 // Remove metadata leaves this one: the title stays as its files name it and is
 // never looked up until it is matched again.
 const UNMATCHED_LOCK = 'unmatched';
-// Splitting a home video's versions leaves this one: scans keep them apart.
+// Splitting an other video's versions leaves this one: scans keep them apart.
 const KEPT_APART_LOCK = 'versions';
 
 export interface MediaItemActionsOptions {

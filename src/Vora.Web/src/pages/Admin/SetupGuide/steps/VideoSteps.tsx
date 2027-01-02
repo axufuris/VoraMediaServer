@@ -155,7 +155,7 @@ export function DetectionStep({ settings, onSettings }: SetupStepProps) {
 export function ThumbnailsStep({ settings, onSettings, content }: SetupStepProps) {
     return (
         <>
-            <StepHeading eyebrow={content.moviesAndShows ? 'Movies & TV' : 'Home videos'} title="Preview thumbnails" lead="Small pictures that appear when someone drags the progress bar, so they can see where they're jumping to." />
+            <StepHeading eyebrow={content.moviesAndShows ? 'Movies & TV' : 'Other videos'} title="Preview thumbnails" lead="Small pictures that appear when someone drags the progress bar, so they can see where they're jumping to." />
             <ScheduleCard kind="thumbnails" label="Make preview thumbnails" description="Each video is read once to grab frames. They use some disk space." settings={settings} onSettings={onSettings} />
             <WhyNote>{FIRST_RUN_NOTE}</WhyNote>
             <Hint>Libraries choose whether to use them; with this on, new libraries have it ticked.</Hint>

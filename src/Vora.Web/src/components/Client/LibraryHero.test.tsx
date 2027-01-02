@@ -20,4 +20,12 @@ describe('LibraryHero', () => {
             'url("/sample/two.jpg")',
         ]);
     });
+
+    it('names the type of library in words', () => {
+        const tag = (type: string) => render(<LibraryHero library={{ name: 'Clips', type }} totalItems={2} totalCollections={0} samplePosters={[]} />).container.textContent;
+
+        expect(tag('HomeVideo')).toContain('Library · Other Videos');
+        expect(tag('TvShow')).toContain('Library · TV Shows');
+        expect(tag('Holograms')).toContain('Library · Holograms');
+    });
 });

@@ -70,7 +70,7 @@ export default function ClientSettingsEditor({ settings, onSave, onSaved, saveLa
                     onChange={patch => change('tracks', patch)}
                 />
             </Group>
-            <Group title="Library sort order" description="How movie, TV and home video libraries are sorted when they are opened.">
+            <Group title="Library sort order" description="How movie, TV and Other Videos libraries are sorted when they are opened.">
                 <LibrarySortFields form={form.sort} onChange={patch => change('sort', patch)} />
             </Group>
             <Group title="Reading" description="How finished books are marked, what happens when an audiobook ends, and what a series shows before the reader gets there.">

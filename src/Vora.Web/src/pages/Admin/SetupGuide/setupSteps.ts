@@ -62,7 +62,7 @@ export function buildSetupSteps(content: SetupContent, options: SetupStepOptions
         );
         if (options.discover) steps.push({ id: 'discover', group: 'Movies & TV', title: 'Discover' });
     } else if (content.homeVideos) {
-        steps.push({ id: 'thumbnails', group: 'Home videos', title: 'Preview thumbnails' });
+        steps.push({ id: 'thumbnails', group: 'Other videos', title: 'Preview thumbnails' });
     }
     if (content.liveTv) steps.push({ id: 'livetv', group: 'Live TV & radio', title: 'Live TV' });
     if (content.internetRadio) steps.push({ id: 'radio', group: 'Live TV & radio', title: 'Internet radio' });

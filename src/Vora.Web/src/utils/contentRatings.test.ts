@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MOVIE_RATINGS, TV_RATINGS, ratingChoices, ratingScaleFor } from './contentRatings';
 
 describe('content ratings', () => {
-    it('rates movies and home videos on the film scale, and shows, seasons and episodes on the TV scale', () => {
+    it('rates movies and other videos on the film scale, and shows, seasons and episodes on the TV scale', () => {
         expect(ratingScaleFor('Movie')).toBe('movie');
         expect(ratingScaleFor(undefined)).toBe('movie');
         expect(ratingScaleFor('TvShow')).toBe('tv');

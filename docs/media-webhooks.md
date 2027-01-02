@@ -33,7 +33,7 @@ For a system with no template. The connection says where to read:
 | Setting | Meaning (default) |
 |---|---|
 | `action` | `ingest` the file named in the payload (default) or `scan` a library |
-| `library_type` | for `ingest`: Movies, TV shows, Music or Home videos |
+| `library_type` | for `ingest`: Movies, TV shows, Music or Other videos |
 | `scan_library` | for `scan`: the library to scan (every matching event queues a scan; the queue folds repeats) |
 | `event_path` | where the event name is in the JSON (`event`). Empty: every request counts as added |
 | `added_events`, `removed_events`, `folder_removed_events`, `test_events` | comma lists of event names (`added`, `removed`, `folder_removed`, `test`), any case |

@@ -59,7 +59,7 @@ public class HomeVideoVersionManager(
             }
             await notifier.NotifyMediaItemUpdatedAsync(mediaItemId);
             await notifier.NotifyLibraryUpdatedAsync(libraryId);
-            logger.LogInformation("Split the {Count} files of home video {MediaItemId} into videos of their own; scans keep them apart.", files.Count, mediaItemId);
+            logger.LogInformation("Split the {Count} files of video {MediaItemId} into videos of their own; scans keep them apart.", files.Count, mediaItemId);
         }
         finally
         {
@@ -90,7 +90,7 @@ public class HomeVideoVersionManager(
     }
 
     private async Task<Guid> LibraryOfAsync(Guid mediaItemId) =>
-        await repository.GetHomeVideoLibraryOfAsync(mediaItemId) ?? throw new KeyNotFoundException("Home video not found.");
+        await repository.GetHomeVideoLibraryOfAsync(mediaItemId) ?? throw new KeyNotFoundException("Video not found.");
 
     private async Task<IReadOnlyDictionary<Guid, Guid>> MergeAsync(Guid libraryId, CancellationToken cancellationToken)
     {
@@ -117,7 +117,7 @@ public class HomeVideoVersionManager(
 
         foreach (var keeperId in mergedInto.Values.Distinct()) await notifier.NotifyMediaItemUpdatedAsync(keeperId);
         await notifier.NotifyLibraryUpdatedAsync(libraryId);
-        logger.LogInformation("Merged {Count} home video(s) of library {LibraryId} into the same video in another resolution.", mergedInto.Count, libraryId);
+        logger.LogInformation("Merged {Count} video(s) of library {LibraryId} into the same video in another resolution.", mergedInto.Count, libraryId);
         return mergedInto;
     }
 
