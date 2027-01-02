@@ -71,6 +71,7 @@ player gives the seek bar and the saved place the whole book's time.
 calls those pages make for titles that are saved and not locked, and
 refuses the rest, so a page shows what it has and leaves out what needs the server.
 
+- **Where it is**: Downloads is in the profile menu (first, with the number still on its way), not in the sidebar, where it would take room from the libraries. Only without the server, when the sidebar has nothing else, is it there too. The phone and tablet apps do the same with their account sheet.
 - **Profile**: `ProfileSelectionPage` shows the profiles that have downloads here. The choice is kept in `sessionStorage` (`offline_profile`). A PIN is known here only once it was entered while the server answered.
 - **Places**: `readingRules.ts` has the server's own rules for finished, started again and unfinished. A change is written to the title and to `progress.json`, one place per title and every other action in order.
   A place that finishes a title or starts a finished one again is always kept and sent, so a later place never hides the

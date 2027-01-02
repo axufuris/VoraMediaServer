@@ -5,6 +5,7 @@ import HistoryBackButton from '../../components/Layout/HistoryBackButton';
 import SearchBar from '../../components/Layout/SearchBar';
 import IconButton from '../../components/Client/Primitives/IconButton';
 import MenuItem from '../../components/Client/Primitives/MenuItem';
+import { renderNavIcon } from './navIcons';
 
 interface MainLayoutUserMenuProps {
     profileName: string;
@@ -13,10 +14,13 @@ interface MainLayoutUserMenuProps {
     isServerAdmin: boolean;
     offline?: boolean;
     libraryTypes?: string[];
+    /** How many downloads are on their way; left out where nothing can be downloaded. */
+    downloadCount?: number;
     isPhoneNavOpen: boolean;
     onOpenPhoneNav: () => void;
     onToggleMenu: () => void;
     onCloseMenu: () => void;
+    onDownloads: () => void;
     onManageServers: () => void;
     onServerSettings: () => void;
     onClientSettings: () => void;
@@ -33,10 +37,12 @@ export default function MainLayoutUserMenu({
     isServerAdmin,
     offline = false,
     libraryTypes,
+    downloadCount,
     isPhoneNavOpen,
     onOpenPhoneNav,
     onToggleMenu,
     onCloseMenu,
+    onDownloads,
     onManageServers,
     onServerSettings,
     onClientSettings,
@@ -106,6 +112,26 @@ export default function MainLayoutUserMenu({
                                 <p className="m-0 truncate text-sm font-medium" style={{ color: 'var(--vora-text-primary)' }}>{profileName}</p>
                                 <p className="m-0 truncate text-xs" style={{ color: 'var(--vora-text-muted)' }}>Client profile</p>
                             </div>
+
+                            {downloadCount !== undefined && (
+                                <MenuItem
+                                    type="button"
+                                    onClick={onDownloads}
+                                    className="gap-2"
+                                    style={{ borderBottom: '1px solid var(--vora-border-subtle)' }}
+                                >
+                                    {renderNavIcon('downloads', 'h-4 w-4 shrink-0')}
+                                    Downloads
+                                    {downloadCount > 0 && (
+                                        <span
+                                            aria-label={`${downloadCount} downloading`}
+                                            className="ml-auto rounded-full bg-[var(--vora-accent-500)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--vora-accent-contrast)]"
+                                        >
+                                            {downloadCount}
+                                        </span>
+                                    )}
+                                </MenuItem>
+                            )}
 
                             {!offline && (
                                 <>

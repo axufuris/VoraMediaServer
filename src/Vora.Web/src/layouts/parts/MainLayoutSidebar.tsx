@@ -30,6 +30,7 @@ interface MainLayoutSidebarProps {
     autoCollapse?: boolean;
     onToggleCollapsed: () => void;
     downloads?: { path: string; count: number };
+    /** Without the server the menu has nothing but Downloads; otherwise they are in the profile menu. */
     downloadsOnly?: boolean;
     pin?: { pinned: boolean; onToggle: () => void };
 }
@@ -270,7 +271,7 @@ export default function MainLayoutSidebar({
                                     </NavLink>
                                 );
                             })}
-                            {downloads && (
+                            {downloadsOnly && downloads && (
                                 <NavLink
                                     to={downloads.path}
                                     title={tooltip('Downloads')}
