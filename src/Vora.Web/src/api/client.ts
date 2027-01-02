@@ -1,6 +1,7 @@
 import axios, { type AxiosInstance, type InternalAxiosRequestConfig, type AxiosRequestConfig, isAxiosError } from 'axios';
 import { serverVault, type VoraServer } from '../utils/serverVault';
 import { browserTimeZone } from '../utils/serverSettingOptions';
+import { browserName } from '../utils/browserName';
 import { StorageKeys, SessionKeys, decodeJwtPayload, getAccountIdFromToken, getProfileIdFromToken, type JwtPayload } from '../utils/storageKeys';
 import { defaultApiBaseUrl } from '../utils/apiBase';
 import { mayAskAsAccount } from '../utils/signInSession';
@@ -60,7 +61,7 @@ interface ClientIdentity {
 
 function clientIdentity(): ClientIdentity {
     const desktop = getDesktopBridge();
-    if (!desktop) return { client: 'Vora Web', device: 'Web Browser', deviceType: 'Browser', os: DETECTED_OS };
+    if (!desktop) return { client: 'Vora Web', device: browserName(navigator.userAgent, DETECTED_OS), deviceType: 'Browser', os: DETECTED_OS };
 
     const os = desktop.platform === 'windows' ? 'Windows' : 'Linux';
     const client = desktop.channel === 'qa' ? 'Vora Desktop QA' : 'Vora Desktop';

@@ -157,6 +157,7 @@ internal static class StreamHistoryProjection
         return query.Where(s =>
             EF.Functions.ILike(s.MediaItem.Title, searchPattern)
             || (s.ClientDevice != null && EF.Functions.ILike(s.ClientDevice.DeviceName, searchPattern))
+            || (s.ClientDevice != null && EF.Functions.ILike(s.ClientDevice.Nickname, searchPattern))
             || (s.UserProfile != null && EF.Functions.ILike(s.UserProfile.Name, searchPattern))
             || EF.Functions.ILike(s.User.DisplayName, searchPattern));
     }
@@ -276,7 +277,7 @@ internal static class StreamHistoryProjection
             Location = NullIfBlank(session.IpAddress != null ? session.Location : session.ClientDevice?.Location),
             Platform = session.ClientDevice?.ClientName ?? "Unknown",
             Product = "Vora",
-            Player = session.ClientDevice?.DeviceName ?? "Unknown",
+            Player = NullIfBlank(session.ClientDevice?.Nickname) ?? session.ClientDevice?.DeviceName ?? "Unknown",
             Title = session.MediaItem?.Title ?? "Unknown",
             ShowTitle = episodeInfo?.ShowTitle,
             SeasonNumber = episodeInfo?.SeasonNumber,

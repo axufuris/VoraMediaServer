@@ -174,7 +174,7 @@ Every authenticated request goes through `Vora.Api/Middleware/DeviceTrackingMidd
 2. A device found blocked in the last 5 minutes gets 403 ("This device has been blocked by the server administrator.") on any request. An unauthenticated request, or one with no account id, otherwise continues untracked.
 3. Otherwise, at most once per 5 minutes per device, looks up the `ClientDevice` row by `DeviceId`. Blocked: 403. New: inserts a row from the companion headers (all sent by `api/client.ts`), each falling back to `Unknown Client` / `Unknown Device` / `Unknown Type` / `Unknown OS`:
    - `X-Vora-Client` → `ClientName` (≤64)
-   - `X-Vora-Device` → `DeviceName` (≤128)
+   - `X-Vora-Device` → `DeviceName` (≤128), after `DeviceDisplayName.For` has turned a model code into a name people know (`docs/device-names.md`)
    - `X-Vora-Device-Type` → `DeviceType` (≤32)
    - `X-Vora-OS` → `OperatingSystem` (≤64). The frontend sends a parsed short name (`Windows 10/11`, `macOS`, `iOS`, …) from `DETECTED_OS` in `client.ts` — **never** the raw `navigator.userAgent` (overflows the column).
    - Inside Vora Desktop (`window.voraDesktop`) the four are `Vora Desktop` (`Vora Desktop QA` on a QA build), that name with the platform (`Vora Desktop (Windows)`, `Vora Desktop QA (Linux)`, …), `Desktop`, and `Windows` or `Linux`. The type is free text; the admin Devices page prints it as sent.
@@ -183,11 +183,7 @@ Every authenticated request goes through `Vora.Api/Middleware/DeviceTrackingMidd
 
 `DeviceEndpoints.UpdateCapabilitiesAsync` (`PUT /api/devices/capabilities`) reads the same `X-Vora-Device-Id` header to attach codec/container/audio-channel capabilities to the device row, and names a row it has to create from the same companion headers (`ReadDeviceIdentity` in `Extensions/DeviceHeaderExtensions.cs`, which the middleware uses too; the `DeviceIdentity.Unknown…` names when one is missing). `StreamingEndpoints` start-session does the same. **Header naming is universal: `X-Vora-Device-Id`.** Older code may reference `X-Device-Id`; treat any sighting as a bug and fix it.
 
-### The Devices page and nicknames
-
-`GET /api/admin/devices` (admin only, `ClientDeviceVM`) lists every device; `PUT /api/admin/devices/{id}/block` and `/unblock`, and `DELETE`, act on one. `PUT /api/admin/devices/{id}/nickname` (`{ "nickname": "…" }`, 204, 404 for a device that is not there) gives an admin's own name for a device, the way a person names a speaker. `DeviceNickname.Normalize` trims it, turns runs of white space into one space, and refuses control characters and anything over 64 characters (400); an empty or missing nickname takes it off. It is stored in `ClientDevices.Nickname`. Neither device tracking nor a capability report writes it, so it stays when the client renames itself, and only the admin endpoints carry it: a device's own app never sees it. The Client settings Devices tab shows it too (`ProfileDeviceVM.nickname`, `docs/client-settings.md`).
-
-`AuthorizedDevicesPage` (with `components/Admin/Devices/`) shows the nickname first and the device's own name beneath it; the pencil beside it renames, Enter saves and Escape cancels. It filters in the browser, since the whole list is already loaded: a **Device** box (every word must match somewhere in the nickname, name, client, type, system, address, location, or the last user's account or profile name) and a **Last user** list with the number of devices beside each name (`deviceList.ts`). **By user** groups the devices under the account that used each one last, in name order with a deleted account ("Unknown user") and anonymous devices last, each group folding away on its own; the choice is kept in `localStorage` (`admin_devices_grouped`). **Settings** on a row opens the last profile's Client settings on its Devices tab with that device ready to edit.
+Readable names, the Devices page and nicknames: `docs/device-names.md`.
 
 ### Device identity durability & native clients
 

@@ -15,7 +15,7 @@ public static class DeviceHeaderExtensions
 
     public static DeviceIdentity ReadDeviceIdentity(this HttpRequest request) => new(
         Header(request, ClientNameHeader),
-        Header(request, DeviceNameHeader),
+        DeviceDisplayName.For(Header(request, DeviceNameHeader), Header(request, DeviceTypeHeader)),
         Header(request, DeviceTypeHeader),
         Header(request, OperatingSystemHeader));
 

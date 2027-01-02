@@ -287,7 +287,7 @@ SELECT CASE WHEN NOT quiet.""MayGoOn"" AND NOT quiet.""Open"" THEN 'Held' WHEN N
                     : 0,
 
                 ClientName = s.ClientDevice.ClientName,
-                DeviceName = s.ClientDevice.DeviceName,
+                DeviceName = s.ClientDevice.Nickname != "" ? s.ClientDevice.Nickname : s.ClientDevice.DeviceName,
                 DeviceType = s.ClientDevice.DeviceType,
                 IpAddress = s.IpAddress ?? s.ClientDevice.LastIpAddress,
                 DeviceId = s.ClientDevice.DeviceId,
