@@ -3,12 +3,13 @@ using System.Text.Json;
 using System.Text;
 using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
+using Vora.Plugins.Providers.RequestServers;
 
 namespace Vora.Plugins.Providers.Sonarr;
 
 public class SonarrRequestProvider : IRequestProvider
 {
-    private readonly HttpClient _httpClient;
+    private readonly IHttpClientFactory _clients;
 
     public string Id => "sonarr_requester";
     public string Name => "Sonarr";
@@ -21,36 +22,22 @@ public class SonarrRequestProvider : IRequestProvider
     public string[] SupportedMediaTypes => new[] { "TvShow" };
     public int DefaultPort => 8989;
 
-    public SonarrRequestProvider(HttpClient httpClient)
+    public SonarrRequestProvider(IHttpClientFactory clients)
     {
-        _httpClient = httpClient;
+        _clients = clients;
     }
 
     public IEnumerable<PluginSettingDefinitionDto> GetSettingDefinitions() => new List<PluginSettingDefinitionDto>();
 
-    private HttpClient CreateClient(string host, int port, bool useSsl, string urlBase, string apiKey)
-    {
-        var protocol = useSsl ? "https" : "http";
-        var baseUrl = $"{protocol}://{host}:{port}/{urlBase.Trim('/')}";
-        if (!baseUrl.EndsWith("/")) baseUrl += "/";
-
-        var client = new HttpClient { BaseAddress = new Uri(baseUrl) };
-        client.DefaultRequestHeaders.Add("X-Api-Key", apiKey);
-        return client;
-    }
+    private HttpClient CreateClient(string host, int port, bool useSsl, string urlBase, string apiKey) =>
+        ArrServerHttp.CreateClient(_clients, host, port, useSsl, urlBase, apiKey);
 
     public async Task<IEnumerable<ProviderOptionDto>> GetQualityProfilesAsync(string host, int port, bool useSsl, string urlBase, string apiKey, CancellationToken cancellationToken = default)
     {
-        var client = CreateClient(host, port, useSsl, urlBase, apiKey);
-        var response = await client.GetAsync("api/v3/qualityprofile", cancellationToken);
+        using var client = CreateClient(host, port, useSsl, urlBase, apiKey);
+        var profiles = await ArrServerHttp.GetListAsync(client, Name, "api/v3/qualityprofile", cancellationToken);
 
-        if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"Provider returned {response.StatusCode} for Quality Profiles");
-
-        var content = await response.Content.ReadAsStringAsync(cancellationToken);
-        var profiles = JsonSerializer.Deserialize<JsonElement>(content);
-
-        return profiles.EnumerateArray().Select(p => new ProviderOptionDto
+        return profiles.Select(p => new ProviderOptionDto
         {
             Id = p.GetProperty("id").GetInt32().ToString(),
             Name = p.GetProperty("name").GetString() ?? "Unknown"
@@ -59,16 +46,10 @@ public class SonarrRequestProvider : IRequestProvider
 
     public async Task<IEnumerable<ProviderOptionDto>> GetRootFoldersAsync(string host, int port, bool useSsl, string urlBase, string apiKey, CancellationToken cancellationToken = default)
     {
-        var client = CreateClient(host, port, useSsl, urlBase, apiKey);
-        var response = await client.GetAsync("api/v3/rootfolder", cancellationToken);
+        using var client = CreateClient(host, port, useSsl, urlBase, apiKey);
+        var folders = await ArrServerHttp.GetListAsync(client, Name, "api/v3/rootfolder", cancellationToken);
 
-        if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"Provider returned {response.StatusCode} for Root Folders");
-
-        var content = await response.Content.ReadAsStringAsync(cancellationToken);
-        var folders = JsonSerializer.Deserialize<JsonElement>(content);
-
-        return folders.EnumerateArray().Select(p => new ProviderOptionDto
+        return folders.Select(p => new ProviderOptionDto
         {
             Id = p.GetProperty("path").GetString() ?? "",
             Name = p.GetProperty("path").GetString() ?? ""
