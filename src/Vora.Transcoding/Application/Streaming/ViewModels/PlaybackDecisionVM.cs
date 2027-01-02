@@ -25,6 +25,7 @@ public class PlaybackDecisionVM
     public int OutputHeight { get; set; }
     public int SourceWidth { get; set; }
     public int SourceHeight { get; set; }
+    public bool SourceIsTurned { get; set; }
 
     // Stream indexes inside the source file for the picked tracks. Used by
     // BuildFFmpegArguments to emit `-map 0:N` flags so FFmpeg uses the

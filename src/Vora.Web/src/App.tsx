@@ -3,6 +3,7 @@ import { useEffect, Suspense, type ReactElement, type ReactNode } from 'react';
 import { serverVault } from './utils/serverVault';
 import { lazyPage } from './utils/newBuild';
 import { peekPostSignIn } from './utils/postSignInRedirect';
+import { hasPendingAccountSession } from './utils/signInSession';
 import PageErrorBoundary from './components/Common/PageErrorBoundary';
 import { StorageKeys, getProfileIdFromToken } from './utils/storageKeys';
 import { getOrCreateDeviceId } from './utils/deviceId';
@@ -151,7 +152,7 @@ const RequireAuth = ({ children }: { children: ReactElement }) => {
     }
 
     const profileToken = localStorage.getItem(StorageKeys.profileToken);
-    if (!profileToken) {
+    if (!profileToken || hasPendingAccountSession()) {
         return <Navigate to="/profiles" replace />;
     }
 

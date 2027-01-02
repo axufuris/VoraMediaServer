@@ -49,7 +49,7 @@ public class VideoGeometryTests
             }
             """;
 
-        FFmpegAnalyzerService.ReadVideoStreams(json).Should().Equal(new VideoStreamFacts(0, 3840, 1540, 23.976, null));
+        FFmpegAnalyzerService.ReadVideoStreams(json).Should().Equal(new VideoStreamFacts(0, 3840, 1540, 23.976, null, Rotation: 0));
     }
 
     [Theory]

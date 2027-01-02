@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Text.Json;
 using NSubstitute;
 using Vora.Api.Tests.Infra;
 using Vora.Application.Downloads;
@@ -53,6 +54,26 @@ public sealed class OfflineEndpointTests(VoraApiTestFactory factory) : IClassFix
         await _manager.Received(1).CheckAsync(Arg.Is<OfflineViewer>(v => v.ProfileId == _profileId), false, Arg.Any<OfflineCheckRequest>(), Arg.Any<CancellationToken>());
         prepare.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         await _manager.DidNotReceiveWithAnyArgs().PrepareAsync(default!, default!, Token);
+    }
+
+    [Theory]
+    [InlineData("check")]
+    [InlineData("prepare")]
+    [InlineData("progress")]
+    public async Task An_account_signed_in_without_a_profile_is_told_to_choose_one_and_changes_nothing(string route)
+    {
+        _manager.CheckAsync(default!, default, default!, Token).ReturnsForAnyArgs(new OfflineCheckVM());
+        _manager.PrepareAsync(default!, default!, Token).ReturnsForAnyArgs(new OfflinePreparedVM());
+        _progress.SaveAsync(default!, default!, Token).ReturnsForAnyArgs(new OfflineProgressVM());
+        var client = Visitor();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", JwtTestHelpers.IssueAccountToken(_accountId, isAdmin: true));
+
+        var response = await client.PostAsJsonAsync($"/api/downloads/{route}", new { items = Array.Empty<object>(), entries = Array.Empty<object>() }, Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await response.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("code").GetString().Should().Be("profile_required");
+        _manager.ReceivedCalls().Should().BeEmpty();
+        _progress.ReceivedCalls().Should().BeEmpty();
     }
 
     [Fact]

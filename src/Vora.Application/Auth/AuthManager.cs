@@ -628,7 +628,7 @@ public class AuthManager(
             new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new Claim("accountId", user.Id.ToString()),
             new Claim("stamp", user.SecurityStamp),
-            new Claim("type", "account_level")
+            new Claim(AccountSignIn.ClaimType, AccountSignIn.ClaimValue)
         };
         return CreateToken(claims, TimeSpan.FromHours(AccountTokenLifetimeHours));
     }

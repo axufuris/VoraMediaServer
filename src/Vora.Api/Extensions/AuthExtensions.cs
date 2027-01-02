@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Vora.Application.Auth;
 using Vora.Application.Integrations;
 using Vora.Application.Media;
 using Vora.Application.Media.SmartPlaylists;
@@ -29,6 +30,8 @@ public static class AuthExtensions
 
         return null;
     }
+
+    public static bool IsAccountWithoutProfile(this ClaimsPrincipal user) => user.HasClaim(AccountSignIn.ClaimType, AccountSignIn.ClaimValue);
 
     public static Guid? GetAccountId(this ClaimsPrincipal user)
     {
