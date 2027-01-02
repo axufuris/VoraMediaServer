@@ -80,13 +80,13 @@ public sealed class PostgresFavoritesTests(PostgresDatabase database) : IClassFi
         var comics = new ComicRepository(db, new CatalogCredits([], []));
         var all = MediaAccessFilter.Everything;
         (await books.ListAsync(new BookListQuery { LibraryId = _ebooks, FavoritesOnly = true }, _profileId, all, Token)).Items.Select(b => b.Id).Should().Equal(_book);
-        (await books.ListSeriesAsync(_ebooks, null, all, _profileId, Token)).Should().ContainSingle();
-        (await books.ListSeriesAsync(_ebooks, null, all, Guid.NewGuid(), Token)).Should().BeEmpty();
+        (await books.ListSeriesAsync(_ebooks, null, null, all, _profileId, Token)).Should().ContainSingle();
+        (await books.ListSeriesAsync(_ebooks, null, null, all, Guid.NewGuid(), Token)).Should().BeEmpty();
         (await books.ListPeopleAsync(_ebooks, BookPersonRole.Author, null, all, _profileId, Token)).Should().ContainSingle().Which.Books.Should().Be(2);
         (await comics.ListSeriesAsync(new ComicSeriesQuery { LibraryId = _comics, FavoritesOnly = true }, _profileId, all, Token)).Total.Should().Be(1);
         (await comics.ListIssuesAsync(new ComicIssueQuery { LibraryId = _comics, FavoritesOnly = true }, _profileId, all, Token)).Total.Should().Be(1);
-        (await comics.ListPeopleAsync(_comics, all, _profileId, Token)).Should().ContainSingle();
-        (await comics.ListPeopleAsync(_comics, all, Guid.NewGuid(), Token)).Should().BeEmpty();
+        (await comics.ListPeopleAsync(_comics, null, all, _profileId, Token)).Should().ContainSingle();
+        (await comics.ListPeopleAsync(_comics, null, all, Guid.NewGuid(), Token)).Should().BeEmpty();
 
         await UseAsync(async f => { await f.RemoveAsync(_profileId, FavoriteKind.Title, _book, Token); return true; });
         (await books.ListAsync(new BookListQuery { LibraryId = _ebooks, FavoritesOnly = true }, _profileId, all, Token)).Total.Should().Be(0);

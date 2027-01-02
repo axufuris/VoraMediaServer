@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using Vora.Application.Artwork.Collages;
 using Vora.Application.Artwork.Drawn;
 using Vora.Application.Books;
 using Vora.Application.Books.Details;
@@ -217,12 +218,13 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
         return details;
     }
 
-    public async Task<List<BookSeriesVM>> ListSeriesAsync(Guid? libraryId, BookFormat? format, MediaAccessFilter access, Guid? favoritesOf = null, CancellationToken cancellationToken = default)
+    public async Task<List<BookSeriesVM>> ListSeriesAsync(Guid? libraryId, BookFormat? format, Guid? profileId, MediaAccessFilter access, Guid? favoritesOf = null, CancellationToken cancellationToken = default)
     {
         var rows = await OnePerWork(OfFormat(InLibrary(Openable(access), libraryId), format))
             .Where(b => b.SeriesId != null && (favoritesOf == null || context.ProfileFavorites.Any(f => f.ProfileId == favoritesOf && f.BookSeriesId == b.SeriesId)))
             .Select(b => new { b.Id, b.SeriesId, Name = b.Series == null ? string.Empty : b.Series.Name, b.SeriesPosition, b.Title, b.PosterUrl, b.Authors })
             .ToListAsync(cancellationToken);
+        var hidden = await spoilers.FindHiddenAsync(profileId, rows.ConvertAll(r => r.Id), cancellationToken);
 
         return rows
             .GroupBy(r => r.SeriesId)
@@ -233,7 +235,7 @@ public class BookRepository(VoraDbContext context, ICatalogCredits credits) : IB
                 {
                     Id = g.Key ?? Guid.Empty,
                     Name = first[0].Name,
-                    CoverUrl = first.Select(r => r.PosterUrl).FirstOrDefault(c => c != null) ?? DrawnCoverAddress.For(first[0].Id, first[0].Title),
+                    CoverUrl = CoverCollageAddress.For(first.Where(r => r.PosterUrl != null && !hidden.Contains(r.Id)).Select(r => new CollageCover(r.Id, r.PosterUrl ?? string.Empty))) ?? DrawnCoverAddress.For(first[0].Id, first[0].Title),
                     Authors = first[0].Authors,
                     Books = first.Count
                 };

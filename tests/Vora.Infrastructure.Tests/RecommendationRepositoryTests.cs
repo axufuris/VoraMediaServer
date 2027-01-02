@@ -189,6 +189,30 @@ public class RecommendationRepositoryTests
     }
 
     [Fact]
+    public async Task The_ai_is_never_told_about_personal_videos()
+    {
+        var family = new MediaLibrary { Id = Guid.NewGuid(), Name = "Family", Type = LibraryType.HomeVideo, FolderPaths = new List<string> { "/family" } };
+        var watched = new Movie { Id = Guid.NewGuid(), Title = "Beach day", LibraryId = family.Id };
+        var loved = new Movie { Id = Guid.NewGuid(), Title = "Lake day", LibraryId = family.Id };
+        _db.AddRange(family, watched, loved);
+        var heat = Movie("Heat");
+        Played(watched.Id, 1);
+        Played(heat.Id, 5);
+        Rated(loved.Id, 10);
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var repository = new OpenAiRecommendationRepository(_db);
+
+        var everywhere = await repository.GetTasteContextAsync(_me, null, 10, 10);
+        var inTheLibrary = await repository.GetTasteContextAsync(_me, family.Id, 10, 10);
+        var local = await Repository().GetWatchedTitlesAsync(_me, family.Id);
+
+        everywhere.Recent.Should().Equal("Heat (2001)");
+        everywhere.Loved.Should().BeEmpty();
+        inTheLibrary.Recent.Concat(inTheLibrary.Loved).Should().BeEmpty();
+        local.Should().HaveCount(2);
+    }
+
+    [Fact]
     public async Task For_you_tiles_leave_out_the_libraries_the_client_unpinned()
     {
         var (seinfeld, _) = Show("Seinfeld");

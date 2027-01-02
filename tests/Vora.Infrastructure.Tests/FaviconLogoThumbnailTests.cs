@@ -33,7 +33,7 @@ public class FaviconLogoThumbnailTests : IDisposable
             Options.Create(new StoragePathsOptions { CustomArtwork = _root }),
             NullLogger<ArtworkThumbnailService>.Instance,
             Substitute.For<ILocalArtworkLocator>(),
-            Substitute.For<IVoraPosterCatalog>(), Substitute.For<IDrawnCovers>());
+            Substitute.For<IVoraPosterCatalog>(), Substitute.For<IDrawnCovers>(), Substitute.For<Vora.Application.Artwork.Collages.ICoverCollages>());
     }
 
     public void Dispose()

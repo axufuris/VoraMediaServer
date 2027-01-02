@@ -47,6 +47,7 @@ public static class StartupTaskExtensions
         await MergeEpisodeRangeTitlesAsync(services);
         await RefreshVoraPosterAddressesAsync(services);
         await UseReadableDeviceNamesAsync(services);
+        await RemoveEmbeddingsKeptFromAiAsync(services);
         await QueueScrubSheetSplitAsync(services);
         await QueueBooksToReadAgainAsync(services);
         await QueueComicsToReadAgainAsync(services);
@@ -169,6 +170,24 @@ public static class StartupTaskExtensions
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Could not rename devices saved under their model code; each one is renamed the next time it connects.");
+        }
+    }
+
+    private static async Task RemoveEmbeddingsKeptFromAiAsync(IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        try
+        {
+            var removed = await scope.ServiceProvider.GetRequiredService<Vora.Application.Recommendations.IOpenAiRecommendationRepository>().RemoveEmbeddingsKeptFromAiAsync();
+            if (removed > 0)
+            {
+                logger.LogInformation("Removed what the AI connection had returned for {Count} personal videos; they are no longer sent to it.", removed);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not remove the stored AI data of personal videos; it is tried again at the next start.");
         }
     }
 
