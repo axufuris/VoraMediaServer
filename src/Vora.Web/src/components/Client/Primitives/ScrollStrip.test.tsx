@@ -62,4 +62,31 @@ describe('ScrollStrip', () => {
         expect(screen.queryAllByRole('button')).toHaveLength(0);
         expect(screen.getAllByRole('tab')).toHaveLength(3);
     });
+
+    it('lets a finger that starts on the arrow drag the row, without also paging it', () => {
+        render(<TabStrip tabs={TABS} active="Books" onChange={() => undefined} />);
+        const row = screen.getByRole('tablist');
+        widths(row, { client: 200, content: 500 });
+        scrollTo(row, 0);
+
+        const after = arrow('after')!;
+        const finger = { pointerId: 1, pointerType: 'touch' };
+        fireEvent.pointerDown(after, { ...finger, clientX: 190 });
+        fireEvent.pointerMove(window, { ...finger, clientX: 186 });
+        expect(row.scrollLeft).toBe(0);
+        fireEvent.pointerMove(window, { ...finger, clientX: 110 });
+        expect(row.scrollLeft).toBe(80);
+        fireEvent.pointerMove(window, { ...finger, pointerId: 2, clientX: 10 });
+        expect(row.scrollLeft).toBe(80);
+        fireEvent.pointerUp(window, { ...finger, clientX: 110 });
+        fireEvent.click(after);
+        expect(row.scrollBy).not.toHaveBeenCalled();
+        fireEvent.pointerMove(window, { ...finger, clientX: 20 });
+        expect(row.scrollLeft).toBe(80);
+
+        fireEvent.pointerDown(after, { ...finger, clientX: 190 });
+        fireEvent.pointerUp(window, { ...finger, clientX: 190 });
+        fireEvent.click(after);
+        expect(row.scrollBy).toHaveBeenCalledTimes(1);
+    });
 });
