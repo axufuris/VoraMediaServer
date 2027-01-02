@@ -52,6 +52,30 @@ public class LibraryFileFilterTests
     public void A_filter_that_is_a_folder_leaves_out_only_that_folder(string path, bool excluded) =>
         LibraryFileFilter.IsExcluded(path, ["/music/Audiobooks/"]).Should().Be(excluded);
 
+    [Theory]
+    [InlineData("/books/Ada Example/The Long Road/.convert-work/5f0c/01.m4b", true)]
+    [InlineData("/books/.recycle/01.m4b", true)]
+    [InlineData("/books/Ada Example/.partial.m4b", true)]
+    [InlineData("/books/.@__thumb/01.m4b", true)]
+    [InlineData("/books/Ada Example/The Long Road/01.m4b", false)]
+    [InlineData("/books/.38 Special/Album/01.mp3", false)]
+    [InlineData("/books/.hack++SIGN/01.mkv", false)]
+    [InlineData("/books/.hackSIGN/01.mkv", false)]
+    [InlineData("/books/...And Then/01.mkv", false)]
+    [InlineData("/books/.5.mp3", false)]
+    [InlineData("/books/.A Title Like This (2020).mkv", false)]
+    [InlineData("/elsewhere/.work/01.mkv", false)]
+    public void A_hidden_folder_or_file_is_left_alone_but_a_title_that_starts_with_a_dot_is_not(string path, bool hidden) =>
+        LibraryFileFilter.IsHidden(path, ["/books"]).Should().Be(hidden);
+
+    [Theory]
+    [InlineData("/mnt/.media/books", "/mnt/.media/books/Ada Example/01.m4b", false)]
+    [InlineData("/mnt/.media/books/", "/mnt/.media/books/.work/01.m4b", true)]
+    [InlineData(@"\\nas\.media", @"\\nas\.media\Ada Example\01.m4b", false)]
+    [InlineData(@"\\nas\.media", @"\\nas\.media\.work\01.m4b", true)]
+    public void A_library_folder_that_is_itself_hidden_still_works(string folder, string path, bool hidden) =>
+        LibraryFileFilter.IsHidden(path, [folder]).Should().Be(hidden);
+
     [Fact]
     public void A_folder_filter_works_with_windows_paths() =>
         LibraryFileFilter.IsExcluded(@"\\nas\music\Audiobooks\01.mp3", [@"\\nas\music\Audiobooks"]).Should().BeTrue();

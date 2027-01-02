@@ -971,6 +971,7 @@ public class VoraDbContext : DbContext
             entity.Property(e => e.Language).HasMaxLength(16);
             entity.Property(e => e.FolderPath).HasMaxLength(1024);
             entity.Property(e => e.SeriesPosition).HasPrecision(8, 2);
+            entity.Property(e => e.IsSeriesFromFile).HasDefaultValue(false);
             entity.Property(e => e.WorkLinkSource).HasConversion<string>().HasMaxLength(16);
 
             entity.HasIndex(e => e.Asin);
