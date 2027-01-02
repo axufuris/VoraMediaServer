@@ -1,6 +1,7 @@
 ﻿using System.Linq.Expressions;
 using Vora.Domain.Entities.Books;
 using Vora.Domain.Entities.Comics;
+using Vora.Domain.Enums;
 
 namespace Vora.Domain.Entities.Media;
 
@@ -81,6 +82,9 @@ public static class MediaCapabilities
 
     public static readonly Expression<Func<MediaItem, bool>> IsRecommendedByMeaning =
         m => m is Movie || m is TvShow || m is Book || m is ComicSeries;
+
+    public static readonly Expression<Func<MediaItem, bool>> MayBeSentToAi =
+        m => m.Library.Type != LibraryType.HomeVideo;
 
     // Asks a capability of a MediaItem reached through a navigation property, by
     // rebinding the parameter rather than invoking the expression — EF cannot
