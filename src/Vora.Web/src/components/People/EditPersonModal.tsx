@@ -19,7 +19,10 @@ interface EditPersonModalProps {
 type PhotoChange = { kind: 'file'; file: File; url: string } | { kind: 'frame' } | { kind: 'remove' };
 
 const MAX_NOTE = 2000;
-const PICTURES = 'image/jpeg,image/png,image/webp';
+const PICTURE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const UNREADABLE_PICTURE = "This picture can't be shown. Try a JPEG, PNG or WebP file.";
+
+const previewOf = (file: File, type: string): string => URL.createObjectURL(new Blob([file], { type }));
 
 const clock = (seconds: number): string => {
     const [hours, minutes, rest] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, Math.floor(seconds) % 60];
@@ -108,7 +111,7 @@ export default function EditPersonModal({ person, videoId, serverId, onClose, on
                                 onChange={setCrop}
                                 onFailed={() => {
                                     pickPhoto(null);
-                                    setFailure("This picture can't be shown. Try a JPEG, PNG or WebP file.");
+                                    setFailure(UNREADABLE_PICTURE);
                                 }}
                             />
                         ) : (
@@ -157,13 +160,16 @@ export default function EditPersonModal({ person, videoId, serverId, onClose, on
                         <input
                             ref={fileRef}
                             type="file"
-                            accept={PICTURES}
+                            accept={PICTURE_TYPES.join(',')}
                             aria-label="Photo file"
                             className="hidden"
                             onChange={event => {
                                 const file = event.target.files?.[0];
                                 event.target.value = '';
-                                if (file) pickPhoto({ kind: 'file', file, url: URL.createObjectURL(file) });
+                                if (!file) return;
+                                const type = PICTURE_TYPES.find(known => known === file.type);
+                                if (type) pickPhoto({ kind: 'file', file, url: previewOf(file, type) });
+                                else setFailure(UNREADABLE_PICTURE);
                             }}
                         />
                     </div>

@@ -50,4 +50,17 @@ describe('EditPersonModal', () => {
 
         await waitFor(() => expect(keep).toHaveBeenCalledWith('a', 'v', 12, { x: 0, y: 0, width: 1, height: 1 }, 's1'));
     });
+
+    it('shows a picked picture and refuses any other file', async () => {
+        await show();
+        const pick = (type: string) => fireEvent.change(screen.getByLabelText('Photo file'), { target: { files: [new File(['x'], 'photo', { type })] } });
+
+        pick('image/svg+xml');
+        expect(screen.getByRole('alert')).toHaveTextContent('Try a JPEG, PNG or WebP file.');
+        expect(document.querySelector('img[src="blob:picture"]')).toBeNull();
+
+        pick('image/png');
+        expect(document.querySelector('img[src="blob:picture"]')).not.toBeNull();
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
 });
