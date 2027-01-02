@@ -1,4 +1,5 @@
 ﻿using System.Linq.Expressions;
+using Vora.Application.VideoPeople.ViewModels;
 using Vora.Application.Libraries.ViewModels;
 using Vora.Application.Media.Dtos;
 using Vora.Application.Media.ViewModels;
@@ -167,6 +168,8 @@ public interface IMediaRepository
     Task AdoptLayoutVersionAsync(Guid libraryId, int currentLayoutVersion, IReadOnlyCollection<string> mediaTypes);
     Task<List<Guid>> GetVideoLibraryIdsAsync();
     Task<bool> IsHomeVideoLibraryAsync(Guid libraryId);
+    Task<Dictionary<Guid, List<Guid>>> GetVideoPersonIdsAsync(Guid libraryId);
+    Task<List<TaggedPersonVM>> GetPeopleInVideoAsync(Guid mediaItemId);
     Task<bool> AnyItemHasOverlayAppliedAsync(Guid libraryId);
     Task<bool> AnyOverlayFromAnotherLayoutAsync(int currentLayoutVersion);
     Task<HashSet<string>> GetReferencedOverlayFileNamesAsync();

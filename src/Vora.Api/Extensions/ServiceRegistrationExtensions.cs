@@ -371,6 +371,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.DedupeRulesBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.ReadingNamesBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.MediaEditsBackupSection>();
+        services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.VideoPeopleBackupSection>();
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.ComicPageEditsBackupSection>();
 
         services.AddScoped<Vora.Application.Backups.IBackupSection, Vora.Infrastructure.Backups.Sections.IptvPlaylistsBackupSection>();
@@ -529,6 +530,7 @@ public static class ServiceRegistrationExtensions
     private static IServiceCollection AddVoraRepositories(this IServiceCollection services)
     {
         services.AddScoped<IActorRepository, ActorRepository>();
+        services.AddScoped<Vora.Application.VideoPeople.IVideoPeopleRepository, VideoPeopleRepository>();
         services.AddScoped<IAdminNotificationRepository, AdminNotificationRepository>();
         services.AddScoped<ICalendarRepository, CalendarRepository>();
         services.AddScoped<ICalendarFollowsRepository, CalendarFollowsRepository>();
@@ -621,6 +623,8 @@ public static class ServiceRegistrationExtensions
     private static IServiceCollection AddVoraManagers(this IServiceCollection services)
     {
         services.AddScoped<IActorManager, ActorManager>();
+        services.AddScoped<Vora.Application.VideoPeople.IVideoPeopleManager, Vora.Application.VideoPeople.VideoPeopleManager>();
+        services.AddScoped<Vora.Application.VideoPeople.IVideoPersonPhotoStore, Vora.Application.VideoPeople.VideoPersonPhotoStore>();
         services.AddScoped<IAdminNotificationManager, AdminNotificationManager>();
         services.AddScoped<Vora.Application.Maintenance.IUnusedFileManager, Vora.Application.Maintenance.UnusedFileManager>();
         services.AddScoped<Vora.Application.Maintenance.IAppStorageFolderResolver, Vora.Application.Maintenance.AppStorageFolderResolver>();

@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Vora.Application.VideoPeople.ViewModels;
 using Microsoft.Extensions.Logging;
 using System.Linq.Expressions;
 using Vora.Application.Books;
@@ -2807,6 +2808,23 @@ public partial class MediaRepository : IMediaRepository
         var libraries = await _context.MediaLibraries.AsNoTracking().OrderBy(l => l.Id).Select(l => new { l.Id, l.Type }).ToListAsync();
         return libraries.Where(l => l.Type.HasVideoContent()).Select(l => l.Id).ToList();
     }
+
+    public async Task<Dictionary<Guid, List<Guid>>> GetVideoPersonIdsAsync(Guid libraryId) =>
+        (await _context.VideoPersonTags
+            .AsNoTracking()
+            .Where(t => _context.MediaItems.Any(m => m.Id == t.MediaItemId && m.LibraryId == libraryId))
+            .Select(t => new { t.MediaItemId, t.PersonId })
+            .ToListAsync())
+        .GroupBy(t => t.MediaItemId)
+        .ToDictionary(g => g.Key, g => g.Select(t => t.PersonId).ToList());
+
+    public Task<List<TaggedPersonVM>> GetPeopleInVideoAsync(Guid mediaItemId) =>
+        _context.VideoPeople
+            .AsNoTracking()
+            .Where(p => p.Tags.Any(t => t.MediaItemId == mediaItemId))
+            .OrderBy(p => p.NameKey)
+            .Select(p => new TaggedPersonVM { Id = p.Id, Name = p.Name, PhotoUrl = p.PhotoUrl })
+            .ToListAsync();
 
     public Task<bool> IsHomeVideoLibraryAsync(Guid libraryId) =>
         _context.MediaLibraries.AnyAsync(l => l.Id == libraryId && l.Type == LibraryType.HomeVideo);

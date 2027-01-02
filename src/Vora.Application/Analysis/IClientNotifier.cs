@@ -13,6 +13,7 @@ public interface IClientNotifier
     Task NotifyLibraryUpdatedAsync(Guid libraryId);
     Task NotifyLibrariesChangedAsync();
     Task NotifyMediaItemUpdatedAsync(Guid mediaItemId);
+    Task NotifyVideoPeopleChangedAsync();
     Task NotifyUserMediaStateUpdatedAsync(Guid profileId);
     Task NotifyStreamCommandAsync(Guid accountId, Guid? profileId, StreamCommandMessage command);
     Task NotifySmartListsUpdatedAsync();

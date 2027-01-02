@@ -405,7 +405,7 @@ public sealed partial class UnusedFileManager : IUnusedFileManager
     [GeneratedRegex(@"_\d{8}_\d{6}( \(\d+\))?\.(ts|mp4)$", RegexOptions.IgnoreCase)]
     private static partial Regex RecordingName();
 
-    [GeneratedRegex(@"^(media_|book_cover_|coll_|playlist_|music_|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_overlay_)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(media_|person_|book_cover_|coll_|playlist_|music_|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}_overlay_)", RegexOptions.IgnoreCase)]
     private static partial Regex ArtworkFileName();
 
     [GeneratedRegex(@"^profile_", RegexOptions.IgnoreCase)]

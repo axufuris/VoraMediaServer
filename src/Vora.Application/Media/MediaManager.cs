@@ -82,6 +82,7 @@ public class MediaManager : IMediaManager
     public async Task<MediaDetailsVM?> GetMediaItemAsync(Guid id, Guid? profileId, bool hasAllAccess, List<Guid> allowedLibs, List<string> allowedMovieRatings, List<string> allowedTvRatings, bool blockUnrated)
     {
         var details = Shown(await _repository.GetMediaDetailsAsync(id, profileId, hasAllAccess, allowedLibs, allowedMovieRatings, allowedTvRatings, blockUnrated));
+        if (details is { IsHomeVideo: true }) details.People = await _repository.GetPeopleInVideoAsync(id);
         var access = new MediaAccessFilter
         {
             HasAllLibraryAccess = hasAllAccess,
@@ -103,7 +104,12 @@ public class MediaManager : IMediaManager
         var items = await _repository.GetLibraryItemsAsync(libraryId, profileId, hasAllAccess, allowedLibs, allowedMovieRatings, allowedTvRatings, blockUnrated);
 
         // Cameras reuse their names, so two home videos called IMG_0001 are two videos.
-        if (await _repository.IsHomeVideoLibraryAsync(libraryId)) return items;
+        if (await _repository.IsHomeVideoLibraryAsync(libraryId))
+        {
+            var people = await _repository.GetVideoPersonIdsAsync(libraryId);
+            foreach (var item in items) item.PersonIds = people.GetValueOrDefault(item.Id);
+            return items;
+        }
 
         return items.GroupBy(e => $"{e.Title.ToLower().Trim()}_{e.ReleaseDate?.Year}").Select(g => g.First()).ToList();
     }
