@@ -29,6 +29,7 @@ public class Book : MediaItem
     public Guid? SeriesId { get; set; }
     public virtual BookSeries? Series { get; set; }
     public decimal? SeriesPosition { get; set; }
+    public bool IsSeriesFromFile { get; set; }
 
     public Guid? WorkId { get; set; }
     public virtual BookWork? Work { get; set; }

@@ -88,6 +88,8 @@ public sealed class ComicScanManager(
         Guid libraryId, ScanTarget target, IReadOnlyList<ComicFile> files, Func<string, bool> covers, bool force, ITaskProgressReporter progress, CancellationToken cancellationToken)
     {
         using var inLibrary = logger.BeginScope(new LogSubject { Library = target.Name, LibraryId = libraryId, Job = ReadingJobs.Scan });
+        var hidden = await HiddenBookFiles.LeaveOutAsync(media, canvases, (await comics.GetKnownFilesAsync(libraryId)).Select(file => file.FilePath), target.Folders, cancellationToken);
+        foreach (var path in hidden) ForgetPages(path);
         var known = (await comics.GetKnownFilesAsync(libraryId)).GroupBy(f => f.FilePath, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         var refused = (await refusals.GetUnreadableFilesAsync(libraryId, cancellationToken)).ToDictionary(f => f.FilePath, StringComparer.Ordinal);
         var readThisWaySince = await rules.InUseSinceAsync(ReadingRules.Comics);
@@ -160,7 +162,7 @@ public sealed class ComicScanManager(
             foreach (var id in series.Keys) await comics.RefreshSeriesAsync(id, CancellationToken.None);
         }
 
-        var missing = await RemoveMissingFilesAsync(libraryId, covers, cancellationToken);
+        var missing = hidden.Count + await RemoveMissingFilesAsync(libraryId, covers, cancellationToken);
         var noLongerThere = refused.Keys.Where(path => covers(path) && !File.Exists(path)).ToList();
         if (noLongerThere.Count > 0) await refusals.ForgetUnreadableFilesAsync(libraryId, noLongerThere, cancellationToken);
 

@@ -80,6 +80,7 @@ public sealed class AudiobookScanManager(
         Guid libraryId, ScanTarget target, IReadOnlyList<string> reachable, List<AudiobookUnit> units, bool force, ITaskProgressReporter progress, CancellationToken cancellationToken)
     {
         using var inLibrary = logger.BeginScope(new LogSubject { Library = target.Name, LibraryId = libraryId, Job = ReadingJobs.Scan });
+        var hidden = await HiddenBookFiles.LeaveOutAsync(media, canvases, (await books.GetKnownFilesAsync(libraryId)).Select(file => file.FilePath), target.Folders, cancellationToken);
         var known = await books.GetKnownFilesAsync(libraryId);
         var bookOf = known.GroupBy(file => file.FilePath, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().BookId, StringComparer.Ordinal);
         var due = force ? units : WithChanges(units, known, await rules.InUseSinceAsync(ReadingRules.Books));
@@ -127,7 +128,7 @@ public sealed class AudiobookScanManager(
             }
         });
 
-        var missing = await RemoveMissingFilesAsync(libraryId, reachable, cancellationToken);
+        var missing = hidden.Count + await RemoveMissingFilesAsync(libraryId, reachable, cancellationToken);
         var result = new BookScanResult(added, updated, missing, failed, changed.ToList());
         if (result.ChangedAnything) await notifier.NotifyLibraryUpdatedAsync(libraryId);
         await arrivals.ArrivedAsync(libraryId, result.ChangedBookIds, cancellationToken);

@@ -975,6 +975,8 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Artwork.IVoraPosterCatalog, Vora.Application.Artwork.VoraPosterCatalog>();
         services.AddSingleton<Vora.Application.Artwork.Drawn.IDrawnCovers, Vora.Application.Artwork.Drawn.DrawnCovers>();
         services.AddScoped<Vora.Application.Artwork.Drawn.IDrawnCoverRepository, Vora.Infrastructure.Persistence.Repositories.DrawnCoverRepository>();
+        services.AddSingleton<Vora.Application.Artwork.Collages.ICoverCollages, Vora.Application.Artwork.Collages.CoverCollages>();
+        services.AddScoped<Vora.Application.Artwork.Collages.ICoverCollageRepository, Vora.Infrastructure.Persistence.Repositories.CoverCollageRepository>();
         services.AddScoped<Vora.Application.Artwork.IVoraPosterAddressRefresher, Vora.Application.Artwork.VoraPosterAddressRefresher>();
         services.AddScoped<IMetadataMappingService, MetadataMappingService>();
         services.AddScoped<Vora.Application.Metadata.IRetiredRatingsProviders, Vora.Application.Metadata.RetiredRatingsProviders>();

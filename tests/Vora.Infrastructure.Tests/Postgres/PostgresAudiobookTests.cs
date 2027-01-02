@@ -121,6 +121,114 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
     }
 
     [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_file_in_a_hidden_working_folder_is_not_a_book()
+    {
+        await SeedAsync();
+        var working = Add($"{Author}/The Long Road/.convert-work/5f0c/9d1e/01-converting.m4b");
+
+        (await ScanAsync()).Added.Should().Be(0);
+        (await ScanAsync(working)).Added.Should().Be(0);
+
+        (await BooksAsync()).Should().BeEmpty();
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_book_read_from_a_hidden_folder_before_moves_to_the_finished_file_with_its_place_and_loses_the_odd_series()
+    {
+        await SeedAsync();
+        var finished = Add($"{Author}/The Long Road/book.m4b");
+        await ScanAsync();
+        var before = (await BooksAsync()).Single();
+        await ReadAsync((_, reading) => reading.SaveProgressAsync(_profileId, before.Id, new ListeningUpdate(1200, 1.25, "Web"), MediaAccessFilter.Everything));
+        var working = Add($"{Author}/The Long Road/.convert-work/5f0c/9d1e/01-converting.m4b");
+        await using (var db = database.NewContext())
+        {
+            var series = new BookSeries { Name = "5f0c" + _tag, MatchKey = "5f0c" + _tag };
+            db.Add(series);
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+            await db.Books.Where(b => b.Id == before.Id).ExecuteUpdateAsync(set => set.SetProperty(b => b.SeriesId, series.Id).SetProperty(b => b.IsSeriesFromFile, false), TestContext.Current.CancellationToken);
+            await db.MediaParts.Where(p => p.FilePath == finished).ExecuteUpdateAsync(set => set.SetProperty(p => p.FilePath, working), TestContext.Current.CancellationToken);
+        }
+
+        await ScanAsync();
+
+        var after = (await BooksAsync()).Should().ContainSingle().Subject;
+        after.Id.Should().Be(before.Id);
+        after.MissingSince.Should().BeNull();
+        after.SeriesId.Should().BeNull();
+        after.MediaParts.Single().FilePath.Should().Be(finished);
+        var details = await ReadAsync((books, _) => books.GetDetailsAsync(after.Id, _profileId, MediaAccessFilter.Everything));
+        details?.State.PositionSeconds.Should().Be(1200);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_series_no_file_source_or_admin_stands_behind_leaves_every_edition_whichever_is_read_first()
+    {
+        await SeedAsync();
+        _files.Tags[Add($"{Author}/The Long Road - Nia Reader/a.m4b")] = new AudiobookTags { Album = "The Long Road", Authors = [Author], Narrators = ["Nia Reader"] };
+        _files.Tags[Add($"{Author}/The Long Road - Oto Reader/b.m4b")] = new AudiobookTags { Album = "The Long Road", Authors = [Author], Narrators = ["Oto Reader"] };
+        await ScanAsync();
+        await GiveSeriesAsync();
+
+        _readAgainBefore = DateTime.UtcNow;
+        await ScanAsync();
+
+        (await BooksAsync()).Should().HaveCount(2).And.OnlyContain(b => b.SeriesId == null);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task A_series_an_online_source_or_an_admin_gave_stays_and_the_other_edition_keeps_it_too()
+    {
+        await SeedAsync();
+        _files.Tags[Add($"{Author}/The Long Road - Nia Reader/a.m4b")] = new AudiobookTags { Album = "The Long Road", Authors = [Author], Narrators = ["Nia Reader"] };
+        _files.Tags[Add($"{Author}/The Long Road - Oto Reader/b.m4b")] = new AudiobookTags { Album = "The Long Road", Authors = [Author], Narrators = ["Oto Reader"] };
+        _files.Tags[Add($"{Author}/Another Road/c.m4b")] = new AudiobookTags { Album = "Another Road", Authors = [Author] };
+        await ScanAsync();
+        await GiveSeriesAsync();
+        await using (var db = database.NewContext())
+        {
+            var books = await db.Books.Where(b => b.LibraryId == _libraryId).ToListAsync(TestContext.Current.CancellationToken);
+            db.CatalogLinks.Add(new CatalogLink { MediaItemId = books.Single(b => b.Narrators == "Nia Reader").Id, ProviderId = "test", ExternalId = "1", Supplied = [Vora.Application.Books.Details.BookDetail.Series], CheckedAt = DateTime.UtcNow });
+            books.Single(b => b.Title == "Another Road").LockField(nameof(Book.Series));
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        _readAgainBefore = DateTime.UtcNow;
+        await ScanAsync();
+
+        (await BooksAsync()).Should().HaveCount(3).And.OnlyContain(b => b.SeriesId != null);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
+    public async Task An_online_source_is_asked_again_once_an_odd_series_is_gone()
+    {
+        await SeedAsync();
+        Add($"{Author}/The Long Road/book.m4b");
+        await ScanAsync();
+        await GiveSeriesAsync();
+        var id = (await BooksAsync()).Single().Id;
+        await using var db = database.NewContext();
+        db.CatalogLinks.Add(new CatalogLink { MediaItemId = id, ProviderId = "test", ExternalId = "1", CheckedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        Task<List<Guid>> Due() => new BookDetailsRepository(db, new ReferenceWriteGate()).GetDueAsync(_libraryId, ["test"], DateTime.UtcNow.AddDays(-30), null, TestContext.Current.CancellationToken);
+        (await Due()).Should().BeEmpty();
+
+        _readAgainBefore = DateTime.UtcNow;
+        await ScanAsync();
+
+        (await Due()).Should().Equal(id);
+    }
+
+    private async Task GiveSeriesAsync()
+    {
+        await using var db = database.NewContext();
+        var series = new BookSeries { Name = "5f0c" + _tag, MatchKey = "5f0c" + _tag };
+        db.Add(series);
+        foreach (var book in await db.Books.Where(b => b.LibraryId == _libraryId).ToListAsync(TestContext.Current.CancellationToken)) (book.SeriesId, book.IsSeriesFromFile) = (series.Id, false);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    [Fact(Skip = PostgresDatabase.SkipReason, SkipUnless = nameof(PostgresDatabase.IsConfigured), SkipType = typeof(PostgresDatabase))]
     public async Task A_description_the_file_no_longer_gives_is_taken_away()
     {
         await SeedAsync();
@@ -340,7 +448,7 @@ public sealed class PostgresAudiobookTests(PostgresDatabase database) : IClassFi
             var page = await ReadAsync((books, _) => books.ListAsync(new BookListQuery { LibraryId = _libraryId, Sort = sort, Descending = descending, Status = status, Search = "a", Take = 1 }, _profileId, MediaAccessFilter.Everything));
             page.Total.Should().Be(status is null or ReadingStatus.NotStarted ? 2 : 0);
         }
-        var series = await ReadAsync((books, _) => books.ListSeriesAsync(_libraryId, null, MediaAccessFilter.Everything));
+        var series = await ReadAsync((books, _) => books.ListSeriesAsync(_libraryId, null, null, MediaAccessFilter.Everything));
         series.Should().ContainSingle().Which.Books.Should().Be(2);
     }
 
