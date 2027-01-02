@@ -12,6 +12,8 @@ import DefaultAgeRatingField from '../../../components/Admin/Libraries/DefaultAg
 import LocalFilesFields from '../../../components/Admin/Libraries/LocalFilesFields';
 import ReadAlongFields from '../../../components/Admin/Libraries/ReadAlongFields';
 import RemoveReadAlongFiles from '../../../components/Admin/Libraries/RemoveReadAlongFiles';
+import ComicTextCard from '../../../components/Admin/Libraries/ComicTextCard';
+import CoverageStat from '../../../components/Admin/Libraries/CoverageStat';
 import SkipMarkerFields from '../../../components/Admin/Libraries/SkipMarkerFields';
 import EpisodeFileNamesFields from '../../../components/Admin/Libraries/EpisodeFileNamesFields';
 import { errorDetail } from '../../../utils/apiError';
@@ -279,15 +281,6 @@ function ThumbnailCoverageCard({ libraryId, libraryType, enabled, serverId }: { 
     );
 }
 
-function CoverageStat({ label, value, warn = false }: { label: string, value: string, warn?: boolean }) {
-    return (
-        <div className="rounded-md p-3" style={{ background: 'var(--vora-bg-sunken)', border: '1px solid var(--vora-border-subtle)' }}>
-            <div className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--vora-text-muted)' }}>{label}</div>
-            <div className="mt-1 text-sm font-semibold" style={{ color: warn ? 'var(--vora-danger-text)' : 'var(--vora-text-primary)' }}>{value}</div>
-        </div>
-    );
-}
-
 export default function ManageLibrary() {
     const { serverId, id } = useParams<{ serverId?: string, id: string }>();
     const navigate = useNavigate();
@@ -534,6 +527,8 @@ export default function ManageLibrary() {
 
                     <ThumbnailCoverageCard libraryId={library.id} libraryType={library.type} enabled={library.enableVideoPreviewThumbnails} serverId={serverId} />
 
+                    {isComic && <ComicTextCard libraryId={library.id} serverId={serverId} />}
+
                     <div className="vora-card p-6 space-y-6">
                         <SectionHeading>General</SectionHeading>
 
@@ -604,6 +599,14 @@ export default function ManageLibrary() {
                                 savesBesideBooks={library.saveReadAlongBesideBooks ?? false}
                                 onToggle={isOn => handleChange('enableReadAlong', isOn)}
                                 onToggleBesideBooks={saves => handleChange('saveReadAlongBesideBooks', saves)}
+                            />
+                        )}
+                        {isComic && (
+                            <CheckboxRow
+                                checked={library.readComicTextAhead ?? false}
+                                onChange={isOn => handleChange('readComicTextAhead', isOn)}
+                                label="Read comics ahead for Read aloud"
+                                info={LIBRARY_INFO.comicTextAhead}
                             />
                         )}
                         {isEbook && <RemoveReadAlongFiles libraryId={library.id} serverId={serverId} />}

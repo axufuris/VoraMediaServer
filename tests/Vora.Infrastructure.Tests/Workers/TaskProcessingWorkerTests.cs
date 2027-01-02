@@ -57,6 +57,36 @@ public class TaskProcessingWorkerTests
     }
 
     [Fact]
+    public async Task Work_that_runs_beside_the_rest_leaves_every_place_free()
+    {
+        var (worker, _, _, controlled) = Build();
+        using var cts = new CancellationTokenSource();
+        var finish = new TaskCompletionSource();
+        var started = new SemaphoreSlim(0);
+        QueuedTaskDto Task(bool beside) => new()
+        {
+            Name = "work",
+            ResourceKey = Guid.NewGuid().ToString(),
+            RunsBeside = beside,
+            WorkItem = (_, _) =>
+            {
+                started.Release();
+                return finish.Task;
+            }
+        };
+
+        await worker.StartAsync(cts.Token);
+        foreach (var beside in new[] { true, false, false, false, false }) await controlled.EnqueueAsync(Task(beside));
+        for (var i = 0; i < 4; i++) (await started.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).Should().BeTrue();
+        (await started.WaitAsync(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken)).Should().BeFalse();
+
+        finish.SetResult();
+        (await started.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)).Should().BeTrue();
+        await cts.CancelAsync();
+        await worker.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_runs_marks_running_invokes_work_item_and_removes_task()
     {
         var (worker, queue, scopes, controlled) = Build();

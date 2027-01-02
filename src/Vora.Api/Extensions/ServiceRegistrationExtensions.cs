@@ -582,6 +582,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<Vora.Application.Books.Editing.IReadingEditRepository, ReadingEditRepository>();
         services.AddScoped<Vora.Application.Books.Editing.IReadingNameRepository, ReadingNameRepository>();
         services.AddScoped<Vora.Application.Books.ReadAlong.IReadAlongRepository, ReadAlongRepository>();
+        services.AddScoped<Vora.Application.Comics.Text.IComicTextRepository, ComicTextRepository>();
         services.AddScoped<Vora.Application.Books.Import.IReadingImportRepository, ReadingImportRepository>();
         services.AddScoped<Vora.Application.Maintenance.IStorageReferenceRepository, StorageReferenceRepository>();
         services.AddScoped<Vora.Application.Maintenance.IDatabaseSizeReader, DatabaseSizeReader>();
@@ -729,7 +730,11 @@ public static class ServiceRegistrationExtensions
             [Vora.Application.Comics.Text.ComicTextModelFolder.Pack, Vora.Application.Voices.VoiceCatalog.Pack],
             StorageRoots.Models(provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<StoragePathsOptions>>().Value),
             provider.GetRequiredService<Vora.Application.ModelFiles.IModelFileStore>(),
-            provider.GetRequiredService<ILogger<Vora.Application.ModelFiles.ModelPacks>>()));
+            provider.GetRequiredService<ILogger<Vora.Application.ModelFiles.ModelPacks>>(),
+            pack =>
+            {
+                if (pack == Vora.Application.Comics.Text.ComicTextModelFolder.Pack) provider.GetRequiredService<Vora.Application.Tasks.ITaskQueueManager>().QueueFindComicText();
+            }));
         services.AddSingleton<Vora.Application.ModelFiles.IModelPacks>(provider => provider.GetRequiredService<Vora.Application.ModelFiles.ModelPacks>());
         services.AddHostedService(provider => provider.GetRequiredService<Vora.Application.ModelFiles.ModelPacks>());
         services.AddSingleton<Vora.Application.Books.Scanning.IAudiobookTagReader, Vora.Application.Books.Scanning.AudiobookTagReader>();
@@ -747,6 +752,8 @@ public static class ServiceRegistrationExtensions
         services.AddSingleton<Vora.Application.Comics.Panels.IComicPanels, Vora.Application.Comics.Panels.ComicPanels>();
         services.AddSingleton<Vora.Application.Comics.Text.IComicLetterReader, Vora.Infrastructure.Comics.OnnxComicLetterReader>();
         services.AddSingleton<Vora.Application.Comics.Text.IComicTextModels, Vora.Application.Comics.Text.ComicTextModelFolder>();
+        services.AddSingleton<Vora.Application.Comics.Text.IComicTextStore, Vora.Application.Comics.Text.ComicTextStore>();
+        services.AddScoped<Vora.Application.Comics.Text.IComicTextManager, Vora.Application.Comics.Text.ComicTextManager>();
         services.AddSingleton<Vora.Application.Comics.Text.IComicTexts, Vora.Application.Comics.Text.ComicTexts>();
         services.AddSingleton<Vora.Application.Voices.IVoiceFiles, Vora.Application.Voices.VoiceFolder>();
         services.AddSingleton(provider => new Vora.Application.Voices.VoiceClipCache(

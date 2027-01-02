@@ -33,6 +33,7 @@ public class MigrationHistoryTests
     public const string JoinAuthorsAndSeries = "20270102033758_JoinAuthorsAndSeries";
 
     public const string TrackSeriesSource = "20270102063523_TrackSeriesSource";
+    public const string ReadComicTextAhead = "20270102081628_ReadComicTextAhead";
 
     [Fact]
     public void The_history_is_initial_then_changes_since_then_plain_migrations()
@@ -41,6 +42,6 @@ public class MigrationHistoryTests
             .UseNpgsql("Host=unused", npgsql => npgsql.UseVector())
             .Options);
 
-        db.Database.GetMigrations().Should().Equal(Initial, ChangesSinceInitial, AddAudiobooks, AddEbooks, AddRequestDetails, AddComics, AddBooksToWatchlist, AddCatalogDetails, AddComicPageEdits, AddFavorites, AddReadAlong, AddReadingRows, AddReadingForYouRows, AddReadingVoices, AddReaderApps, AddReadingSettings, AddBookRecaps, AddOtherReadingNames, AddEReaderAddress, AddProtectedBookSetting, AddScheduleTimeZones, AddBookTranslation, AddOfflineDownloads, AddVideoRotation, AddOfflineCopies, JoinAuthorsAndSeries, TrackSeriesSource);
+        db.Database.GetMigrations().Should().Equal(Initial, ChangesSinceInitial, AddAudiobooks, AddEbooks, AddRequestDetails, AddComics, AddBooksToWatchlist, AddCatalogDetails, AddComicPageEdits, AddFavorites, AddReadAlong, AddReadingRows, AddReadingForYouRows, AddReadingVoices, AddReaderApps, AddReadingSettings, AddBookRecaps, AddOtherReadingNames, AddEReaderAddress, AddProtectedBookSetting, AddScheduleTimeZones, AddBookTranslation, AddOfflineDownloads, AddVideoRotation, AddOfflineCopies, JoinAuthorsAndSeries, TrackSeriesSource, ReadComicTextAhead);
     }
 }
