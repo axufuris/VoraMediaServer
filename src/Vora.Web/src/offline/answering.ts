@@ -32,11 +32,14 @@ export const fileOf = ({ profileId, title }: Pick<AskedTitle, 'profileId' | 'tit
 export const coverOf = (asked: Pick<AskedTitle, 'profileId' | 'title'>): string | null =>
     asked.title.info.coverName ? fileOf(asked, asked.title.info.coverName) : null;
 
+const happenedAt = ({ body }: OfflineRequest): number => Date.now() - ((body as { secondsAgo?: number } | undefined)?.secondsAgo ?? 0) * 1000;
+
+export const stampOf = (asked: AskedTitle): string => new Date(happenedAt(asked.request)).toISOString();
+
 export async function note(asked: AskedTitle, entry: Omit<ProgressNote, 'id'>, next: TitleState | null): Promise<Answer> {
     if (!next) return asked.title.state;
-    const body = asked.request.body as { secondsAgo?: number } | undefined;
     const changesMark = next.isFinished !== asked.title.state?.isFinished;
-    await noteProgress(asked.profileId, { ...entry, changesMark, id: asked.title.info.id, kind: kindOf(asked.title.info.type) }, deviceName(), Date.now() - (body?.secondsAgo ?? 0) * 1000);
+    await noteProgress(asked.profileId, { ...entry, changesMark, id: asked.title.info.id, kind: kindOf(asked.title.info.type) }, deviceName(), happenedAt(asked.request));
     await rememberState(asked.title.info.id, next);
     return next;
 }
@@ -46,7 +49,7 @@ export const soundOf = (asked: AskedTitle): string => (asked.title.info.parts.le
 export const nowStamp = (): string => new Date().toISOString();
 
 export const markFinished = (asked: AskedTitle): Promise<Answer> =>
-    note(asked, { action: 'Finished' }, asked.title.state ? afterFinished(asked.title.state, nowStamp()) : notHere());
+    note(asked, { action: 'Finished' }, asked.title.state ? afterFinished(asked.title.state, stampOf(asked)) : notHere());
 
 export const markUnfinished = (asked: AskedTitle): Promise<Answer> =>
     note(asked, { action: 'Unfinished' }, asked.title.state ? afterUnfinished(asked.title.state) : notHere());

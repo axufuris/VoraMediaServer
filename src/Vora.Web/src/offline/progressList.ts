@@ -36,8 +36,9 @@ function withoutOlderPlace(list: ListedProgress[], id: string): ListedProgress[]
 export const noteProgress = (profileId: string, note: ProgressNote, deviceName: string, at = Date.now()): Promise<string> => inTurn(async () => {
     const key = newId();
     const list = await read(profileId);
-    const kept = note.action === 'Place' ? withoutOlderPlace(list, note.id) : list;
-    await write(profileId, [...kept, { ...note, key, at, deviceName }]);
+    const earlier = list.filter(entry => entry.at <= at);
+    const later = list.filter(entry => entry.at > at);
+    await write(profileId, [...(note.action === 'Place' ? withoutOlderPlace(earlier, note.id) : earlier), { ...note, key, at, deviceName }, ...later]);
     return key;
 });
 
