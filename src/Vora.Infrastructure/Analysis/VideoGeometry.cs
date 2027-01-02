@@ -14,6 +14,18 @@ public static class VideoGeometry
         Dimension(stream, "height"),
         FrameRate(stream, "avg_frame_rate") ?? FrameRate(stream, "r_frame_rate"));
 
+    public static int Rotation(JsonElement stream)
+    {
+        if (!stream.TryGetProperty("side_data_list", out var sideData) || sideData.ValueKind != JsonValueKind.Array) return 0;
+
+        foreach (var entry in sideData.EnumerateArray())
+        {
+            if (!entry.TryGetProperty("rotation", out var value) || value.ValueKind != JsonValueKind.Number || !value.TryGetDouble(out var degrees)) continue;
+            return ((int)Math.Round(degrees / 90) * 90 % 360 + 360) % 360;
+        }
+        return 0;
+    }
+
     private static int? Dimension(JsonElement stream, string name) =>
         stream.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var pixels) && pixels > 0
             ? pixels

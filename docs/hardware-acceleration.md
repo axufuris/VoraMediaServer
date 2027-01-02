@@ -105,6 +105,10 @@ The profile number itself is stored apart from the label (`MediaVideoTracks.Dolb
 
 The SDR row is issue #145. A YTS re-encode kept the Dolby Vision record but not the Dolby Vision data, and its picture is tagged `bt709`. Labelled `DoVi`, it was sent to `tonemap_cuda`, which refused it ("No DOVI metadata and unsupported input transfer characteristic: bt709"), and no frame came out. Because a file is only re-read when it changes, a source still labelled plain `DoVi` is probed again (`HdrClassifier.ProbeAsync`) when a transcode starts, and that run uses what the probe finds. A `DoVi/HLG` file used to be labelled `DoVi`, so screens that show HLG but not Dolby Vision transcoded it for nothing.
 
+**HLG on NVIDIA** is scaled on the GPU and tone-mapped on the CPU: `tonemap_cuda` turns HLG almost black whatever its options (measured with jellyfin-ffmpeg 7.1.4). With the Auto settings that also means 1080p output and the Fast tone map.
+
+**A video stored on its side** (`SourceIsTurned`, `docs/streaming.md`) takes the CPU filter path, since FFmpeg turns only frames in system memory; the GPU still decodes and encodes, and a stream that keeps HDR is handed over as `p010le`.
+
 **Burned-in subtitles** keep decode and encode on the GPU but draw on the CPU: the decoder hands frames to system memory, a `-filter_complex` graph scales, tone-maps and overlays the subtitle (`docs/subtitles.md`), and VAAPI gets `format=nv12,hwupload` back while QSV takes the CPU frames directly.
 
 A **remux** (`-c:v copy`) never touches the GPU.
