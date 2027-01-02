@@ -22,6 +22,9 @@ public sealed class ComicVineComicProvider : IComicMetadataProvider, IPluginConn
     private const string IssueListFields = "cover_date,id,image,issue_number,name,store_date,volume";
     private const string IssueFields = "character_credits,cover_date,deck,description,id,image,issue_number,name,person_credits,site_detail_url,store_date,story_arc_credits,team_credits,volume";
 
+    private const string PictureFields = "id,image,site_detail_url";
+    private static readonly string[] NoPicture = ["blank.png", "img_broken.png"];
+
     private static readonly CatalogGate SharedGate = new(new CatalogGateOptions(TimeSpan.FromMilliseconds(1100))
     {
         RequestsPerResource = 200,
@@ -127,6 +130,43 @@ public sealed class ComicVineComicProvider : IComicMetadataProvider, IPluginConn
         return matches.Count == 1 ? await GetIssueAsync(matches[0].ProviderId, cancellationToken) : CatalogAnswer<ComicIssueMetadata>.NotFound();
     }
 
+    public int PicturesPerRequest => PageSize;
+
+    public async Task<CatalogAnswer<IReadOnlyList<ComicPicture>>> GetPicturesAsync(ComicPictureKind kind, IReadOnlyList<string> providerIds, CancellationToken cancellationToken = default)
+    {
+        var ids = providerIds.Select(ComicIds.Clean).OfType<string>().Distinct().Take(PageSize).ToList();
+        if (ids.Count == 0) return CatalogAnswer<IReadOnlyList<ComicPicture>>.NotFound();
+
+        var (list, single, type) = kind switch
+        {
+            ComicPictureKind.StoryArc => ("story_arcs", "story_arc", "4045"),
+            ComicPictureKind.Character => ("characters", "character", "4005"),
+            ComicPictureKind.Team => ("teams", "team", "4060"),
+            _ => ("people", "person", "4040"),
+        };
+        var answer = await GetAsync($"{list}/", list, $"filter=id:{string.Join("%7C", ids)}&limit={PageSize}&field_list={PictureFields}", cancellationToken);
+        if (answer.Status == CatalogStatus.Unavailable) return answer.Without<CatalogJson, IReadOnlyList<ComicPicture>>();
+
+        var found = (answer.Value?.Root.Items("results") ?? []).Select(ReadPicture).OfType<ComicPicture>().ToList();
+        if (found.TrueForAll(picture => ids.Contains(picture.ProviderId)))
+        {
+            return CatalogAnswer<IReadOnlyList<ComicPicture>>.Found(ids.ConvertAll(id => found.Find(picture => picture.ProviderId == id) ?? new ComicPicture(id, null, null)));
+        }
+
+        var pictures = new List<ComicPicture>();
+        foreach (var id in ids)
+        {
+            var one = await GetAsync($"{single}/{type}-{id}/", single, $"field_list={PictureFields}", cancellationToken);
+            if (one.Status == CatalogStatus.Unavailable)
+            {
+                if (pictures.Count == 0) return one.Without<CatalogJson, IReadOnlyList<ComicPicture>>();
+                break;
+            }
+            pictures.Add((one.Value?.Root.Child("results") is { } record ? ReadPicture(record) : null) ?? new ComicPicture(id, null, null));
+        }
+        return CatalogAnswer<IReadOnlyList<ComicPicture>>.Found(pictures);
+    }
+
     public Task<PluginConnectionTestResult> TestConnectionAsync(IReadOnlyDictionary<string, string> settings, CancellationToken cancellationToken = default)
     {
         var key = settings.GetValueOrDefault(ApiKeySetting)?.Trim();
@@ -221,6 +261,9 @@ public sealed class ComicVineComicProvider : IComicMetadataProvider, IPluginConn
             PageUrl = issue.Text("site_detail_url"),
         };
     }
+
+    private static ComicPicture? ReadPicture(JsonElement record) =>
+        record.Text("id") is { } id ? new ComicPicture(id, Cover(record) is { } url && !NoPicture.Any(url.EndsWith) ? url : null, record.Text("site_detail_url")) : null;
 
     private static string? Prose(JsonElement record) => CatalogText.FromHtml(record.Text("description")) ?? CatalogText.FromHtml(record.Text("deck"));
 

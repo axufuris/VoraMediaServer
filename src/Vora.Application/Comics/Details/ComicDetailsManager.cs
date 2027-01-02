@@ -1,12 +1,15 @@
 using Microsoft.Extensions.Logging;
 using Vora.Application.Analysis;
 using Vora.Application.Books.Details;
+using Vora.Application.Books.Files;
+using Vora.Application.Books.Scanning;
 using Vora.Application.Comics.Names;
 using Vora.Application.Comics.Scanning;
 using Vora.Application.Comics.ViewModels;
 using Vora.Application.Libraries;
 using Vora.Application.Logging;
 using Vora.Application.Media;
+using Vora.Application.Net;
 using Vora.Domain.Enums;
 using Vora.Plugins.Dtos;
 using Vora.Plugins.Interfaces;
@@ -33,8 +36,11 @@ public sealed class ComicDetailsManager(
     IEnumerable<IComicMetadataProvider> providers,
     ICatalogRetries retries,
     IClientNotifier notifier,
+    ISafeImageDownloader images,
+    IBookCoverStore pictures,
     ILogger<ComicDetailsManager> logger) : IComicDetailsManager
 {
+    private const int PicturesBetweenUpdates = 25;
     private static readonly DateTime Beginning = new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     private sealed class Run(List<IComicMetadataProvider> asked, DateTime askAgainBefore, DateTime refreshedBefore)
@@ -57,7 +63,8 @@ public sealed class ComicDetailsManager(
 
     public async Task<bool> HasWorkAsync(Guid libraryId, CancellationToken cancellationToken = default) =>
         await GetProvidersAsync(libraryId, cancellationToken) is { Count: > 0 } asked
-        && (await comics.GetDueRunsAsync(libraryId, Ids(asked), DateTime.UtcNow - CatalogTimes.AskAgainAfter, Beginning, cancellationToken)).Count > 0;
+        && ((await comics.GetDueRunsAsync(libraryId, Ids(asked), DateTime.UtcNow - CatalogTimes.AskAgainAfter, Beginning, cancellationToken)).Count > 0
+            || await comics.HasPicturesToFindAsync(libraryId, Ids(asked), DateTime.UtcNow - CatalogTimes.AskAgainAfter, cancellationToken));
 
     public async Task LookUpLibraryAsync(Guid libraryId, DateTime? refreshedBefore, ITaskProgressReporter progress, CancellationToken cancellationToken = default)
     {
@@ -84,8 +91,59 @@ public sealed class ComicDetailsManager(
             await notifier.NotifyLibraryUpdatedAsync(libraryId);
         }
 
+        var shown = await LookUpPicturesAsync(libraryId, run, refreshedBefore > askAgainBefore ? refreshedBefore.Value : askAgainBefore, progress, cancellationToken);
         if (run.RetryAt is { } wait) retries.Wait(libraryId, wait);
-        logger.LogInformation("Looked up {Asked} of {Due} comic runs in library {LibraryId}; found details for {Found}.", done, due.Count, libraryId, found);
+        logger.LogInformation("Looked up {Asked} of {Due} comic runs in library {LibraryId}; found details for {Found} and {Pictures} pictures.", done, due.Count, libraryId, found, shown);
+    }
+
+    private async Task<int> LookUpPicturesAsync(Guid libraryId, Run run, DateTime askAgainBefore, ITaskProgressReporter progress, CancellationToken cancellationToken)
+    {
+        int found = 0, announced = 0;
+        foreach (var provider in run.Asked.ToList())
+        {
+            var wanted = await comics.GetPicturesToFindAsync(libraryId, provider.Id, askAgainBefore, cancellationToken);
+            var done = 0;
+            foreach (var batch in wanted.GroupBy(picture => picture.Kind).SelectMany(kind => kind.Chunk(Math.Max(1, provider.PicturesPerRequest))))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                progress.Report($"Looking up pictures ({done += batch.Length}/{wanted.Count})");
+                var answer = await provider.GetPicturesAsync(batch[0].Kind, batch.Select(picture => picture.ExternalId).ToList(), cancellationToken);
+                if (answer.Status == CatalogStatus.Unavailable)
+                {
+                    run.Leave(provider, answer);
+                    break;
+                }
+                foreach (var picture in batch)
+                {
+                    var match = answer.Value?.FirstOrDefault(given => given.ProviderId == picture.ExternalId);
+                    if (match == null && answer.Value != null) continue;
+                    var saved = await DownloadAsync(match?.ImageUrl, picture.Name, cancellationToken);
+                    await comics.SavePictureAsync(picture.LinkId, saved, match?.PageUrl, cancellationToken);
+                    if (saved != null) found++;
+                }
+                if (found - announced < PicturesBetweenUpdates) continue;
+                announced = found;
+                await notifier.NotifyLibraryUpdatedAsync(libraryId);
+            }
+        }
+        if (found > announced) await notifier.NotifyLibraryUpdatedAsync(libraryId);
+        return found;
+    }
+
+    private async Task<string?> DownloadAsync(string? url, string name, CancellationToken cancellationToken)
+    {
+        if (url == null) return null;
+        try
+        {
+            var picture = BookImage.Read(await images.DownloadAsync(url, cancellationToken));
+            return pictures.Save(picture.Content, picture.Extension, name);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or IOException or BookFileException
+            || ex is OperationCanceledException && !cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning("Could not fetch the picture of {Name}: {Reason}", name, ex.Message);
+            return null;
+        }
     }
 
     public async Task<ComicMatchesVM?> SearchAsync(Guid runId, string? name, int? year, CancellationToken cancellationToken = default)

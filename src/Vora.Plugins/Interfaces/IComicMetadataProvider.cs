@@ -10,4 +10,7 @@ public interface IComicMetadataProvider : IVoraPlugin
     Task<CatalogAnswer<IReadOnlyList<ComicSeriesMetadata>>> SearchSeriesAsync(ComicSeriesQuery query, CancellationToken cancellationToken = default);
     Task<CatalogAnswer<IReadOnlyList<ComicIssueSummary>>> GetSeriesIssuesAsync(string seriesProviderId, CancellationToken cancellationToken = default);
     Task<CatalogAnswer<ComicIssueMetadata>> FindIssueAsync(ComicIssueQuery query, CancellationToken cancellationToken = default);
+    int PicturesPerRequest => 1;
+    Task<CatalogAnswer<IReadOnlyList<ComicPicture>>> GetPicturesAsync(ComicPictureKind kind, IReadOnlyList<string> providerIds, CancellationToken cancellationToken = default) =>
+        Task.FromResult(CatalogAnswer<IReadOnlyList<ComicPicture>>.NotFound());
 }

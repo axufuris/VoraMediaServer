@@ -131,6 +131,14 @@ public class ComicPersonVM
     public int Series { get; set; }
 }
 
+public class ComicPictureCreditsVM
+{
+    public List<CatalogCreditVM> StoryArcs { get; set; } = [];
+    public List<CatalogCreditVM> Characters { get; set; } = [];
+    public List<CatalogCreditVM> Teams { get; set; } = [];
+    public List<CatalogCreditVM> Creators { get; set; } = [];
+}
+
 public class ComicTopicVM
 {
     public Guid Id { get; set; }

@@ -5,6 +5,7 @@ using Vora.Application.Books;
 using Vora.Application.Books.Details;
 using Vora.Application.Books.ViewModels;
 using Vora.Application.Comics;
+using Vora.Application.Comics.Details;
 using Vora.Application.Comics.ViewModels;
 using Vora.Application.Media;
 using Vora.Application.Search;
@@ -192,6 +193,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             UpNext = await GetUpNextAsync(own, profileId, cancellationToken),
             Credits = await GetCreditsAsync(l => l.ExternalId != null && own.Any(i => i.ComicRunId == l.ComicRunId), cancellationToken)
         };
+        details.Credits = await WithPictureCreditsAsync(details.Credits, details.Topics, details.People, cancellationToken);
         if (details.UpNext is { } upNext) await spoilers.HideAsync(profileId, [upNext.Issue], cancellationToken);
         return details;
     }
@@ -291,6 +293,7 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             State = ComicReadingRules.Describe(issueId, state),
             Credits = await GetCreditsAsync(l => l.MediaItemId == issueId && l.Supplied.Count > 0, cancellationToken)
         };
+        details.Credits = await WithPictureCreditsAsync(details.Credits, details.Topics, details.People, cancellationToken);
         await spoilers.HideAsync(profileId, new[] { details, details.Previous, details.Next }.OfType<ComicIssueListItemVM>().ToList(), cancellationToken);
         return details;
     }
@@ -303,6 +306,44 @@ public class ComicRepository(VoraDbContext context, ICatalogCredits credits) : I
             .ThenBy(l => l.PageUrl)
             .Select(l => new CreditedSource(l.ProviderId, l.PageUrl, l.TextSources))
             .ToListAsync(cancellationToken));
+
+    public async Task<ComicPictureCreditsVM> GetPictureCreditsAsync(Guid? libraryId, MediaAccessFilter access, CancellationToken cancellationToken = default)
+    {
+        var issues = InLibrary(Issues(access), libraryId);
+        var pictured = context.CatalogLinks.AsNoTracking().Where(l => l.Supplied.Contains(ComicDetail.Picture));
+        var topics = await pictured
+            .Where(l => l.ComicTopicId != null && issues.Any(i => i.Topics.Any(t => t.ComicTopicId == l.ComicTopicId)))
+            .Select(l => new { Kind = l.ComicTopic == null ? (ComicTopicKind?)null : l.ComicTopic.Kind, l.ProviderId })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var people = await pictured
+            .Where(l => l.ActorId != null && issues.Any(i => i.Cast.Any(c => c.ActorId == l.ActorId)))
+            .Select(l => l.ProviderId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return new ComicPictureCreditsVM
+        {
+            StoryArcs = From(topics.Where(t => t.Kind == ComicTopicKind.StoryArc).Select(t => t.ProviderId)),
+            Characters = From(topics.Where(t => t.Kind == ComicTopicKind.Character).Select(t => t.ProviderId)),
+            Teams = From(topics.Where(t => t.Kind == ComicTopicKind.Team).Select(t => t.ProviderId)),
+            Creators = From(people)
+        };
+
+        List<CatalogCreditVM> From(IEnumerable<string> providerIds) => credits.For(providerIds.Order(StringComparer.Ordinal).Select(id => new CreditedSource(id, null, [])));
+    }
+
+    private async Task<List<CatalogCreditVM>> WithPictureCreditsAsync(List<CatalogCreditVM> known, IEnumerable<ComicTopicVM> topics, IEnumerable<ComicPersonVM> people, CancellationToken cancellationToken)
+    {
+        var topicIds = topics.Where(t => t.ImageUrl != null).Select(t => (Guid?)t.Id).ToList();
+        var personIds = people.Where(p => p.ImageUrl != null).Select(p => (Guid?)p.Id).ToList();
+        var providerIds = await context.CatalogLinks
+            .AsNoTracking()
+            .Where(l => l.Supplied.Contains(ComicDetail.Picture) && (topicIds.Contains(l.ComicTopicId) || personIds.Contains(l.ActorId)))
+            .Select(l => l.ProviderId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        return [.. known, .. credits.For(providerIds.Order(StringComparer.Ordinal).Select(id => new CreditedSource(id, null, []))).Where(credit => !known.Exists(shown => shown.Text == credit.Text))];
+    }
 
     public async Task<List<ComicTopicVM>> ListTopicsAsync(ComicTopicKind kind, Guid? libraryId, MediaAccessFilter access, CancellationToken cancellationToken = default) =>
         (await TopicCounts(InLibrary(Issues(access), libraryId)).Where(t => t.Kind == kind).ToListAsync(cancellationToken))

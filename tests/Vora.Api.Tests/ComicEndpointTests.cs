@@ -33,6 +33,7 @@ public class ComicEndpointTests(VoraApiTestFactory factory) : IClassFixture<Vora
     [InlineData("issues")]
     [InlineData("people")]
     [InlineData("continue-reading")]
+    [InlineData("picture-credits")]
     public async Task Lists_need_a_signed_in_profile(string route)
     {
         using var response = await CreateClient(signedIn: false).GetAsync("/api/comics/" + route, Token);

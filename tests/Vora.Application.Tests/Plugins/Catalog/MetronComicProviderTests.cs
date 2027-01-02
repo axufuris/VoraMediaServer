@@ -40,6 +40,18 @@ public sealed class MetronComicProviderTests
         _host.Requests.Should().BeEmpty();
     }
 
+    [Theory]
+    [InlineData(ComicPictureKind.StoryArc, "arc")]
+    [InlineData(ComicPictureKind.Character, "character")]
+    [InlineData(ComicPictureKind.Team, "team")]
+    [InlineData(ComicPictureKind.Creator, "creator")]
+    public async Task A_picture_comes_from_the_record_itself(ComicPictureKind kind, string resource)
+    {
+        _host.Answer($"/api/{resource}/9/", """{"id":9,"name":"Example","image":"https://static.metron.cloud/media/p.jpg","resource_url":"https://metron.cloud/p/"}""");
+
+        (await _provider.GetPicturesAsync(kind, ["9"], Token)).Value.Should().Equal(new ComicPicture("9", "https://static.metron.cloud/media/p.jpg", "https://metron.cloud/p/"));
+    }
+
     [Fact]
     public async Task A_comic_vine_id_finds_the_series_exactly_with_the_token_in_the_header_only()
     {
