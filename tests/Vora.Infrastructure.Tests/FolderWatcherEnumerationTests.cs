@@ -51,6 +51,16 @@ public class FolderWatcherEnumerationTests : IDisposable
         _service.EnumerateSupportedFiles(_tempRoot).Should().BeEquivalentTo(new[] { root, nested });
     }
 
+    [Fact]
+    public void Leaves_hidden_folders_and_files_alone()
+    {
+        var kept = Touch(Path.Combine("Show", "episode.mkv"));
+        Touch(Path.Combine("Show", ".work", "a1b2", "episode.mkv"));
+        Touch(Path.Combine("Show", ".partial.mkv"));
+
+        _service.EnumerateSupportedFiles(_tempRoot).Should().Equal(kept);
+    }
+
     // A contract assertion, not a regression guard: .NET validates a missing
     // directory eagerly, so the old try/catch caught this one too.
     [Fact]

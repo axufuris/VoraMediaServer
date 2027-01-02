@@ -180,6 +180,12 @@ public sealed class MediaWebhookProcessor : BackgroundService, IMediaWebhookQueu
             return;
         }
 
+        if (LibraryFileFilter.IsHidden(path, target.Library.FolderPaths))
+        {
+            Record(work, path, "Skipped: the file is hidden or in a hidden folder.", true);
+            return;
+        }
+
         if (LibraryFileFilter.IsExcluded(path, target.Library.ExcludeFilters))
         {
             Record(work, path, "Skipped: the library excludes this file.", true);

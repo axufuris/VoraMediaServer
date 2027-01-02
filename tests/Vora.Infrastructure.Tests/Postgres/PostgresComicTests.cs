@@ -578,10 +578,10 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
         issue?.AgeRating.Should().NotBeNullOrEmpty();
         issue?.ReleaseDate.Should().Be(new DateOnly(2016, 4, 1));
 
-        var arcs = await UseAsync((comics, _) => comics.ListTopicsAsync(ComicTopicKind.StoryArc, _libraryId, _everything, Token));
+        var arcs = await UseAsync((comics, _) => comics.ListTopicsAsync(ComicTopicKind.StoryArc, _libraryId, _profileId, _everything, Token));
         var arc = arcs.Should().ContainSingle().Subject;
         (await UseAsync((comics, _) => comics.ListIssuesAsync(new ComicIssueQuery { TopicId = arc.Id }, _profileId, _everything, Token))).Total.Should().Be(1);
-        (await UseAsync((comics, _) => comics.ListPeopleAsync(_libraryId, _everything, cancellationToken: Token))).Should().HaveCount(2);
+        (await UseAsync((comics, _) => comics.ListPeopleAsync(_libraryId, _profileId, _everything, cancellationToken: Token))).Should().HaveCount(2);
         (await UseAsync((comics, _) => comics.ListPublishersAsync(_libraryId, _everything, Token))).Should().ContainSingle().Which.Series.Should().Be(1);
     }
 
@@ -600,14 +600,14 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
 
         await ScanAsync();
 
-        var people = await UseAsync((comics, _) => comics.ListPeopleAsync(_libraryId, _everything, null, Token));
+        var people = await UseAsync((comics, _) => comics.ListPeopleAsync(_libraryId, _profileId, _everything, null, Token));
         people.Select(p => (p.Name.ToLowerInvariant(), p.Issues)).Should().BeEquivalentTo([($"ada {_tag}", 2), ($"cleo_ {_tag}", 2), ($"twin {_tag}", 2)]);
         people.Single(p => p.Name.StartsWith("Ada", StringComparison.OrdinalIgnoreCase)).Roles.Should().Equal("Writer", "Penciller");
         (await EditAsync(db => db.Actors.CountAsync(a => a.Name.EndsWith(_tag), Token))).Should().Be(6);
 
-        var characters = await UseAsync((comics, _) => comics.ListTopicsAsync(ComicTopicKind.Character, _libraryId, _everything, Token));
+        var characters = await UseAsync((comics, _) => comics.ListTopicsAsync(ComicTopicKind.Character, _libraryId, _profileId, _everything, Token));
         characters.Select(t => (t.Name.ToLowerInvariant(), t.Issues, t.Series)).Should().Equal(($"mole {_tag}", 2, 1), ($"the keeper {_tag}", 2, 1));
-        (await UseAsync((comics, _) => comics.ListTopicsAsync(ComicTopicKind.Team, _libraryId, _everything, Token))).Should().ContainSingle().Which.Issues.Should().Be(1);
+        (await UseAsync((comics, _) => comics.ListTopicsAsync(ComicTopicKind.Team, _libraryId, _profileId, _everything, Token))).Should().ContainSingle().Which.Issues.Should().Be(1);
     }
 
     private async Task<T> EditAsync<T>(Func<VoraDbContext, Task<T>> act)

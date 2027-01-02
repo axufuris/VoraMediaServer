@@ -42,7 +42,9 @@ internal sealed class BookReferences(VoraDbContext context)
     public async Task ShareSeriesAsync(Guid workId, CancellationToken cancellationToken)
     {
         var editions = await context.Books.Where(b => b.WorkId == workId).OrderBy(b => b.AddedAt).ThenBy(b => b.Id).ToListAsync(cancellationToken);
-        if (editions.Where(b => b.SeriesId != null).MaxBy(b => b.SeriesPosition != null) is not { } known) return;
+        var ids = editions.Select(b => (Guid?)b.Id).ToList();
+        var supplied = await context.CatalogLinks.Where(l => ids.Contains(l.MediaItemId) && l.Supplied.Contains(BookDetail.Series)).Select(l => l.MediaItemId).ToListAsync(cancellationToken);
+        if (editions.Where(b => b.SeriesId != null && (b.IsSeriesFromFile || b.IsLocked(nameof(Book.Series)) || supplied.Contains(b.Id))).MaxBy(b => b.SeriesPosition != null) is not { } known) return;
 
         foreach (var book in editions.Where(b => b.SeriesPosition == null && (b.SeriesId == null || b.SeriesId == known.SeriesId) && !b.IsLocked(nameof(Book.Series))))
         {
@@ -127,7 +129,7 @@ internal sealed class BookReferences(VoraDbContext context)
             case BookDetail.Cover: book.PosterUrl = book.OriginalPosterUrl = null; break;
             case BookDetail.Genres: book.GenreNames = null; break;
             case BookDetail.Rating: (book.ThirdPartyRating1, book.ThirdPartyRating1Name) = (null, null); break;
-            case BookDetail.Series: (book.SeriesId, book.SeriesPosition) = (null, null); break;
+            case BookDetail.Series: (book.SeriesId, book.SeriesPosition, book.IsSeriesFromFile) = (null, null, false); break;
             case BookDetail.Authors: await SetPeopleAsync(book, [], [], MediaCastRole.Author, cancellationToken); break;
             case BookDetail.Narrators: await SetPeopleAsync(book, [], [], MediaCastRole.Narrator, cancellationToken); break;
         }

@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using Vora.Application.Artwork;
+using Vora.Application.Artwork.Collages;
 using Vora.Application.Artwork.Drawn;
 using Vora.Application.FileSystem;
 using Vora.Application.Media;
@@ -16,8 +17,8 @@ public static partial class ArtworkEndpoints
     [GeneratedRegex(@"^[A-Za-z0-9._-]+\.(png|jpg|jpeg|webp)$", RegexOptions.IgnoreCase)]
     private static partial Regex CustomArtworkFileNameRegex();
 
-    private const int LargestDrawnCover = 780;
-    private const string DrawnCoverCaching = "public, max-age=86400";
+    private const int LargestMadeCover = 780;
+    private const string MadeCoverCaching = "public, max-age=86400";
 
     public static RouteGroupBuilder MapArtworkEndpoints(this IEndpointRouteBuilder routes)
     {
@@ -39,6 +40,9 @@ public static partial class ArtworkEndpoints
             .AllowAnonymous();
 
         group.MapGet("/artwork/vora/drawn/{mediaItemId:guid}.jpg", ServeDrawnCoverAsync)
+            .AllowAnonymous();
+
+        group.MapGet("/artwork/vora/collage/{fileName}", ServeCoverCollageAsync)
             .AllowAnonymous();
 
         var authGroup = group.MapGroup("").RequireAuthorization();
@@ -134,15 +138,21 @@ public static partial class ArtworkEndpoints
         return Results.File(poster.FilePath, "image/jpeg");
     }
 
-    private static async Task<IResult> ServeDrawnCoverAsync(Guid mediaItemId, IArtworkThumbnailService thumbnails, HttpContext httpContext, CancellationToken cancellationToken)
+    private static Task<IResult> ServeDrawnCoverAsync(Guid mediaItemId, IArtworkThumbnailService thumbnails, HttpContext httpContext, CancellationToken cancellationToken) =>
+        ServeMadeCoverAsync(DrawnCoverAddress.For(mediaItemId, string.Empty), thumbnails, httpContext, cancellationToken);
+
+    private static Task<IResult> ServeCoverCollageAsync(string fileName, IArtworkThumbnailService thumbnails, HttpContext httpContext, CancellationToken cancellationToken) =>
+        ServeMadeCoverAsync(CoverCollageAddress.Prefix + fileName, thumbnails, httpContext, cancellationToken);
+
+    private static async Task<IResult> ServeMadeCoverAsync(string address, IArtworkThumbnailService thumbnails, HttpContext httpContext, CancellationToken cancellationToken)
     {
-        var path = await thumbnails.GetOrCreateThumbnailAsync(DrawnCoverAddress.For(mediaItemId, string.Empty), LargestDrawnCover, "poster", cancellationToken);
+        var path = await thumbnails.GetOrCreateThumbnailAsync(address, LargestMadeCover, "poster", cancellationToken);
         if (path == null || !File.Exists(path))
         {
             return Results.NotFound();
         }
 
-        httpContext.Response.Headers.CacheControl = DrawnCoverCaching;
+        httpContext.Response.Headers.CacheControl = MadeCoverCaching;
         return Results.File(path, "image/jpeg");
     }
 
@@ -176,7 +186,7 @@ public static partial class ArtworkEndpoints
             return Results.NotFound();
         }
 
-        httpContext.Response.Headers.CacheControl = DrawnCoverAddress.Is(src) ? DrawnCoverCaching : "public, max-age=2592000, immutable";
+        httpContext.Response.Headers.CacheControl = DrawnCoverAddress.Is(src) || CoverCollageAddress.Is(src) ? MadeCoverCaching : "public, max-age=2592000, immutable";
         return Results.File(path, ThumbnailContentType(path));
     }
 
