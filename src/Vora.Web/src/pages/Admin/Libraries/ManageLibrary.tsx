@@ -26,7 +26,7 @@ import Button from '../../../components/Client/Primitives/Button';
 import { SelectField, TextArea, TextField } from '../../../components/Client/Primitives/Field';
 import Checkbox from '../../../components/Admin/Primitives/Checkbox';
 import CheckboxRow from '../../../components/Admin/Primitives/CheckboxRow';
-import { CARD_COLUMNS } from '../../../components/Admin/Primitives/wideLayout';
+import CardColumns from '../../../components/Admin/Primitives/CardColumns';
 
 const BOOK_TYPES: readonly BookLibraryType[] = ['EBook', 'Audiobook', 'Comic'];
 
@@ -529,7 +529,7 @@ export default function ManageLibrary() {
                     </div>
                 </div>
 
-                <div className={CARD_COLUMNS}>
+                <CardColumns>
                     <MarkerCoverageCard libraryId={library.id} libraryType={library.type} serverId={serverId} />
 
                     <ThumbnailCoverageCard libraryId={library.id} libraryType={library.type} enabled={library.enableVideoPreviewThumbnails} serverId={serverId} />
@@ -785,20 +785,20 @@ export default function ManageLibrary() {
                             </div>
                         </div>
                     )}
+                </CardColumns>
 
-                    <div className="col-span-full vora-card p-5 flex justify-between items-center">
-                        <Button
-                            type="button"
-                            onClick={handleDelete}
-                            variant="danger-soft"
-                        >
-                            Delete library
-                        </Button>
+                <div className="vora-card p-5 flex justify-between items-center">
+                    <Button
+                        type="button"
+                        onClick={handleDelete}
+                        variant="danger-soft"
+                    >
+                        Delete library
+                    </Button>
 
-                        <Button type="button" onClick={handleSave} disabled={saving} variant="primary">
-                            {saving ? 'Saving…' : 'Save changes'}
-                        </Button>
-                    </div>
+                    <Button type="button" onClick={handleSave} disabled={saving} variant="primary">
+                        {saving ? 'Saving…' : 'Save changes'}
+                    </Button>
                 </div>
             </div>
 

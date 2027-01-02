@@ -6,7 +6,6 @@ import { formatBytes } from '../../../utils/formatBytes';
 import { resolveAdminPath } from '../Shell/adminNavData';
 import AppStorageBreakdown from '../Storage/AppStorageBreakdown';
 import Button from '../../Client/Primitives/Button';
-import { CARD_COLUMNS } from '../Primitives/wideLayout';
 
 interface StorageTabProps {
     serverId?: string;
@@ -73,7 +72,7 @@ export default function StorageTab({ serverId }: StorageTabProps) {
     const found = report?.groups.filter(g => g.files > 0) ?? [];
 
     return (
-        <div className={CARD_COLUMNS}>
+        <div className="space-y-6">
             <section aria-labelledby="storage-used-heading" className="vora-card p-6 max-md:p-4">
                 <h2 id="storage-used-heading" className="text-base font-semibold text-[var(--vora-text-primary)]">Storage used</h2>
                 <p className="mt-1 mb-5 max-w-2xl text-sm text-[var(--vora-text-muted)]">

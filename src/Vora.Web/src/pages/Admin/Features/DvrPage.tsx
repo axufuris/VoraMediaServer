@@ -11,7 +11,7 @@ import WithInfo from '../../../components/Admin/Primitives/WithInfo';
 import Button from '../../../components/Client/Primitives/Button';
 import { SelectField, TextField } from '../../../components/Client/Primitives/Field';
 import Checkbox from '../../../components/Admin/Primitives/Checkbox';
-import { CARD_COLUMNS } from '../../../components/Admin/Primitives/wideLayout';
+import CardColumns from '../../../components/Admin/Primitives/CardColumns';
 
 function SettingsCard({ title, description, children }: { title: string, description?: string, children: React.ReactNode }) {
     return (
@@ -83,7 +83,7 @@ export default function DvrPage() {
                     <div className="vora-skeleton h-48" />
                 ) : (
                     <form onSubmit={handleSave} className="space-y-6">
-                        <div className={CARD_COLUMNS}>
+                        <CardColumns>
                             <SettingsCard title="Storage">
                                 <div className="space-y-5">
                                     <div>
@@ -233,7 +233,7 @@ export default function DvrPage() {
                                 </div>
                             </SettingsCard>
 
-                        </div>
+                        </CardColumns>
 
                         <Button type="submit" disabled={isSaving} variant="primary">
                             {isSaving ? 'Saving…' : 'Save DVR settings'}

@@ -561,7 +561,7 @@ function SettingsTab({ serverId }: { serverId?: string }) {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
                 <div className="lg:col-span-2 vora-card p-5 space-y-4">
                     <div className="text-xs font-semibold text-[var(--vora-text-muted)] uppercase tracking-wide">Schedule</div>
 

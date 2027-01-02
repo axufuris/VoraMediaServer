@@ -13,7 +13,7 @@ import WithInfo from '../Primitives/WithInfo';
 import Button from '../../Client/Primitives/Button';
 import { SelectField, TextField } from '../../Client/Primitives/Field';
 import Checkbox from '../Primitives/Checkbox';
-import { CARD_COLUMNS } from '../Primitives/wideLayout';
+import CardColumns from '../Primitives/CardColumns';
 
 // For a managed server too old to say which apps it can send requests to.
 const OLDER_SERVER_PROVIDERS: RequestProviderVM[] = [
@@ -272,7 +272,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
             </div>
 
             <form onSubmit={handleSaveRequestServer} className="space-y-6">
-                <div className={CARD_COLUMNS}>
+                <CardColumns>
                     <section className="vora-card p-6">
                         <h3 className="text-base font-semibold text-[var(--vora-text-primary)] mb-4">Connection</h3>
                         <div className="space-y-4">
@@ -501,7 +501,7 @@ export default function RequestServersTab({ serverId, showModal }: RequestServer
                             </label>}
                         </div>
                     </section>
-                </div>
+                </CardColumns>
 
                 <Button type="submit" disabled={isSaving} variant="primary">
                     {isSaving ? 'Saving…' : 'Save request server'}
