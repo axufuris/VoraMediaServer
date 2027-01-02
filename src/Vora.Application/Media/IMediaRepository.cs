@@ -168,6 +168,7 @@ public interface IMediaRepository
     Task AdoptLayoutVersionAsync(Guid libraryId, int currentLayoutVersion, IReadOnlyCollection<string> mediaTypes);
     Task<List<Guid>> GetVideoLibraryIdsAsync();
     Task<bool> IsHomeVideoLibraryAsync(Guid libraryId);
+    Task<IReadOnlySet<Guid>> GetItemsKeptFromAiAsync(IReadOnlyCollection<Guid> mediaItemIds);
     Task<bool> AnyItemHasOverlayAppliedAsync(Guid libraryId);
     Task<bool> AnyOverlayFromAnotherLayoutAsync(int currentLayoutVersion);
     Task<HashSet<string>> GetReferencedOverlayFileNamesAsync();

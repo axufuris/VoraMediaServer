@@ -2811,6 +2811,14 @@ public partial class MediaRepository : IMediaRepository
         return libraries.Where(l => l.Type.HasVideoContent()).Select(l => l.Id).ToList();
     }
 
+    public async Task<IReadOnlySet<Guid>> GetItemsKeptFromAiAsync(IReadOnlyCollection<Guid> mediaItemIds) =>
+        await _context.MediaItems
+            .AsNoTracking()
+            .Where(m => mediaItemIds.Contains(m.Id))
+            .Where(MediaCapabilities.MayBeSentToAi.Not())
+            .Select(m => m.Id)
+            .ToHashSetAsync();
+
     public Task<bool> IsHomeVideoLibraryAsync(Guid libraryId) =>
         _context.MediaLibraries.AnyAsync(l => l.Id == libraryId && l.Type == LibraryType.HomeVideo);
 
