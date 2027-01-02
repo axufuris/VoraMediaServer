@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Vora.Application.Settings;
 using Vora.Application.Settings.Dtos;
 using Vora.Application.Settings.ViewModels;
@@ -86,23 +87,30 @@ public class SystemSettingsRepository(VoraDbContext dbContext) : ISystemSettings
 
     public async Task SetPluginSettingAsync(string pluginId, string key, string value)
     {
-        var setting = await dbContext.PluginSettings
-            .FirstOrDefaultAsync(s => s.PluginId == pluginId && s.Key == key);
-
-        if (setting == null)
-        {
-            await dbContext.PluginSettings.AddAsync(new PluginSettingValue
-            {
-                PluginId = pluginId,
-                Key = key,
-                Value = value
-            });
-        }
-        else
+        var setting = await PluginSettingForUpdateAsync(pluginId, key);
+        if (setting != null)
         {
             setting.Value = value;
+            await dbContext.SaveChangesAsync();
+            return;
         }
 
-        await dbContext.SaveChangesAsync();
+        var added = new PluginSettingValue { PluginId = pluginId, Key = key, Value = value };
+        dbContext.PluginSettings.Add(added);
+        try
+        {
+            await dbContext.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, TableName: "PluginSettings" })
+        {
+            // Two tasks can save a setting for the first time at the same moment.
+            dbContext.Entry(added).State = EntityState.Detached;
+            if (await PluginSettingForUpdateAsync(pluginId, key) is not { } saved) throw;
+            saved.Value = value;
+            await dbContext.SaveChangesAsync();
+        }
     }
+
+    private Task<PluginSettingValue?> PluginSettingForUpdateAsync(string pluginId, string key) =>
+        dbContext.PluginSettings.FirstOrDefaultAsync(s => s.PluginId == pluginId && s.Key == key);
 }
