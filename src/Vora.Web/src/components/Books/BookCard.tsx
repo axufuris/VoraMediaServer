@@ -3,6 +3,7 @@ import type { BookListItem } from '../../api/Books/bookService';
 import { bookCaption, bookProgressPercent, coverShape, isEbook } from '../../utils/bookProgress';
 import MediaCard from '../Client/Primitives/MediaCard';
 import type { MenuPoint } from '../Client/Primitives/menuEntries';
+import DownloadMark from '../Downloads/DownloadMark';
 import { hiddenCoverIcon } from './spoilers';
 
 interface BookCardProps {
@@ -32,6 +33,7 @@ export default function BookCard({ book, onOpen, onMenu, onStart, size = 'sm', f
             fill={fill}
             isPlayed={book.isFinished}
             progressPercent={bookProgressPercent(book)}
+            bottomLeftBadge={<DownloadMark id={book.id} aboveBar={bookProgressPercent(book) !== undefined} />}
             navId={book.id}
             onRemove={onRemove}
             picked={onPick && picked === true}

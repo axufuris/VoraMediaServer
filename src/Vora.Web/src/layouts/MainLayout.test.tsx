@@ -36,7 +36,7 @@ vi.mock('../hooks/useFeatureFlags', () => ({
     useFeatureFlags: () => ({ discover: true, forYou: true, releaseCalendar: true, liveTv: true, dvr: true, internetRadio: true, podcasts: true }),
 }));
 vi.mock('../desktop/useDesktopPlayback', () => ({ useDesktopPlayback: () => ({ bridge: null }) }));
-vi.mock('../desktop/desktopPlayback', () => ({ playsVideoInMpv: () => false, releaseBuiltInPlayer: () => { } }));
+vi.mock('../desktop/desktopPlayback', () => ({ getDesktopBridge: () => null, playsVideoInMpv: () => false, releaseBuiltInPlayer: () => { } }));
 vi.mock('../contexts/usePlayer', () => ({ usePlayer: () => mocks.player }));
 vi.mock('../dialogs', () => ({
     useDialog: () => ({ alert: () => Promise.resolve(), confirm: () => Promise.resolve(true), prompt: () => Promise.resolve(null) }),

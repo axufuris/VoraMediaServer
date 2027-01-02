@@ -6,11 +6,14 @@ import { useFavorites } from '../../hooks/useFavorites';
 import { PLAYLIST_PARAM } from '../../hooks/useNextInPlaylist';
 import { issueStarted, readLabel } from '../../utils/comicLabels';
 import { menuAction, menuSeparator, type MenuEntry } from '../Client/Primitives/menuEntries';
+import { isOffline } from '../../offline/offlineMode';
+import { comicSeriesDownload } from '../Downloads/downloadTargets';
+import { useDownloadActions } from '../Downloads/useDownloadActions';
 import { collectionEntry, useAddToCollection } from '../Collections/addToCollection';
 import { useAddToPlaylist } from '../Collections/addToPlaylist';
 
-type MarkedSeries = Pick<ComicSeriesItem, 'id' | 'issues' | 'unread'> & { libraryId?: string };
-type MarkedIssue = Pick<ComicIssueItem, 'id' | 'seriesId' | 'readingOrder' | 'progress' | 'isFinished'> & { libraryId?: string };
+type MarkedSeries = Pick<ComicSeriesItem, 'id' | 'issues' | 'unread' | 'title'> & { libraryId?: string };
+type MarkedIssue = Pick<ComicIssueItem, 'id' | 'seriesId' | 'title' | 'coverUrl' | 'readingOrder' | 'progress' | 'isFinished'> & { libraryId?: string; seriesTitle?: string };
 
 export interface ComicActions {
     read: (issueId: string, versionId?: string) => void;
@@ -24,7 +27,7 @@ export interface ComicActions {
     hide: (issueId: string) => Promise<boolean>;
     seriesMarks: (series: MarkedSeries) => MenuEntry[];
     seriesMenu: (series: MarkedSeries) => MenuEntry[];
-    issueMarks: (issue: MarkedIssue) => MenuEntry[];
+    issueMarks: (issue: MarkedIssue, downloadComesLater?: boolean) => MenuEntry[];
     issueMenu: (issue: MarkedIssue) => MenuEntry[];
 }
 
@@ -36,6 +39,7 @@ export function useComicActions(serverId?: string, onChanged?: () => void, playl
     const { menuFor: favoriteEntries } = useFavorites(serverId);
     const addToPlaylist = useAddToPlaylist();
     const addToCollection = useAddToCollection();
+    const downloads = useDownloadActions(serverId);
 
     return useMemo<ComicActions>(() => {
         const root = serverId ? `/server/${serverId}` : '';
@@ -53,6 +57,8 @@ export function useComicActions(serverId?: string, onChanged?: () => void, playl
             await request();
             onChanged?.();
         }, 'Could not save that');
+
+        const download = (issue: MarkedIssue) => downloads.menuFor({ id: issue.id, type: 'Comic', title: issue.title, line: issue.seriesTitle, coverUrl: issue.coverUrl });
 
         const actions: ComicActions = {
             read: (issueId, versionId) => {
@@ -79,6 +85,7 @@ export function useComicActions(serverId?: string, onChanged?: () => void, playl
                 ...(series.unread > 0 || series.issues === 0 ? [menuAction('read-all', 'Mark all as read', () => { void actions.markSeries(series.id, true); })] : []),
                 ...(series.unread < series.issues || series.issues === 0 ? [menuAction('unread-all', 'Mark all as unread', () => { void actions.markSeries(series.id, false); })] : []),
                 ...(addToCollection && series.libraryId ? [collectionEntry(addToCollection, { id: series.id, libraryId: series.libraryId, serverId })] : []),
+                ...downloads.groupMenuFor(comicSeriesDownload(series.id, series.title, serverId)),
             ],
             seriesMenu: series => [
                 menuAction('read', 'Read', () => { void actions.readSeries(series.id); }),
@@ -87,23 +94,25 @@ export function useComicActions(serverId?: string, onChanged?: () => void, playl
                 ...actions.seriesMarks(series),
                 ...favoriteEntries('titles', series.id),
             ],
-            issueMarks: issue => [
+            issueMarks: (issue, downloadComesLater) => [
                 issue.isFinished
                     ? menuAction('unread', 'Mark as unread', () => { void actions.markIssue(issue.id, false); })
                     : menuAction('finished', 'Mark as read', () => { void actions.markIssue(issue.id, true); }),
-                ...(issue.readingOrder > 0 ? [menuAction('through', 'Mark this and earlier as read', () => { void actions.markSeries(issue.seriesId, true, issue.id); })] : []),
-                ...(issueStarted(issue) || issue.isFinished ? [menuAction('start-over', 'Start over', () => { void actions.startOver(issue.id); })] : []),
-                ...(addToPlaylist ? [menuAction('playlist', 'Add to playlist…', () => addToPlaylist({ id: issue.id, kind: 'comics', serverId }))] : []),
-                ...(addToCollection && issue.libraryId ? [collectionEntry(addToCollection, { id: issue.id, libraryId: issue.libraryId, serverId })] : []),
+                ...(!isOffline() && issue.readingOrder > 0 ? [menuAction('through', 'Mark this and earlier as read', () => { void actions.markSeries(issue.seriesId, true, issue.id); })] : []),
+                ...(!isOffline() && (issueStarted(issue) || issue.isFinished) ? [menuAction('start-over', 'Start over', () => { void actions.startOver(issue.id); })] : []),
+                ...(!isOffline() && addToPlaylist ? [menuAction('playlist', 'Add to playlist…', () => addToPlaylist({ id: issue.id, kind: 'comics', serverId }))] : []),
+                ...(!isOffline() && addToCollection && issue.libraryId ? [collectionEntry(addToCollection, { id: issue.id, libraryId: issue.libraryId, serverId })] : []),
+                ...(downloadComesLater ? [] : download(issue)),
             ],
             issueMenu: issue => [
                 menuAction('read', readLabel(issue), () => actions.read(issue.id)),
                 menuAction('open', 'Go to issue', () => actions.openIssue(issue.id)),
                 menuSeparator('marks'),
-                ...actions.issueMarks(issue),
-                ...favoriteEntries('titles', issue.id),
+                ...actions.issueMarks(issue, true),
+                ...(isOffline() ? [] : favoriteEntries('titles', issue.id)),
+                ...download(issue),
             ],
         };
         return actions;
-    }, [addToCollection, addToPlaylist, dialog, favoriteEntries, navigate, onChanged, playlistId, serverId]);
+    }, [addToCollection, addToPlaylist, dialog, downloads, favoriteEntries, navigate, onChanged, playlistId, serverId]);
 }

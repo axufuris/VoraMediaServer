@@ -1,4 +1,4 @@
-export const DESKTOP_BRIDGE_VERSION = 6;
+export const DESKTOP_BRIDGE_VERSION = 7;
 
 export type DesktopChannel = 'qa' | 'prod';
 
@@ -169,6 +169,65 @@ export type PlayerEvent =
     | { type: 'info'; info: PlayerOutputInfo }
     | { type: 'closed' };
 
+export type DownloadState = 'waiting' | 'saving' | 'paused' | 'failed' | 'saved';
+
+export type DownloadHold = 'person' | 'device-space' | 'limit' | 'connection' | 'address';
+
+export interface DownloadFile {
+    name: string;
+    url: string;
+    sizeBytes: number | null;
+    contentType: string | null;
+}
+
+export interface SavedDownload {
+    profileId: string;
+    key: string;
+    info: string;
+    state: DownloadState;
+    hold: DownloadHold | null;
+    savedBytes: number;
+    totalBytes: number;
+    addedAt: string;
+    files: string[];
+}
+
+export interface DownloadSpace {
+    freeBytes: number;
+    usedBytes: number;
+    limitBytes: number | null;
+}
+
+export type DownloadChange =
+    | { type: 'changed'; download: SavedDownload }
+    | { type: 'removed'; profileId: string; key: string };
+
+export type PinAnswer = { kind: 'right' } | { kind: 'wrong'; waitSeconds: number } | { kind: 'wait'; waitSeconds: number } | { kind: 'unknown' };
+
+export interface DesktopDownloads {
+    isOffline: boolean;
+    list(profileId: string): Promise<SavedDownload[]>;
+    profiles(): Promise<string[]>;
+    space(profileId: string): Promise<DownloadSpace>;
+    setLimit(profileId: string, limitBytes: number | null): Promise<DownloadSpace>;
+    save(profileId: string, key: string, info: string, files: DownloadFile[]): Promise<SavedDownload>;
+    setInfo(profileId: string, key: string, info: string): Promise<void>;
+    pause(profileId: string, key: string): Promise<void>;
+    resume(profileId: string, key: string): Promise<void>;
+    remove(profileId: string, key: string): Promise<void>;
+    removeProfile(profileId: string): Promise<void>;
+    removeAll(): Promise<void>;
+    readText(profileId: string | null, key: string | null, name: string): Promise<string | null>;
+    writeText(profileId: string | null, key: string | null, name: string, text: string): Promise<void>;
+    rememberPin(profileId: string, pin: string | null): Promise<void>;
+    checkPin(profileId: string, pin: string): Promise<PinAnswer>;
+    saveApp(files: string[]): Promise<void>;
+    serverAnswers(): Promise<boolean>;
+    goOffline(): Promise<boolean>;
+    goOnline(): void;
+    onChange(handler: (change: DownloadChange) => void): () => void;
+}
+
 export interface VoraDesktopBridge {
     bridgeVersion: number;
     shellVersion: string;
@@ -193,4 +252,5 @@ export interface VoraDesktopBridge {
         openAdvancedFolder(): Promise<void>;
     };
     servers: { switchServer(): void };
+    downloads?: DesktopDownloads;
 }

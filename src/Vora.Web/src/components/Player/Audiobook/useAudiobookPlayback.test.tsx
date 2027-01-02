@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
     saveProgressWhileLeaving: vi.fn(),
     playIfWanted: vi.fn(),
     cancelSleepTimer: vi.fn(),
+    attachTimeline: vi.fn(),
     time: { currentTime: 0 },
     sleepTimer: { current: null as { kind: string } | null },
     videoRef: { current: null as HTMLVideoElement | null },
@@ -22,6 +23,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../../api/Books/bookService', () => ({
     bookService: { getBook: mocks.getBook, getStream: mocks.getStream, saveProgress: mocks.saveProgress, saveProgressWhileLeaving: mocks.saveProgressWhileLeaving },
 }));
+vi.mock('../../../contexts/usePlaybackTransport', () => ({ usePlaybackTransportHost: () => ({ attachTimeline: mocks.attachTimeline }) }));
 vi.mock('../../../api/Books/readingActivityService', () => ({ readingActivityService: { report: mocks.report } }));
 vi.mock('./useVoiceProcessing', () => ({ useVoiceProcessing: () => undefined }));
 vi.mock('../../../contexts/useSleepTimer', () => ({ useSleepTimer: () => ({ sleepTimer: mocks.sleepTimer.current, cancelSleepTimer: mocks.cancelSleepTimer }) }));
@@ -81,6 +83,41 @@ beforeEach(() => {
 });
 
 describe('useAudiobookPlayback', () => {
+    describe('with a book in two files', () => {
+        const openParts = async (positionSeconds: number) => {
+            mocks.getBook.mockResolvedValue(details({ positionSeconds }));
+            mocks.getStream.mockResolvedValue({ url: 'http://server/stream-1', kind: 'File', contentType: 'audio/mpeg', lengthSeconds: 1200, speed: 1, expiresAt: '', parts: [
+                { url: 'http://server/stream-1', startSeconds: 0, durationSeconds: 300 },
+                { url: 'http://server/stream-2', startSeconds: 300, durationSeconds: 900 },
+            ] });
+            return open();
+        };
+
+        it('opens the file the saved place is in, at that place', async () => {
+            await openParts(500);
+
+            expect(video.src).toContain('stream-2');
+            expect(video.currentTime).toBe(200);
+        });
+
+        it('goes on with the next file at the end of the first, and saves places on the whole book', async () => {
+            const view = await openParts(100);
+            Object.defineProperty(video, 'ended', { value: true, configurable: true });
+            fire('pause');
+            fire('ended');
+            Object.defineProperty(video, 'ended', { value: false, configurable: true });
+            expect(video.src).toContain('stream-2');
+            expect(view.result.current.hasEnded).toBe(false);
+
+            fire('loadedmetadata');
+            expect(mocks.playIfWanted).toHaveBeenCalledTimes(2);
+            video.currentTime = 40;
+            fire('timeupdate');
+            fire('pause');
+            expect(mocks.saveProgress).toHaveBeenLastCalledWith('book', 340, 1, undefined);
+        });
+    });
+
     it('goes on from the saved place at the saved speed, a little earlier after a long break', async () => {
         mocks.getBook.mockResolvedValue(details({ positionSeconds: 600, playbackSpeed: 1.5, lastListenedAt: '2020-01-01T00:00:00Z' }));
 

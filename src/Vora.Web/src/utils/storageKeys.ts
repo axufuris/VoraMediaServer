@@ -20,6 +20,7 @@ export const StorageKeys = {
     nowPlayingSynth: 'now_playing_synth',
     nowPlayingSynthStyle: 'now_playing_synth_style',
     nowPlayingSynthColors: 'now_playing_synth_colors',
+    leftPlaces: 'left_places',
 } as const;
 
 export const SessionKeys = {
@@ -33,6 +34,7 @@ export const SessionKeys = {
     allowedHoursNoticeClosed: (serverKey: string) => `allowed_hours_notice_closed_${serverKey}`,
     newBuildReloadAt: 'new_build_reload_at',
     postSignInRedirect: 'post_sign_in_redirect',
+    offlineProfile: 'offline_profile',
 } as const;
 
 export interface JwtPayload {

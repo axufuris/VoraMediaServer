@@ -38,6 +38,7 @@ import { useSignalREvent } from '../../../hooks/useSignalREvent';
 import { errorDetail, isMissingOrForbidden } from '../../../utils/apiError';
 import { chapterAt, coverShape, formatLength, hasStarted, isEbook, startLabel, timeLeftLabel } from '../../../utils/bookProgress';
 import { renderNavIcon } from '../../../layouts/parts/navIcons';
+import { isOffline } from '../../../offline/offlineMode';
 import { serverVault } from '../../../utils/serverVault';
 import { StorageKeys } from '../../../utils/storageKeys';
 
@@ -87,29 +88,30 @@ export default function BookPage() {
 }
 
 function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId?: string; onChanged: () => void }) {
+    const offline = isOffline();
     const navigate = useNavigate();
     const actions = useBookActions(serverId, onChanged);
-    const { isWanted, toggle: toggleWanted } = useWantedBook(book, serverId);
+    const { isWanted, toggle: toggleWanted } = useWantedBook(offline ? null : book, serverId);
     const bookmarks = useBookmarks(book.id, serverId);
-    const upNext = useBookUpNext(book.id, serverId, book.isFinished);
+    const upNext = useBookUpNext(book.id, serverId, book.isFinished && !offline);
     const [linking, setLinking] = useState(false);
     const [downloading, setDownloading] = useState(false);
     const [matching, setMatching] = useState(false);
     const dialog = useDialog();
-    const isAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
+    const isAdmin = !offline && localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
     const [allChapters, setAllChapters] = useState(false);
     const [editing, setEditing] = useState(false);
     const [inSeries, setInSeries] = useState<BookListItem[]>([]);
 
     const { seriesId, libraryId } = book;
     useEffect(() => {
-        if (!seriesId) return;
+        if (!seriesId || offline) return;
         let current = true;
         bookService.getBooks({ libraryId, seriesId, sort: 'Series' }, serverId)
             .then(page => { if (current) setInSeries(page.items); })
             .catch(error => console.error('Failed to load the series', error));
         return () => { current = false; };
-    }, [libraryId, seriesId, serverId, book.isFinished]);
+    }, [libraryId, offline, seriesId, serverId, book.isFinished]);
 
     const libraryPath = `${serverId ? `/server/${serverId}` : ''}/library/${libraryId}`;
     const openPerson = (person: { id: string; name: string }) => navigate(`${libraryPath}?${new URLSearchParams({ person: person.id, name: person.name })}`);
@@ -135,7 +137,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
     };
     const menuEntries = () => [
         ...actions.menuFor(book, { onBookPage: true }),
-        ...(isEbook(book) && !book.isProtected && bookDownloadService.isAllowed(serverId) ? [menuAction('save-file', 'Save file', () => setDownloading(true))] : []),
+        ...(!offline && isEbook(book) && !book.isProtected && bookDownloadService.isAllowed(serverId) ? [menuAction('save-file', 'Save file', () => setDownloading(true))] : []),
         ...(isAdmin ? [
             menuSeparator('admin'),
             menuAction('edit-details', 'Edit details', () => setEditing(true)),
@@ -154,7 +156,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
         void navigate(`${serverId ? `/server/${serverId}` : ''}/read/${ebookId}`, { state: { readAlong: audiobookId } });
     };
     const begin = async () => {
-        const elsewhere = reads ? null : await placeElsewhere(book, serverId);
+        const elsewhere = reads || offline ? null : await placeElsewhere(book, serverId);
         if (elsewhere && await dialog.confirm(placeQuestion(book, elsewhere))) actions.listen(book, elsewhere.positionSeconds);
         else actions.start(book);
     };
@@ -164,6 +166,9 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
     const others = inSeries.filter(other => other.id !== book.id);
     const authors = book.people.filter(person => person.isAuthor);
     const narrators = book.people.filter(person => person.isNarrator);
+    const seriesLine = book.seriesName && (book.seriesPosition != null ? `${book.seriesName}, book ${book.seriesPosition}` : book.seriesName);
+    const peopleLine = (people: BookDetails['people']) => people.length > 0
+        && (offline ? people.map(({ name }) => name).join(', ') : <PeopleLinks people={people} onOpen={openPerson} />);
 
     return (
         <div className="min-h-full pb-20">
@@ -174,9 +179,9 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                 posterSrc={book.coverUrl}
                 posterPlaceholderIcon={book.hidesSpoilers ? hiddenCoverIcon : undefined}
                 posterShape={coverShape(book.format)}
-                eyebrow={book.seriesName && (
+                eyebrow={offline ? seriesLine : book.seriesName && (
                     <Button type="button" variant="link" size="sm" className="-ml-1.5" onClick={openSeries}>
-                        {book.seriesPosition != null ? `${book.seriesName}, book ${book.seriesPosition}` : book.seriesName}
+                        {seriesLine}
                     </Button>
                 )}
                 title={book.title}
@@ -193,12 +198,12 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                         {book.isFinished && <HeroChip tone="accent">Finished</HeroChip>}
                     </>
                 }
-                ratings={<ViewerRatings myRating={book.myRating} serverAdminRating={book.serverAdminRating} isAdmin={isAdmin} />}
+                ratings={!offline && <ViewerRatings myRating={book.myRating} serverAdminRating={book.serverAdminRating} isAdmin={isAdmin} />}
                 credits={
                     <HeroCredits
                         others={[
-                            { label: 'By', value: authors.length > 0 && <PeopleLinks people={authors} onOpen={openPerson} /> },
-                            { label: 'Narrated by', value: narrators.length > 0 && <PeopleLinks people={narrators} onOpen={openPerson} /> },
+                            { label: 'By', value: peopleLine(authors) },
+                            { label: 'Narrated by', value: peopleLine(narrators) },
                             { label: 'Genres', value: book.genres?.join(', ') },
                             { label: 'Publisher', value: book.publisher },
                         ]}
@@ -222,11 +227,15 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                         >
                             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
                         </HeroIconButton>
-                        <HeroIconButton label={wantedLabel(book.format, isWanted)} active={isWanted} onClick={() => { void toggleWanted(); }}>
-                            <BookmarkIcon size={20} filled={isWanted} />
-                        </HeroIconButton>
-                        <HeroRate id={book.id} title={book.title} myRating={book.myRating} serverId={serverId} onChanged={onChanged} />
-                        <HeroFavorite kind="titles" id={book.id} serverId={serverId} />
+                        {!offline && (
+                            <>
+                                <HeroIconButton label={wantedLabel(book.format, isWanted)} active={isWanted} onClick={() => { void toggleWanted(); }}>
+                                    <BookmarkIcon size={20} filled={isWanted} />
+                                </HeroIconButton>
+                                <HeroRate id={book.id} title={book.title} myRating={book.myRating} serverId={serverId} onChanged={onChanged} />
+                                <HeroFavorite kind="titles" id={book.id} serverId={serverId} />
+                            </>
+                        )}
                         <HeroMoreButton title={book.title} entries={menuEntries()} />
                     </>
                 }
@@ -266,7 +275,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                         <BookmarkList bookmarks={bookmarks} onSelect={bookmark => actions.listen(book, bookmark.positionSeconds)} />
                     </section>
                 )}
-                {book.people.length > 0 && (
+                {!offline && book.people.length > 0 && (
                     <MediaRow title={reads ? 'Authors' : 'Authors and narrators'} variant="section">
                         {book.people.map(person => (
                             <MediaRowItem key={person.id}>
@@ -304,7 +313,7 @@ function LoadedBook({ book, serverId, onChanged }: { book: BookDetails; serverId
                         ))}
                     </MediaRow>
                 )}
-                <ReadAlongNotes book={book} serverId={serverId} onChanged={onChanged} />
+                {!offline && <ReadAlongNotes book={book} serverId={serverId} onChanged={onChanged} />}
                 {others.length > 0 && (
                     <BookRow title={`More in ${book.seriesName ?? 'this series'}`} books={others} serverId={serverId} onMore={openSeries} onChanged={onChanged} showSeriesPosition />
                 )}

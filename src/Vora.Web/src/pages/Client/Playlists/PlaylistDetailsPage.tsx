@@ -14,6 +14,9 @@ import CinematicBackdrop from '../../../components/Client/Primitives/CinematicBa
 import { StorageKeys } from '../../../utils/storageKeys';
 import { isAxiosError } from 'axios';
 import { PlaylistSharingControls, PlaylistUnavailable, SavedCopyBanner, type SavedCopyState } from './PlaylistSharing';
+import { HeroMoreButton } from '../../../components/Client/Primitives/DetailHero';
+import { playlistDownload } from '../../../components/Downloads/downloadTargets';
+import { useDownloadActions } from '../../../components/Downloads/useDownloadActions';
 import MusicPlaylistView from './MusicPlaylistView';
 import ReadingPlaylistView from './ReadingPlaylistView';
 import { isReadingPlaylist } from '../../../utils/playlistTypes';
@@ -49,6 +52,7 @@ export interface EmbeddedPlaylistHost {
 export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistHost } = {}) {
     const dialog = useDialog();
     const { serverId, id: routeId } = useParams<{ serverId?: string, id: string }>();
+    const downloads = useDownloadActions(serverId);
     const id = host?.playlistId ?? routeId;
     const navigate = useNavigate();
     const { playMedia, playQueue, isShuffled, toggleShuffle, playNext, addToQueue } = usePlayer();
@@ -369,6 +373,7 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
         }
     };
 
+    const downloadEntries = downloads.groupMenuFor(playlistDownload(playlist));
     const headerActions = (
         <div className="flex items-center gap-2">
                                 <PlaylistSharingControls
@@ -386,6 +391,7 @@ export default function PlaylistDetailsPage({ host }: { host?: EmbeddedPlaylistH
                                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                                 </IconButton>
                                 </>)}
+                                {downloadEntries.length > 0 && <HeroMoreButton title={playlist.name} entries={downloadEntries} />}
         </div>
     );
 

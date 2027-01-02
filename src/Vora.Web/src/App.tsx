@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate, useParams, Outlet, useLocation } from 'react-router-dom';
 import { useEffect, Suspense, type ReactElement, type ReactNode } from 'react';
 import { serverVault } from './utils/serverVault';
+import { isOffline, offlineProfileId } from './offline/offlineMode';
 import { lazyPage } from './utils/newBuild';
 import { peekPostSignIn } from './utils/postSignInRedirect';
 import { hasPendingAccountSession } from './utils/signInSession';
@@ -38,6 +39,7 @@ const ReadBookPage = lazyPage(() => import('./pages/Client/Books/ReadBookPage'))
 const LibraryDashboard = lazyPage(() => import('./pages/Client/LibraryDashboard'));
 const ManageLibrary = lazyPage(() => import('./pages/Admin/Libraries/ManageLibrary'));
 const ClientMediaDetailsPage = lazyPage(() => import('./pages/Client/Media/MediaDetailsPage'));
+const SavedTitlePage = lazyPage(() => import('./pages/Client/Media/SavedTitlePage'));
 const ClientCollectionDetailsPage = lazyPage(() => import('./pages/Client/Collections/CollectionDetailsPage'));
 const TaskDashboard = lazyPage(() => import('./pages/Admin/Tasks/TaskDashboard'));
 const ClientActorDetailsPage = lazyPage(() => import('./pages/Client/Media/ActorDetailsPage'));
@@ -96,6 +98,7 @@ const RadioPage = lazyPage(() => import('./pages/Client/Audio/RadioPage'));
 const BookRequestsPage = lazyPage(() => import('./pages/Client/Discovery/BookRequestsPage'));
 const ClientDiscoveryPage = lazyPage(() => import('./pages/Client/Discovery/DiscoveryPage'));
 const ClientCalendarPage = lazyPage(() => import('./pages/Client/CalendarPage'));
+const DownloadsPage = lazyPage(() => import('./pages/Client/DownloadsPage'));
 const LiveTvHubPage = lazyPage(() => import('./pages/Client/LiveTv/LiveTvHubPage'));
 
 getOrCreateDeviceId();
@@ -149,6 +152,10 @@ const RequireAuth = ({ children }: { children: ReactElement }) => {
 
     if (servers.length === 0) {
         return <Navigate to="/login" replace />;
+    }
+
+    if (isOffline()) {
+        return offlineProfileId() ? children : <Navigate to="/profiles" replace />;
     }
 
     const profileToken = localStorage.getItem(StorageKeys.profileToken);
@@ -219,7 +226,7 @@ const RouteErrorBoundary = ({ children }: { children: ReactNode }) => {
 
 const RequireAdmin = ({ children }: { children: ReactElement }) => {
     const isServerAdmin = localStorage.getItem(StorageKeys.isServerAdmin) === 'true';
-    if (!isServerAdmin) {
+    if (!isServerAdmin || isOffline()) {
         return <Navigate to="/" replace />;
     }
     return children;
@@ -256,7 +263,7 @@ export default function App() {
                         <Route path="playlists" element={<ClientPlaylistsPage />} />
                         <Route path="playlist/:id" element={<ClientPlaylistDetailsPage />} />
                         <Route path="smart-playlist/:id" element={<SmartPlaylistDetailsPage />} />
-                        <Route path="media/:id" element={<ClientMediaDetailsPage />} />
+                        <Route path="media/:id" element={isOffline() ? <SavedTitlePage /> : <ClientMediaDetailsPage />} />
                         <Route path="book/:id" element={<BookPage />} />
                         <Route path="read/:id" element={<ReadBookPage />} />
                         <Route path="listening-history" element={<BookHistoryPage key="Audiobook" format="Audiobook" />} />
@@ -277,6 +284,7 @@ export default function App() {
                         <Route path="podcasts" element={<PodcastsPage />} />
                         <Route path="radio" element={<RadioPage />} />
                         <Route path="settings" element={<ClientSettingsPage />} />
+                        <Route path="downloads" element={<DownloadsPage />} />
                         <Route path="discovery/:providerId/row/:rowId" element={<ClientDiscoveryViewAllPage />} />
                         <Route path="discovery/:providerId/:type/:externalId" element={<ClientDiscoveryDetailsPage />} />
                         <Route path="discovery/:providerId/actor/:externalId" element={<ClientDiscoveryActorPage />} />
@@ -287,7 +295,7 @@ export default function App() {
                             <Route path="history" element={<ProfileHistoryPage />} />
                             <Route path="search" element={<SearchPage />} />
                             <Route path="library/:id" element={<ClientLibraryPage />} />
-                            <Route path="media/:id" element={<ClientMediaDetailsPage />} />
+                            <Route path="media/:id" element={isOffline() ? <SavedTitlePage /> : <ClientMediaDetailsPage />} />
                             <Route path="book/:id" element={<BookPage />} />
                             <Route path="read/:id" element={<ReadBookPage />} />
                             <Route path="listening-history" element={<BookHistoryPage key="Audiobook" format="Audiobook" />} />
@@ -311,6 +319,7 @@ export default function App() {
                             <Route path="podcasts" element={<PodcastsPage />} />
                             <Route path="radio" element={<RadioPage />} />
                             <Route path="settings" element={<ClientSettingsPage />} />
+                            <Route path="downloads" element={<DownloadsPage />} />
                             <Route path="discovery/:providerId/row/:rowId" element={<ClientDiscoveryViewAllPage />} />
                             <Route path="discovery/:providerId/:type/:externalId" element={<ClientDiscoveryDetailsPage />} />
                             <Route path="discovery/:providerId/actor/:externalId" element={<ClientDiscoveryActorPage />} />

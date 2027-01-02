@@ -15,7 +15,7 @@ function writeDeviceIdCookie(id: string): void {
 // crypto.randomUUID only exists on a secure page (https, or localhost). A server
 // opened as http://192.168.1.10:8080 has no such function, and calling it threw
 // while the app was still loading, leaving a blank page on the first visit.
-function newDeviceId(): string {
+export function newId(): string {
     if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
 
     const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -33,7 +33,7 @@ function newDeviceId(): string {
 export function getOrCreateDeviceId(): string {
     let id = localStorage.getItem(StorageKeys.deviceId);
     if (!id) {
-        id = readCookie(DEVICE_ID_COOKIE) ?? newDeviceId();
+        id = readCookie(DEVICE_ID_COOKIE) ?? newId();
         localStorage.setItem(StorageKeys.deviceId, id);
     }
     writeDeviceIdCookie(id);

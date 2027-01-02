@@ -1,17 +1,20 @@
 import { useEffect } from 'react';
 import { usePlayer } from '../../contexts/usePlayer';
 import Button from '../../components/Client/Primitives/Button';
+import { serverVault } from '../../utils/serverVault';
+
+const openServerId = (serverId?: string) => serverId || serverVault.getActiveServer()?.id;
 
 interface OutsideHoursScreenProps {
     message?: string | null;
     serverId?: string;
     onSwitchProfile: () => void;
-    onSignOut: () => void;
+    onSignOut?: () => void;
 }
 
 export default function OutsideHoursScreen({ message, serverId, onSwitchProfile, onSignOut }: OutsideHoursScreenProps) {
     const { currentMedia, closePlayer } = usePlayer();
-    const isPlayingFromHere = !!currentMedia && currentMedia.serverId === serverId;
+    const isPlayingFromHere = !!currentMedia && openServerId(currentMedia.serverId) === openServerId(serverId);
 
     useEffect(() => {
         if (isPlayingFromHere) closePlayer();
@@ -24,7 +27,7 @@ export default function OutsideHoursScreen({ message, serverId, onSwitchProfile,
             <p className="text-[var(--vora-text-muted)] text-lg mb-8 max-w-md">{message || "This profile can't use Vora right now."} You can also switch to another profile.</p>
             <div className="flex flex-wrap justify-center gap-4">
                 <Button onClick={onSwitchProfile}>Switch Profile</Button>
-                <Button onClick={onSignOut}>Sign Out of Client</Button>
+                {onSignOut && <Button onClick={onSignOut}>Sign Out of Client</Button>}
             </div>
         </div>
     );

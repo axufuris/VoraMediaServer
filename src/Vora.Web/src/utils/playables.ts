@@ -3,10 +3,16 @@ import type { IptvChannelVM } from '../api/Iptv/iptvAdminService';
 import type { IptvRecordingSessionVM } from '../api/Iptv/dvrService';
 import { dvrPlaybackService } from '../api/Iptv/dvrPlaybackService';
 import type { LibraryItem } from '../api/Media/libraryService';
+import type { MediaItem } from '../api/Media/mediaService';
+import { streamingService } from '../api/Streaming/streamingService';
 import { musicService, type ArtistTrackVM, type MusicSource } from '../api/Music/musicService';
 import type { PodcastFeedEpisodeVM } from '../api/Podcasts/podcastService';
 import type { PlayableMedia } from '../contexts/usePlayer';
+import { isEpisodeState, type DownloadedTitle, type DownloadInfo } from '../offline/downloadInfo';
 import { audioQualityStore } from './audioQuality';
+import { seasonEpisodeLabel } from './seasonLabel';
+import { yearOf } from './serverTime';
+import { StorageKeys } from './storageKeys';
 import { serverVault } from './serverVault';
 import { secureImageUrl } from './secureImageUrl';
 import { songCredits, trackSubtitle } from './trackSubtitle';
@@ -59,6 +65,33 @@ export function trackPlayable(track: LibraryItem, serverId?: string): PlayableMe
     };
 }
 
+export const savedTrackPlayable = (song: DownloadInfo, coverUrl: string | null, serverId?: string): PlayableMedia => ({
+    id: song.id,
+    title: song.title,
+    subtitle: trackSubtitle(song.line, song.group?.title),
+    ...songCredits(song.line, song.group?.title),
+    posterUrl: coverUrl ?? undefined,
+    streamUrl: '',
+    serverId: resolveServer(serverId)?.id,
+    container: 'audio',
+    playbackContextType: 'Music',
+});
+
+export function savedEpisodePlayable({ info, state }: DownloadedTitle, coverUrl: string | null, streamUrl: string, serverId?: string): PlayableMedia {
+    const at = state && isEpisodeState(state) && !state.isFinished ? state.positionSeconds : 0;
+    return {
+        id: info.id,
+        title: info.title,
+        subtitle: info.line,
+        posterUrl: coverUrl ?? undefined,
+        streamUrl,
+        serverId: resolveServer(serverId)?.id,
+        container: 'audio',
+        playbackContextType: 'Podcast',
+        startPosition: at > 5 ? at : 0,
+    };
+}
+
 export function artistTrackPlayable(track: ArtistTrackVM, serverId?: string, source?: MusicSource, artistName?: string): PlayableMedia {
     const server = resolveServer(serverId);
     const baseUrl = server?.url || (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/api\/?$/, '') || '';
@@ -88,6 +121,42 @@ export async function recordingPlayable(recording: IptvRecordingSessionVM, fallb
         container: 'mp4',
         playbackContextType: 'Dvr',
         commercialMarkers: recording.commercialMarkersJson ? JSON.parse(recording.commercialMarkersJson) : [],
+    };
+}
+
+export async function savedRecordingPlayable({ id, title, line, parts, commercials }: DownloadInfo, serverId?: string): Promise<PlayableMedia> {
+    const server = resolveServer(serverId);
+    const { url } = await dvrPlaybackService.playDvrSession(id, server?.id);
+    return {
+        id,
+        title,
+        subtitle: line,
+        streamUrl: url,
+        serverId: server?.id,
+        container: parts[0]?.name.split('.').at(-1) ?? 'mp4',
+        playbackContextType: 'Dvr',
+        commercialMarkers: commercials ?? [],
+    };
+}
+
+export async function savedVideoPlayable(media: MediaItem, startPosition: number, serverId?: string): Promise<PlayableMedia> {
+    const deviceId = localStorage.getItem(StorageKeys.deviceId) ?? 'unknown';
+    const session = await streamingService.startSession(media.id, deviceId, startPosition, undefined, undefined, undefined, serverId);
+    const isEpisode = media.type === 'Episode';
+    return {
+        id: media.id,
+        title: media.title,
+        subtitle: isEpisode && media.seasonNumber != null && media.episodeNumber != null
+            ? `${seasonEpisodeLabel(media.seasonNumber, media.episodeNumber, { endEpisodeNumber: media.endEpisodeNumber })} - ${media.tvShowTitle}`
+            : String(yearOf(media.releaseDate) ?? ''),
+        posterUrl: media.posterUrl,
+        backgroundUrl: media.backgroundUrl,
+        ...session,
+        startPosition,
+        serverId,
+        outputResolution: session.outputResolution ?? undefined,
+        outputHdrType: session.outputHdrType ?? undefined,
+        playbackContextType: isEpisode ? 'tvshow' : 'movie',
     };
 }
 

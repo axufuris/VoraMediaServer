@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
-import { Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { libraryService } from '../api/Media/libraryService';
 import { authService } from '../api/Auth/authService';
 import { profileIdForServer, userIdForServer } from '../api/client';
@@ -43,6 +43,16 @@ import AddToCollectionProvider from '../components/Collections/AddToCollectionPr
 import AddToPlaylistProvider from '../components/Collections/AddToPlaylistProvider';
 import MediaItemMenuProvider from '../components/Media/ItemMenu/MediaItemMenuProvider';
 import { SidebarItemsContext } from './sidebarItems';
+import ConnectionBar from '../components/Downloads/ConnectionBar';
+import { downloadingCount } from '../components/Downloads/downloadLabels';
+import { downloadsPath } from '../components/Downloads/downloadsPath';
+import StartDownloadProvider from '../components/Downloads/StartDownloadProvider';
+import { useDownloads } from '../components/Downloads/useDownloads';
+import { useDownloadsHost } from '../components/Downloads/useDownloadsHost';
+import { closeDownloads } from '../offline/downloadManager';
+import { chooseOfflineProfile, isDownloadServer, isOffline } from '../offline/offlineMode';
+import { readSavedProfile, type SavedProfile } from '../offline/savedProfiles';
+import { forgetDownloads, hasDownloadsHere, SIGN_OUT_REMOVES } from '../offline/signOut';
 import { ClientTemplateContext } from '../theme/useClientTemplate';
 
 const isNavItemEnabled = (item: NavItem, flags: FeatureFlagsVM): boolean => {
@@ -76,6 +86,7 @@ export default function MainLayout() {
     const currentUserId = userIdForServer(serverId);
     const activeProfileId = profileIdForServer(serverId) ?? '';
     const hours = useAccessHours(serverId);
+    const offline = isOffline();
 
     useSignalREvent("UserAccessUpdated", useCallback(async (updatedUserId: string) => {
         if (currentUserId && updatedUserId.toLowerCase() === currentUserId.toLowerCase()) {
@@ -94,13 +105,21 @@ export default function MainLayout() {
     }, [activeProfileId, navigate, dialog]));
 
     const handleSignOut = async () => {
-        if (await dialog.confirm("Are you sure you want to sign out? This will disconnect all servers from this client.")) {
+        const removes = await hasDownloadsHere();
+        if (await dialog.confirm(`Are you sure you want to sign out? This will disconnect all servers from this client.${removes ? ` ${SIGN_OUT_REMOVES}` : ''}`)) {
+            await forgetDownloads();
             serverVault.clearVault();
             authService.logout();
         }
     };
 
     const handleSwitchProfile = () => {
+        if (offline) {
+            chooseOfflineProfile(null);
+            closeDownloads();
+            void navigate('/profiles');
+            return;
+        }
         localStorage.removeItem('profile_token');
         localStorage.removeItem('auto_login_profile_id');
         // Tear down the shared SignalR connection — otherwise it keeps the
@@ -112,7 +131,7 @@ export default function MainLayout() {
 
     // The page is only mounted while the profile may use Vora, so it loads afresh once the hours open.
     if (hours === 'asking') return <div data-vora-client="" className="h-screen bg-[var(--vora-bg-canvas)]" />;
-    if (hours !== 'open') return <OutsideHoursScreen message={hours.message} serverId={serverId} onSwitchProfile={handleSwitchProfile} onSignOut={handleSignOut} />;
+    if (hours !== 'open') return <OutsideHoursScreen message={hours.message} serverId={serverId} onSwitchProfile={handleSwitchProfile} onSignOut={offline ? undefined : handleSignOut} />;
     return <OpenLayout onSwitchProfile={handleSwitchProfile} onSignOut={handleSignOut} />;
 }
 
@@ -127,9 +146,20 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
     const scrollContainerRef = useScrollRestoration();
 
     const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
-    const isServerAdmin = localStorage.getItem('is_server_admin') === 'true';
-    const profileName = localStorage.getItem('profile_name') || 'User';
+    const offline = isOffline();
+    const isServerAdmin = !offline && localStorage.getItem('is_server_admin') === 'true';
     const activeProfileId = profileIdForServer(serverId) ?? '';
+    const [savedProfile, setSavedProfile] = useState<SavedProfile | null>(null);
+    const profileName = (offline ? savedProfile?.name : localStorage.getItem('profile_name')) || 'User';
+    const downloads = useDownloads();
+    useDownloadsHost(activeProfileId, serverId);
+
+    useEffect(() => {
+        if (!offline || !activeProfileId) return;
+        readSavedProfile(activeProfileId)
+            .then(setSavedProfile)
+            .catch(error => console.error('Failed to read the saved profile', error));
+    }, [activeProfileId, offline, serverId]);
 
     const { currentMedia, isMinimized } = usePlayer();
     const desktop = useDesktopPlayback();
@@ -163,7 +193,7 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
     const [isSidebarPinned, toggleSidebarPinned] = useSidebarPinned();
     const installedApp = useIsInstalledApp();
     const { pathname } = useLocation();
-    const homePath = homePathFor(serverId);
+    const homePath = offline ? downloadsPath(serverId) : homePathFor(serverId);
     const foldsItself = installedApp && !isSidebarPinned;
     const sidebarCollapsed = foldsItself ? !isAtHome(pathname, homePath) : isSidebarCollapsed;
     const pinSidebar = () => {
@@ -173,7 +203,7 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
     const closePhoneNav = useCallback(() => setIsPhoneNavOpen(false), []);
 
     const flags = useFeatureFlags();
-    const sidebarItems = useMemo(() => ({ items: navItems, loaded: navLoaded || !activeProfileId }), [navItems, navLoaded, activeProfileId]);
+    const sidebarItems = useMemo(() => ({ items: navItems, loaded: navLoaded || !activeProfileId || offline }), [navItems, navLoaded, activeProfileId, offline]);
 
     const loadNav = useCallback(async () => {
         const read = ++navRead.current;
@@ -274,14 +304,14 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
     }, [activeProfileId, serverId]);
 
     useEffect(() => {
-        if (activeProfileId) void loadNav();
-    }, [activeProfileId, loadNav]);
+        if (activeProfileId && !offline) void loadNav();
+    }, [activeProfileId, loadNav, offline]);
 
     useSignalREvent('LibrariesChanged', useCallback(() => {
-        if (activeProfileId) void loadNav();
-    }, [activeProfileId, loadNav]));
+        if (activeProfileId && !offline) void loadNav();
+    }, [activeProfileId, loadNav, offline]));
 
-    usePlaybackPrefsSync(activeProfileId, serverId);
+    usePlaybackPrefsSync(offline ? '' : activeProfileId, serverId);
 
     const saveNavPrefs = (items: NavItem[]) => {
         const deviceId = localStorage.getItem('device_id') || 'unknown';
@@ -307,6 +337,7 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
     };
 
     useEffect(() => {
+        if (offline) return;
         const checkCapabilities = async () => {
             const currentUserId = localStorage.getItem('user_id') || 'anon';
             const cacheKey = `hardware_scanned_${serverId || 'local'}_${currentUserId}`;
@@ -327,15 +358,21 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
         };
 
         checkCapabilities();
-    }, [serverId]);
+    }, [offline, serverId]);
 
     useEffect(() => {
+        if (offline) return;
         const measure = () => { void streamingService.measureConnection(serverId); };
         measure();
         const timer = window.setInterval(measure, CONNECTION_SPEED_TTL_MS);
         return () => window.clearInterval(timer);
-    }, [serverId]);
+    }, [offline, serverId]);
 
+    if (offline && isAtHome(pathname, homePathFor(serverId))) return <Navigate to={homePath} replace />;
+
+    const downloadsEntry = downloads.profileId !== null && isDownloadServer(serverId) && (offline || downloads.isAllowed || downloads.titles.length > 0)
+        ? { path: downloadsPath(serverId), count: downloadingCount(downloads) }
+        : undefined;
     const gatedNavItems = navItems.filter(i => isNavItemEnabled(i, flags));
     const pinnedItems = gatedNavItems.filter(i => i.isPinned);
     const navWidth = isEditingNav ? '16rem' : hidesItself ? '0px' : sidebarCollapsed || shrinksItself || iconsOnly ? '4.5rem' : '16rem';
@@ -348,6 +385,7 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
         >
             <AddToPlaylistProvider>
             <AddToCollectionProvider>
+            <StartDownloadProvider serverId={serverId}>
             <MediaItemMenuProvider>
 
             <ServerManagerModal
@@ -369,6 +407,8 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
                     autoHide={hidesItself}
                     autoCollapse={shrinksItself}
                     onToggleCollapsed={toggleSidebarCollapsed}
+                    downloads={downloadsEntry}
+                    downloadsOnly={offline}
                     pin={installedApp ? { pinned: isSidebarPinned, onToggle: pinSidebar } : undefined}
                 />
             </PhoneNavDrawer>
@@ -379,6 +419,7 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
                     homePath={homePath}
                     isProfileMenuOpen={isProfileMenuOpen}
                     isServerAdmin={isServerAdmin}
+                    offline={offline}
                     libraryTypes={sidebarItems.items.flatMap(item => item.mediaType ?? [])}
                     isPhoneNavOpen={isPhoneNavOpen}
                     onOpenPhoneNav={() => setIsPhoneNavOpen(true)}
@@ -394,6 +435,7 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
                 />
 
                 <MpvMissingBanner />
+                <ConnectionBar />
 
                 <main
                     ref={scrollContainerRef}
@@ -421,6 +463,7 @@ function OpenLayout({ onSwitchProfile: handleSwitchProfile, onSignOut: handleSig
             {flags.liveTv && <ProgramReminderNotices />}
             {isServerAdmin && <AllowedHoursNotice serverId={serverId} />}
             </MediaItemMenuProvider>
+            </StartDownloadProvider>
             </AddToCollectionProvider>
             </AddToPlaylistProvider>
         </div>

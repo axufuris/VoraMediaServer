@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { HubConnectionBuilder, HubConnection, HubConnectionState } from '@microsoft/signalr';
+import { isOffline } from '../offline/offlineMode';
 import { serverVault } from '../utils/serverVault';
 import { StorageKeys } from '../utils/storageKeys';
 
@@ -47,6 +48,7 @@ export const VORA_EVENTS = {
     MusicArtistUpdated: 'MusicArtistUpdated',
     MusicAlbumUpdated: 'MusicAlbumUpdated',
     MusicMixesUpdated: 'MusicMixesUpdated',
+    DownloadReady: 'DownloadReady',
     ReadingStateChanged: 'ReadingStateChanged',
     FavoritesChanged: 'FavoritesChanged',
     MusicHistoryUpdated: 'MusicHistoryUpdated',
@@ -72,6 +74,7 @@ export function useSignalREvent<T = unknown>(eventName: VoraEventName | string, 
     }, [callback]);
 
     useEffect(() => {
+        if (isOffline()) return;
         const activeServer = serverVault.getActiveServer();
         const baseUrl = activeServer ? activeServer.url : (import.meta.env.VITE_API_BASE_URL?.replace('/api', '') || '');
         const token = activeServer ? activeServer.token : localStorage.getItem(StorageKeys.profileToken);

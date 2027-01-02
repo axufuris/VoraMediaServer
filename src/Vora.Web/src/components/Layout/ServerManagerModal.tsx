@@ -1,3 +1,5 @@
+import { downloadServer } from '../../offline/offlineMode';
+import { forgetDownloads, hasDownloadsHere, SIGN_OUT_REMOVES } from '../../offline/signOut';
 import React, { useState, useEffect } from 'react';
 import { isAxiosError } from 'axios';
 import { serverVault, type VoraServer } from '../../utils/serverVault';
@@ -91,7 +93,9 @@ export default function ServerManagerModal({
     };
 
     const handleRemoveServer = async (serverId: string) => {
-        if (!await dialog.confirm("Are you sure you want to disconnect this server from your client?")) return;
+        const removes = downloadServer()?.id === serverId && await hasDownloadsHere();
+        if (!await dialog.confirm(`Are you sure you want to disconnect this server from your client?${removes ? ` ${SIGN_OUT_REMOVES}` : ''}`)) return;
+        if (removes) await forgetDownloads();
         serverVault.removeServer(serverId);
         setServers(serverVault.getServers());
         onServerAdded();

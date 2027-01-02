@@ -13,6 +13,9 @@ import MarkerEditorModal from '../../Admin/MarkerEditorModal';
 import AddToCollectionModal from '../../Collections/AddToCollectionModal';
 import AddToPlaylistModal from '../../Collections/AddToPlaylistModal';
 import { menuAction, menuSeparator, menuSubmenu, tidyMenu, type MenuEntry } from '../../Client/Primitives/menuEntries';
+import { showDownload, videoTarget } from '../../Downloads/downloadTargets';
+import { showOf } from '../../../offline/nextEpisodes';
+import { useDownloadActions } from '../../Downloads/useDownloadActions';
 import { toggleWatched, toggleWatchlist } from './watchActions';
 
 type OpenDialog = 'info' | 'edit' | 'playlist' | 'collection' | 'match' | 'markers';
@@ -54,6 +57,7 @@ const MANAGED_NOUN: Partial<Record<string, string>> = { Movie: 'movie', TvShow: 
 export function useMediaItemActions(media: MediaItem | null, options: MediaItemActionsOptions): MediaItemActions {
     const { serverId, withWatchActions = false, onChanged, onDeleted, onMatched } = options;
     const dialog = useDialog();
+    const downloads = useDownloadActions(serverId);
     const [openDialog, setOpenDialog] = useState<OpenDialog | null>(null);
     const [thumbnailsLock, setThumbnailsLock] = useState<{ id: string; locked: boolean } | null>(null);
     const [watchlist, setWatchlist] = useState<{ id: string; saved: boolean } | null>(null);
@@ -274,6 +278,8 @@ export function useMediaItemActions(media: MediaItem | null, options: MediaItemA
         entries.push(menuAction('watchlist', inWatchlist ? 'Remove from watchlist' : 'Add to watchlist', saveToWatchlist));
         entries.push(menuSeparator('before-info'));
     }
+    const video = videoTarget(media);
+    entries.push(...(video ? downloads.menuFor(video) : [...downloads.groupMenuFor(showDownload(media, serverId)), ...downloads.keepMenuFor(showOf(media))]));
     if (hasFileInfo) entries.push(menuAction('info', 'Media info', () => setOpenDialog('info')));
 
     entries.push(menuSeparator('before-organise'));

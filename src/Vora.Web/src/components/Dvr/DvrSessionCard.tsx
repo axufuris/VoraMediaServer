@@ -2,6 +2,7 @@ import type { IptvRecordingSessionVM } from '../../api/Iptv/dvrService';
 import { dvrStatusClasses, dvrStatusLabel, isDvrPlayable, isDvrProcessing } from '../../utils/dvrDisplay';
 import { secureImageUrl } from '../../utils/secureImageUrl';
 import Button from '../Client/Primitives/Button';
+import type { MenuEntry } from '../Client/Primitives/menuEntries';
 import ExpandableText from '../Client/Primitives/ExpandableText';
 
 interface DvrSessionCardProps {
@@ -13,6 +14,7 @@ interface DvrSessionCardProps {
     onPlay: (session: IptvRecordingSessionVM) => Promise<void>;
     onDelete: (session: IptvRecordingSessionVM) => void;
     onStop: (session: IptvRecordingSessionVM) => void;
+    downloads?: MenuEntry[];
 }
 
 export default function DvrSessionCard({
@@ -23,7 +25,8 @@ export default function DvrSessionCard({
     getDurationString,
     onPlay,
     onDelete,
-    onStop
+    onStop,
+    downloads = [],
 }: DvrSessionCardProps) {
     return (
         <div className="bg-[var(--vora-bg-sunken)]/40 border border-[var(--vora-border-subtle)] rounded-lg overflow-hidden flex flex-col group min-h-[220px] shrink-0 shadow-[var(--vora-shadow-md)]">
@@ -100,6 +103,10 @@ export default function DvrSessionCard({
                         )}
                     </>
                 )}
+
+                {downloads.map(entry => entry.kind === 'action' && (
+                    <Button key={entry.key} type="button" variant="secondary" size="sm" onClick={entry.onSelect} className="w-full mt-2">{entry.label}</Button>
+                ))}
 
                 {session.status === 'Recording' ? (
                     <Button variant="secondary" size="sm"

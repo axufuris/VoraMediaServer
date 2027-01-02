@@ -5,6 +5,8 @@ import { serverVault } from '../../../utils/serverVault';
 import { usePlayer } from '../../../contexts/usePlayer';
 import { useSignalREvent } from '../../../hooks/useSignalREvent';
 import DvrSessionCard from '../../../components/Dvr/DvrSessionCard';
+import { recordingTarget } from '../../../components/Downloads/downloadTargets';
+import { useDownloadActions } from '../../../components/Downloads/useDownloadActions';
 import { useDialog } from '../../../dialogs';
 import { profileIdForServer } from '../../../api/client';
 import PageHeader from '../../../components/Client/Primitives/PageHeader';
@@ -12,7 +14,7 @@ import EmptyState from '../../../components/Client/Primitives/EmptyState';
 import Tabs from '../../../components/Client/Primitives/Tabs';
 import { Modal } from '../../../components/Common/Modal';
 import { parseServerDate, serverTimeMs } from '../../../utils/serverTime';
-import { dvrTabFor, formatAiredAt, type DvrTabKey } from '../../../utils/dvrDisplay';
+import { dvrTabFor, formatAiredAt, isDvrPlayable, type DvrTabKey } from '../../../utils/dvrDisplay';
 import { recordingPlayable } from '../../../utils/playables';
 import { secureImageUrl } from '../../../utils/secureImageUrl';
 import Button from '../../../components/Client/Primitives/Button';
@@ -32,6 +34,7 @@ export default function DvrDashboard({ embedded = false }: DvrDashboardProps) {
     const { serverId } = useParams<{ serverId?: string }>();
     const { playMedia } = usePlayer();
     const dialog = useDialog();
+    const { menuFor } = useDownloadActions(serverId);
     const [sessions, setSessions] = useState<IptvRecordingSessionVM[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [activeTab, setActiveTab] = useState<DvrTabKey>('Completed');
@@ -242,6 +245,7 @@ export default function DvrDashboard({ embedded = false }: DvrDashboardProps) {
             onPlay={handlePlay}
             onDelete={handleDelete}
             onStop={handleStop}
+            downloads={isDvrPlayable(session.status) ? menuFor(recordingTarget(session)) : undefined}
         />
     );
 

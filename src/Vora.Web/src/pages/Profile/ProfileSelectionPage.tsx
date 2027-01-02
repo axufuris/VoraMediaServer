@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, type ReactNode } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { authService } from '../../api/Auth/authService';
 import { serverVault } from '../../utils/serverVault';
@@ -8,12 +8,48 @@ import { useDialog } from '../../dialogs';
 
 import { type UserProfileVM } from '../../api/Users/profileService';
 import { type UserVM, userService } from '../../api/Users/userService';
+import OfflineProfiles from '../../components/Profile/OfflineProfiles';
+import PinPrompt from '../../components/Profile/PinPrompt';
+import ProfileTile from '../../components/Profile/ProfileTile';
+import { isOffline, rememberEnteredPin } from '../../offline/offlineMode';
 import { getResponseStatus } from '../../api/client';
 import Button from '../../components/Client/Primitives/Button';
-import { TextField } from '../../components/Client/Primitives/Field';
+
 const ADD_PROFILE_DESTINATION = '/account?newProfile=1';
 
 export default function ProfileSelectionPage() {
+    return isOffline() ? <ProfileScreen><OfflineProfiles /></ProfileScreen> : <OnlineProfiles />;
+}
+
+function ProfileScreen({ children }: { children: ReactNode }) {
+    return (
+        <div
+            data-vora-client=""
+            data-vora-surface="login"
+            className="relative min-h-screen flex flex-col items-center justify-center p-4 overflow-hidden"
+            style={{ color: 'var(--vora-text-primary)' }}
+        >
+            <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                    background: 'radial-gradient(ellipse at top, color-mix(in srgb, var(--vora-accent-500) 12%, transparent) 0%, transparent 55%)',
+                }}
+            />
+
+            <h1
+                className="relative text-4xl font-bold mb-12 tracking-wide"
+                style={{ color: 'var(--vora-text-primary)' }}
+            >
+                Who's watching?
+            </h1>
+
+            {children}
+        </div>
+    );
+}
+
+function OnlineProfiles() {
     const dialog = useDialog();
     const navigate = useNavigate();
     const location = useLocation();
@@ -118,6 +154,8 @@ export default function ProfileSelectionPage() {
                 });
                 serverVault.setActiveServerId(newServerId);
             }
+
+            if (enteredPin) void rememberEnteredPin(profileId, enteredPin);
 
             const isFreshSetup = sessionStorage.getItem(SessionKeys.freshServerSetup) === 'true';
             if (isFreshSetup) {
@@ -269,74 +307,10 @@ export default function ProfileSelectionPage() {
     }
 
     return (
-        <div
-            data-vora-client=""
-            data-vora-surface="login"
-            className="relative min-h-screen flex flex-col items-center justify-center p-4 overflow-hidden"
-            style={{ color: 'var(--vora-text-primary)' }}
-        >
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0"
-                style={{
-                    background: 'radial-gradient(ellipse at top, color-mix(in srgb, var(--vora-accent-500) 12%, transparent) 0%, transparent 55%)',
-                }}
-            />
-
-            <h1
-                className="relative text-4xl font-bold mb-12 tracking-wide"
-                style={{ color: 'var(--vora-text-primary)' }}
-            >
-                Who's watching?
-            </h1>
-
+        <ProfileScreen>
             <div className="relative flex flex-wrap justify-center gap-8 max-w-4xl">
                 {user?.profiles.map(profile => (
-                    <div key={profile.id} onClick={() => handleProfileClick(profile)} className="flex flex-col items-center group cursor-pointer w-32">
-                        <div
-                            className="w-32 h-32 rounded-xl overflow-hidden transition-all relative"
-                            style={{
-                                background: 'var(--vora-bg-surface)',
-                                border: '3px solid transparent',
-                                boxShadow: 'var(--vora-shadow-overlay)',
-                            }}
-                            onMouseEnter={e => {
-                                e.currentTarget.style.borderColor = 'var(--vora-accent-500)';
-                                e.currentTarget.style.transform = 'translateY(-3px)';
-                            }}
-                            onMouseLeave={e => {
-                                e.currentTarget.style.borderColor = 'transparent';
-                                e.currentTarget.style.transform = 'translateY(0)';
-                            }}
-                        >
-                            {profile.profileImageUrl ? (
-                                <img src={profile.profileImageUrl} alt={profile.name} className="w-full h-full object-cover" />
-                            ) : (
-                                <div
-                                    className="w-full h-full flex items-center justify-center text-4xl font-bold"
-                                    style={{ color: 'var(--vora-text-muted)', background: 'var(--vora-bg-surface)' }}
-                                >
-                                    {profile.name.charAt(0).toUpperCase()}
-                                </div>
-                            )}
-                            {profile.hasPin && (
-                                <div
-                                    className="absolute bottom-2 right-2 p-1.5 rounded-full"
-                                    style={{ background: 'color-mix(in srgb, var(--vora-bg-canvas) 75%, transparent)', border: '1px solid var(--vora-border-subtle)' }}
-                                >
-                                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20" style={{ color: 'var(--vora-text-secondary)' }}>
-                                        <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
-                                    </svg>
-                                </div>
-                            )}
-                        </div>
-                        <span
-                            className="mt-4 font-medium text-lg transition-colors group-hover:text-[var(--vora-text-primary)]"
-                            style={{ color: 'var(--vora-text-muted)' }}
-                        >
-                            {profile.name}
-                        </span>
-                    </div>
+                    <ProfileTile key={profile.id} name={profile.name} imageUrl={profile.profileImageUrl} hasPin={profile.hasPin} onClick={() => { void handleProfileClick(profile); }} />
                 ))}
 
                 <div onClick={handleAddProfile} className="flex flex-col items-center group cursor-pointer w-32">
@@ -381,35 +355,15 @@ export default function ProfileSelectionPage() {
             )}
 
             {selectedProfile && (
-                <div
-                    className="vora-scrim fixed inset-0 flex items-center justify-center z-[200] p-4 backdrop-blur-sm"
-                >
-                    <div
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label="Profile Lock"
-                        className="vora-panel shadow-[var(--vora-shadow-overlay)] rounded-[var(--vora-shape-dialog)] p-8 max-w-sm w-full text-center"
-                    >
-                        <h2 className="text-xl font-bold mb-2" style={{ color: 'var(--vora-text-primary)' }}>Profile Lock</h2>
-                        <p className="text-sm mb-6" style={{ color: 'var(--vora-text-muted)' }}>{addingProfile ? `Enter the PIN for ${selectedProfile.name} to add a profile` : `Enter the PIN for ${selectedProfile.name}`}</p>
-
-                        <form onSubmit={handlePinSubmit}>
-                            <TextField
-                                autoFocus type="password" pattern="[0-9]*" inputMode="numeric" maxLength={4}
-                                value={pin} onChange={e => setPin(e.target.value)}
-                                className="w-full text-center text-2xl tracking-widest"
-                                style={pinError ? { borderColor: 'var(--vora-danger-500)' } : undefined}
-                                placeholder="••••"
-                            />
-                            {pinError && <p className="text-xs mt-2 font-medium" style={{ color: 'var(--vora-danger-text)' }}>Incorrect PIN. Please try again.</p>}
-                            <div className="flex gap-3 mt-8">
-                                <Button variant="secondary" type="button" onClick={closePinPrompt} className="flex-1">Cancel</Button>
-                                <Button variant="primary" type="submit" className="flex-1">Enter</Button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
+                <PinPrompt
+                    message={addingProfile ? `Enter the PIN for ${selectedProfile.name} to add a profile` : `Enter the PIN for ${selectedProfile.name}`}
+                    pin={pin}
+                    problem={pinError ? 'Incorrect PIN. Please try again.' : null}
+                    onPinChange={setPin}
+                    onSubmit={event => { void handlePinSubmit(event); }}
+                    onCancel={closePinPrompt}
+                />
             )}
-        </div>
+        </ProfileScreen>
     );
 }

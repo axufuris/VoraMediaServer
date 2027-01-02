@@ -8,6 +8,9 @@ import { bookPlayable, type PlayableBook } from '../../utils/playables';
 import { hasStarted, isEbook, startLabel } from '../../utils/bookProgress';
 import { PLAYLIST_PARAM } from '../../hooks/useNextInPlaylist';
 import { menuAction, menuSeparator, type MenuEntry } from '../Client/Primitives/menuEntries';
+import { bookSeriesDownload } from '../Downloads/downloadTargets';
+import { useDownloadActions } from '../Downloads/useDownloadActions';
+import { isOffline } from '../../offline/offlineMode';
 import { collectionEntry, useAddToCollection } from '../Collections/addToCollection';
 import { bookPlaylistKind, useAddToPlaylist } from '../Collections/addToPlaylist';
 
@@ -33,7 +36,7 @@ export interface BookActions {
     markUnfinished: (bookId: string) => Promise<boolean>;
     startOver: (book: StartableBook) => Promise<boolean>;
     hide: (bookId: string) => Promise<boolean>;
-    seriesMarks: (seriesId: string, format: BookFormat) => MenuEntry[];
+    seriesMarks: (seriesId: string, format: BookFormat, name: string) => MenuEntry[];
     menuFor: (book: ActionableBook, options?: { onBookPage?: boolean }) => MenuEntry[];
 }
 
@@ -48,6 +51,7 @@ export function useBookActions(serverId?: string, onChanged?: () => void, list?:
     const { menuFor: favoriteEntries } = useFavorites(serverId);
     const addToPlaylist = useAddToPlaylist();
     const addToCollection = useAddToCollection();
+    const downloads = useDownloadActions(serverId);
     const playlistId = list?.playlistId;
     const onListen = list?.onListen;
     const { currentMedia, isPlaying, playMedia, seek, setMinimized, togglePlayPause } = usePlayer();
@@ -103,13 +107,15 @@ export function useBookActions(serverId?: string, onChanged?: () => void, list?:
                 return reset;
             },
             hide: bookId => send(bookService.hideFromContinueListening, bookId),
-            seriesMarks: (seriesId, format) => [
+            seriesMarks: (seriesId, format, name) => [
                 menuAction('read-all', 'Mark all as read', () => markSeries(seriesId, true, { format })),
                 menuAction('unread-all', 'Mark all as unread', () => markSeries(seriesId, false, { format })),
+                ...downloads.groupMenuFor(bookSeriesDownload(seriesId, name, format, serverId)),
             ],
             menuFor: (book, options) => {
                 const started = hasStarted(book) || book.isFinished;
                 const { seriesId } = book;
+                const offline = isOffline();
                 return [
                     ...(options?.onBookPage ? [] : [
                         ...(book.isProtected ? [] : [menuAction('start', startLabel(book), () => start(book))]),
@@ -119,14 +125,15 @@ export function useBookActions(serverId?: string, onChanged?: () => void, list?:
                     book.isFinished
                         ? menuAction('unread', 'Mark as unread', () => { void actions.markUnfinished(book.id); })
                         : menuAction('read', 'Mark as read', () => { void actions.markFinished(book.id); }),
-                    ...(seriesId && (book.seriesPosition ?? 0) > 1 ? [menuAction('through', 'Mark this and earlier as read', () => markSeries(seriesId, true, { throughBookId: book.id }))] : []),
-                    ...(started && !book.isProtected ? [menuAction('start-over', 'Start over', () => { void actions.startOver(book); })] : []),
-                    ...(addToPlaylist ? [menuAction('playlist', 'Add to playlist…', () => addToPlaylist({ id: book.id, kind: bookPlaylistKind(book.format), serverId }))] : []),
-                    ...(addToCollection && book.libraryId ? [collectionEntry(addToCollection, { id: book.id, libraryId: book.libraryId, serverId })] : []),
-                    ...(options?.onBookPage ? [] : favoriteEntries('titles', book.id)),
+                    ...(!offline && seriesId && (book.seriesPosition ?? 0) > 1 ? [menuAction('through', 'Mark this and earlier as read', () => markSeries(seriesId, true, { throughBookId: book.id }))] : []),
+                    ...(!offline && started && !book.isProtected ? [menuAction('start-over', 'Start over', () => { void actions.startOver(book); })] : []),
+                    ...(!offline && addToPlaylist ? [menuAction('playlist', 'Add to playlist…', () => addToPlaylist({ id: book.id, kind: bookPlaylistKind(book.format), serverId }))] : []),
+                    ...(!offline && addToCollection && book.libraryId ? [collectionEntry(addToCollection, { id: book.id, libraryId: book.libraryId, serverId })] : []),
+                    ...(offline || options?.onBookPage ? [] : favoriteEntries('titles', book.id)),
+                    ...(book.isProtected ? [] : downloads.menuFor({ id: book.id, type: isEbook(book) ? 'EBook' : 'Audiobook', title: book.title, line: book.authors ?? undefined, coverUrl: book.coverUrl })),
                 ];
             },
         };
         return actions;
-    }, [addToCollection, addToPlaylist, attempt, favoriteEntries, listen, open, serverId, start]);
+    }, [addToCollection, addToPlaylist, attempt, downloads, favoriteEntries, listen, open, serverId, start]);
 }

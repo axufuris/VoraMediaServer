@@ -1,12 +1,25 @@
 import { useEffect, useState } from 'react';
 import { profileService, type ProfileHoursVM } from '../api/Users/profileService';
-import { tokenClaimsForServer } from '../api/client';
+import { profileIdForServer, tokenClaimsForServer } from '../api/client';
+import { isOffline } from '../offline/offlineMode';
+import { readAccess } from '../offline/downloadAccess';
+import { closedMessage } from '../offline/openTimes';
+import { readSavedProfile } from '../offline/savedProfiles';
+import { browserTimeZone } from '../utils/serverSettingOptions';
 
 const CHECK_EVERY_MS = 30_000;
 
 const hasHours = (serverId?: string): boolean => {
+    if (isOffline()) return true;
     const schedules = tokenClaimsForServer(serverId)?.accessSchedules;
     return typeof schedules === 'string' && schedules !== '' && schedules !== '[]';
+};
+
+const savedHours = async (serverId?: string): Promise<ProfileHoursVM> => {
+    const profileId = profileIdForServer(serverId);
+    const [access, profile] = profileId ? await Promise.all([readAccess(profileId), readSavedProfile(profileId)]) : [null, null];
+    const message = closedMessage(access?.openTimes, profile?.name ?? 'This profile');
+    return { isLimited: true, isOpen: message === null, message, timeZone: browserTimeZone() ?? 'UTC' };
 };
 
 export type AccessHours = 'open' | 'asking' | ProfileHoursVM;
@@ -25,7 +38,7 @@ export function useAccessHours(serverId?: string): AccessHours {
             let hours: AccessHours = 'open';
             if (hasHours(serverId)) {
                 try {
-                    const now = await profileService.getMyAccessHours(serverId);
+                    const now = await (isOffline() ? savedHours(serverId) : profileService.getMyAccessHours(serverId));
                     if (!now.isOpen) hours = now;
                 } catch {
                     hours = 'open';

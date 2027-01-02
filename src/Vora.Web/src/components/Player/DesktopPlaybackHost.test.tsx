@@ -71,7 +71,7 @@ function renderHost(fake: FakeDesktopBridge, context: PlayerContextType = player
             <Address />
             <PlayerContext.Provider value={context}>
                 <PlayerTimeContext.Provider value={{ currentTime, duration: 7200 }}>
-                    <PlaybackTransportContext.Provider value={{ attachTransport }}>
+                    <PlaybackTransportContext.Provider value={{ attachTransport, attachTimeline: vi.fn() }}>
                         <DesktopPlaybackHost bridge={fake.bridge} />
                     </PlaybackTransportContext.Provider>
                 </PlayerTimeContext.Provider>

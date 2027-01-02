@@ -217,7 +217,7 @@ export default function BookLibraryPage({ library, serverId }: { library: MediaL
                                 <h2 className="m-0 text-2xl font-semibold" style={{ color: 'var(--vora-text-primary)' }}>{params.get('name') ?? 'Books'}</h2>
                                 <Button type="button" size="xs" onClick={() => chooseTab('books')}>Show all books</Button>
                                 {seriesId && <FavoriteButton kind="series" id={seriesId} serverId={serverId} />}
-                                {seriesId && <HeroMoreButton title={params.get('name') ?? 'Series'} entries={[...seriesMarks(seriesId, format), ...names.entriesFor({ kind: 'bookSeries', id: seriesId, name: params.get('name') ?? 'Series' })]} />}
+                                {seriesId && <HeroMoreButton title={params.get('name') ?? 'Series'} entries={[...seriesMarks(seriesId, format, params.get('name') ?? 'Series'), ...names.entriesFor({ kind: 'bookSeries', id: seriesId, name: params.get('name') ?? 'Series' })]} />}
                                 {personId && <FavoriteButton kind="people" id={personId} serverId={serverId} />}
                                 {personId && isAdmin && <HeroMoreButton title={params.get('name') ?? 'Person'} entries={names.entriesFor({ kind: 'person', id: personId, name: params.get('name') ?? '' })} />}
                             </div>
