@@ -53,36 +53,36 @@ public class OpenAiClientTests
         var answer = await client.CompleteJsonAsync("openai_list", "List the films", TestContext.Current.CancellationToken, temperature: 0.2, profileId: profileId);
 
         answer.Should().Be("""{"ok":true}""");
-        await _endpoint.Received(1).ChatAsync(Arg.Is<AiConnection>(c => c.IsOpenAi), Arg.Is("gpt-4o-mini"), Arg.Is<string?>("Exclude adult content"), Arg.Is("List the films"), Arg.Is<double?>(t => t == 0.2), Arg.Any<CancellationToken>());
+        await _endpoint.Received(1).ChatAsync(Arg.Is<AiConnection>(c => c.IsOpenAi), Arg.Is("gpt-6-luna"), Arg.Is<string?>("Exclude adult content"), Arg.Is("List the films"), Arg.Is<double?>(t => t == 0.2), Arg.Any<CancellationToken>());
         await _usage.Received(1).LogAiUsageAsync(Arg.Is<AiUsageLog>(l =>
-            l.PluginId == "openai_list" && l.ModelUsed == "gpt-4o-mini" && l.PromptTokens == 30 && l.CompletionTokens == 12 && l.TotalTokens == 42 && l.ProfileId == profileId));
+            l.PluginId == "openai_list" && l.ModelUsed == "gpt-6-luna" && l.PromptTokens == 30 && l.CompletionTokens == 12 && l.TotalTokens == 42 && l.ProfileId == profileId));
     }
 
     [Fact]
     public async Task Each_feature_asks_the_model_chosen_for_it()
     {
         var client = Client(Key,
-            (AiConnection.ChatModelKey, "gpt-4.1-mini"),
-            (AiConnection.CollectionsModelKey, "gpt-5"),
-            (AiConnection.PlaylistsModelKey, "gpt-4o"));
+            (AiConnection.ChatModelKey, "gpt-6.1-terra"),
+            (AiConnection.CollectionsModelKey, "gpt-6.2-sol"),
+            (AiConnection.PlaylistsModelKey, "gpt-5.4-mini"));
 
         await client.CompleteJsonAsync("openai_recommendations", "For you", TestContext.Current.CancellationToken);
         await client.CompleteJsonAsync("openai_list", "List", TestContext.Current.CancellationToken, modelSettingKey: AiConnection.CollectionsModelKey);
         await client.CompleteJsonAsync("openai_music_playlists", "Playlist", TestContext.Current.CancellationToken, modelSettingKey: AiConnection.PlaylistsModelKey);
 
-        await ChatWith("gpt-4.1-mini");
-        await ChatWith("gpt-5");
-        await ChatWith("gpt-4o");
+        await ChatWith("gpt-6.1-terra");
+        await ChatWith("gpt-6.2-sol");
+        await ChatWith("gpt-5.4-mini");
     }
 
     [Fact]
     public async Task A_feature_with_no_model_of_its_own_uses_the_recommendations_one()
     {
-        var client = Client(Key, (AiConnection.ChatModelKey, "gpt-4.1-mini"));
+        var client = Client(Key, (AiConnection.ChatModelKey, "gpt-6.1-terra"));
 
         await client.CompleteJsonAsync("openai_music_playlists", "Playlist", TestContext.Current.CancellationToken, modelSettingKey: AiConnection.PlaylistsModelKey);
 
-        await ChatWith("gpt-4.1-mini");
+        await ChatWith("gpt-6.1-terra");
     }
 
     [Fact]

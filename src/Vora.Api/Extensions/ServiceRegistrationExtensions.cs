@@ -833,6 +833,7 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IPodcastManager, PodcastManager>();
         services.AddScoped<IPluginManager, PluginManager>();
         services.AddScoped<IPluginSettingsEnvSeeder, PluginSettingsEnvSeeder>();
+        services.AddScoped<Vora.Application.Ai.IRetiredAiModelMover, Vora.Application.Ai.RetiredAiModelMover>();
         services.AddScoped<IOverlayTemplateManager, OverlayTemplateManager>();
         services.AddScoped<ISeriesMultiAudioCanvases, SeriesMultiAudioCanvases>();
         services.AddSingleton<IOverlaySweepService, Vora.Infrastructure.Posters.OverlaySweepService>();
