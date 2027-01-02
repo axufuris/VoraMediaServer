@@ -930,6 +930,7 @@ public sealed class PostgresComicTests(PostgresDatabase database) : IClassFixtur
     public async Task Details_fill_what_the_files_lack_from_one_source_and_are_asked_for_once()
     {
         await SeedAsync();
+        await ForgetPicturesAsync();
         AddIssue(1, info: "<Summary>From the file.</Summary>");
         AddIssue(2);
         AddIssue(7);
