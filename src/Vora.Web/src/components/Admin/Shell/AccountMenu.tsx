@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { serverVault } from '../../../utils/serverVault';
-import { StorageKeys } from '../../../utils/storageKeys';
-import { disconnectSignalR } from '../../../hooks/useSignalREvent';
+import { authService } from '../../../api/Auth/authService';
 import MenuItem from '../../Client/Primitives/MenuItem';
 
 export default function AccountMenu() {
@@ -26,10 +25,7 @@ export default function AccountMenu() {
 
     const signOut = () => {
         serverVault.clearVault();
-        localStorage.removeItem(StorageKeys.profileToken);
-        disconnectSignalR();
-        navigate('/');
-        window.location.reload();
+        authService.logout();
     };
 
     return (

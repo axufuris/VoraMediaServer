@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import App from './App';
 import { serverVault } from './utils/serverVault';
-import { StorageKeys } from './utils/storageKeys';
+import { SessionKeys, StorageKeys } from './utils/storageKeys';
 import { rememberPostSignIn } from './utils/postSignInRedirect';
 
 vi.mock('./layouts/MainLayout', async () => {
@@ -19,6 +19,7 @@ vi.mock('./theme/ThemeProvider', () => ({ ThemeProvider: ({ children }: { childr
 vi.mock('./theme/ClientTemplateProvider', () => ({ ClientTemplateProvider: ({ children }: { children: ReactNode }) => <>{children}</> }));
 vi.mock('./pages/Client/HomePage', () => ({ default: () => <h1>Home page</h1> }));
 vi.mock('./pages/Client/SearchPage', () => ({ default: () => <h1>Search page</h1> }));
+vi.mock('./pages/Profile/ProfileSelectionPage', () => ({ default: () => <h1>Profiles page</h1> }));
 vi.mock('./pages/Auth/LinkDevicePage', () => ({ default: () => <h1>Link page</h1> }));
 vi.mock('./components/Admin/Shell/TabbedAdminPage', () => ({ default: ({ page }: { page: string }) => <h1>Tabs of {page}</h1> }));
 vi.mock('./pages/Admin/UserManagementPage', () => ({ default: () => <h1>Users</h1> }));
@@ -62,6 +63,17 @@ describe('client routes for a server', () => {
         render(<App />);
 
         expect(await screen.findByRole('heading', { name: 'Link page' })).toBeInTheDocument();
+        sessionStorage.clear();
+    });
+
+    it('asks for a profile first when an account has just signed in over the profile that was open', async () => {
+        sessionStorage.setItem(SessionKeys.pendingServerUrl, 'https://vora.example.com');
+        sessionStorage.setItem(SessionKeys.pendingUserToken, 'account-token');
+        window.history.pushState({}, '', '/server/home/search');
+
+        render(<App />);
+
+        expect(await screen.findByRole('heading', { name: 'Profiles page' })).toBeInTheDocument();
         sessionStorage.clear();
     });
 
